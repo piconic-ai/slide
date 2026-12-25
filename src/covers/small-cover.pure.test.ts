@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest'
 import { shotUrl } from './shot'
 import {
+  isOutside,
   isPixels,
+  outsideCoverName,
   parseSmallCover,
   parseSmallCoverUrl,
   SMALL_COVER_WIDTHS,
@@ -57,7 +59,8 @@ test.each([
   ['an old revision', `https://small-covers.internal/s0/480/a`],
   ['a width that is not made', `https://small-covers.internal/s1/100/a`],
   ['no cover', 'https://small-covers.internal/s1/480/'],
-  ['a part too many', 'https://small-covers.internal/s1/480/a/b'],
+  ['a week that is none', 'https://small-covers.internal/s1/480/a/b'],
+  ['a part too many', 'https://small-covers.internal/s1/480/a/1/b'],
   ['a query', 'https://small-covers.internal/s1/480/a?b'],
   ['a broken escape', 'https://small-covers.internal/s1/480/%E0%A4%A'],
 ])(
@@ -91,3 +94,32 @@ test.each([
     expect(isPixels(head)).toBe(is)
   },
 )
+
+test('Given the addresses covers come from, When asked which are on another site, Then those the caches answer to are not', () => {
+  expect(isOutside('https://images.example/cover.png')).toBe(true)
+  expect(isOutside(source)).toBe(false)
+  expect(isOutside('https://content-files.internal/v1/a/b/c')).toBe(false)
+  expect(isOutside('no address')).toBe(true)
+})
+
+test('Given an image on another site, When its small cover is named, Then both names tell address, width and week apart, and a reader is not told the address', async () => {
+  const image = 'https://images.example/' + 'long/'.repeat(500)
+  const week = 7 * 24 * 60 * 60 * 1000
+  const { url, tag } = await outsideCoverName(image, 480, 100 * week)
+
+  expect(parseSmallCoverUrl(url)).toEqual({ source: image, width: 480 })
+  expect(tag).toMatch(/^s1\/480\/[0-9a-f]{64}\/100$/)
+  expect(await outsideCoverName(image, 480, 101 * week - 1)).toEqual({
+    url,
+    tag,
+  })
+  for (const naming of [
+    outsideCoverName(image, 480, 101 * week),
+    outsideCoverName(image, 960, 100 * week),
+    outsideCoverName(image + '?', 480, 100 * week),
+  ]) {
+    const other = await naming
+    expect(other.url).not.toBe(url)
+    expect(other.tag).not.toBe(tag)
+  }
+})

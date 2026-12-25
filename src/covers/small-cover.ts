@@ -14,7 +14,9 @@ export type SmallCoverWidth = (typeof SMALL_COVER_WIDTHS)[number]
 
 const INTERNAL_HOST = 'https://small-covers.internal'
 
-const parseWidth = (value: string | undefined): SmallCoverWidth | null =>
+export const parseSmallWidth = (
+  value: string | undefined,
+): SmallCoverWidth | null =>
   SMALL_COVER_WIDTHS.find((width) => String(width) === value) ?? null
 
 /** The path of a deployment's cover made small, whichever image its cover is. */
@@ -28,7 +30,7 @@ export function parseSmallCover(
   width: string,
   file: string,
 ): { width: SmallCoverWidth; deploymentId: string } | null {
-  const wide = parseWidth(width)
+  const wide = parseSmallWidth(width)
   const id = z.uuid().safeParse(/^(.+)\.webp$/.exec(file)?.[1])
   return wide && id.success ? { width: wide, deploymentId: id.data } : null
 }
@@ -40,24 +42,31 @@ export function parseSmallCover(
 export type SmallCoverName = Readonly<{ url: string; tag: string }>
 
 /**
- * The internal URL is the cache key: the width, and the internal URL of the
- * cover itself, which names bytes that never change. That one may say where a
- * file lies in the storage, so a reader is told only its digest.
+ * The internal URL is the cache key: the width, the URL of the cover itself,
+ * and for an image on another site the week. A URL of the service may say where
+ * a file lies in the storage, and one of another site may be long, so a reader
+ * is told only the digest.
  */
-export async function smallCoverName(
+async function nameOf(
   source: string,
   width: SmallCoverWidth,
+  week?: number,
 ): Promise<SmallCoverName> {
   const digest = await crypto.subtle.digest(
     'SHA-256',
     new TextEncoder().encode(source),
   )
   const name = `${SMALL_COVER_REVISION}/${width}`
+  const tail = week === undefined ? '' : `/${week}`
   return {
-    url: `${INTERNAL_HOST}/${name}/${encodeURIComponent(source)}`,
-    tag: `${name}/${hexDigest(digest)}`,
+    url: `${INTERNAL_HOST}/${name}/${encodeURIComponent(source)}${tail}`,
+    tag: `${name}/${hexDigest(digest)}${tail}`,
   }
 }
+
+/** The name of a cover the service has itself, whose URL names bytes that never change. */
+export const smallCoverName = (source: string, width: SmallCoverWidth) =>
+  nameOf(source, width)
 
 /** The cover and the width an internal URL names, or null for any other URL. */
 export function parseSmallCoverUrl(
@@ -65,16 +74,34 @@ export function parseSmallCoverUrl(
 ): { source: string; width: SmallCoverWidth } | null {
   const { origin, pathname, search } = new URL(url)
   if (origin !== INTERNAL_HOST || search) return null
-  const [revision, width, source, ...rest] = pathname.slice(1).split('/')
-  const wide = parseWidth(width)
+  const [revision, width, source, week, ...rest] = pathname.slice(1).split('/')
+  const wide = parseSmallWidth(width)
   if (revision !== SMALL_COVER_REVISION || !wide || !source || rest.length)
     return null
+  if (week !== undefined && !/^[0-9]+$/.test(week)) return null
   try {
     return { source: decodeURIComponent(source), width: wide }
   } catch {
     return null
   }
 }
+
+/** Whether a cover is an image on another site. */
+export const isOutside = (source: string) =>
+  !URL.parse(source)?.hostname.endsWith('.internal')
+
+/** How long an image from another site is used before it is read again. */
+export const OUTSIDE_COVER_SECONDS = 7 * 24 * 60 * 60
+
+/**
+ * The name of an image on another site. What is behind its address may change,
+ * so it has a name of its own each week.
+ */
+export const outsideCoverName = (
+  source: string,
+  width: SmallCoverWidth,
+  nowMs: number,
+) => nameOf(source, width, Math.floor(nowMs / 1000 / OUTSIDE_COVER_SECONDS))
 
 const SIGNATURES: readonly (readonly [number, string])[][] = [
   [[0, '\u00ff\u00d8\u00ff']], // JPEG

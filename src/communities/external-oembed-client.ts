@@ -56,6 +56,9 @@ const MAX_HTML = 128 * 1024
 const MAX_OEMBED = 64 * 1024
 const MAX_REDIRECTS = 3
 const TIMEOUT_MS = 4000
+/** The heaviest cover in use in December 2026 was 1.7 MB. */
+const MAX_IMAGE = 10 * 1024 * 1024
+const IMAGE_TIMEOUT_MS = 10_000
 const REDIRECT = new Set([301, 302, 303, 307, 308])
 
 /** A page's head may precede a large inline deck. The oEmbed response must fit in its entirety. */
@@ -80,6 +83,29 @@ async function readText(response: Response, limit: number, prefix: boolean) {
   } finally {
     reader.releaseLock()
   }
+}
+
+/** The whole body, or null for one that is larger than it may be. */
+async function readBytes(response: Response, limit: number) {
+  if (Number(response.headers.get('Content-Length')) > limit) {
+    await response.body?.cancel()
+    return null
+  }
+  const reader = response.body?.getReader()
+  if (!reader) return null
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const chunk = await reader.read()
+    if (chunk.done) break
+    size += chunk.value.length
+    if (size > limit) {
+      await reader.cancel()
+      return null
+    }
+    chunks.push(chunk.value)
+  }
+  return new Uint8Array(await new Blob(chunks as BlobPart[]).arrayBuffer())
 }
 
 /** Only the fixed provider is contacted. The response contributes a player URL, never markup. */
@@ -316,6 +342,32 @@ export async function discoverExternalCover(
 ): Promise<string | null> {
   const page = await discoverExternalPage(slideUrl, own, network)
   return page?.image ?? null
+}
+
+/**
+ * The bytes of the image that an external page names as its cover, to be made
+ * small (F44-AC52); null when it cannot be read. They are not given to a reader
+ * as they are, and may be of anything: the address says so only by its name.
+ */
+export async function readExternalImage(
+  imageUrl: string,
+  own: readonly string[],
+  network: DiscoveryNetwork = internet,
+): Promise<Uint8Array<ArrayBuffer> | null> {
+  const signal = AbortSignal.timeout(IMAGE_TIMEOUT_MS)
+  const { get } = publicResources(own, network, signal)
+  try {
+    return await Promise.race([
+      get(imageUrl, 'image/*').then(({ response }) =>
+        readBytes(response, MAX_IMAGE),
+      ),
+      new Promise<null>((resolve) =>
+        signal.addEventListener('abort', () => resolve(null), { once: true }),
+      ),
+    ])
+  } catch {
+    return null
+  }
 }
 
 async function discover(

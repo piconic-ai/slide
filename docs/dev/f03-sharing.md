@@ -322,13 +322,14 @@ reveal.js の読み替え(縦のスライドを含む。#709)と、Slidev の読
 
 ### 一覧に並べる、縮めた表紙
 
-一覧では、表紙を縮めた画像で出せる(F44-AC52〜F44-AC55)。`GET /covers/small/<幅>/<deployment ID>.webp` が、その版の表紙(サービスが撮った 1 枚目か、版が指す自分の画像)を、幅 480px か 960px の WebP で返す。訳した表紙は `GET /covers/small/<幅>/<ja|en>/<deployment ID>.webp` である。
+一覧では、表紙を縮めた画像で出せる(F44-AC52〜F44-AC55)。`GET /covers/small/<幅>/<deployment ID>.webp` が、その版の表紙(サービスが撮った 1 枚目か、版が指す自分の画像)を、幅 480px か 960px の WebP で返す。訳した表紙は `GET /covers/small/<幅>/<ja|en>/<deployment ID>.webp`、コミュニティが足した外部のスライドの表紙は `GET /covers/small/<幅>/external-talk/<番号>` である。
 
 - 縮めるのは、[Cloudflare Images の binding](https://developers.cloudflare.com/images/optimization/binding/)(`IMAGES`)である。binding の応答は cache されないので、内部の cache 対象 entrypoint(`SmallCovers`)から呼ぶ。`SmallCovers` は、元の表紙を、それぞれの entrypoint(`CoverShots`、`ContentFiles`、`TranslatedCoverShots`)から受け取る。撮影の回数は増えない。
 - cache の key は、revision、幅、元の表紙の内部の URL である。元の表紙の中身は変わらないので、縮めた画像も長期に cache する。
 - 公開の確認は、縮めない表紙と同じに、毎回 D1 で行う。停止・置き換え・非表示のあとは 404 になる。読者には `Cache-Control: no-cache` と weak の `ETag` で返す。`ETag` は、元の表紙の内部の URL のハッシュである。その URL には、ファイルの置き場所が入ることがあるので、そのままは出さない。
 - 縮められないとき(SVG などの読めない形式、月の無料の枠を使い切ったとき)は、元の表紙へ `302` で送る。元の表紙をまだ撮れないときと、読む途中で失敗したときは、送らずに `503` と `Retry-After` を返す。送ると、すぐにもう一度撮ろうとするためである。訳した表紙は、縮めない訳した表紙と同じ答えを返す。縮められなかったことは、変わらない理由(読めない形式、枠を使い切った)なら 1 時間、一時の失敗なら 1 分だけ覚える。
 - 形式は、名前ではなく、先頭のバイトで見分ける。SVG は binding が縮めずに返すので、渡さない。
+- 外部のスライドの表紙は、配布元の画像を Worker が読んで縮める。画像の URL は、縮めない `/covers/external-talk/<番号>` と同じに、配布元のページから見つける(`src/communities/external-cover-routes.ts`)。行き先の検査と上限は [外への通信](outbound-requests.md#外部の-url-を取りに行く口) にある。縮めた画像は、週ごとに作り直す(cache の key に、週の番号を入れる)。同じ URL のまま、画像が替わることがあるためである。縮められないときは、配布元の画像へ `302` で送る。画像を読めなかったときは、時間切れでも 1 時間は読み直さない。読むのを待つのは読者で、1 回が 10 秒かかることがあるためである。
 - 本番で先に用意する資源はない。画像を Cloudflare に保存しないので、無料の枠(月に、初めて縮めた「画像と幅の組」が 5,000 まで)で使える。
 - ローカルの開発サーバーとテストでは、Miniflare が同じ binding を手元で動かす(縮めることと形式を変えることだけができる)。
 

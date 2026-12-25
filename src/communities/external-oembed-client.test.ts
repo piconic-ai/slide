@@ -3,6 +3,7 @@ import { resolve4, resolve6 } from 'node:dns/promises'
 vi.mock('node:dns/promises', () => ({ resolve4: vi.fn(), resolve6: vi.fn() }))
 import {
   discoverExternalCover,
+  readExternalImage,
   discoverExternalPage,
   discoverFrameRefusal,
   discoverExternalPlayer,
@@ -493,6 +494,115 @@ test('F46-AC43: a cover with a non-public destination or a non-HTML document yie
     }),
   ).toBeNull()
 })
+
+const cover = 'https://images.example/cover.png'
+const bytes = Uint8Array.from([1, 2, 3])
+
+test('F44-AC52: Given a public image, When it is read, Then its bytes come, after each redirect is checked', async () => {
+  const fetch = vi.fn(async (request: Request) =>
+    request.url === cover
+      ? Response.redirect('https://cdn.example/cover.png', 302)
+      : new Response(bytes),
+  )
+  const lookup = vi.fn(addresses)
+
+  const read = await readExternalImage(cover, own, { fetch, addresses: lookup })
+
+  expect(read).toEqual(bytes)
+  expect(fetch.mock.calls[0]?.[0].headers.get('Accept')).toBe('image/*')
+  expect(lookup.mock.calls).toEqual([['images.example'], ['cdn.example']])
+})
+
+test.each([
+  ['on the service itself', publicOrigin + '/covers/a.jpg'],
+  ['at an address', 'https://127.0.0.1/cover.png'],
+  ['with no lock', 'http://images.example/cover.png'],
+  ['that is none', 'cover.png'],
+])(
+  'F47-AC60: Given an image %s, When it is to be read, Then nothing is asked for',
+  async (_name, address) => {
+    const fetch = vi.fn(async () => new Response(bytes))
+    expect(
+      await readExternalImage(address, own, { fetch, addresses }),
+    ).toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
+  },
+)
+
+test('F47-AC60: Given a public image that leads to a private address, When it is read, Then the private one is not asked for', async () => {
+  const fetch = vi.fn(async () =>
+    Response.redirect('https://inside.example/', 302),
+  )
+  const lookup = async (host: string) =>
+    host === 'inside.example' ? ['10.0.0.1'] : addresses()
+  expect(
+    await readExternalImage(cover, own, { fetch, addresses: lookup }),
+  ).toBeNull()
+  expect(fetch).toHaveBeenCalledOnce()
+})
+
+test.each([
+  [
+    'says it is over 10 MB',
+    () =>
+      new Response(bytes, {
+        headers: { 'Content-Length': String(10 * 1024 * 1024 + 1) },
+      }),
+  ],
+  [
+    'says it is small and is over 10 MB',
+    () =>
+      new Response(
+        new ReadableStream({
+          pull: (controller) => controller.enqueue(new Uint8Array(1024 * 1024)),
+        }),
+        { headers: { 'Content-Length': '3' } },
+      ),
+  ],
+  ['is not found', () => new Response(null, { status: 404 })],
+  ['has no body', () => new Response(null)],
+])(
+  'F44-AC54: Given an image that %s, When it is read, Then there is none',
+  async (_name, answer) => {
+    expect(
+      await readExternalImage(cover, own, {
+        fetch: async () => answer(),
+        addresses,
+      }),
+    ).toBeNull()
+  },
+)
+
+test.each([
+  ['never comes', () => new Promise<Response>(() => {})],
+  [
+    'stops half way',
+    async () =>
+      new Response(
+        new ReadableStream({
+          start: (controller) => controller.enqueue(bytes),
+        }),
+      ),
+  ],
+])(
+  'F44-AC54: Given an image that %s, When its ten seconds are over, Then there is none',
+  async (_name, answer) => {
+    const deadline = new AbortController()
+    const timeout = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockReturnValue(deadline.signal)
+    try {
+      const fetch = vi.fn(answer)
+      const read = readExternalImage(cover, own, { fetch, addresses })
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce())
+      deadline.abort()
+      expect(await read).toBeNull()
+      expect(timeout).toHaveBeenCalledExactlyOnceWith(10_000)
+    } finally {
+      timeout.mockRestore()
+    }
+  },
+)
 
 test('F47-AC8: Given a public HTTP slide redirecting to HTTPS, When the final response forbids framing, Then registration learns the blocking header', async () => {
   const fetch = vi.fn(async (request: Request) =>
