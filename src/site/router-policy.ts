@@ -10,7 +10,8 @@
 /**
  * Paths whose answer is not a page to put in the frame: signing in and out
  * and leaving the service change who the visitor is, so the header and the
- * page are read again; the rest answer with data or a document of their own.
+ * page are read again; the header of /upload is without the way to it; the
+ * rest answer with data or a document of their own.
  */
 const WHOLE_PAGE_PREFIXES = [
   '/auth/',
@@ -22,7 +23,8 @@ const WHOLE_PAGE_PREFIXES = [
   '/mcp',
   '/oembed',
   '/embed/',
-  '/uploads/',
+  // And /uploads/, where the parts of a slide are sent.
+  '/upload',
 ] as const
 
 /** What a link says about itself, as the entry read it. */
@@ -39,12 +41,13 @@ export type LinkFacts = Readonly<{
 }>
 
 /**
- * The viewer of slides, `/@handle/slug` and the pages of it. It frames an
- * author's slides and runs under a policy of its own (no form, a frame for
- * one deck), so a move into it or out of it is a page load; a profile,
- * `/@handle`, is a page of the frame.
+ * The viewer of slides: `/@handle/slug` and the pages of it, and what is under
+ * /view/, slides that a community lists from another site. It frames slides
+ * and runs under a policy of its own (no form, a frame for one deck), and its
+ * header is without the way to /upload, so a move into it or out of it is a
+ * page load; a profile, `/@handle`, is a page of the frame.
  */
-const VIEWER_PATH = /^\/@[^/]+\/[^/]+/
+const VIEWER_PATH = /^\/(?:@[^/]+\/[^/]+|view\/)/
 
 /**
  * The page where an article is written. A move into it or out of it is a

@@ -12,6 +12,7 @@ import { resumeSource } from '../src/external-slides/pending-client'
 import { stashSignInPath, type StashPlace } from '../src/drops/stash'
 import { dropText, formatBytes } from '../src/drops/text'
 import type { Lang } from '../src/site/i18n'
+import { UPLOAD_MARK } from '../src/site/upload-mark'
 
 interface DropZoneProps {
   lang: Lang
@@ -250,7 +251,7 @@ export function DropZone(props: DropZoneProps) {
           </a>
         )}
         <svg className="drop-mark" viewBox="0 0 28 28" aria-hidden="true">
-          <path d="M14 18.5V4.5M8.5 10l5.5-5.5 5.5 5.5M4 17v6.5h20v-6.5" />
+          <path d={UPLOAD_MARK} />
         </svg>
         <p
           className="drop-refusal"

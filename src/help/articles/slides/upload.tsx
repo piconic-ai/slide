@@ -13,6 +13,7 @@ export default defineArticle({
     body: (n) => (
       <>
         <p>
+          ヘッダーの「アップロード」を押して、
           <a href={routeOf('GET /upload')}>アップロードの画面</a>を開きます。
         </p>
         <img
@@ -113,8 +114,9 @@ export default defineArticle({
         <h2>Upload an HTML or ZIP file</h2>
         <ol>
           <li>
-            On the <a href={routeOf('GET /upload')}>upload page</a> or “Your
-            slides”, drop your file into the frame or click “Choose a file”.
+            On the <a href={routeOf('GET /upload')}>upload page</a> (“Upload” in
+            the header) or “Your slides”, drop your file into the frame or click
+            “Choose a file”.
           </li>
           <li>
             If you are signed out, choose “Sign in to continue” in this tab.

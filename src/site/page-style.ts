@@ -429,7 +429,7 @@ export const pageStyle = html`<style>
   .site-header {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 8px;
     box-sizing: border-box;
     min-height: 68px;
     padding: 12px var(--pad);
@@ -455,6 +455,47 @@ export const pageStyle = html`<style>
     max-width: 100%;
     height: auto;
   }
+  .site-header :is(.to-upload, .bell) svg {
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .site-header .to-upload {
+    flex: none;
+  }
+  .site-header .to-upload svg {
+    width: 21px;
+    height: 21px;
+    margin: -2px -1px 0 -4px;
+    stroke-width: 3.4;
+  }
+  /* Only the mark shows; the word is still read out. */
+  @media (max-width: 760px) {
+    .site-header {
+      gap: 4px;
+    }
+    .site-header .brand .wordmark {
+      width: 164px;
+    }
+    .site-header .to-upload {
+      position: relative;
+      width: 44px;
+      padding: 0;
+    }
+    .site-header .to-upload svg {
+      margin: -1px 0 0;
+    }
+    .site-header .to-upload span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
   /* Holds its height while empty, so the header does not move when filled. */
   .site-header .account {
     display: flex;
@@ -462,6 +503,14 @@ export const pageStyle = html`<style>
     align-items: center;
     gap: 8px;
     min-height: 44px;
+  }
+  /* And the width of the wider of the two, the way to sign in, or the way to
+     upload would move once it is known who is here. */
+  @media (scripting: enabled) {
+    .site-header .to-upload ~ .account {
+      justify-content: flex-end;
+      min-width: 104px;
+    }
   }
   /* The circle is 36px to the eye; the area that takes a press is 44px. */
   .button-icon,
@@ -497,17 +546,19 @@ export const pageStyle = html`<style>
     text-transform: uppercase;
   }
   .site-header .bell > span {
-    border: var(--line) solid var(--input);
-    background: var(--background);
+    background: none;
   }
   .site-header .bell svg {
-    width: 18px;
-    height: 18px;
+    width: 28px;
+    height: 28px;
+    stroke-width: 2.6;
   }
   .site-header .bell .unread-dot {
     position: absolute;
-    top: 0;
-    right: 0;
+    top: 3px;
+    right: 3px;
+    width: 10px;
+    height: 10px;
     margin: 0;
   }
   /* The circle, not the area around it, ends where the page does. */
@@ -517,6 +568,9 @@ export const pageStyle = html`<style>
   }
   .site-header .avatar > span {
     overflow: hidden;
+    background: var(--foreground);
+    color: var(--background);
+    font-size: var(--text-label);
   }
   /* The author's picture covers their initial, which stays if it fails. */
   .site-header .avatar img {

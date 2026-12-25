@@ -7,11 +7,14 @@ import { SERVICE_NAME } from '../src/site/service'
 import { WORDMARK_SVG } from '../src/site/wordmark.generated'
 
 import { SIGN_IN_PATH } from '../src/site/header'
+import { UPLOAD_MARK } from '../src/site/upload-mark'
 
 /** Previously served document shells use the data attributes with their account script. */
 export function SiteHeader(props: {
   lang: Lang
   account?: 'shown' | 'none'
+  /** The way to /upload, which its own page and the viewer do without. */
+  upload?: 'shown' | 'none'
   children?: Child
 }) {
   const t = accountText[props.lang]
@@ -22,6 +25,14 @@ export function SiteHeader(props: {
       <a className="brand" href={routeOf('GET /')} aria-label={brand}>
         {wordmark}
       </a>
+      {props.account !== 'none' && props.upload !== 'none' && (
+        <a className="button-primary to-upload" href={routeOf('GET /upload')}>
+          <svg viewBox="0 0 28 28" aria-hidden="true">
+            <path d={UPLOAD_MARK} />
+          </svg>
+          <span>{t.upload}</span>
+        </a>
+      )}
       {props.account !== 'none' && (
         <>
           {props.children ?? (

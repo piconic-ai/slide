@@ -81,17 +81,8 @@ export function AccountMenu(props: { lang: Lang }) {
             }
           >
             <span>
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7" />
-                <path d="M10 20a2 2 0 0 0 4 0" />
+              <svg viewBox="0 0 26 26" aria-hidden="true">
+                <path d="M6 18V11.5a7 7 0 0 1 14 0V18l2 1.5H4L6 18Zm5 4.6h4" />
               </svg>
               {Boolean(member()?.unread) && (
                 <span className="unread-dot"></span>
