@@ -20,14 +20,13 @@ export const pageStyle = html`<style>
     min-height: 100vh;
     min-height: 100dvh;
   }
-  /* One column holds every page's own markup; see DESIGN.md for the widths. */
+  /* Every page begins where the logo does and is never set in the middle. */
   main {
     flex: 1 0 auto;
     box-sizing: border-box;
     width: 100%;
-    max-width: 960px;
-    margin: 0 auto;
-    padding: 0 16px 64px;
+    max-width: calc(var(--page) + 2 * var(--pad));
+    padding: 0 var(--pad) 64px;
   }
   /*
    * The page itself sits inside main, which a move to another page keeps:
@@ -36,16 +35,18 @@ export const pageStyle = html`<style>
    */
   .page-reading {
     max-width: 720px;
-    margin: 0 auto;
     line-height: 1.9;
   }
   .page-narrow {
-    max-width: 640px;
-    margin: 0 auto;
+    max-width: 600px;
+  }
+  /* Its cards stand two across until the top page is made anew (#1575). */
+  .page.home {
+    max-width: 960px;
   }
   /* Headings and paragraphs set their own space; no browser default stays. */
   h1 {
-    margin: 40px 0 16px;
+    margin: 20px 0 16px;
     font: 800 var(--text-large) / 1.2 var(--font-head);
   }
   h2 {
@@ -330,8 +331,7 @@ export const pageStyle = html`<style>
     gap: 16px;
     box-sizing: border-box;
     min-height: 68px;
-    padding: 12px 32px;
-    border-bottom: 1px solid var(--border);
+    padding: 12px var(--pad);
     background: var(--background);
     color: var(--foreground);
     font-size: var(--text-note);
@@ -409,8 +409,10 @@ export const pageStyle = html`<style>
     right: 0;
     margin: 0;
   }
+  /* The circle, not the area around it, ends where the page does. */
   .site-header .avatar {
     list-style: none;
+    margin-right: -4px;
   }
   .site-header .avatar > span {
     overflow: hidden;
@@ -473,8 +475,7 @@ export const pageStyle = html`<style>
     align-items: center;
     gap: 0 20px;
     margin-top: 24px;
-    padding: 24px 32px;
-    border-top: 1px solid var(--border);
+    padding: 24px var(--pad);
     font: 700 var(--text-note) / 1.7 var(--font-head);
   }
   /* The languages stay in the device's face: an English page would load the
@@ -512,11 +513,6 @@ export const pageStyle = html`<style>
     color: var(--foreground);
   }
   @media (max-width: 599px) {
-    .site-header,
-    .site-footer {
-      padding-left: 16px;
-      padding-right: 16px;
-    }
     .site-footer p {
       flex-basis: 100%;
       margin-left: 0;
@@ -1500,14 +1496,13 @@ export const pageStyle = html`<style>
   .home-tabs .home-more,
   .home-more-note {
     display: flex;
-    margin: 32px auto 0;
+    margin: 32px 0 0;
   }
   .home-more-note {
     flex-direction: column;
     gap: 12px;
-    align-items: center;
+    align-items: flex-start;
     color: var(--muted-foreground);
-    text-align: center;
   }
   .home-more-note p {
     margin: 0;
@@ -1848,7 +1843,7 @@ export const pageStyle = html`<style>
     margin-bottom: 0;
   }
   .narrow {
-    max-width: 640px;
+    max-width: 600px;
   }
   /*
    * A menu of actions behind a button: the viewer's share and ⋯ menus, and
@@ -1917,7 +1912,7 @@ export const pageStyle = html`<style>
   }
   .notes-list {
     max-width: 880px;
-    margin: 40px auto;
+    margin: 20px 0 40px;
     overflow-wrap: anywhere;
   }
   .notes-controls {
@@ -2534,7 +2529,7 @@ export const pageStyle = html`<style>
   }
   /* The question before blocking someone: one column, at most 480px. */
   .block-confirm {
-    max-width: 480px;
+    max-width: 600px;
   }
   .block-person {
     display: flex;
@@ -3110,7 +3105,6 @@ export const pageStyle = html`<style>
    */
   .deck-page {
     max-width: 720px;
-    margin: 0 auto;
   }
   .deck-head {
     display: flex;

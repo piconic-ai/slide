@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
@@ -49,17 +49,44 @@ test('F03-AC222: Given the built files, When they are set against the list the s
   ]
   for (const file of main)
     expect(file).toContain(`.${hash(readFileSync(join(FONTS, file)))}.`)
-  const { folder, first } = listed.blocks
-  const blocks = ['700', '800'].flatMap((weight) =>
-    first.map((start) => `${weight}-${start}.woff2`),
+  const { folder, first, common } = listed.names
+  const names = ['700', '800'].flatMap((weight) =>
+    [...first, ...common.map((_, n) => `common-${n}`)].map(
+      (part) => `${weight}-${part}.woff2`,
+    ),
   )
   expect(folder).toBe(
-    `seed-${hash(Buffer.concat(blocks.map((name) => readFileSync(join(FONTS, folder, name)))))}`,
+    `seed-${hash(Buffer.concat(names.map((name) => readFileSync(join(FONTS, folder, name)))))}`,
   )
-  expect(readdirSync(join(FONTS, folder)).sort()).toEqual([...blocks].sort())
+  expect(readdirSync(join(FONTS, folder)).sort()).toEqual([...names].sort())
   expect(readdirSync(FONTS).sort()).toEqual(
     [...main, folder, 'OFL-LINE-Seed-JP.txt', 'OFL-Outfit.txt'].sort(),
   )
+})
+
+// Family and given names of the kind a list of slides or people shows.
+const NAMES =
+  '山田太郎 佐藤花子 田中一郎 鈴木次郎 高橋健太 伊藤美咲 渡辺直樹 中村翔 小林優 加藤彩 吉田拓海 斎藤舞 松本陽 井上悠斗 木村結衣 清水蓮 山口葵 阿部圭 森本隆 池田真由'
+
+test('F03-AC222: Given twenty names in Japanese, When the files they need besides the main one are weighed, Then they are at most 120 KB at each weight', () => {
+  const { folder, first, common, size } = listed.names
+  for (const weight of ['700', '800']) {
+    const parts = new Set()
+    for (const character of NAMES.replaceAll(' ', '')) {
+      if (covers(listed.main[weight].range, character)) continue
+      const often = common.findIndex((range) => covers(range, character))
+      const start = Math.floor(character.codePointAt(0) / size) * size
+      const part = often < 0 ? start.toString(16) : `common-${often}`
+      expect([...first, `common-${often}`]).toContain(part)
+      parts.add(part)
+    }
+    const bytes = [...parts].reduce(
+      (sum, part) =>
+        sum + statSync(join(FONTS, folder, `${weight}-${part}.woff2`)).size,
+      0,
+    )
+    expect(bytes).toBeLessThanOrEqual(120 * 1024)
+  }
 })
 
 /**

@@ -949,8 +949,6 @@ test('F21-AC66: Given a profile opened on its last tab on a 375px screen, When i
   const page = await settled('/@owner/cited', 375, false)
   const tabs = page.locator('.profile-tabs a')
   expect(await tabs.count()).toBe(6)
-  // The links change width when the faces of the service come.
-  await page.evaluate(() => document.fonts.ready)
   const inView = (index: number) =>
     tabs.nth(index).evaluate((tab) => {
       const row = tab.parentElement?.getBoundingClientRect()
@@ -961,6 +959,9 @@ test('F21-AC66: Given a profile opened on its last tab on a 375px screen, When i
         box.right <= row.right + 0.5
       )
     })
+  // The row moves once its component has started, and again when the links
+  // change width with the faces of the service.
+  await expect.poll(() => inView(5), { timeout: 5000 }).toBe(true)
   const measured = await page.evaluate(() => {
     const row = document.querySelector('.profile-tabs')
     const tops = [...document.querySelectorAll('.profile-tabs a')].map((tab) =>
@@ -982,7 +983,6 @@ test('F21-AC66: Given a profile opened on its last tab on a 375px screen, When i
     pageLeft: 0,
   })
   expect(await tabs.nth(5).getAttribute('aria-current')).toBe('page')
-  expect(await inView(5)).toBe(true)
 
   await tabs.nth(0).focus()
   expect(await inView(0)).toBe(true)

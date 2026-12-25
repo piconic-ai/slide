@@ -110,8 +110,8 @@ export const communityStyle = html`<style>
   }
   /* The forms that make and edit a community. */
   .community-form-page {
-    max-width: 40em;
-    margin: 40px auto 0;
+    max-width: 600px;
+    margin: 20px 0 0;
   }
   .community-form-page h1 {
     margin: 0 0 8px;

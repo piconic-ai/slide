@@ -4,50 +4,18 @@ import files from './fonts.generated.json'
 const face = (family: string, weight: string, file: string, range: string) =>
   `@font-face{font-family:${family};font-weight:${weight};font-display:swap;src:url(/fonts/${file}) format('woff2');unicode-range:${range}}`
 
-const hex = (value: number) => value.toString(16).toUpperCase()
-
-type Main = readonly [weight: string, { file: string; range: string }]
-
-const main = ([weight, { file, range }]: Main) =>
+const seed = (weight: string, file: string, range: string) =>
   face("'LINE Seed JP'", weight, file, range)
 
-const codePoints = (range: string) =>
-  new Set(
-    range.split(',').flatMap((part) => {
-      const [from, to = from] = part
-        .slice(2)
-        .split('-')
-        .map((value) => Number.parseInt(value, 16))
-      return Array.from({ length: to! - from! + 1 }, (_, at) => from! + at)
-    }),
+const WEIGHTS = Object.keys(files.main)
+
+/** The files of what people write, one of each weight. */
+const names = (part: string, range: string) =>
+  WEIGHTS.map((weight) =>
+    seed(weight, `${files.names.folder}/${weight}-${part}.woff2`, range),
   )
 
-/** A `unicode-range` of one block, without the characters held elsewhere. */
-function rangeWithout(start: number, end: number, held: ReadonlySet<number>) {
-  const parts: string[] = []
-  let from: number | undefined
-  for (let code = start; code <= end + 1; code++) {
-    const own = code <= end && !held.has(code)
-    if (own) from ??= code
-    else if (from !== undefined) {
-      const to = code - 1
-      parts.push(from === to ? hex(from) : `${hex(from)}-${hex(to)}`)
-      from = undefined
-    }
-  }
-  return parts.map((part) => `U+${part}`).join(',')
-}
-
-/** The small files, 128 code points each, for what people write. */
-const blocks = ([weight, { range }]: Main) => {
-  const held = codePoints(range)
-  return files.blocks.first.flatMap((first) => {
-    const start = Number.parseInt(first, 16)
-    const rest = rangeWithout(start, start + files.blocks.size - 1, held)
-    const file = `${files.blocks.folder}/${weight}-${first}.woff2`
-    return rest ? [face("'LINE Seed JP'", weight, file, rest)] : []
-  })
-}
+const hex = (value: number) => value.toString(16).toUpperCase()
 
 /**
  * Arial, which Windows, macOS and iOS have, drawn as wide as Outfit is on
@@ -65,17 +33,26 @@ const standIn = (weight: string, size: number) =>
  * page waits for before it is drawn.
  */
 export const fontFacesCss = [
-  ...Object.entries(files.main).map(main),
+  ...Object.entries(files.main).map(([weight, { file, range }]) =>
+    seed(weight, file, range),
+  ),
   face('Outfit', '700 800', files.outfit.file, files.outfit.range),
   standIn('700', 95),
   standIn('800', 97),
 ].join('\n')
 
 /**
- * The faces of every other character, for a sheet of their own that no page
- * waits for: hundreds of rules, needed only where someone's name or title
- * shows. No character is in both, or it would be fetched twice.
+ * The faces of every character people write, for a sheet of their own that no
+ * page waits for. A browser takes a character from the last rule that covers
+ * it: this sheet stands before the shared one, so what the service's own
+ * words have comes from there, and in here the characters used most, 12 to a
+ * file, stand after the rest, which goes by blocks of code points.
  */
-export const nameFacesCss = Object.entries(files.main)
-  .flatMap(blocks)
-  .join('\n')
+export const nameFacesCss = [
+  ...files.names.first.flatMap((first) => {
+    const start = Number.parseInt(first, 16)
+    const end = start + files.names.size - 1
+    return names(first, `U+${hex(start)}-${hex(end)}`)
+  }),
+  ...files.names.common.flatMap((range, n) => names(`common-${n}`, range)),
+].join('\n')

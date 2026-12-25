@@ -91,7 +91,10 @@ test('F45-AC17: Given an event in a community, When its page opens, Then its hea
   const head = (body: string) =>
     /<p class="event-community">(.*?)<\/p>/s.exec(body)?.[1] ?? ''
   const page = await flat(EVENT_PAGE)
-  const stylesheet = /<link rel="stylesheet" href="([^"]+)"/.exec(page)?.[1]
+  const stylesheet =
+    /<link rel="stylesheet" href="([^"]+)" data-service-stylesheet/.exec(
+      page,
+    )?.[1]
   expect(stylesheet).toBeTruthy()
   const css = await server.fetch(
     new Request(new URL(stylesheet!, TEST_ORIGIN)),

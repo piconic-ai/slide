@@ -124,7 +124,7 @@ test('F03-AC222: Given a Japanese and an English page, When they are opened, The
     .locator('main h1')
     .evaluate((heading) => (heading.textContent = '髙'))
   await expect.poll(() => japanese.files.size).toBe(4)
-  expect([...japanese.files.keys()].at(-1)).toMatch(/\/800-9a80\.woff2$/)
+  expect([...japanese.files.keys()].at(-1)).toMatch(/\/800-common-\d+\.woff2$/)
   await expect
     .poll(() => facesOf(japanese.page, 'main h1'))
     .toEqual([[expect.stringMatching(/^LINE Seed JP/), true]])
