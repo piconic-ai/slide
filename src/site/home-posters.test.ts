@@ -279,6 +279,21 @@ test('F44-AC39: Given an event and an address that leads to its page, When the p
   expect(second.next).toBeNull()
 })
 
+test.each(['event', 'other'] as const)(
+  'F44-AC38: Given slides linked as %s to the top of a site, When the posters are read, Then they are a poster, as they are a page',
+  async (kind) => {
+    await talk('root-a', 100, 'https://meet.example/', BOB, kind)
+    await talk('root-b', 110, 'https://meet.example/', CAROL, kind)
+
+    const { posters } = await listPosters(db, null, all)
+
+    expect(posters.map(({ href }) => href)).toEqual(['/link/meet.example'])
+    expect(await cardsOn('/link/meet.example')).toEqual(
+      posters[0]!.slides.map(({ href, title }) => ({ href, title })),
+    )
+  },
+)
+
 test('F44-AC38, F44-AC50: Given a page that is there for a slide its community listed, When a reader mutes the author of that slide, Then the two others are still a poster, as they are still on the page', async () => {
   const meeting = 'https://www.meet.example/quiet'
   await seedPublic(db, 'listed-one', 200, 'listed-one', CAROL)

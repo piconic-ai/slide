@@ -90,6 +90,10 @@ function rankedGatherings(legacy: readonly string[]) {
     FROM sources WHERE key IS NOT NULL GROUP BY pageKey`
 }
 
+/** The key of a site's own address is kept with its final slash and without. */
+const sameKey = (a: string | null, b: string) =>
+  a !== null && new URL(a).href === new URL(b).href
+
 /** Resolve the shortlisted keys in batches, using the same headings, meeting
  * membership, slides and visibility rules as their public pages: what a reader
  * muted or blocked is left out of the slides, not of what makes the page. */
@@ -119,15 +123,10 @@ async function readGatherings(
     if (!resolution || (hostedAt === null && !external.length)) return []
     const { heading, storedEvent, gatherKey, href } = resolution
     // It leads to the page of an event, which stands at the event's own key.
-    if (heading.eventId !== null && linkTargetOf(key).eventKey !== key)
+    if (heading.eventId !== null && !sameKey(linkTargetOf(key).eventKey, key))
       return []
     // The gathered key must be reachable through its own URL.
-    if (
-      !storedEvent &&
-      !external.length &&
-      new URL(gatherKey).href !== new URL(key).href
-    )
-      return []
+    if (!storedEvent && !external.length && !sameKey(gatherKey, key)) return []
     return [
       {
         key,
