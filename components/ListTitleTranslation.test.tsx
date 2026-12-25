@@ -17,9 +17,17 @@ vi.mock('../src/share/list-title-translation-client', () => ({
 
 /** What holds a list on the top page: a tab's panel, or the one list there is. */
 const PANELS = ['[role="tabpanel"]', '[data-list-panel]']
+const isPanel = (list: string | null) => list !== null && PANELS.includes(list)
+
+/** Whether the list is one that a selector names; one of panels names several. */
+const named = (list: string | null) => (selector: string) =>
+  list !== null &&
+  (isPanel(list)
+    ? selector.includes(list)
+    : selector.split(/,\s*/).includes(list))
 
 function checkList(list: string | null, linkSelector: string | null) {
-  const panel = list !== null && PANELS.includes(list)
+  const panel = isPanel(list)
   const { tree, dispose } = createRoot((dispose) => ({
     tree: ListTitleTranslation({
       viewer: list === '.viewer',
@@ -39,11 +47,7 @@ function checkList(list: string | null, linkSelector: string | null) {
     const events: string[] = []
     const link = { focus: () => events.push('focus') }
     const grid = Object.assign(new EventTarget(), {
-      matches: (selector: string) =>
-        list !== null &&
-        (panel
-          ? selector.includes(list)
-          : selector.split(/,\s*/).includes(list)),
+      matches: named(list),
       querySelector: (selector: string) =>
         linkSelector && selector.split(/,\s*/).includes(linkSelector)
           ? link
@@ -56,9 +60,7 @@ function checkList(list: string | null, linkSelector: string | null) {
       querySelector: (selector: string) =>
         selector === OPEN_PANEL ? grid : null,
     }
-    const hidden = {
-      matches: (selector: string) => list !== null && selector.includes(list),
-    }
+    const hidden = { matches: named(list) }
     const notice = list === '.viewer' && !linkSelector ? null : {}
     tree.props.ref({
       firstElementChild: notice,
