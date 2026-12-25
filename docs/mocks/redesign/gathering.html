@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>モック: 集まりのページ</title>
+    <link rel="stylesheet" href="parts.css" />
+    <style>
+      .fit {
+        margin: 0 0 clamp(46px, 3.8vw, 56px);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site-header">
+      <!-- The site shows the logo here. It is not in the mocks. -->
+      <a class="brand" href="top.html">slide.community</a>
+      <a class="button main sm" href="upload.html"
+        ><svg class="icon" viewBox="0 0 28 28" aria-hidden="true">
+          <path d="M14 18.5V4.5M8.5 10l5.5-5.5 5.5 5.5M4 17v6.5h20v-6.5" /></svg
+        ><span data-en="Upload">アップロード</span></a
+      >
+      <svg class="icon" viewBox="0 0 26 26" aria-hidden="true">
+        <path d="M6 18V11.5a7 7 0 0 1 14 0V18l2 1.5H4L6 18Zm5 4.6h4" />
+      </svg>
+      <span class="avatar" style="width: 36px; font-size: 16px; background: #000; color: #fff"
+        >み</span
+      >
+    </header>
+    <main>
+      <!-- F45-AC52 to F45-AC54. The name of the poster again, then the slides large enough to read. -->
+      <!-- Not placed yet: the community, "リンク先を見る", and what a slide kept elsewhere adds (F45, 未決事項). -->
+      <h1 class="fit" lang="ja"><span>高校生 LT まつり 2026</span></h1>
+      <h1 class="fit" lang="en"><span>Berlin Demo Night #12</span></h1>
+      <ul class="slides" lang="ja" data-slides="festival"></ul>
+      <ul class="slides" lang="en" data-slides="berlin"></ul>
+    </main>
+
+    <script src="mock.js"></script>
+    <script>
+      // The gathering whose name was pressed on the top page.
+      const gatherings = {
+        festival: ['高校生 LT まつり 2026'],
+        night: ['しもきた LT ナイト #12'],
+        books: ['デザインの本を読む会 9', 'Design Book Club 9'],
+        pair: ['はじめて話す会'],
+        berlin: ['Berlin Demo Night #12'],
+        students: ['Student Talks 2026'],
+      }
+      const key = location.hash.slice(1)
+      if (gatherings[key]) {
+        const [name, english = name] = gatherings[key]
+        document.querySelector('.fit[lang=ja] span').textContent = name
+        document.querySelector('.fit[lang=en] span').textContent = english
+        for (const list of document.querySelectorAll('.slides')) fill(list, key)
+        layout()
+      }
+    </script>
+  </body>
+</html>

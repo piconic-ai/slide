@@ -35,6 +35,9 @@ BarefootJS と Hono を使い、Cloudflare Workers・D1・非公開の R2 で動
   状態と表示の更新はそのコンポーネントが持つ。Hono はリクエストを処理し、
   検証した値を props として渡す。ワイヤーフレームの手書き JavaScript は
   操作の見本に使い、本実装ではこの構成に移す。
+- 部品を足すときは、BarefootJS の registry([ui.barefootjs.dev](https://ui.barefootjs.dev))から始める。
+  `bf search <言葉>` で探し、`bf add <部品>` で `components/ui/` に取り込み、[DESIGN.md](DESIGN.md#部品) の見た目に直す。
+  registry にないものだけを自分で書く。手順は [新しい見た目への移行](docs/dev/redesign.md#registry-の部品を取り込む) にある。
 - 状態を持たない再利用 UI(メニュー、カード、フッターなど)も、`components/` の
   BarefootJS のコンポーネントで表してよい(#1013)。状態もイベントハンドラーも
   `ref` も持たない部品には `'use client'` を付けない。統一のためだけに

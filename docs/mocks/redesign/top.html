@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>モック: トップ</title>
+    <link rel="stylesheet" href="parts.css" />
+    <style>
+      .band {
+        margin-top: clamp(84px, 9vw, 136px);
+      }
+      .band h2.large {
+        margin-bottom: clamp(26px, 2.9vw, 42px);
+      }
+      .band .button {
+        margin-top: clamp(34px, 3.2vw, 48px);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site-header">
+      <!-- The site shows the logo here. It is not in the mocks. -->
+      <a class="brand" href="top.html">slide.community</a>
+      <a class="button main sm" href="upload.html"
+        ><svg class="icon" viewBox="0 0 28 28" aria-hidden="true">
+          <path d="M14 18.5V4.5M8.5 10l5.5-5.5 5.5 5.5M4 17v6.5h20v-6.5" /></svg
+        ><span data-en="Upload">アップロード</span></a
+      >
+      <svg class="icon" viewBox="0 0 26 26" aria-hidden="true">
+        <path d="M6 18V11.5a7 7 0 0 1 14 0V18l2 1.5H4L6 18Zm5 4.6h4" />
+      </svg>
+      <span class="avatar" style="width: 36px; font-size: 16px; background: #000; color: #fff"
+        >み</span
+      >
+    </header>
+    <main>
+      <!-- F44-AC37 to F44-AC51. The newest gathering is as wide as the page, the others two in a row. -->
+      <!-- A slide on a poster does not appear in the list below. -->
+      <div class="posters" lang="ja">
+        <section class="poster">
+          <h1 class="fit"><a href="gathering.html#festival">高校生 LT まつり 2026</a></h1>
+          <ul class="wall" data-slides="festival"></ul>
+        </section>
+        <section class="poster">
+          <h2 class="fit"><a href="gathering.html#night">しもきた LT ナイト #12</a></h2>
+          <ul class="wall" data-slides="night"></ul>
+        </section>
+        <section class="poster">
+          <h2 class="fit"><a href="gathering.html#books">デザインの本を読む会 9</a></h2>
+          <ul class="wall" data-slides="books"></ul>
+        </section>
+        <section class="poster">
+          <h2 class="fit"><a href="gathering.html#pair">はじめて話す会</a></h2>
+          <ul class="wall" data-slides="pair"></ul>
+        </section>
+      </div>
+      <div class="posters" lang="en">
+        <section class="poster">
+          <h1 class="fit"><a href="gathering.html#berlin">Berlin Demo Night #12</a></h1>
+          <ul class="wall" data-slides="berlin"></ul>
+        </section>
+        <section class="poster">
+          <h2 class="fit"><a href="gathering.html#students">Student Talks 2026</a></h2>
+          <ul class="wall" data-slides="students"></ul>
+        </section>
+        <section class="poster">
+          <h2 class="fit"><a href="gathering.html#books">Design Book Club 9</a></h2>
+          <ul class="wall" data-slides="books"></ul>
+        </section>
+      </div>
+      <section class="band">
+        <h2 class="large" data-en="New slides">あたらしいスライド</h2>
+        <!-- One row on a wide screen, four slides elsewhere (F44-AC42). -->
+        <ul class="slides two" id="new-ja" lang="ja" data-slides="alone"></ul>
+        <ul class="slides two" id="new-en" lang="en" data-slides="single"></ul>
+        <button class="button" type="button" id="more" data-en="Show more">もっと見る</button>
+      </section>
+      <section class="band">
+        <!-- A face or a name leads to its profile or community. They have no mock yet. -->
+        <h2 class="large" data-en="New people">あたらしい顔ぶれ</h2>
+        <ul class="people">
+          <li class="person">
+            <a href="#"><span class="avatar">み</span>みさき</a
+            ><button class="plus" type="button" aria-pressed="false" aria-label="みさき をフォロー">
+              <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M10 3v14M3 10h14" />
+              </svg>
+            </button>
+          </li>
+          <li class="person">
+            <a href="#"><span class="avatar">S</span>sora</a
+            ><button class="plus" type="button" aria-pressed="false" aria-label="sora をフォロー">
+              <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M10 3v14M3 10h14" />
+              </svg>
+            </button>
+          </li>
+          <li class="person">
+            <a href="#"><span class="avatar">ハ</span>ハル</a
+            ><button class="plus" type="button" aria-pressed="false" aria-label="ハル をフォロー">
+              <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M10 3v14M3 10h14" />
+              </svg>
+            </button>
+          </li>
+          <li class="person">
+            <a href="#"><span class="avatar">M</span>mochi</a
+            ><button class="plus" type="button" aria-pressed="false" aria-label="mochi をフォロー">
+              <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M10 3v14M3 10h14" />
+              </svg>
+            </button>
+          </li>
+          <li class="person">
+            <a href="#"><span class="avatar">ゆ</span>ゆず</a
+            ><button class="plus" type="button" aria-pressed="false" aria-label="ゆず をフォロー">
+              <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M10 3v14M3 10h14" />
+              </svg>
+            </button>
+          </li>
+          <li class="person">
+            <a href="#"><span class="avatar">N</span>nagi</a
+            ><button class="plus" type="button" aria-pressed="false" aria-label="nagi をフォロー">
+              <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M10 3v14M3 10h14" />
+              </svg>
+            </button>
+          </li>
+        </ul>
+      </section>
+      <section class="band">
+        <h2 class="label" data-en="Communities">コミュニティ</h2>
+        <ul class="words">
+          <li>
+            <a href="#">しもきた LT ナイト</a
+            ><button
+              class="plus"
+              type="button"
+              aria-pressed="false"
+              aria-label="しもきた LT ナイト をフォロー"
+            >
+              <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M10 3v14M3 10h14" />
+              </svg>
+            </button>
+          </li>
+          <li>
+            <a href="#">高校生 LT まつり</a
+            ><button
+              class="plus"
+              type="button"
+              aria-pressed="false"
+              aria-label="高校生 LT まつり をフォロー"
+            >
+              <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M10 3v14M3 10h14" />
+              </svg>
+            </button>
+          </li>
+          <li>
+            <a href="#">Berlin Demo Night</a
+            ><button
+              class="plus"
+              type="button"
+              aria-pressed="false"
+              aria-label="Berlin Demo Night をフォロー"
+            >
+              <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M10 3v14M3 10h14" />
+              </svg>
+            </button>
+          </li>
+        </ul>
+      </section>
+    </main>
+
+    <script src="mock.js"></script>
+    <script>
+      // One row at first; "もっと見る" adds the rest without moving what is there.
+      let more = false
+      function firstRow() {
+        for (const list of document.querySelectorAll('.slides.two')) {
+          const n = Number(getComputedStyle(list).getPropertyValue('--n')) || 4
+          const first = more ? Infinity : n > 2 ? n : 4
+          ;[...list.children].forEach((item, i) => (item.hidden = i >= first))
+        }
+        const shown = document.querySelector(`.slides.two[lang="${document.documentElement.lang}"]`)
+        document.getElementById('more').hidden = !shown.querySelector('[hidden]')
+      }
+      document.getElementById('more').onclick = () => {
+        more = true
+        firstRow()
+      }
+      addEventListener('resize', firstRow)
+      addEventListener('language', firstRow)
+      firstRow()
+    </script>
+  </body>
+</html>

@@ -1,0 +1,1005 @@
+/*
+ * The look settled on 2026-12-25, as the mocks draw it. DESIGN.md holds the
+ * reasons and the rules, and wins where the two differ. The site does not load
+ * this file, and it serves its own subsets of the two faces instead of this import.
+ */
+@import url('https://fonts.googleapis.com/css2?family=LINE+Seed+JP:wght@700;800&family=Outfit:wght@700;800&display=swap');
+
+:root {
+  color-scheme: light;
+  --head: Outfit, 'LINE Seed JP', 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  --text: system-ui, -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  --large: clamp(30px, 3.9vw, 54px);
+  --medium: clamp(26px, 2.8vw, 40px);
+  --small: clamp(20px, 1.9vw, 27px);
+  --label: 17px;
+  --note: 15px;
+  --ink: #000;
+  --paper: #fff;
+  --ink-soft: #595959;
+  --dash: #8c8c8c;
+  --fog: #ebebeb;
+  --danger: #c4161c;
+  --on: #ffd23c;
+  --focus: #5b8cff;
+  --edge: #0000001f;
+  /* The two colours of a slide: the speaker's disc, the reader's disc. */
+  --c1: #ffd23c;
+  --c2: #45c8f2;
+  --line: 2.5px;
+  --panel: 18px;
+  --pad: 30px;
+  /* Springs: discs swing a little past their place, slides do not. */
+  --pop: linear(
+    0,
+    0.03052,
+    0.1074,
+    0.2119,
+    0.3296,
+    0.4495,
+    0.5642,
+    0.6686,
+    0.76,
+    0.837,
+    0.8996,
+    0.9488,
+    0.9857,
+    1.012,
+    1.03,
+    1.04,
+    1.045,
+    1.046,
+    1.044,
+    1.04,
+    1.035,
+    1.029,
+    1.024,
+    1.019,
+    1.014,
+    1.01,
+    1.007,
+    1.004,
+    1.002,
+    1,
+    1
+  );
+  --pop-time: 0.339s;
+  --set: linear(
+    0,
+    0.01593,
+    0.05651,
+    0.1129,
+    0.1786,
+    0.2487,
+    0.3198,
+    0.3894,
+    0.4559,
+    0.5183,
+    0.5759,
+    0.6286,
+    0.6761,
+    0.7188,
+    0.7567,
+    0.7903,
+    0.8198,
+    0.8457,
+    0.8682,
+    0.8877,
+    0.9046,
+    0.9192,
+    0.9317,
+    0.9424,
+    0.9515,
+    0.9593,
+    0.9659,
+    0.9715,
+    0.9762,
+    0.9802,
+    1
+  );
+  --set-time: 0.226s;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 var(--label) / 1.85 var(--text);
+  overflow-x: clip;
+}
+html:lang(en) body {
+  line-height: 1.65;
+}
+/* The words of the other language. */
+html[lang='ja'] main [lang='en'],
+html[lang='en'] main [lang='ja'] {
+  display: none !important;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+figure,
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+ul {
+  list-style: none;
+}
+h1,
+h2,
+h3 {
+  font-family: var(--head);
+  font-weight: 800;
+  line-height: 1.3;
+  word-break: auto-phrase;
+}
+a {
+  color: inherit;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+:focus-visible {
+  outline: 4px solid var(--focus);
+  outline-offset: 3px;
+}
+.large {
+  font-size: var(--large);
+  line-height: 1.2;
+}
+.medium {
+  font-size: var(--medium);
+}
+.small {
+  font-size: var(--small);
+}
+.label {
+  font: 700 var(--label) / 1.35 var(--head);
+}
+.note {
+  font-size: var(--note);
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+.icon {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+/* The frame of every page. Everything begins at the left edge of the logo. */
+.site-header {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 6;
+  height: 72px;
+  padding: 0 var(--pad);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.site-header .brand {
+  display: grid;
+  align-items: center;
+  min-height: 44px;
+  margin-right: auto;
+  font: 800 26px/1 var(--head);
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+main {
+  max-width: calc(1400px + 2 * var(--pad));
+  padding: 84px var(--pad) 130px;
+  overflow-x: clip;
+}
+main > h1.large {
+  margin: 8px 0 32px;
+}
+
+/* button: black for the one thing to do here, white for the others, red for what cannot be undone. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 26px;
+  border: var(--line) solid var(--ink);
+  border-radius: 99px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 700 var(--label) / 1 var(--head);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    color 0.12s,
+    scale 0.12s;
+}
+.button:active {
+  scale: 0.96;
+}
+.button.main,
+.button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.button.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.button.sm {
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: var(--note);
+}
+.button:disabled {
+  background: var(--fog);
+  border-color: var(--fog);
+  color: #757575;
+  cursor: default;
+}
+.button .icon {
+  width: 21px;
+  height: 21px;
+  margin: -2px -1px 0 -4px;
+  stroke-width: 3.4;
+}
+@media (hover: hover) {
+  .button:hover:enabled,
+  a.button:hover {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .button.main:hover:enabled,
+  a.button.main:hover {
+    background: #3d3d3d;
+  }
+  .button.danger:hover:enabled {
+    background: var(--danger);
+    color: var(--paper);
+  }
+}
+
+/* field, input, textarea */
+.field {
+  display: grid;
+  gap: 7px;
+}
+.field > label,
+.name {
+  font: 700 var(--note) / 1.5 var(--head);
+}
+.input {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  border: var(--line) solid var(--ink);
+  border-radius: 26px;
+  background: var(--paper);
+  padding: 0 20px;
+  font: 400 var(--label) / 1.4 var(--text);
+}
+textarea.input {
+  min-height: 124px;
+  padding: 13px 20px;
+  line-height: 1.75;
+  border-radius: var(--panel);
+  resize: vertical;
+}
+.input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.error {
+  font-size: var(--note);
+  line-height: 1.6;
+  font-weight: 700;
+  color: var(--danger);
+  text-wrap: balance;
+  word-break: auto-phrase;
+}
+
+/* switch, checkbox, toggle-group */
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 48px;
+  cursor: pointer;
+}
+.switch input {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 58px;
+  height: 34px;
+  margin: 0;
+  border: var(--line) solid var(--ink);
+  border-radius: 99px;
+  background: var(--paper);
+  cursor: pointer;
+}
+.switch input::before {
+  content: '';
+  position: absolute;
+  left: 3.5px;
+  top: 3.5px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: translate var(--pop-time) var(--pop);
+}
+.switch input:checked {
+  background: var(--ink);
+}
+.switch input:checked::before {
+  translate: 24px 0;
+  background: var(--on);
+}
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.checkbox input {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  border: var(--line) solid var(--ink);
+  border-radius: 9px;
+  background: var(--paper);
+  cursor: pointer;
+}
+.checkbox input:checked {
+  background: var(--ink);
+}
+.checkbox input:checked::before {
+  content: '';
+  width: 13px;
+  height: 7px;
+  border: solid var(--paper);
+  border-width: 0 0 3.4px 3.4px;
+  rotate: -45deg;
+  translate: 0 -2px;
+}
+.toggle-group {
+  display: inline-flex;
+  border: var(--line) solid var(--ink);
+  border-radius: 99px;
+  padding: 3px;
+}
+.toggle-group label {
+  position: relative;
+  cursor: pointer;
+}
+.toggle-group input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.toggle-group span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 99px;
+  font: 700 var(--note) / 1 var(--head);
+  white-space: nowrap;
+}
+.toggle-group input:checked + span {
+  background: var(--ink);
+  color: var(--paper);
+}
+.toggle-group input:focus-visible + span {
+  outline: 4px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* dropdown-menu, dialog, toast, alert, tabs */
+.panel {
+  background: var(--paper);
+  border: var(--line) solid var(--ink);
+  border-radius: var(--panel);
+}
+.menu {
+  padding: 6px;
+  width: max-content;
+  max-width: 100%;
+}
+.menu button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  text-align: left;
+  font: 700 var(--note) / 1.2 var(--head);
+  white-space: nowrap;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .menu button:hover {
+    background: var(--fog);
+  }
+}
+.dialog {
+  width: min(420px, 100%);
+  padding: 22px 24px;
+}
+.dialog h3 {
+  font-size: var(--small);
+}
+.dialog p {
+  margin: 4px 0 16px;
+  overflow-wrap: anywhere;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.toast,
+.notice {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 46px;
+  padding: 5px 22px;
+  border-radius: 99px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 700 var(--note) / 1.4 var(--head);
+}
+.notice {
+  padding-right: 5px;
+}
+.notice button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--on);
+  color: var(--ink);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tabs {
+  display: flex;
+  gap: clamp(16px, 1.7vw, 24px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs button {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font: 700 var(--label) / 1 var(--head);
+  cursor: pointer;
+}
+.tabs span {
+  display: inline-block;
+  padding-bottom: 7px;
+  border-bottom: 4px solid #0000;
+}
+.tabs [aria-selected='true'] {
+  color: var(--ink);
+}
+.tabs [aria-selected='true'] span {
+  border-color: var(--ink);
+}
+
+/* progress, and the line of the pages under a slide */
+.progress {
+  height: 14px;
+  border-radius: 9px;
+  background: #e4e4e4;
+  overflow: hidden;
+}
+.progress i {
+  display: block;
+  height: 100%;
+  border-radius: 9px;
+  background: var(--ink);
+}
+.pages {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+  font: 700 var(--note) / 1 var(--head);
+}
+.pages button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.pages .icon {
+  width: 20px;
+  height: 20px;
+  stroke-width: 3;
+}
+/* Dark up to the page that shows (F03-AC213); --at is how far along it is, 0 to 1. */
+.pages input {
+  appearance: none;
+  flex: 1;
+  height: 44px;
+  margin: 0 10px;
+  color: inherit;
+  background:
+    linear-gradient(currentColor, currentColor) 0 50% / calc(9px + (100% - 18px) * var(--at, 0)) 3px
+      no-repeat,
+    linear-gradient(#0000004d, #0000004d) 0 50% / 100% 3px no-repeat;
+  cursor: pointer;
+}
+.pages input::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: currentColor;
+}
+.pages input::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/*
+ * A slide: right angles, a thin edge laid inside, and two discs that look out
+ * from behind its corners while it is touched. It never grows or moves.
+ */
+.slide {
+  display: block;
+  text-decoration: none;
+  --r: 14px;
+}
+.cover {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  isolation: isolate;
+  container-type: inline-size;
+}
+.cover::before,
+.cover::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: calc(2 * var(--r));
+  height: calc(2 * var(--r));
+  border-radius: 50%;
+  scale: 0;
+  transition: scale 0.09s ease-in;
+}
+.cover::before {
+  left: calc(-1 * var(--r));
+  top: calc(-1 * var(--r));
+  background: var(--c1);
+}
+.cover::after {
+  right: calc(-1 * var(--r));
+  bottom: calc(-1 * var(--r));
+  background: var(--c2);
+}
+/* A mock shows a cover as its title on a colour. On the site this is the picture, or the title on white when there is none. */
+.cover b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  padding: 0 7cqw;
+  background: var(--bg, #fff);
+  color: var(--fg, #000);
+  font: 800 10cqw / 1.3 var(--head);
+  word-break: auto-phrase;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  outline: 1.5px solid var(--edge);
+  outline-offset: -1.5px;
+}
+.slide.draft .cover b {
+  opacity: 0.55;
+}
+.slide.draft .cover {
+  outline: 2.5px dashed var(--dash);
+  outline-offset: -2.5px;
+}
+.slide:is(:hover, :focus-visible, .on) .cover::before,
+.slide:is(:hover, :focus-visible, .on) .cover::after {
+  scale: 1;
+  transition: scale var(--pop-time) var(--pop);
+}
+.slide .by {
+  position: relative;
+  z-index: 1;
+  display: block;
+  margin-top: 11px;
+  font: 700 var(--label) / 1.3 var(--head);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A list of slides: covers and names only. */
+.slides {
+  --r: clamp(38px, 3.4vw, 54px);
+  display: grid;
+  grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
+  gap: clamp(48px, 4.4vw, 70px) clamp(40px, 3.9vw, 60px);
+}
+.slides .slide {
+  --r: inherit;
+}
+@media (min-width: 1680px) {
+  .slides {
+    --n: 5;
+  }
+}
+@media (max-width: 1099px) {
+  .slides {
+    --n: 3;
+  }
+}
+
+/* A gathering: its name as wide as its wall, then everyone's slide. */
+.fit {
+  font-size: var(--fit, 9vw);
+  line-height: 1.06;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+  word-break: normal;
+}
+.fit.long {
+  white-space: normal;
+  line-height: 1.2;
+}
+.fit a {
+  display: grid;
+  align-content: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+.posters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(60px, 5.9vw, 92px) clamp(32px, 4.4vw, 64px);
+}
+.poster {
+  display: grid;
+  gap: clamp(8px, 1vw, 15px);
+  align-content: start;
+}
+.poster:first-child {
+  grid-column: 1 / -1;
+  gap: clamp(10px, 1.55vw, 22px);
+}
+/* Names stand on one line, walls hang from one line. */
+.poster:not(:first-child) {
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: clamp(8px, 1vw, 15px);
+}
+.poster:not(:first-child) .fit {
+  align-self: end;
+}
+.wall {
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 4), minmax(0, 1fr));
+  gap: 6px;
+  align-content: start;
+}
+.wall .slide {
+  --r: clamp(7px, 0.9vw, 14px);
+}
+
+/* People are circles, communities are words. */
+.avatar {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--fog);
+  font: 800 44px/1 var(--head);
+}
+.people {
+  display: flex;
+  gap: clamp(22px, 3.6vw, 56px);
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0 9px 10px 0;
+}
+.person {
+  position: relative;
+  flex: none;
+  width: clamp(104px, 9.6vw, 140px);
+  text-align: center;
+  font: 700 16px/1.35 var(--head);
+}
+.person a,
+.words a {
+  color: inherit;
+  text-decoration: none;
+}
+.person a {
+  display: block;
+}
+.words a {
+  display: grid;
+  align-items: center;
+  min-height: 44px;
+}
+.person .avatar {
+  margin-bottom: 12px;
+}
+.person .plus {
+  position: absolute;
+  right: -9px;
+  top: calc(clamp(104px, 9.6vw, 140px) - 36px);
+}
+.plus {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.plus .icon {
+  width: 34px;
+  height: 34px;
+  padding: 8px;
+  stroke-width: 4.6;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  outline: 4px solid var(--paper);
+}
+.plus[aria-pressed='true'] .icon {
+  background: var(--on);
+  color: var(--ink);
+}
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px clamp(26px, 3.6vw, 56px);
+  font: 800 clamp(30px, 4.6vw, 66px) / 1.3 var(--head);
+  letter-spacing: -0.01em;
+}
+.words li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A row of the author's own slides. Its sign has the colours of the slide once it is public. */
+.rows {
+  display: grid;
+  gap: clamp(26px, 2.6vw, 36px);
+}
+.row {
+  display: grid;
+  grid-template-columns: clamp(118px, 15vw, 190px) minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px 24px;
+}
+.row h3 {
+  font-size: clamp(17px, 1.5vw, 20px);
+  font-weight: 700;
+  line-height: 1.45;
+}
+/* A line of words takes 44px to press without moving what stands around it. */
+.row h3 a,
+.label a {
+  display: inline-block;
+  padding-block: 12px;
+  margin-block: -12px;
+}
+.row h3 a {
+  text-decoration: none;
+}
+.state {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font: 700 var(--note) / 1.4 var(--head);
+  white-space: nowrap;
+}
+/* The exact shape of the sign is the mark of the logo, which is not in the mocks. */
+.pair {
+  position: relative;
+  flex: none;
+  width: 1.5em;
+  height: 1.15em;
+}
+.pair::before,
+.pair::after {
+  content: '';
+  position: absolute;
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 50%;
+}
+.pair::before {
+  left: 0;
+  top: 0;
+  background: var(--c1);
+}
+.pair::after {
+  right: 0;
+  bottom: 0;
+  background: var(--c2);
+}
+.private .pair {
+  --c1: #d2d2d2;
+  --c2: #d2d2d2;
+}
+
+/* Where a file goes. The corners are those of a slide, because the slide will stand there. */
+.zone {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  padding: 24px;
+  background: #fafafa;
+  outline: 3px dashed var(--dash);
+  outline-offset: -3px;
+}
+
+/* The strip of the mocks. Not a part of the site. */
+.mock {
+  position: fixed;
+  z-index: 9;
+  right: 14px;
+  bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 12px;
+  max-width: calc(100vw - 28px);
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: #000c;
+  color: #fff;
+  font:
+    12px/1.6 system-ui,
+    sans-serif;
+}
+.mock button {
+  padding: 0 8px;
+  border: 1px solid #fff9;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.mock [aria-pressed='true'] {
+  background: #fff;
+  color: #000;
+}
+
+/* Not a wide screen: 760px and narrower, upright up to 1099px, or 480px and lower. */
+@media (max-width: 760px), (max-width: 1099px) and (orientation: portrait), (max-height: 480px) {
+  .slides {
+    --n: 2;
+  }
+}
+@media (max-width: 760px) {
+  :root {
+    --pad: 18px;
+    --label: 16px;
+  }
+  .site-header {
+    gap: clamp(6px, 12.2vw - 33px, 14px);
+  }
+  .site-header .brand {
+    font-size: 21px;
+  }
+  .site-header .main {
+    flex: none;
+    width: 44px;
+    padding: 0;
+  }
+  /* Only the mark shows; the word is still read out. */
+  .site-header .main span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .site-header .main .icon {
+    margin: -1px 0 0;
+  }
+  .posters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .poster {
+    grid-column: 1;
+  }
+  .row {
+    grid-template-columns: 38vw minmax(0, 1fr);
+    gap: 4px 16px;
+  }
+  .row .slide {
+    grid-row: span 3;
+    align-self: start;
+  }
+  .row :is(.state, .button) {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+@media (max-width: 600px) {
+  .slides {
+    --n: 1;
+    gap: 40px;
+  }
+  .slides.two {
+    --n: 2;
+    gap: 22px 14px;
+    --r: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
