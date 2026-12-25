@@ -78,7 +78,7 @@
 - **閲覧(`view`)。** 初めて開く読者の 1 回。スライドのページ、`/api/session`、版のすべてのファイル、ページを伝える script。実際の閲覧は、スライドが参照したファイルだけを読むので、これは上限である。
 - **再訪(`revisit`)。** 同じ読者の 2 回目以降。ブラウザがファイルを持ち、検証の要求に `304` を返される。ファイルは内部の呼び出しも R2 の読み出しもしないが、要求と D1 の読み出しは毎回ある(`no-cache` のため)。
 - **アップロード(`upload`)。** 開始、ファイルごとの送信、確定。R2 の Class B は、確定のときの `head` である。
-- **一覧(`list`)。** `topVisitor` と `topMember` は、訪問者とログインした人がトップで「すべて」を開く場面。どちらも最初の HTML (`/`) で先頭 12 件を取得し、`/api/session`、`/api/home/discover`、12 件目の次に続きがあるかを 1 件だけ読む `/api/public/slides` を各 1 回呼ぶ。「フォロー」を開く操作は別なので含まない。`profile` は人のページ、`community` はコミュニティのページ。script と CSS は Static Assets の要求なので数えない([料金](https://developers.cloudflare.com/workers/platform/pricing/))。カードの引用件数は、HTML と記事の引用の既存索引から対象作者のリンクを読み、引用元と引用先の資料を特定して集計する。
+- **一覧(`list`)。** `topVisitor` と `topMember` は、訪問者とログインした人がトップを開く場面。どちらも、最初の HTML (`/`) に、集まりのポスター、「あたらしいスライド」、「あたらしい顔ぶれ」、「コミュニティ」の全部が載り、あとは `/api/session` を 1 回呼ぶだけである。「もっと見る」を押す操作は別なので含まない。`profile` は人のページ、`community` はコミュニティのページ。script と CSS は Static Assets の要求なので数えない([料金](https://developers.cloudflare.com/workers/platform/pricing/))。カードの引用件数は、HTML と記事の引用の既存索引から対象作者のリンクを読み、引用元と引用先の資料を特定して集計する。
 - **表紙(`cover`)。** cache に当たった表紙の 1 枚。viewer のページには、カードの数だけ表紙の要求が付く(最大 24)。
 
 閲覧の試算には、引用・関連発表の欄まで読む場合の通信を含める。匿名で公開版を開くときは、ハンドルの持ち主を別に調べる問い合わせが 1 回減る。表の閲覧・再訪の問い合わせ数は従来の実測値から 1 を引き、読む行数は再計測まで従来の値を使う。30 ファイルの資料を開いた時点で 36 クエリ(版のファイルは 1 つにつき 1 クエリ)。欄に近づくと追加で 1 リクエスト・5 クエリ・40,020 行を使う。欄を表示しない閲覧は、この追加分を使わない。
@@ -94,8 +94,8 @@
 | view large | 104 | 100 | 111 | 40,327 | 0 | 0 | 100 | 2,248 |
 | revisit large | 104 | 0 | 111 | 40,327 | 0 | 0 | 0 | 1,957 |
 | upload large | 102 | 0 | 927 | 1,636 | 613 | 100 | 102 | 7,316 |
-| list topVisitor | 4 | 0 | 8 | 3,652 | 0 | 0 | 0 | 37 |
-| list topMember | 4 | 0 | 31 | 3,649 | 0 | 0 | 0 | 68 |
+| list topVisitor | 2 | 0 | 5 | 3,200 | 0 | 0 | 0 | 31 |
+| list topMember | 2 | 0 | 19 | 3,288 | 0 | 0 | 0 | 69 |
 | list profile | 1 | 0 | 9 | 30,473 | 0 | 0 | 0 | 138 |
 | list community | 1 | 0 | 6 | 226 | 0 | 0 | 0 | 12 |
 | cover | 1 | 1 | 1 | 2 | 0 | 0 | 0 | 9 |
@@ -174,8 +174,8 @@ D1 容量   = slides × d1BytesPerSlide ÷ 10⁹                                
 | ---: | ---: | --- |
 | 10,000 | $5.00 | - |
 | 100,000 | $6.49 | workersCpu, r2Storage |
-| 1,000,000 | $103.49 | workersRequests, workersCpu, r2Storage, r2ClassB, d1RowsRead, logs, email |
-| 10,000,000 | $1434.55 | workersRequests, workersCpu, r2Storage, r2ClassA, r2ClassB, d1RowsRead, logs, analytics, email |
+| 1,000,000 | $103.01 | workersRequests, workersCpu, r2Storage, r2ClassB, d1RowsRead, logs, email |
+| 10,000,000 | $1429.81 | workersRequests, workersCpu, r2Storage, r2ClassA, r2ClassB, d1RowsRead, logs, analytics, email |
 
 読み方は次のとおり。
 
@@ -188,8 +188,8 @@ D1 容量   = slides × d1BytesPerSlide ÷ 10⁹                                
 | ---: | ---: | --- |
 | 10,000 | $5.00 | - |
 | 100,000 | $6.40 | workersCpu, r2Storage |
-| 1,000,000 | $81.55 | workersRequests, workersCpu, r2Storage, d1RowsRead, logs, email |
-| 10,000,000 | $1187.95 | workersRequests, workersCpu, r2Storage, r2ClassA, r2ClassB, d1RowsRead, logs, analytics, email |
+| 1,000,000 | $81.08 | workersRequests, workersCpu, r2Storage, d1RowsRead, logs, email |
+| 10,000,000 | $1183.21 | workersRequests, workersCpu, r2Storage, r2ClassA, r2ClassB, d1RowsRead, logs, analytics, email |
 
 ## 本番で測る手順
 
