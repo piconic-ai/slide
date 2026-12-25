@@ -48,9 +48,7 @@ const slide = (kind: CarouselKind, by: number) => {
  */
 export function HomeCarousel(props: HomeCarouselProps) {
   // What each press saved, by the card's key (`kind:handle`): true for a
-  // follow, false for an unfollow; and the key of the one being sent. A
-  // card's button is drawn here, not in a component of its own: a component
-  // inside a loop is not hydrated.
+  // follow, false for an unfollow; and the key of the one being sent.
   const [followed, setFollowed] = createSignal<Record<string, boolean>>({})
   const [pending, setPending] = createSignal<string | null>(null)
   const t = homeText[props.lang]
