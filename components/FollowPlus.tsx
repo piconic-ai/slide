@@ -7,7 +7,11 @@ import {
   onCleanup,
   onMount,
 } from '@barefootjs/client'
-import { followRequest, type FollowKind } from '../src/site/home-follow'
+import {
+  followRequest,
+  type FollowKind,
+  type FollowRequest,
+} from '../src/site/home-follow'
 import { homeText } from '../src/site/home-text'
 import type { Lang } from '../src/site/i18n'
 import { FOLLOWED_MARK, PLUS_MARK } from '../src/site/plus-mark'
@@ -15,8 +19,9 @@ import { Toggle } from './ui/toggle'
 
 /**
  * Follows a person or a community where they are named, and unfollows them on
- * another press (F44-AC46, F44-AC21). Someone who is not signed in gets the way
- * to sign in instead (components/FollowOffer.tsx).
+ * another press (F44-AC46, F44-AC21). It turns with the press, takes no other
+ * one until the answer, and goes back when that was not saved. Someone who is
+ * not signed in gets the way to sign in instead (components/FollowOffer.tsx).
  */
 export function FollowPlus(props: {
   lang: Lang
@@ -29,26 +34,34 @@ export function FollowPlus(props: {
   followsYou: boolean
 }) {
   const t = homeText[props.lang]
+  // It stays the same while the button is on or off, which is told apart from it.
+  const label =
+    props.followsYou && !props.following
+      ? t.followBackOf(props.name)
+      : t.followOf(props.name)
   const [following, setFollowing] = createSignal(props.following)
-  const [pending, setPending] = createSignal(false)
+  const [saving, setSaving] = createSignal(false)
   let left = false
   let gone = false
-  const [, write] = createMutation(() => {
-    const { path, fields } = followRequest(
-      props.kind,
-      props.handle,
-      following(),
-    )
-    return http.post<{ following: boolean }>(
-      path,
-      new URLSearchParams(fields),
-      {
-        headers: { Accept: 'application/json' },
-      },
-    )
-  })
+  let request: FollowRequest
+  const [, send] = createMutation(() =>
+    http.post<{ following: unknown }>(
+      request.path,
+      new URLSearchParams(request.fields),
+      { headers: { Accept: 'application/json' } },
+    ),
+  )
+  /** Whether they are followed now, or null when it may not have been saved. */
+  const save = async () => {
+    try {
+      const said = await send()
+      return typeof said?.following === 'boolean' ? said.following : null
+    } catch {
+      return null
+    }
+  }
   const leave = () => {
-    left = pending()
+    left = saving()
   }
   // A page that was put away cannot know what became of its request.
   const restore = (event: PageTransitionEvent) => {
@@ -64,31 +77,23 @@ export function FollowPlus(props: {
     window.removeEventListener('pageshow', restore)
   })
   const press = async () => {
-    if (pending()) return
-    setPending(true)
-    try {
-      const result = await write()
-      if (!gone && typeof result?.following === 'boolean')
-        setFollowing(result.following)
-    } catch {
-      // It stays as it was, for another try.
-    } finally {
-      if (!gone) setPending(false)
-    }
+    if (saving()) return
+    const before = following()
+    request = followRequest(props.kind, props.handle, before)
+    setSaving(true)
+    setFollowing(!before)
+    const answer = await save()
+    if (gone) return
+    setFollowing(answer ?? before)
+    setSaving(false)
   }
   return (
     <Toggle
       type="button"
       className="plus"
       pressed={following()}
-      aria-label={
-        following()
-          ? t.unfollowOf(props.name)
-          : props.followsYou
-            ? t.followBackOf(props.name)
-            : t.followOf(props.name)
-      }
-      disabled={pending()}
+      aria-label={label}
+      aria-busy={saving() ? 'true' : undefined}
       onClick={press}
     >
       <svg viewBox="0 0 28 28" aria-hidden="true">

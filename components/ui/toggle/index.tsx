@@ -11,8 +11,8 @@ interface ToggleProps extends Omit<ButtonHTMLAttributes, 'className'> {
 
 /**
  * A button that stays on until it is pressed again, from the BarefootJS
- * registry and drawn as DESIGN.md says. Whoever uses it holds the state; its
- * name says what pressing it does now.
+ * registry and drawn as DESIGN.md says. Whoever uses it holds the state. Its
+ * name is the same on and off: the state is read out beside it.
  */
 function Toggle({ pressed, className, children, ...props }: ToggleProps) {
   return (

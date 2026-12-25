@@ -2,7 +2,6 @@ import { expect, test } from 'vitest'
 import { deckMoreQuery } from './home-more'
 import {
   firstSlides,
-  HOME_SLIDES_FIRST,
   HOME_SLIDES_STEP,
   receiveSlides,
   type HomeSlide,
@@ -26,8 +25,12 @@ const after = (at: number) =>
   deckMoreQuery({ at, handle: 'bob', slug: `s${at}` }, HOME_SLIDES_STEP)
 const nowhere = () => false
 
-test('F44-AC13: Given first slides hidden on a narrower screen, When a press of "show more" shows them and what it asked for, Then no more than a hundred are added', () => {
-  expect(HOME_SLIDES_FIRST + HOME_SLIDES_STEP).toBeLessThanOrEqual(100)
+test('F44-AC13: Given first slides of which a narrower screen hides some, When "show more" asks for the rest, Then a hundred are added at most, the hidden ones among them', () => {
+  const first = [5, 4, 3, 2, 1].map(slide)
+  const { next } = firstSlides(first, true)
+  // One more than is shown is asked for, to learn whether the list goes on.
+  const shown = Number(new URLSearchParams(next!).get('limit')) - 1
+  expect(first.length + shown).toBe(100)
 })
 
 test('F44-AC42: Given the first slides of the page, When more stand after them, Then the list goes on from the last, and else it ends', () => {

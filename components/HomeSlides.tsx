@@ -17,6 +17,7 @@ import {
 } from '../src/site/home-slides'
 import { homeText } from '../src/site/home-text'
 import type { Lang } from '../src/site/i18n'
+import { keepFocus } from '../src/site/more-focus-client'
 import { onPoster } from '../src/site/more-posters-client'
 import type { ReceiveCaps } from '../src/translations/receive-caps'
 import { HomeSlideCard } from './HomeSlideCard'
@@ -53,6 +54,18 @@ export function HomeSlides(props: {
     ...props.first,
     ...list().added.flatMap((added) => added.slides),
   ])
+  let section: HTMLElement | undefined
+  let button: HTMLElement | undefined
+  /** How many cards stood on the screen before the last press. */
+  let stood = 0
+  const cards = () => [
+    ...(section?.querySelectorAll<HTMLElement>('.slide-list > li') ?? []),
+  ]
+  /** Makes a change after which there may be no more to ask for. */
+  const change = (by: () => void) =>
+    button
+      ? keepFocus(button, by, () => cards()[stood]?.querySelector('a'))
+      : by()
   createEffect(() => {
     const came = answer()
     const query = untrack(() => asked())
@@ -72,7 +85,7 @@ export function HomeSlides(props: {
       came,
       (href) => standing.has(href) || onPoster(href),
     )
-    setList(next)
+    change(() => setList(next))
     // All of them stand on posters: go on until there is one to show.
     if (next.next !== null && !next.added.at(-1)?.slides.length)
       setAsked(next.next)
@@ -80,8 +93,11 @@ export function HomeSlides(props: {
   // Set on the client only: the request never runs on the server.
   const [failed, setFailed] = createSignal(false)
   createEffect(() => setFailed(load.error() !== undefined))
-  const press = () => {
-    setOpen(true)
+  const press = (event: MouseEvent) => {
+    if (load.isPending()) return
+    button = event.currentTarget as HTMLElement
+    stood = cards().filter((card) => card.getClientRects().length > 0).length
+    change(() => setOpen(true))
     if (failed()) load()
     else setAsked(list().next)
   }
@@ -92,6 +108,9 @@ export function HomeSlides(props: {
       data-open={open() ? '' : undefined}
       data-count={props.first.length}
       data-more={list().next === null ? undefined : ''}
+      ref={(element: HTMLElement) => {
+        section = element
+      }}
     >
       <h2 id="home-slides-title">{t.newSlides}</h2>
       {props.translationCaps ? (
@@ -112,13 +131,11 @@ export function HomeSlides(props: {
         </ul>
       </div>
       <div className="home-more">
-        <p role="status" hidden={!failed()}>
-          {failed() ? t.moreFailed : ''}
-        </p>
+        <p role="status">{failed() ? t.moreFailed : ''}</p>
         <Button
           type="button"
           variant="outline"
-          disabled={/* @client */ load.isPending()}
+          aria-busy={/* @client */ load.isPending() ? 'true' : undefined}
           onClick={press}
         >
           {failed() ? t.retry : t.more}
