@@ -52,7 +52,7 @@ test('F44-AC37: Given a gathering, When its poster is drawn, Then its name leads
 })
 
 test.each([true, false])(
-  'F44-AC49, F44-AC52: Given covers, When they are drawn with first=%s, Then each small one is read as it comes near, in the width it is shown at, and a slide without one has no image',
+  'F44-AC52: Given covers, When they are drawn with first=%s, Then each small one is read in the width it is shown at, and a slide without one has no image',
   (first) => {
     const images = drawn(first).all('img')
     expect(images.map(({ attribs }) => attribs.src)).toEqual([
@@ -60,10 +60,29 @@ test.each([true, false])(
       '/covers/small/480/external-talk/7',
     ])
     for (const { attribs } of images) {
-      expect(attribs.loading).toBe('lazy')
       expect(attribs.srcset).toMatch(/ 480w, \S+ 960w$/)
       expect(attribs.sizes).toBe(coverSizes(3, first))
     }
+  },
+)
+
+test.each([
+  [3, true, 3],
+  [9, true, 6],
+  [58, true, 10],
+  [3, false, 0],
+])(
+  'F44-AC49: Given %i covers with first=%s, When they are drawn, Then the first %i are read at once, and each other as it comes near',
+  (slides, first, atOnce) => {
+    const [slide] = poster.slides
+    expect(
+      drawn(first, Array(slides).fill(slide))
+        .all('img')
+        .map(({ attribs }) => attribs.loading),
+    ).toEqual([
+      ...Array(atOnce).fill(undefined),
+      ...Array(slides - atOnce).fill('lazy'),
+    ])
   },
 )
 

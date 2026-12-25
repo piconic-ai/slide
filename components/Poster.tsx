@@ -1,6 +1,11 @@
 import { smallCoverSources } from '../src/covers/small-cover-path'
 import type { Poster as Gathered } from '../src/site/home-posters'
-import { coverSizes, posterSize, widthDigits } from '../src/site/poster-shape'
+import {
+  coversAtOnce,
+  coverSizes,
+  posterSize,
+  widthDigits,
+} from '../src/site/poster-shape'
 
 /**
  * A gathering as its name and the covers of everyone's slides (F44-AC37). The
@@ -16,6 +21,7 @@ export function Poster(props: {
   const poster = props.poster
   const slides = poster.slides
   const sizes = coverSizes(slides.length, props.first)
+  const atOnce = coversAtOnce(slides.length, props.first)
   return (
     <section className="poster">
       <h2 className="poster-name" {...widthDigits(poster.width)}>
@@ -24,7 +30,7 @@ export function Poster(props: {
         </a>
       </h2>
       <ul className="poster-slides" data-size={posterSize(slides.length)}>
-        {slides.map((slide) => (
+        {slides.map((slide, n) => (
           <li key={slide.href}>
             <a
               className="slide"
@@ -41,7 +47,7 @@ export function Poster(props: {
                     data-cover=""
                     {...smallCoverSources(slide.cover, sizes)}
                     alt=""
-                    loading="lazy"
+                    loading={n < atOnce ? undefined : 'lazy'}
                     decoding="async"
                     referrerpolicy="no-referrer"
                   />
