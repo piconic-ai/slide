@@ -83,6 +83,11 @@ const namesIn = (html: string) =>
     ({ attribs }) => attribs.class === 'poster-name',
     parseDocument(html).children,
   ).map((name) => DomUtils.textContent(name))
+const slidesIn = (html: string) =>
+  DomUtils.findAll(
+    ({ attribs }) => attribs.class === 'slide',
+    parseDocument(html).children,
+  ).map(({ attribs }) => attribs['aria-label'])
 
 const all = { limit: 100, after: null }
 const slidesOf = ({ posters }: Posters) =>
@@ -413,7 +418,10 @@ test('F44-AC39, F44-AC50: Given a reader whose account is suspended, When they a
   const response = await open('/api/home/posters?at=9999&key=-', alice)
 
   expect(response.status).toBe(200)
-  expect(slidesOf(await response.json())).toEqual([['three', 'two']])
+  expect(slidesIn(((await response.json()) as More).html)).toEqual([
+    'three',
+    'two',
+  ])
 })
 
 test('Given a listing whose stored address cannot be read, When posters are read, Then it does not make up the two slides', async () => {
