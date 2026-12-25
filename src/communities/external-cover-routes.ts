@@ -18,7 +18,8 @@ export async function externalTalkCover(
   const talk = await readPublicExternalTalk(env.DB, id)
   if (!talk) return null
   const own = serviceOrigins(env)
-  const source = publicEmbedUrl(talk.url, own)
+  // The page may be at an HTTP address; its image may not.
+  const source = publicEmbedUrl(talk.url, own, true)
   if (!source) return null
 
   const now = Date.now()
