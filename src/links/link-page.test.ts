@@ -988,7 +988,8 @@ test('F47-AC19: Given hosted and external talks, When readers open the author an
       body.indexOf('href="/@owner/hosted"'),
     )
   }
-  expect(await flat('/')).not.toContain(canonical)
+  // On the top page it stands on the poster of its gathering (F44-AC37).
+  expect(await flat('/')).toContain(canonical)
   await orm
     .insert(mutes)
     .values({ muter_user_id: '2', muted_user_id: OWNER_ID, created_at: 1 })
@@ -1001,7 +1002,7 @@ test('F47-AC19: Given hosted and external talks, When readers open the author an
     .prepare('UPDATE external_slides SET published_at=NULL WHERE deck_id=?')
     .bind('registered')
     .run()
-  for (const path of ['/@owner', KANAGAWA_PAGE, '/link/example.org/venue'])
+  for (const path of ['/', '/@owner', KANAGAWA_PAGE, '/link/example.org/venue'])
     expect(await flat(path)).not.toContain(canonical)
 })
 
