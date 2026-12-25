@@ -49,9 +49,7 @@ test('Given the built top page, When it is requested, Then the initial HTML is s
   expect(main).toContain('スライドをここにドロップ')
   expect(main).not.toContain('共有用の URL ができます。')
   // The frame cannot take a file yet, and says so by being disabled.
-  expect(main).toMatch(
-    /<button[^>]*disabled[^>]*>HTML スライドを選ぶ（HTML・ZIP）<\/button>/,
-  )
+  expect(main).toMatch(/<button[^>]*disabled[^>]*>ファイルを選ぶ<\/button>/)
   // The lists are filled in after the page loads, under one row of tabs.
   expect(main).toMatch(/<div class="home-list home-tabs"/)
   expect(main).not.toContain('自分のスライド')

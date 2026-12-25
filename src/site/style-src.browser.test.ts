@@ -312,7 +312,7 @@ test('Given an author on their slides, When they drop a file and it is received,
     if (route.request().method() === 'PUT') await release.promise
     await route.fallback()
   })
-  const bar = page.locator(`${zone} [role="progressbar"]`)
+  const bar = page.locator(zone).getByRole('progressbar')
   try {
     await dropFiles(page, zone, [
       {

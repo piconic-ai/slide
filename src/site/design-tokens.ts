@@ -59,6 +59,7 @@ export const designTokensCss = `:root {
   --border: ${frameColors.border};
   --input: #000000;
   --dash: #8c8c8c;
+  --zone: #fafafa;
   --ring: ${frameColors.ring};
   --on: #ffd23c;
   --stage: ${stageColors.stage};

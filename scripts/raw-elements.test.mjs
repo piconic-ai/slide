@@ -8,7 +8,7 @@ import { filesBelow } from './route-table.mjs'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 /**
- * Buttons and fields that files still write themselves. The numbers only go
+ * Buttons, fields and bars that files still write themselves. The numbers only go
  * down: take the part from `components/ui` (docs/dev/redesign.md, "registry
  * の部品を取り込む"), lower the count, and delete the entry at zero. On a
  * rename or a split, move the entry. A new file has no entry.
@@ -38,7 +38,7 @@ const KNOWN = {
   'src/site/settings-profile-frame.tsx': { input: 1 },
 }
 
-it('Given the markup of the service, when the buttons and fields it writes itself are counted, then only the recorded ones are found, and the rest come from components/ui', () => {
+it('Given the markup of the service, when the buttons, fields and bars it writes itself are counted, then only the recorded ones are found, and the rest come from components/ui', () => {
   const found = {}
   for (const path of ['src', 'components'].flatMap((dir) =>
     filesBelow(dir).map((file) => `${dir}/${file}`),
@@ -54,12 +54,12 @@ it('Given the markup of the service, when the buttons and fields it writes itsel
 describe('rawElements', () => {
   const count = (text) => rawElements('page.tsx', text)
 
-  it('Given buttons and fields of a page, when counted, then each tag has its number', () => {
+  it('Given buttons, fields and a bar of a page, when counted, then each tag has its number', () => {
     expect(
       count(
-        'const a = <p><button>x</button><input/><input type="email"/><textarea></textarea><select></select></p>',
+        'const a = <p><button>x</button><input/><input type="email"/><textarea></textarea><select></select><progress/></p>',
       ),
-    ).toEqual({ button: 1, input: 2, textarea: 1, select: 1 })
+    ).toEqual({ button: 1, input: 2, textarea: 1, select: 1, progress: 1 })
   })
 
   it('Given a hidden input, a part, a string or a comment, when counted, then none is one', () => {

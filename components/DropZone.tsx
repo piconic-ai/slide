@@ -1,6 +1,7 @@
 'use client'
 
 import { Button } from './ui/button'
+import { Progress } from './ui/progress'
 import { createMemo, createSignal, onCleanup } from '@barefootjs/client'
 import { ExternalSlideForm } from './ExternalSlideForm'
 import { frameMarkTarget } from '../src/help/frame-places'
@@ -8,14 +9,20 @@ import { DROP_ACCEPT } from '../src/drops/accept'
 import { mark, stash } from '../src/drops/browser-client'
 import { receiveDrops, type DropView } from '../src/drops/receiver-client'
 import { resumeSource } from '../src/external-slides/pending-client'
-import { stashSignInPath } from '../src/drops/stash'
+import { stashSignInPath, type StashPlace } from '../src/drops/stash'
 import { dropText, formatBytes } from '../src/drops/text'
 import type { Lang } from '../src/site/i18n'
 
 interface DropZoneProps {
   lang: Lang
-  placement: 'home' | 'list' | 'first' | 'replace'
+  /**
+   * Where the frame stands: on the page to upload, on the top page, over the
+   * list of slides, or on the page of one slide, before and after its first
+   * version.
+   */
+  placement: 'upload' | 'home' | 'list' | 'first' | 'replace'
   title: string
+  /** Said under the button in place of the kinds and sizes it takes. */
   note?: string
   slug?: string
 }
@@ -24,6 +31,7 @@ const marker = (present: boolean) => (present ? '' : undefined)
 
 function zoneClass(placement: DropZoneProps['placement'], member: boolean) {
   const classes = {
+    upload: 'drop-zone drop-zone-large',
     home: member ? 'drop-zone' : 'drop-zone drop-zone-large',
     list: 'drop-zone',
     first: 'drop-zone drop-zone-first',
@@ -32,20 +40,13 @@ function zoneClass(placement: DropZoneProps['placement'], member: boolean) {
   return classes[placement]
 }
 
-const chooseLabelOf = (lang: Lang) =>
-  lang === 'en'
-    ? 'Choose slides (HTML or ZIP)'
-    : 'HTML スライドを選ぶ（HTML・ZIP）'
+/** The page a guest comes back to; the other frames are for members only. */
+const returnOf = (placement: DropZoneProps['placement']): StashPlace | null =>
+  placement === 'upload' ? 'upload' : placement === 'home' ? 'top' : null
 
 /** A new slide, or a new version of the slide this frame belongs to. */
 const targetOf = (slug: string | undefined) =>
   slug ? { kind: 'version' as const, slug } : { kind: 'new' as const }
-
-/** A guest on the top page signs in before a pasted URL is registered. */
-const isGuestAtHome = (
-  placement: DropZoneProps['placement'],
-  member: boolean,
-) => placement === 'home' && !member
 
 /**
  * Once sign-in is known: a member continues the URL they pasted before
@@ -60,20 +61,23 @@ function membershipKnown(zone: HTMLElement, signed: boolean) {
 export function DropZone(props: DropZoneProps) {
   const help = frameMarkTarget('drop-source', props.lang)
   const words = dropText(props.lang)
-  const chooseLabel = chooseLabelOf(props.lang)
   const target = targetOf(props.slug)
+  const place = returnOf(props.placement)
   const [view, setView] = createSignal<DropView>({ kind: 'idle' })
   const [mounted, setMounted] = createSignal(false)
   const [ready, setReady] = createSignal(false)
   const [over, setOver] = createSignal(false)
   const [member, setMember] = createSignal(false)
-  const visibleFile = createMemo(() => {
-    const state = view()
-    return state.kind === 'idle' ? null : state.file
-  })
+  const idle = createMemo(() => view().kind === 'idle')
+  /** The title only asks to drag a file here, which a finger cannot. */
+  const byMouse = createMemo(
+    () => props.placement === 'upload' && idle() && !over(),
+  )
   const fileLabel = createMemo(() => {
-    const file = visibleFile()
-    return file ? words.pickedFile(file.name, formatBytes(file.size)) : ''
+    const state = view()
+    return state.kind === 'idle'
+      ? ''
+      : words.pickedFile(state.file.name, formatBytes(state.file.size))
   })
   const picked = createMemo(
     () => view().kind === 'picked' || view().kind === 'retry',
@@ -90,9 +94,12 @@ export function DropZone(props: DropZoneProps) {
   })
   const signInHref = createMemo(() => {
     const state = view()
-    return state.kind === 'picked' ? stashSignInPath(state.token) : undefined
+    return state.kind === 'picked' && place
+      ? stashSignInPath(place, state.token)
+      : undefined
   })
   const title = createMemo(() => {
+    if (over()) return words.release
     switch (view().kind) {
       case 'idle':
         return props.title
@@ -108,9 +115,9 @@ export function DropZone(props: DropZoneProps) {
     const state = view()
     switch (state.kind) {
       case 'idle':
-        return props.note
+        return props.note ?? words.limits
       case 'receiving':
-        return state.file.name
+        return fileLabel()
       case 'retry':
         return words.notReceivedNote
       case 'picked':
@@ -147,7 +154,7 @@ export function DropZone(props: DropZoneProps) {
     receiver = receiveDrops(
       props.lang,
       target,
-      props.placement === 'home',
+      place !== null,
       current.signal,
       change,
       refresh,
@@ -177,6 +184,12 @@ export function DropZone(props: DropZoneProps) {
   const dragging = (event: DragEvent) => {
     event.preventDefault()
     if (view().kind !== 'receiving') setOver(true)
+  }
+  // While a file is over the frame, the parts in it let the pointer through
+  // (page-style.ts), so only the frame itself is left. Which element is entered
+  // instead is not asked: Safari does not say.
+  const left = (event: DragEvent) => {
+    if (event.target === event.currentTarget) setOver(false)
   }
   const drop = (event: DragEvent) => {
     event.preventDefault()
@@ -213,119 +226,134 @@ export function DropZone(props: DropZoneProps) {
       className={zoneClass(props.placement, member())}
       data-drop-zone={props.slug ? 'replace' : 'new'}
       data-deck={props.slug}
-      data-drop-stash={marker(props.placement === 'home')}
+      data-drop-stash={marker(place !== null)}
+      data-mounted={marker(mounted())}
       data-busy={marker(view().kind === 'receiving')}
       data-picked={marker(picked())}
       data-over={marker(over())}
-      onDragEnter={dragging}
-      onDragOver={dragging}
-      onDragLeave={(event: DragEvent) => {
-        if (!zone?.contains(event.relatedTarget as Node | null)) setOver(false)
-      }}
-      onDrop={drop}
     >
-      {!props.slug && (
-        <a
-          className="help-mark"
-          href={help.href}
-          aria-label={help.label}
-          title={help.label}
-        >
-          <span aria-hidden="true">?</span>
-        </a>
-      )}
-      {props.placement === 'home' ? (
-        <h1 className="drop-title" data-drop-title="" tabindex={-1}>
-          {title()}
-        </h1>
-      ) : (
-        <p className="drop-title" data-drop-title="" tabindex={-1}>
-          {title()}
-        </p>
-      )}
-      <Button
-        type="button"
-        variant="outline"
-        data-drop-choose=""
-        disabled={!ready()}
-        hidden={view().kind !== 'idle'}
-        onClick={choose}
+      <div
+        className="drop-frame"
+        onDragEnter={dragging}
+        onDragOver={dragging}
+        onDragLeave={left}
+        onDrop={drop}
       >
-        {chooseLabel}
-      </Button>
-      <input
-        type="file"
-        data-drop-input=""
-        accept={DROP_ACCEPT}
-        aria-label={chooseLabel}
-        hidden
-        onChange={select}
-      />
+        {!props.slug && props.placement !== 'upload' && (
+          <a
+            className="help-mark"
+            href={help.href}
+            aria-label={help.label}
+            title={help.label}
+          >
+            <span aria-hidden="true">?</span>
+          </a>
+        )}
+        <svg className="drop-mark" viewBox="0 0 28 28" aria-hidden="true">
+          <path d="M14 18.5V4.5M8.5 10l5.5-5.5 5.5 5.5M4 17v6.5h20v-6.5" />
+        </svg>
+        <p
+          className="drop-refusal"
+          role={refusal() ? 'alert' : undefined}
+          data-refusal={marker(!!refusal())}
+          hidden={!refusal()}
+        >
+          {refusal()?.message ?? ''}
+          {refusal()?.help && (
+            <>
+              {' '}
+              <a className="help-link" href={refusal()?.help?.href}>
+                {refusal()?.help?.label}
+              </a>
+            </>
+          )}
+        </p>
+        {props.placement === 'home' ? (
+          <h1 className="drop-title" data-drop-title="" tabindex={-1}>
+            {title()}
+          </h1>
+        ) : (
+          <p
+            className="drop-title"
+            data-drop-title=""
+            data-by-mouse={marker(byMouse())}
+            tabindex={-1}
+          >
+            {title()}
+          </p>
+        )}
+        <p className="drop-or" hidden={!idle()}>
+          {words.or}
+        </p>
+        <Button
+          type="button"
+          variant={props.slug ? 'outline' : 'default'}
+          data-drop-choose=""
+          disabled={!ready()}
+          hidden={!idle()}
+          onClick={choose}
+        >
+          {words.choose}
+        </Button>
+        <input
+          type="file"
+          data-drop-input=""
+          accept={DROP_ACCEPT}
+          aria-label={words.choose}
+          hidden
+          onChange={select}
+        />
+        <div className="drop-picked" hidden={!picked()}>
+          <p className="drop-file">{fileLabel()}</p>
+          <a
+            className="button-primary"
+            data-drop-sign-in=""
+            href={signInHref()}
+            hidden={view().kind !== 'picked'}
+            onClick={remember}
+          >
+            {words.signInToContinue}
+          </a>
+          <Button
+            type="button"
+            data-drop-retry=""
+            hidden={view().kind !== 'retry'}
+            onClick={again}
+          >
+            {words.sendAgain}
+          </Button>
+          <Button type="button" variant="outline" onClick={another}>
+            {words.pickAnother}
+          </Button>
+        </div>
+        <p className="drop-note" data-drop-note="">
+          {note()}
+        </p>
+        <Progress
+          value={progress()?.received ?? 0}
+          max={progress()?.total}
+          aria-valuetext={
+            progress()
+              ? words.progress(progress()!.received, progress()!.total)
+              : undefined
+          }
+          hidden={!progress()}
+        />
+        <p
+          className="drop-status"
+          role={progress() ? 'status' : undefined}
+          hidden={!progress()}
+        >
+          {progress() ? words.receivingNote : ''}
+        </p>
+      </div>
       {!props.slug && (
         <ExternalSlideForm
           lang={props.lang}
-          guest={isGuestAtHome(props.placement, member())}
-          ready={ready()}
-          hidden={view().kind !== 'idle'}
+          signIn={member() ? null : place}
+          ready={ready() && idle()}
         />
       )}
-      <div className="drop-picked" hidden={!picked()}>
-        <p className="drop-file">{fileLabel()}</p>
-        <a
-          className="button-primary"
-          data-drop-sign-in=""
-          href={signInHref()}
-          hidden={view().kind !== 'picked'}
-          onClick={remember}
-        >
-          {words.signInToContinue}
-        </a>
-        <Button
-          type="button"
-          data-drop-retry=""
-          hidden={view().kind !== 'retry'}
-          onClick={again}
-        >
-          {words.sendAgain}
-        </Button>
-        <Button type="button" variant="outline" onClick={another}>
-          {words.pickAnother}
-        </Button>
-      </div>
-      <p className="drop-note" data-drop-note="" hidden={!note()}>
-        {note()}
-      </p>
-      <progress
-        className="drop-progress"
-        value={progress()?.received ?? 0}
-        max={progress()?.total}
-        role={mounted() ? 'progressbar' : undefined}
-        aria-valuemin="0"
-        aria-valuemax={progress()?.total}
-        aria-valuenow={progress()?.received}
-        aria-valuetext={
-          progress()
-            ? words.progress(progress()!.received, progress()!.total)
-            : undefined
-        }
-        hidden={!progress()}
-      />
-      <p
-        className="drop-status"
-        role={refusal() ? 'alert' : progress() ? 'status' : undefined}
-        data-refusal={marker(!!refusal())}
-        hidden={!refusal() && !progress()}
-      >
-        {refusal()?.message ?? (progress() ? words.receivingNote : '')}
-        {refusal()?.help && (
-          <>
-            {' '}
-            <a className="help-link" href={refusal()?.help?.href}>
-              {refusal()?.help?.label}
-            </a>
-          </>
-        )}
-      </p>
     </section>
   )
 }

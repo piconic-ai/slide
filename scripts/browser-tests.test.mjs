@@ -45,7 +45,7 @@ const KNOWN = {
   'src/communities/list-title-translation.browser.test.ts': 3,
   'src/covers/shot-frame.browser.test.ts': 6,
   'src/decks/edit-page.browser.test.ts': 2,
-  'src/drops/drop.browser.test.ts': 29,
+  'src/drops/drop.browser.test.ts': 30,
   'src/drops/stash.browser.test.ts': 21,
   'src/embed/embed.browser.test.ts': 12,
   'src/exports/export-download.browser.test.ts': 1,

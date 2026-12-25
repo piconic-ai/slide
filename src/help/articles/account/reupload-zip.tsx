@@ -10,7 +10,7 @@ export default defineArticle({
     lead: () => (
       <>
         受け取った zip
-        は、展開せずにそのまま、トップか「スライドの管理」にドロップすると、同じファイルの版として置き直せます。
+        は、展開せずにそのまま、アップロードの画面か「スライドの管理」にドロップすると、同じファイルの版として置き直せます。
       </>
     ),
     body: () => (
@@ -18,8 +18,7 @@ export default defineArticle({
         <ol>
           <li>
             受け取った zip
-            を展開しないまま、トップか「スライドの管理」にドロップします(「HTML
-            スライドを選ぶ（HTML・ZIP）」からも選べます)。
+            を展開しないまま、アップロードの画面か「スライドの管理」にドロップします(「ファイルを選ぶ」からも選べます)。
           </li>
           <li>
             受け取りが終わると、スライドの編集の画面が開きます。ファイルの中身は、書き出したときと同じです。
@@ -59,16 +58,16 @@ export default defineArticle({
     title: 'Put up a zip you exported again',
     lead: () => (
       <>
-        Drop the zip you took, without unpacking it, on the top page or on “Your
-        slides”, and it is put up again as a version with the same files.
+        Drop the zip you took, without unpacking it, on the upload page or on
+        “Your slides”, and it is put up again as a version with the same files.
       </>
     ),
     body: () => (
       <>
         <ol>
           <li>
-            Drop the zip on the top page or on “Your slides” without unpacking
-            it (you can also choose it with “Choose slides (HTML or ZIP)”).
+            Drop the zip on the upload page or on “Your slides” without
+            unpacking it (you can also choose it with “Choose a file”).
           </li>
           <li>
             When it is received, the slide’s edit page opens. The files are the

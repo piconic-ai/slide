@@ -1,6 +1,6 @@
 import ts from 'typescript'
 
-const TAGS = new Set(['button', 'input', 'textarea', 'select'])
+const TAGS = new Set(['button', 'input', 'textarea', 'select', 'progress'])
 
 /**
  * An input nobody sees has no look to share. A spread after its type may give
@@ -22,8 +22,8 @@ const isHiddenInput = (element) => {
 }
 
 /**
- * How many buttons and fields a .tsx file writes itself, instead of taking
- * the parts of components/ui: { button: 2, input: 1 }. An
+ * How many buttons, fields and bars a .tsx file writes itself, instead of
+ * taking the parts of components/ui: { button: 2, input: 1 }. An
  * `<input type="hidden">` is not counted.
  */
 export function rawElements(path, text) {

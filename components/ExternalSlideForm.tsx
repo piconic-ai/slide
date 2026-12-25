@@ -4,18 +4,32 @@ import { Input } from './ui/input'
 import { Button } from './ui/button'
 import { routeOf } from '@/zero/shared'
 import { createSignal } from '@barefootjs/client'
+import type { StashPlace } from '../src/drops/stash'
 import { registrationWords } from '../src/external-slides/notice'
 import { parseSourceUrl } from '../src/external-slides/registration'
 import type { Lang } from '../src/site/i18n'
-
 import { signInForSource } from '../src/external-slides/pending-client'
+
+const words = {
+  ja: {
+    label: 'ほかのサイトのスライドは URL で',
+    register: '登録',
+    notKept: 'URL を保持できません。ログイン後に貼り付けてください。',
+  },
+  en: {
+    label: 'Slides on another site, by URL',
+    register: 'Add',
+    notKept: 'Sign in and paste the URL again.',
+  },
+} satisfies Record<Lang, unknown>
 
 export function ExternalSlideForm(props: {
   lang: Lang
-  hidden: boolean
-  guest: boolean
+  /** Where a guest signs in to and comes back from; none for a member. */
+  signIn: StashPlace | null
   ready: boolean
 }) {
+  const t = words[props.lang]
   const [url, setUrl] = createSignal('')
   const [error, setError] = createSignal('')
   const update = (event: InputEvent) => {
@@ -29,16 +43,12 @@ export function ExternalSlideForm(props: {
       setError(registrationWords[props.lang][parsed.reason])
       return
     }
-    if (props.guest) {
+    if (props.signIn) {
       event.preventDefault()
       try {
-        signInForSource(url().trim())
+        signInForSource(url().trim(), props.signIn)
       } catch {
-        setError(
-          props.lang === 'ja'
-            ? 'URL を保持できません。ログイン後に貼り付けてください。'
-            : 'Sign in and paste the URL again.',
-        )
+        setError(t.notKept)
       }
     }
   }
@@ -48,35 +58,23 @@ export function ExternalSlideForm(props: {
       data-source-form=""
       action={routeOf('POST /my/slides/register-external')}
       method="post"
-      hidden={props.hidden}
       onSubmit={submit}
     >
-      <span className="drop-source-or">
-        {props.lang === 'ja' ? 'または' : 'or'}
-      </span>
-      <label className="drop-source-label">
-        {props.lang === 'ja' ? '資料の URL' : 'Document URL'}
-
-        <Input
-          name="url"
-          type="url"
-          placeholder="https://…"
-          required
-          onInput={update}
-        />
-      </label>
+      <label for="drop-source-url">{t.label}</label>
+      <Input
+        id="drop-source-url"
+        name="url"
+        type="url"
+        placeholder="https://"
+        required
+        onInput={update}
+      />
       <Button
         variant="outline"
         type="submit"
         disabled={!props.ready || !url().trim()}
       >
-        {props.guest
-          ? props.lang === 'ja'
-            ? 'ログインして続ける'
-            : 'Sign in to continue'
-          : props.lang === 'ja'
-            ? '下書きに登録'
-            : 'Register draft'}
+        {t.register}
       </Button>
       {error() && <p role="alert">{error()}</p>}
     </form>

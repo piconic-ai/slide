@@ -1,14 +1,19 @@
-import { continueMark, isContinuing, stashSignInPath } from '../drops/stash'
+import {
+  continueMark,
+  isContinuing,
+  stashSignInPath,
+  type StashPlace,
+} from '../drops/stash'
 import { parseSourceUrl } from './registration'
 
 const sourceKey = 'slide.external-source'
 const markKey = 'slide.external-source.login'
 
-export function signInForSource(source: string) {
+export function signInForSource(source: string, place: StashPlace) {
   const token = crypto.randomUUID()
   sessionStorage.setItem(sourceKey, source)
   sessionStorage.setItem(markKey, continueMark(source, token, Date.now()))
-  location.assign(stashSignInPath(token))
+  location.assign(stashSignInPath(place, token))
 }
 
 export function resumeSource(zone: HTMLElement) {

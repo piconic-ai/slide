@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-25T15:26:43.151Z",
+  "generatedAt": "2026-12-25T16:23:34.319Z",
   "components": [
     {
       "name": "button",
@@ -23,6 +23,14 @@
       "title": "Input",
       "category": "input",
       "description": "The one-line field of a `'use client'` part, from the BarefootJS registry and drawn as DESIGN.md says. A page without state takes `./server`, which brings no script.",
+      "tags": [],
+      "stateful": false
+    },
+    {
+      "name": "progress",
+      "title": "Progress",
+      "category": "display",
+      "description": "How far something has come, from the BarefootJS registry and drawn as DESIGN.md says. The registry moves its bar with an inline style, which the pages of the service refuse, so this is the browser's own bar.",
       "tags": [],
       "stateful": false
     },

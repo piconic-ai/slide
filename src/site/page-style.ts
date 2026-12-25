@@ -270,9 +270,7 @@ export const pageStyle = html`<style>
   .switch[aria-busy] {
     opacity: 0.5;
     cursor: progress;
-    transition:
-      background-color 0.12s,
-      opacity 0.1s 0.4s;
+    transition: opacity 0s 0.4s;
   }
   /* Before a form is sent: a box with a tick, or a ring with a dot. */
   .checkbox,
@@ -318,6 +316,11 @@ export const pageStyle = html`<style>
   @media (prefers-reduced-motion: no-preference) {
     .switch {
       transition: background-color 0.12s;
+    }
+    .switch[aria-busy] {
+      transition:
+        background-color 0.12s,
+        opacity 0.1s 0.4s;
     }
     .switch::before {
       transition:
@@ -1808,106 +1811,128 @@ export const pageStyle = html`<style>
   }
   ${raw(toneCss)}
   /*
-   * Where slides are dropped. The dashed line turns solid while a file is
-   * held over the frame, to say it will be taken.
+   * Where slides are put: a frame with the right angles and the dashed line of
+   * a slide that is not here yet, and under it the way to add one by its URL.
    */
   .drop-zone {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-    box-sizing: border-box;
     margin: 40px 0 0;
-    padding: 24px 16px;
+  }
+  .drop-frame {
+    position: relative;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 10px;
+    box-sizing: border-box;
+    padding: 24px;
     border: 3px dashed var(--dash);
+    background: var(--zone);
     text-align: center;
   }
-  .drop-zone .drop-source-form {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    gap: 8px;
-    width: min(100%, 32rem);
-    margin: 4px 0 0;
-    text-align: start;
+  .drop-zone-large .drop-frame {
+    min-height: clamp(290px, 48vh, 460px);
   }
-  .help-registration-image {
-    display: block;
-    max-width: 100%;
-    height: auto;
+  h1 + .drop-zone {
+    margin-top: 24px;
   }
-  .drop-source-or {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    flex-basis: 100%;
-    font-size: var(--text-note);
-    color: var(--muted-foreground);
-  }
-  .drop-source-or::before,
-  .drop-source-or::after {
-    content: '';
-    flex: 1;
-    border-top: 1px solid var(--border);
-  }
-  .drop-source-form .drop-source-label {
-    flex: 1 1 12rem;
-    margin: 0;
-    min-width: 0;
-    display: grid;
-    gap: 4px;
-  }
-  .drop-source-form input {
-    width: 100%;
-    box-sizing: border-box;
-  }
-  .drop-source-form [role='alert'] {
-    flex-basis: 100%;
-  }
-  .drop-zone[data-over] {
-    border-style: solid;
-    border-color: var(--foreground);
-  }
-  .drop-zone-large {
-    padding: 56px 16px;
-  }
-  /*
-   * A signed-in visitor's frame is the small one from the first paint, as
-   * The drop component makes it once it knows who is here (F03-AC80): the page does
-   * not shrink under their eyes.
-   */
-  .home[data-member='yes'] .drop-zone-large {
-    padding: 24px 16px;
-  }
-  .home[data-member='yes'] .drop-zone-large .drop-title {
-    font-size: var(--text-label);
-    line-height: 1.5;
-  }
-  .drop-zone p {
-    max-width: 40em;
+  .drop-frame > * {
     margin: 0;
   }
-  /* The title is the page's h1 on the top page; it looks like the others. */
-  .drop-zone .drop-title {
-    max-width: 40em;
-    margin: 0;
+  .drop-mark {
+    width: 44px;
+    height: 44px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .drop-zone-large .drop-mark {
+    width: 64px;
+    height: 64px;
+    stroke-width: 2.2;
+  }
+  .drop-zone:is([data-busy], [data-picked]) .drop-mark {
+    display: none;
+  }
+  .drop-frame .button-primary {
+    width: auto;
   }
   .drop-title {
-    font-size: var(--text-small);
+    max-width: 40em;
+    font-size: var(--text-label);
     font-weight: 800;
     font-family: var(--font-head);
     line-height: 1.5;
   }
-  .drop-note {
+  .drop-zone-large .drop-title {
+    font-size: var(--text-small);
+  }
+  /* A signed-in visitor's frame on the top page is the small one from the first
+     paint, as the part makes it once it knows who is here: what is under it
+     does not move. */
+  .home[data-member='yes'] .drop-zone-large .drop-frame {
+    min-height: 0;
+  }
+  .home[data-member='yes'] .drop-zone-large .drop-mark {
+    width: 44px;
+    height: 44px;
+    stroke-width: 2.4;
+  }
+  .home[data-member='yes'] .drop-zone-large .drop-title {
+    font-size: var(--text-label);
+  }
+  .drop-or,
+  .drop-note,
+  .drop-status {
+    max-width: 40em;
     color: var(--muted-foreground);
     font-size: var(--text-note);
-    line-height: 1.6;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
   }
-  /* While a file is being received, or kept for a sign-in, the line is solid. */
-  .drop-zone[data-busy],
-  .drop-zone[data-picked] {
+  .drop-refusal {
+    max-width: 40em;
+    color: var(--destructive);
+    font-size: var(--text-note);
+    font-weight: 700;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+    word-break: auto-phrase;
+  }
+  .drop-refusal .help-link {
+    display: flex;
+    justify-content: center;
+  }
+  /* What cannot be dragged is not asked for. */
+  @media (hover: none) and (pointer: coarse) {
+    .drop-title[data-by-mouse],
+    .drop-or {
+      display: none;
+    }
+  }
+  /* A file is held over the frame, is being received, or is kept for a
+     sign-in: the slide is as good as here, and the line is solid. */
+  .drop-zone:is([data-over], [data-busy], [data-picked]) .drop-frame {
     border-style: solid;
+    border-color: var(--foreground);
+    background: var(--background);
+  }
+  /* The rest keeps its place, so the frame does not move under the file, and
+     lets the pointer through, so that crossing it is not leaving the frame. */
+  .drop-zone[data-over] .drop-frame > * {
+    pointer-events: none;
+  }
+  .drop-zone[data-over]
+    .drop-frame
+    > :not(.drop-mark, .drop-title, [data-drop-input]) {
+    visibility: hidden;
+  }
+  /* The large frame has a height of its own, so what is left can move to its
+     middle. */
+  .drop-zone-large[data-over] .drop-frame > :not(.drop-mark, .drop-title) {
+    display: none;
   }
   .drop-picked {
     display: flex;
@@ -1921,37 +1946,60 @@ export const pageStyle = html`<style>
   }
   .drop-picked .drop-file {
     flex-basis: 100%;
+    margin: 0;
     font-weight: 700;
     font-family: var(--font-head);
     overflow-wrap: anywhere;
   }
-  .drop-status {
+  .page .drop-zone .drop-source-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    max-width: none;
+    margin: 24px 0 0;
+  }
+  .drop-zone .drop-source-form > :is(label, button) {
+    margin: 0;
+  }
+  .drop-source-form input {
+    flex: 1 1 260px;
+    max-width: none;
+  }
+  .drop-source-form [role='alert'] {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--destructive);
     font-size: var(--text-note);
+    font-weight: 700;
     line-height: 1.6;
   }
-  .drop-status[data-refusal] {
-    color: var(--destructive);
-    font-weight: 700;
+  .help-registration-image {
+    display: block;
+    max-width: 100%;
+    height: auto;
   }
-  .drop-progress {
+  .progress {
     appearance: none;
     border: 0;
     width: 100%;
-    max-width: 28em;
     height: 14px;
     overflow: hidden;
     border-radius: var(--radius-full);
     background: var(--secondary);
   }
-  .drop-progress::-webkit-progress-bar {
+  .progress::-webkit-progress-bar {
     background: var(--secondary);
   }
-  .drop-progress::-webkit-progress-value {
+  .progress::-webkit-progress-value {
     background: var(--foreground);
     transition: width 0.2s;
   }
-  .drop-progress::-moz-progress-bar {
+  .progress::-moz-progress-bar {
     background: var(--foreground);
+  }
+  .drop-frame .progress {
+    max-width: 28em;
   }
   button:disabled {
     opacity: 0.5;
@@ -3293,24 +3341,24 @@ export const pageStyle = html`<style>
   [data-deck-frame='slide'] .drop-zone {
     margin: 16px 0 0;
   }
-  .drop-zone-low {
-    flex-direction: row;
+  .drop-zone-low .drop-frame {
+    display: flex;
     flex-wrap: wrap;
+    align-items: center;
     justify-content: flex-start;
-    gap: 4px 12px;
-    padding: 8px 16px;
-    text-align: left;
+    gap: 2px 12px;
+    padding: 6px 16px;
+    text-align: start;
   }
-  .drop-zone-low .drop-title {
-    font-size: var(--text-label);
+  .drop-zone-low .drop-mark {
+    width: 28px;
+    height: 28px;
   }
-  .drop-zone-low .drop-note {
+  .drop-zone-low :is(.drop-refusal, .drop-note, .progress, .drop-status) {
     flex-basis: 100%;
   }
-  .drop-zone-first {
+  .drop-zone-first .drop-frame {
     min-height: 160px;
-    justify-content: center;
-    padding: 40px 16px;
   }
   .version-rows {
     list-style: none;

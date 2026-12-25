@@ -8,6 +8,7 @@ import { frameHelpTarget } from '../help/frame-places'
 import { failurePlace, refusalPlace } from './help-place'
 import { dropKind, type DropRefusal } from './precheck'
 import type { SendFailure } from './send'
+import { stashSignInPath as signInPathOf } from './stash'
 
 export { attemptFor, planKey, rememberAfter } from './attempt'
 export { sendDrop } from './send'
@@ -17,9 +18,11 @@ export {
   isContinuing,
   STASH_CONTINUE_KEY,
   STASH_RETURN_PARAM,
-  stashSignInPath,
 } from './stash'
 export { dropText, failureMessage, formatBytes, refusalMessage } from './text'
+
+/** The documents this script serves kept a file on the top page only. */
+export const stashSignInPath = (token: string) => signInPathOf('top', token)
 
 /** The link to the help that goes with a refusal of the file (F36-AC46). */
 export const refusalHelp = (refusal: DropRefusal, lang: Lang) =>

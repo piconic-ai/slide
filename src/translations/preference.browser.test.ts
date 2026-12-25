@@ -35,15 +35,20 @@ test('F50-AC30: Given an author on settings, When she stops translation and allo
     const allowed = page
       .locator('#translation')
       .getByRole('switch', { name: '自分のスライドを自動翻訳する' })
+    // The next press is taken once the answer is here.
+    const answered = () =>
+      expect.poll(() => allowed.getAttribute('aria-busy')).toBeNull()
     expect(await allowed.isChecked()).toBe(true)
     await allowed.click()
     await expect
       .poll(() => readTranslationAllowed(env.DB, OWNER_ID))
       .toBe(false)
+    await answered()
     expect(await allowed.isChecked()).toBe(false)
     // Its words can be pressed as well.
     await page.getByText('自分のスライドを自動翻訳する').click()
     await expect.poll(() => readTranslationAllowed(env.DB, OWNER_ID)).toBe(true)
+    await answered()
     expect(await allowed.isChecked()).toBe(true)
     // Until the answer it takes no other press: what it shows is what it sent.
     const answer = Promise.withResolvers<void>()
@@ -59,7 +64,7 @@ test('F50-AC30: Given an author on settings, When she stops translation and allo
     expect(await allowed.isChecked()).toBe(false)
     expect(await allowed.getAttribute('aria-busy')).toBe('true')
     answer.resolve()
-    await expect.poll(() => allowed.getAttribute('aria-busy')).toBeNull()
+    await answered()
     expect(sent).toBe(1)
     expect(await allowed.isChecked()).toBe(false)
     expect(await readTranslationAllowed(env.DB, OWNER_ID)).toBe(false)

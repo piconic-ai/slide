@@ -1,0 +1,39 @@
+{
+  "name": "progress",
+  "title": "Progress",
+  "category": "display",
+  "description": "How far something has come, from the BarefootJS registry and drawn as DESIGN.md says. The registry moves its bar with an inline style, which the pages of the service refuse, so this is the browser's own bar.",
+  "tags": [],
+  "stateful": false,
+  "props": [
+    {
+      "name": "value",
+      "type": "number",
+      "required": true,
+      "description": "How much of `max` is done."
+    },
+    {
+      "name": "max",
+      "type": "number",
+      "required": false,
+      "description": ""
+    },
+    {
+      "name": "className",
+      "type": "string",
+      "required": false,
+      "description": ""
+    }
+  ],
+  "examples": [],
+  "accessibility": {
+    "ariaAttributes": [],
+    "dataAttributes": []
+  },
+  "dependencies": {
+    "internal": [],
+    "external": []
+  },
+  "related": [],
+  "source": "components/ui/progress/index.tsx"
+}

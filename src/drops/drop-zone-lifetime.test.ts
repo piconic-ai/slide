@@ -62,13 +62,13 @@ test('the file picker, sign-in mark, replacement, and page lifetime follow the c
   }))
   if (!isValidElement(root))
     throw new Error('The drop zone must render its section')
+  const frame = controls(root, 'onDrop')!
   const choose = controls(root, 'data-drop-choose')!
   const chooser = controls(root, 'data-drop-input')!
   const signin = controls(root, 'data-drop-sign-in')!
   const drag = {
     preventDefault: vi.fn(),
     dataTransfer: { files: [file] },
-    relatedTarget: null,
   }
   root.props.ref(zone)
   await vi.waitFor(() => expect(stash.read).toHaveBeenCalledOnce())
@@ -84,9 +84,9 @@ test('the file picker, sign-in mark, replacement, and page lifetime follow the c
   expect(leaveMark).toHaveBeenCalledWith(expect.any(String), expect.any(String))
 
   window.dispatchEvent(new Event('pagehide'))
-  root.props.onDragEnter(drag)
-  root.props.onDragLeave(drag)
-  root.props.onDrop(drag)
+  frame.props.onDragEnter(drag)
+  frame.props.onDragLeave(drag)
+  frame.props.onDrop(drag)
   expect(drag.preventDefault).toHaveBeenCalledTimes(2)
   expect(write).toHaveBeenCalledOnce()
 
@@ -94,7 +94,7 @@ test('the file picker, sign-in mark, replacement, and page lifetime follow the c
     Object.assign(new Event('pageshow'), { persisted: true }),
   )
   await vi.waitFor(() => expect(stash.read).toHaveBeenCalledTimes(2))
-  root.props.onDrop(drag)
+  frame.props.onDrop(drag)
   await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(2))
   const another = controls(root, 'Choose another file')!
   await another.props.onClick()

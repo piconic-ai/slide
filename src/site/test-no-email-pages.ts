@@ -15,6 +15,7 @@ export const PAGES = [
   '/terms',
   '/privacy',
   '/contact',
+  routeOf('GET /upload'),
   '/my/slides',
   '/my/slides/talk',
   '/my/slides/talk/article',

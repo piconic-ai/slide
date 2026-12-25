@@ -201,13 +201,14 @@ import r171 from '../routes/settings/translation.post'
 import r172 from '../routes/start.get'
 import r173 from '../routes/terms.get'
 import { early as e173 } from '../routes/terms.get'
-import r174 from '../routes/uploads/[id].get'
-import r175 from '../routes/view/index.get'
-import r176 from '../routes/view/[...rest].get'
-import r177 from '../routes/welcome/index.get'
-import r178 from '../routes/welcome/index.post'
-import r179 from '../routes/welcome/leave.post'
-import r180 from '../routes/[...rest].get'
+import r174 from '../routes/upload.get'
+import r175 from '../routes/uploads/[id].get'
+import r176 from '../routes/view/index.get'
+import r177 from '../routes/view/[...rest].get'
+import r178 from '../routes/welcome/index.get'
+import r179 from '../routes/welcome/index.post'
+import r180 from '../routes/welcome/leave.post'
+import r181 from '../routes/[...rest].get'
 import m0 from '../routes/auth/_middleware'
 import m1 from '../routes/login/_middleware'
 import m2 from '../routes/reports/_middleware'
@@ -363,6 +364,7 @@ export type RouteKey =
   | 'POST /settings/translation'
   | 'GET /start'
   | 'GET /terms'
+  | 'GET /upload'
   | 'GET /uploads/:id'
   | 'GET /view'
   | 'GET /view/*'
@@ -1955,7 +1957,7 @@ export const fileRoutes = [
   {
     app: 'main',
     method: 'GET',
-    path: '/uploads/:id',
+    path: '/upload',
     handler: r174,
     constraints: null,
     early: false,
@@ -1964,7 +1966,7 @@ export const fileRoutes = [
   {
     app: 'main',
     method: 'GET',
-    path: '/view',
+    path: '/uploads/:id',
     handler: r175,
     constraints: null,
     early: false,
@@ -1973,7 +1975,7 @@ export const fileRoutes = [
   {
     app: 'main',
     method: 'GET',
-    path: '/view/*',
+    path: '/view',
     handler: r176,
     constraints: null,
     early: false,
@@ -1982,7 +1984,7 @@ export const fileRoutes = [
   {
     app: 'main',
     method: 'GET',
-    path: '/welcome',
+    path: '/view/*',
     handler: r177,
     constraints: null,
     early: false,
@@ -1990,7 +1992,7 @@ export const fileRoutes = [
   },
   {
     app: 'main',
-    method: 'POST',
+    method: 'GET',
     path: '/welcome',
     handler: r178,
     constraints: null,
@@ -2000,8 +2002,17 @@ export const fileRoutes = [
   {
     app: 'main',
     method: 'POST',
-    path: '/welcome/leave',
+    path: '/welcome',
     handler: r179,
+    constraints: null,
+    early: false,
+    onError: null,
+  },
+  {
+    app: 'main',
+    method: 'POST',
+    path: '/welcome/leave',
+    handler: r180,
     constraints: null,
     early: false,
     onError: null,
@@ -2010,7 +2021,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '*',
-    handler: r180,
+    handler: r181,
     constraints: null,
     early: false,
     onError: null,

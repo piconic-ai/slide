@@ -28,9 +28,11 @@ const isOpen = (path: string) =>
 export const returnToOf = (path: string): string =>
   path === routeOf('GET /')
     ? 'top'
-    : path === routeOf('GET /settings')
-      ? 'settings'
-      : path
+    : path === routeOf('GET /upload')
+      ? 'upload'
+      : path === routeOf('GET /settings')
+        ? 'settings'
+        : path
 
 /**
  * Until a first sign-in has chosen a handle and a name, every page leads

@@ -181,7 +181,7 @@ export type DroppedFile = Readonly<{
 /** Drops files on an element, as dragging them from the desktop does. */
 export async function dropFiles(
   page: Page,
-  selector: string,
+  zone: string,
   files: readonly DroppedFile[],
 ) {
   const transfer = await page.evaluateHandle(
@@ -199,7 +199,9 @@ export async function dropFiles(
       base64: Buffer.from(bytes ?? text ?? '').toString('base64'),
     })),
   )
-  await page.dispatchEvent(selector, 'dragenter', { dataTransfer: transfer })
-  await page.dispatchEvent(selector, 'dragover', { dataTransfer: transfer })
-  await page.dispatchEvent(selector, 'drop', { dataTransfer: transfer })
+  // The frame takes the file. A document cached before it had one is all frame.
+  const frame = page.locator(`${zone} .drop-frame`)
+  const place = (await frame.count()) ? frame : page.locator(zone)
+  for (const type of ['dragenter', 'dragover', 'drop'])
+    await place.dispatchEvent(type, { dataTransfer: transfer })
 }

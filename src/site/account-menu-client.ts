@@ -41,6 +41,8 @@ export function accountView(value: unknown): SessionView {
 export function accountLoginPath(path: string) {
   if (path === routeOf('GET /'))
     return routeOf('GET /login', { query: { to: 'top' } })
+  if (path === routeOf('GET /upload'))
+    return routeOf('GET /login', { query: { to: 'upload' } })
   if (path === routeOf('GET /settings'))
     return routeOf('GET /login', { query: { to: 'settings' } })
   if (
