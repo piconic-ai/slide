@@ -195,6 +195,9 @@ export const posterStyle = html`<style>
     font-size: var(--size);
     line-height: max(1.06em, 1.25 * var(--least));
     letter-spacing: ${NAME_SPACING}em;
+    /* As wide as the letters are in the face: Chromium on Linux makes each a
+       whole number of pixels otherwise, and a name can come out too wide. */
+    text-rendering: geometricPrecision;
     text-decoration: none;
   }
   .poster-name > a > span {
