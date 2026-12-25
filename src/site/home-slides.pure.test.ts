@@ -1,6 +1,12 @@
 import { expect, test } from 'vitest'
-import { deckMoreQuery, HOME_MORE_STEP } from './home-more'
-import { firstSlides, receiveSlides, type HomeSlide } from './home-slides'
+import { deckMoreQuery } from './home-more'
+import {
+  firstSlides,
+  HOME_SLIDES_FIRST,
+  HOME_SLIDES_STEP,
+  receiveSlides,
+  type HomeSlide,
+} from './home-slides'
 
 /** A slide of the second `at`; the later, the newer. */
 const slide = (at: number): HomeSlide => ({
@@ -17,8 +23,12 @@ const slide = (at: number): HomeSlide => ({
   previewPages: [],
 })
 const after = (at: number) =>
-  deckMoreQuery({ at, handle: 'bob', slug: `s${at}` })
+  deckMoreQuery({ at, handle: 'bob', slug: `s${at}` }, HOME_SLIDES_STEP)
 const nowhere = () => false
+
+test('F44-AC13: Given first slides hidden on a narrower screen, When a press of "show more" shows them and what it asked for, Then no more than a hundred are added', () => {
+  expect(HOME_SLIDES_FIRST + HOME_SLIDES_STEP).toBeLessThanOrEqual(100)
+})
 
 test('F44-AC42: Given the first slides of the page, When more stand after them, Then the list goes on from the last, and else it ends', () => {
   expect(firstSlides([slide(9), slide(8)], true)).toEqual({
@@ -30,10 +40,10 @@ test('F44-AC42: Given the first slides of the page, When more stand after them, 
 })
 
 test('F44-AC43: Given an answer with slides that stand on the page, When it comes, Then they are left out, and the list goes on after the last that came', () => {
-  const came = Array.from({ length: HOME_MORE_STEP + 1 }, (_, n) =>
+  const came = Array.from({ length: HOME_SLIDES_STEP + 1 }, (_, n) =>
     slide(500 - n),
   )
-  const last = 500 - (HOME_MORE_STEP - 1)
+  const last = 500 - (HOME_SLIDES_STEP - 1)
   const list = receiveSlides(
     firstSlides([slide(501)], true),
     after(501),
@@ -41,13 +51,13 @@ test('F44-AC43: Given an answer with slides that stand on the page, When it come
     (href) => href === '/@bob/s500' || href === `/@bob/s${last}`,
   )
   expect(list.added).toHaveLength(1)
-  expect(list.added[0]?.slides).toEqual(came.slice(1, HOME_MORE_STEP - 1))
+  expect(list.added[0]?.slides).toEqual(came.slice(1, HOME_SLIDES_STEP - 1))
   // One more came than is shown: there is more, after the last of these.
   expect(list.next).toBe(after(last))
 })
 
 test('F44-AC43: Given an answer whose slides all stand on the page, When it comes, Then it adds nothing and still says where the list goes on', () => {
-  const came = Array.from({ length: HOME_MORE_STEP + 1 }, (_, n) =>
+  const came = Array.from({ length: HOME_SLIDES_STEP + 1 }, (_, n) =>
     slide(500 - n),
   )
   const list = receiveSlides(
@@ -57,7 +67,7 @@ test('F44-AC43: Given an answer whose slides all stand on the page, When it come
     () => true,
   )
   expect(list.added.flatMap(({ slides }) => slides)).toEqual([])
-  expect(list.next).toBe(after(500 - (HOME_MORE_STEP - 1)))
+  expect(list.next).toBe(after(500 - (HOME_SLIDES_STEP - 1)))
 })
 
 test('F44-AC43: Given a kept answer, When the fresh one to the same request follows, Then it takes its place, and the ones of other requests stay', () => {
