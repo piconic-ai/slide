@@ -482,6 +482,17 @@ test('F03-AC17: Given slides that were stopped, When their share URL is opened, 
   expect(page).not.toContain('property="og:')
 })
 
+test('F25-AC10: Given a path spelled the wrong way, When it is opened in English, Then it moves to the one spelling, still in English', async () => {
+  await publish()
+  const response = await open('/embed/%40Owner/Talk/3/?lang=en')
+  expect(response.status).toBe(301)
+  const target = response.headers.get('Location')!
+  expect(target).toBe('/embed/@owner/talk/3?lang=en')
+  expect(await (await open(target)).text()).toContain('<html lang="en"')
+  const bare = await open('/embed/%40Owner/Talk/')
+  expect(bare.headers.get('Location')).toBe('/embed/@owner/talk')
+})
+
 test('F25-AC8, F25-AC9: Given public slides, When the embed code is made and oEmbed is asked, Then both are the same', async () => {
   await publish()
   const response = await oembed(SHARE)
