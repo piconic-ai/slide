@@ -229,7 +229,7 @@ export const pageStyle = html`<style>
   }
   /* What is wrong with a field: its line turns red, and red words under it
      say what to do. */
-  [aria-invalid='true'],
+  :is(input, textarea, select)[aria-invalid='true'],
   .prefixed-field:has([aria-invalid='true']) {
     border-color: var(--destructive);
   }

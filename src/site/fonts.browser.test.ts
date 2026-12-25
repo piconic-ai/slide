@@ -4,7 +4,6 @@ import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
 import { TEST_ORIGIN, testEnv } from '../publication/test-support'
 import { openTestBrowser } from '../test-open-browser'
-import { stylesApplied } from '../test-page-ready'
 import { getPlatformProxy } from '../test-platform'
 
 // Which files a page loads, whether its policy lets them in and how far the
@@ -26,7 +25,11 @@ afterAll(async () => {
   await platform.dispose()
 })
 
-/** Opens a page of the service; its font files wait for `arrive`, which says whether they come at all. */
+/**
+ * Opens a page of the service. Its font files, and the sheet with the faces of
+ * names, wait for `arrive`, which says whether they come at all; the page has
+ * been drawn before.
+ */
 async function open(path: string, width: number, arrive: Promise<boolean>) {
   const page = await browser.newPage({ viewport: { width, height: 900 } })
   const files = new Map<string, number>()
@@ -50,19 +53,22 @@ async function open(path: string, width: number, arrive: Promise<boolean>) {
       env,
     )
     const body = Buffer.from(await response.arrayBuffer())
-    if (url.pathname.startsWith('/fonts/')) {
-      files.set(url.pathname, body.length)
-      if (!(await arrive)) return route.fulfill({ status: 404 })
-    }
+    const font = url.pathname.startsWith('/fonts/')
+    if (font) files.set(url.pathname, body.length)
+    if ((font || url.pathname.includes('/assets/names.')) && !(await arrive))
+      return route.fulfill({ status: 404 })
     return route.fulfill({
       status: response.status,
       headers: Object.fromEntries(response.headers),
       body,
     })
   })
-  // The load event waits for the files, so it is not waited for here.
-  await page.goto(`${TEST_ORIGIN}${path}`, { waitUntil: 'domcontentloaded' })
-  await stylesApplied(page)
+  // The scripts and the load event wait for what is held back; the first
+  // paint does not.
+  await page.goto(`${TEST_ORIGIN}${path}`, { waitUntil: 'commit' })
+  await page.waitForFunction(
+    () => performance.getEntriesByName('first-contentful-paint').length > 0,
+  )
   return { page, files, elsewhere, blocked }
 }
 
@@ -113,6 +119,15 @@ test('F03-AC222: Given a Japanese and an English page, When they are opened, The
   ])
   const total = [...japanese.files.values()].reduce((a, b) => a + b, 0)
   expect(total).toBeLessThanOrEqual(180 * 1024)
+  // A kanji that only a name has comes from a small file.
+  await japanese.page
+    .locator('main h1')
+    .evaluate((heading) => (heading.textContent = '髙'))
+  await expect.poll(() => japanese.files.size).toBe(4)
+  expect([...japanese.files.keys()].at(-1)).toMatch(/\/800-9a80\.woff2$/)
+  await expect
+    .poll(() => facesOf(japanese.page, 'main h1'))
+    .toEqual([[expect.stringMatching(/^LINE Seed JP/), true]])
 
   const english = await open('/help?lang=en', 1280, now)
   await facesSettled(english.page)
@@ -125,26 +140,6 @@ test('F03-AC222: Given a Japanese and an English page, When they are opened, The
   ])
   for (const { elsewhere, blocked } of [japanese, english])
     expect([...elsewhere, ...blocked]).toEqual([])
-})
-
-test('F03-AC222: Given a name with a kanji that no word of the service has, When it shows in a heading, Then a small file brings it, after the page has been drawn', async () => {
-  const { page, files } = await open('/help', 1280, Promise.resolve(true))
-  await facesSettled(page)
-  const before = files.size
-  await page
-    .locator('main h1')
-    .evaluate((heading) => (heading.textContent = '髙'))
-  await expect.poll(() => files.size).toBe(before + 1)
-  expect([...files.keys()].at(-1)).toMatch(/\/800-9a80\.woff2$/)
-  await expect
-    .poll(() => facesOf(page, 'main h1'))
-    .toEqual([[expect.stringMatching(/^LINE Seed JP/), true]])
-  // The sheet with the rules for names does not hold the page back.
-  expect(
-    await page
-      .locator('link[href*="/assets/names."]')
-      .evaluate((link) => link.parentElement?.tagName),
-  ).toBe('BODY')
 })
 
 test.each([
