@@ -17,11 +17,11 @@ export const loginPromptText = messages({
     },
     follow: {
       title: 'フォローするには、ログインしてください',
-      body: 'ログインすると、フォローした人が新しいスライドを公開したときに、ヘッダーのベルのお知らせで受け取れます。トップの「フォロー」のタブにも並びます。',
+      body: 'ログインすると、フォローした人が新しいスライドを公開したときに、ヘッダーのベルのお知らせで受け取れます。',
     },
     'follow-community': {
       title: 'フォローするには、ログインしてください',
-      body: 'ログインすると、フォローしたコミュニティに新しいスライドが入ったときに、ヘッダーのベルのお知らせで受け取れます。トップにも並びます。',
+      body: 'ログインすると、フォローしたコミュニティに新しいスライドが入ったときに、ヘッダーのベルのお知らせで受け取れます。',
     },
     mute: {
       title: 'ミュートするには、ログインしてください',
@@ -41,11 +41,11 @@ export const loginPromptText = messages({
     },
     follow: {
       title: 'Sign in to follow',
-      body: 'Once you sign in, you get a notification when someone you follow publishes new slides, and their latest appear in the “Following” tab of your top page.',
+      body: 'Once you sign in, you get a notification when someone you follow publishes new slides.',
     },
     'follow-community': {
       title: 'Sign in to follow',
-      body: 'Once you sign in, you get a notification when a new slide comes into a community you follow, and it also appears on your top page.',
+      body: 'Once you sign in, you get a notification when a new slide comes into a community you follow.',
     },
     mute: {
       title: 'Sign in to mute',

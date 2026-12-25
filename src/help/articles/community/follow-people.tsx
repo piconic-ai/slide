@@ -12,7 +12,7 @@ export default defineArticle({
         気になる人をフォローすると、その人が新しいスライドを公開したときに知らせが届きます(お知らせは、設定で受け取らないようにもできます)。
       </>
     ),
-    body: (n) => (
+    body: () => (
       <>
         <h2>フォローすると</h2>
         <ul>
@@ -20,9 +20,7 @@ export default defineArticle({
             相手のプロフィールか、スライドの作者名のそばの「フォロー」を押します。ログインが必要です。自分自身はフォローできません。
           </li>
           <li>
-            相手が新しいスライドを公開すると、ヘッダーのベルのお知らせに届き、トップの「フォロー」のタブに、公開が新しい順に並びます(最初は{' '}
-            {n.followingShown} 件。「もっと見る」で続きを {n.moreStep}{' '}
-            件ずつ読めます)。
+            相手が新しいスライドを公開すると、ヘッダーのベルのお知らせに届きます。お知らせを押すと、そのスライドが開きます。
           </li>
           <li>
             相手には、あなたがフォローしたことが、お知らせで伝わります(相手が設定で止めていなければ)。
@@ -43,7 +41,7 @@ export default defineArticle({
         can turn these notifications off in the settings).
       </>
     ),
-    body: (n) => (
+    body: () => (
       <>
         <h2>When you follow</h2>
         <ul>
@@ -52,10 +50,8 @@ export default defineArticle({
             slides. You need to be signed in. You cannot follow yourself.
           </li>
           <li>
-            When they publish new slides, it arrives in the bell’s notifications
-            and shows in the “Following” tab of your top page, newest first (the
-            first {n.followingShown} at once; “Show more” reads on, {n.moreStep}{' '}
-            at a time).
+            When they publish new slides, it arrives in the bell’s
+            notifications. Press it to open the slides.
           </li>
           <li>
             They are notified that you followed them (unless they turned that

@@ -9,12 +9,12 @@ export default defineArticle({
     title: 'コミュニティをフォローする',
     lead: () => (
       <>
-        コミュニティのページの「フォロー」を押すと、ログイン中のトップの「フォロー」のタブに、そのコミュニティに入った新しいスライドが並びます。
+        コミュニティのページの「フォロー」を押すと、そのコミュニティに新しいスライドが入ったときに、ヘッダーのベルのお知らせに届きます(お知らせは、設定で受け取らないようにもできます)。
       </>
     ),
     body: () => (
       <p>
-        新しいスライドが入ったときは、ヘッダーのベルのお知らせにも届きます(お知らせは、設定で受け取らないようにもできます)。「フォロー中」をもう一度押すと外れます。コミュニティがフォローされても、管理者へのお知らせはありません。
+        ログインが必要です。「フォロー中」をもう一度押すと外れます。コミュニティがフォローされても、管理者へのお知らせはありません。
       </p>
     ),
   },
@@ -22,15 +22,15 @@ export default defineArticle({
     title: 'Follow a community',
     lead: () => (
       <>
-        Press “Follow” on a community’s page, and new slides in it appear under
-        “Following” on your top page while you are signed in.
+        Press “Follow” on a community’s page, and you are told in the bell’s
+        notifications when a new slide comes into it (you can turn these off in
+        the settings).
       </>
     ),
     body: () => (
       <p>
-        When a new slide comes into it, you are also told in the bell’s
-        notifications (you can turn these off in the settings). Press
-        “Following” again to stop. Nobody is told when a community is followed.
+        You need to be signed in. Press “Following” again to stop. Nobody is
+        told when a community is followed.
       </p>
     ),
   },
