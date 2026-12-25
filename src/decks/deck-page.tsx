@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageField } from '@/components/ui/field/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
@@ -153,8 +154,7 @@ export const deckPageBody = (view: DeckPageView, lang: Lang) => (
         </p>
         {publicationNotices(view.publication, lang)}
         {view.source.published && view.shareUrl && (
-          <div class="field">
-            <label for="external-share-url">{text[lang].shareUrl}</label>
+          <PageField id="external-share-url" label={text[lang].shareUrl}>
             <CopyField
               __instanceId="CopyField_external"
               id="external-share-url"
@@ -162,7 +162,7 @@ export const deckPageBody = (view: DeckPageView, lang: Lang) => (
               label={text[lang].copy}
               copied={text[lang].copied}
             />
-          </div>
+          </PageField>
         )}
         {!view.publication.takedown && (
           <div class="external-actions">

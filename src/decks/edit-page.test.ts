@@ -249,7 +249,7 @@ test.each(['ja', 'en'] as const)(
       /<details class="url-change"\s*>\s*<summary>\s*(URL を変える|Change the URL)\s*<\/summary>/,
     )
     expect(frame).not.toMatch(/<details[^>]*\sopen/)
-    expect(frame).toMatch(/<label for="url-name">URL<\/label>/)
+    expect(withoutBfMarks(frame)).toMatch(/<label for="url-name">URL<\/label>/)
     expect(withoutBfMarks(frame)).toMatch(
       /<div class="prefixed-field">\s*<span aria-hidden="true">slide\.example\/@owner\/<\/span>\s*<input\s[^>]*\sid="url-name"[^>]*value="talk"/,
     )

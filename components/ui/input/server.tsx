@@ -1,5 +1,5 @@
 import type { InputHTMLAttributes } from '@barefootjs/jsx'
-import { fieldClass } from '../../../src/site/field-class'
+import { fieldClass } from '../../../src/site/field'
 
 interface PageInputProps extends Omit<InputHTMLAttributes, 'className'> {
   className?: string

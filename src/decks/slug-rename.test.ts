@@ -16,6 +16,7 @@ import {
   testEnv,
   withInvited,
 } from '../publication/test-support'
+import { withoutBfMarks } from '../site/test-bf-marks'
 import { deckIdSchema, deckSlugSchema } from './deck-id'
 import { canRenameDeck, renameDeck } from './rename-store'
 
@@ -296,7 +297,7 @@ test('Given the page in English, When it follows a refused change, Then the reas
   const body = await text(await page('/my/slides/talk?slug=taken&lang=en'))
 
   expect(body).toContain('You already have slides of that name.')
-  expect(body).toContain('>URL</label>')
+  expect(withoutBfMarks(body)).toContain('>URL</label>')
   expect(body).toContain(
     'Only the end can be changed, and only before you publish.',
   )

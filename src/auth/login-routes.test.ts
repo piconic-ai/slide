@@ -392,6 +392,9 @@ test('F28-AC20: Given a handle someone holds, When a newcomer asks for it, Then 
   expect(response.status).toBe(409)
   const page = await response.text()
   expect(page).toContain('すでに使われています')
+  expect(page).toContain(
+    'id="welcome-handle" aria-invalid="true" aria-describedby="welcome-handle-error welcome-handle-note"',
+  )
   expect(page).toContain('value="rina"')
   expect(await orm.$count(accounts)).toBe(1)
 })

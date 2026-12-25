@@ -1,4 +1,6 @@
 /** @jsxImportSource hono/jsx */
+import { PageField, PageFieldError } from '@/components/ui/field/server'
+import { fieldState } from '../site/field'
 import { PageInput } from '@/components/ui/input/server'
 import { PageTextarea } from '@/components/ui/textarea/server'
 import { PageButton } from '@/components/ui/button/server'
@@ -199,13 +201,6 @@ function noticeLine(notice: EditNotice | AdminNotice, lang: Lang) {
   )
 }
 
-const errorLine = (id: string, words: string | null) =>
-  words ? (
-    <p class="field-error" id={id + '-error'}>
-      {words}
-    </p>
-  ) : null
-
 function pictureField(
   community: Community,
   image: CommunityImage,
@@ -246,7 +241,7 @@ function siteRows(form: EditCommunityForm, lang: Lang) {
         return (
           <div class="community-link-row" key={id}>
             <PageInput
-              id={id}
+              {...fieldState(id, { error: field.problem })}
               name="site"
               type="url"
               inputmode="url"
@@ -254,10 +249,12 @@ function siteRows(form: EditCommunityForm, lang: Lang) {
               value={field.value}
               placeholder="https://"
               aria-label={t.site(index + 1)}
-              aria-invalid={field.problem ? 'true' : undefined}
-              aria-describedby={field.problem ? id + '-error' : undefined}
             />
-            {errorLine(id, field.problem ? t.siteProblem[field.problem] : null)}
+            {field.problem && (
+              <PageFieldError id={id + '-error'}>
+                {t.siteProblem[field.problem]}
+              </PageFieldError>
+            )}
           </div>
         )
       })}
@@ -340,52 +337,42 @@ export function editPageBody(
           </p>
           <p class="field-note">{t.handleNote}</p>
         </div>
-        <div class="field">
-          <label for="community-name">{t.name}</label>
+        <PageField
+          id="community-name"
+          label={t.name}
+          error={form.problems.name && t.nameProblem[form.problems.name]}
+        >
           <PageInput
-            id="community-name"
+            {...fieldState('community-name', { error: form.problems.name })}
             name="name"
             type="text"
             required
             maxlength={NAME_MAX * 2}
             value={form.name}
-            aria-invalid={form.problems.name ? 'true' : undefined}
-            aria-describedby={
-              form.problems.name ? 'community-name-error' : undefined
-            }
           />
-          {errorLine(
-            'community-name',
-            form.problems.name ? t.nameProblem[form.problems.name] : null,
-          )}
-        </div>
+        </PageField>
         {linkFields(form.links, form.problems.links, lang)}
-        <div class="field">
-          <label for="community-description">{t.description}</label>
+        <PageField
+          id="community-description"
+          label={t.description}
+          note={t.descriptionNote}
+          error={
+            form.problems.description &&
+            t.descriptionProblem[form.problems.description]
+          }
+        >
           <PageTextarea
-            id="community-description"
+            {...fieldState('community-description', {
+              note: true,
+              error: form.problems.description,
+            })}
             name="description"
             rows={4}
             maxlength={DESCRIPTION_MAX * 2}
-            aria-invalid={form.problems.description ? 'true' : undefined}
-            aria-describedby={
-              form.problems.description
-                ? 'community-description-error community-description-note'
-                : 'community-description-note'
-            }
           >
             {form.description}
           </PageTextarea>
-          {errorLine(
-            'community-description',
-            form.problems.description
-              ? t.descriptionProblem[form.problems.description]
-              : null,
-          )}
-          <p class="field-note" id="community-description-note">
-            {t.descriptionNote}
-          </p>
-        </div>
+        </PageField>
         <CommunityAppearance
           selected={form.color}
           saved={community.color}

@@ -141,6 +141,12 @@ test('F28-AC36: Given an empty display name, When the form is saved, Then it is 
   const page = await refused.text()
   expect(page).toContain('表示名を入力してください')
   expect(page).toContain('typed bio</textarea>')
+  // Only the field to fix is marked, and it is tied to the reason.
+  expect(page).toContain(
+    'id="profile-name" aria-invalid="true" aria-describedby="profile-name-error"',
+  )
+  expect(page.match(/aria-invalid="true"/g)).toHaveLength(1)
+  expect(page).not.toContain('profile-bio-error')
   const row = await db.select().from(profiles).get()
   expect(row?.name).toBe('Old name')
   expect(row?.bio).toBeNull()

@@ -1,11 +1,13 @@
 /** @jsxImportSource hono/jsx */
+import { PageField } from '@/components/ui/field/server'
+import { PageInputGroup } from '@/components/ui/input-group/server'
+import { fieldState } from '../site/field'
 import { PageInput } from '@/components/ui/input/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { handleRefusalText, type HandleProblem } from '../handles/refusals'
 import { HelpArticleLink } from '@/components/HelpArticleLink'
 import { messages, type Lang } from '../site/i18n'
-import { PrefixedField } from '@/components/PrefixedField'
 import { SERVICE_NAME } from '../site/service'
 import { NAME_MAX, type NameRefusal } from './community-input'
 import {
@@ -97,11 +99,18 @@ export function newCommunityBody(form: NewCommunityForm, lang: Lang) {
         action={routeOf('POST /communities/new')}
       >
         {defaultSubmit(t.create)}
-        <div class="field">
-          <label for="community-handle">{t.handle}</label>
-          <PrefixedField prefix={`${SERVICE_NAME}/@`}>
+        <PageField
+          id="community-handle"
+          label={t.handle}
+          note={t.handleNote}
+          error={problems.handle && handleRefusalText(lang, problems.handle)}
+        >
+          <PageInputGroup prefix={`${SERVICE_NAME}/@`}>
             <PageInput
-              id="community-handle"
+              {...fieldState('community-handle', {
+                note: true,
+                error: problems.handle,
+              })}
               name="handle"
               type="text"
               required
@@ -110,43 +119,23 @@ export function newCommunityBody(form: NewCommunityForm, lang: Lang) {
               autocapitalize="none"
               spellcheck={false}
               value={form.handle}
-              aria-invalid={problems.handle ? 'true' : undefined}
-              aria-describedby={
-                problems.handle
-                  ? 'community-handle-error community-handle-note'
-                  : 'community-handle-note'
-              }
             />
-          </PrefixedField>
-          {problems.handle && (
-            <p class="field-error" id="community-handle-error">
-              {handleRefusalText(lang, problems.handle)}
-            </p>
-          )}
-          <p class="field-note" id="community-handle-note">
-            {t.handleNote}
-          </p>
-        </div>
-        <div class="field">
-          <label for="community-name">{t.name}</label>
+          </PageInputGroup>
+        </PageField>
+        <PageField
+          id="community-name"
+          label={t.name}
+          error={problems.name && t.nameProblem[problems.name]}
+        >
           <PageInput
-            id="community-name"
+            {...fieldState('community-name', { error: problems.name })}
             name="name"
             type="text"
             required
             maxlength={NAME_MAX * 2}
             value={form.name}
-            aria-invalid={problems.name ? 'true' : undefined}
-            aria-describedby={
-              problems.name ? 'community-name-error' : undefined
-            }
           />
-          {problems.name && (
-            <p class="field-error" id="community-name-error">
-              {t.nameProblem[problems.name]}
-            </p>
-          )}
-        </div>
+        </PageField>
         {linkFields(form.links, problems.links, lang)}
         <PageButton type="submit">{t.create}</PageButton>
       </form>

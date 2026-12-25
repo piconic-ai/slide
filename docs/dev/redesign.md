@@ -76,6 +76,7 @@ GitHub は、HTML を、制限のある枠の中に出す(2026-12-25 に、表�
    - registry の部品は `'use client'` 付きで届く。状態も、イベントも、`ref` も持たない部品は、外す。
    - `'use client'` の部品からも、サーバーで書くだけの画面からも使うものは、2 つに分ける。`components/ui/<部品>`(`index.tsx`)は `'use client'` のままにし、`components/ui/<部品>/server` には付けない。前のものをサーバーの画面で使うと、部品ごとに script と props の JSON が付くからである。**2 つの名前は変える**(`Button` と `PageButton`)。ブラウザーは部品を名前で探して動かし始めるので、同じ名前だと、サーバーで書いたボタンが、`'use client'` のほうの既定の見た目に書き換えられる。クラスの決め方は `src/site/` に 1 つだけ置き、両方から使う(例: `src/site/button-class.ts`)。
    - サーバーで書く画面だけで使うものは、`server.tsx` だけを置く(例: `textarea`、`native-select`)。
+   - 欄は、項目の名前・誤り・補足と一緒に `PageField` で置く。中の欄には `fieldState(id, { note, error })`(`src/site/field.ts`)を渡す。誤りがあるときの赤い線と、読み上げで誤りと補足を欄に結び付ける属性が付く。
    - `'use client'` のほうで、`false` に意味がある属性(`spellcheck` など)は、`...props` に任せず、名前を挙げて受け取り、要素に書く。`...props` の `false` は、ブラウザーで動き始めるときに、属性ごと消える(例: `components/ui/input`)。
 4. 画面の生の要素を、その部品に置き換える。1 つの PR で、1 種類の部品を扱う。
 5. 置き換える前と後で、既存の受け入れ条件のテストを、期待を変えずに通す。スクリプトが動かないときも、フォームとリンクが使えることを保つ。

@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageField } from '@/components/ui/field/server'
 import { PageInput } from '@/components/ui/input/server'
 import { PageButton } from '@/components/ui/button/server'
 import type { OperatorCommunity } from './admin-store'
@@ -6,10 +7,9 @@ import type { OperatorCommunity } from './admin-store'
 const date = (seconds: number) => new Date(seconds * 1000).toISOString()
 
 const field = (id: string, name: string, label: string) => (
-  <p>
-    <label for={id}>{label}</label>
+  <PageField id={id} label={label}>
     <PageInput id={id} name={name} type="text" required autocomplete="off" />
-  </p>
+  </PageField>
 )
 
 /**

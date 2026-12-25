@@ -1,6 +1,6 @@
 import type { TextareaHTMLAttributes } from '@barefootjs/jsx'
 import type { Child } from '../../../types'
-import { fieldClass } from '../../../src/site/field-class'
+import { fieldClass } from '../../../src/site/field'
 
 interface PageTextareaProps extends Omit<TextareaHTMLAttributes, 'className'> {
   className?: string

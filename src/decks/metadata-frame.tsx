@@ -1,4 +1,6 @@
 /** @jsxImportSource hono/jsx */
+import { PageField } from '@/components/ui/field/server'
+import { fieldState } from '../site/field'
 import { PageInput } from '@/components/ui/input/server'
 import { PageTextarea } from '@/components/ui/textarea/server'
 import { PageButton } from '@/components/ui/button/server'
@@ -150,29 +152,25 @@ export const metadataFrame = (
       >
         <input type="hidden" name="title_before" value={view.name} />
         <input type="hidden" name="description_before" value={description} />
-        <div class="field">
-          <label for="deck-title">{t.title}</label>
+        <PageField id="deck-title" label={t.title}>
           <PageInput
-            id="deck-title"
+            {...fieldState('deck-title', { note: true })}
             name="title"
             required
             maxlength={TITLE_MAX}
-            aria-describedby="deck-title-note"
             value={view.name}
           />
           <p class="field-note" id="deck-title-note">
             {t.titleNote}
           </p>
           {sourceNote(view.metadata, 'title', t)}
-        </div>
-        <div class="field">
-          <label for="deck-description">{t.description}</label>
+        </PageField>
+        <PageField id="deck-description" label={t.description}>
           <PageTextarea
-            id="deck-description"
+            {...fieldState('deck-description', { note: true })}
             name="description"
             rows={3}
             maxlength={DESCRIPTION_MAX}
-            aria-describedby="deck-description-note"
           >
             {description}
           </PageTextarea>
@@ -180,7 +178,7 @@ export const metadataFrame = (
             {t.descriptionNote}
           </p>
           {sourceNote(view.metadata, 'description', t)}
-        </div>
+        </PageField>
         {view.hosted && <p class="field-note">{t.keptNote}</p>}
         <PageButton variant="outline">{t.save}</PageButton>
       </form>

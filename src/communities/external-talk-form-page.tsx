@@ -1,4 +1,6 @@
 /** @jsxImportSource hono/jsx */
+import { PageField, PageFieldError } from '@/components/ui/field/server'
+import { fieldState } from '../site/field'
 import { PageInput } from '@/components/ui/input/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
@@ -29,23 +31,15 @@ function TalkField(props: {
       : null
   const id = 'talk-' + field
   return (
-    <div class="field">
-      <label for={id}>{text[lang][field]}</label>
+    <PageField id={id} label={text[lang][field]} error={error}>
       <PageInput
-        id={id}
+        {...fieldState(id, { error })}
         name={field}
         type={field === 'url' || field.endsWith('Url') ? 'url' : 'text'}
         value={props.value}
         required={!props.optional}
-        aria-invalid={error ? 'true' : undefined}
-        aria-describedby={error ? id + '-error' : undefined}
       />
-      {error && (
-        <p class="field-error" id={id + '-error'} role="alert">
-          {error}
-        </p>
-      )}
-    </div>
+    </PageField>
   )
 }
 
@@ -102,11 +96,7 @@ export function externalAddBody(
           {t.saved}
         </Notice>
       )}
-      {notice === 'full' && (
-        <p role="alert" class="field-error">
-          {t.problems.full}
-        </p>
-      )}
+      {notice === 'full' && <PageFieldError>{t.problems.full}</PageFieldError>}
       <form
         class="community-form"
         method="post"
@@ -166,11 +156,7 @@ export function externalEditBody(
   return (
     <div class="community-form-page">
       <h1>{t.editTitle}</h1>
-      {problem === 'stale' && (
-        <p class="field-error" role="alert">
-          {t.stale}
-        </p>
-      )}
+      {problem === 'stale' && <PageFieldError>{t.stale}</PageFieldError>}
       <form
         method="post"
         class="community-form"
