@@ -44,6 +44,26 @@ label {
   border: 2px solid var(--foreground);
   outline: none;
 }
+.text-input[aria-invalid='true'] {
+  border-color: var(--destructive);
+}
+/* A field of components/ui with its name, its fault and its note. */
+.field {
+  margin: 16px 0;
+}
+.field-error {
+  margin: 4px 0 0;
+  color: var(--destructive);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.7;
+}
+.field-note {
+  margin: 4px 0 0;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 1.7;
+}
 .button-secondary {
   display: inline-block;
   box-sizing: border-box;

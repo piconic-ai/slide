@@ -61,6 +61,39 @@ test('F17-AC12, F17-AC21: Given the operator stylesheet, When a verified operato
   expect((await get(TEST_ORIGIN + '/operator.css', token)).status).toBe(404)
 })
 
+test('Given the operator’s pages and a form refused, When they are opened, Then every class in them has a rule in the stylesheet they load', async () => {
+  // They take the parts of components/ui, but not the sheet of the service.
+  const token = await team.sign()
+  const css = await (await admin('/operator.css', token)).text()
+  const refused = await server.fetch(
+    new Request(`${OPERATOR_ORIGIN}/operations/maintenance`, {
+      method: 'POST',
+      headers: { [ACCESS_TOKEN_HEADER]: token, Origin: OPERATOR_ORIGIN },
+      body: new URLSearchParams({
+        starts_at: '2026-12-01T12:00',
+        ends_at: '2026-12-01T11:00',
+        reason: 'update',
+      }),
+    }),
+    env,
+  )
+  const pages = [
+    refused,
+    ...(await Promise.all(
+      ['/', '/metrics', '/operations'].map((path) => admin(path, token)),
+    )),
+  ]
+  for (const page of pages) {
+    const html = await page.text()
+    const names = [...html.matchAll(/\sclass="([^"]*)"/g)].flatMap(
+      ([, value]) => value!.split(/\s+/),
+    )
+    expect(names.length).toBeGreaterThan(0)
+    expect(names.filter((name) => !css.includes('.' + name))).toEqual([])
+  }
+  expect(refused.status).toBe(400)
+})
+
 test('F17-AC12: Given no token, a forged token, or an expired one, When the operator host is opened, Then the answer is the one a missing page gets', async () => {
   const token = await team.sign()
   const missing = await answer(await admin('/no-such-page', token))
