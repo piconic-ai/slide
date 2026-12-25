@@ -63,19 +63,26 @@ function waysOut(start) {
   return found
 }
 
-/** What is built for the browser beside the components (vite*.config.ts). */
-const ENTRIES = [
-  'src/site/router-entry.ts',
-  'src/profile/picture-client.ts',
-  'src/drops/browser.ts',
-  'src/offline/sw-client.ts',
-  'src/offline/offline-client.ts',
-]
+/** What is built for the browser beside the components, as the builds name it. */
+const entries = globSync('vite{,.*}.config.ts', { cwd: root }).flatMap((name) =>
+  [
+    ...readFileSync(resolve(root, name), 'utf8').matchAll(
+      /'(src\/[^']+\.tsx?)'/g,
+    ),
+  ].map(([, path]) => path),
+)
 
 test('Given all that is built for the browser, when what it loads is followed, then none of it is made for the server', () => {
   const components = [...files.keys()].filter(
     (path) => path.startsWith('components/') && files.get(path).client,
   )
   expect(components.length).toBeGreaterThan(50)
-  expect([...components, ...ENTRIES].flatMap(waysOut)).toEqual([])
+  expect(entries).toEqual(
+    expect.arrayContaining([
+      'src/drops/browser.ts',
+      'src/offline/sw-client.ts',
+      'src/site/router-entry.ts',
+    ]),
+  )
+  expect([...components, ...entries].flatMap(waysOut)).toEqual([])
 })
