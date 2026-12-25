@@ -89,9 +89,13 @@ test('Given the operator’s pages and a form refused, When they are opened, The
       ([, value]) => value!.split(/\s+/),
     )
     expect(names.length).toBeGreaterThan(0)
-    expect(names.filter((name) => !css.includes('.' + name))).toEqual([])
+    // The whole name: `.field-error` is no rule for `.field`.
+    expect(
+      names.filter((name) => !new RegExp(`\\.${name}(?![\\w-])`).test(css)),
+    ).toEqual([])
   }
   expect(refused.status).toBe(400)
+  expect(css).toMatch(/\[aria-invalid='true'\]\s*\{\s*border-color:/)
 })
 
 test('F17-AC12: Given no token, a forged token, or an expired one, When the operator host is opened, Then the answer is the one a missing page gets', async () => {
