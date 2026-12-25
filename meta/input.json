@@ -2,30 +2,32 @@
   "name": "input",
   "title": "Input",
   "category": "input",
-  "description": "Input Component A styled text input component following shadcn/ui design. Accepts all native input attributes via ...props spread.",
-  "tags": [
-    "aria"
-  ],
+  "description": "The one-line field of a `'use client'` part, from the BarefootJS registry and drawn as DESIGN.md says. A page without state takes `./server`, which brings no script.",
+  "tags": [],
   "stateful": false,
-  "props": [],
-  "examples": [
+  "props": [
     {
-      "title": "Basic usage",
-      "code": "<Input placeholder=\"Enter your name\" />"
+      "name": "className",
+      "type": "string",
+      "required": false,
+      "description": ""
     },
     {
-      "title": "With value binding",
-      "code": "<Input value={name()} onInput={(e) => setName(e.target.value)} />"
+      "name": "autocapitalize",
+      "type": "'none'",
+      "required": false,
+      "description": "BarefootJS's types leave it out."
     }
   ],
+  "examples": [],
   "accessibility": {
     "ariaAttributes": [],
-    "dataAttributes": [
-      "data-slot"
-    ]
+    "dataAttributes": []
   },
   "dependencies": {
-    "internal": [],
+    "internal": [
+      "field-class"
+    ],
     "external": []
   },
   "related": [

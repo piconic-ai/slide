@@ -84,7 +84,7 @@ test('F22-AC14: Given slides that were never published, When the author changes 
   const body = await text(after)
   expect(body).toContain('URL の末尾を変えました。')
   // The field for the end of the URL holds the new name, after the start of it.
-  expect(body).toMatch(/<input\s+id="url-name"[^>]*value="kaigi-2026"/)
+  expect(body).toMatch(/<input\s[^>]*id="url-name"[^>]*value="kaigi-2026"/)
   expect(body).toContain('slide.example/@alice/')
   expect((await page('/my/slides/talk')).status).toBe(404)
 })

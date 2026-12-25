@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageInput } from '@/components/ui/input/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import { SignupConsent } from '@/components/SignupConsent'
@@ -56,7 +57,7 @@ export const welcomePage = (
         <div class="field">
           <label for="welcome-handle">{t.handle}</label>
           <PrefixedField prefix="slide.community/@">
-            <input
+            <PageInput
               id="welcome-handle"
               name="handle"
               autocomplete="off"
@@ -85,7 +86,7 @@ export const welcomePage = (
         </div>
         <div class="field">
           <label for="welcome-name">{t.displayName}</label>
-          <input
+          <PageInput
             id="welcome-name"
             name="name"
             autocomplete="nickname"

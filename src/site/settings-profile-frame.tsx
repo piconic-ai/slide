@@ -1,4 +1,6 @@
 /** @jsxImportSource hono/jsx */
+import { PageInput } from '@/components/ui/input/server'
+import { PageTextarea } from '@/components/ui/textarea/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
@@ -215,7 +217,7 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
       >
         <div class="field">
           <label for="profile-name">{t.name}</label>
-          <input
+          <PageInput
             id="profile-name"
             name="name"
             autocomplete="nickname"
@@ -230,7 +232,7 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
         </div>
         <div class="field">
           <label for="profile-bio">{t.bio}</label>
-          <textarea
+          <PageTextarea
             id="profile-bio"
             name="bio"
             rows={3}
@@ -238,7 +240,7 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
           >
             {'\n'}
             {fields.bio}
-          </textarea>
+          </PageTextarea>
           {errorOf(
             'profile-bio-error',
             messageFor((p) => p.field === 'bio'),
@@ -246,7 +248,7 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
         </div>
         <div class="field">
           <label for="profile-location">{t.location}</label>
-          <input
+          <PageInput
             id="profile-location"
             name="location"
             autocomplete="off"
@@ -260,7 +262,7 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
         </div>
         <div class="field">
           <label for="profile-website">{t.website}</label>
-          <input
+          <PageInput
             id="profile-website"
             name="website"
             inputmode="url"
@@ -281,7 +283,7 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
           {links.map((link, index) => (
             <>
               {' '}
-              <input
+              <PageInput
                 name="link"
                 inputmode="url"
                 placeholder="https://"

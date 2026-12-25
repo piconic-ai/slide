@@ -1,4 +1,6 @@
 /** @jsxImportSource hono/jsx */
+import { PageInput } from '@/components/ui/input/server'
+import { PageTextarea } from '@/components/ui/textarea/server'
 import { PageButton } from '@/components/ui/button/server'
 import type { Child } from 'hono/jsx'
 import type { OperatorHomeView } from './pages'
@@ -105,24 +107,17 @@ const suspensionSections = (suspended: readonly SuspendedAccount[]) => (
         <label for="suspension-target">
           アカウント名、またはプロフィール URL
         </label>
-        <input
-          class="text-input"
-          id="suspension-target"
-          name="target"
-          type="text"
-          required
-        />
+        <PageInput id="suspension-target" name="target" type="text" required />
       </p>
       <p>
         <label for="suspension-reason">停止の理由</label>
-        <textarea
-          class="text-input"
+        <PageTextarea
           id="suspension-reason"
           name="reason"
           rows={3}
           maxlength={TAKEDOWN_REASON_MAX}
           required
-        ></textarea>
+        />
       </p>
       <PageButton variant="outline">アカウントを停止する</PageButton>
     </form>
@@ -156,24 +151,17 @@ const pictureSection = () => (
     <form method="post" action="/pictures/remove">
       <p>
         <label for="picture-target">アカウント名、またはプロフィール URL</label>
-        <input
-          class="text-input"
-          id="picture-target"
-          name="target"
-          type="text"
-          required
-        />
+        <PageInput id="picture-target" name="target" type="text" required />
       </p>
       <p>
         <label for="picture-reason">外す理由</label>
-        <textarea
-          class="text-input"
+        <PageTextarea
           id="picture-reason"
           name="reason"
           rows={3}
           maxlength={REMOVAL_REASON_MAX}
           required
-        ></textarea>
+        />
       </p>
       <PageButton variant="outline">プロフィール画像を外す</PageButton>
     </form>
@@ -203,8 +191,7 @@ const inviteSections = (invites: readonly Invite[]) => (
     <form method="post" action="/invites">
       <p>
         <label for="invite-email">メールアドレス</label>
-        <input
-          class="text-input"
+        <PageInput
           id="invite-email"
           name="email"
           type="email"
@@ -278,24 +265,17 @@ export const operatorHomeBody = (
     <form method="post" action="/takedowns">
       <p>
         <label for="target">共有 URL、または @handle/slug</label>
-        <input
-          class="text-input"
-          id="target"
-          name="target"
-          type="text"
-          required
-        />
+        <PageInput id="target" name="target" type="text" required />
       </p>
       <p>
         <label for="reason">理由（作者に見えます）</label>
-        <textarea
-          class="text-input"
+        <PageTextarea
           id="reason"
           name="reason"
           rows={3}
           maxlength={TAKEDOWN_REASON_MAX}
           required
-        ></textarea>
+        />
       </p>
       <PageButton variant="outline">非表示にする</PageButton>
     </form>
@@ -303,8 +283,7 @@ export const operatorHomeBody = (
     <form method="post" action="/external-talks/hide">
       <p>
         <label for="external-talk-id">外部のスライドの番号</label>
-        <input
-          class="text-input"
+        <PageInput
           id="external-talk-id"
           name="talkId"
           type="text"

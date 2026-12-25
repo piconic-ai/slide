@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageInput } from '@/components/ui/input/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import type { JSX } from 'hono/jsx/jsx-runtime'
@@ -46,8 +47,7 @@ export const deletionFrame = (
           <label for="delete-confirm">
             {t.confirm(<code>{confirm}</code>)}
           </label>
-          <input
-            class="text-input"
+          <PageInput
             id="delete-confirm"
             name="confirm"
             autocomplete="off"

@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageInput } from '@/components/ui/input/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
@@ -120,7 +121,7 @@ const changeForm = (
         <label for="url-name">{t.urlName}</label>
         {nameField(
           prefix,
-          <input
+          <PageInput
             id="url-name"
             name="slug"
             required

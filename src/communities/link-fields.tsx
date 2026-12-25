@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageInput } from '@/components/ui/input/server'
 import { PageButton } from '@/components/ui/button/server'
 import type { HtmlEscapedString } from 'hono/utils/html'
 import { profilePath } from '../share/path'
@@ -119,7 +120,7 @@ function linkRow(field: LinkFieldView, index: number, lang: Lang) {
   return (
     <div class="community-link-row" key={id}>
       <div class="community-link-line">
-        <input
+        <PageInput
           id={id}
           name="link"
           type="url"

@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageInput } from '@/components/ui/input/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import type { Context } from 'hono'
@@ -84,7 +85,7 @@ const searchForm = (lang: Lang, shown: string) => {
       <label class="visually-hidden" for="help-q">
         {t.searchLabel}
       </label>
-      <input
+      <PageInput
         id="help-q"
         type="search"
         name={HELP_QUERY_PARAM}

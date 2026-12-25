@@ -1,5 +1,6 @@
 'use client'
 
+import { Input } from './ui/input'
 import { Button } from './ui/button'
 import { FaceImage } from './FaceImage'
 
@@ -130,7 +131,7 @@ export function AccountPicker(props: AccountPickerProps) {
   return (
     <div className="account-picker">
       <label for={props.id}>{props.label}</label>
-      <input
+      <Input
         id={props.id}
         type="text"
         role="combobox"
@@ -141,7 +142,7 @@ export function AccountPicker(props: AccountPickerProps) {
           matches()[active()] ? optionId(matches()[active()]) : undefined
         }
         autocomplete="off"
-        {...{ autocapitalize: 'none' }}
+        autocapitalize="none"
         spellcheck={false}
         maxlength={40}
         placeholder="@handle"

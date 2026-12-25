@@ -1,4 +1,6 @@
 /** @jsxImportSource hono/jsx */
+import { PageInput } from '@/components/ui/input/server'
+import { PageTextarea } from '@/components/ui/textarea/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
@@ -243,7 +245,7 @@ function siteRows(form: EditCommunityForm, lang: Lang) {
         const id = 'community-site-' + index
         return (
           <div class="community-link-row" key={id}>
-            <input
+            <PageInput
               id={id}
               name="site"
               type="url"
@@ -340,7 +342,7 @@ export function editPageBody(
         </div>
         <div class="field">
           <label for="community-name">{t.name}</label>
-          <input
+          <PageInput
             id="community-name"
             name="name"
             type="text"
@@ -360,7 +362,7 @@ export function editPageBody(
         {linkFields(form.links, form.problems.links, lang)}
         <div class="field">
           <label for="community-description">{t.description}</label>
-          <textarea
+          <PageTextarea
             id="community-description"
             name="description"
             rows={4}
@@ -373,7 +375,7 @@ export function editPageBody(
             }
           >
             {form.description}
-          </textarea>
+          </PageTextarea>
           {errorLine(
             'community-description',
             form.problems.description

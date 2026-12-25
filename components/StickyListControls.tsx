@@ -1,5 +1,6 @@
 'use client'
 
+import { Input } from './ui/input'
 import { createEffect, createSignal, onCleanup } from '@barefootjs/client'
 import type { Lang } from '../src/site/i18n'
 import type { ListQuery } from '../src/sticky-notes/list'
@@ -89,7 +90,7 @@ export function StickyListControls(props: StickyListControlsProps) {
         {props.query.color && (
           <input type="hidden" name="color" value={props.query.color} />
         )}
-        <input
+        <Input
           type="search"
           name="q"
           aria-label={t.search}

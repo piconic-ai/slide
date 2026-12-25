@@ -47,7 +47,7 @@
   margin-left: auto;
   font-size: var(--text-note);
 }
-.article-input {
+textarea.article-input {
   max-width: none;
   height: clamp(620px, 62dvh, 900px);
   min-height: 320px;
