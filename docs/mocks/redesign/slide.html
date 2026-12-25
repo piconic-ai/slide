@@ -122,14 +122,20 @@
         top: var(--y);
         width: var(--w);
         height: var(--h);
-        display: grid;
-        place-content: center;
-        justify-items: center;
-        gap: 14px;
         background: #0008;
         backdrop-filter: blur(7px);
       }
-      .veil button {
+      .desk {
+        position: absolute;
+        z-index: 8;
+        left: calc(var(--x) + var(--w) / 2);
+        top: calc(var(--y) + var(--h) / 2);
+        translate: -50% -50%;
+        display: grid;
+        justify-items: center;
+        gap: 14px;
+      }
+      .desk button {
         display: grid;
         place-items: center;
         width: 44px;
@@ -196,6 +202,15 @@
       article figure {
         margin: 30px 0 34px;
       }
+      /* A page between the words stands in front of the disc, as the slide does. The frame keeps its place: an image alone would be pushed aside like the words. */
+      article .slide {
+        position: relative;
+        aspect-ratio: 16 / 9;
+      }
+      article .cover {
+        position: absolute;
+        inset: 0;
+      }
       /* Not a wide screen: the slide takes the full width, the speaker stands above it, the marks below. */
       @media (max-width: 760px),
         (max-width: 1099px) and (orientation: portrait),
@@ -240,6 +255,14 @@
         }
         article::before {
           shape-outside: circle(calc(var(--h) + 16px) at calc(100vw - var(--pad)) -66px);
+        }
+      }
+      /* A small screen: the note stands in the middle of the screen (F48-AC43). */
+      @media (max-width: 760px), (max-height: 600px) {
+        .desk {
+          position: fixed;
+          left: 50%;
+          top: 50%;
         }
       }
       @media (max-width: 760px) {
@@ -330,7 +353,8 @@
         </div>
       </div>
       <!-- The note opens over the slide, which goes dim (F48-AC43, F48-AC71). -->
-      <div class="veil" id="note" hidden>
+      <div class="veil" id="veil" hidden></div>
+      <div class="desk" id="note" hidden>
         <div class="paper">
           <textarea id="memo" aria-label="メモ" placeholder="付箋に自分だけのメモ"></textarea>
           <button type="button" aria-label="付箋のメニュー">
@@ -406,20 +430,28 @@
         get('memo').value = notes[at] ?? ''
         mark()
       }
-      const mark = () => get('open-note').classList.toggle('has', Boolean(notes[at]))
+      const mark = () => get('open-note').classList.toggle('has', at in notes)
       get('prev').onclick = () => turn(at - 1)
       get('next').onclick = () => turn(at + 1)
       get('seek').oninput = () => turn(Number(get('seek').value))
       get('memo').oninput = () => {
-        notes[at] = get('memo').value
+        // The first letter makes the note; it stays when the words go (F48-AC71).
+        if (get('memo').value || at in notes) notes[at] = get('memo').value
         mark()
       }
-      get('open-note').onclick = () => (get('note').hidden = false)
-      get('close-note').onclick = () => (get('note').hidden = true)
-      get('note').onclick = (event) => event.target === get('note') && (get('note').hidden = true)
+      const write = (open) => (get('note').hidden = get('veil').hidden = !open)
+      get('open-note').onclick = () => write(true)
+      get('close-note').onclick = () => write(false)
+      addEventListener(
+        'pointerdown',
+        (event) => event.target.closest('#note, #open-note') || write(false),
+      )
       get('open-share').onclick = () => (get('share').hidden = !get('share').hidden)
       addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') get('note').hidden = get('share').hidden = true
+        if (event.key === 'Escape') {
+          write(false)
+          get('share').hidden = true
+        }
         if (event.target.matches('textarea, input')) return
         if (event.key === 'ArrowRight') turn(at + 1)
         if (event.key === 'ArrowLeft') turn(at - 1)

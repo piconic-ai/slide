@@ -207,6 +207,16 @@ strip.addEventListener('click', (event) => {
 })
 document.body.append(strip)
 
+// A link to another mock keeps the language.
+addEventListener(
+  'click',
+  (event) => {
+    const link = event.target.closest('a[href*=".html"]')
+    if (link) link.search = root.lang === 'en' ? 'lang=en' : ''
+  },
+  true,
+)
+
 addEventListener('resize', layout)
 document.fonts.ready.then(layout)
 speak(new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'ja')
