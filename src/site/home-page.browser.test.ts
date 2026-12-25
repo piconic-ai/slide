@@ -93,6 +93,17 @@ async function gathering(name: string, slides: number, at: number) {
 
 const posters = (page: Page) => page.locator('.poster')
 const pressed = (mark: Locator) => mark.getAttribute('aria-pressed')
+/** Presses a button by the keyboard, and waits until its request is answered. */
+async function press(button: Locator) {
+  await button.press('Enter')
+  await expect.poll(() => button.getAttribute('aria-busy'), POLL).toBeNull()
+}
+/** What has the focus, by its name. */
+const focused = (page: Page) =>
+  page.evaluate(() => {
+    const element = document.activeElement
+    return element?.getAttribute('aria-label') ?? element?.textContent?.trim()
+  })
 const names = (cards: Locator) =>
   cards.evaluateAll((all) => all.map((card) => card.getAttribute('aria-label')))
 const more = (page: Page, of: Locator = page.locator('main')) =>
@@ -279,8 +290,7 @@ test.each([
     const mark = page.getByRole('button', { name: /^@bob / })
     await expect
       .poll(async () => {
-        if ((await pressed(mark)) === 'false' && (await mark.isEnabled()))
-          await mark.click()
+        if ((await pressed(mark)) === 'false') await mark.click()
         return pressed(mark)
       }, POLL)
       .toBe('true')
@@ -321,31 +331,32 @@ test('F44-AC13, F44-AC14, F44-AC25, F44-AC39, F44-AC43: Given six gatherings and
   expect(await names(cards)).toEqual(first)
 
   const ofPosters = more(page).first()
-  await ofPosters.click()
+  await press(ofPosters)
   await page.getByText('続きを読み込めませんでした。').first().waitFor(POLL)
   expect(await posters(page).count()).toBe(5)
+  expect(await focused(page)).toBe('もう一度読み込む')
   down = false
-  await ofPosters.click()
+  await ofPosters.press('Enter')
   await expect.poll(() => posters(page).count(), POLL).toBe(6)
   // It was the last: the button is gone, and the focus is on what it brought.
-  expect(await page.evaluate(() => document.activeElement?.textContent)).toBe(
-    'sixth',
-  )
+  expect(await focused(page)).toBe('sixth')
   expect(await more(page).count()).toBe(1)
   // Its new slide stays in the list, where it stood before.
   expect(await names(cards)).toEqual(first)
 
   down = true
-  await more(page, list).click()
+  await press(more(page, list))
   await list.getByText('続きを読み込めませんでした。').waitFor(POLL)
   expect(await names(cards)).toEqual(first)
   expect(await cards.last().isVisible()).toBe(true)
+  expect(await focused(page)).toBe('もう一度読み込む')
   down = false
-  await more(page, list).click()
+  await more(page, list).press('Enter')
   await expect
     .poll(() => names(cards), POLL)
     .toEqual([...first, 'Alone 4', 'Alone 3', 'Alone 2', 'Alone 1'])
   expect(await more(page).count()).toBe(0)
+  expect(await focused(page)).toBe('Alone 4')
   await page.context().close()
 }, 60_000)
 
@@ -453,14 +464,15 @@ test('F44-AC21, F44-AC32, F44-AC46: Given a reader who follows nobody, When they
           ),
         )
     ).length
-  expect(await bob.getAttribute('aria-label')).toBe('@bob をフォローバックする')
+  const name = '@bob をフォローバックする'
+  expect(await bob.getAttribute('aria-label')).toBe(name)
 
-  await bob.click()
-  await expect.poll(() => pressed(bob), POLL).toBe('true')
-  expect(await bob.getAttribute('aria-label')).toBe('@bob のフォローを解除する')
+  await press(bob)
+  expect(await pressed(bob)).toBe('true')
+  expect(await focused(page)).toBe(name)
   expect(await followed()).toBe(1)
-  await meetup.click()
-  await expect.poll(() => pressed(meetup), POLL).toBe('true')
+  await press(meetup)
+  expect(await pressed(meetup)).toBe('true')
   expect(
     await orm
       .select()
@@ -469,16 +481,18 @@ test('F44-AC21, F44-AC32, F44-AC46: Given a reader who follows nobody, When they
   ).toHaveLength(1)
 
   down = true
-  await bob.click()
-  await expect.poll(() => bob.isEnabled(), POLL).toBe(true)
+  await press(bob)
   expect(await pressed(bob)).toBe('true')
   expect(await followed()).toBe(1)
 
   down = false
   const answer = Promise.withResolvers<void>()
   hold = answer.promise
-  await bob.click()
-  expect(await bob.isDisabled()).toBe(true)
+  await bob.press('Enter')
+  // It turns at once, and takes no other press until the answer.
+  expect(await pressed(bob)).toBe('false')
+  await bob.press('Enter')
+  expect(await pressed(bob)).toBe('false')
   const again = page.waitForRequest((request) => request.isNavigationRequest())
   for (const type of ['pagehide', 'pageshow'])
     await page.evaluate(
@@ -491,7 +505,8 @@ test('F44-AC21, F44-AC32, F44-AC46: Given a reader who follows nobody, When they
   await again
   hold = undefined
   answer.resolve()
-  await expect.poll(() => bob.isEnabled(), POLL).toBe(true)
+  await page.waitForLoadState('load')
+  expect(await bob.getAttribute('aria-busy')).toBeNull()
   // What could not be loaded is told on the console as well.
   expect(errors.filter((error) => !/^Failed to load/.test(error))).toEqual([])
   await page.context().close()

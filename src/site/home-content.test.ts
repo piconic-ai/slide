@@ -224,7 +224,7 @@ test('F44-AC21, F44-AC22, F44-AC32, F44-AC46: Given someone the reader follows, 
 
   const mine = await open(alice)
   expect(mine.parts.map(({ buttons }) => buttons)).toEqual([
-    ['@carol をフォローバックする false', '@bob のフォローを解除する true'],
+    ['@carol をフォローバックする false', '@bob をフォローする true'],
     ['Meetup をフォローする false'],
   ])
   const visitor = await open()

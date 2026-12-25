@@ -24,11 +24,16 @@ export const homeStyle = html`<style>
   .home-more[hidden] {
     display: none;
   }
+  /* It is there before it has anything to say, so that this is read out. */
   .home-more > p {
     margin: 0 0 12px;
   }
-  .home-more > p[hidden] {
-    display: none;
+  .home-more > p:empty {
+    margin: 0;
+  }
+  .home-more > button[aria-busy='true'],
+  .plus[aria-busy='true'] {
+    cursor: progress;
   }
 
   /*
