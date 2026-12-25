@@ -24,7 +24,7 @@ export const toHomeSlide = (
   publishedAt: new Date(slide.publishedAt * 1000).toISOString(),
   cover: covered ? { kind: 'deployment', id: slide.deploymentId } : null,
   ownCover: slide.coverPath !== null,
-  colours: coloursOf(slide.deckId),
+  colours: slide.colours ?? coloursOf(slide.deckId),
   previewPages: covered
     ? PREVIEWED.map((page) => pageShotPath(slide.deploymentId, page))
     : [],

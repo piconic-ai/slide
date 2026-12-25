@@ -290,6 +290,7 @@ erDiagram
         INTEGER first_published_at
         TEXT manual_title "CHECK"
         TEXT manual_description "CHECK"
+        TEXT colours
     }
     deployments {
         TEXT id PK

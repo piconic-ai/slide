@@ -63,6 +63,8 @@ export const decks = sqliteTable(
     hidden_at: integer(),
     hidden_reason: text(),
     hidden_by: text(),
+    // The pair its author chose; read with chosenColoursSchema.
+    colours: text(),
   },
   (table) => [
     index('decks_first_published_at').on(table.first_published_at),

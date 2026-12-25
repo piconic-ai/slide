@@ -97,6 +97,19 @@ test('F44-AC42: Given an author who wrote their name and one who did not, When t
   ])
 })
 
+test('F52-AC2: Given public slides, When the author of one chooses its colours, Then its card has them and the other keeps its own', async () => {
+  await seedPublic(db, 'chosen', 200, 'Chosen')
+  await seedPublic(db, 'other', 100, 'Other')
+  await db
+    .prepare("UPDATE decks SET colours = 'black-sesame' WHERE id = 'chosen'")
+    .run()
+  const { decks } = await recentDecks()
+  expect(decks).toEqual([
+    expect.objectContaining({ slug: 'chosen', colours: 'black-sesame' }),
+    expect.objectContaining({ slug: 'other', colours: coloursOf('other') }),
+  ])
+})
+
 test('Given public, draft, paused and deleted decks of two authors, When the recent decks are requested, Then only public decks come newest first with their authors', async () => {
   await seedPublic(db, 'old', 100, 'Old talk')
   await seedPublic(db, 'theirs', 150, '<b>Bold</b> & co', OTHER_ID)

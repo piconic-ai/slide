@@ -20,6 +20,7 @@ import {
   profilePictures,
   profiles,
 } from '../db/schema'
+import { chosenColoursSchema } from '../decks/chosen-colours'
 import { deckSlugSchema } from '../decks/deck-id'
 import { handleSchema } from '../share/handle'
 
@@ -31,6 +32,7 @@ const row = z
     slug: deckSlugSchema,
     handle: handleSchema,
     publishedAt: z.number(),
+    colours: chosenColoursSchema,
   })
   .and(listedSourceSchema)
 
@@ -51,6 +53,7 @@ export async function linkedDecks(
       slug: decks.slug,
       handle: accounts.handle,
       publishedAt: sql<number>`coalesce(${decks.first_published_at}, ${listedAt})`,
+      colours: decks.colours,
     })
     .from(decks)
     .innerJoin(accounts, eq(accounts.user_id, decks.owner_user_id))

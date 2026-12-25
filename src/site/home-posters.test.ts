@@ -249,6 +249,40 @@ test('F52-AC3, F52-AC4: Given a slide on another site that its author registered
   ])
 })
 
+test('F52-AC2, F52-AC4: Given slides here and on another site whose authors chose colours, When the posters are read, Then both have them', async () => {
+  const at = 'https://meet.example/chosen'
+  await talk('here', 200, at)
+  await seedDeck(db, 'registered', CAROL)
+  await orm.insert(externalSlides).values({
+    deck_id: 'registered',
+    source_url: 'https://slides.example/chosen',
+    normalized_url: 'https://slides.example/chosen',
+    title: 'Registered',
+    published_at: 100,
+  })
+  await seedTalkLink(db, {
+    deckId: 'registered',
+    owner: CAROL,
+    url: at,
+    kind: 'event',
+  })
+  const coloursNow = async () =>
+    (await listPosters(db, null, all)).posters[0]!.slides.map(
+      ({ colours }) => colours,
+    )
+  expect(await coloursNow()).toEqual([
+    coloursOf('here'),
+    coloursOf('https://slides.example/chosen'),
+  ])
+
+  for (const [id, colours] of [
+    ['here', 'black-sesame'],
+    ['registered', 'cream-soda'],
+  ] as const)
+    await orm.update(decks).set({ colours }).where(eq(decks.id, id))
+  expect(await coloursNow()).toEqual(['black-sesame', 'cream-soda'])
+})
+
 test('F44-AC38, F44-AC50: Given gatherings of one, two and three slides, When a reader mutes or blocks an author, Then the posters are those that still have two to see', async () => {
   await talk('one', 100, 'https://meet.example/one')
   await talk('two-a', 210, 'https://meet.example/two')
