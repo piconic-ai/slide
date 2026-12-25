@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { withoutBfMarks } from '../site/test-bf-marks'
 import {
   maintenanceFrame,
   NOTICE_RESULTS,
@@ -14,7 +15,7 @@ const notice = {
 } as const
 
 const draw = async (view: MaintenanceFrameView) =>
-  String(await maintenanceFrame(view))
+  withoutBfMarks(String(await maintenanceFrame(view)))
 
 test('F38-AC8: Given the frame, When drawn, Then it has the heading, the three inputs, both buttons and the link to the steps, in this order', async () => {
   const frame = await draw(readyView(null, false))

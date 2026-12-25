@@ -1,6 +1,6 @@
 import type { SelectHTMLAttributes } from '@barefootjs/jsx'
 import type { Child } from '../../../types'
-import { fieldClass } from '../../../src/site/field-class'
+import { fieldClass } from '../../../src/site/field'
 
 interface PageNativeSelectProps extends Omit<
   SelectHTMLAttributes,

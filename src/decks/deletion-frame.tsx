@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageField } from '@/components/ui/field/server'
 import { PageInput } from '@/components/ui/input/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
@@ -43,17 +44,17 @@ export const deletionFrame = (
         method="post"
         action={routeOf('POST /my/slides/:deck/delete', { params: { deck } })}
       >
-        <div class="field">
-          <label for="delete-confirm">
-            {t.confirm(<code>{confirm}</code>)}
-          </label>
+        <PageField
+          id="delete-confirm"
+          label={t.confirm(<code>{confirm}</code>)}
+        >
           <PageInput
             id="delete-confirm"
             name="confirm"
             autocomplete="off"
             required
           />
-        </div>
+        </PageField>
         <PageButton variant="destructive" type="submit">
           {t.delete}
         </PageButton>

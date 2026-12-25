@@ -1,11 +1,12 @@
 /** @jsxImportSource hono/jsx */
+import { PageField } from '@/components/ui/field/server'
+import { PageInputGroup } from '@/components/ui/input-group/server'
+import { fieldState } from '../site/field'
 import { PageInput } from '@/components/ui/input/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
-import type { JSX } from 'hono/jsx/jsx-runtime'
 import { messages, type Lang } from '../site/i18n'
-import { PrefixedField } from '@/components/PrefixedField'
 import type { SlugNotice } from './slug-name'
 
 const text = messages({
@@ -117,12 +118,10 @@ const changeForm = (
       })}
       data-url-name-form
     >
-      <div class="field">
-        <label for="url-name">{t.urlName}</label>
-        {nameField(
-          prefix,
+      <PageField id="url-name" label={t.urlName} note={t.renamableNote}>
+        <PageInputGroup prefix={prefix ?? ''}>
           <PageInput
-            id="url-name"
+            {...fieldState('url-name', { note: true })}
             name="slug"
             required
             maxlength={64}
@@ -130,23 +129,11 @@ const changeForm = (
             autocapitalize="none"
             autocomplete="off"
             spellcheck={false}
-            aria-describedby="url-name-note"
             value={view.slug}
-          />,
-        )}
-        <p class="field-note" id="url-name-note">
-          {t.renamableNote}
-        </p>
-      </div>
+          />
+        </PageInputGroup>
+      </PageField>
       <PageButton variant="outline">{t.change}</PageButton>
     </form>
   </details>
 )
-
-/** The input of the name, after the start of the URL when that is known. */
-const nameField = (prefix: string | null, control: JSX.Element) =>
-  prefix === null ? (
-    <div class="prefixed-field">{control}</div>
-  ) : (
-    <PrefixedField prefix={prefix}>{control}</PrefixedField>
-  )

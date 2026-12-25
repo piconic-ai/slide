@@ -1,4 +1,6 @@
 /** @jsxImportSource hono/jsx */
+import { PageField } from '@/components/ui/field/server'
+import { fieldState } from '../site/field'
 import { PageInput } from '@/components/ui/input/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
@@ -28,25 +30,28 @@ export const accountDeletion = (
         </p>
       )}
       <form method="post" action={routeOf('POST /account/delete')}>
-        <label for="leave-confirm">{t.deleteAccountConfirm}</label>
-        <PageInput
+        <PageField
           id="leave-confirm"
-          name="confirm"
-          autocomplete="off"
-          required
-          aria-describedby="leave-confirm-note"
-        />
-        <p class="field-note" id="leave-confirm-note">
-          {lang === 'ja' ? (
-            <>
-              あなたのハンドルは <code>{login}</code> です。
-            </>
-          ) : (
-            <>
-              Your handle is <code>{login}</code>.
-            </>
-          )}
-        </p>
+          label={t.deleteAccountConfirm}
+          note={
+            lang === 'ja' ? (
+              <>
+                あなたのハンドルは <code>{login}</code> です。
+              </>
+            ) : (
+              <>
+                Your handle is <code>{login}</code>.
+              </>
+            )
+          }
+        >
+          <PageInput
+            {...fieldState('leave-confirm', { note: true })}
+            name="confirm"
+            autocomplete="off"
+            required
+          />
+        </PageField>
         <PageButton variant="destructive" type="submit">
           {t.deleteAccount}
         </PageButton>

@@ -1,7 +1,7 @@
 'use client'
 
 import type { InputHTMLAttributes } from '@barefootjs/jsx'
-import { fieldClass } from '../../../src/site/field-class'
+import { fieldClass } from '../../../src/site/field'
 
 interface InputProps extends Omit<InputHTMLAttributes, 'className'> {
   className?: string

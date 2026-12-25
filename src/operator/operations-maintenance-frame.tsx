@@ -1,4 +1,6 @@
 /** @jsxImportSource hono/jsx */
+import { fieldState } from '../site/field'
+import { PageField } from '@/components/ui/field/server'
 import { PageInput } from '@/components/ui/input/server'
 import { PageNativeSelect } from '@/components/ui/native-select/server'
 import { PageButton } from '@/components/ui/button/server'
@@ -90,17 +92,13 @@ const FIELD_OF: Readonly<
   too_far: 'ends_at',
 }
 
-const problemFor = (
+const problemOf = (
   view: MaintenanceFrameView,
   field: 'starts_at' | 'ends_at' | 'reason',
 ) =>
-  view.problem !== null && FIELD_OF[view.problem] === field ? (
-    <Notice tone="danger" id={'notice-' + field + '-problem'} role="alert">
-      {PROBLEM_TEXT[view.problem]}
-    </Notice>
-  ) : (
-    ''
-  )
+  view.problem !== null && FIELD_OF[view.problem] === field
+    ? PROBLEM_TEXT[view.problem]
+    : undefined
 
 const current = (view: MaintenanceFrameView) => {
   const notice = view.current
@@ -146,37 +144,47 @@ export const maintenanceFrame = (view: MaintenanceFrameView) =>
         つだけ持ち、新しい予定は前の予定を置き換えます。日時は日本時間です。
       </p>
       <form method="post" action="/operations/maintenance" noValidate>
-        <p>
-          <label for="notice-starts-at">開始の見込み</label>
+        <PageField
+          id="notice-starts-at"
+          label="開始の見込み"
+          error={problemOf(view, 'starts_at')}
+        >
           <PageInput
-            id="notice-starts-at"
+            {...fieldState('notice-starts-at', {
+              error: problemOf(view, 'starts_at'),
+            })}
             name="starts_at"
             type="datetime-local"
             required
             value={view.form.startsAt}
-            aria-describedby="notice-starts_at-problem"
           />
-        </p>
-        {problemFor(view, 'starts_at')}
-        <p>
-          <label for="notice-ends-at">終了の見込み</label>
+        </PageField>
+        <PageField
+          id="notice-ends-at"
+          label="終了の見込み"
+          error={problemOf(view, 'ends_at')}
+        >
           <PageInput
-            id="notice-ends-at"
+            {...fieldState('notice-ends-at', {
+              error: problemOf(view, 'ends_at'),
+            })}
             name="ends_at"
             type="datetime-local"
             required
             value={view.form.endsAt}
-            aria-describedby="notice-ends_at-problem"
           />
-        </p>
-        {problemFor(view, 'ends_at')}
-        <p>
-          <label for="notice-reason">理由の区分</label>
+        </PageField>
+        <PageField
+          id="notice-reason"
+          label="理由の区分"
+          error={problemOf(view, 'reason')}
+        >
           <PageNativeSelect
-            id="notice-reason"
+            {...fieldState('notice-reason', {
+              error: problemOf(view, 'reason'),
+            })}
             name="reason"
             required
-            aria-describedby="notice-reason-problem"
           >
             <option value="" selected={view.form.reason === ''}>
               選んでください
@@ -187,8 +195,7 @@ export const maintenanceFrame = (view: MaintenanceFrameView) =>
               </option>
             ))}
           </PageNativeSelect>
-        </p>
-        {problemFor(view, 'reason')}
+        </PageField>
         <p>
           <PageButton variant="outline" type="submit">
             予告を出す

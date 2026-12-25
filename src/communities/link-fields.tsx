@@ -1,4 +1,6 @@
 /** @jsxImportSource hono/jsx */
+import { PageFieldError } from '@/components/ui/field/server'
+import { fieldState } from '../site/field'
 import { PageInput } from '@/components/ui/input/server'
 import { PageButton } from '@/components/ui/button/server'
 import type { HtmlEscapedString } from 'hono/utils/html'
@@ -116,12 +118,11 @@ const problemText = (problem: LinkProblem, lang: Lang) => {
 function linkRow(field: LinkFieldView, index: number, lang: Lang) {
   const t = text[lang]
   const id = `community-link-${index}`
-  const errorId = `${id}-error`
   return (
     <div class="community-link-row" key={id}>
       <div class="community-link-line">
         <PageInput
-          id={id}
+          {...fieldState(id, { error: field.problem })}
           name="link"
           type="url"
           inputmode="url"
@@ -130,8 +131,6 @@ function linkRow(field: LinkFieldView, index: number, lang: Lang) {
           maxlength={2000}
           value={field.value}
           aria-label={t.field(index + 1)}
-          aria-invalid={field.problem ? 'true' : undefined}
-          aria-describedby={field.problem ? errorId : undefined}
         />
         <PageButton
           variant="outline"
@@ -145,9 +144,9 @@ function linkRow(field: LinkFieldView, index: number, lang: Lang) {
         </PageButton>
       </div>
       {field.problem && (
-        <p class="field-error" id={errorId}>
+        <PageFieldError id={id + '-error'}>
           {problemText(field.problem, lang)}
-        </p>
+        </PageFieldError>
       )}
     </div>
   )
@@ -195,9 +194,9 @@ export function linkFields(
       </dl>
       {rows.map((field, index) => linkRow(field, index, lang))}
       {listProblem && (
-        <p class="field-error" id="community-links-error" role="alert">
+        <PageFieldError id="community-links-error">
           {t.list[listProblem]}
-        </p>
+        </PageFieldError>
       )}
       {rows.length < MAX_COMMUNITY_LINKS && (
         <PageButton

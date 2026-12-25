@@ -1,10 +1,12 @@
 /** @jsxImportSource hono/jsx */
+import { PageField } from '@/components/ui/field/server'
+import { PageInputGroup } from '@/components/ui/input-group/server'
+import { fieldState } from '../site/field'
 import { PageInput } from '@/components/ui/input/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import { SignupConsent } from '@/components/SignupConsent'
 import { handleRefusalText, type HandleProblem } from '../handles/refusals'
-import { PrefixedField } from '@/components/PrefixedField'
 import type { Lang } from '../site/i18n'
 import { loginText, loginFrame, carried, type Carry } from './login-pages'
 
@@ -54,11 +56,18 @@ export const welcomePage = (
       )}
       <form method="post" action={routeOf('POST /welcome')}>
         {carried(input.carry)}
-        <div class="field">
-          <label for="welcome-handle">{t.handle}</label>
-          <PrefixedField prefix="slide.community/@">
+        <PageField
+          id="welcome-handle"
+          label={t.handle}
+          note={t.handleNote}
+          error={handleError}
+        >
+          <PageInputGroup prefix="slide.community/@">
             <PageInput
-              id="welcome-handle"
+              {...fieldState('welcome-handle', {
+                note: true,
+                error: handleError,
+              })}
               name="handle"
               autocomplete="off"
               autocapitalize="none"
@@ -67,47 +76,25 @@ export const welcomePage = (
               maxlength={39}
               pattern={'[a-z0-9][a-z0-9\\-]{0,38}'}
               title={t.handleNote}
-              aria-describedby="welcome-handle-note"
               value={input.handle ?? ''}
             />
-          </PrefixedField>
-          {handleError ? (
-            <>
-              <Notice tone="danger" fieldError role="alert">
-                {handleError}
-              </Notice>
-            </>
-          ) : (
-            ''
-          )}
-          <p class="field-note" id="welcome-handle-note">
-            {t.handleNote}
-          </p>
-        </div>
-        <div class="field">
-          <label for="welcome-name">{t.displayName}</label>
+          </PageInputGroup>
+        </PageField>
+        <PageField
+          id="welcome-name"
+          label={t.displayName}
+          note={t.displayNameNote}
+          error={nameError}
+        >
           <PageInput
-            id="welcome-name"
+            {...fieldState('welcome-name', { note: true, error: nameError })}
             name="name"
             autocomplete="nickname"
             required
             maxlength={50}
-            aria-describedby="welcome-name-note"
             value={input.displayName ?? ''}
           />
-          {nameError ? (
-            <>
-              <Notice tone="danger" fieldError role="alert">
-                {nameError}
-              </Notice>
-            </>
-          ) : (
-            ''
-          )}
-          <p class="field-note" id="welcome-name-note">
-            {t.displayNameNote}
-          </p>
-        </div>
+        </PageField>
         <SignupConsent
           lang={lang}
           terms={t.terms}

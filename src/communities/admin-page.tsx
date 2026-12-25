@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageInputGroup } from '@/components/ui/input-group/server'
 import { PageInput } from '@/components/ui/input/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
@@ -158,8 +159,7 @@ export function adminsPanel(
         >
           <label for="community-admin-handle">{t.add}</label>
           <div class="community-link-line">
-            <div class="prefixed-field">
-              <span aria-hidden="true">@</span>
+            <PageInputGroup prefix="@">
               <PageInput
                 id="community-admin-handle"
                 name="handle"
@@ -170,7 +170,7 @@ export function adminsPanel(
                 autocapitalize="none"
                 spellcheck={false}
               />
-            </div>
+            </PageInputGroup>
             <PageButton variant="outline" type="submit">
               {t.addButton}
             </PageButton>

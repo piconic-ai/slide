@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageField } from '@/components/ui/field/server'
 import { PageTextarea } from '@/components/ui/textarea/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
@@ -179,16 +180,12 @@ export function reportFormBody(
             </label>
           ))}
         </fieldset>
-        <p>
-          <label class="field-label">
-            {t.note}
-            <br />
-            <PageTextarea name="note" maxlength={500} rows={5}>
-              {/* HTML parsers discard the first newline after the opening tag. */}
-              {'\n' + view.note}
-            </PageTextarea>
-          </label>
-        </p>
+        <PageField id="report-note" label={t.note}>
+          <PageTextarea id="report-note" name="note" maxlength={500} rows={5}>
+            {/* HTML parsers discard the first newline after the opening tag. */}
+            {'\n' + view.note}
+          </PageTextarea>
+        </PageField>
         <PageButton type="submit">{t.title}</PageButton>
       </form>
     </>

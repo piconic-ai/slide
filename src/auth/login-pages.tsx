@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageField } from '@/components/ui/field/server'
 import { PageInput } from '@/components/ui/input/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
@@ -270,8 +271,7 @@ export const loginPage = (
       )}
       <form method="post" action={routeOf('POST /login')}>
         {carried(input.carry)}
-        <div class="field">
-          <label for="login-email">{t.email}</label>
+        <PageField id="login-email" label={t.email}>
           <PageInput
             id="login-email"
             name="email"
@@ -281,7 +281,7 @@ export const loginPage = (
             maxlength={254}
             value={input.email ?? ''}
           />
-        </div>
+        </PageField>
         {turnstileWidget(input.siteKey, t.botCheck)}
         <PageButton type="submit">{t.sendCode}</PageButton>
       </form>
@@ -330,8 +330,7 @@ export const codePage = (
       <form method="post" action={routeOf('POST /login/code')}>
         {carried(input.carry)}
         <input type="hidden" name="email" value={input.email} />
-        <div class="field">
-          <label for="login-code">{t.code}</label>
+        <PageField id="login-code" label={t.code}>
           <PageInput
             id="login-code"
             name="code"
@@ -341,7 +340,7 @@ export const codePage = (
             pattern={`[0-9]{${CODE_LENGTH}}`}
             maxlength={CODE_LENGTH}
           />
-        </div>
+        </PageField>
         <PageButton type="submit">{t.login}</PageButton>
       </form>
       <div class="secondary-actions">

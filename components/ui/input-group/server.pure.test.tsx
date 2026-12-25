@@ -1,6 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import { expect, test } from 'vitest'
-import { PrefixedField } from './PrefixedField'
+import { PageInputGroup } from './server'
+
 test.each([
   [
     '@',
@@ -19,9 +20,9 @@ test.each([
   (prefix, expected) => {
     expect(
       String(
-        <PrefixedField prefix={prefix}>
+        <PageInputGroup prefix={prefix}>
           <input name="handle" />
-        </PrefixedField>,
+        </PageInputGroup>,
       ),
     ).toBe(expected)
   },

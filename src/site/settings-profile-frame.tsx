@@ -1,4 +1,6 @@
 /** @jsxImportSource hono/jsx */
+import { PageField, PageFieldError } from '@/components/ui/field/server'
+import { fieldState } from './field'
 import { PageInput } from '@/components/ui/input/server'
 import { PageTextarea } from '@/components/ui/textarea/server'
 import { PageButton } from '@/components/ui/button/server'
@@ -154,15 +156,6 @@ export function problemMessage(problem: ProfileProblem, t: Text): string {
   }
 }
 
-const errorOf = (id: string, message: string | undefined) =>
-  message ? (
-    <Notice tone="danger" fieldError role="alert" id={id}>
-      {message}
-    </Notice>
-  ) : (
-    ''
-  )
-
 /**
  * Where settings let the author write their profile: display name, bio,
  * location, website and social links. Nothing is saved until "Save"; a
@@ -175,6 +168,8 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
     const found = problems.find(match)
     return found ? problemMessage(found, t) : undefined
   }
+  const wrong = (field: ProfileProblem['field']) =>
+    messageFor((p) => p.field === field)
   const { picture } = view
   const result = picture.result
   const notice =
@@ -215,91 +210,81 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
         action={routeOf('POST /settings/profile')}
         class="profile-form"
       >
-        <div class="field">
-          <label for="profile-name">{t.name}</label>
+        <PageField id="profile-name" label={t.name} error={wrong('name')}>
           <PageInput
-            id="profile-name"
+            {...fieldState('profile-name', { error: wrong('name') })}
             name="name"
             autocomplete="nickname"
             required
-            aria-describedby="profile-name-error"
             value={fields.name}
           />
-          {errorOf(
-            'profile-name-error',
-            messageFor((p) => p.field === 'name'),
-          )}
-        </div>
-        <div class="field">
-          <label for="profile-bio">{t.bio}</label>
+        </PageField>
+        <PageField id="profile-bio" label={t.bio} error={wrong('bio')}>
           <PageTextarea
-            id="profile-bio"
+            {...fieldState('profile-bio', { error: wrong('bio') })}
             name="bio"
             rows={3}
-            aria-describedby="profile-bio-error"
           >
             {'\n'}
             {fields.bio}
           </PageTextarea>
-          {errorOf(
-            'profile-bio-error',
-            messageFor((p) => p.field === 'bio'),
-          )}
-        </div>
-        <div class="field">
-          <label for="profile-location">{t.location}</label>
+        </PageField>
+        <PageField
+          id="profile-location"
+          label={t.location}
+          error={wrong('location')}
+        >
           <PageInput
-            id="profile-location"
+            {...fieldState('profile-location', { error: wrong('location') })}
             name="location"
             autocomplete="off"
-            aria-describedby="profile-location-error"
             value={fields.location}
           />
-          {errorOf(
-            'profile-location-error',
-            messageFor((p) => p.field === 'location'),
-          )}
-        </div>
-        <div class="field">
-          <label for="profile-website">{t.website}</label>
+        </PageField>
+        <PageField
+          id="profile-website"
+          label={t.website}
+          error={wrong('website')}
+        >
           <PageInput
-            id="profile-website"
+            {...fieldState('profile-website', { error: wrong('website') })}
             name="website"
             inputmode="url"
             autocomplete="url"
             placeholder="https://"
-            aria-describedby="profile-website-error"
             value={fields.website}
           />
-          {errorOf(
-            'profile-website-error',
-            messageFor((p) => p.field === 'website'),
-          )}
-        </div>
+        </PageField>
         <div class="field" role="group" aria-labelledby="profile-links-label">
           <span class="field-label" id="profile-links-label">
             {t.links}
           </span>
-          {links.map((link, index) => (
-            <>
-              {' '}
-              <PageInput
-                name="link"
-                inputmode="url"
-                placeholder="https://"
-                aria-label={t.link(index + 1)}
-                aria-describedby={`profile-link-${index}-error`}
-                value={link}
-              />
-              {errorOf(
-                `profile-link-${index}-error`,
-                messageFor((p) => p.field === 'link' && p.index === index),
-              )}
-            </>
-          ))}{' '}
-          {errorOf(
-            'profile-links-error',
-            messageFor((p) => p.field === 'links'),
+          {links.map((link, index) => {
+            const id = `profile-link-${index}`
+            const error = messageFor(
+              (p) => p.field === 'link' && p.index === index,
+            )
+            return (
+              <>
+                {' '}
+                <PageInput
+                  {...fieldState(id, { error })}
+                  name="link"
+                  inputmode="url"
+                  placeholder="https://"
+                  aria-label={t.link(index + 1)}
+                  value={link}
+                />
+                {error && (
+                  <PageFieldError id={id + '-error'}>{error}</PageFieldError>
+                )}
+              </>
+            )
+          })}{' '}
+          {wrong('links') && (
+            <PageFieldError id="profile-links-error">
+              {wrong('links')}
+            </PageFieldError>
           )}
         </div>
         <ProfilePictureField

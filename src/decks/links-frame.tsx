@@ -1,4 +1,6 @@
 /** @jsxImportSource hono/jsx */
+import { PageField } from '@/components/ui/field/server'
+import { fieldState } from '../site/field'
 import { PageInput } from '@/components/ui/input/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
@@ -183,8 +185,7 @@ export const linksFrame = (
         })}
         class="link-form"
       >
-        <div class="field">
-          <label for="link-url">{t.url}</label>
+        <PageField id="link-url" label={t.url}>
           <PageInput
             id="link-url"
             name="url"
@@ -193,19 +194,14 @@ export const linksFrame = (
             placeholder="https://"
             autocomplete="off"
           />
-        </div>
-        <div class="field">
-          <label for="link-title">{t.title}</label>
+        </PageField>
+        <PageField id="link-title" label={t.title} note={t.titleNote}>
           <PageInput
-            id="link-title"
+            {...fieldState('link-title', { note: true })}
             name="title"
             autocomplete="off"
-            aria-describedby="link-title-note"
           />
-          <p class="field-note" id="link-title-note">
-            {t.titleNote}
-          </p>
-        </div>
+        </PageField>
         <PageButton variant="outline" type="submit">
           {t.add}
         </PageButton>

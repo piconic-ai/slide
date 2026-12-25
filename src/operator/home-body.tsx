@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageField } from '@/components/ui/field/server'
 import { PageInput } from '@/components/ui/input/server'
 import { PageTextarea } from '@/components/ui/textarea/server'
 import { PageButton } from '@/components/ui/button/server'
@@ -103,14 +104,13 @@ const suspensionSections = (suspended: readonly SuspendedAccount[]) => (
   <>
     <h2>アカウントを停止する</h2>
     <form method="post" action="/suspensions">
-      <p>
-        <label for="suspension-target">
-          アカウント名、またはプロフィール URL
-        </label>
+      <PageField
+        id="suspension-target"
+        label="アカウント名、またはプロフィール URL"
+      >
         <PageInput id="suspension-target" name="target" type="text" required />
-      </p>
-      <p>
-        <label for="suspension-reason">停止の理由</label>
+      </PageField>
+      <PageField id="suspension-reason" label="停止の理由">
         <PageTextarea
           id="suspension-reason"
           name="reason"
@@ -118,7 +118,7 @@ const suspensionSections = (suspended: readonly SuspendedAccount[]) => (
           maxlength={TAKEDOWN_REASON_MAX}
           required
         />
-      </p>
+      </PageField>
       <PageButton variant="outline">アカウントを停止する</PageButton>
     </form>
     <h2>停止中のアカウント（{suspended.length} 件）</h2>
@@ -149,12 +149,13 @@ const pictureSection = () => (
       の画像があればそれ、なければ頭文字が出ます。外した人、理由、日時は記録に残ります。
     </p>
     <form method="post" action="/pictures/remove">
-      <p>
-        <label for="picture-target">アカウント名、またはプロフィール URL</label>
+      <PageField
+        id="picture-target"
+        label="アカウント名、またはプロフィール URL"
+      >
         <PageInput id="picture-target" name="target" type="text" required />
-      </p>
-      <p>
-        <label for="picture-reason">外す理由</label>
+      </PageField>
+      <PageField id="picture-reason" label="外す理由">
         <PageTextarea
           id="picture-reason"
           name="reason"
@@ -162,7 +163,7 @@ const pictureSection = () => (
           maxlength={REMOVAL_REASON_MAX}
           required
         />
-      </p>
+      </PageField>
       <PageButton variant="outline">プロフィール画像を外す</PageButton>
     </form>
   </>
@@ -189,8 +190,7 @@ const inviteSections = (invites: readonly Invite[]) => (
       ここに載っているメールアドレスだけが、ログインできます。外すと、その人のログイン済みの状態は次の操作で切れます。公開済みのスライドは残ります。
     </p>
     <form method="post" action="/invites">
-      <p>
-        <label for="invite-email">メールアドレス</label>
+      <PageField id="invite-email" label="メールアドレス">
         <PageInput
           id="invite-email"
           name="email"
@@ -198,7 +198,7 @@ const inviteSections = (invites: readonly Invite[]) => (
           required
           maxlength={254}
         />
-      </p>
+      </PageField>
       <PageButton variant="outline">招待する</PageButton>
     </form>
     <h2>招待している人（{invites.length} 件）</h2>
@@ -263,12 +263,10 @@ export const operatorHomeBody = (
       URL、配信、表紙、一覧のすべてで読めなくなります。作者も開けません。作者の管理画面には、非表示にしたことと、ここに書いた理由が出ます。
     </p>
     <form method="post" action="/takedowns">
-      <p>
-        <label for="target">共有 URL、または @handle/slug</label>
+      <PageField id="target" label="共有 URL、または @handle/slug">
         <PageInput id="target" name="target" type="text" required />
-      </p>
-      <p>
-        <label for="reason">理由（作者に見えます）</label>
+      </PageField>
+      <PageField id="reason" label="理由（作者に見えます）">
         <PageTextarea
           id="reason"
           name="reason"
@@ -276,13 +274,12 @@ export const operatorHomeBody = (
           maxlength={TAKEDOWN_REASON_MAX}
           required
         />
-      </p>
+      </PageField>
       <PageButton variant="outline">非表示にする</PageButton>
     </form>
     <h2>外部のスライドを非表示にする</h2>
     <form method="post" action="/external-talks/hide">
-      <p>
-        <label for="external-talk-id">外部のスライドの番号</label>
+      <PageField id="external-talk-id" label="外部のスライドの番号">
         <PageInput
           id="external-talk-id"
           name="talkId"
@@ -291,7 +288,7 @@ export const operatorHomeBody = (
           pattern="[1-9][0-9]*"
           required
         />
-      </p>
+      </PageField>
       <PageButton variant="outline">外部のスライドを非表示にする</PageButton>
     </form>
     {authorshipSection(view.disputes)}
