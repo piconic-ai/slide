@@ -89,6 +89,8 @@ export const OTHER_PATHS = [
   '/link',
   '/covers/none.png',
   '/covers/en/none.jpg',
+  '/covers/small/480/none.webp',
+  '/covers/small/480/ja/none.webp',
   '/covers/ja/none.jpg',
   '/covers/none/none.png',
   '/uploads/none',

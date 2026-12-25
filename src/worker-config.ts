@@ -63,6 +63,7 @@ const supportedTypes = new Set([
   'rate-limit',
   'assets',
   'browser',
+  'images',
   'ai',
   'version-metadata',
   'text',
@@ -146,6 +147,7 @@ export function miniflareWorker(
       binding,
     })),
     browserRendering: single('browser', (binding) => ({ binding })),
+    images: single('images', (binding) => ({ binding })),
     ai: single('ai', (binding) => ({ binding })),
     versionMetadata: single('version-metadata', (name) => name),
     bindings: group(['text', 'json'], (binding, name) =>
