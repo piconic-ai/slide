@@ -31,29 +31,25 @@ test('Given the built top page, When it is requested, Then the initial HTML is s
   expect(response.headers.get('Referrer-Policy')).toBe('no-referrer')
   expect(response.headers.get('X-Frame-Options')).toBe('DENY')
   const page = (await response.text()).replace(/<!--[^>]*-->/g, '')
-  // No explanation: the page begins with the place to drop slides, whose
-  // title is the page's one h1, then the row of tabs, then the panel of
-  // all slides.
+  // No explanation: the page is the row of tabs, then the panel of all slides.
+  // Its one h1 is the service's name, which is only read out.
   expect(page.match(/<h1[\s>]/g)).toHaveLength(1)
-  expect(page).toMatch(
-    /<h1[^>]*data-drop-title[^>]*>\s*スライドをここにドロップ/,
-  )
+  expect(page).toContain('<h1 class="visually-hidden">slide.community</h1>')
+  expect(page).toContain('<title>slide.community</title>')
   const main = page.slice(page.indexOf('<main'), page.indexOf('</main>'))
-  const order = [
-    'data-drop-zone="new"',
-    'role="tablist"',
-    'id="home-tab-all-panel"',
-  ].map((part) => main.indexOf(part))
+  const order = ['role="tablist"', 'id="home-tab-all-panel"'].map((part) =>
+    main.indexOf(part),
+  )
   expect(order.every((at) => at > -1)).toBe(true)
   expect(order).toEqual([...order].sort((a, b) => a - b))
-  expect(main).toContain('スライドをここにドロップ')
-  expect(main).not.toContain('共有用の URL ができます。')
-  // The frame cannot take a file yet, and says so by being disabled.
-  expect(main).toMatch(/<button[^>]*disabled[^>]*>ファイルを選ぶ<\/button>/)
+  // The place to drop slides is /upload. Here its frame comes only with a file
+  // that is held over the page (F22-AC60).
+  expect(main).not.toContain('data-drop-zone')
+  expect(main).toMatch(/<div class="home-drop"[^>]* hidden/)
   // The lists are filled in after the page loads, under one row of tabs.
   expect(main).toMatch(/<div class="home-list home-tabs"/)
   expect(main).not.toContain('自分のスライド')
-  expect(main).toMatch(/<div class="page page-wide home" data-member="no"/)
+  expect(main).toContain('<div class="page page-wide home">')
   expect(page).not.toMatch(/<style[\s>]/)
   // The first scope uses no colour block and no cut-paper shape.
   expect(page).not.toMatch(/class="[^"]*(color-block|block-shape)/)
@@ -88,21 +84,11 @@ test('Given the top page was seen, When it is revalidated with its ETag, Then it
 
 const OWNER_COOKIE_HEADER = { Cookie: '__Host-slide_owner=anything' }
 
-test('F21-AC53, F03-AC81: Given a visitor with no session cookie, When the top page is requested, Then it is the file as built, marked for no one, and kept apart by Cookie', async () => {
-  const response = await get()
-  const page = await response.text()
-  // The mark a member's copy replaces is in the file once, and only there.
-  expect(page.split('data-member="no"')).toHaveLength(2)
-  expect(response.headers.get('Vary')).toContain('Cookie')
-})
-
-test('Given a visitor with a session cookie, When the top page is requested, Then it is marked as theirs, without the ETag of the file for everyone, and 304 is never answered', async () => {
+test('Given a visitor with a session cookie, When the top page is requested, Then it comes without the ETag of the file for everyone, 304 is never answered, and both are kept apart by Cookie', async () => {
+  expect((await get()).headers.get('Vary')).toContain('Cookie')
   const etag = (await get()).headers.get('ETag') ?? ''
   const response = await get({ ...OWNER_COOKIE_HEADER, 'If-None-Match': etag })
   expect(response.status).toBe(200)
-  const page = await response.text()
-  expect(page).toContain('data-member="yes"')
-  expect(page).not.toContain('data-member="no"')
   expect(response.headers.get('ETag')).toBeNull()
   expect(response.headers.get('Cache-Control')).toContain('private, no-store')
   expect(response.headers.get('Vary')).toContain('Cookie')

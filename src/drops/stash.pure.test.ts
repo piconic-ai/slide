@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { stashSignInPath as cachedSignInPath } from './browser'
+import { VERSION_LIMITS } from '../uploads/version-limits'
 import {
   continueMark,
   freshStash,
   isContinuing,
-  isStashPlace,
+  isOnItsWay,
+  filesHanded,
+  handedOf,
   STASH_CONTINUE_MAX_AGE_MS,
   STASH_MAX_AGE_MS,
-  stashLanding,
   stashSignInPath,
+  uploadPath,
 } from './stash'
 
 const now = 1_800_000_000_000
@@ -162,29 +164,10 @@ describe('isContinuing', () => {
 describe('the way to sign in for a kept file', () => {
   const token = '9d0b6a51-7c1e-4f55-8a43-5e2f1b7c9a10'
 
-  it.each([
-    ['top', '/'],
-    ['upload', '/upload'],
-  ] as const)(
-    'F22-AC10: Given a file kept on the page %s, When its owner signs in, Then the way there asks to come back to %s with the token of this press',
-    (place, path) => {
-      expect(stashSignInPath(place, token)).toBe(
-        `/login?to=${place}&drop=${token}`,
-      )
-      expect(stashLanding(place, token)).toBe(`${path}?drop=${token}`)
-    },
-  )
-
-  it('Given a document cached before a file could wait on another page, When its script asks where to sign in, Then the way there comes back to the top page', () => {
-    expect(cachedSignInPath(token)).toBe(`/login?to=top&drop=${token}`)
+  it('F22-AC10: Given a file kept on the page to upload, When its owner signs in, Then the way there asks to come back to it with the token of this press', () => {
+    expect(stashSignInPath(token)).toBe(`/login?to=upload&drop=${token}`)
+    expect(uploadPath(token)).toBe(`/upload?drop=${token}`)
   })
-
-  it.each(['', 'toString', '__proto__', '/upload', 'Upload', undefined, 1])(
-    'Given %j as the page, When a sign-in lands, Then it is no page a file waits on',
-    (value) => {
-      expect(isStashPlace(value)).toBe(false)
-    },
-  )
 
   it.each([
     ['nothing', undefined],
@@ -197,8 +180,86 @@ describe('the way to sign in for a kept file', () => {
   ])(
     'Given %s as the token, When a sign-in lands, Then it is the plain page',
     (_name, value) => {
-      expect(stashLanding('top', value)).toBe('/')
-      expect(stashLanding('upload', value)).toBe('/upload')
+      expect(uploadPath(value)).toBe('/upload')
+    },
+  )
+})
+
+describe('files dropped on the top page', () => {
+  const token = '9d0b6a51-7c1e-4f55-8a43-5e2f1b7c9a10'
+  const small = file('talk.zip', 20 * 1024 * 1024)
+  const film = file('talk.zip', 20 * 1024 * 1024 + 1)
+
+  it.each([
+    ['a zip', small],
+    ['a page', file('talk.html', VERSION_LIMITS.fileBytes)],
+  ])(
+    'F22-AC60: Given %s as large as may be read, When it is handed over and the page opened with its token, Then the page gets that very file',
+    (_name, dropped) => {
+      const handed = handedOf([dropped], token, now)
+
+      expect(filesHanded(handed, token, now + 1000)?.[0]).toBe(dropped)
+    },
+  )
+
+  it.each([
+    ['a zip too large to be read', [film]],
+    [
+      'a page too large for one file',
+      [file('talk.html', VERSION_LIMITS.fileBytes + 1)],
+    ],
+    ['a file of another kind', [file('talk.pdf')]],
+    ['a folder', [file('talk', 96)]],
+    ['a file with nothing in it', [file('talk.html', 0)]],
+    ['several files', [file('one.html'), file('two.html')]],
+  ])(
+    'Given %s, which is refused by names and sizes alone, When handed over, Then only those go, not the bytes',
+    (_name, files) => {
+      expect(
+        filesHanded(handedOf(files, token, now), token, now),
+      ).toStrictEqual(files.map(({ name, size }) => ({ name, size })))
+    },
+  )
+
+  it.each([
+    ['another token', '00000000-0000-0000-0000-000000000000', now],
+    ['no token', null, now],
+    ['the token, ten minutes later', token, now + STASH_CONTINUE_MAX_AGE_MS],
+    ['the token and a clock set back', token, now - 1],
+  ])(
+    'Given files handed over, When the page is opened with %s, Then it takes none',
+    (_name, returned, at) => {
+      expect(
+        filesHanded(handedOf([small], token, now), returned, at),
+      ).toBeNull()
+    },
+  )
+
+  it('Given files handed over, When another tab opens the page, Then they are left for the page they are for, but not for longer than ten minutes', () => {
+    const handed = handedOf([small], token, now)
+
+    expect(isOnItsWay(handed, now + STASH_CONTINUE_MAX_AGE_MS - 1)).toBe(true)
+    expect(isOnItsWay(handed, now + STASH_CONTINUE_MAX_AGE_MS)).toBe(false)
+    expect(isOnItsWay(undefined, now)).toBe(false)
+  })
+
+  it.each([
+    ['nothing', undefined],
+    ['a text', 'files'],
+    ['no files', { files: [], token, storedAt: now }],
+    ['files that are not', { files: [{ name: 'a' }], token, storedAt: now }],
+    ['a list that is not', { files: small, token, storedAt: now }],
+    [
+      'a slide without its bytes',
+      { files: [{ name: 'talk.html', size: 12 }], token, storedAt: now },
+    ],
+    ['no time', { files: [small], token }],
+    ['a token that is not one', { files: [small], token: 'x', storedAt: now }],
+  ])(
+    'Given %s in the storage, When read, Then there is nothing to take',
+    (_name, record) => {
+      expect(filesHanded(record, token, now)).toBeNull()
+      expect(filesHanded(record, 'x', now)).toBeNull()
     },
   )
 })

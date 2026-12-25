@@ -183,7 +183,7 @@ test('F44-AC10: Given ten public decks, When the list is viewed at desktop and p
   await page.close()
 })
 
-test('Given a browser that runs no script, When the top page opens, Then the place to drop slides and the way in show, and no heading or placeholder of a list that will never come', async () => {
+test('Given a browser that runs no script, When the top page opens, Then the ways to upload and to sign in show, and no heading or placeholder of a list that will never come', async () => {
   const context = await browser.newContext({ javaScriptEnabled: false })
   const page = await context.newPage()
   await page.route('**/*', async (route) => {
@@ -197,39 +197,11 @@ test('Given a browser that runs no script, When the top page opens, Then the pla
     })
   })
   await page.goto(`${TEST_ORIGIN}/`)
-  expect(await page.locator('[data-drop-zone="new"]').isVisible()).toBe(true)
-  expect(await page.getByRole('link', { name: 'ログイン' }).isVisible()).toBe(
-    true,
-  )
+  for (const name of ['アップロード', 'ログイン'])
+    expect(await page.getByRole('link', { name }).isVisible()).toBe(true)
   expect(await page.locator('#recent').isVisible()).toBe(false)
   expect(await page.locator('.timeline-loading').first().isVisible()).toBe(
     false,
   )
   await context.close()
-})
-
-test('Given a file dragged over or dropped on the place to drop slides, When its script is ready, Then the browser does not leave the page to open the file', async () => {
-  const { page } = await openTop()
-  const frame = page.locator('[data-drop-zone="new"]')
-  const button = frame.getByRole('button', { name: 'ファイルを選ぶ' })
-  await expect.poll(() => button.isEnabled()).toBe(true)
-  expect(await frame.getByText('スライドをここにドロップ').count()).toBe(1)
-  expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44)
-  const prevented = await page.evaluate(() =>
-    ['dragover', 'drop'].map((type) => {
-      const event = new DragEvent(type, { bubbles: true, cancelable: true })
-      document.querySelector('[data-drop-zone="new"] p')?.dispatchEvent(event)
-      return event.defaultPrevented
-    }),
-  )
-  expect(prevented).toEqual([true, true])
-  // Elsewhere on the page the browser keeps its own behaviour.
-  expect(
-    await page.evaluate(() => {
-      const event = new DragEvent('drop', { bubbles: true, cancelable: true })
-      document.querySelector('footer')?.dispatchEvent(event)
-      return event.defaultPrevented
-    }),
-  ).toBe(false)
-  await page.close()
 })

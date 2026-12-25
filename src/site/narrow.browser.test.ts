@@ -154,7 +154,6 @@ async function settled(path: string, width: number, signedIn: boolean) {
     .waitFor()
   if (path === '/') {
     await page.locator('.timeline-card a.compact-slide').first().waitFor()
-    await page.locator('[data-drop-choose]:enabled').waitFor()
     await page.locator('.carousel-card').first().waitFor()
   }
   return page

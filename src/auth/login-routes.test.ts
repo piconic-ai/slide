@@ -623,12 +623,12 @@ test.each([
   },
 )
 
-test('F28-AC29 F22-AC42: Given a file kept for sign-in, When the person signs in from /login?to=top, Then they land on the top page with the token that receives it', async () => {
+test('F28-AC29 F22-AC42: Given a file kept for sign-in, When the person signs in from /login?to=upload, Then they land on the page to upload with the token that receives it', async () => {
   const token = '9d0b6a51-7c1e-4f55-8a43-5e2f1b7c9a10'
-  const carried = { to: 'top', [STASH_RETURN_PARAM]: token }
+  const carried = { to: 'upload', [STASH_RETURN_PARAM]: token }
   const query = new URLSearchParams(carried).toString()
   const page = await (await send(`/login?${query}`)).text()
-  expect(page).toContain('name="to" value="top"')
+  expect(page).toContain('name="to" value="upload"')
   expect(page).toContain(`name="drop" value="${token}"`)
 
   const email = emailOf('owner')
@@ -646,7 +646,7 @@ test('F28-AC29 F22-AC42: Given a file kept for sign-in, When the person signs in
   const welcome = await visit(location, cookie)
   expect(welcome.status).toBe(303)
   expect(welcome.headers.get('location')).toBe(
-    `/?${STASH_RETURN_PARAM}=${token}`,
+    `/upload?${STASH_RETURN_PARAM}=${token}`,
   )
 })
 
