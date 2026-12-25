@@ -278,7 +278,7 @@
 
 ## 決めたこと
 
-2026-12-25 に、依頼者が、新しい見た目の相談([#1563](https://github.com/piconic-ai/slide/issues/1563))で、スライドのページと共通の枠を決めた。モック: [slide.html](../mocks/redesign/slide.html)、見本帳: [parts.html](../mocks/redesign/parts.html)
+2026-12-25 に、依頼者が、新しい見た目の相談([#1563](https://github.com/piconic-ai/slide/issues/1563))で、スライドのページと共通の枠を決めた。[モック](https://github.com/piconic-ai/slide/pull/1567/artifacts/1) の「スライド」と「見本帳」
 
 - 画面は、ロゴをそのまま大きくした形にする。左上の丸は話した人、右下の丸は読む人で、その間にスライドがある。
 - 色えらびと、開いたままの付箋は、見る画面に置かない(「ちょっと邪魔に見える」)。付箋は、しるしだけを出し、押したときに [スライドに付箋を貼って、あとで読み返す](f48-sticky-notes.md) の画面が開く。

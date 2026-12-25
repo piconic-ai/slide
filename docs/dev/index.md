@@ -7,7 +7,7 @@
 | [開発する](development.md) | 起動・ビルド・デプロイ、コンポーネントの調査、変更の確認 |
 | [フロントエンド移行設計](frontend-migration.md) | [経路台帳](frontend-routes.md)、[CSS と変更前測定](frontend-css.md)、[作業単位](frontend-migration-units.md) |
 | [画面の見た目](../../DESIGN.md) | 色・書体・かたち・並べ方・部品・動き。画面を作る・変えるときに従う |
-| [新しい見た目への移行](redesign.md) | 作り替える順番、画面の HTML のモック、registry の部品の取り込み方、書体の配信、ポスターの表紙の重さ、見本帳のページ |
+| [新しい見た目への移行](redesign.md) | 作り替える順番、画面のモックの付け方、registry の部品の取り込み方、書体の配信、ポスターの表紙の重さ、見本帳のページ |
 | [ブラウザーテストを IR に分割する](browser-test-ir.md) | BarefootJS の構造検証、実ブラウザーに残す動作、並列作業の分担、既存テストの棚卸し |
 | [設計の決まり](architecture.md) | 層とファイル名、依存の向き、状態の表し方、テストの書き方 |
 | [外への通信](outbound-requests.md) | 通信してよいファイルと検査、外部の URL を取りに行く口の守りと前提、URL に載る秘密 |
