@@ -1,0 +1,129 @@
+'use client'
+
+import { routeOf } from '@/zero/shared'
+import {
+  createEffect,
+  createMemo,
+  createQuery,
+  createSignal,
+  http,
+  untrack,
+} from '@barefootjs/client'
+import {
+  firstSlides,
+  NOT_ASKED,
+  receiveSlides,
+  type HomeSlide,
+} from '../src/site/home-slides'
+import { homeText } from '../src/site/home-text'
+import type { Lang } from '../src/site/i18n'
+import { onPoster } from '../src/site/more-posters-client'
+import type { ReceiveCaps } from '../src/translations/receive-caps'
+import { HomeSlideCard } from './HomeSlideCard'
+import { ListTitleTranslation } from './ListTitleTranslation'
+import { Button } from './ui/button'
+
+/**
+ * The public slides that stand on no poster of the page, the newest first
+ * (F44-AC42). They come with the page, one row of the widest screen; a narrower
+ * one shows fewer until "show more" is pressed, by CSS alone, so that nothing
+ * moves when the script runs (F44-AC48).
+ */
+export function HomeSlides(props: {
+  lang: Lang
+  first: readonly HomeSlide[]
+  /** Whether others stand after those. */
+  more: boolean
+  translationCaps?: ReceiveCaps
+}) {
+  const t = homeText[props.lang]
+  const [open, setOpen] = createSignal(false)
+  const [asked, setAsked] = createSignal<string | null>(null)
+  const [list, setList] = createSignal(firstSlides(props.first, props.more))
+  const [answer, load] = createQuery<HomeSlide[]>(
+    () =>
+      http.get<HomeSlide[]>(
+        routeOf('GET /api/public/slides', {
+          query: Object.fromEntries(new URLSearchParams(asked() ?? '')),
+        }),
+      ),
+    { initial: NOT_ASKED },
+  )
+  const slides = createMemo(() => [
+    ...props.first,
+    ...list().added.flatMap((added) => added.slides),
+  ])
+  createEffect(() => {
+    const came = answer()
+    const query = untrack(() => asked())
+    if (query === null || came === undefined || came === NOT_ASKED) return
+    const before = untrack(() => list())
+    const standing = new Set(
+      [
+        ...props.first,
+        ...before.added.flatMap((added) =>
+          added.query === query ? [] : added.slides,
+        ),
+      ].map(({ href }) => href),
+    )
+    const next = receiveSlides(
+      before,
+      query,
+      came,
+      (href) => standing.has(href) || onPoster(href),
+    )
+    setList(next)
+    // All of them stand on posters: go on until there is one to show.
+    if (next.next !== null && !next.added.at(-1)?.slides.length)
+      setAsked(next.next)
+  })
+  // Set on the client only: the request never runs on the server.
+  const [failed, setFailed] = createSignal(false)
+  createEffect(() => setFailed(load.error() !== undefined))
+  const press = () => {
+    setOpen(true)
+    if (failed()) load()
+    else setAsked(list().next)
+  }
+  return (
+    <section
+      className="home-slides home-band"
+      aria-labelledby="home-slides-title"
+      data-open={open() ? '' : undefined}
+      data-count={props.first.length}
+      data-more={list().next === null ? undefined : ''}
+    >
+      <h2 id="home-slides-title">{t.newSlides}</h2>
+      {props.translationCaps ? (
+        <ListTitleTranslation
+          target={props.lang}
+          maxSentences={props.translationCaps.maxSentences}
+          maxSentenceChars={props.translationCaps.maxSentenceChars}
+          maxTotalChars={props.translationCaps.maxTotalChars}
+        />
+      ) : null}
+      <div data-list-panel="">
+        <ul className="slide-list" aria-labelledby="home-slides-title">
+          {slides().map((slide, index) => (
+            <li key={slide.href}>
+              <HomeSlideCard slide={slide} first={index < props.first.length} />
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="home-more">
+        <p role="status" hidden={!failed()}>
+          {failed() ? t.moreFailed : ''}
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={/* @client */ load.isPending()}
+          onClick={press}
+        >
+          {failed() ? t.retry : t.more}
+        </Button>
+      </div>
+    </section>
+  )
+}

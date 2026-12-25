@@ -1,0 +1,54 @@
+'use client'
+
+import { createSignal } from '@barefootjs/client'
+import type { GatheringAfter } from '../src/site/home-posters'
+import { homeText } from '../src/site/home-text'
+import type { Lang } from '../src/site/i18n'
+import { addPosters } from '../src/site/more-posters-client'
+import { Button } from './ui/button'
+
+/** Puts the next posters after those that stand before it (F44-AC39). */
+export function MorePosters(props: { lang: Lang; next: GatheringAfter }) {
+  const t = homeText[props.lang]
+  const [next, setNext] = createSignal<GatheringAfter | null>(props.next)
+  const [state, setState] = createSignal<'ready' | 'busy' | 'failed'>('ready')
+  let root: HTMLElement | undefined
+  const press = async () => {
+    const list = root?.previousElementSibling
+    const after = next()
+    if (!list || !after || state() === 'busy') return
+    setState('busy')
+    const last = list.lastElementChild
+    try {
+      const then = await addPosters(list, after)
+      // With the button gone, the focus goes on to what it brought.
+      if (!then)
+        last?.nextElementSibling?.querySelector<HTMLElement>('a')?.focus()
+      setNext(then)
+      setState('ready')
+    } catch {
+      setState('failed')
+    }
+  }
+  return (
+    <div
+      className="home-more"
+      hidden={next() === null}
+      ref={(element: HTMLElement) => {
+        root = element
+      }}
+    >
+      <p role="status" hidden={state() !== 'failed'}>
+        {state() === 'failed' ? t.moreFailed : ''}
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={state() === 'busy'}
+        onClick={press}
+      >
+        {state() === 'failed' ? t.retry : t.more}
+      </Button>
+    </div>
+  )
+}
