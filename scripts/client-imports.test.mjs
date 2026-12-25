@@ -16,6 +16,7 @@ const SERVER_ONLY = ['zod', 'drizzle-orm', 'drizzle-zod', 'better-auth']
 
 const files = new Map(
   globSync(['components/**/*.tsx', '{src,zero}/**/*.{ts,tsx}'], { cwd: root })
+    .map((path) => path.replaceAll('\\', '/'))
     .filter((path) => !/\.(test|spec)\./.test(path))
     .map((path) => {
       const text = readFileSync(resolve(root, path), 'utf8')
