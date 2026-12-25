@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from './ui/button'
 import { createSignal, onCleanup } from '@barefootjs/client'
 import { receiptText } from '../src/uploads/receipt-text'
 import {
@@ -13,10 +14,10 @@ import type { Lang } from '../src/site/i18n'
 export function UploadReceipt(props: { lang: Lang; deployment: string }) {
   const text = receiptText[props.lang]
   const [view, setView] = createSignal<ReceiptView>({ message: text.prompt })
-  let root: HTMLElement
+  let root: HTMLElement | undefined
   const client = receiptClient(
     text,
-    () => receiptControls(root),
+    () => receiptControls(root ?? document),
     setView,
     (url, options) => fetch(url, options),
   )
@@ -64,17 +65,15 @@ export function UploadReceipt(props: { lang: Lang; deployment: string }) {
           autocomplete="off"
           onInput={() => client.reset()}
         />
-        <button type="submit" className="button-primary">
-          {text.check}
-        </button>
-        <button
+        <Button type="submit">{text.check}</Button>
+        <Button
           type="button"
-          className="button-secondary"
+          variant="outline"
           id="preview"
           onClick={() => void client.request('preview')}
         >
           {text.preview}
-        </button>
+        </Button>
       </form>
       <p>{text.credentialNote}</p>
       <pre className="code-block" id="result" role="status">

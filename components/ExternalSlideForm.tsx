@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from './ui/button'
 import { routeOf } from '@/zero/shared'
 import { createSignal } from '@barefootjs/client'
 import { registrationWords } from '../src/external-slides/notice'
@@ -63,8 +64,8 @@ export function ExternalSlideForm(props: {
           onInput={update}
         />
       </label>
-      <button
-        className="button-secondary"
+      <Button
+        variant="outline"
         type="submit"
         disabled={!props.ready || !url().trim()}
       >
@@ -75,7 +76,7 @@ export function ExternalSlideForm(props: {
           : props.lang === 'ja'
             ? '下書きに登録'
             : 'Register draft'}
-      </button>
+      </Button>
       {error() && <p role="alert">{error()}</p>}
     </form>
   )

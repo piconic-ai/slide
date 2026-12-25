@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from './ui/button'
 import { FaceImage } from './FaceImage'
 
 import { FACE_SHOWN } from '../src/profile/face-size'
@@ -209,9 +210,9 @@ export function HomeCarousel(props: HomeCarouselProps) {
                 </a>
                 {props.discover?.signedIn ? (
                   <span className="follow-form">
-                    <button
+                    <Button
                       type="button"
-                      className="button-secondary"
+                      variant="outline"
                       aria-label={
                         followingNow(
                           followed(),
@@ -246,7 +247,7 @@ export function HomeCarousel(props: HomeCarouselProps) {
                         : person.followsYou
                           ? t.followBack
                           : t.follow}
-                    </button>
+                    </Button>
                   </span>
                 ) : (
                   <span className="follow-form">
@@ -297,9 +298,9 @@ export function HomeCarousel(props: HomeCarouselProps) {
                 <p className="carousel-description">{community.description}</p>
                 {props.discover?.signedIn ? (
                   <span className="follow-form">
-                    <button
+                    <Button
                       type="button"
-                      className="button-secondary"
+                      variant="outline"
                       aria-label={
                         followingNow(
                           followed(),
@@ -330,7 +331,7 @@ export function HomeCarousel(props: HomeCarouselProps) {
                       )
                         ? t.following
                         : t.follow}
-                    </button>
+                    </Button>
                   </span>
                 ) : (
                   <span className="follow-form">

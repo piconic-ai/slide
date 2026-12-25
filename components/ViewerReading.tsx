@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from './ui/button'
 import {
   createMemo,
   createSignal,
@@ -102,7 +103,7 @@ export function ViewerReading(props: {
   let firstItem: HTMLButtonElement | undefined
   let menuButton: HTMLButtonElement | undefined
   let backButton: HTMLButtonElement
-  let history: ReturnType<typeof createReadingHistory>
+  let history: ReturnType<typeof createReadingHistory> | undefined
   let effects: ReturnType<typeof createReadingScreenEffects>
   onMount(() => {
     listeners = new AbortController()
@@ -221,14 +222,15 @@ export function ViewerReading(props: {
   }
   return (
     <div className="viewer-reading">
-      <button
+      <Button
         type="button"
-        className="button-secondary viewer-vertical-trigger"
+        variant="outline"
+        className="viewer-vertical-trigger"
         aria-label={props.label}
         ref={(element: HTMLButtonElement) => {
           trigger = element
         }}
-        onClick={() => history.open()}
+        onClick={() => history?.open()}
       />
       <div className="reading-screen" hidden={screen().kind !== 'vertical'}>
         <header className="reading-header">
@@ -239,7 +241,7 @@ export function ViewerReading(props: {
             ref={(element: HTMLButtonElement) => {
               backButton = element
             }}
-            onClick={() => history.back()}
+            onClick={() => history?.back()}
           >
             <svg
               viewBox="0 0 24 24"
@@ -267,7 +269,7 @@ export function ViewerReading(props: {
             type="button"
             className="reading-switch"
             aria-label={props.fullscreenLabel}
-            onClick={() => history.switchTo('fullscreen')}
+            onClick={() => history?.switchTo('fullscreen')}
           >
             <svg
               viewBox="0 0 24 24"
@@ -434,14 +436,14 @@ export function ViewerReading(props: {
             ref={(element: HTMLButtonElement) => {
               firstItem = element
             }}
-            onClick={() => history.back()}
+            onClick={() => history?.back()}
           >
             {props.menuBackLabel}
           </button>
           <button
             type="button"
             role="menuitem"
-            onClick={() => history.switchTo('vertical')}
+            onClick={() => history?.switchTo('vertical')}
           >
             {props.menuVerticalLabel}
           </button>

@@ -1,6 +1,7 @@
 'use client'
 
-import { createSignal, onCleanup, onMount } from '@barefootjs/client'
+import { Button } from './ui/button'
+import { createSignal, onCleanup } from '@barefootjs/client'
 import {
   linkCheckSession,
   type Destination,
@@ -15,13 +16,9 @@ interface LinkCheckPromptProps {
 /** Confirm the address already present on a reader's link. */
 export function LinkCheckPrompt(props: LinkCheckPromptProps) {
   const [destination, setDestination] = createSignal<Destination | null>(null)
-  let dialog: HTMLDialogElement
-  let cancel: HTMLButtonElement
+  let dialog: HTMLDialogElement | undefined
   let session: ReturnType<typeof linkCheckSession> | undefined
 
-  onMount(() => {
-    session = linkCheckSession(dialog, cancel, setDestination)
-  })
   onCleanup(() => session?.dispose())
 
   return (
@@ -54,17 +51,19 @@ export function LinkCheckPrompt(props: LinkCheckPromptProps) {
           >
             {props.openLabel}
           </a>
-          <button
-            ref={(element: HTMLButtonElement) => {
-              cancel = element
+          <Button
+            // The part inside starts last, so its button is here only now.
+            ref={(cancel: HTMLButtonElement) => {
+              if (dialog)
+                session = linkCheckSession(dialog, cancel, setDestination)
             }}
             type="button"
-            className="button-secondary"
+            variant="outline"
             data-link-check-close=""
             onClick={() => session?.close()}
           >
             {props.cancelLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </dialog>

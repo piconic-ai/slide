@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from './ui/button'
 import { createSignal } from '@barefootjs/client'
 
 export function CommunityDeleteForm(props: {
@@ -24,13 +25,13 @@ export function CommunityDeleteForm(props: {
           setTyped((event.currentTarget as HTMLInputElement).value)
         }
       />
-      <button
-        className="button-danger"
+      <Button
+        variant="destructive"
         type="submit"
         disabled={typed().trim() !== props.handle}
       >
         {props.submit}
-      </button>
+      </Button>
     </form>
   )
 }

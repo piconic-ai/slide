@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from './ui/button'
 import { routeOf } from '@/zero/shared'
 import {
   createEffect,
@@ -310,26 +311,22 @@ export function HomeTimeline(props: HomeTimelineProps) {
       {failed() && message() !== '' ? (
         <div className="home-timeline-note" role="status">
           <p>{message()}</p>
-          <button
-            type="button"
-            className="button-secondary"
-            onClick={() => load()}
-          >
+          <Button type="button" variant="outline" onClick={() => load()}>
             {t.retry}
-          </button>
+          </Button>
         </div>
       ) : null}
       {!failed() && message() !== '' ? (
         <div className="home-timeline-note" role="status">
           <p>{message()}</p>
-          <button
+          <Button
             type="button"
-            className="button-secondary"
+            variant="outline"
             hidden={props.scope !== 'following'}
             onClick={() => props.onShow?.('all')}
           >
             {t.showAll}
-          </button>
+          </Button>
         </div>
       ) : null}
       {signedOut() ? (
@@ -339,35 +336,32 @@ export function HomeTimeline(props: HomeTimelineProps) {
           <a className="button-primary" href={HOME_SIGN_IN_PATH}>
             {t.signInToFollow}
           </a>
-          <button
+          <Button
             type="button"
-            className="button-secondary"
+            variant="outline"
             onClick={() => props.onShow?.('all')}
           >
             {t.showAll}
-          </button>
+          </Button>
         </div>
       ) : null}
       {firstCame() && !signedOut() && shown().more && !moreFailed() ? (
-        <button
+        <Button
           type="button"
-          className="button-secondary home-more"
-          disabled={load.isPending()}
+          variant="outline"
+          className="home-more"
+          disabled={/* @client */ load.isPending()}
           onClick={() => showMore()}
         >
           {t.more}
-        </button>
+        </Button>
       ) : null}
       {moreFailed() ? (
         <div className="home-more-note" role="status">
           <p>{t.moreFailed}</p>
-          <button
-            type="button"
-            className="button-secondary"
-            onClick={() => load()}
-          >
+          <Button type="button" variant="outline" onClick={() => load()}>
             {t.retry}
-          </button>
+          </Button>
         </div>
       ) : null}
     </div>

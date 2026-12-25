@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from './ui/button'
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import { watchArticleFrameTranslation } from '../src/articles/article-frame-translation-client'
 import { watchArticleTranslation } from '../src/articles/article-translation-client'
@@ -309,10 +310,10 @@ export function ViewerTranslation(props: {
           </svg>
           <span>{waiting() ? props.pending : props.notice}</span>
         </p>
-        <button
+        <Button
           type="button"
           hidden={waiting()}
-          className="button-secondary"
+          variant="outline"
           onClick={() => {
             controls?.showOriginal()
             // The notice hides with this button, so keep the focus on the slides.
@@ -320,7 +321,7 @@ export function ViewerTranslation(props: {
           }}
         >
           {props.original}
-        </button>
+        </Button>
       </div>
     </div>
   )

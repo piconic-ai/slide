@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from './ui/button'
 import { Notice } from './Notice'
 
 import { FaceImage } from './FaceImage'
@@ -108,13 +109,9 @@ export function ProfilePictureField(props: {
           />
         </label>
         {props.uploaded ? (
-          <button
-            className="button-secondary"
-            type="submit"
-            form="picture-remove"
-          >
+          <Button variant="outline" type="submit" form="picture-remove">
             {props.remove}
-          </button>
+          </Button>
         ) : null}
       </div>
       {props.notice?.kind === 'error' ? (

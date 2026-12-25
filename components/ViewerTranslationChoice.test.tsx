@@ -88,7 +88,7 @@ function renderViewer() {
     (child) =>
       isValidElement(child) &&
       child.props.type === 'button' &&
-      child.props.className === 'button-secondary' &&
+      child.props.variant === 'outline' &&
       child.props.children === 'Show original',
   )
   if (!isValidElement(button)) throw new Error('Missing original button')

@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from './ui/button'
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import { OPEN_PANEL } from '../src/share/list-title-translation'
 import { watchListTitleTranslation } from '../src/share/list-title-translation-client'
@@ -14,15 +15,15 @@ export function ListTitleTranslation(props: {
   maxTotalChars: number
 }) {
   const [shown, setShown] = createSignal(false)
-  let root: HTMLElement
-  let choice: ReturnType<typeof createTranslationChoice>
+  let root: HTMLElement | undefined
+  let choice: ReturnType<typeof createTranslationChoice> | undefined
   let stop: (() => void) | undefined
 
   function currentList() {
-    if (props.viewer) return root.closest('.viewer')
-    const next = root.nextElementSibling
+    if (props.viewer) return root?.closest('.viewer')
+    const next = root?.nextElementSibling
     return next?.matches('[role="tabpanel"]')
-      ? root.parentElement?.querySelector(OPEN_PANEL)
+      ? root?.parentElement?.querySelector(OPEN_PANEL)
       : next
   }
 
@@ -37,7 +38,7 @@ export function ListTitleTranslation(props: {
       !grid.querySelector('.deck-card a.card-cover.compact-slide')
     )
       return
-    const notice = props.viewer ? root.firstElementChild : null
+    const notice = props.viewer ? root?.firstElementChild : null
     if (props.viewer && !notice) return
     choice = createTranslationChoice()
     stop = watchListTitleTranslation(grid, {
@@ -88,9 +89,9 @@ export function ListTitleTranslation(props: {
             {props.target === 'ja' ? '自動翻訳です' : 'Auto-translated'}
           </span>
         </p>
-        <button
+        <Button
           type="button"
-          className="button-secondary"
+          variant="outline"
           disabled={!shown()}
           onClick={() => {
             const list = currentList()
@@ -100,11 +101,11 @@ export function ListTitleTranslation(props: {
             list?.querySelector<HTMLAnchorElement>(selector)?.focus()
             if (props.viewer)
               list?.dispatchEvent(new Event(TRANSLATION_ORIGINAL_EVENT))
-            choice.dispatch({ kind: 'original' })
+            choice?.dispatch({ kind: 'original' })
           }}
         >
           {props.target === 'ja' ? '原文を表示' : 'Show original'}
-        </button>
+        </Button>
       </div>
     </div>
   )

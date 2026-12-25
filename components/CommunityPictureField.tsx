@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from './ui/button'
 import {
   createMemo,
   createSignal,
@@ -84,13 +85,9 @@ export function CommunityPictureField(props: {
           />
         </label>
         {props.field.reset ? (
-          <button
-            className="button-secondary"
-            type="submit"
-            form={form + '-remove-form'}
-          >
+          <Button variant="outline" type="submit" form={form + '-remove-form'}>
             {props.field.reset}
-          </button>
+          </Button>
         ) : null}
       </div>
       <p className="field-error" id={noticeId} role="alert" hidden={!problem()}>
