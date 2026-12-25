@@ -31,7 +31,7 @@ const SMALL = 240
  * What a browser is told of a cover no wider than that: less than it is, so that
  * it takes the smaller image on a screen of up to four dots to a pixel.
  */
-const AS_SMALL = '120px'
+export const AS_SMALL = '120px'
 
 /** One row of covers on the screens of some widths. */
 type Row = Readonly<{

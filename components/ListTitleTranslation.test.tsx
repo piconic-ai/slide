@@ -15,7 +15,19 @@ vi.mock('../src/share/list-title-translation-client', () => ({
   watchListTitleTranslation: vi.fn(),
 }))
 
+/** What holds a list on the top page: a tab's panel, or the one list there is. */
+const PANELS = ['[role="tabpanel"]', '[data-list-panel]']
+const isPanel = (list: string | null) => list !== null && PANELS.includes(list)
+
+/** Whether the list is one that a selector names; one of panels names several. */
+const named = (list: string | null) => (selector: string) =>
+  list !== null &&
+  (isPanel(list)
+    ? selector.includes(list)
+    : selector.split(/,\s*/).includes(list))
+
 function checkList(list: string | null, linkSelector: string | null) {
+  const panel = isPanel(list)
   const { tree, dispose } = createRoot((dispose) => ({
     tree: ListTitleTranslation({
       viewer: list === '.viewer',
@@ -35,8 +47,7 @@ function checkList(list: string | null, linkSelector: string | null) {
     const events: string[] = []
     const link = { focus: () => events.push('focus') }
     const grid = Object.assign(new EventTarget(), {
-      matches: (selector: string) =>
-        list !== null && selector.split(/,\s*/).includes(list),
+      matches: named(list),
       querySelector: (selector: string) =>
         linkSelector && selector.split(/,\s*/).includes(linkSelector)
           ? link
@@ -45,17 +56,16 @@ function checkList(list: string | null, linkSelector: string | null) {
     grid.addEventListener(TRANSLATION_ORIGINAL_EVENT, () =>
       events.push('viewer'),
     )
-    const timeline = list === '[role="tabpanel"]'
     const parentElement = {
       querySelector: (selector: string) =>
         selector === OPEN_PANEL ? grid : null,
     }
-    const hidden = { matches: (selector: string) => selector === list }
+    const hidden = { matches: named(list) }
     const notice = list === '.viewer' && !linkSelector ? null : {}
     tree.props.ref({
       firstElementChild: notice,
       closest: (selector: string) => (selector === '.viewer' ? grid : null),
-      nextElementSibling: timeline ? hidden : grid,
+      nextElementSibling: panel ? hidden : grid,
       parentElement,
     })
     vi.mocked(watchListTitleTranslation).mockClear()
@@ -70,7 +80,7 @@ function checkList(list: string | null, linkSelector: string | null) {
     expect(watched).toBe(grid)
     if (list === '.viewer')
       expect(options.mode).toEqual({ kind: 'viewer', notice })
-    else expect(options.mode).toBe(timeline ? 'timeline' : 'list')
+    else expect(options.mode).toBe(panel ? 'timeline' : 'list')
     const { choice, onShown } = options
     choice.dispatch({ kind: 'shown' })
     onShown(true)
@@ -105,6 +115,7 @@ test('F50-AC150: Given a sibling with neither a grid nor a cover link, When the 
   checkList(null, null)
 })
 
-test('F50-AC153: Given a hidden first panel, When the shared notice mounts, Then it watches and focuses only the open timeline', () => {
-  checkList('[role="tabpanel"]', '.timeline-card-body a.card-cover')
-})
+test.each(PANELS)(
+  'F50-AC153: Given a list in %s after a hidden one, When the shared notice mounts, Then it watches and focuses only the open list',
+  (panel) => checkList(panel, '.timeline-card-body a.card-cover'),
+)

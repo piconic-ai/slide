@@ -13,7 +13,9 @@ import {
 import type { SourcedTalks } from './viewer-talks'
 import { singleTranslation, viewerTextRequest } from './viewer-text-translation'
 
-export const OPEN_PANEL = ':scope > [role="tabpanel"]:not([hidden])'
+/** What holds a list on the top page: a tab's panel, or the one list there is. */
+export const LIST_PANEL = ':is([role="tabpanel"], [data-list-panel])'
+export const OPEN_PANEL = `:scope > ${LIST_PANEL}:not([hidden])`
 
 export type ListTitle = Readonly<{
   handle: string

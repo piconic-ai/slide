@@ -34,12 +34,18 @@ test.each([
   [english, null],
   [cover + '?lang=en', null],
   [cover + '#1', null],
+  // A cover made small stays as wide.
+  [`/covers/small/480/${id}.webp`, `/covers/small/480/en/${id}.webp`],
+  [`/covers/small/960/${id}.webp`, `/covers/small/960/en/${id}.webp`],
+  [`/covers/small/480/en/${id}.webp`, null],
+  ['/covers/small/480/external-talk/7', null],
+  [`/covers/small/480/${id}.jpg`, null],
 ] as const)(
   'F50-AC238: Given source %j, When a cover is parsed, Then only a generated cover yields distinct translated paths',
   (src, expected) => {
     expect(translatedImagePath(src, 'en')).toBe(expected)
     expect(translatedImagePath(src, 'ja')).toBe(
-      expected ? `/covers/ja/${id}.jpg` : null,
+      expected?.replace('/en/', '/ja/') ?? null,
     )
   },
 )

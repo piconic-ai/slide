@@ -14,7 +14,9 @@ import {
   seedCommunity,
   seedTalkLink,
 } from '../communities/test-communities'
-import { accounts } from '../db/schema'
+import { coverShotPath } from '../covers/shot'
+import { accounts, decks, deployments } from '../db/schema'
+import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { applyMigrations } from '../db/test-migrations'
 import { follow } from '../follows/store'
@@ -23,6 +25,7 @@ import {
   lastCode,
   OWNER_ID,
   resetTables,
+  seedDeployment,
   seedPerson,
   seedPublic,
   signIn,
@@ -760,6 +763,17 @@ test('F44-AC7, F44-AC26: Given Alice follows Bob, whose talk is in a community s
   expect(await card.locator('.source-label').innerText()).toBe('フォロー中')
   expect(await card.locator('.card-source').count()).toBe(0)
 
+  // Meanwhile Bob publishes a new version, under the same address.
+  const orm = drizzle(database)
+  const id = await seedDeployment(database, 'bobs-talk')
+  await orm
+    .update(deployments)
+    .set({ ready_at: 300, title: 'Bob’s new talk' })
+    .where(eq(deployments.id, id))
+  await orm
+    .update(decks)
+    .set({ public_deployment_id: id })
+    .where(eq(decks.id, 'bobs-talk'))
   await page.getByRole('tab', { name: 'すべて' }).click()
   const community = panel(page).locator(
     '#home-carousel-communities .carousel-card',
@@ -778,6 +792,10 @@ test('F44-AC7, F44-AC26: Given Alice follows Bob, whose talk is in a community s
     .poll(() => card.locator('.card-source').allInnerTexts(), POLL)
     .toEqual(['Kanagawa.pm'])
   expect(await card.locator('.source-label').isHidden()).toBe(true)
+  const cover = card.getByRole('link', { name: 'Bob’s new talk' })
+  expect(await cover.locator('img[data-cover]').getAttribute('src')).toBe(
+    coverShotPath(id),
+  )
   await page.close()
 })
 

@@ -1,0 +1,47 @@
+{
+  "name": "toggle",
+  "title": "Toggle",
+  "category": "input",
+  "description": "A button that stays on until it is pressed again, from the BarefootJS registry and drawn as DESIGN.md says. Whoever uses it holds the state; its name says what pressing it does now.",
+  "tags": [
+    "aria"
+  ],
+  "stateful": false,
+  "props": [
+    {
+      "name": "pressed",
+      "type": "boolean",
+      "required": true,
+      "description": ""
+    },
+    {
+      "name": "className",
+      "type": "string",
+      "required": false,
+      "description": ""
+    },
+    {
+      "name": "children",
+      "type": "Child",
+      "required": false,
+      "description": ""
+    }
+  ],
+  "examples": [],
+  "accessibility": {
+    "ariaAttributes": [
+      "aria-pressed"
+    ],
+    "dataAttributes": []
+  },
+  "dependencies": {
+    "internal": [],
+    "external": []
+  },
+  "related": [
+    "button",
+    "switch",
+    "toggle-group"
+  ],
+  "source": "components/ui/toggle/index.tsx"
+}

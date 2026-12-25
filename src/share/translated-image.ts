@@ -4,7 +4,19 @@ import type { Lang } from '../site/i18n'
 
 export const translatedImagesEnabled = (flag: string) => flag === 'on'
 
+const SMALL = /^\/covers\/small\/(\d+)\/([0-9a-f-]{36})\.webp$/i
+
+/** The path of a cover in another language, as wide as the one in `src`. */
 export function translatedImagePath(src: string, language: Lang) {
+  const small = SMALL.exec(src)
+  if (small)
+    return routeOf('GET /covers/small/:width/:language/:file', {
+      params: {
+        width: small[1]!,
+        language,
+        file: `${small[2]!.toLowerCase()}.webp`,
+      },
+    })
   const match = /^\/covers\/([^/]+)$/.exec(src)
   const target = match && parseCoverFile(match[1])
   if (!target) return null

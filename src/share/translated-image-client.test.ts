@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
+import { OPEN_PANEL } from './list-title-translation'
 import { watchTranslatedImages } from './translated-image-client'
 import { TRANSLATION_ORIGINAL_EVENT } from './viewer-translation-events'
 
@@ -41,8 +42,7 @@ function setup() {
   const root = Object.assign(new EventTarget(), {
     isConnected: true,
     querySelector(query: string): unknown {
-      if (query === ':scope > [role="tabpanel"]:not([hidden])')
-        return panels.find((panel) => !panel.hidden)
+      if (query === OPEN_PANEL) return panels.find((panel) => !panel.hidden)
     },
   })
   function panel(hidden: boolean, cards: ReturnType<typeof card>[]) {
@@ -176,6 +176,29 @@ test('F50-AC237: Given both panels and previews, When originals load or cards ar
   await flush()
   expect(v.send).toHaveBeenCalledTimes(4)
   expect(v.send.mock.calls[3][0]).toBe(english)
+})
+
+test('F50-AC238, F44-AC52: Given a cover in two widths, When it is shown, Then the translated one is as wide, and a picture of the author’s own is left alone', async () => {
+  const v = setup()
+  const small = cover
+    .replace('/covers/', '/covers/small/480/')
+    .replace('.jpg', '.webp')
+  const wide = small.replace('480', '960')
+  Object.assign(v.first, {
+    src: small,
+    srcset: `${small} 480w, ${wide} 960w`,
+    currentSrc: 'https://slide.example' + wide,
+  })
+  const own = card()
+  own.src = small.replace('1234', '5678')
+  own.getAttribute = (name: string) =>
+    ({ src: own.src, 'data-own': '' })[name] ?? null
+  v.all.cards.push(own)
+  v.start()
+  await flush()
+  expect(v.send.mock.calls.map(([url]) => url)).toEqual([
+    wide.replace('/960/', '/960/en/'),
+  ])
 })
 
 function unchanged(image: ReturnType<typeof card>) {

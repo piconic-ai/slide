@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-25T16:23:34.319Z",
+  "generatedAt": "2026-12-25T21:01:34.267Z",
   "components": [
     {
       "name": "button",
@@ -39,6 +39,16 @@
       "title": "Switch",
       "category": "input",
       "description": "What is on or off and takes effect at once, from the BarefootJS registry and drawn as DESIGN.md says. Whoever uses it holds the state. Of the type `submit` it sends its form, so it works without scripts too; its name comes from a label.",
+      "tags": [
+        "aria"
+      ],
+      "stateful": false
+    },
+    {
+      "name": "toggle",
+      "title": "Toggle",
+      "category": "input",
+      "description": "A button that stays on until it is pressed again, from the BarefootJS registry and drawn as DESIGN.md says. Whoever uses it holds the state; its name says what pressing it does now.",
       "tags": [
         "aria"
       ],

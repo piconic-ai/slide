@@ -77,9 +77,14 @@ const RECORDED = {
     to: 'the same origin (session and upload requests)',
     uses: ['fetch'],
   },
+  'src/site/more-posters-client.ts': {
+    runs: 'browser',
+    to: 'the same origin (GET /api/home/posters for the next posters of the top page, F44-AC39)',
+    uses: ['fetch'],
+  },
   'src/share/translated-image-client.ts': {
     runs: 'browser',
-    to: 'the same origin (GET /covers/<ja|en>/<deploymentId>.jpg for home covers, then load the same image only on 200, F50-AC237)',
+    to: 'the same origin (GET /covers/small/<width>/<ja|en>/<deploymentId>.webp for home covers, then load the same image only on 200, F50-AC237)',
     uses: ['fetch'],
   },
   'src/share/reading-launch-client.ts': {

@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
+import { OPEN_PANEL } from './list-title-translation'
 import { watchTranslatedImages } from './translated-image-client'
 
 const cover = '/covers/12345678-1234-4123-8123-123456789abc.jpg'
@@ -26,7 +27,7 @@ function setup(lang: string) {
     isConnected: true,
     parentElement: ancestor,
     querySelector(query: string): unknown {
-      if (query === ':scope > [role="tabpanel"]:not([hidden])') return panel
+      if (query === OPEN_PANEL) return panel
     },
   })
   const panel = {
