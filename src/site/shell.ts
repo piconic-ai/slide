@@ -14,5 +14,5 @@ export const SERVICE_PAGE_POLICY = PLAIN_PAGE_POLICY.replace(
   "style-src 'self'",
 )
 
-/** How wide a page's main column is; see DESIGN.md, "幅". */
+/** How wide a page's main column is; see DESIGN.md, "並べ方". */
 export type PageWidth = 'wide' | 'reading' | 'narrow'

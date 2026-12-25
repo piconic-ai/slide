@@ -71,7 +71,7 @@ export function errorContent(kind: ErrorKind, lang: Lang) {
   return {
     title,
     body: (
-      <div class="color-block color-block-ecru error-block">
+      <div class="error-block">
         <h1>{title}</h1>
         <p>{message}</p>
         <p>

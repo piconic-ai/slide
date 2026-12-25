@@ -1,7 +1,7 @@
 import { raw } from 'hono/html'
 
 /**
- * The stage colours (DESIGN.md `stage`, `inverse-ink`) for what the service
+ * The stage behind a slide and the letters on it, for what the service
  * draws inside a slide's own document, where the CSS variables below do not
  * reach: the page script reads its label colours from here.
  */
@@ -10,75 +10,58 @@ export const stageColors = {
   inverseInk: '#ffffff',
 } as const
 
+/** What the page of a planned stop, which has no stylesheet, shares with the rest. */
 export const frameColors = {
   background: '#ffffff',
-  foreground: '#111111',
-  border: '#e6e6e6',
-  ecru: '#f5f0e3',
+  foreground: '#000000',
+  border: '#0000001f',
+  ring: '#5b8cff',
 } as const
 
 /**
- * Shared design tokens for every service page's inline <style>.
- *
- * Names and values follow DESIGN.md and
- * `slide-design-handoff/reference/tokens.css`. Stage 2 uses those values.
- *
- * Transitional names (`--ink-strong`, extra radii) alias a DESIGN token.
- * Do not add new ones without updating DESIGN.md first.
+ * What headings, names and buttons are set in; see DESIGN.md, "書体". Latin
+ * letters take the first face and Japanese the second (src/site/font-faces.ts).
+ * The others stand in until the files arrive, and when they do not.
+ */
+export const HEAD_FONTS =
+  "Outfit, 'LINE Seed JP', 'Outfit Fallback', 'Hiragino Sans', 'Noto Sans JP', sans-serif"
+
+/**
+ * Shared design tokens of every service page. Names are the shadcn/ui ones
+ * where there is one, so that a part taken from the BarefootJS registry finds
+ * its values; the values are those of DESIGN.md, which changes first.
  *
  * Use `designTokensCssRaw` inside `hono/html` templates so quoted font
  * families are not escaped to `&quot;`. Plain string pages can use
  * `designTokensCss` directly.
  */
 export const designTokensCss = `:root {
-  /* Frame — DESIGN.md colors, under the names in tokens.css. */
+  /* Colors: black, white, grey and red. Yellow is only for
+     what is on and for publishing, blue only for the outline of the focus. */
   --background: ${frameColors.background};
   --foreground: ${frameColors.foreground};
   --card: #ffffff;
-  --card-foreground: #111111;
-  --primary: #111111;
+  --card-foreground: #000000;
+  --primary: #000000;
   --primary-foreground: #ffffff;
-  --secondary: #f7f7f5;
-  --secondary-foreground: #111111;
-  --muted: #f7f7f5;
-  --muted-foreground: #5c5c5c;
-  --accent: #f7f7f5;
-  --accent-foreground: #111111;
-  --destructive: #8a1c1c;
+  --primary-hover: #3d3d3d;
+  --secondary: #ebebeb;
+  --secondary-foreground: #000000;
+  --muted: #ebebeb;
+  --muted-foreground: #595959;
+  --disabled-foreground: #757575;
+  --accent: #ebebeb;
+  --accent-foreground: #000000;
+  --destructive: #c4161c;
   --destructive-foreground: #ffffff;
+  /* The edge of a slide and the lines between rows; --input is the line of
+     what is pressed or written in. */
   --border: ${frameColors.border};
-  --input: #8c8c8c;
-  --ring: #111111;
-
-  --border-soft: #f1f1f1;
+  --input: #000000;
+  --dash: #8c8c8c;
+  --ring: ${frameColors.ring};
+  --on: #ffd23c;
   --stage: ${stageColors.stage};
-  --block-yellow: #feeba6;
-  --block-yellow-deep: #f8da64;
-  --block-yellow-deeper: #e7c100;
-  --block-blue: #cce8ff;
-  --block-blue-deep: #a4d3ff;
-  --block-blue-deeper: #60aaf3;
-  --block-red: #ffd8d0;
-  --block-red-deep: #ffb5a9;
-  --block-red-deeper: #f9786a;
-  --block-green: #c9f4d7;
-  --block-green-deep: #9be5b4;
-  --block-green-deeper: #55c483;
-  --block-ecru: ${frameColors.ecru};
-  --block-ecru-deep: #eae1c8;
-  --block-ecru-deeper: #d6c69b;
-  --block-purple: #ecddff;
-  --block-purple-deep: #dac0fb;
-  --block-purple-deeper: #b88fe6;
-  --block-navy: #153b70;
-  --block-navy-foreground: #ffffff;
-  --unread: #ff3d8b;
-  --success: #1f6f43;
-  --success-soft: #e6f4ea;
-  --warning: #8a5200;
-  --warning-soft: #fff6e5;
-  --destructive-soft: #fbe9e9;
-  --shadow-menu: 0 6px 20px rgb(0 0 0 / 0.12);
 
   /* Community colors (third scope, D-45): the cover pattern and the logo's
      initial only. Light, middle and dark of each. */
@@ -98,49 +81,38 @@ export const designTokensCss = `:root {
   --community-navy: #26407a;
   --community-navy-dark: #1a2c57;
 
-  /* Transitional names still referenced by pages. Values are DESIGN tokens. */
-  --ink-strong: var(--foreground);
-  --ink-body: var(--foreground);
-  --footer-ink: var(--muted-foreground);
-  --input-strong: var(--input);
-  --border-loose: var(--border);
-  --info-soft: var(--secondary);
-  --danger-emphasis: var(--destructive);
-  --surface-note: var(--secondary);
-
-  /* Type — DESIGN.md stacks, including Japanese faces and SF Mono. */
+  /* Type — headings, names and buttons in the faces of the service, what is
+     read or written in the device's own. */
+  --font-head: ${HEAD_FONTS};
   --font-sans:
     system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Noto Sans JP',
     sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --text-large: clamp(30px, 3.9vw, 54px);
+  --text-medium: clamp(26px, 2.8vw, 40px);
+  --text-small: clamp(20px, 1.9vw, 27px);
+  --text-label: 17px;
+  --text-body: 17px;
+  --text-note: 15px;
 
-  /* Shape — md is --radius. Extra names map to the nearest DESIGN step. */
-  --radius: 8px;
-  --radius-sm: 6px;
-  --radius-xs: 2px;
-  --radius-chip: 6px;
-  --radius-card: 8px;
-  --radius-panel: 8px;
-  --radius-block: 24px;
-  --radius-block-lg: 32px;
+  /* Shape — a slide has right angles, what opens has 18px, what is pressed or
+     written in is a pill. */
+  --line: 2.5px;
+  --radius: 18px;
+  --radius-sm: 12px;
+  --radius-xs: 6px;
   --radius-full: 9999px;
 
-  --space-section: 96px;
-  --space-block: 48px;
-
-  --duration-fast: 0.15s;
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
-  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-@media (max-width: 759px) {
+@media (max-width: 760px) {
   :root {
-    --space-section: 56px;
-    --space-block: 24px;
+    --text-body: 16px;
   }
 }
 
-/* Selected language in the footer: ink and bold (DESIGN.md footer). */
+/* The language now shown, in the footer. */
 footer strong[aria-current='true'] {
   color: var(--foreground);
   font-weight: 700;

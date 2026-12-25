@@ -1,13 +1,6 @@
 import files from './fonts.generated.json'
 
-/**
- * What headings, names and buttons are set in; see DESIGN.md, "書体". Latin
- * letters take the first face and Japanese the second. The others stand in
- * until the files arrive, and when they do not.
- */
-export const HEAD_FONTS =
-  "Outfit, 'LINE Seed JP', 'Outfit Fallback', 'Hiragino Sans', 'Noto Sans JP', sans-serif"
-
+/** The rules of the two faces that `HEAD_FONTS` names; see DESIGN.md, "書体". */
 const face = (family: string, weight: string, file: string, range: string) =>
   `@font-face{font-family:${family};font-weight:${weight};font-display:swap;src:url(/fonts/${file}) format('woff2');unicode-range:${range}}`
 

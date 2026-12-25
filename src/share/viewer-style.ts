@@ -37,7 +37,6 @@ export const viewerStyle = html`<style>
   }
   .related-links h2 {
     margin: 0 0 12px;
-    font-size: 24px;
   }
   .related-links ul {
     display: flex;
@@ -66,7 +65,7 @@ export const viewerStyle = html`<style>
     padding: 14px 16px;
     gap: 14px;
     border: 1px solid var(--border);
-    border-radius: 16px;
+    border-radius: var(--radius);
     background: var(--card);
     color: var(--foreground);
     text-decoration: none;
@@ -75,16 +74,12 @@ export const viewerStyle = html`<style>
     border-color: var(--input);
     background: var(--secondary);
   }
-  .related-link-card:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
-  }
   .related-link-card small,
   .related-link-card svg {
     color: var(--muted-foreground);
   }
   .related-link-card small {
-    font-size: 13px;
+    font-size: var(--text-note);
   }
   .related-link-card-text > * {
     display: block;
@@ -114,15 +109,16 @@ export const viewerStyle = html`<style>
     max-width: 100%;
     min-height: 44px;
     padding: 0 16px;
-    border: 1px solid var(--border);
+    border: var(--line) solid var(--input);
     border-radius: var(--radius-full);
     color: var(--foreground);
     text-decoration: none;
   }
   .related-link-kind {
     flex: none;
-    font-size: 13px;
+    font-size: var(--text-note);
     font-weight: 700;
+    font-family: var(--font-head);
   }
   .related-link-title {
     flex: 1 1 auto;
@@ -139,7 +135,7 @@ export const viewerStyle = html`<style>
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-note);
   }
   .related-link .link-icon {
     flex: none;
@@ -148,7 +144,7 @@ export const viewerStyle = html`<style>
   .related-link-page {
     display: block;
     margin: 4px 16px 0;
-    font-size: 13px;
+    font-size: var(--text-note);
   }
   /* What the author is told above slides readers cannot see. */
   ${raw(viewerNoticeCss)} .viewer-notice form {
@@ -175,7 +171,6 @@ export const viewerStyle = html`<style>
     max-height: calc(100vh - 230px);
     max-height: calc(100dvh - 230px);
     border: 0;
-    border-radius: var(--radius);
     background: var(--stage);
     transition: opacity 0.25s ease-out;
   }
@@ -244,7 +239,7 @@ export const viewerStyle = html`<style>
     flex: none;
     min-height: 40px;
     padding: 0 14px;
-    font-size: 14px;
+    font-size: var(--text-note);
   }
   [data-viewer-translation] .viewer-notice p {
     display: flex;
@@ -252,7 +247,7 @@ export const viewerStyle = html`<style>
     gap: 6px;
     min-width: 0;
     margin: 0;
-    font-size: 14px;
+    font-size: var(--text-note);
     font-weight: 400;
     color: var(--muted-foreground);
   }
@@ -322,11 +317,10 @@ export const viewerStyle = html`<style>
     min-height: 44px;
     padding: 0 16px;
     border: 0;
-    border-radius: 22px;
+    border-radius: var(--radius-full);
     background: var(--primary);
     color: var(--primary-foreground);
-    font: inherit;
-    font-size: 14px;
+    font: 700 var(--text-note) / 1.4 var(--font-head);
     cursor: pointer;
   }
   .fullscreen-exit[hidden] {
@@ -347,7 +341,7 @@ export const viewerStyle = html`<style>
   }
   .viewer-title h1 {
     margin: 0;
-    font-size: 24px;
+    font-size: var(--text-small);
     line-height: 1.4;
   }
   /*
@@ -359,7 +353,7 @@ export const viewerStyle = html`<style>
     list-style: none;
     margin: 8px 0 0;
     padding: 0;
-    font-size: 14px;
+    font-size: var(--text-note);
   }
   .viewer-event {
     display: flex;
@@ -371,6 +365,7 @@ export const viewerStyle = html`<style>
   }
   .viewer-event-name {
     font-weight: 700;
+    font-family: var(--font-head);
   }
   .viewer-event-dot {
     color: var(--muted-foreground);
@@ -383,6 +378,7 @@ export const viewerStyle = html`<style>
     box-sizing: border-box;
     border-radius: 22%;
     font-weight: 700;
+    font-family: var(--font-head);
     line-height: 1;
     object-fit: cover;
     overflow: hidden;
@@ -390,7 +386,7 @@ export const viewerStyle = html`<style>
   .viewer-event .community-logo {
     width: 28px;
     height: 28px;
-    font-size: 14px;
+    font-size: var(--text-note);
   }
   .related-link-card .community-logo {
     width: 48px;
@@ -410,6 +406,7 @@ export const viewerStyle = html`<style>
     gap: 8px;
     min-height: 44px;
     text-decoration: none;
+    font: 700 var(--text-label) / 1.4 var(--font-head);
   }
   .end-follow .author-face,
   .viewer-author .author-face {
@@ -422,8 +419,9 @@ export const viewerStyle = html`<style>
     overflow: hidden;
     border-radius: var(--radius-full);
     background: var(--secondary);
-    font-size: 15px;
+    font-size: var(--text-note);
     font-weight: 700;
+    font-family: var(--font-head);
     line-height: 1.2;
     text-transform: uppercase;
   }
@@ -442,12 +440,12 @@ export const viewerStyle = html`<style>
     align-items: center;
     box-sizing: border-box;
     min-height: 44px;
-    padding: 9px 19px;
-    border: 1px solid var(--input);
+    padding: 8px 18px;
+    border: var(--line) solid var(--input);
     border-radius: var(--radius-full);
     background: var(--background);
     color: var(--foreground);
-    font: 600 15px/1.2 var(--font-sans);
+    font: 700 var(--text-note) / 1.2 var(--font-head);
     text-decoration: none;
   }
   .viewer-author
@@ -455,8 +453,7 @@ export const viewerStyle = html`<style>
       [data-viewer-relation='follow'],
       [data-follow-handle]
     )[data-following='true'] {
-    background: var(--secondary);
-    color: var(--muted-foreground);
+    background: var(--on);
   }
   .viewer-author
     a:is([data-viewer-relation='follow'], [data-follow-handle])[hidden] {
@@ -626,11 +623,10 @@ export const viewerStyle = html`<style>
     min-width: 220px;
     max-width: calc(100vw - 16px);
     padding: 6px;
-    border: 1px solid var(--border);
+    border: var(--line) solid var(--foreground);
     border-radius: var(--radius);
     background: var(--card);
     color: var(--foreground);
-    box-shadow: var(--shadow-menu);
   }
   .fullscreen-menu [role='menuitem'] {
     display: block;
@@ -642,7 +638,7 @@ export const viewerStyle = html`<style>
     border-radius: var(--radius-sm);
     background: none;
     color: inherit;
-    font: inherit;
+    font: 700 var(--text-note) / 1.4 var(--font-head);
   }
   .fullscreen-menu-button:focus-visible,
   .fullscreen-turn:focus-visible {
@@ -705,7 +701,7 @@ export const viewerStyle = html`<style>
     border-radius: var(--radius-full);
     background: color-mix(in srgb, var(--background) 90%, transparent);
     color: var(--muted-foreground);
-    font-size: 12px;
+    font-size: 13px;
     font-variant-numeric: tabular-nums;
     pointer-events: none;
   }
@@ -752,7 +748,7 @@ export const viewerStyle = html`<style>
     content: '';
     position: absolute;
     inset: 4px;
-    border: 2px solid currentColor;
+    border: var(--line) solid currentColor;
     border-radius: inherit;
   }
   .reading-translation-button:focus-visible {
@@ -762,7 +758,7 @@ export const viewerStyle = html`<style>
   .reading-translation-notice {
     height: 24px;
     line-height: 24px;
-    font-size: 14px;
+    font-size: var(--text-note);
     color: var(--muted-foreground);
     white-space: nowrap;
   }
@@ -772,14 +768,14 @@ export const viewerStyle = html`<style>
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-size: 15px;
-    font-weight: 600;
+    font-size: var(--text-note);
+    font-weight: 700;
+    font-family: var(--font-head);
   }
   .reading-page {
     position: relative;
     margin: 0 0 12px;
     aspect-ratio: 16 / 9;
-    border-radius: var(--radius);
     overflow: hidden;
     background: var(--secondary);
   }
@@ -862,7 +858,7 @@ export const viewerStyle = html`<style>
   .action-menu .mute-item a[data-muted='true'] {
     width: auto;
     margin-left: auto;
-    font-weight: 600;
+    font-weight: 700;
     text-decoration: underline;
   }
   .viewer-lists-anchor {
@@ -877,9 +873,6 @@ export const viewerStyle = html`<style>
   }
   .citations h2 {
     margin: 56px 0 16px;
-    font-size: 24px;
-    font-weight: 700;
-    line-height: 1.4;
   }
   /*
    * The other talks of the same event and community, under the whole
@@ -895,21 +888,18 @@ export const viewerStyle = html`<style>
   }
   .viewer-talks-head h2 {
     margin: 0;
-    font-size: 24px;
-    font-weight: 700;
-    line-height: 1.4;
     overflow-wrap: anywhere;
   }
   .viewer-talks-head a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    font-size: 14px;
+    font-size: var(--text-note);
   }
   .citations-more {
     margin: 16px 0 0;
     color: var(--muted-foreground);
-    font-size: 14px;
+    font-size: var(--text-note);
   }
   /*
    * Where the parts go. The markup has one order: slide, title and actions,
@@ -1049,7 +1039,7 @@ export const viewerStyle = html`<style>
     min-width: calc(var(--label-chars, 0) * 1ch);
     text-align: right;
     color: var(--muted-foreground);
-    font-size: 14px;
+    font-size: var(--text-note);
     font-variant-numeric: tabular-nums;
   }
   @media (max-width: 760px) {
@@ -1060,7 +1050,7 @@ export const viewerStyle = html`<style>
       display: none;
     }
     .viewer-page-label {
-      font-size: 12px;
+      font-size: 13px;
     }
   }
   .viewer-layout > .viewer-head {
@@ -1154,9 +1144,6 @@ export const viewerStyle = html`<style>
     }
     .viewer-layout[data-side='true'] .viewer-side > .viewer-author {
       margin-top: 0;
-    }
-    .viewer-layout .viewer-side h2 {
-      font-size: 18px;
     }
     .viewer-layout .viewer-side > .related-links {
       margin-top: 24px;
@@ -1296,8 +1283,9 @@ export const viewerStyle = html`<style>
     align-items: flex-start;
   }
   .end-share-label {
-    font-size: 13px;
-    font-weight: 600;
+    font-size: var(--text-note);
+    font-weight: 700;
+    font-family: var(--font-head);
   }
   .sticky-close,
   .end-card a,
@@ -1312,7 +1300,7 @@ export const viewerStyle = html`<style>
   }
   .end-card a {
     color: inherit;
-    border: 1px solid currentColor;
+    border: var(--line) solid currentColor;
     border-radius: var(--radius-full);
   }
   .end-follow a {

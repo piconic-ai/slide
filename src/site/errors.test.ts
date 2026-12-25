@@ -33,7 +33,6 @@ test('Given an unknown page, When requested, Then a strict, uncached 404 page is
   expect(page).toContain('<html lang="ja">')
   expect(page).toContain('ページが見つかりません')
   expect(page).toContain('URL が正しいか確かめてください。')
-  expect(page).toContain('color-block-ecru')
   expect(page).toContain('page-narrow')
   expect(page).toContain('href="/no-such-page?lang=en"')
   expect(page.match(/href="\/"/g)).toHaveLength(2)

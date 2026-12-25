@@ -30,7 +30,7 @@ test('F34-AC7: Given a draft, When it is drawn, Then the title carries (下書�
   expect(squash(page)).toContain(
     `</h1><p class="legal-note" role="note">${DRAFT_NOTICE}</p>`,
   )
-  expect(css).toMatch(/\.legal-note\s*\{[^}]*border:\s*1px solid/u)
+  expect(css).toMatch(/\.legal-note\s*\{[^}]*border:\s*var\(--line\) solid/u)
   expect(css).not.toMatch(/\.legal-note\s*\{[^}]*background/u)
 })
 

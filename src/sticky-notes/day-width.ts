@@ -1,5 +1,5 @@
-/** The size of the day printed beside a note's frame, in px. */
-const DAY_FONT_PX = 13
+/** The size of the day printed beside a note's frame, in px: `--text-note`. */
+const DAY_FONT_PX = 15
 
 /** A little room so a font that runs wider does not wrap the day. */
 const SLACK_PX = 2

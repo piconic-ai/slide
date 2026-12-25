@@ -68,10 +68,6 @@ export const timelineStyle = html`<style>
   .icon-link:hover > span {
     background: var(--border);
   }
-  .icon-link:focus-visible {
-    outline: 2px solid var(--foreground);
-    outline-offset: -2px;
-  }
   .icon-link svg {
     width: 18px;
     height: 18px;
@@ -84,7 +80,7 @@ export const timelineStyle = html`<style>
     gap: 0 6px;
     margin: 4px 0 0;
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-note);
     line-height: 1.6;
   }
   .timeline-card .card-source {
@@ -173,10 +169,10 @@ export const timelineStyle = html`<style>
   .carousel-title {
     flex: 1 1 auto;
     margin: 0;
-    font-size: 13px;
+    font-size: var(--text-note);
     font-weight: 700;
+    font-family: var(--font-head);
     line-height: 1.4;
-    letter-spacing: 0.1em;
   }
   /* A phone slides the track with a finger; the arrows are for wider screens. */
   @media (max-width: 599px) {
@@ -252,13 +248,13 @@ export const timelineStyle = html`<style>
     line-clamp: 2;
   }
   .gathering-title {
-    font-size: 18px;
+    font-size: var(--text-label);
     line-height: 1.5;
   }
   .gathering-samples {
     margin: 0;
     padding: 0;
-    font-size: 14px;
+    font-size: var(--text-note);
   }
   .gathering-samples li::before {
     content: '• ';
@@ -266,7 +262,7 @@ export const timelineStyle = html`<style>
   .gathering-open {
     margin-top: auto;
     padding-top: 4px;
-    font-size: 14px;
+    font-size: var(--text-note);
     text-decoration: underline;
   }
   .carousel-card-link {
@@ -287,6 +283,7 @@ export const timelineStyle = html`<style>
     overflow: hidden;
     border-radius: var(--radius-full);
     font-weight: 700;
+    font-family: var(--font-head);
     line-height: 1;
   }
   .carousel-face-person {
@@ -312,8 +309,9 @@ export const timelineStyle = html`<style>
   .carousel-name {
     display: block;
     overflow: hidden;
-    font-size: 14px;
-    font-weight: 600;
+    font-size: var(--text-note);
+    font-weight: 700;
+    font-family: var(--font-head);
     line-height: 1.7;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -322,7 +320,7 @@ export const timelineStyle = html`<style>
     display: block;
     overflow: hidden;
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-note);
     line-height: 1.6;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -336,7 +334,7 @@ export const timelineStyle = html`<style>
     min-height: 3.2em;
     margin: 0;
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-note);
     line-height: 1.6;
   }
   .carousel-card-body .follow-form {

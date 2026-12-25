@@ -8,7 +8,8 @@ import { transformWithEsbuild } from 'vite'
 const inputs = [
   'components/**/!(*.test).tsx',
   'src/**/!(*.test).tsx',
-  'src/site/{page-style,design-tokens}.ts',
+  'src/site/{page-style,design-tokens,font-faces}.ts',
+  'src/site/fonts.generated.json',
   'src/communities/{community-card,community-style}.ts',
   'src/maintenance/notice-band-style.ts',
   'src/share/viewer{,-notice}-style.ts',
@@ -76,7 +77,9 @@ export async function writeServiceCss(root, server) {
     resolve(root, 'dist/operator-css.json'),
     JSON.stringify({ css: operatorCss }),
   )
+  const { fontFacesCss } = await server.ssrLoadModule('/src/site/font-faces.ts')
   const css = [
+    fontFacesCss,
     cssText(await pageStyle),
     cssText(await communityStyle),
     maintenanceBandCss,

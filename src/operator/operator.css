@@ -98,18 +98,17 @@ code {
   line-height: 1.7;
 }
 .notice-success {
-  border-color: var(--success);
-  background: var(--success-soft);
-  color: var(--success);
+  border-color: var(--foreground);
+  background: var(--secondary);
+  color: var(--foreground);
 }
 .notice-warning {
-  border-color: var(--warning);
-  background: var(--warning-soft);
-  color: var(--warning);
+  border-color: var(--foreground);
+  background: var(--secondary);
+  color: var(--foreground);
 }
 .notice-danger {
   border-color: var(--destructive);
-  background: var(--destructive-soft);
   color: var(--destructive);
 }
 .operator-nav ul {

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { fontFacesCss, HEAD_FONTS } from './font-faces'
+import { HEAD_FONTS } from './design-tokens'
+import { fontFacesCss } from './font-faces'
 
 const rules = fontFacesCss.split('\n')
 const value = (rule: string, name: string) =>

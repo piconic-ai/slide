@@ -149,7 +149,7 @@ on;until=2026-12-01T03:00:00Z;reason=database
 
 | 要素 | 内容 |
 | --- | --- |
-| 外枠 | `role="status"`、幅いっぱい、既存の色面のトークン(`--block-yellow`)。閉じるボタンはない(F38-AC3、AC27) |
+| 外枠 | `role="status"`、幅いっぱい、黒い地に白い字(`--foreground`、`--background`)。閉じるボタンはない(F38-AC3、AC27) |
 | 文 | 日本語は「(日時)から(日時)まで(日本時間)、メンテナンスのためサービスを止めます。」。英語は「We will stop the service for maintenance from … to ….」。日時は `<time datetime="…Z">` に UTC を入れ、日本時間の文字で出す(F38-AC2、AC28) |
 | リンク | ヘルプの「メンテナンス中です、と出たとき」の記事。高さ 44px 以上(F38-AC27) |
 

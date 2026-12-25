@@ -13,12 +13,13 @@ export const viewerNoticeCss = `
     gap: 12px 16px;
     margin: 0 0 16px;
     padding: 12px 16px;
-    border: 2px solid var(--foreground);
+    border: var(--line) solid var(--foreground);
     border-radius: var(--radius);
   }
   .viewer-notice p {
     margin: 0 auto 0 0;
     font-weight: 700;
+    font-family: var(--font-head);
   }
   /* The link from the band of a stored version to the help: tall enough to press. */
   .viewer-notice-help {
