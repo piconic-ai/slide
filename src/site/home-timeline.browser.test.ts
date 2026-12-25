@@ -596,6 +596,11 @@ test('F44-AC19, F44-AC21: Given Alice with Bob in the people carousel, When she 
       POLL,
     )
     .toBe('フォロー中')
+  // Whom one follows is yellow here too (DESIGN.md, "色").
+  const button = card.locator('.follow-form button')
+  const colour = () =>
+    button.evaluate((el) => getComputedStyle(el).backgroundColor)
+  expect(await colour()).toBe('rgb(255, 210, 60)')
   expect(navigations).toEqual([])
   const stored = await database
     .prepare(
@@ -606,6 +611,7 @@ test('F44-AC19, F44-AC21: Given Alice with Bob in the people carousel, When she 
   expect(stored?.n).toBe(1)
   await card.getByRole('button', { name: '@bob のフォローを解除する' }).click()
   await card.getByRole('button', { name: '@bob をフォローする' }).waitFor(POLL)
+  expect(await colour()).not.toBe('rgb(255, 210, 60)')
   const gone = await database
     .prepare('SELECT count(*) AS n FROM follows WHERE follower_user_id = ?')
     .bind(OWNER_ID)

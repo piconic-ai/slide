@@ -95,6 +95,8 @@ export const timelineStyle = html`<style>
   .timeline-card .card-meta a,
   .timeline-card .card-source a {
     color: inherit;
+  }
+  .timeline-card .card-source a {
     font: 700 var(--text-note) / 1.6 var(--font-head);
   }
   .timeline-card .source-label {

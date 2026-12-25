@@ -84,8 +84,7 @@ export const offlineShell = (
           }
           h1 {
             margin: 16px 0 0;
-            font-size: 24px;
-            line-height: 1.35;
+            font: 800 var(--text-small) / 1.35 var(--font-head);
           }
           ${raw(viewerNoticeCss)} .button-primary {
             box-sizing: border-box;
@@ -95,7 +94,7 @@ export const offlineShell = (
             border-radius: var(--radius-full);
             background: var(--primary);
             color: var(--primary-foreground);
-            font: 600 15px/1.2 var(--font-sans);
+            font: 700 var(--text-note) / 1.2 var(--font-head);
             cursor: pointer;
           }
           iframe {
@@ -104,7 +103,6 @@ export const offlineShell = (
             aspect-ratio: 16 / 9;
             max-height: calc(100dvh - 190px);
             border: 0;
-            border-radius: var(--radius);
             background: var(--stage);
           }
         </style>

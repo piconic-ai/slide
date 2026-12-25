@@ -750,6 +750,12 @@ export const pageStyle = html`<style>
     position: relative;
     z-index: 1;
   }
+  /* Whom one follows is yellow, on every screen. */
+  button.following,
+  .follow-form button[aria-pressed='true'] {
+    background: var(--on);
+    color: var(--foreground);
+  }
   /*
    * Pressing "following" unfollows; hover and focus say so before the press.
    * Both labels share one grid cell, so the button keeps the width of the
@@ -757,7 +763,6 @@ export const pageStyle = html`<style>
    */
   button.following {
     display: inline-grid;
-    background: var(--on);
   }
   button.following .state,
   button.following .act {
@@ -1360,6 +1365,7 @@ export const pageStyle = html`<style>
     align-items: center;
     gap: 6px;
     min-width: 0;
+    font: 700 var(--text-note) / 1.6 var(--font-head);
   }
   .card-author-face {
     position: relative;
