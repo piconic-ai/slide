@@ -129,18 +129,35 @@ async function capture(
   return revoked ? { kind: 'revoked' } : { kind: 'finished', result }
 }
 
-export async function answerTranslatedCover(
+/** Another version of a translated cover, to answer with where it is there. */
+type Version = (source: string) => Readonly<{
+  tag: string
+  headers: Record<string, string>
+  answer: () => Promise<Response | null>
+}>
+
+/** The translated cover that a path names. */
+export async function answerTranslatedCoverPath(
   c: CoverContext,
 ): Promise<Response> {
-  const flag: string = c.env.TRANSLATED_COVER_SHOTS
-  if (flag !== 'on') return translatedMissing()
   // Parse the raw pathname so escaped spellings never reach the lookup.
   const path = new URL(c.req.url).pathname
   const parsed = parseTranslatedImageShotPath(path)
   if (parsed?.target.kind !== 'cover') return translatedMissing()
+  const { deploymentId } = parsed.target
+  return answerTranslatedCover(c, { deploymentId, language: parsed.language })
+}
+
+export async function answerTranslatedCover(
+  c: CoverContext,
+  asked: Readonly<{ deploymentId: string; language: Lang }>,
+  versionOf?: Version,
+): Promise<Response> {
+  const flag: string = c.env.TRANSLATED_COVER_SHOTS
+  if (flag !== 'on') return translatedMissing()
   const target: Cover = {
     kind: 'cover',
-    deploymentId: parsed.target.deploymentId.toLowerCase(),
+    deploymentId: asked.deploymentId.toLowerCase(),
   }
   const limits = parseTranslationLimits(c.env.TRANSLATION_LIMITS)
   if (limits.kind === 'off') return translatedMissing()
@@ -148,13 +165,16 @@ export async function answerTranslatedCover(
   const access = await translatedImageShotEligibility(c.env.DB, target)
   if (access.eligibility !== 'eligible')
     return translatedMissing(access.eligibility)
-  const key = await translatedImageShotKey(target, parsed.language)
-  const headers = translatedImageHeaders(key.etag)
-  if (matchesIfNoneMatch(c.req.header('If-None-Match'), key.tag))
+  const key = await translatedImageShotKey(target, asked.language)
+  const version = versionOf?.(key.url)
+  const headers = version?.headers ?? translatedImageHeaders(key.etag)
+  if (
+    matchesIfNoneMatch(c.req.header('If-None-Match'), version?.tag ?? key.tag)
+  )
     return c.body(null, 304, headers)
   if (c.req.method === 'HEAD') return c.body(null, 200, headers)
 
-  return fetchTranslatedCover(c, key)
+  return (await version?.answer()) ?? fetchTranslatedCover(c, key)
 }
 
 async function fetchTranslatedCover(

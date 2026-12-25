@@ -1,0 +1,243 @@
+import { drizzle } from 'drizzle-orm/d1'
+import { eq } from 'drizzle-orm'
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
+import server from '../app/routes'
+import { decks, deployments, uploadFiles } from '../db/schema'
+import { applyMigrations } from '../db/test-migrations'
+import { png } from '../profile/test-picture'
+import {
+  resetTables,
+  seedPublic,
+  TEST_ORIGIN,
+  testEnv,
+} from '../publication/test-support'
+import { getPlatformProxy } from '../test-platform'
+import { takeSmallCover } from './small-cover-routes'
+import { smallCoverPath } from './small-cover'
+import { shotUrl } from './shot'
+import { pictureIn, slidePicture } from './test-slide-picture'
+
+const platform = await getPlatformProxy<Env>({ persist: false })
+const db = platform.env.DB
+const orm = drizzle(db)
+const { IMAGES } = platform.env
+
+let slide: Uint8Array<ArrayBuffer>
+beforeAll(async () => {
+  await applyMigrations(db)
+  slide = await slidePicture(IMAGES)
+})
+beforeEach(() => resetTables(db))
+afterAll(() => platform.dispose())
+
+function envWith(shoot: () => Response, images: Env['IMAGES'] = IMAGES) {
+  const asked = vi.fn(shoot)
+  const env = {
+    ...testEnv(platform.env),
+    CONTENT_ORIGIN: 'https://content.example',
+    IMAGES: images,
+    BROWSER: { shoot: async () => asked() },
+  } as unknown as Env
+  return { env, asked }
+}
+const picture = () =>
+  new Response(slide, { headers: { 'Content-Type': 'image/jpeg' } })
+const get = (env: Env, path: string, init?: RequestInit) =>
+  server.fetch(new Request(TEST_ORIGIN + path, init), env)
+const sizeOf = (response: Response) => pictureIn(IMAGES, response)
+
+/** Makes one of the deck's own files its cover. */
+async function nameCover(deployment: string, path: string, bytes?: Uint8Array) {
+  const key = `${deployment}/${path}`
+  if (bytes) await platform.env.UPLOADS.put(key, bytes)
+  await orm
+    .update(deployments)
+    .set({ cover_path: path })
+    .where(eq(deployments.id, deployment))
+  if (bytes)
+    await orm.insert(uploadFiles).values({
+      id: crypto.randomUUID(),
+      deployment_id: deployment,
+      path,
+      size: bytes.length,
+      sha256: 'a'.repeat(64),
+      media_type: 'image/png',
+      object_key: key,
+    })
+}
+
+test.each([
+  [480, 270],
+  [960, 540],
+] as const)(
+  'F44-AC52: Given a public slide, When its cover %i wide is asked for, Then the first slide comes at that width, as a WebP a list can load by the dozen',
+  async (width, height) => {
+    const id = await seedPublic(db, 'talk', 100, 'Talk')
+    const { env } = envWith(picture)
+
+    const response = await get(env, smallCoverPath(id, width))
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Content-Type')).toBe('image/webp')
+    expect(response.headers.get('Cache-Control')).toBe('no-cache')
+    expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff')
+    expect(await sizeOf(response)).toEqual(['image/webp', width, height])
+  },
+)
+
+test('F44-AC53: Given a slide with words over a picture, When its cover is made small, Then 58 like it are at most 1 MB', async () => {
+  const id = await seedPublic(db, 'talk', 100, 'Talk')
+  const { env } = envWith(picture)
+
+  const small = await get(env, smallCoverPath(id, 480))
+
+  const { byteLength } = await small.arrayBuffer()
+  expect(byteLength).toBeGreaterThan(0)
+  expect(58 * byteLength).toBeLessThanOrEqual(1024 * 1024)
+})
+
+test('F44-AC52: Given a slide that names its own image, When its small cover is asked for, Then that image comes, no wider than it is, and no browser is started', async () => {
+  const id = await seedPublic(db, 'talk', 100, 'Talk')
+  await nameCover(id, 'img/cover 1.png', png(300, 200))
+  const { env, asked } = envWith(picture)
+
+  const response = await get(env, smallCoverPath(id, 480))
+
+  expect(response.status).toBe(200)
+  expect(await sizeOf(response)).toEqual(['image/webp', 300, 200])
+  expect(asked).not.toHaveBeenCalled()
+})
+
+test('Given a small cover a reader holds, When it is asked for again, Then 304 comes and nothing is made, while the other width is another image', async () => {
+  const id = await seedPublic(db, 'talk', 100, 'Talk')
+  const { env, asked } = envWith(picture)
+  const etag = (await get(env, smallCoverPath(id, 480))).headers.get('ETag')!
+  asked.mockClear()
+
+  const again = { headers: { 'If-None-Match': etag } }
+  expect((await get(env, smallCoverPath(id, 480), again)).status).toBe(304)
+  const head = await get(env, smallCoverPath(id, 480), { method: 'HEAD' })
+  expect([head.status, head.headers.get('ETag')]).toEqual([200, etag])
+  expect(asked).not.toHaveBeenCalled()
+
+  expect((await get(env, smallCoverPath(id, 960), again)).status).toBe(200)
+})
+
+const hosted = (id: string) => `/covers/${id}.jpg`
+test.each([
+  [
+    'the month’s allowance is used up',
+    async () => {},
+    { error: '9422: transformations limit reached' },
+    hosted,
+  ],
+  [
+    'its image is a drawing',
+    (id: string) =>
+      nameCover(id, 'cover.svg', new TextEncoder().encode('<svg/>')),
+    null,
+    (id: string) => `https://d-${id}.content.example/cover.svg`,
+  ],
+  [
+    'it names an image it does not have',
+    (id: string) => nameCover(id, 'gone.png'),
+    null,
+    (id: string) => `https://d-${id}.content.example/gone.png`,
+  ],
+] as const)(
+  'F44-AC54: Given a public slide of which %s, When its small cover is asked for, Then the reader is led to the cover as it is, and nothing keeps that',
+  async (_name, prepare, failure, itself) => {
+    const id = await seedPublic(db, 'talk', 100, 'Talk')
+    await prepare(id)
+    const refusing = {
+      input: () => {
+        throw new Error(failure?.error)
+      },
+    } as unknown as Env['IMAGES']
+    const { env } = envWith(picture, failure ? refusing : IMAGES)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const response = await get(env, smallCoverPath(id, 480))
+
+    expect(response.status).toBe(302)
+    expect(response.headers.get('Location')).toBe(itself(id))
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+  },
+)
+
+test('F44-AC54: Given a slide the browser could not take yet, When its small cover is asked for, Then the reader is led to the cover, which says when to come back', async () => {
+  const id = await seedPublic(db, 'talk', 100, 'Talk')
+  const { env } = envWith(() => new Response(null))
+
+  const response = await get(env, smallCoverPath(id, 480))
+
+  expect(response.headers.get('Location')).toBe(hosted(id))
+  expect((await get(env, hosted(id))).status).toBe(503)
+})
+
+test.each([
+  ['stopped', { public_deployment_id: null, paused_at: 200 }],
+  [
+    'hidden by an operator',
+    { hidden_at: 200, hidden_reason: 'abuse' as const },
+  ],
+])(
+  'F44-AC55: Given a slide that was %s, When its small cover is asked for, with or without the copy a reader holds, Then it is not found and nothing is made',
+  async (_name, change) => {
+    const id = await seedPublic(db, 'talk', 100, 'Talk')
+    const { env, asked } = envWith(picture)
+    const etag = (await get(env, smallCoverPath(id, 480))).headers.get('ETag')!
+    asked.mockClear()
+    await orm.update(decks).set(change).where(eq(decks.id, 'talk'))
+
+    for (const init of [{}, { headers: { 'If-None-Match': etag } }]) {
+      const response = await get(env, smallCoverPath(id, 480), init)
+      expect(response.status).toBe(404)
+      expect(response.headers.get('Cache-Control')).toBe('no-store')
+    }
+    expect(asked).not.toHaveBeenCalled()
+  },
+)
+
+test.each(['/covers/small/100/x.webp', '/covers/small/480/talk.webp'])(
+  'Given %s, which names no small cover, When it is asked for, Then it is not found',
+  async (path) => {
+    expect((await get(envWith(picture).env, path)).status).toBe(404)
+  },
+)
+
+test('Given the internal cache, When a cover is made small, Then the cover itself is asked of its own cache, and the small one may be kept for good under the deployment’s tag', async () => {
+  const id = await seedPublic(db, 'talk', 100, 'Talk')
+  const { env, asked } = envWith(picture)
+  const source = shotUrl({ kind: 'cover', deploymentId: id })
+  const shots = vi.fn(
+    async (request: Request) =>
+      new Response(request.url === source ? slide : null, {
+        headers: { 'Cache-Tag': `deployment-${id}` },
+      }),
+  )
+
+  const small = await takeSmallCover(
+    env,
+    { CoverShots: { fetch: shots } },
+    new Request(
+      `https://small-covers.internal/s1/480/${encodeURIComponent(source)}`,
+    ),
+    () => {},
+  )
+
+  expect(small.status).toBe(200)
+  expect(small.headers.get('Cache-Control')).toBe(
+    'public, max-age=31536000, immutable',
+  )
+  expect(small.headers.get('Cache-Tag')).toBe(`deployment-${id}`)
+  expect(shots).toHaveBeenCalledOnce()
+  expect(asked).not.toHaveBeenCalled()
+})
+
+test('Given an internal URL whose cover is no address of the service, When it is asked for, Then nothing is read', async () => {
+  const { env } = envWith(picture)
+  const url = `https://small-covers.internal/s1/480/${encodeURIComponent('https://elsewhere.example/a.png')}`
+  const small = await takeSmallCover(env, {}, new Request(url), () => {})
+  expect(small.status).toBe(404)
+})

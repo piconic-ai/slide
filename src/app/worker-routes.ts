@@ -3,6 +3,8 @@ import server from './routes'
 import { anonymousHome } from '../site/home-cache-routes'
 import { takeTranslatedCoverShot } from '../covers/translated-image-shot-routes'
 import { takeCoverShot } from '../covers/serve-routes'
+import { takeSmallCover } from '../covers/small-cover-routes'
+import { cachedEntrypointsOf } from './cached-entrypoints'
 import { serveFacePicture } from '../profile/face-picture-store'
 import { serveStoredFile } from '../preview/stored-file-store'
 
@@ -31,6 +33,22 @@ export class TranslatedCoverShots extends WorkerEntrypoint<Env> {
   override fetch(request: Request) {
     return takeTranslatedCoverShot(this.env, request, (work) =>
       this.ctx.waitUntil(work),
+    )
+  }
+}
+
+/**
+ * Covers made small behind Workers Cache; the binding that makes them keeps
+ * nothing. Only the route of small covers calls it, through ctx.exports after
+ * checking that the deployment is public.
+ */
+export class SmallCovers extends WorkerEntrypoint<Env> {
+  override fetch(request: Request) {
+    return takeSmallCover(
+      this.env,
+      cachedEntrypointsOf(this.ctx),
+      request,
+      (work) => this.ctx.waitUntil(work),
     )
   }
 }

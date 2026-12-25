@@ -320,6 +320,18 @@ reveal.js の読み替え(縦のスライドを含む。#709)と、Slidev の読
 
 撮影では作者の HTML が Cloudflare の browser の中で動く。開くのは一般公開中の版の origin だけで、誰でも開ける URL と同じものである。テストは `@cloudflare/puppeteer` を代役に置き換えており(`src/test-browser-setup.ts`)、実際の browser がスライドを描くことは、ローカルでは `verify-slide` で、本番では deploy 後に確かめる。
 
+### 一覧に並べる、縮めた表紙
+
+一覧では、表紙を縮めた画像で出せる(F44-AC52〜F44-AC55)。`GET /covers/small/<幅>/<deployment ID>.webp` が、その版の表紙(サービスが撮った 1 枚目か、版が指す自分の画像)を、幅 480px か 960px の WebP で返す。訳した表紙は `GET /covers/small/<幅>/<ja|en>/<deployment ID>.webp` である。
+
+- 縮めるのは、[Cloudflare Images の binding](https://developers.cloudflare.com/images/optimization/binding/)(`IMAGES`)である。binding の応答は cache されないので、内部の cache 対象 entrypoint(`SmallCovers`)から呼ぶ。`SmallCovers` は、元の表紙を、それぞれの entrypoint(`CoverShots`、`ContentFiles`、`TranslatedCoverShots`)から受け取る。撮影の回数は増えない。
+- cache の key は、revision、幅、元の表紙の内部の URL である。元の表紙の中身は変わらないので、縮めた画像も長期に cache する。
+- 公開の確認は、縮めない表紙と同じに、毎回 D1 で行う。停止・置き換え・非表示のあとは 404 になる。読者には `Cache-Control: no-cache` と weak の `ETag` で返す。
+- 縮められないとき(SVG などの読めない形式、月の無料の枠を使い切ったとき)は、元の表紙へ `302` で送る。訳した表紙は、縮めない訳した表紙と同じ答えを返す。縮められなかったことは、1 時間だけ覚える。
+- 形式は、名前ではなく、先頭のバイトで見分ける。SVG は binding が縮めずに返すので、渡さない。
+- 本番で先に用意する資源はない。画像を Cloudflare に保存しないので、無料の枠(月に、初めて縮めた「画像と幅の組」が 5,000 まで)で使える。
+- ローカルの開発サーバーとテストでは、Miniflare が同じ binding を手元で動かす(縮めることと形式を変えることだけができる)。
+
 ### 撮影の方法(Puppeteer)
 
 撮影は、Browser Rendering の Quick Actions(`quickAction('screenshot')`)から、binding を `@cloudflare/puppeteer` で動かす形に変えた(D-140)。`puppeteer.launch(env.BROWSER)` で browser を開き、`page.setViewport`・`page.goto`・`page.screenshot` で撮って、`finally` で `browser.close()` する。撮る大きさ(1280×720)、JPEG の品質(85)、待ち方(`networkidle2`、15 秒)、ページ番号の付け方(`/#6`)、予算、cache、失敗の扱い、公開を止めた版の扱いは、これまでと同じである(D-142)。`shotOptions`(`src/covers/shot.ts`)が値を持ち、撮影はそれを Puppeteer に渡す。撮影の途中で例外が出ても、`close()` が呼ばれ、session は残らない。
