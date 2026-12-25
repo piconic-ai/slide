@@ -78,14 +78,16 @@ export async function readLists(
 
 /**
  * The same for one reader. Who hides nobody's slides sees what every visitor
- * does, and the shared cache has that. It is asked at once, as few readers turn
- * out to need lists of their own.
+ * does, and the shared cache has that.
  */
 async function listsFor(c: Context, lang: Lang, viewer: string | null) {
   const env = c.env as Env
-  const shared = sharedHomeLists(c, lang)
-  const own = viewer !== null && (await hidesSomeone(env.DB, viewer))
-  return (!own && (await shared)) || readLists(env, lang, viewer)
+  const shared = await sharedHomeLists(
+    c,
+    lang,
+    async () => viewer === null || !(await hidesSomeone(env.DB, viewer)),
+  )
+  return shared ?? readLists(env, lang, viewer)
 }
 
 /** Everything the page shows this reader, from its first HTML on (F44-AC48). */
