@@ -126,10 +126,10 @@
         backdrop-filter: blur(7px);
       }
       .desk {
-        position: absolute;
+        position: fixed;
         z-index: 8;
         left: calc(var(--x) + var(--w) / 2);
-        top: calc(var(--y) + var(--h) / 2);
+        top: var(--middle);
         translate: -50% -50%;
         display: grid;
         justify-items: center;
@@ -260,7 +260,6 @@
       /* A small screen: the note stands in the middle of the screen (F48-AC43). */
       @media (max-width: 760px), (max-height: 600px) {
         .desk {
-          position: fixed;
           left: 50%;
           top: 50%;
         }
@@ -285,7 +284,7 @@
     <header class="site-header">
       <!-- The site shows the logo here. It is not in the mocks. -->
       <a class="brand" href="top.html">slide.community</a>
-      <a class="button main sm" href="upload.html" aria-label="アップロード"
+      <a class="button main sm" href="upload.html"
         ><svg class="icon" viewBox="0 0 28 28" aria-hidden="true">
           <path d="M14 18.5V4.5M8.5 10l5.5-5.5 5.5 5.5M4 17v6.5h20v-6.5" /></svg
         ><span data-en="Upload">アップロード</span></a
@@ -333,7 +332,7 @@
           <svg class="icon" viewBox="0 0 28 28" aria-hidden="true">
             <path d="M4.5 4.5h19v12l-7 7h-12z" />
             <path class="fold" d="M23.5 16.5h-7v7" /></svg
-          ><span data-en="Note">付箋</span>
+          ><span data-en="Sticky note">付箋</span>
         </button>
         <button type="button" id="open-share">
           <svg class="icon" viewBox="0 0 28 28" aria-hidden="true">
@@ -371,7 +370,7 @@
       </div>
       <article>
         <h1 class="medium">はじめての登壇で、話したこと</h1>
-        <p class="label"><a href="gathering.html">高校生 LT まつり 2026</a></p>
+        <p class="label"><a href="gathering.html#festival">高校生 LT まつり 2026</a></p>
         <p>人前で話すのが苦手なまま、5 分だけ話した記録です。</p>
         <h2 class="small">話すまで</h2>
         <p>
@@ -439,7 +438,15 @@
         if (get('memo').value || at in notes) notes[at] = get('memo').value
         mark()
       }
-      const write = (open) => (get('note').hidden = get('veil').hidden = !open)
+      const write = (open) => {
+        const note = get('note')
+        note.hidden = get('veil').hidden = !open
+        // In the middle of the slide, and whole on the screen (F48-AC43).
+        const slide = get('stage').getBoundingClientRect()
+        const half = note.offsetHeight / 2 + 12
+        const middle = Math.min(Math.max(slide.top + slide.height / 2, half), innerHeight - half)
+        note.style.setProperty('--middle', `${middle}px`)
+      }
       get('open-note').onclick = () => write(true)
       get('close-note').onclick = () => write(false)
       addEventListener(

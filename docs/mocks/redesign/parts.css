@@ -924,8 +924,14 @@ textarea.input {
     width: 44px;
     padding: 0;
   }
+  /* Only the mark shows; the word is still read out. */
   .site-header .main span {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .site-header .main .icon {
     margin: -1px 0 0;

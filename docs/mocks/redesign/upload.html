@@ -67,7 +67,7 @@
     <header class="site-header">
       <!-- The site shows the logo here. It is not in the mocks. -->
       <a class="brand" href="top.html">slide.community</a>
-      <a class="button main sm" href="upload.html" aria-label="アップロード"
+      <a class="button main sm" href="upload.html"
         ><svg class="icon" viewBox="0 0 28 28" aria-hidden="true">
           <path d="M14 18.5V4.5M8.5 10l5.5-5.5 5.5 5.5M4 17v6.5h20v-6.5" /></svg
         ><span data-en="Upload">アップロード</span></a
@@ -129,9 +129,7 @@
           >
             <path d="M14 18.5V4.5M8.5 10l5.5-5.5 5.5 5.5M4 17v6.5h20v-6.5" />
           </svg>
-          <p class="error" role="alert" data-en="Choose an HTML (.html) or a zip file.">
-            HTML(.html)か zip のファイルを選んでください。
-          </p>
+          <p class="error" id="reason" role="alert"></p>
           <button class="button main choose" type="button" data-en="Choose a file">
             ファイルを選ぶ
           </button>
@@ -154,10 +152,28 @@
     <script src="mock.js"></script>
     <script>
       const zone = document.getElementById('zone')
-      const look = (name, file = { name: 'talk.zip', size: 4.2e6 }) => {
+      const MEGABYTE = 1024 * 1024
+      const sizeOf = (file) => `${Math.max(0.1, file.size / MEGABYTE).toFixed(1)} MB`
+      const REASONS = {
+        kind: () => [
+          'HTML(.html)か zip のファイルを選んでください。',
+          'Choose an HTML (.html) or a zip file.',
+        ],
+        large: (file) => [
+          `${file.name} は ${sizeOf(file)} あります。1 つのファイルは 5 MB までです。`,
+          `${file.name} is ${sizeOf(file)}. One file may be up to 5 MB.`,
+        ],
+      }
+      let reason = REASONS.kind()
+      const say = () => {
+        document.getElementById('reason').textContent =
+          reason[document.documentElement.lang === 'en' ? 1 : 0]
+      }
+      addEventListener('language', say)
+      const look = (name, file = { name: 'talk.zip', size: 4.2 * MEGABYTE }) => {
         zone.dataset.look = name
-        const megabytes = Math.max(0.1, file.size / 1e6).toFixed(1)
-        document.getElementById('file').textContent = `${file.name}(${megabytes} MB)`
+        document.getElementById('file').textContent = `${file.name}(${sizeOf(file)})`
+        say()
       }
       document.querySelector('.looks').onclick = (event) =>
         event.target.value && look(event.target.value)
@@ -173,7 +189,12 @@
       )
       zone.addEventListener('drop', (event) => {
         const file = event.dataTransfer.files[0]
-        look(/\.(html?|zip)$/i.test(file?.name ?? '') ? 'sending' : 'refused', file)
+        const kind = file?.name.match(/\.(html?|zip)$/i)?.[1].toLowerCase()
+        // What a zip unpacks to is not looked at here (F22-AC56).
+        const large = kind !== 'zip' && file?.size > 5 * MEGABYTE
+        if (kind && !large) return look('sending', file)
+        reason = kind ? REASONS.large(file) : REASONS.kind()
+        look('refused', file)
       })
     </script>
   </body>

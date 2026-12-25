@@ -44,9 +44,9 @@ const ink = (hex) => {
 }
 const escapeHtml = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 
-/** One slide of a list or a wall. The two colours are those it has without the author choosing (F52-AC3). */
-function slide([title, by, background], index, withName) {
-  const [c1, c2] = PAIRS[index % PAIRS.length]
+/** One slide of a list or a wall. */
+function slide([title, by, background], withName) {
+  const [c1, c2] = pairOf(title)
   const size = Math.min(
     10.5,
     Math.sqrt(2150 / [...title].reduce((n, c) => n + (c < 'Ā' ? 0.58 : 1), 0)),
@@ -71,6 +71,11 @@ const PAIRS = [
   ['#8aa35e', '#e8e5cf'],
   ['#4b5b88', '#d2d8e8'],
 ]
+
+/** The pair of a slide: the one its author chose, or else always the same one (F52-AC3). */
+const CHOSEN = { 'はじめての登壇で、話したこと': 1, 'うちのカレーを、式にする': 9 }
+const pairOf = (title) =>
+  PAIRS[CHOSEN[title] ?? [...title].reduce((n, c) => n + c.codePointAt(0), 0) % PAIRS.length]
 
 /** Invented slides: title, speaker, colour. None of them is a real talk. */
 const SAMPLES = {
@@ -166,11 +171,30 @@ const SAMPLES = {
 }
 
 function fill(box, key) {
-  box.innerHTML = SAMPLES[key]
-    .map((sample, i) => slide(sample, i * 5 + 1, !box.matches('.wall')))
-    .join('')
+  box.innerHTML = SAMPLES[key].map((sample) => slide(sample, !box.matches('.wall'))).join('')
 }
 for (const box of document.querySelectorAll('[data-slides]')) fill(box, box.dataset.slides)
+
+// What data-en cannot hold: names for a screen reader, and the words inside an empty field.
+const ENGLISH = {
+  前のページ: 'Previous page',
+  次のページ: 'Next page',
+  ページ: 'Page',
+  全画面: 'Full screen',
+  メニュー: 'Menu',
+  付箋のメニュー: 'Sticky note menu',
+  メモ: 'Memo',
+  付箋に自分だけのメモ: 'Write a private memo',
+  閉じる: 'Close',
+  言語: 'Language',
+}
+const names = ['aria-label', 'placeholder'].flatMap((name) =>
+  [...document.querySelectorAll(`[${name}]`)].map((element) => {
+    const japanese = element.getAttribute(name)
+    const english = ENGLISH[japanese] ?? japanese.replace(/^(.+) をフォロー$/, 'Follow $1')
+    return { element, name, ja: japanese, en: english }
+  }),
+)
 
 const inJapanese = new Map()
 function speak(language) {
@@ -180,6 +204,7 @@ function speak(language) {
     if (language === 'en') element.textContent = element.dataset.en
     else element.innerHTML = inJapanese.get(element)
   }
+  for (const { element, name, ...words } of names) element.setAttribute(name, words[language])
   document
     .querySelectorAll('.mock button')
     .forEach((button) => button.setAttribute('aria-pressed', button.value === language))
