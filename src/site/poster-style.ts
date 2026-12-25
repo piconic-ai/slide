@@ -231,12 +231,12 @@ export const posterStyle = html`<style>
       grid-row: auto;
       grid-template-rows: none;
     }
-    .poster > .poster-slides {
+    .posters > .poster > .poster-slides {
       grid-template-columns: repeat(var(--narrow), minmax(0, 1fr));
     }
   }
   @media (max-width: 379px) {
-    .poster > .poster-slides:not([data-size='0'], [data-size='1']) {
+    .posters > .poster > .poster-slides:not([data-size='0'], [data-size='1']) {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
