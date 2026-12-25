@@ -943,7 +943,7 @@ textarea.input {
     --label: 16px;
   }
   .site-header {
-    gap: 14px;
+    gap: clamp(6px, 12.2vw - 33px, 14px);
   }
   .site-header .brand {
     font-size: 21px;
