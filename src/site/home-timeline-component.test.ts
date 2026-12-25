@@ -18,8 +18,8 @@ describe('HomeTimeline', () => {
   test('F44-AC13: Given the timeline, When compiled, Then a "show more" button is pressed by a click and not pressed twice while it loads', () => {
     expect(tree.errors).toEqual([])
     const more = tree
-      .findAll({ tag: 'button' })
-      .find((node) => node.classes.includes('home-more'))
+      .findAll({ componentName: 'Button' })
+      .find((node) => node.props.className === 'home-more')
     expect(more?.props.type).toBe('button')
     expect(more?.events).toContain('click')
     expect(more?.props.disabled).toBeDefined()
@@ -30,7 +30,7 @@ describe('HomeTimeline', () => {
       .findAll({ role: 'status' })
       .find((node) => node.classes.includes('home-more-note'))
     expect(note?.findAll({ tag: 'p' })).toHaveLength(1)
-    expect(note?.find({ tag: 'button' })?.events).toContain('click')
+    expect(note?.find({ componentName: 'Button' })?.events).toContain('click')
   })
 
   test('F44-AC27: Given a compact slide card, When compiled, Then its cover is a labelled link to the viewer', () => {
@@ -62,13 +62,12 @@ describe('HomeCarousel', () => {
     expect(link?.find({ tag: 'strong' })).toBeDefined()
     expect(link?.find({ tag: 'ul' })?.find({ tag: 'li' })).toBeDefined()
     expect(link?.findAll({ tag: 'button' })).toEqual([])
+    expect(link?.findAll({ componentName: 'Button' })).toEqual([])
   })
 
   test('F44-AC21, F44-AC22: Given the carousel, When compiled, Then a card has a follow button pressed by a click, and a link that asks a visitor for the sign-in', () => {
     expect(tree.errors).toEqual([])
-    const buttons = tree
-      .findAll({ tag: 'button' })
-      .filter((node) => node.classes.includes('button-secondary'))
+    const buttons = tree.findAll({ componentName: 'Button' })
     expect(buttons.length).toBeGreaterThan(0)
     for (const button of buttons) expect(button.events).toContain('click')
     const prompts = tree
