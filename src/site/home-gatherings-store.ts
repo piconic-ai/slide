@@ -1,4 +1,4 @@
-import { and, sql } from 'drizzle-orm'
+import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { z } from 'zod'
 import {
@@ -14,8 +14,6 @@ import { readMeetingHeadings } from '../communities/meeting-headings-store'
 import { listMeetingTalksByPage } from '../communities/external-talk-store'
 import { gatheredSlides } from '../links/gathered-slides'
 import { linkTargetOf, parseLinkPath } from '../links/link-address'
-import { notBlockedBy } from '../blocks/store'
-import { notMutedBy } from '../mutes/store'
 import { headingOf } from '../links/link-heading'
 import {
   gatheringSlides,
@@ -55,14 +53,14 @@ async function untiedEventKeys(database: D1Database) {
 }
 
 /** Find each page's earliest hosted qualification and the bounds of its first
- * readable material. External URLs are validated when their cards are read. */
-function rankedGatherings(viewer: string | null, legacy: readonly string[]) {
+ * readable material. External URLs are validated when their cards are read.
+ * Whether a page is there, and since when, is the same for every reader. */
+function rankedGatherings(legacy: readonly string[]) {
   return sql`
     WITH local AS MATERIALIZED (
       SELECT coalesce(events.key, l.gather_key) AS key, decks.owner_user_id AS author,
         max(${listedSince}, l.created_at) AS linkedAt,
-        e.created_at AS eventAt, coalesce(min(c.created_at, cr.created_at), c.created_at, cr.created_at) AS communityAt, l.gather_key AS gatherKey,
-        ${and(notMutedBy(viewer), notBlockedBy(viewer)) ?? sql`1`} AS visible
+        e.created_at AS eventAt, coalesce(min(c.created_at, cr.created_at), c.created_at, cr.created_at) AS communityAt
       FROM related_links l ${linkedDeck}
       LEFT JOIN related_link_events e ON e.link_id = l.id
       LEFT JOIN events ON events.id = e.event_id
@@ -79,25 +77,22 @@ function rankedGatherings(viewer: string | null, legacy: readonly string[]) {
       UNION ALL SELECT key, linkedAt FROM local WHERE eventAt IS NULL AND key IN (SELECT value FROM json_each(${JSON.stringify(legacy)}))
       UNION ALL SELECT key, firstAt FROM authors WHERE position = 2
     ), sources AS (
-      SELECT key, min(at) AS at, min(at) AS lowAt, 1 AS hosted,
-        key IN (SELECT key FROM local WHERE visible
-          UNION SELECT key FROM local WHERE eventAt IS NOT NULL AND gatherKey IN
-            (SELECT gatherKey FROM local WHERE eventAt IS NULL AND visible)) AS visible
-      FROM qualified
+      SELECT key, min(at) AS at, min(at) AS lowAt, 1 AS hosted FROM qualified
       WHERE NOT EXISTS (SELECT 1 FROM luma_event_aliases a WHERE a.alias_key = qualified.key)
       GROUP BY key
-      UNION ALL SELECT ${communityTalkKey}, max(external_talks.created_at), min(external_talks.created_at), 0, 1 FROM external_talks
+      UNION ALL SELECT ${communityTalkKey}, max(external_talks.created_at), min(external_talks.created_at), 0 FROM external_talks
         LEFT JOIN luma_event_aliases ON luma_event_aliases.alias_key = external_talks.gather_key
-        WHERE ${listedStoredTalk(communityTalkKey, viewer)} GROUP BY ${communityTalkKey}
+        WHERE ${listedStoredTalk(communityTalkKey)} GROUP BY ${communityTalkKey}
     )
     SELECT CASE WHEN instr(substr(key, 9), '/') = 0 AND instr(key, '?') = 0 THEN key || '/' ELSE key END AS pageKey,
       min(at) FILTER (WHERE hosted) AS hostedAt,
       coalesce(min(at) FILTER (WHERE hosted), max(at)) AS upperAt, min(lowAt) AS lowerAt
-    FROM sources WHERE key IS NOT NULL GROUP BY pageKey HAVING max(visible)`
+    FROM sources WHERE key IS NOT NULL GROUP BY pageKey`
 }
 
 /** Resolve the shortlisted keys in batches, using the same headings, meeting
- * membership, slides and visibility rules as their public pages. */
+ * membership, slides and visibility rules as their public pages: what a reader
+ * muted or blocked is left out of the slides, not of what makes the page. */
 async function readGatherings(
   database: D1Database,
   candidates: readonly Candidate[],
@@ -109,7 +104,7 @@ async function readGatherings(
   const externals = await listMeetingTalksByPage(
     database,
     readable.map(({ key }) => key),
-    viewer,
+    null,
   )
   const headings = await readMeetingHeadings(
     database,
@@ -123,6 +118,9 @@ async function readGatherings(
     const external = externals.get(key) ?? []
     if (!resolution || (hostedAt === null && !external.length)) return []
     const { heading, storedEvent, gatherKey, href } = resolution
+    // It leads to the page of an event, which stands at the event's own key.
+    if (heading.eventId !== null && linkTargetOf(key).eventKey !== key)
+      return []
     // The gathered key must be reachable through its own URL.
     if (
       !storedEvent &&
@@ -166,16 +164,6 @@ async function readGatherings(
   })
 }
 
-/** Two keys can lead to one page, which stands where the newer one does. */
-function oncePerPage(gatherings: readonly Gathering[]) {
-  const seen = new Set<string>()
-  return gatherings.filter(({ href }) => {
-    if (seen.has(href)) return false
-    seen.add(href)
-    return true
-  })
-}
-
 /** The earliest valid external talk is known after validating stored URLs. A
  * gathering cannot be newer than its hosted qualification, or (without one)
  * its last external addition. Only read candidates that could still make the
@@ -203,7 +191,7 @@ async function listGatherings(
       ? sql`(upperAt < ${last.upperAt} OR (upperAt = ${last.upperAt} AND pageKey > ${last.key}))`
       : sql`1`
     const rows = await drizzle(database).all(
-      sql`SELECT pageKey AS key, upperAt, hostedAt FROM (${rankedGatherings(viewer, legacy)})
+      sql`SELECT pageKey AS key, upperAt, hostedAt FROM (${rankedGatherings(legacy)})
         WHERE ${begin} AND ${unread} ORDER BY upperAt DESC, pageKey LIMIT ${step}`,
     )
     const candidates = candidate.array().parse(rows)
@@ -214,7 +202,8 @@ async function listGatherings(
         ({ decks, talks }) => decks.length + talks.length >= least,
       ),
     )
-    top = oncePerPage(read.sort(byNewest))
+    top = read
+      .sort(byNewest)
       .filter((gathering) => after === null || byNewest(after, gathering) < 0)
       .slice(0, limit)
     last = candidates.at(-1)!

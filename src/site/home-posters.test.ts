@@ -142,6 +142,14 @@ test.each([
     })
     await seedTalkLink(db, { deckId: 'registered', ...linked })
     await listed('https://slides.example/other', meeting)
+    // Two authors gave the same name to slides of the same second.
+    for (const owner of [CAROL, BOB]) {
+      await talk(`same-${owner}`, 100, meeting, owner, kind)
+      await orm
+        .update(decks)
+        .set({ slug: 'same' })
+        .where(eq(decks.id, `same-${owner}`))
+    }
     // Neither a draft nor a hidden slide stands on the page.
     await talk('draft', 140, meeting, BOB, kind)
     await orm
@@ -166,6 +174,8 @@ test.each([
       'listed-too',
       'Registered',
       'older',
+      'same-2',
+      'same-3',
       'Listed https://slides.example/other',
     ])
     expect(poster.slides.map(({ cover }) => cover?.kind)).toEqual([
@@ -173,6 +183,8 @@ test.each([
       'deployment',
       'deployment',
       undefined,
+      'deployment',
+      'deployment',
       'deployment',
       'external-talk',
     ])
@@ -239,6 +251,56 @@ test('F44-AC39: Given gatherings, some made in the same second and some of one s
   }
   expect(after).toBeNull()
   expect(read).toEqual(whole)
+})
+
+test('F44-AC39: Given an event and an address that leads to its page, When the posters are read at once and one by one, Then the page stands once, where it was first ready', async () => {
+  const spring = 'https://luma.com/spring'
+  await talk('event-a', 150, spring)
+  await talk('event-b', 160, spring, CAROL)
+  await talk('between-a', 300, 'https://meet.example/between')
+  await talk('between-b', 310, 'https://meet.example/between', CAROL)
+  for (const owner of [BOB, CAROL])
+    await talk(
+      `other-${owner}`,
+      400,
+      'https://www.luma.com/spring?group=local',
+      owner,
+      'other',
+    )
+  const expected = ['/link/meet.example/between', '/link/luma.com/spring']
+
+  const whole = await listPosters(db, null, all)
+  expect(whole.posters.map(({ href }) => href)).toEqual(expected)
+  const first = await listPosters(db, null, { limit: 1, after: null })
+  const second = await listPosters(db, null, { limit: 1, after: first.next })
+  expect([first, second].flatMap(({ posters }) => posters)).toEqual(
+    whole.posters,
+  )
+  expect(second.next).toBeNull()
+})
+
+test('F44-AC38, F44-AC50: Given a page that is there for a slide its community listed, When a reader mutes the author of that slide, Then the two others are still a poster, as they are still on the page', async () => {
+  const meeting = 'https://www.meet.example/quiet'
+  await seedPublic(db, 'listed-one', 200, 'listed-one', CAROL)
+  await listed(
+    TEST_ORIGIN + '/@carol/listed-one',
+    'https://meet.example/quiet',
+    'listed-one',
+  )
+  await talk('mine-a', 210, meeting, BOB, 'other')
+  await talk('mine-b', 220, meeting, BOB, 'other')
+  await orm
+    .insert(mutes)
+    .values({ muter_user_id: OWNER_ID, muted_user_id: CAROL, created_at: 5 })
+
+  const { posters } = await listPosters(db, OWNER_ID, all)
+
+  expect(posters.map(({ slides }) => slides.map(({ title }) => title))).toEqual(
+    [['mine-b', 'mine-a']],
+  )
+  expect(await cardsOn(posters[0]!.href, alice)).toEqual(
+    posters[0]!.slides.map(({ href, title }) => ({ href, title })),
+  )
 })
 
 test('F44-AC39: Given many gatherings, When the last of them are asked for, Then those that already stand are not read again', async () => {

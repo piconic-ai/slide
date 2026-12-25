@@ -33,8 +33,16 @@ const gatheredOnce = (href: string): string =>
 export const linkHostOf = (href: string): string =>
   new URL(href).hostname.replace(/\.$/u, '')
 
-/** The order of a list of slides: the most recently published first. */
+/**
+ * The order of a list of slides: the most recently published first. Two authors
+ * may give one name to slides of the same second.
+ */
 export const newestFirst = (
-  a: Readonly<{ publishedAt: number; slug: string }>,
-  b: Readonly<{ publishedAt: number; slug: string }>,
-) => b.publishedAt - a.publishedAt || (a.slug < b.slug ? -1 : 1)
+  a: Readonly<{ publishedAt: number; slug: string; handle: string }>,
+  b: Readonly<{ publishedAt: number; slug: string; handle: string }>,
+) =>
+  b.publishedAt - a.publishedAt ||
+  inOrder(a.slug, b.slug) ||
+  inOrder(a.handle, b.handle)
+
+const inOrder = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
