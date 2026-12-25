@@ -155,7 +155,7 @@ export async function renderHome<E extends { Bindings: Env }>(
     headers.delete(name)
   headers.set(
     'Content-Security-Policy',
-    topPagePolicy(contentBaseOf(c.env), url.origin),
+    topPagePolicy(contentBaseOf(c.env)),
   )
   headers.set('Referrer-Policy', 'no-referrer')
   headers.set('Link', alternateLinks(c.env.PUBLIC_ORIGIN, url))

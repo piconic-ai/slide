@@ -4,9 +4,12 @@ import { afterAll, afterEach, beforeAll, expect, test } from 'vitest'
 import type { Browser, BrowserContext, Page, Route } from 'playwright'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
+import { addExternalTalk } from '../communities/external-talk-store'
+import { seedCommunity, seedTalkLink } from '../communities/test-communities'
 import { uploadFiles } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
+  OWNER_ID,
   INVITED_ID,
   seedDeck,
   seedDeployment,
@@ -90,6 +93,24 @@ beforeAll(async () => {
     <button id="public" onclick="location.href = '${originOf(secondId)}/'">public</button>
     <button id="draft" onclick="location.href = '${originOf(draftId)}/'">draft</button>`,
   )
+  const meeting = 'https://meet.example/1'
+  await seedCommunity(db, {
+    id: 1,
+    handle: 'meet',
+    links: ['https://meet.example/'],
+    now: 1,
+  })
+  await seedTalkLink(db, { deckId: 'talk', owner: OWNER_ID, url: meeting })
+  await addExternalTalk(db, {
+    communityId: 1,
+    addedBy: OWNER_ID,
+    now: 1,
+    meetingUrl: meeting,
+    url: 'https://slides.example/elsewhere',
+    title: 'Elsewhere',
+    presenter: '',
+    playerUrl: null,
+  })
   browser = await openTestBrowser()
 }, 30_000)
 afterEach(() => rewrites.clear())
@@ -284,7 +305,7 @@ test('F03-AC49, F03-AC50: Given a signed-in author, When they move between the p
       await move()
       await expect.poll(() => path(page), SETTLE).toBe(expected)
       if (expected === '/' || !sameSheet) {
-        // The top page also needs its own frame policy (F44-AC31).
+        // The top page also shows the images of any site (F44-AC31).
         await waitForHeader(page)
         expect((await kept(page)).document).toBe(false)
         await mark(page)
@@ -1020,9 +1041,15 @@ test('F03-AC72: Given an author’s slides that are not public, When they follow
   })
 }, 60000)
 
-test.each(['/help', '/terms', '/contact'])(
-  'F44-AC31: Given the page %s, When the reader moves to the top page and back, Then the move to the top loads the page whole, under the top policy that frames the embed pages, and the move away reuses a compatible stylesheet',
-  async (from) => {
+test.each([
+  ['/help', true],
+  ['/terms', true],
+  ['/contact', true],
+  // It shows the picture of a slide on another site.
+  ['/link/meet.example/1', false],
+])(
+  'F44-AC31: Given the page %s, When the reader moves to the top page and back, Then the page is loaded whole (%s) unless it may show the images of any site as well, and the move away reuses a compatible stylesheet',
+  async (from, whole) => {
     await withPage(ownerSession, async (page) => {
       await page.goto(`${TEST_ORIGIN}${from}`)
       await waitForHeader(page)
@@ -1030,15 +1057,10 @@ test.each(['/help', '/terms', '/contact'])(
       await follow(page, 'a.brand')
       await expect.poll(() => path(page), SETTLE).toBe('/')
       await waitForHeader(page)
-      // A page load: the mark of the document before it is gone.
-      expect((await kept(page)).document).toBe(false)
-      // The top page's own policy is the one in force.
-      const policy = await page.evaluate(async () =>
-        (await fetch(location.href, { method: 'HEAD' })).headers.get(
-          'Content-Security-Policy',
-        ),
-      )
-      expect(policy).toContain(`frame-src ${TEST_ORIGIN}/embed/`)
+      expect((await kept(page)).document).toBe(!whole)
+      await expect
+        .poll(() => page.locator('.poster a.slide').count(), SETTLE)
+        .toBe(2)
       await mark(page)
       const sameSheet = await sharesStylesheet(page, '/terms')
       await follow(page, ".site-footer a[href='/terms']")
