@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import { routeOf } from '@/zero/shared'
 import { NoticeBlock } from '@/components/NoticeBlock'
-import { StatusChip } from '@/components/StatusChip'
+import { SlideState } from '@/components/SlideState'
 import {
   ownershipDisputePath,
   registrationWords,
@@ -90,9 +90,10 @@ const deckRow = (
           </time>
         </p>
       </div>
-      <StatusChip state={deck.isPublic ? 'public' : 'draft'}>
-        {deck.isPublic ? text[lang].public : text[lang].authorOnly}
-      </StatusChip>
+      <SlideState
+        colours={deck.isPublic ? deck.colours : null}
+        label={deck.isPublic ? t.public : t.authorOnly}
+      />
       <a
         class="deck-row-edit"
         href={routeOf('GET /my/slides/:deck', { params: { deck: deck.slug } })}
