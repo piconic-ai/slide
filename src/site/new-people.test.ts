@@ -127,9 +127,11 @@ test('F44-AC17: Given Alice follows Dave and then everyone, When she opens the p
 test('F44-AC17: Given more people than are shown, When Alice, who follows one of them, opens the page, Then twelve are named, and not the one she follows', async () => {
   await follow(db, { follower: OWNER_ID, followee: DAVE, now: 1 })
   await seedLater(10)
-  const shown = await people()
-  expect(shown).toHaveLength(12)
-  expect(shown.slice(-2)).toEqual(['carol', 'bob'])
+  expect(await people()).toEqual([
+    ...Array.from({ length: 10 }, (_, n) => `p${9 - n}`),
+    'carol',
+    'bob',
+  ])
 })
 
 test('F44-AC17: Given a visitor who is not signed in, When they open the page, Then everybody but the suspended is named, the newest first', async () => {

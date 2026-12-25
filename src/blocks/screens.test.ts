@@ -227,7 +227,6 @@ async function bobsResponses() {
     '/@bob',
     '/settings',
     '/notifications',
-    // The top page names people, and none who blocked the reader (F44-AC17).
     '/api/public/slides',
   ]
   return Promise.all(
@@ -247,7 +246,7 @@ async function bobsResponses() {
   )
 }
 
-test('F32-AC8: Given Bob can see both slides, his profile, settings, notifications and top, When Alice blocks him, Then all of them stay the same, and Alice’s profile only changes its follow button', async () => {
+test('F32-AC8: Given Bob can see both slides, his profile, settings, notifications and the new slides, When Alice blocks him, Then all of them stay the same, Alice’s profile only changes its follow button, and nothing says so, on the top page either', async () => {
   const before = await bobsResponses()
   const profileBefore = await page('/@alice', bob)
 
@@ -256,7 +255,9 @@ test('F32-AC8: Given Bob can see both slides, his profile, settings, notificatio
   expect(await bobsResponses()).toEqual(before)
   const profileAfter = await page('/@alice', bob)
   expect(profileAfter).not.toBe(profileBefore)
-  for (const text of [profileAfter, ...before.map((r) => r.body)])
+  // The top page no longer names Alice among the new people (F44-AC17).
+  const top = await page('/', bob)
+  for (const text of [profileAfter, top, ...before.map((r) => r.body)])
     expect(text).not.toMatch(
       /ブロックされ|ブロック中|you(?:’|')?ve been blocked/i,
     )

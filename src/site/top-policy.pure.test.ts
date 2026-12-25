@@ -42,7 +42,7 @@ test.each([
   ['https://content.example', 'https://*.content.example'],
   ['http://localhost:8794', 'http://*.localhost:8794'],
 ])(
-  'Given the content origin %s, When the top page policy is made, Then images come only from the service and deployment origins, and nothing is framed',
+  'Given the content origin %s, When the policy the lists share is made, Then images come only from the service and deployment origins, and nothing is framed',
   (contentOrigin, source) => {
     const policy = homePagePolicy(new URL(contentOrigin))
 
@@ -53,6 +53,6 @@ test.each([
   },
 )
 
-test('Given no content origin, When the top page policy is made, Then images come only from the service itself', () => {
+test('Given no content origin, When the policy the lists share is made, Then images come only from the service itself', () => {
   expect(homePagePolicy(null).split('; ')).toContain("img-src 'self'")
 })
