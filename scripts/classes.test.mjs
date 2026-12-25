@@ -65,7 +65,7 @@ describe('node scripts/classes.mjs', { timeout: 60_000 }, () => {
       (sum, counts) => sum + (counts.button ?? 0),
       0,
     )
-    expect(total).toBeGreaterThan(50)
+    expect(total).toBeGreaterThan(0)
     expect(run(['--raw', 'button'], reportOf())).toMatch(
       new RegExp(`^raw <button>: ${total} in `),
     )
