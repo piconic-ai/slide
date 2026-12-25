@@ -48,8 +48,10 @@ test.each([
       expect(id).toMatch(/^[A-Z][A-Za-z]*_[a-z0-9_-]+(\.[A-Za-z0-9_.:-]+)?$/)
     }
     if (path === '/settings') {
-      expect(ids.filter((id) => id.startsWith('CopyField_'))).toHaveLength(1)
       // A client child adds a scope id with a slot suffix.
+      expect(
+        ids.filter((id) => /^CopyField_[a-z0-9-]+$/.test(id)),
+      ).toHaveLength(1)
       expect(
         ids.filter((id) => /^ProfilePictureField_[a-z0-9-]+$/.test(id)),
       ).toHaveLength(1)

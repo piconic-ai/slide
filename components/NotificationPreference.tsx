@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from './ui/button'
 import { routeOf } from '@/zero/shared'
 import { createMutation, createSignal, http } from '@barefootjs/client'
 
@@ -56,14 +57,14 @@ export function NotificationPreference(props: PreferenceProps) {
         </span>
         <input type="hidden" name="kind" value={props.kind} />
         <input type="hidden" name="receive" value={receive() ? '0' : '1'} />
-        <button
-          className="button-secondary"
+        <Button
+          variant="outline"
           type="submit"
           disabled={busy()}
           aria-label={receive() ? props.disableName : props.enableName}
         >
           {receive() ? props.disable : props.enable}
-        </button>
+        </Button>
       </form>
       {failed() && <p role="alert">{props.failed}</p>}
     </li>

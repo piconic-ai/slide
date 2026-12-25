@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from './ui/button'
 import { routeOf } from '@/zero/shared'
 import { createMutation, createSignal, http } from '@barefootjs/client'
 
@@ -52,14 +53,14 @@ export function TranslationPreference(props: PreferenceProps) {
           {allowed() ? props.on : props.off}
         </span>
         <input type="hidden" name="allowed" value={allowed() ? '0' : '1'} />
-        <button
-          className="button-secondary"
+        <Button
+          variant="outline"
           type="submit"
           disabled={busy()}
           aria-label={allowed() ? props.disableName : props.enableName}
         >
           {allowed() ? props.disable : props.enable}
-        </button>
+        </Button>
       </form>
       {failed() && <p role="alert">{props.failed}</p>}
     </div>

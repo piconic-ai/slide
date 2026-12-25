@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from './ui/button'
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 
 export function CopyField(props: {
@@ -59,9 +60,9 @@ export function CopyField(props: {
           field = element
         }}
       />
-      <button
+      <Button
         type="button"
-        className="button-secondary"
+        variant="outline"
         hidden={!ready()}
         data-copied-now={copied() ? '' : undefined}
         onClick={copy}
@@ -70,7 +71,7 @@ export function CopyField(props: {
           <span className="copy-idle">{props.label}</span>
           <span className="copy-done">{props.copied}</span>
         </span>
-      </button>
+      </Button>
       <span role="status" className="visually-hidden">
         {copied() ? props.copied : ''}
       </span>

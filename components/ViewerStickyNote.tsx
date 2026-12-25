@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from './ui/button'
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import { answerSettled } from '../src/sticky-notes/sticky-settle'
 import { dialogCopyText } from '../src/sticky-notes/copy-text'
@@ -206,9 +207,10 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         root = element
       }}
     >
-      <button
+      <Button
         type="button"
-        className="button-secondary sticky-trigger"
+        variant="outline"
+        className="sticky-trigger"
         data-has-note={pageHasNote() ? '' : undefined}
         aria-label={t.label}
         aria-haspopup="dialog"

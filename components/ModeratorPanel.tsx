@@ -1,4 +1,5 @@
 'use client'
+import { Button } from './ui/button'
 import { routeOf } from '@/zero/shared'
 
 import {
@@ -127,9 +128,9 @@ export function ModeratorPanel(props: ModeratorPanelProps) {
                       },
                     )}
                   >
-                    <button className="button-danger" disabled={busy()}>
+                    <Button variant="destructive" disabled={busy()}>
                       {t.confirm}
-                    </button>
+                    </Button>
                   </form>
                 </details>
               </div>

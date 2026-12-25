@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from './ui/button'
 import { FaceImage } from './FaceImage'
 
 import { FACE_SHOWN } from '../src/profile/face-size'
@@ -231,9 +232,9 @@ export function AccountPicker(props: AccountPickerProps) {
       </div>
       <input type="hidden" name="userId" value={chosen()?.userId ?? ''} />
       <input type="hidden" name="handle" value={chosen()?.handle ?? ''} />
-      <button type="submit" className="button-primary" disabled={!chosen()}>
+      <Button type="submit" disabled={!chosen()}>
         {props.submitLabel}
-      </button>
+      </Button>
     </div>
   )
 }

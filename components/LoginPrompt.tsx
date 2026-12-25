@@ -1,4 +1,5 @@
 'use client'
+import { Button } from './ui/button'
 import { routeOf } from '@/zero/shared'
 
 import { stickyReturnPath } from '../src/share/path'
@@ -58,14 +59,14 @@ export function LoginPrompt(props: LoginPromptProps) {
           >
             {t.continue}
           </a>
-          <button
+          <Button
             type="button"
-            className="button-secondary"
+            variant="outline"
             data-login-prompt-close=""
             onClick={() => session?.close()}
           >
             {t.close}
-          </button>
+          </Button>
         </div>
       </div>
     </dialog>

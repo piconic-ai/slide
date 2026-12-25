@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from './ui/button'
 import { routeOf } from '@/zero/shared'
 import { Notice } from './Notice'
 
@@ -55,15 +56,14 @@ export function SignupConsent(props: ConsentProps) {
           </Notice>
         )}
       </div>
-      <button
-        className="button-primary"
+      <Button
         type="submit"
         data-start=""
         aria-describedby="welcome-start-note"
         disabled={ready() && !agreed()}
       >
         {props.submit}
-      </button>
+      </Button>
       <p
         className="field-note"
         id="welcome-start-note"

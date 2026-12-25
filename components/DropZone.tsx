@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from './ui/button'
 import { createMemo, createSignal, onCleanup } from '@barefootjs/client'
 import { ExternalSlideForm } from './ExternalSlideForm'
 import { frameMarkTarget } from '../src/help/frame-places'
@@ -242,16 +243,16 @@ export function DropZone(props: DropZoneProps) {
           {title()}
         </p>
       )}
-      <button
+      <Button
         type="button"
-        className="button-secondary"
+        variant="outline"
         data-drop-choose=""
         disabled={!ready()}
         hidden={view().kind !== 'idle'}
         onClick={choose}
       >
         {chooseLabel}
-      </button>
+      </Button>
       <input
         type="file"
         data-drop-input=""
@@ -279,18 +280,17 @@ export function DropZone(props: DropZoneProps) {
         >
           {words.signInToContinue}
         </a>
-        <button
+        <Button
           type="button"
-          className="button-primary"
           data-drop-retry=""
           hidden={view().kind !== 'retry'}
           onClick={again}
         >
           {words.sendAgain}
-        </button>
-        <button type="button" className="button-secondary" onClick={another}>
+        </Button>
+        <Button type="button" variant="outline" onClick={another}>
           {words.pickAnother}
-        </button>
+        </Button>
       </div>
       <p className="drop-note" data-drop-note="" hidden={!note()}>
         {note()}
