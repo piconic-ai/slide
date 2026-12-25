@@ -238,7 +238,7 @@ test('F24-AC30: Given more pairs than a page, When the pages are read, Then 50 c
   ).toBe(PAIRS_PER_PAGE + 1)
 }, 60_000)
 
-test('F24-AC33, F24-AC34: Given decks cited by decks of other authors, When the cards’ counts are read, Then a cited deck has its count and an uncited one has none', async () => {
+test('F24-AC34, F24-AC53: Given decks cited by decks of other authors, When the cards’ counts are read, Then a cited deck has its count and an uncited one has none', async () => {
   await cite('reply', 'owner', 'talk', 1)
   await cite('note', 'owner', 'talk', 2)
 
@@ -252,7 +252,7 @@ test('F24-AC33, F24-AC34: Given decks cited by decks of other authors, When the 
   expect(await readCitedCounts(db, [], null)).toEqual(new Map())
 })
 
-test('F24-AC33: Given a reader who muted one citing author, When the cards’ counts are read, Then the reader’s count leaves that author out', async () => {
+test('F24-AC53: Given a reader who muted one citing author, When the cards’ counts are read, Then the reader’s count leaves that author out', async () => {
   await cite('reply', 'owner', 'talk', 1)
   await cite('note', 'owner', 'talk', 2)
   await mute(OWNER_ID, READER_ID)
@@ -262,7 +262,7 @@ test('F24-AC33: Given a reader who muted one citing author, When the cards’ co
   ).toBe(1)
 })
 
-test('F24-AC33: Given 120 authors’ decks, each cited by one deck, and a repeated handle, When the cards’ counts are read, Then every one is counted and no statement binds more than D1 allows', async () => {
+test('F24-AC53: Given 120 authors’ decks, each cited by one deck, and a repeated handle, When the cards’ counts are read, Then every one is counted and no statement binds more than D1 allows', async () => {
   const handles: string[] = []
   for (let n = 1; n <= 120; n++) {
     const id = String(8000 + n)

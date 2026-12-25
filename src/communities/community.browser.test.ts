@@ -356,7 +356,7 @@ test.each([
   20000,
 )
 
-test('F46-AC12 F46-AC17 F46-AC21: Given a 375px screen, When a reader opens an external row and an admin opens the add form, Then the confirmation and form fit the screen', async () => {
+test('F46-AC51 F46-AC17 F46-AC21: Given a 375px screen, When a reader opens an external row and an admin opens the add form, Then the confirmation and form fit the screen', async () => {
   const path = '/communities/3/external-talks/new'
   const url = 'https://docs.example/a'
   const title = 'x'.repeat(100)
