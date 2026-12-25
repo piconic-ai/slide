@@ -50,6 +50,8 @@ export const posterStyle = html`<style>
     height: calc(2 * var(--disc));
     border-radius: 50%;
     scale: 0;
+    /* They reach over the covers beside it, which are pressed through them. */
+    pointer-events: none;
   }
   .slide::before {
     left: calc(-1 * var(--disc));
@@ -61,11 +63,18 @@ export const posterStyle = html`<style>
     bottom: calc(-1 * var(--disc));
     background: var(--slide-reader);
   }
+  /* Above the covers after it as well as those before it. */
+  .slide:focus-visible {
+    z-index: 1;
+  }
   .slide:focus-visible::before,
   .slide:focus-visible::after {
     scale: 1;
   }
   @media (hover: hover) {
+    .slide:hover {
+      z-index: 1;
+    }
     .slide:hover::before,
     .slide:hover::after {
       scale: 1;
