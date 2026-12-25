@@ -250,96 +250,118 @@ BEGIN
   WHERE id = 1;
 END;
 
--- The newest people, with slides or without, and the newest communities. Those
--- of 0080 look at people with public slides only. When Gravatar was last asked
--- for a picture is left out: the page shows the same face.
+-- The newest people without public slides, whom 0080 leaves out, and the newest
+-- communities. When Gravatar was last asked for a picture is left out: the page
+-- shows the same face.
 
-CREATE TRIGGER home_every_account_insert
+CREATE TRIGGER home_other_accounts_insert
 AFTER INSERT ON accounts
+WHEN NOT EXISTS (SELECT 1 FROM decks
+    WHERE owner_user_id = NEW.user_id AND public_deployment_id IS NOT NULL)
 BEGIN
   UPDATE public_home_generation
   SET sequence = sequence + 1, token = lower(hex(randomblob(16)))
   WHERE id = 1;
 END;
 
-CREATE TRIGGER home_every_account_update
+CREATE TRIGGER home_other_accounts_update
 AFTER UPDATE OF handle ON accounts
 WHEN OLD.handle IS NOT NEW.handle
+  AND NOT EXISTS (SELECT 1 FROM decks
+    WHERE owner_user_id = NEW.user_id AND public_deployment_id IS NOT NULL)
 BEGIN
   UPDATE public_home_generation
   SET sequence = sequence + 1, token = lower(hex(randomblob(16)))
   WHERE id = 1;
 END;
 
-CREATE TRIGGER home_every_account_delete
+CREATE TRIGGER home_other_accounts_delete
 AFTER DELETE ON accounts
+WHEN NOT EXISTS (SELECT 1 FROM decks
+    WHERE owner_user_id = OLD.user_id AND public_deployment_id IS NOT NULL)
 BEGIN
   UPDATE public_home_generation
   SET sequence = sequence + 1, token = lower(hex(randomblob(16)))
   WHERE id = 1;
 END;
 
-CREATE TRIGGER home_every_suspension_insert
+CREATE TRIGGER home_other_suspensions_insert
 AFTER INSERT ON suspensions
+WHEN NOT EXISTS (SELECT 1 FROM decks
+    WHERE owner_user_id = NEW.user_id AND public_deployment_id IS NOT NULL)
 BEGIN
   UPDATE public_home_generation
   SET sequence = sequence + 1, token = lower(hex(randomblob(16)))
   WHERE id = 1;
 END;
 
-CREATE TRIGGER home_every_suspension_delete
+CREATE TRIGGER home_other_suspensions_delete
 AFTER DELETE ON suspensions
+WHEN NOT EXISTS (SELECT 1 FROM decks
+    WHERE owner_user_id = OLD.user_id AND public_deployment_id IS NOT NULL)
 BEGIN
   UPDATE public_home_generation
   SET sequence = sequence + 1, token = lower(hex(randomblob(16)))
   WHERE id = 1;
 END;
 
-CREATE TRIGGER home_every_profile_insert
+CREATE TRIGGER home_other_profiles_insert
 AFTER INSERT ON profiles
+WHEN NOT EXISTS (SELECT 1 FROM decks
+    WHERE owner_user_id = NEW.user_id AND public_deployment_id IS NOT NULL)
 BEGIN
   UPDATE public_home_generation
   SET sequence = sequence + 1, token = lower(hex(randomblob(16)))
   WHERE id = 1;
 END;
 
-CREATE TRIGGER home_every_profile_update
+CREATE TRIGGER home_other_profiles_update
 AFTER UPDATE OF name, use_gravatar ON profiles
-WHEN OLD.name IS NOT NEW.name
-   OR OLD.use_gravatar IS NOT NEW.use_gravatar
+WHEN (OLD.name IS NOT NEW.name
+   OR OLD.use_gravatar IS NOT NEW.use_gravatar)
+  AND NOT EXISTS (SELECT 1 FROM decks
+    WHERE owner_user_id = NEW.user_id AND public_deployment_id IS NOT NULL)
 BEGIN
   UPDATE public_home_generation
   SET sequence = sequence + 1, token = lower(hex(randomblob(16)))
   WHERE id = 1;
 END;
 
-CREATE TRIGGER home_every_profile_delete
+CREATE TRIGGER home_other_profiles_delete
 AFTER DELETE ON profiles
+WHEN NOT EXISTS (SELECT 1 FROM decks
+    WHERE owner_user_id = OLD.user_id AND public_deployment_id IS NOT NULL)
 BEGIN
   UPDATE public_home_generation
   SET sequence = sequence + 1, token = lower(hex(randomblob(16)))
   WHERE id = 1;
 END;
 
-CREATE TRIGGER home_every_picture_insert
+CREATE TRIGGER home_other_pictures_insert
 AFTER INSERT ON profile_pictures
+WHEN NOT EXISTS (SELECT 1 FROM decks
+    WHERE owner_user_id = NEW.user_id AND public_deployment_id IS NOT NULL)
 BEGIN
   UPDATE public_home_generation
   SET sequence = sequence + 1, token = lower(hex(randomblob(16)))
   WHERE id = 1;
 END;
 
-CREATE TRIGGER home_every_picture_update
+CREATE TRIGGER home_other_pictures_update
 AFTER UPDATE OF uploaded_at ON profile_pictures
 WHEN OLD.uploaded_at IS NOT NEW.uploaded_at
+  AND NOT EXISTS (SELECT 1 FROM decks
+    WHERE owner_user_id = NEW.user_id AND public_deployment_id IS NOT NULL)
 BEGIN
   UPDATE public_home_generation
   SET sequence = sequence + 1, token = lower(hex(randomblob(16)))
   WHERE id = 1;
 END;
 
-CREATE TRIGGER home_every_picture_delete
+CREATE TRIGGER home_other_pictures_delete
 AFTER DELETE ON profile_pictures
+WHEN NOT EXISTS (SELECT 1 FROM decks
+    WHERE owner_user_id = OLD.user_id AND public_deployment_id IS NOT NULL)
 BEGIN
   UPDATE public_home_generation
   SET sequence = sequence + 1, token = lower(hex(randomblob(16)))
@@ -371,25 +393,28 @@ BEGIN
   WHERE id = 1;
 END;
 
-CREATE TRIGGER home_handles_insert
+CREATE TRIGGER home_community_handles_insert
 AFTER INSERT ON handles
+WHEN NEW.owner_kind = 'community'
 BEGIN
   UPDATE public_home_generation
   SET sequence = sequence + 1, token = lower(hex(randomblob(16)))
   WHERE id = 1;
 END;
 
-CREATE TRIGGER home_handles_update
+CREATE TRIGGER home_community_handles_update
 AFTER UPDATE OF handle ON handles
 WHEN OLD.handle IS NOT NEW.handle
+  AND NEW.owner_kind = 'community'
 BEGIN
   UPDATE public_home_generation
   SET sequence = sequence + 1, token = lower(hex(randomblob(16)))
   WHERE id = 1;
 END;
 
-CREATE TRIGGER home_handles_delete
+CREATE TRIGGER home_community_handles_delete
 AFTER DELETE ON handles
+WHEN OLD.owner_kind = 'community'
 BEGIN
   UPDATE public_home_generation
   SET sequence = sequence + 1, token = lower(hex(randomblob(16)))

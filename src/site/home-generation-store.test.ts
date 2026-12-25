@@ -212,11 +212,27 @@ test('F44-AC48: Given gatherings, when a link, an event, a listed slide, an addr
   ).toBe('updated')
   const corrected = await generation()
   expect(corrected).not.toBe(renamed)
-  // Nobody else may edit it: nothing changes.
+  // Nobody else may edit it, and saved as it is it shows the same.
   const other = { ...target, userId: '9' }
   expect(
     await updateMeetingTalk(db, other, listing.meetingUrl, { title: 'Four' }),
   ).toBe(false)
+  const again = { title: listing.title, presenterPostUrl: null }
+  expect(await updateMeetingTalk(db, target, listing.meetingUrl, again)).toBe(
+    true,
+  )
+  expect(
+    await updateExternalTalk(
+      db,
+      {
+        ...target,
+        pageUrl: listing.meetingUrl,
+        url: 'https://s.example/4',
+      },
+      { ...listing, presenter: 'Someone', url: 'https://s.example/4' },
+      null,
+    ),
+  ).toBe('updated')
   expect(await generation()).toBe(corrected)
 
   // An author whose only public slide lies on another site.
@@ -272,6 +288,13 @@ test('F44-AC48: Given gatherings, when a link, an event, a listed slide, an addr
 })
 
 test('F44-AC46: Given the newest people and communities, when someone without a slide or a community comes, changes how they are shown or goes, then the generation changes, and not when only the time of a look at Gravatar does', async () => {
+  // Someone with a public slide moves it once, as before.
+  const known = await generation()
+  await changed(
+    "INSERT INTO profiles(user_id,name) VALUES (?, 'Known') ON CONFLICT(user_id) DO UPDATE SET name='Known too'",
+    OWNER_ID,
+  )
+  expect(Number.parseInt(await generation())).toBe(Number.parseInt(known) + 1)
   for (const query of [
     "INSERT INTO accounts(user_id,handle,created_at) VALUES ('20','newcomer',1)",
     "UPDATE accounts SET handle='renamed' WHERE user_id='20'",

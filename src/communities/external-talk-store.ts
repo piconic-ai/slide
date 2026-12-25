@@ -1,4 +1,14 @@
-import { and, eq, inArray, isNull, ne, notExists, or, sql } from 'drizzle-orm'
+import {
+  and,
+  eq,
+  exists,
+  inArray,
+  isNull,
+  ne,
+  notExists,
+  or,
+  sql,
+} from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import {
   accounts,
@@ -283,6 +293,35 @@ type UrlCorrection =
   | ({ source: 'gathering'; url: string } & MeetingTalkEdit)
   | ({ source: 'community' } & ExternalTalkEdit)
 
+/**
+ * Whether an edit is to change what a poster shows of the listing. The rest of
+ * what the edit asks for is left out: with it, the statement would be deeper
+ * than SQLite takes, and an edit that is refused for it only costs a reading.
+ */
+const changesPoster = (
+  db: ReturnType<typeof drizzle>,
+  target: ManagedTalk,
+  edit: Readonly<{ url?: string; title?: string }>,
+) =>
+  exists(
+    db
+      .select({ id: externalTalks.id })
+      .from(externalTalks)
+      .where(
+        and(
+          managedRow(target),
+          or(
+            edit.url === undefined
+              ? undefined
+              : ne(externalTalks.url, edit.url),
+            edit.title === undefined
+              ? sql`0`
+              : ne(externalTalks.title, edit.title),
+          ),
+        ),
+      ),
+  )
+
 async function correctExternalTalkUrl(
   database: D1Database,
   target: ManagedTalk & { pageUrl: string; url: string },
@@ -311,12 +350,13 @@ async function correctExternalTalkUrl(
         or(meeting.gathering, inArray(externalTalks.gather_key, storedKey)),
       ),
     )
-  const [existing, updated] = await db.batch([
+  const [existing, , updated] = await db.batch([
     db
       .select({ url: externalTalks.url })
       .from(meeting.page)
       .crossJoin(externalTalks)
       .where(row),
+    nextHomeGeneration(db, changesPoster(db, target, edit)),
     db
       .update(externalTalks)
       .set({
@@ -335,7 +375,6 @@ async function correctExternalTalkUrl(
           edit.url === target.url ? undefined : notExists(duplicate),
         ),
       ),
-    nextHomeGeneration(db),
   ])
   if (updated.meta.changes === 1) return 'updated'
   if (!existing[0]) return 'notFound'
@@ -382,7 +421,8 @@ export async function updateMeetingTalk(
 ) {
   const db = drizzle(database)
   const meeting = externalMeeting(database, pageMeetingUrl)
-  const [updated] = await db.batch([
+  const [, updated] = await db.batch([
+    nextHomeGeneration(db, changesPoster(db, target, { title: edit.title })),
     db
       .update(externalTalks)
       .set({ title: edit.title, presenter_post_url: edit.presenterPostUrl })
@@ -395,7 +435,6 @@ export async function updateMeetingTalk(
         ),
       )
       .returning({ id: externalTalks.id }),
-    nextHomeGeneration(db),
   ])
   return updated.length > 0
 }
