@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-25T21:01:21.113Z",
+  "generatedAt": "2026-12-25T21:01:34.267Z",
   "components": [
     {
       "name": "button",
@@ -48,12 +48,11 @@
       "name": "toggle",
       "title": "Toggle",
       "category": "input",
-      "description": "Toggle Component A two-state button that can be either on or off. Supports both controlled and uncontrolled modes. Inspired by shadcn/ui with CSS variable theming support.",
+      "description": "A button that stays on until it is pressed again, from the BarefootJS registry and drawn as DESIGN.md says. Whoever uses it holds the state; its name says what pressing it does now.",
       "tags": [
-        "stateful",
         "aria"
       ],
-      "stateful": true
+      "stateful": false
     }
   ]
 }
