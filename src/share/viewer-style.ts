@@ -1098,14 +1098,15 @@ export const viewerStyle = html`<style>
   @media (min-width: 761px) {
     main:has(.viewer-layout) {
       max-width: 1600px;
+      margin-inline: auto;
       padding-inline: 0;
     }
     main:has(.viewer-layout) .viewer-notice,
     main:has(.viewer-layout) .viewer-talks {
-      margin-inline: 32px;
+      margin-inline: var(--pad);
     }
     .viewer-layout {
-      padding-inline: 32px;
+      padding-inline: var(--pad);
       column-gap: 32px;
     }
     /*
@@ -1114,7 +1115,7 @@ export const viewerStyle = html`<style>
      * on the first screen.
      */
     .viewer-layout > .stage {
-      margin: 0 -32px;
+      margin: 0 calc(-1 * var(--pad));
     }
     main:has(.viewer-layout) [data-viewer-translation] .viewer-notice {
       margin-inline: 0;
@@ -1189,7 +1190,7 @@ export const viewerStyle = html`<style>
     }
     /* The stage runs edge to edge. */
     .stage {
-      margin: 0 -16px;
+      margin: 0 calc(-1 * var(--pad));
     }
     /*
      * The actions sit in a row of their own, from the left edge. A menu
