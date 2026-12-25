@@ -152,10 +152,7 @@ async function settled(path: string, width: number, signedIn: boolean) {
   await page
     .locator(signedIn ? '.account .avatar' : '.account .sign-in')
     .waitFor()
-  if (path === '/') {
-    await page.locator('.timeline-card a.compact-slide').first().waitFor()
-    await page.locator('.carousel-card').first().waitFor()
-  }
+  if (path === '/') await page.locator('.slide-list a.slide').first().waitFor()
   return page
 }
 
@@ -197,14 +194,12 @@ test.each(PAGES)(
       wide: [...document.querySelectorAll('body *')]
         // A closed menu's items keep a box but are not drawn, and a row
         // that slides sideways by itself (a profile's tabs, the top page's
-        // tabs, a carousel's track) holds what it hides inside its own box.
+        // newest people) holds what it hides inside its own box.
         .filter(
           (element) =>
             element.checkVisibility() &&
             element.getBoundingClientRect().right > 375.5 &&
-            !element.parentElement?.closest(
-              '.profile-tabs, .home-tab-row, .carousel-track',
-            ),
+            !element.parentElement?.closest('.profile-tabs, .newcomers'),
         )
         .map((element) =>
           `${element.tagName.toLowerCase()}.${element.className}`.slice(0, 60),

@@ -171,14 +171,3 @@ test('F03-AC161: Given seven communities, When the recent communities tab asks f
   const signedIn = await open('/api/public/communities', bob)
   expect(await signedIn.json()).toEqual(cards)
 })
-
-test('F44-AC1: Given the top page a visitor who is not signed in opens, When it is served, Then two tabs stand in order over two panels, and no list of new communities stands apart', async () => {
-  const html = await (await open('/')).text()
-  const tabs = [
-    ...html.matchAll(/role="tab"[^>]*>(?:<!--[^>]*-->)?([^<]+)</g),
-  ].map((match) => match[1])
-  expect(tabs).toEqual(['すべて', 'フォロー'])
-  expect(html).toContain('id="home-tab-all-panel"')
-  expect(html).toContain('id="home-tab-following-panel"')
-  expect(html).not.toContain('id="new-communities"')
-})

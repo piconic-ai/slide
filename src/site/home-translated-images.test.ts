@@ -1,7 +1,6 @@
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import server from '../app/routes'
-import { coverShotPath } from '../covers/shot'
 import { applyMigrations } from '../db/test-migrations'
 import {
   seedPublic,
@@ -28,7 +27,7 @@ let cover: string
 beforeAll(async () => {
   await applyMigrations(env.DB)
   await signIn(env)
-  cover = coverShotPath(await seedPublic(env.DB, 'sky', 1, '空'))
+  cover = await seedPublic(env.DB, 'sky', 1, '空')
 })
 afterAll(() => platform.dispose())
 
@@ -84,7 +83,7 @@ test('F50-AC238: Given a published cover, When home and additional cards load, T
     const body = await response.text()
     expect(body).toContain(cover)
     expect(body).not.toMatch(
-      /\/covers\/(ja|en)\/|data-english-|englishCover|data-translated-|translatedCover/,
+      /\/covers\/(small\/\d+\/)?(ja|en)\/|data-english-|englishCover|data-translated-|translatedCover/,
     )
   }
 })

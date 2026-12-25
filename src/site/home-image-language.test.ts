@@ -1,7 +1,7 @@
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import server from '../app/routes'
-import { coverShotPath } from '../covers/shot'
+import { smallCoverPath } from '../covers/small-cover-path'
 import { applyMigrations } from '../db/test-migrations'
 import {
   seedPublic,
@@ -14,13 +14,13 @@ import { deckMoreQuery } from './home-more'
 
 const platform = await getPlatformProxy<Env>()
 const env = testEnv(platform.env)
-let cover: string
-let extra: string
+let sky: string
+let sea: string
 beforeAll(async () => {
   await applyMigrations(env.DB)
   await signIn(env)
-  cover = coverShotPath(await seedPublic(env.DB, 'sky', 2, 'Sky'))
-  extra = coverShotPath(await seedPublic(env.DB, 'sea', 1, '海'))
+  sky = await seedPublic(env.DB, 'sky', 2, 'Sky')
+  sea = await seedPublic(env.DB, 'sea', 1, '海')
 })
 afterAll(() => platform.dispose())
 
@@ -60,13 +60,18 @@ test.each(['ja', 'en'])(
       enabled: true,
       language,
     })
-    expect(html).toContain(cover)
+    for (const width of [480, 960] as const)
+      expect(html).toContain(
+        smallCoverPath({ kind: 'deployment', id: sky }, width),
+      )
     const after = deckMoreQuery({ at: 2, handle: 'owner', slug: 'sky' })
     const path = '/api/public/slides' + after
     const cards = await (await get(language, 'on', '', path)).json()
-    expect(cards).toMatchObject([{ coverUrl: extra }])
+    expect(cards).toMatchObject([{ cover: { kind: 'deployment', id: sea } }])
     for (const body of [html, JSON.stringify(cards)])
-      expect(body).not.toMatch(/\/covers\/(ja|en)\/|data-(english|translated)-/)
+      expect(body).not.toMatch(
+        /\/covers\/(small\/\d+\/)?(ja|en)\/|data-(english|translated)-/,
+      )
   },
 )
 

@@ -10,7 +10,6 @@ import {
   decks,
   deployments,
   externalSlides,
-  profilePictures,
   profiles,
 } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
@@ -24,6 +23,8 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
+import { coloursOf } from '../decks/slide-colours'
+import type { HomeSlide } from '../site/home-slides'
 import { RECENT_DECKS_SHOWN } from './list-pages'
 import { setTranslationAllowed } from '../translations/author-setting-store'
 
@@ -82,28 +83,18 @@ const recentDecks = async () => {
   expect(response.status).toBe(200)
   return {
     response,
-    decks: (await response.json()) as { name: string; href: string }[],
+    decks: (await response.json()) as HomeSlide[],
   }
 }
 
-test('Given an author with an uploaded picture and one who turned Gravatar off, When the recent decks are requested, Then each card carries its own author’s face and no deck is listed twice', async () => {
+test('F44-AC42: Given an author who wrote their name and one who did not, When the new slides are requested, Then each comes once with its own author’s name, or their handle', async () => {
   await seedPublic(db, 'mine', 100, 'Mine')
   await seedPublic(db, 'theirs', 200, 'Theirs', OTHER_ID)
-  await orm
-    .insert(profilePictures)
-    .values({ user_id: OWNER_ID, uploaded_at: 77 })
-  await orm
-    .insert(profiles)
-    .values({ user_id: OTHER_ID, name: 'Other', use_gravatar: 0 })
+  await orm.insert(profiles).values({ user_id: OTHER_ID, name: 'Other One' })
   const { decks: listed } = await recentDecks()
-  expect(
-    listed.map((deck) => [
-      deck.href,
-      (deck as { authorAvatarUrl?: string }).authorAvatarUrl,
-    ]),
-  ).toEqual([
-    ['/@other/theirs', `/avatars/${OTHER_ID}?v=n`],
-    ['/@owner/mine', `/avatars/${OWNER_ID}?v=u77`],
+  expect(listed.map(({ href, authorName }) => [href, authorName])).toEqual([
+    ['/@other/theirs', 'Other One'],
+    ['/@owner/mine', 'owner'],
   ])
 })
 
@@ -120,14 +111,15 @@ test('Given public, draft, paused and deleted decks of two authors, When the rec
       href: '/@owner/new',
       handle: 'owner',
       slug: 'new',
+      authorName: 'owner',
       authorHref: '/@owner',
-      authorAvatarUrl: `/avatars/${OWNER_ID}?v=g`,
       publishedAt: '1970-01-01T00:03:20.000Z',
-      coverUrl: expect.stringMatching(/^\/covers\/[0-9a-f-]{36}\.jpg$/),
+      cover: { kind: 'deployment', id: expect.any(String) },
+      ownCover: false,
+      colours: coloursOf('new'),
       previewPages: [1, 2, 3].map((page) =>
         expect.stringMatching(new RegExp('/' + page + '\\.jpg$')),
       ),
-      citedBy: 0,
     },
     expect.objectContaining({
       // Titles stay text; the page renders them escaped.

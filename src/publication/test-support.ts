@@ -75,12 +75,13 @@ export function testEnv(platformEnv: Env): Env {
   } as unknown as Env
 }
 
-// A red 2×1 PNG; browsers draw it whatever type it is sent under.
+// A red PNG of 64×36: browsers draw it whatever type it is sent under, and the
+// service can make it small (F44-AC52).
 const STUB_COVER = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC',
+  'iVBORw0KGgoAAAANSUhEUgAAAEAAAAAkCAIAAAC2bqvFAAAAN0lEQVR42u3PQQkAAAgAsetfWjP4FAYrsKZeS0BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEDgZgER7Pd52HTmpQAAAABJRU5ErkJggg==',
   'base64',
 )
-/** Stands in for a cover a browser would take; no test starts a browser. */
+
 const stubCover = () =>
   new Response(
     // Trailing bytes keep it from being taken for a flat frame; a browser

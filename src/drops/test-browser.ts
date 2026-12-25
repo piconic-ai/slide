@@ -78,6 +78,8 @@ export async function openPage(
     down?: (method: string, path: string) => boolean
     /** The host of the content origin, for a test that opens the slides. */
     contentHost?: string
+    /** Gives the page as soon as it begins, for a test that holds what it loads. */
+    waitUntil?: 'commit'
   }> = {},
 ): Promise<{ page: Page; exchanges: Exchange[]; errors: string[] }> {
   // A page opened in a context given here shares its storage with the
@@ -142,7 +144,7 @@ export async function openPage(
       options.followNavigation === true,
     )
   })
-  await page.goto(`${TEST_ORIGIN}${path}`)
+  await page.goto(`${TEST_ORIGIN}${path}`, { waitUntil: options.waitUntil })
   return { page, exchanges, errors }
 }
 

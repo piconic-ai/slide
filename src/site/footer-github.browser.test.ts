@@ -68,7 +68,7 @@ async function open(
     .locator(options.signedIn ? '.account .avatar' : '.account .sign-in')
     .waitFor()
   if (path === '/') {
-    await page.locator('.timeline-card a.compact-slide').first().waitFor()
+    await page.locator('.slide-list a.slide').first().waitFor()
   }
   if (SHOTS) await page.waitForLoadState('networkidle')
   return page

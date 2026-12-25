@@ -88,11 +88,6 @@ async function openTop(options: Options = {}) {
   await page.goto(
     TEST_ORIGIN + (options.path ?? (options.english ? '/?lang=en' : '/')),
   )
-  if (!options.path)
-    await page
-      .locator('.timeline-list:not(.timeline-loading), .home-timeline-note')
-      .first()
-      .waitFor()
   return page
 }
 
@@ -106,7 +101,7 @@ test('F44-AC27 F44-AC28: Given a card, When the mouse moves across a cover and t
     route.fulfill({ contentType: 'image/png', body: previewImage }),
   )
   const bounds = (await cover.boundingBox())!
-  await cover.hover({ position: { x: bounds.width * 0.5, y: 10 } })
+  await cover.hover({ position: { x: bounds.width * 0.6, y: 10 } })
   await expect.poll(() => preview.isVisible()).toBe(true)
   expect(await preview.getAttribute('src')).toMatch(/\/2.jpg$/)
   await cover.hover({ position: { x: bounds.width * 0.9, y: 10 } })

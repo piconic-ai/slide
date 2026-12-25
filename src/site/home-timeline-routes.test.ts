@@ -199,7 +199,7 @@ describe('timeline title translation', () => {
       )
       expect(names.map((el) => DomUtils.textContent(el))).toEqual([title])
       const links = DomUtils.findAll(
-        (el) => el.attribs.class === 'card-cover compact-slide',
+        (el) => el.attribs.class === 'card-cover compact-slide slide',
         card.children,
       )
       expect(links.map((el) => el.attribs['aria-label'])).toEqual([title])

@@ -1,5 +1,6 @@
 import { createFactory } from 'hono/factory'
 import { z } from 'zod'
+import { SLIDE_COLOURS } from '../decks/slide-colours'
 import { COMMUNITY_COLORS } from './cover-pattern'
 import type { NoticeVariables } from '../maintenance/notice-middleware'
 
@@ -21,6 +22,23 @@ export const recentDeckSchema = z.strictObject({
   coverUrl: z.string().nullable(),
   previewPages: z.array(z.string()).readonly().optional(),
   citedBy: z.number(),
+})
+
+export const homeSlideSchema = z.strictObject({
+  name: z.string(),
+  href: z.string(),
+  authorName: z.string(),
+  authorHref: z.string(),
+  handle: z.string(),
+  slug: z.string(),
+  publishedAt: z.string(),
+  cover: z
+    .strictObject({ kind: z.literal('deployment'), id: z.string() })
+    .nullable(),
+  ownCover: z.boolean(),
+  colours: z.enum(SLIDE_COLOURS),
+  previewPages: z.array(z.string()).readonly(),
+  translationAllowed: z.boolean().optional(),
 })
 
 export const cardImageSchema = z.strictObject({

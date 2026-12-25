@@ -970,7 +970,7 @@ const shifted = (page: Page) =>
 
 const settledHome = async (page: Page) => {
   await expect
-    .poll(() => page.locator('.timeline-card').count(), SETTLE)
+    .poll(() => page.locator('.slide-list a.slide').count(), SETTLE)
     .toBeGreaterThan(0)
   // A moment for anything that moves late.
   await new Promise((resolve) => setTimeout(resolve, 500))
