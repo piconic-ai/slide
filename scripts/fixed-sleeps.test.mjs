@@ -18,7 +18,7 @@ const KNOWN = {
   'components/ViewerFrameParts.test.tsx': 2,
   'scripts/upload-busy.test.mjs': 1,
   'src/communities/external-oembed-client.test.ts': 1,
-  'src/embed/embed.browser.test.ts': 6,
+  'src/embed/embed.browser.test.ts': 5,
   'src/exports/slide-export.test.ts': 3,
   'src/feeds/luma-client.test.ts': 1,
   'src/feeds/reader.test.ts': 1,

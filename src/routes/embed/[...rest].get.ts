@@ -9,7 +9,6 @@ import { recordFrom } from '../../metrics/record-routes'
 import { langOf } from '../../site/lang'
 import { href as embedStylesheet } from '../../../dist/embed-css.json'
 import { embedPage, embedPolicy } from '../../embed/pages'
-import { embedShapeOf, embedViaOf } from '../../embed/shape'
 import { defineHandler, EmbedEnv } from '../../embed/shared-routes'
 
 /**
@@ -30,12 +29,11 @@ export default defineHandler(async (c) => {
   }
   // The raw path, read as the share path it ends in.
   const path = parseSharePath(url.pathname.slice(url.pathname.indexOf('/', 1)))
-  // The query is kept, so the shape asked for survives the move.
   if (path.kind === 'redirect')
     return c.redirect(
       decodeURIComponent(
         routeOf('GET /embed/*', { params: { '*': path.path.slice(1) } }),
-      ) + url.search,
+      ),
       301,
     )
   if (path.kind !== 'deck' && path.kind !== 'page') return unavailable()
@@ -47,12 +45,11 @@ export default defineHandler(async (c) => {
   const author = await readProfile(c.env.DB, shared.ownerUserId)
   const contentOrigin = deploymentOrigin(base, shared.id)
   const page = path.kind === 'page' ? path.page : undefined
-  const shape = embedShapeOf(url.searchParams.get('t'))
   c.header('Content-Security-Policy', embedPolicy(contentOrigin))
   c.set('framedByAnyone', true)
   recordFrom(c, {
     name: 'deck_opened',
-    via: embedViaOf(shape),
+    via: 'embed',
     deckId: shared.deckId,
     referrer: c.req.header('Referer'),
   })
@@ -71,7 +68,6 @@ export default defineHandler(async (c) => {
           page === undefined
             ? `${contentOrigin}/`
             : `${contentOrigin}/#${page}`,
-        shape,
       },
       lang,
       embedStylesheet,
