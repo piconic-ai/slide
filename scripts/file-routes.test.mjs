@@ -215,7 +215,7 @@ const KNOWN = {
     '/login',
     '/mcp',
     '/oembed',
-    '/uploads',
+    '/upload',
     '/welcome',
   ],
   // Rate limits match path prefixes as well as individual routes.

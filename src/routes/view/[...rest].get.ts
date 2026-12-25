@@ -164,6 +164,7 @@ export default defineHandler(
         'wide',
         {
           pageClass: 'viewer',
+          upload: 'none',
           languageSwitchUrl: new URL(
             routeOf('GET /view', { query: { to: url.pathname + url.search } }),
             url,

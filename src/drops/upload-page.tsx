@@ -31,5 +31,6 @@ export const uploadPage = (c: Context) => {
       <DropZone lang={lang} placement="upload" title={t.drop} />
     </>,
     'wide',
+    { upload: 'none' },
   )
 }
