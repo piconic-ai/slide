@@ -97,6 +97,7 @@ const KNOWN = {
   'src/share/viewer.browser.test.ts': 59,
   'src/site/account-link.browser.test.ts': 9,
   'src/site/account-picker.browser.test.tsx': 8,
+  'src/site/fonts.browser.test.ts': 2,
   'src/site/footer-github.browser.test.ts': 4,
   'src/site/home-cover.browser.test.ts': 7,
   'src/site/home-flip.browser.test.ts': 3,
