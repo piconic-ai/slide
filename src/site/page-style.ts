@@ -1960,20 +1960,19 @@ export const pageStyle = html`<style>
     border-color: var(--foreground);
     background: var(--background);
   }
-  /* The rest keeps its place, so the frame does not move under the file, and
-     lets the pointer through, so that crossing it is not leaving the frame. */
-  .drop-zone[data-over] .drop-frame > * {
-    pointer-events: none;
+  /* While a file is held over the frame, this lies over what is in it, so the
+     frame keeps its size. */
+  .drop-over {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 10px;
+    background: var(--background);
   }
-  .drop-zone[data-over]
-    .drop-frame
-    > :not(.drop-mark, .drop-title, [data-drop-input]) {
-    visibility: hidden;
-  }
-  /* The large frame has a height of its own, so what is left can move to its
-     middle. */
-  .drop-zone-large[data-over] .drop-frame > :not(.drop-mark, .drop-title) {
-    display: none;
+  .drop-over > * {
+    margin: 0;
   }
   /* A file over the top page: the frame of /upload comes over all of it. */
   .home-drop {
@@ -1989,7 +1988,6 @@ export const pageStyle = html`<style>
   }
   .home-drop .drop-frame {
     height: 100%;
-    pointer-events: none;
   }
   .drop-picked {
     display: flex;
@@ -3413,6 +3411,11 @@ export const pageStyle = html`<style>
   }
   .drop-zone-low :is(.drop-refusal, .drop-note, .progress, .drop-status) {
     flex-basis: 100%;
+  }
+  .drop-zone-low .drop-over {
+    grid-auto-flow: column;
+    align-items: center;
+    justify-content: center;
   }
   .drop-zone-first .drop-frame {
     min-height: 160px;

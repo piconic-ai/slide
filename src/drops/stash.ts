@@ -1,5 +1,6 @@
 import { routeOf } from '@/zero/shared'
 import { VERSION_LIMITS } from '../uploads/version-limits'
+import { dropKind } from './precheck'
 
 /** How long a file picked before signing in is kept in the browser. */
 export const STASH_MAX_AGE_MS = 24 * 60 * 60 * 1000
@@ -88,24 +89,31 @@ export type Handed<F> = Readonly<{
   storedAt: number
 }>
 
+/** Whether they may be read, and not be refused by name and size alone. */
+const mayBeRead = (files: readonly FileLike[]) =>
+  files.length === 1 &&
+  dropKind(files[0]!.name) !== null &&
+  files[0]!.size > 0 &&
+  files[0]!.size <= 2 * VERSION_LIMITS.deploymentBytes
+
 /**
- * Files are refused by their number, names and sizes alone where that is
- * enough, and then they go without their bytes: someone may let go of a whole
- * folder of films over the page.
+ * What is refused without being read goes without its bytes: someone may let
+ * go of a folder, or of a film, over the page.
  */
 export const handedOf = <F extends FileLike>(
   files: readonly F[],
   token: string,
   now: number,
 ): Handed<F | FileLike> => ({
-  files: files.map((file) =>
-    files.length === 1 && file.size <= 2 * VERSION_LIMITS.deploymentBytes
-      ? file
-      : { name: file.name, size: file.size },
-  ),
+  files: mayBeRead(files)
+    ? files
+    : files.map(({ name, size }) => ({ name, size })),
   token,
   storedAt: now,
 })
+
+/** In place of a token, where the browser could not carry the files over. */
+export const NOT_CARRIED = 'files-not-carried'
 
 const isRecent = (storedAt: unknown, now: number) =>
   typeof storedAt === 'number' &&
@@ -129,7 +137,7 @@ export function filesHanded<F extends FileLike>(
   if (!isStashToken(own) || own !== token) return null
   if (!Array.isArray(files) || !files.length || !files.every(isNamed))
     return null
-  return files as F[]
+  return mayBeRead(files) && !files.every(isFileLike) ? null : (files as F[])
 }
 
 /**

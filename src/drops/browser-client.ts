@@ -6,6 +6,7 @@ import {
   freshStash,
   handedOf,
   isOnItsWay,
+  NOT_CARRIED,
   STASH_CONTINUE_KEY,
   STASH_RETURN_PARAM,
   uploadPath,
@@ -74,12 +75,7 @@ export const getDropDestination = (
 // owner comes back signed in. IndexedDB holds the File itself. A browser
 // that refuses the storage (some private windows) keeps nothing, and the
 // frame then says to sign in first.
-const STASH = {
-  database: 'slide-drop',
-  store: 'pending',
-  key: 'drop',
-  handed: 'handed',
-}
+const STASH = { database: 'slide-drop', store: 'pending', key: 'drop' }
 const stashStore = (mode: IDBTransactionMode) =>
   new Promise<IDBObjectStore>((resolve, reject) => {
     const opening = indexedDB.open(STASH.database, 1)
@@ -122,33 +118,38 @@ export const stash = {
 }
 
 // What is dropped on the top page is taken by the page to upload, which this
-// tab opens next. It finds the files by the token in its address. Where the
-// storage is refused it opens empty, and the files are dropped once more.
+// tab opens next. Each lies under a token, which the address of that page
+// carries, so two tabs do not take each other's.
+const handedKeys = async (store: IDBObjectStore) =>
+  (await settled(store.getAllKeys())).filter((key) => key !== STASH.key)
 export const hand = {
   async over(files: readonly File[]) {
-    const token = crypto.randomUUID()
     try {
-      await settled(
-        (await stashStore('readwrite')).put(
-          handedOf(files, token, Date.now()),
-          STASH.handed,
-        ),
-      )
+      const token = crypto.randomUUID()
+      const store = await stashStore('readwrite')
+      await settled(store.put(handedOf(files, token, Date.now()), token))
       location.assign(uploadPath(token))
     } catch {
-      location.assign(uploadPath())
+      // The storage is refused or full.
+      location.assign(uploadPath(NOT_CARRIED))
     }
   },
-  /** The files this page was opened for, which are kept no longer. */
+  /**
+   * The files this page was opened for. They are kept no longer, and neither
+   * are those of a page that never came.
+   */
   async take() {
     try {
       const token = new URL(location.href).searchParams.get(STASH_RETURN_PARAM)
       const store = await stashStore('readwrite')
-      const record = await settled(store.get(STASH.handed))
       const now = Date.now()
-      const files = filesHanded<File>(record, token, now)
-      if (record !== undefined && (files || !isOnItsWay(record, now)))
-        await settled(store.delete(STASH.handed))
+      let files: readonly File[] | null = null
+      for (const key of await handedKeys(store)) {
+        const record = await settled(store.get(key))
+        const taken = filesHanded<File>(record, token, now)
+        if (taken || !isOnItsWay(record, now)) await settled(store.delete(key))
+        files ??= taken
+      }
       if (files) returned()
       return files
     } catch {
@@ -196,6 +197,14 @@ export const returned = () => {
   } catch {
     return null
   }
+}
+
+/** Whether the files dropped on the top page were lost on the way; said once. */
+export const wasNotCarried = () => {
+  const { searchParams } = new URL(location.href)
+  if (searchParams.get(STASH_RETURN_PARAM) !== NOT_CARRIED) return false
+  returned()
+  return true
 }
 
 /** Asks the service whether the visitor is signed in; null when it did not say. */

@@ -187,7 +187,7 @@ describe('the way to sign in for a kept file', () => {
 describe('files dropped on the top page', () => {
   const token = '9d0b6a51-7c1e-4f55-8a43-5e2f1b7c9a10'
   const small = file('talk.zip', 20 * 1024 * 1024)
-  const film = file('holiday.mov', 20 * 1024 * 1024 + 1)
+  const film = file('talk.zip', 20 * 1024 * 1024 + 1)
 
   it('F22-AC60: Given one file that may be read, When it is handed over and the page opened with its token, Then the page gets that very file', () => {
     const handed = handedOf([small], token, now)
@@ -196,7 +196,10 @@ describe('files dropped on the top page', () => {
   })
 
   it.each([
-    ['a file too large to be read', [film]],
+    ['a zip too large to be read', [film]],
+    ['a file of another kind', [file('talk.pdf')]],
+    ['a folder', [file('talk', 96)]],
+    ['a file with nothing in it', [file('talk.html', 0)]],
     ['several files', [file('one.html'), file('two.html')]],
   ])(
     'Given %s, which is refused by names and sizes alone, When handed over, Then only those go, not the bytes',
@@ -235,6 +238,10 @@ describe('files dropped on the top page', () => {
     ['no files', { files: [], token, storedAt: now }],
     ['files that are not', { files: [{ name: 'a' }], token, storedAt: now }],
     ['a list that is not', { files: small, token, storedAt: now }],
+    [
+      'a slide without its bytes',
+      { files: [{ name: 'talk.html', size: 12 }], token, storedAt: now },
+    ],
     ['no time', { files: [small], token }],
     ['a token that is not one', { files: [small], token: 'x', storedAt: now }],
   ])(

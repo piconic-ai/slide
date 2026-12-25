@@ -6,6 +6,7 @@ import { createMemo, createSignal, onCleanup } from '@barefootjs/client'
 import { ExternalSlideForm } from './ExternalSlideForm'
 import { frameMarkTarget } from '../src/help/frame-places'
 import { DROP_ACCEPT } from '../src/drops/accept'
+import { dragDepth } from '../src/drops/drag-depth'
 import { mark, stash } from '../src/drops/browser-client'
 import { receiveDrops, type DropView } from '../src/drops/receiver-client'
 import { resumeSource } from '../src/external-slides/pending-client'
@@ -54,9 +55,7 @@ export function DropZone(props: DropZoneProps) {
   const [member, setMember] = createSignal(false)
   const idle = createMemo(() => view().kind === 'idle')
   /** The title only asks to drag a file here, which a finger cannot. */
-  const byMouse = createMemo(
-    () => props.placement === 'upload' && idle() && !over(),
-  )
+  const byMouse = createMemo(() => props.placement === 'upload' && idle())
   const fileLabel = createMemo(() => {
     const state = view()
     return state.kind === 'idle'
@@ -81,7 +80,6 @@ export function DropZone(props: DropZoneProps) {
     return state.kind === 'picked' ? stashSignInPath(state.token) : undefined
   })
   const title = createMemo(() => {
-    if (over()) return words.release
     switch (view().kind) {
       case 'idle':
         return props.title
@@ -106,6 +104,7 @@ export function DropZone(props: DropZoneProps) {
         return words.pickedNote
     }
   })
+  const drag = dragDepth(setOver)
   let zone: HTMLElement | undefined
   let controller: AbortController | undefined
   let receiver: ReturnType<typeof receiveDrops>
@@ -130,7 +129,7 @@ export function DropZone(props: DropZoneProps) {
     const current = new AbortController()
     controller = current
     setReady(false)
-    setOver(false)
+    drag.end()
     setMember(false)
     setView({ kind: 'idle' })
     receiver = receiveDrops(
@@ -164,19 +163,13 @@ export function DropZone(props: DropZoneProps) {
     window.removeEventListener('pagehide', leave)
     window.removeEventListener('pageshow', restored)
   })
-  const dragging = (event: DragEvent) => {
+  const entered = (event: DragEvent) => {
     event.preventDefault()
-    if (view().kind !== 'receiving') setOver(true)
-  }
-  // While a file is over the frame, the parts in it let the pointer through
-  // (page-style.ts), so only the frame itself is left. Which element is entered
-  // instead is not asked: Safari does not say.
-  const left = (event: DragEvent) => {
-    if (event.target === event.currentTarget) setOver(false)
+    if (view().kind !== 'receiving') drag.enter()
   }
   const drop = (event: DragEvent) => {
     event.preventDefault()
-    setOver(false)
+    drag.end()
     if (mounted())
       void receiver.files(Array.from(event.dataTransfer?.files ?? []))
   }
@@ -217,9 +210,9 @@ export function DropZone(props: DropZoneProps) {
     >
       <div
         className="drop-frame"
-        onDragEnter={dragging}
-        onDragOver={dragging}
-        onDragLeave={left}
+        onDragEnter={entered}
+        onDragOver={(event: DragEvent) => event.preventDefault()}
+        onDragLeave={drag.leave}
         onDrop={drop}
       >
         {props.placement === 'list' && (
@@ -323,6 +316,12 @@ export function DropZone(props: DropZoneProps) {
         >
           {progress() ? words.receivingNote : ''}
         </p>
+        <div className="drop-over" hidden={!over()}>
+          <svg className="drop-mark" viewBox="0 0 28 28" aria-hidden="true">
+            <path d={UPLOAD_MARK} />
+          </svg>
+          <p className="drop-title">{words.release}</p>
+        </div>
       </div>
       {!props.slug && (
         <ExternalSlideForm

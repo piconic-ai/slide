@@ -11,6 +11,7 @@ import {
   stash,
   titleOf,
   wait,
+  wasNotCarried,
 } from './browser-client'
 import { isContinuing } from './stash'
 import type { DropTarget, SendResult } from './send'
@@ -146,15 +147,22 @@ export function receiveDrops(
     const refusal = { reason: 'unsupported_kind' } as const
     refuse(refusalMessage(refusal, lang), refusalHelp(refusal, lang))
   }
+  /**
+   * Dropped on the top page a moment ago, files are taken as if here. Like any
+   * new selection, they come before a file kept from earlier.
+   */
+  async function arrive() {
+    const handed = await hand.take()
+    if (selection !== 0) return
+    if (handed) void take(handed)
+    else if (wasNotCarried()) refuse(words.notCarried)
+  }
   return {
     files: take,
     send,
     async restore(onVisitor: (signed: boolean) => void) {
       if (!keeps) return
-      // Dropped on the top page a moment ago: they are taken as if here, and
-      // like any new selection they come before a file kept from earlier.
-      const handed = await hand.take()
-      if (handed && selection === 0) void take(handed)
+      await arrive()
       const answer = await visitor
       if (signal.aborted) return
       if (answer !== null) onVisitor(answer)

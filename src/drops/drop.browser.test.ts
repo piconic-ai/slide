@@ -474,44 +474,49 @@ test('F22-AC58: Given a file being received, When the frame is looked at, Then i
   await page.context().close()
 })
 
-test('F22-AC57: Given a file held over the frame, When it is dragged in and out, Then the line is solid and the words say to let go only while it is over the frame itself, which keeps its place', async () => {
+test('F22-AC57, F22-AC59: Given a frame that has just refused a file, When another is dragged in and out, Then the line is solid and the words say to let go only while it is over the frame itself, which keeps its size', async () => {
   const { page } = await openPage(browser, env, PAGE, { cookie })
-  await expect
-    .poll(() => page.locator(`${ZONE} [data-drop-choose]`).isEnabled(), SETTLE)
-    .toBe(true)
+  await page.setViewportSize({ width: 1000, height: 600 })
+  await page.locator(ZONE + ' [data-drop-choose]:enabled').waitFor()
+  // With the reason it is taller than the least it may be.
+  await dropFiles(page, ZONE, [
+    { name: 'talk.pdf', type: 'application/pdf', text: '%PDF' },
+  ])
+  await page.locator(`${ZONE} [role="alert"]`).waitFor()
   const transfer = await page.evaluateHandle(() => new DataTransfer())
-  const frame = page.locator(`${ZONE} .drop-frame`)
+  const drag = (type: string, over: string) =>
+    page.dispatchEvent(`${ZONE} ${over}`, type, { dataTransfer: transfer })
   const looks = () =>
-    frame.evaluate((element) => ({
+    page.locator(`${ZONE} .drop-frame`).evaluate((element) => ({
       line: getComputedStyle(element).borderTopStyle,
-      words: element.querySelector('[data-drop-title]')?.textContent,
+      says: element.querySelector('.drop-over')?.checkVisibility(),
       height: element.getBoundingClientRect().height,
     }))
   const before = await looks()
-  expect(before.line).toBe('dashed')
+  expect(before).toMatchObject({ line: 'dashed', says: false })
+  const held = { line: 'solid', says: true, height: before.height }
 
   // The field for a URL under it is no place for a file.
-  const field = page.getByLabel('ほかのサイトのスライドは URL で')
-  await field.dispatchEvent('dragenter', { dataTransfer: transfer })
-  await field.dispatchEvent('dragover', { dataTransfer: transfer })
+  await drag('dragenter', '[data-source-form] input')
+  await drag('dragover', '[data-source-form] input')
   expect(await looks()).toEqual(before)
 
-  // It comes in over the button, which then lets the pointer through: the
-  // button is left for the frame, though Safari does not say for what.
-  const button = page.locator(`${ZONE} [data-drop-choose]`)
-  await button.dispatchEvent('dragenter', { dataTransfer: transfer })
-  await button.dispatchEvent('dragleave', { dataTransfer: transfer })
-  await frame.dispatchEvent('dragover', { dataTransfer: transfer })
-  const over = {
-    line: 'solid',
-    words: 'ここで、はなしてください',
-    height: before.height,
-  }
-  expect(await looks()).toEqual(over)
-  await button.dispatchEvent('dragleave', { dataTransfer: transfer })
-  expect(await looks()).toEqual(over)
+  // In over the button, on to what now lies over it, and out.
+  await drag('dragenter', '[data-drop-choose]')
+  expect(await looks()).toEqual(held)
+  expect(await page.locator(`${ZONE} .drop-over`).innerText()).toBe(
+    'ここで、はなしてください',
+  )
+  await drag('dragenter', '.drop-over')
+  await drag('dragleave', '[data-drop-choose]')
+  await drag('dragover', '.drop-over')
+  expect(await looks()).toEqual(held)
+  await drag('dragleave', '.drop-over')
+  expect(await looks()).toEqual(before)
 
-  await frame.dispatchEvent('dragleave', { dataTransfer: transfer })
+  // In over the button, and out at once.
+  await drag('dragenter', '[data-drop-choose]')
+  await drag('dragleave', '[data-drop-choose]')
   expect(await looks()).toEqual(before)
   await page.context().close()
 })
@@ -548,6 +553,10 @@ test('F22-AC60: Given the top page, When a file is held over it and let go, Then
   expect(await enter()).toBe(false)
   await page.dispatchEvent('body', 'dragend')
   expect(await enter()).toBe(true)
+  // The drag is given up and the page is not told, but the mouse moves again.
+  await page.mouse.move(100, 100)
+  expect(await cover.isVisible()).toBe(false)
+  expect(await enter()).toBe(true)
 
   await dropFiles(page, '.home-drop', [html('Dropped Anywhere')])
 
@@ -556,7 +565,7 @@ test('F22-AC60: Given the top page, When a file is held over it and let go, Then
   await page.context().close()
 })
 
-test('F22-AC60: Given a guest on the top page, When they let go of a file, Then the page to upload says why it takes none, or keeps it until they sign in', async () => {
+test('F22-AC60: Given a guest on the top page, When they let go of a file, Then the page to upload says why it takes none, keeps it until they sign in, or says that it was lost', async () => {
   const { page, exchanges } = await openPage(browser, env, '/')
   await holdOverTop(page)
   await dropFiles(page, '.home-drop', [
@@ -574,6 +583,22 @@ test('F22-AC60: Given a guest on the top page, When they let go of a file, Then 
   await page.locator('[data-drop-sign-in]:visible').waitFor(SETTLE)
   expect(await page.locator('.drop-file').innerText()).toContain('My Talk.html')
   expect(starts(exchanges)).toEqual([])
+
+  // A browser that refuses the storage: the file is lost, and that is said.
+  await page.addInitScript(() => {
+    IDBFactory.prototype.open = () => {
+      throw new Error('refused')
+    }
+  })
+  await page.goto(TEST_ORIGIN + '/')
+  await holdOverTop(page)
+  await dropFiles(page, '.home-drop', [html('Lost')])
+  await expect
+    .poll(() => alert.textContent(), SETTLE)
+    .toBe(
+      'このブラウザではファイルを受け渡せませんでした。ここに、もう一度ドロップしてください。',
+    )
+  expect(page.url()).toBe(TEST_ORIGIN + PAGE)
   await page.context().close()
 })
 
@@ -605,7 +630,7 @@ test('F22-AC56: Given a phone, When the page to upload opens, Then it asks to ch
     ),
   ).toBe(true)
   // A tablet can hold a file over the frame all the same.
-  await page.dispatchEvent(ZONE + ' .drop-frame', 'dragover', {
+  await page.dispatchEvent(ZONE + ' .drop-frame', 'dragenter', {
     dataTransfer: await page.evaluateHandle(() => new DataTransfer()),
   })
   expect(await page.getByText('ここで、はなしてください').isVisible()).toBe(

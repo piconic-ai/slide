@@ -2,6 +2,7 @@
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import { hand } from '../src/drops/browser-client'
+import { dragDepth } from '../src/drops/drag-depth'
 import { UPLOAD_MARK } from '../src/site/upload-mark'
 
 /**
@@ -10,13 +11,24 @@ import { UPLOAD_MARK } from '../src/site/upload-mark'
  */
 export function HomeDrop(props: { release: string }) {
   const [over, setOver] = createSignal(false)
+  const drag = dragDepth(setOver)
   // Pictures and links of the page can be dragged too, and a browser may call
   // them files.
   let own = false
   /** The files are let go, and the page to upload is about to open. */
   let going = false
-  const left = () => {
-    if (!going) setOver(false)
+  const carriesFiles = (event: DragEvent) =>
+    !own && !going && !!event.dataTransfer?.types.includes('Files')
+  const ended = () => {
+    own = false
+    if (!going) drag.end()
+  }
+  const drop = (event: DragEvent) => {
+    event.preventDefault()
+    const files = Array.from(event.dataTransfer?.files ?? [])
+    going = files.length > 0
+    if (going) void hand.over(files)
+    else drag.end()
   }
   onMount(() => {
     const events = new AbortController()
@@ -24,21 +36,25 @@ export function HomeDrop(props: { release: string }) {
     const began = () => {
       own = true
     }
-    const ended = () => {
-      own = false
-    }
     const entered = (event: DragEvent) => {
-      if (own || !event.dataTransfer?.types.includes('Files')) return
+      if (!carriesFiles(event)) return
       event.preventDefault()
-      setOver(true)
+      drag.enter()
+    }
+    const left = (event: DragEvent) => {
+      if (carriesFiles(event)) drag.leave()
     }
     const gone = () => {
       going = false
-      setOver(false)
+      drag.end()
     }
     window.addEventListener('dragstart', began, { signal })
-    window.addEventListener('dragend', ended, { signal })
     window.addEventListener('dragenter', entered, { signal })
+    window.addEventListener('dragleave', left, { signal })
+    window.addEventListener('dragend', ended, { signal })
+    // The mouse is not heard while something is dragged: however the drag
+    // ended, and whether or not the page was told, it is over.
+    window.addEventListener('mousemove', ended, { signal, passive: true })
     window.addEventListener('pagehide', gone, { signal })
     onCleanup(() => events.abort())
   })
@@ -47,16 +63,7 @@ export function HomeDrop(props: { release: string }) {
       className="home-drop"
       hidden={!over()}
       onDragOver={(event: DragEvent) => event.preventDefault()}
-      onDragLeave={left}
-      // The mouse is not heard while something is dragged: the drag has ended.
-      onMouseMove={left}
-      onDrop={(event: DragEvent) => {
-        event.preventDefault()
-        const files = Array.from(event.dataTransfer?.files ?? [])
-        going = files.length > 0
-        if (going) void hand.over(files)
-        left()
-      }}
+      onDrop={drop}
     >
       <div className="drop-frame">
         <svg className="drop-mark" viewBox="0 0 28 28" aria-hidden="true">
