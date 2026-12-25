@@ -251,7 +251,7 @@ test.each(['ja', 'en'] as const)(
     expect(frame).not.toMatch(/<details[^>]*\sopen/)
     expect(frame).toMatch(/<label for="url-name">URL<\/label>/)
     expect(withoutBfMarks(frame)).toMatch(
-      /<div class="prefixed-field">\s*<span aria-hidden="true">slide\.example\/@owner\/<\/span>\s*<input\s[^>]*id="url-name"[^>]*value="talk"/,
+      /<div class="prefixed-field">\s*<span aria-hidden="true">slide\.example\/@owner\/<\/span>\s*<input\s[^>]*\sid="url-name"[^>]*value="talk"/,
     )
     expect(frame).toContain(
       lang === 'ja' ? '末尾だけ変えられます。' : 'Only the end can be changed',
