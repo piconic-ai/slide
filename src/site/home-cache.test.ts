@@ -165,11 +165,12 @@ test('Given anonymous HTML, when a request carries session or authorization data
 })
 
 test('Given a shared visitor page, when two readers with different mute settings sign in and leave, then only anonymous requests reuse that page', async () => {
+  // They register first: a new person is on the page (F44-AC46).
+  const quiet = await signIn(env, 'quiet-reader', { id: 'u09-quiet' })
+  const other = await signIn(env, 'other-reader', { id: 'u09-other' })
   const cache = transport()
   const visitor = await cache.get()
   const tag = visitor.headers.get('ETag')!
-  const quiet = await signIn(env, 'quiet-reader', { id: 'u09-quiet' })
-  const other = await signIn(env, 'other-reader', { id: 'u09-other' })
   await env.DB.prepare(
     'INSERT INTO mutes(muter_user_id, muted_user_id, created_at) VALUES(?,?,1)',
   )
