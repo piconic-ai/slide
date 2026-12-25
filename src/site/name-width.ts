@@ -36,8 +36,18 @@ function widthOf(character: string): number {
   const latin = LATIN.get(character.codePointAt(0)!)
   if (latin !== undefined) return latin
   if (/[\p{Mark}\p{Default_Ignorable_Code_Point}]/u.test(character)) return 0
-  if (/[\uff61-\uff9f]/u.test(character)) return 0.5
-  return /\p{Emoji_Presentation}/u.test(character) ? 1.4 : 1
+  return /[\uff61-\uff9f]/u.test(character) ? 0.5 : 1
+}
+
+/** What a reader takes for one character, be it put together from several. */
+const letters = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+
+/** The same of such a character: an emoji is one, however many make it up. */
+function widthOfLetter(letter: string): number {
+  if (/\p{Emoji_Presentation}|\ufe0f/u.test(letter)) return 1.4
+  let width = 0
+  for (const character of letter) width += widthOf(character)
+  return width
 }
 
 /**
@@ -50,10 +60,10 @@ function widthOf(character: string): number {
 export function nameWidth(name: string): number {
   let width = 0
   let last = ''
-  for (const character of name.normalize('NFC')) {
-    width += widthOf(character) + NAME_SPACING
-    width += KERNS.get(last + character) ?? 0
-    last = character
+  for (const { segment } of letters.segment(name.normalize('NFC'))) {
+    width += widthOfLetter(segment) + NAME_SPACING
+    width += KERNS.get(last + segment) ?? 0
+    last = segment
   }
   return Math.min(99.99, Math.ceil(Math.max(width, 0.1) * 100 - 1e-6) / 100)
 }

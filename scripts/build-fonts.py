@@ -170,14 +170,16 @@ def latin_file(directory):
     return cut(outfit, latin), latin
 
 
-def latin_widths(directory, latin):
-    """How wide the characters are at weight 800, in thousandths of their size:
-    each by itself, and what two of ASCII lose or gain side by side."""
-    data = io.BytesIO()
-    instancer.instantiateVariableFont(
-        source('outfit', directory), {'wght': 800},
-    ).save(data)
-    font = hb.Font(hb.Face(data.getvalue()))
+def latin_widths(data, latin):
+    """How wide the characters of the file are at weight 800, in thousandths of
+    their size: each by itself, and what two of ASCII lose or gain side by side.
+    Measured in the file as it is served, which has no ligatures."""
+    plain = io.BytesIO()
+    file = TTFont(io.BytesIO(data))
+    file.flavor = None
+    file.save(plain)
+    font = hb.Font(hb.Face(plain.getvalue()))
+    font.set_variations({'wght': 800})
     assert font.face.upem == 1000
 
     def width(text):
@@ -241,7 +243,7 @@ def main(directory, choose_common):
         'outfit': {
             'file': named('outfit', data),
             'range': ranges(latin),
-            **latin_widths(directory, latin),
+            **latin_widths(data, latin),
         },
         'main': {},
     }

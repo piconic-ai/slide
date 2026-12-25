@@ -11,6 +11,9 @@ test.each([
   ['ﾊﾝｶｸ ｶﾅ', 3.101],
   ['Vue Fes Japan 2026 「Ａ会場」', 14.14],
   ['WAVE & Type: “AV To” — #1', 12.215],
+  // Outfit has ligatures for some of these, and the service's file has none.
+  ['Offline Meetup', 6.943],
+  ['Staff Little Fifth', 7.401],
 ])(
   'F44-AC41: Given the name %s, When its width is worked out, Then it is what a browser gives, within a fiftieth and never less',
   (name, measured) => {
@@ -27,7 +30,9 @@ test('Given letters written with their accents apart, When the width is worked o
 
 test('Given characters that neither face has, When the width is worked out, Then they are taken for wide', () => {
   expect(nameWidth('Привет')).toBe(5.93)
-  expect(nameWidth('🎉')).toBe(1.39)
+  // An emoji is one, whether it is one character, two or seven.
+  for (const emoji of ['🎉', '❤️', '🇯🇵', '👍🏽', '👨‍👩‍👧‍👦'])
+    expect(nameWidth(emoji)).toBe(1.39)
   expect(nameWidth('')).toBe(0.1)
   expect(nameWidth('長'.repeat(500))).toBe(99.99)
 })
