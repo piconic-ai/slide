@@ -4,9 +4,11 @@ const TAGS = new Set(['button', 'input', 'textarea', 'select'])
 
 /**
  * An input nobody sees has no look to share. A spread after its type may give
- * it another one, so it is taken for one that shows.
+ * it another one, so it is taken for one that shows. A button of that type is
+ * no such thing: it shows, and it sends the form.
  */
 const isHiddenInput = (element) => {
+  if (element.tagName.getText() !== 'input') return false
   const { properties } = element.attributes
   const at = properties.findIndex(
     (one) => ts.isJsxAttribute(one) && one.name.getText() === 'type',
@@ -15,7 +17,7 @@ const isHiddenInput = (element) => {
   const value = properties[at].initializer
   const type = value && ts.isJsxExpression(value) ? value.expression : value
   return (
-    type !== undefined && ts.isStringLiteral(type) && type.text === 'hidden'
+    type !== undefined && ts.isStringLiteralLike(type) && type.text === 'hidden'
   )
 }
 

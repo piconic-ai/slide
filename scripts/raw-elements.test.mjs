@@ -111,8 +111,15 @@ describe('rawElements', () => {
   it('Given a hidden input written with braces or after a spread, when counted, then it is none', () => {
     for (const text of [
       "<input type={'hidden'}/>",
+      '<input type={`hidden`}/>',
       '<input {...props} type="hidden"/>',
     ])
       expect(count('const a = ' + text)).toEqual({})
+  })
+
+  it('Given a button of the type "hidden", which a browser shows and which sends the form, when counted, then it is one', () => {
+    expect(count('const a = <button type="hidden">Send</button>')).toEqual({
+      button: 1,
+    })
   })
 })
