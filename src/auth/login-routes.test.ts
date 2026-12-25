@@ -522,7 +522,7 @@ test('F28-AC22 F28-AC23: Given a signed-in person, When they open pages and the 
     '/api/session',
     '/api/slides',
     '/auth/owner',
-    '/api/home',
+    '/api/public/slides',
   ]) {
     const response = await visit(path, cookie)
     expect(await hashes(await response.text()), path).toBe(false)

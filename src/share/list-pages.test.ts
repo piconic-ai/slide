@@ -25,7 +25,6 @@ import {
 } from '../publication/test-support'
 import { coloursOf } from '../decks/slide-colours'
 import type { HomeSlide } from '../site/home-slides'
-import { RECENT_DECKS_SHOWN } from './list-pages'
 import { setTranslationAllowed } from '../translations/author-setting-store'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -132,12 +131,12 @@ test('Given public, draft, paused and deleted decks of two authors, When the rec
   expect(response.headers.get('Cache-Control')).toBe('public, max-age=60')
 })
 
-test('Given more public decks than the top page shows, When the recent decks are requested, Then only the most recent come', async () => {
-  for (let index = 0; index < RECENT_DECKS_SHOWN + 2; index++)
+test('Given more public decks than are asked for, When the recent decks are requested without a number, Then the eight most recent come', async () => {
+  for (let index = 0; index < 10; index++)
     await seedPublic(db, `deck-${index}`, 100 + index, null)
   const { decks } = await recentDecks()
-  expect(decks).toHaveLength(RECENT_DECKS_SHOWN)
-  expect(decks[0]?.href).toBe(`/@owner/deck-${RECENT_DECKS_SHOWN + 1}`)
+  expect(decks).toHaveLength(8)
+  expect(decks[0]?.href).toBe('/@owner/deck-9')
 })
 
 test('Given no public decks, When the recent decks are requested, Then the list is empty', async () => {

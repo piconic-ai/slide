@@ -11,7 +11,7 @@ import {
   testEnv,
   TEST_ORIGIN,
 } from '../publication/test-support'
-import { listNewGatherings } from '../site/home-gatherings-store'
+import { listPosters } from '../site/home-gatherings-store'
 import { compactCardNames } from '../site/test-compact-cards'
 import { seedCommunity, seedTalkLink } from './test-communities'
 import { addExternalTalk, listManagedMeetingTalks } from './external-talk-store'
@@ -47,6 +47,15 @@ beforeAll(async () => {
       }),
     ).toMatchObject({ kind: 'added' })
   }
+  // With another slide at each, both are posters of the top page.
+  await seedPublic(database, 'beside', 5, 'Beside', OWNER_ID)
+  for (const url of [meeting, event])
+    await seedTalkLink(database, {
+      deckId: 'beside',
+      url,
+      owner: OWNER_ID,
+      kind: url === event ? 'event' : 'other',
+    })
 })
 afterAll(() => platform.dispose())
 
@@ -104,14 +113,21 @@ test('F47-AC20, F47-AC22, F47-AC45: Given a gathering, event and community tab l
     ).toHaveLength(path === '/@organizers' ? 2 : 1)
   }
   async function expectRows(state: State) {
-    const carousel = await listNewGatherings(database, null, 12)
-    for (const href of pages.slice(0, 2)) {
-      const card = carousel.find((item) => item.href === href)
-      expect(card, href).toMatchObject({
-        slideCount: 1,
-        sampleTitles: [state === 'author' ? 'Author keynote' : 'Curated title'],
-      })
-    }
+    const { posters } = await listPosters(database, null, {
+      limit: 12,
+      after: null,
+    })
+    for (const href of pages.slice(0, 2))
+      expect(
+        posters
+          .find((poster) => poster.href === href)
+          ?.slides.map(({ title }) => title)
+          .toSorted(),
+        href,
+      ).toEqual([
+        state === 'author' ? 'Author keynote' : 'Beside',
+        state === 'author' ? 'Beside' : 'Curated title',
+      ])
     for (const reader of ['anonymous', 'admin'] as const)
       for (const path of pages) await expectPage(state, reader, path)
   }

@@ -189,8 +189,6 @@ const KNOWN = {
     '/oembed',
     '/welcome',
   ],
-  // The frame policy comment describes the timeline embed prefix.
-  'src/decks/pages.ts': ['/embed'],
   // These comments describe the raw address that follows the link prefix.
   'src/links/link-address.ts': ['/link'],
   // The missing-page comment explains why the address is not a destination.
@@ -238,8 +236,6 @@ const KNOWN = {
     '/_offline/evict',
     '/account/export/picture-small',
     '/account/export/picture',
-    '/api/home',
-    '/api/public/communities',
     '/api/public/slides',
     '/api/session',
     '/api/slides',

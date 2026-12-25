@@ -12,7 +12,6 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
-import type { CommunityCard } from './community-card'
 import { listNewCommunities } from './list-store'
 import { resetCommunities, seedCommunity } from './test-communities'
 
@@ -157,17 +156,4 @@ test('F30-AC46: Given a community with a description, When it is listed, Then it
   expect(body).toContain('Community 1')
   expect(body).toContain('Meetups in Yokohama')
   expect(body).not.toContain('action="/communities/follows')
-})
-
-test('F03-AC161: Given seven communities, When the recent communities tab asks for its first ones signed in or not, Then both get the same six newest as cards, kept a minute by any cache', async () => {
-  await seedMany(7)
-  const signedOut = await open('/api/public/communities')
-  expect(signedOut.headers.get('Cache-Control')).toBe('public, max-age=60')
-  const cards = (await signedOut.json()) as CommunityCard[]
-  expect(cards.map((card) => card.href)).toEqual(
-    ['c7', 'c6', 'c5', 'c4', 'c3', 'c2'].map((handle) => `/@${handle}`),
-  )
-  expect(cards[0]?.cover.kind).toBe('pattern')
-  const signedIn = await open('/api/public/communities', bob)
-  expect(await signedIn.json()).toEqual(cards)
 })

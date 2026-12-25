@@ -64,7 +64,7 @@ test.each(['ja', 'en'])(
       expect(html).toContain(
         smallCoverPath({ kind: 'deployment', id: sky }, width),
       )
-    const after = deckMoreQuery({ at: 2, handle: 'owner', slug: 'sky' })
+    const after = deckMoreQuery({ at: 2, handle: 'owner', slug: 'sky' }, 1)
     const path = '/api/public/slides' + after
     const cards = await (await get(language, 'on', '', path)).json()
     expect(cards).toMatchObject([{ cover: { kind: 'deployment', id: sea } }])

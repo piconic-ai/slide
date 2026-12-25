@@ -14,8 +14,8 @@ import {
 } from '../communities/external-talk-store'
 import { seedCommunity } from '../communities/test-communities'
 import { saveSlideCover } from '../external-slides/cover-store'
-import { listPublicDecks } from '../share/store'
 import { readHomeGeneration } from './home-generation-store'
+import { listNewSlides } from './home-slides-store'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const db = platform.env.DB
@@ -383,7 +383,7 @@ test('Given a public card, when an old writer hides the author then releases the
     .run()
   await seedPublic(db, 'generation-visible', 25, 'Visible', author)
   const visible = async () =>
-    (await listPublicDecks(db, { limit: 2 })).some(
+    (await listNewSlides(db, { viewer: null, limit: 2, after: null })).some(
       (card) => card.slug === 'generation-visible',
     )
   expect(await visible()).toBe(true)

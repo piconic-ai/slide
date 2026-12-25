@@ -92,15 +92,6 @@ async function recent(cookie: string) {
   )
 }
 
-async function following(cookie: string) {
-  const response = await get('/api/home', cookie)
-  expect(response.status).toBe(200)
-  const body = (await response.json()) as {
-    following: { href: string }[]
-  }
-  return body.following.map((deck) => deck.href)
-}
-
 /** The cards and the overflow count of one of the viewer's reader lists. */
 async function readerList(cookie: string, name: 'cites' | 'cited-by') {
   const initial = await (await get('/@alice/main', cookie)).text()
@@ -145,18 +136,6 @@ test('F32-AC3: Given Alice blocked Bob, When she loads recent slides, Then Bobâ€
   expect(await recent(alice)).toEqual([...carolTalks, '/@alice/main'])
   expect(await recent(carol)).toContain(bobTalk)
   expect(await recent('')).toContain(bobTalk)
-})
-
-test('F32-AC3: Given Alice blocked Bob and follows him again, When she loads the new slides of the people she follows, Then Bobâ€™s deck is not there', async () => {
-  await db.insert(follows).values([
-    { follower_user_id: OWNER_ID, followee_user_id: INVITED_ID, created_at: 1 },
-    { follower_user_id: OWNER_ID, followee_user_id: CAROL_ID, created_at: 1 },
-  ])
-  expect(await following(alice)).toContain(bobTalk)
-  await aliceBlocksBob()
-
-  // The following tab shows eight first; Carol has five.
-  expect(await following(alice)).toEqual(carolTalks)
 })
 
 test.each(['cites', 'cited-by'] as const)(

@@ -227,7 +227,8 @@ async function bobsResponses() {
     '/@bob',
     '/settings',
     '/notifications',
-    '/api/home',
+    // The top page names people, and none who blocked the reader (F44-AC17).
+    '/api/public/slides',
   ]
   return Promise.all(
     paths.map(async (path) => {

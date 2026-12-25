@@ -93,20 +93,17 @@ test('F30-AC90: Given an issue on a held repository, When the viewer opens, Then
   expect((await open(linkPagePath(issue))).status).toBe(404)
 })
 
-test('F45-AC4: F44-AC33: F44-AC34: Given a held repository on one author’s slide, When the home page loads its gatherings, Then the card shows the community and slide', async () => {
+test('F45-AC4: F44-AC37: Given a held repository on two slides of one author, When the top page opens, Then they are the poster of its page', async () => {
   await add()
+  await seedPublic(db, 'again', 200, 'Again')
+  await seedTalkLink(db, { deckId: 'again', url: repo, kind: 'other' })
   await hold()
-  const response = await open('/api/home/discover')
-  expect(response.status).toBe(200)
-  expect(await response.json()).toMatchObject({
-    gatherings: [
-      {
-        href: linkPagePath(repo),
-        title: 'Project',
-        communityName: 'Readers',
-        slideCount: 1,
-        sampleTitles: ['Talk'],
-      },
-    ],
-  })
+  const poster = /<section class="poster">([\s\S]*?)<\/section>/.exec(
+    await html('/'),
+  )?.[1]
+  expect(
+    [...(poster ?? '').matchAll(/<a [^>]*href="([^"]+)"/g)].map(
+      ([, href]) => href,
+    ),
+  ).toEqual([linkPagePath(repo), '/@owner/again', '/@owner/talk'])
 })
