@@ -70,6 +70,19 @@ test('Given slides in every state and slides of someone else, When an author’s
   ])
 })
 
+test('F02-AC49: Given versions received in the same second, When the author’s slides are listed, Then the slide shows the one put in last, whatever their random IDs', async () => {
+  // seedDeployment gives every version ready_at 1 and a random ID, so an
+  // order decided by ID would pick the last one only once in a while.
+  await seedDeck(db, 'talk')
+  const ids: string[] = []
+  for (let index = 0; index < 24; index++)
+    ids.push(await seedDeployment(db, 'talk'))
+
+  const [talk] = await listOwnDecks(db, OWNER_ID)
+
+  expect(talk).toMatchObject({ shown: { deploymentId: ids.at(-1) } })
+})
+
 test('Given a slide name, When the author’s slides are listed for it, Then only that slide comes, and another author’s slide of the same name does not', async () => {
   await seedDeck(db, 'mine', OWNER_ID, 'talk')
   await seedDeck(db, 'other', OWNER_ID, 'other')

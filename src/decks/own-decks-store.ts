@@ -33,7 +33,7 @@ export async function listOwnDecks(
     LEFT JOIN deployments newest ON newest.id = (
       SELECT id FROM deployments
       WHERE deck_id = d.id AND state = 'ready'
-      ORDER BY ready_at DESC, id DESC
+      ORDER BY ready_at DESC, rowid DESC
       LIMIT 1
     )
     LEFT JOIN deployments shown
