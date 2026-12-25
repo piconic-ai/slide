@@ -1,7 +1,7 @@
 import { createRoot } from '@barefootjs/client'
 import { isValidElement } from 'hono/jsx'
 import { expect, test, vi } from 'vitest'
-import { OPEN_PANEL } from '../src/share/list-title-translation'
+import { LIST_PANEL, OPEN_PANEL } from '../src/share/list-title-translation'
 import { watchListTitleTranslation } from '../src/share/list-title-translation-client'
 import { TRANSLATION_ORIGINAL_EVENT } from '../src/share/viewer-translation-events'
 import { ListTitleTranslation } from './ListTitleTranslation'
@@ -36,7 +36,8 @@ function checkList(list: string | null, linkSelector: string | null) {
     const link = { focus: () => events.push('focus') }
     const grid = Object.assign(new EventTarget(), {
       matches: (selector: string) =>
-        list !== null && selector.split(/,\s*/).includes(list),
+        list !== null &&
+        (selector === list || selector.split(/,\s*/).includes(list)),
       querySelector: (selector: string) =>
         linkSelector && selector.split(/,\s*/).includes(linkSelector)
           ? link
@@ -45,7 +46,7 @@ function checkList(list: string | null, linkSelector: string | null) {
     grid.addEventListener(TRANSLATION_ORIGINAL_EVENT, () =>
       events.push('viewer'),
     )
-    const timeline = list === '[role="tabpanel"]'
+    const timeline = list === LIST_PANEL
     const parentElement = {
       querySelector: (selector: string) =>
         selector === OPEN_PANEL ? grid : null,
@@ -106,5 +107,5 @@ test('F50-AC150: Given a sibling with neither a grid nor a cover link, When the 
 })
 
 test('F50-AC153: Given a hidden first panel, When the shared notice mounts, Then it watches and focuses only the open timeline', () => {
-  checkList('[role="tabpanel"]', '.timeline-card-body a.card-cover')
+  checkList(LIST_PANEL, '.timeline-card-body a.card-cover')
 })

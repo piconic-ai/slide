@@ -18,7 +18,7 @@ test('F50-AC224 F50-AC255: Given two Japanese covers sharing a request, When the
     after,
     matches: () => true,
     closest: () => null,
-    getAttribute: () => src,
+    getAttribute: (name: string) => (name === 'src' ? src : null),
     getBoundingClientRect: () => ({ top: 0, bottom: 10 }),
   })
   const cards = [card(), card()]

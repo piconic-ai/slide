@@ -28,7 +28,10 @@ test('F50-AC254: Given a translated timeline cover, When the reader chooses orig
     parentElement: {},
     matches: (selector: string) => selector.endsWith('img[data-cover]'),
     closest: () => null,
-    getAttribute: () => '/covers/12345678-1234-4123-8123-123456789abc.jpg',
+    getAttribute: (name: string) =>
+      name === 'src'
+        ? '/covers/12345678-1234-4123-8123-123456789abc.jpg'
+        : null,
     getBoundingClientRect: () => ({ top: 0, bottom: 10 }),
     after: vi.fn(),
   }

@@ -15,7 +15,7 @@ function card(id: number, top = 0) {
     after: vi.fn(),
     matches: () => true,
     closest: () => null,
-    getAttribute: () => src,
+    getAttribute: (name: string) => (name === 'src' ? src : null),
     getBoundingClientRect() {
       return { top: this.top, bottom: this.top + 10 }
     },

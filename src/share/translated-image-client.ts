@@ -42,6 +42,17 @@ type Original = Extract<ReturnType<typeof imageAction>, { kind: 'original' }>
 type State = Slot &
   (Pending | { kind: 'ready'; layer: HTMLImageElement } | Original)
 
+/**
+ * The path of the image on the screen: of the widths of one, the chosen one. A
+ * picture of the author's own has none: it is not the slide's first page.
+ */
+function shownPath(image: HTMLImageElement) {
+  if (image.getAttribute('data-own') !== null) return ''
+  return image.srcset && image.currentSrc
+    ? new URL(image.currentSrc).pathname
+    : (image.getAttribute('src') ?? '')
+}
+
 function loaded(image: HTMLImageElement) {
   return image.complete && image.naturalWidth > 0 && !image.hidden
 }
@@ -215,7 +226,7 @@ export function watchTranslatedImages(
     if (state)
       return { kind: 'decode', slot: state, url: state.url, distance: gap }
     const src = original.getAttribute('src') ?? ''
-    const url = translatedImagePath(src, language)
+    const url = translatedImagePath(shownPath(original), language)
     if (!url) return
     return join({ panel, parent, original, src, url }, gap)
   }

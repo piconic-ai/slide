@@ -2,7 +2,7 @@
 
 import { Button } from './ui/button'
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
-import { OPEN_PANEL } from '../src/share/list-title-translation'
+import { LIST_PANEL, OPEN_PANEL } from '../src/share/list-title-translation'
 import { watchListTitleTranslation } from '../src/share/list-title-translation-client'
 import { createTranslationChoice } from '../src/share/translation-choice-client'
 import { TRANSLATION_ORIGINAL_EVENT } from '../src/share/viewer-translation-events'
@@ -22,7 +22,7 @@ export function ListTitleTranslation(props: {
   function currentList() {
     if (props.viewer) return root?.closest('.viewer')
     const next = root?.nextElementSibling
-    return next?.matches('[role="tabpanel"]')
+    return next?.matches(LIST_PANEL)
       ? root?.parentElement?.querySelector(OPEN_PANEL)
       : next
   }
@@ -30,7 +30,7 @@ export function ListTitleTranslation(props: {
   onMount(() => {
     const grid = currentList()
     if (!grid) return
-    const timeline = grid.matches('[role="tabpanel"]')
+    const timeline = grid.matches(LIST_PANEL)
     if (
       !props.viewer &&
       !timeline &&

@@ -1,6 +1,8 @@
 'use client'
 
 import { createSignal, onCleanup } from '@barefootjs/client'
+import { smallCoverSources, type CoverOf } from '../src/covers/small-cover-path'
+import type { SlideColours } from '../src/decks/slide-colours'
 import type { CoverLoading } from '../src/site/home-timeline'
 
 interface CompactSlideCoverProps {
@@ -9,6 +11,14 @@ interface CompactSlideCoverProps {
   href: string
   name: string
   coverUrl: string | null
+  /** In a list of the new look: a small cover, and the colours of the slide. */
+  small?: Readonly<{
+    cover: CoverOf | null
+    /** Whether it is a picture of the author's own, and not of the slide. */
+    own: boolean
+    sizes: string
+    colours: SlideColours
+  }>
   previewPages?: readonly string[]
 }
 
@@ -49,9 +59,21 @@ export function CompactSlideCover(props: CompactSlideCoverProps) {
   }
 
   onCleanup(clear)
+  const sources = props.small?.cover
+    ? smallCoverSources(props.small.cover, props.small.sizes)
+    : {
+        src: props.coverUrl ?? undefined,
+        srcset: undefined,
+        sizes: undefined,
+      }
   return (
     <a
-      className="card-cover compact-slide"
+      className={
+        props.small
+          ? 'card-cover compact-slide slide'
+          : 'card-cover compact-slide'
+      }
+      data-colours={props.small?.colours}
       href={props.href}
       aria-label={props.name}
       onPointerMove={moved}
@@ -59,15 +81,18 @@ export function CompactSlideCover(props: CompactSlideCoverProps) {
     >
       <span
         className="deck-cover"
-        data-hold-name={props.coverUrl ? '' : undefined}
+        data-hold-name={sources.src ? '' : undefined}
       >
         <span className="deck-cover-name" aria-hidden="true">
           {props.name}
         </span>
         <img
           data-cover
-          src={props.coverUrl ?? undefined}
-          hidden={!props.coverUrl}
+          src={sources.src}
+          srcset={sources.srcset}
+          sizes={sources.sizes}
+          data-own={props.small?.own ? '' : undefined}
+          hidden={!sources.src}
           alt=""
           loading={
             props.loading === 'first' || props.loading === 'eager'
