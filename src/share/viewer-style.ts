@@ -86,6 +86,10 @@ export const viewerStyle = html`<style>
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+    line-height: 1.6;
+  }
+  .related-link-card-text > strong {
+    font: 700 var(--text-label) / 1.5 var(--font-head);
   }
   .related-links li:has(.x-post) {
     width: min(100%, 550px);
@@ -285,7 +289,6 @@ export const viewerStyle = html`<style>
   }
   .stage > iframe:fullscreen {
     max-height: none;
-    border-radius: 0;
   }
   /*
    * Where the browser has no Fullscreen API for an iframe (iPhone Safari),
@@ -300,7 +303,6 @@ export const viewerStyle = html`<style>
     height: 100%;
     max-height: none;
     aspect-ratio: auto;
-    border-radius: 0;
   }
   .viewer .note-undo-toast:not([hidden]) {
     z-index: 1002;
@@ -455,6 +457,17 @@ export const viewerStyle = html`<style>
     )[data-following='true'] {
     background: var(--on);
   }
+  @media (hover: hover) {
+    .viewer-author
+      a:is(
+        [data-viewer-relation='follow'],
+        [data-follow-handle],
+        [data-login-prompt='follow']
+      ):not([data-following='true']):hover {
+      background: var(--primary);
+      color: var(--primary-foreground);
+    }
+  }
   .viewer-author
     a:is([data-viewer-relation='follow'], [data-follow-handle])[hidden] {
     display: none;
@@ -579,7 +592,6 @@ export const viewerStyle = html`<style>
     height: 100%;
     max-height: none;
     aspect-ratio: auto;
-    border-radius: 0;
     z-index: 1003;
   }
   html.reading-fullscreen .viewer-page-label {
@@ -1116,9 +1128,6 @@ export const viewerStyle = html`<style>
       max-height: calc(100vh - 254px);
       max-height: calc(100dvh - 254px);
     }
-    .viewer-layout .stage > iframe {
-      border-radius: 0;
-    }
     .viewer-layout[data-side='true'] {
       grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
       grid-template-rows: auto auto auto 1fr;
@@ -1182,12 +1191,9 @@ export const viewerStyle = html`<style>
     .viewer-notice {
       margin-top: 16px;
     }
-    /* The stage runs edge to edge, so its corners are square. */
+    /* The stage runs edge to edge. */
     .stage {
       margin: 0 -16px;
-    }
-    .stage > iframe {
-      border-radius: 0;
     }
     /*
      * The actions sit in a row of their own, from the left edge. A menu

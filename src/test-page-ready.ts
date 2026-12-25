@@ -1,4 +1,4 @@
-import type { Page } from 'playwright'
+import type { Locator, Page } from 'playwright'
 
 /**
  * Settles once the components of the page now shown have started, so they
@@ -28,5 +28,21 @@ export async function stylesApplied(page: Page): Promise<void> {
     [
       ...document.querySelectorAll<HTMLLinkElement>('link[rel~="stylesheet"]'),
     ].every((link) => link.sheet !== null),
+  )
+}
+
+/**
+ * Brings an element into view and lets the scroll settle, so the next press
+ * lands on it. Slides run in a frame of another origin, and right after a
+ * scroll the browser still sends a press to where that frame was drawn last:
+ * the frame takes it, and the page sees nothing.
+ */
+export async function scrolledTo(target: Locator): Promise<void> {
+  await target.scrollIntoViewIfNeeded()
+  await target.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
   )
 }

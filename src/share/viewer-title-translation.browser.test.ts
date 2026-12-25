@@ -53,7 +53,7 @@ function sample() {
   const { opacity, color } = css
   const visible =
     h.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) &&
-    !color.endsWith(', 0)')
+    !/^rgba\(.*, 0\)$/.test(color)
   let black = false
   for (let el: Element | null = h; el; el = el.parentElement) {
     const style = getComputedStyle(el)

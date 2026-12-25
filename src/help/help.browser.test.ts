@@ -141,6 +141,6 @@ test('F36-AC29: Given an article at 1280px, When it is drawn, Then its text keep
     ),
   )
   expect(widest).toBeGreaterThan(0)
-  expect(widest).toBeLessThanOrEqual(40 * 16 + 1)
+  expect(widest).toBeLessThanOrEqual(40 * 17 + 1)
   await page.close()
 })

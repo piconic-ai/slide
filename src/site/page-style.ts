@@ -320,9 +320,6 @@ export const pageStyle = html`<style>
     opacity: 1;
     cursor: not-allowed;
   }
-  .button-danger:disabled {
-    opacity: 0.5;
-  }
   .reason {
     color: var(--destructive);
   }
@@ -1197,6 +1194,10 @@ export const pageStyle = html`<style>
     line-height: 1.5;
     text-align: center;
   }
+  /* Under an image the name is not read, so no file is fetched for it. */
+  .deck-cover:has(> img:not([hidden])) > .deck-cover-name {
+    font-family: var(--font-sans);
+  }
   /*
    * An external cover holds its name until the image shows. The image covers
    * the name once it loads; a failed image (hidden by the script) gives the
@@ -2024,7 +2025,7 @@ export const pageStyle = html`<style>
   }
   .note-group h2 {
     margin: 0;
-    font-size: var(--text-note);
+    font: 700 var(--text-note) / 1.5 var(--font-head);
   }
   .note-group ul {
     display: grid;

@@ -1099,6 +1099,9 @@ test.each([
               })
           }).observe({ type: 'layout-shift', buffered: true })
         })
+        // How far the words move when the faces of the service come is measured
+        // apart (F03-AC223); here only what is drawn late may move anything.
+        await page.route('**/fonts/**', (route) => route.abort())
         // The carousels come after the slides have been drawn.
         await page.route('**/api/home/discover', async (route) => {
           await new Promise((resolve) => setTimeout(resolve, 300))

@@ -145,13 +145,13 @@ export const timelineStyle = html`<style>
    * is the padding, the borders and the head; the rest is the card.
    */
   .timeline-carousel-gatherings {
-    --carousel-card: 257px;
+    --carousel-card: 270px;
   }
   .timeline-carousel-people {
-    --carousel-card: 191px;
+    --carousel-card: 200px;
   }
   .timeline-carousel-communities {
-    --carousel-card: 224px;
+    --carousel-card: 236px;
   }
   .timeline-carousel {
     box-sizing: border-box;
