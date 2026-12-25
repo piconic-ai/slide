@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-25T14:32:15.449Z",
+  "generatedAt": "2026-12-25T14:56:56.342Z",
   "components": [
     {
       "name": "button",
@@ -9,6 +9,44 @@
       "description": "The button of a `'use client'` part, from the BarefootJS registry and drawn as DESIGN.md says. A page without state takes `./server`, which brings no script.",
       "tags": [],
       "stateful": false
+    },
+    {
+      "name": "field",
+      "title": "Field",
+      "category": "display",
+      "description": "Field Component A form field wrapper that provides structure for labels, descriptions, and error messages. Supports vertical and horizontal orientations. Based on shadcn/ui Field with native HTML + ARIA.",
+      "tags": [
+        "multi-component",
+        "aria"
+      ],
+      "stateful": false,
+      "subComponents": [
+        "FieldLegend",
+        "FieldGroup",
+        "Field",
+        "FieldContent",
+        "FieldLabel",
+        "FieldDescription",
+        "FieldError"
+      ]
+    },
+    {
+      "name": "input-group",
+      "title": "Input Group",
+      "category": "display",
+      "description": "InputGroup Component Input with addons, prefixes, and suffixes. Groups an input control with decorative or interactive elements. Based on shadcn/ui InputGroup with native HTML + ARIA.",
+      "tags": [
+        "multi-component",
+        "aria"
+      ],
+      "stateful": false,
+      "subComponents": [
+        "InputGroupAddon",
+        "InputGroupButton",
+        "InputGroupText",
+        "InputGroupInput",
+        "InputGroupTextarea"
+      ]
     },
     {
       "name": "input",
