@@ -279,16 +279,19 @@ test('F44-AC39: Given an event and an address that leads to its page, When the p
   expect(second.next).toBeNull()
 })
 
-test.each(['event', 'other'] as const)(
+test.each([
+  ['event', '/link/meet.example'],
+  ['other', '/link/meet.example/'],
+] as const)(
   'F44-AC38: Given slides linked as %s to the top of a site, When the posters are read, Then they are a poster, as they are a page',
-  async (kind) => {
+  async (kind, page) => {
     await talk('root-a', 100, 'https://meet.example/', BOB, kind)
     await talk('root-b', 110, 'https://meet.example/', CAROL, kind)
 
     const { posters } = await listPosters(db, null, all)
 
-    expect(posters.map(({ href }) => href)).toEqual(['/link/meet.example'])
-    expect(await cardsOn('/link/meet.example')).toEqual(
+    expect(posters.map(({ href }) => href)).toEqual([page])
+    expect(await cardsOn(page)).toEqual(
       posters[0]!.slides.map(({ href, title }) => ({ href, title })),
     )
   },
