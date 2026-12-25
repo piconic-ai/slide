@@ -270,9 +270,7 @@ export const pageStyle = html`<style>
   .switch[aria-busy] {
     opacity: 0.5;
     cursor: progress;
-    transition:
-      background-color 0.12s,
-      opacity 0.1s 0.4s;
+    transition: opacity 0s 0.4s;
   }
   /* Before a form is sent: a box with a tick, or a ring with a dot. */
   .checkbox,
@@ -318,6 +316,11 @@ export const pageStyle = html`<style>
   @media (prefers-reduced-motion: no-preference) {
     .switch {
       transition: background-color 0.12s;
+    }
+    .switch[aria-busy] {
+      transition:
+        background-color 0.12s,
+        opacity 0.1s 0.4s;
     }
     .switch::before {
       transition:
