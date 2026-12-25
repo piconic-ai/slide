@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>モック: 設定</title>
+    <link rel="stylesheet" href="parts.css" />
+    <style>
+      /* The name of each part on the left, its fields on the right. */
+      .part {
+        display: grid;
+        grid-template-columns: minmax(0, 340px) minmax(0, 600px);
+        gap: 0 60px;
+        padding: clamp(34px, 3.4vw, 48px) 0;
+        border-top: var(--line) solid var(--ink);
+      }
+      .part > div {
+        display: grid;
+        gap: 20px;
+        justify-items: start;
+      }
+      .part > div > .field,
+      .part > .switches > * {
+        width: 100%;
+      }
+      .picture {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+      }
+      .picture .avatar {
+        width: 92px;
+      }
+      .part > .switches {
+        gap: 0;
+      }
+      .switches .switch {
+        min-height: 62px;
+        border-bottom: 1.5px solid var(--edge);
+      }
+      .switches .switch:last-child {
+        border: 0;
+      }
+      @media (max-width: 760px) {
+        .part {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 18px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site-header">
+      <!-- The site shows the logo here. It is not in the mocks. -->
+      <a class="brand" href="top.html">slide.community</a>
+      <a class="button main sm" href="upload.html" aria-label="アップロード"
+        ><svg class="icon" viewBox="0 0 28 28" aria-hidden="true">
+          <path d="M14 18.5V4.5M8.5 10l5.5-5.5 5.5 5.5M4 17v6.5h20v-6.5" /></svg
+        ><span data-en="Upload">アップロード</span></a
+      >
+      <svg class="icon" viewBox="0 0 26 26" aria-hidden="true">
+        <path d="M6 18V11.5a7 7 0 0 1 14 0V18l2 1.5H4L6 18Zm5 4.6h4" />
+      </svg>
+      <span class="avatar" style="width: 36px; font-size: 16px; background: #000; color: #fff"
+        >み</span
+      >
+    </header>
+    <main>
+      <h1 class="large" data-en="Settings">設定</h1>
+      <section class="part">
+        <h2 class="small" data-en="Profile">プロフィール</h2>
+        <div>
+          <div class="picture">
+            <span class="avatar">み</span
+            ><button class="button sm" type="button" data-en="Choose an image">画像を選ぶ</button>
+          </div>
+          <div class="field">
+            <label for="name" data-en="Display name">表示名</label
+            ><input class="input" id="name" value="みさき" />
+          </div>
+          <div class="field">
+            <label for="bio" data-en="Bio">自己紹介</label
+            ><textarea class="input" id="bio">人前で話すのは、まだ苦手です。</textarea>
+          </div>
+          <div class="field">
+            <label for="site" data-en="Website">Web サイト</label
+            ><input
+              class="input"
+              id="site"
+              value="example.com"
+              aria-invalid="true"
+              aria-describedby="site-error"
+            />
+            <p class="error" id="site-error" data-en="Start it with https://.">
+              https:// から書いてください。
+            </p>
+          </div>
+          <button class="button main" type="button" data-en="Save">保存する</button>
+        </div>
+      </section>
+      <section class="part">
+        <h2 class="small" data-en="Notifications">お知らせ</h2>
+        <div class="switches">
+          <label class="switch"
+            ><span data-en="Your slides were cited">自分のスライドが引用された</span
+            ><input type="checkbox" role="switch" checked
+          /></label>
+          <label class="switch"
+            ><span data-en="Someone you follow published slides"
+              >フォローしている人が、スライドを公開した</span
+            ><input type="checkbox" role="switch" checked
+          /></label>
+          <label class="switch"
+            ><span data-en="New slides in communities you follow"
+              >フォローしているコミュニティに、新しいスライドが入った</span
+            ><input type="checkbox" role="switch" checked
+          /></label>
+          <label class="switch"
+            ><span data-en="Someone followed you">フォローされた</span
+            ><input type="checkbox" role="switch"
+          /></label>
+        </div>
+      </section>
+      <section class="part">
+        <h2 class="small" data-en="Language">言語</h2>
+        <div>
+          <fieldset class="toggle-group" aria-label="言語">
+            <label><input type="radio" name="language" checked /><span>日本語</span></label
+            ><label><input type="radio" name="language" /><span>English</span></label>
+          </fieldset>
+        </div>
+      </section>
+      <section class="part">
+        <h2 class="small" data-en="Leave the service">退会</h2>
+        <div>
+          <p data-en="Your slides, articles and share URLs will be deleted.">
+            スライド、記事、共有 URL が消えます。
+          </p>
+          <button class="button danger" type="button" data-en="Delete account">退会する</button>
+        </div>
+      </section>
+    </main>
+
+    <script src="mock.js"></script>
+  </body>
+</html>

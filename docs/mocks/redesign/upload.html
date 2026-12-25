@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>モック: アップロード</title>
+    <link rel="stylesheet" href="parts.css" />
+    <style>
+      main > * {
+        width: min(1000px, 100%);
+        margin-inline: auto;
+      }
+      h1.medium {
+        margin-block: 20px 24px;
+      }
+      .slot {
+        height: clamp(290px, calc(100svh - 372px), 460px);
+      }
+      .look {
+        display: none;
+        justify-items: center;
+        gap: 8px;
+      }
+      [data-look='ask'] .ask,
+      [data-look='over'] .over,
+      [data-look='sending'] .sending,
+      [data-look='refused'] .refused {
+        display: grid;
+      }
+      [data-look='over'],
+      [data-look='sending'] {
+        background: #fff;
+        outline: 3px solid #000;
+      }
+      .sending {
+        width: min(520px, 76vw);
+      }
+      .sending .progress {
+        width: 100%;
+      }
+      .by-url {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+        margin-top: 26px;
+      }
+      .by-url .input {
+        flex: 1 1 260px;
+      }
+      .looks {
+        margin-top: 40px;
+      }
+      /* No talk of dragging where there is no mouse. */
+      @media (hover: none) {
+        .by-mouse {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site-header">
+      <!-- The site shows the logo here. It is not in the mocks. -->
+      <a class="brand" href="top.html">slide.community</a>
+      <a class="button main sm" href="upload.html" aria-label="アップロード"
+        ><svg class="icon" viewBox="0 0 28 28" aria-hidden="true">
+          <path d="M14 18.5V4.5M8.5 10l5.5-5.5 5.5 5.5M4 17v6.5h20v-6.5" /></svg
+        ><span data-en="Upload">アップロード</span></a
+      >
+      <svg class="icon" viewBox="0 0 26 26" aria-hidden="true">
+        <path d="M6 18V11.5a7 7 0 0 1 14 0V18l2 1.5H4L6 18Zm5 4.6h4" />
+      </svg>
+      <span class="avatar" style="width: 36px; font-size: 16px; background: #000; color: #fff"
+        >み</span
+      >
+    </header>
+    <main>
+      <!-- F22-AC55 to F22-AC61. The zone has four looks; data-look says which one shows. -->
+      <!-- The line of small buttons at the end is only for looking at each of them. -->
+      <h1 class="medium" data-en="Upload your slides">スライドをアップロード</h1>
+      <div class="zone slot" id="zone" data-look="ask">
+        <div class="look ask">
+          <svg
+            class="icon"
+            viewBox="0 0 28 28"
+            aria-hidden="true"
+            style="width: 64px; height: 64px; stroke-width: 2.2"
+          >
+            <path d="M14 18.5V4.5M8.5 10l5.5-5.5 5.5 5.5M4 17v6.5h20v-6.5" />
+          </svg>
+          <h2 class="small by-mouse" data-en="Drag &amp; drop your file here">
+            ここにファイルをドラッグ&amp;ドロップ
+          </h2>
+          <p class="note by-mouse" data-en="or">または</p>
+          <button class="button main" type="button" id="choose" data-en="Choose a file">
+            ファイルを選ぶ
+          </button>
+          <p class="note" data-en="HTML (up to 5 MB) or ZIP (up to 10 MB unzipped, 5 MB a file)">
+            HTML(5 MB まで)か ZIP(展開して 10 MB、1 ファイル 5 MB まで)
+          </p>
+        </div>
+        <div class="look over">
+          <svg
+            class="icon"
+            viewBox="0 0 28 28"
+            aria-hidden="true"
+            style="width: 64px; height: 64px; stroke-width: 2.2"
+          >
+            <path d="M14 18.5V4.5M8.5 10l5.5-5.5 5.5 5.5M4 17v6.5h20v-6.5" />
+          </svg>
+          <h2 class="small" data-en="Drop it here">ここで、はなしてください</h2>
+        </div>
+        <div class="look sending" role="status">
+          <h2 class="small" data-en="Uploading">アップロードしています</h2>
+          <p class="note">talk.zip(4.2 MB)</p>
+          <div class="progress"><i style="width: 62%"></i></div>
+        </div>
+        <div class="look refused">
+          <svg
+            class="icon"
+            viewBox="0 0 28 28"
+            aria-hidden="true"
+            style="width: 64px; height: 64px; stroke-width: 2.2"
+          >
+            <path d="M14 18.5V4.5M8.5 10l5.5-5.5 5.5 5.5M4 17v6.5h20v-6.5" />
+          </svg>
+          <p class="error" role="alert" data-en="Choose an HTML (.html) or a zip file.">
+            HTML(.html)か zip のファイルを選んでください。
+          </p>
+          <button class="button main" type="button" data-en="Choose a file">ファイルを選ぶ</button>
+        </div>
+      </div>
+      <form class="by-url" onsubmit="return false">
+        <label class="name" for="url" data-en="Slides on another site, by URL"
+          >ほかのサイトのスライドは URL で</label
+        >
+        <input class="input" id="url" type="url" placeholder="https://" />
+        <button class="button" data-en="Add">登録</button>
+      </form>
+      <p class="note looks">
+        見え方: <button value="ask">はじめ</button> <button value="over">重ねたとき</button>
+        <button value="sending">受け取り中</button>
+        <button value="refused">受け取れないとき</button>
+      </p>
+    </main>
+
+    <script src="mock.js"></script>
+    <script>
+      const zone = document.getElementById('zone')
+      const look = (name) => (zone.dataset.look = name)
+      document.querySelector('.looks').onclick = (event) =>
+        event.target.value && look(event.target.value)
+      document.getElementById('choose').onclick = () => look('sending')
+      addEventListener('dragover', (event) => {
+        event.preventDefault()
+        look('over')
+      })
+      addEventListener('dragleave', (event) => event.relatedTarget || look('ask'))
+      addEventListener('drop', (event) => {
+        event.preventDefault()
+        const file = event.dataTransfer.files[0]
+        look(/\.(html?|zip)$/i.test(file?.name ?? '') ? 'sending' : 'refused')
+      })
+    </script>
+  </body>
+</html>
