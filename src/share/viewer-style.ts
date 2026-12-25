@@ -763,10 +763,6 @@ export const viewerStyle = html`<style>
     border: var(--line) solid currentColor;
     border-radius: inherit;
   }
-  .reading-translation-button:focus-visible {
-    outline: 2px solid var(--foreground);
-    outline-offset: 2px;
-  }
   .reading-translation-notice {
     height: 24px;
     line-height: 24px;
@@ -1023,7 +1019,7 @@ export const viewerStyle = html`<style>
     width: calc(100% + 10px);
     margin-inline: -5px;
     height: 2px;
-    background: var(--input);
+    background: var(--dash);
   }
   .viewer-seek[hidden] {
     display: none;

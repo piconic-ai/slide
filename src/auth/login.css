@@ -20,7 +20,6 @@
 }
 .login-page .terms-link {
   font-weight: 700;
-  font-family: var(--font-head);
   text-decoration: underline;
 }
 .login-page .terms-note {

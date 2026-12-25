@@ -124,7 +124,6 @@
   max-width: min(40em, 640px);
   font-size: var(--text-label);
   font-weight: 700;
-  font-family: var(--font-head);
 }
 .help-contact {
   margin-top: 32px;

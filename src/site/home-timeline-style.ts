@@ -192,6 +192,9 @@ export const timelineStyle = html`<style>
     scroll-snap-type: x proximity;
     scrollbar-width: none;
   }
+  .carousel-track :focus-visible {
+    outline-offset: -4px;
+  }
   .carousel-track::-webkit-scrollbar {
     display: none;
   }
@@ -236,9 +239,6 @@ export const timelineStyle = html`<style>
   .gathering-link:hover,
   .gathering-link:focus-visible {
     border-color: var(--foreground);
-  }
-  .gathering-link:focus-visible {
-    outline-offset: -3px;
   }
   .gathering-title,
   .gathering-samples li {
@@ -287,7 +287,7 @@ export const timelineStyle = html`<style>
     line-height: 1;
   }
   .carousel-face-person {
-    background: var(--border);
+    background: var(--secondary);
   }
   .carousel-face-logo {
     border-radius: var(--radius);

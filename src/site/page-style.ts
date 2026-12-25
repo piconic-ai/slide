@@ -181,7 +181,8 @@ export const pageStyle = html`<style>
     color: var(--foreground);
     font: var(--text-body) / 1.6 var(--font-sans);
   }
-  textarea {
+  textarea,
+  textarea.text-input {
     padding-block: 12px;
     border-radius: var(--radius);
   }
@@ -919,6 +920,11 @@ export const pageStyle = html`<style>
     color: var(--muted-foreground);
     font: 700 var(--text-label) / 1.4 var(--font-head);
     text-decoration: none;
+  }
+  /* The row slides sideways, so it would cut an outline outside the tab. */
+  .profile-tabs a:focus-visible,
+  .home-tab-row [role='tab']:focus-visible {
+    outline-offset: -4px;
   }
   .profile-tabs a[aria-current='page'] {
     border-bottom-color: var(--foreground);
@@ -1983,8 +1989,8 @@ export const pageStyle = html`<style>
   }
   .note-filters {
     overflow-x: auto;
-    padding: 4px;
-    margin: 12px -4px;
+    padding: 8px;
+    margin: 8px -8px;
   }
   .note-chip {
     gap: 6px;
@@ -2561,6 +2567,9 @@ export const pageStyle = html`<style>
     border-color: var(--destructive);
     background: var(--background);
     color: var(--destructive);
+  }
+  :is(.notice-success, .notice-warning) .button-secondary {
+    border-color: var(--background);
   }
   .notice-danger.field-error {
     border: 0;

@@ -8,7 +8,9 @@ export const maintenanceBandCss = `
     padding: 4px 16px;
     background: var(--foreground);
     color: var(--background);
-    font: 700 var(--text-note) / 1.6 var(--font-head);
+    font-size: var(--text-note);
+    font-weight: 700;
+    line-height: 1.6;
   }
   .maintenance-band p {
     margin: 0;

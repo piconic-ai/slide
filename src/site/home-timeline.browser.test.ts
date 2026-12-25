@@ -71,6 +71,8 @@ type Options = {
   followingHeld?: () => void
   beforeNavigation?: (page: Page) => Promise<void>
   beforeContinuation?: () => Promise<void>
+  /** Holds the font files, and so the load event, until this settles. */
+  faces?: Promise<void>
   requests?: string[]
 }
 
@@ -95,6 +97,7 @@ async function openTop(options: Options = {}) {
     const url = new URL(route.request().url())
     if (url.origin !== TEST_ORIGIN) return route.abort()
     options.requests?.push(url.pathname + url.search)
+    if (url.pathname.startsWith('/fonts/')) await options.faces
     if (url.pathname === '/api/public/slides' && firstContinuation) {
       const first = firstContinuation
       firstContinuation = undefined
@@ -148,7 +151,9 @@ async function openTop(options: Options = {}) {
     .waitForResponse('**/api/home/discover')
     .then((response) => response.json() as Promise<HomeDiscover>)
   await options.beforeNavigation?.(page)
-  const response = await page.goto(`${TEST_ORIGIN}/`)
+  const response = await page.goto(`${TEST_ORIGIN}/`, {
+    waitUntil: options.faces ? 'commit' : 'load',
+  })
   const initial =
     (await response!.text()).match(/class="card-cover compact-slide"/g)
       ?.length ?? 0
@@ -1075,11 +1080,13 @@ test.each([
   [1350, 940],
   [375, 2400],
 ])(
-  'F44-AC36: Given twelve slides and all three carousels arriving after the first paint, When the top opens at %ipx, Then no layout shift is recorded while it loads',
+  'F44-AC36, F03-AC223: Given twelve slides, all three carousels arriving after the first paint and the font files last, When the top opens at %ipx, Then no layout shift is recorded while it loads, and the faces then move it by at most 0.1',
   async (width, height) => {
     await seedFullTop()
+    const faces = Promise.withResolvers<void>()
     const page = await openTop({
       width,
+      faces: faces.promise,
       beforeNavigation: async (page) => {
         await page.setViewportSize({ width, height })
         await page.addInitScript(() => {
@@ -1099,9 +1106,6 @@ test.each([
               })
           }).observe({ type: 'layout-shift', buffered: true })
         })
-        // How far the words move when the faces of the service come is measured
-        // apart (F03-AC223); here only what is drawn late may move anything.
-        await page.route('**/fonts/**', (route) => route.abort())
         // The carousels come after the slides have been drawn.
         await page.route('**/api/home/discover', async (route) => {
           await new Promise((resolve) => setTimeout(resolve, 300))
@@ -1122,11 +1126,22 @@ test.each([
       'deck',
     ])
     await panel(page).getByRole('button', { name: 'もっと見る' }).waitFor(POLL)
-    expect(
-      await page.evaluate(
-        () => (window as unknown as { shifts: unknown[] }).shifts,
-      ),
-    ).toEqual([])
+    const shifts = () =>
+      page.evaluate(
+        () => (window as unknown as { shifts: { value: number }[] }).shifts,
+      )
+    expect(await shifts()).toEqual([])
+
+    faces.resolve()
+    await page.waitForLoadState('load')
+    await page.evaluate(async () => {
+      await document.fonts.ready
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      )
+    })
+    const moved = (await shifts()).reduce((sum, { value }) => sum + value, 0)
+    expect(moved).toBeLessThanOrEqual(0.1)
     await page.close()
   },
 )
