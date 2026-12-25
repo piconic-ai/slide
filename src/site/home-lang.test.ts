@@ -17,12 +17,12 @@ const get = (path: string, headers: Record<string, string> = {}) =>
 const english = { 'Accept-Language': 'en' }
 
 test.each([
-  [{}, 'ja', 'スライドをここにドロップ'],
-  [english, 'en', 'Drop your slides here'],
-  [{ Cookie: 'language=en' }, 'en', 'Drop your slides here'],
+  [{}, 'ja', 'ここで、はなしてください'],
+  [english, 'en', 'Drop it here'],
+  [{ Cookie: 'language=en' }, 'en', 'Drop it here'],
 ] as const)(
   'Given a request with %j, When the top page opens, Then it is the %s page',
-  async (headers, lang, heading) => {
+  async (headers, lang, words) => {
     const response = await get('/', headers)
     expect(response.status).toBe(200)
     expect(response.headers.get('Content-Security-Policy')).toContain(
@@ -30,7 +30,7 @@ test.each([
     )
     const page = await response.text()
     expect(page).toContain(`<html lang="${lang}">`)
-    expect(page).toContain(heading)
+    expect(page).toContain(words)
     expect(page).toMatch(/bf-s="HomeTabs_[^"]+"/)
   },
 )

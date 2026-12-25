@@ -18,7 +18,7 @@ const RECORDED = {
   // The Worker. Each request goes to a fixed host, or through the guard.
   'src/communities/external-oembed-client.ts': {
     runs: 'worker',
-    to: 'Speaker Deck’s fixed oEmbed endpoint, or a public page an author or a community registered and what it advertises, only through publicEmbedUrl and publicAddress (F46-AC14, F46-AC30, F47-AC8, F47-AC60)',
+    to: 'Speaker Deck’s fixed oEmbed endpoint, or a public page an author or a community registered, what it advertises and the image it names as its cover, only through publicEmbedUrl and publicAddress (F44-AC52, F46-AC14, F46-AC30, F47-AC8, F47-AC60)',
     uses: ['fetch'],
   },
   'src/alerts/discord-client.ts': {

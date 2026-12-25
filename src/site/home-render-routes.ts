@@ -16,7 +16,6 @@ import type { ListPage } from './home-more-query'
 import { HOME_ASSET_PATHS } from './home-assets'
 import { withInitialSlides } from './home-initial-page'
 import { HOME_SSR_CARDS } from './home-timeline'
-import { markViewer } from './home-viewer'
 import { alternateLinks, type Lang } from './i18n'
 
 export async function recentCards(
@@ -49,7 +48,6 @@ export async function renderHome<E extends { Bindings: Env }>(
   c: Context<E>,
   lang: Lang,
   url: URL,
-  member: boolean,
   viewer: string | null,
 ) {
   const caps = listTranslationCaps(c.env.TRANSLATION_LIMITS)
@@ -90,7 +88,7 @@ export async function renderHome<E extends { Bindings: Env }>(
 
   const body = () =>
     withInitialSlides(
-      markViewer(shell, { kind: member ? 'member' : 'visitor' }),
+      shell,
       c,
       lang,
       cards,

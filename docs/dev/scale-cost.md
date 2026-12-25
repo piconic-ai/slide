@@ -53,7 +53,7 @@
 - **Workers Logs の数え方。** 1 つの要求が何件のログになるか、1 件が何バイトかは、料金のページに書いていない。式は 1 つの要求に 1 件と仮定し、1 件を 1,000 バイトと仮定する。2026-12-01 から、Workers Logs は Cloudflare Observability の料金(GB 単位)に変わる。式は `asOf` の日で、件数の料金と GB の料金を切り替える。
 - **Analytics Engine の課金。** 料金のページは、いまは課金していないと書く。式は公表済みの単価で数えるので、実際の請求より多く出る。
 - **Rate Limiting binding。** 料金のページに、`limit()` の呼び出しに料金がかかるかの記述がない。式に入れない。
-- **式に入れていないもの。** 表紙の撮影の Browser Run(Browser Rendering。月 10 時間まで含み、超えると 1 時間 $0.09。[出典](https://developers.cloudflare.com/browser-rendering/pricing/)、2026-11-26)、バックアップの cron の操作、独自のドメイン、Cloudflare Access。表紙の撮影は、cache に当たらなかった表紙とページの画像だけで起き、その回数は本番で測る。
+- **式に入れていないもの。** 表紙の撮影の Browser Run(Browser Rendering。月 10 時間まで含み、超えると 1 時間 $0.09。[出典](https://developers.cloudflare.com/browser-rendering/pricing/)、2026-11-26)、バックアップの cron の操作、独自のドメイン、Cloudflare Access。表紙の撮影は、cache に当たらなかった表紙とページの画像だけで起き、その回数は本番で測る。一覧の表紙を縮める Cloudflare Images の binding は、画像を保存しないので、無料の枠(その月に初めて縮めた「画像と幅の組」が 5,000 まで。[出典](https://developers.cloudflare.com/images/pricing/)、2026-12-26)で使う。超えた分は縮めず、元の表紙を出すので、費用は増えない。
 
 ## 1 回あたりの数
 

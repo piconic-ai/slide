@@ -470,42 +470,6 @@ test('F22-AC42: Given a kept file and "continue" pressed, When the visitor comes
   await page.context().close()
 })
 
-test('F22-AC11: Given no file is kept, When a signed-in author opens the top page, Then it is the ordinary top page: the smaller frame, nothing sent, no error', async () => {
-  const cookie = await signIn(env, 'alice')
-
-  const answered = Promise.withResolvers<void>()
-  const { page, exchanges, errors } = await openPage(browser, env, '/', {
-    cookie,
-    hold: (_method, path) =>
-      path === '/api/session' ? answered.promise : undefined,
-  })
-  const zone = page.locator(ZONE)
-  const heightOf = () =>
-    zone.evaluate((element) => element.getBoundingClientRect().height)
-  await page.locator(`${ZONE}[data-mounted]`).waitFor()
-  const first = await heightOf()
-  answered.resolve()
-  await ready(page)
-
-  // It was the smaller one before the page knew who is here.
-  expect(await heightOf()).toBe(first)
-  expect(await zone.locator('[data-drop-title]').textContent()).toBe(
-    'スライドをここにドロップ',
-  )
-  expect(await zone.getAttribute('data-picked')).toBeNull()
-  expect(await zone.getAttribute('data-busy')).toBeNull()
-  expect(await zone.locator('[role="alert"]').count()).toBe(0)
-  expect(
-    await zone.evaluate((element) =>
-      element.classList.contains('drop-zone-large'),
-    ),
-  ).toBe(false)
-  expect(writes(exchanges)).toEqual([])
-  expect(errors).toEqual([])
-  expect(await db.$count(decks)).toBe(0)
-  await page.context().close()
-})
-
 test.each([
   ['kept more than 24 hours ago', { ageMs: 24 * 60 * 60 * 1000 + 1000 }],
   ['that is not a file at all', { broken: true }],

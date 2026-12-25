@@ -2,9 +2,14 @@ import { routeOf } from '@/zero/shared'
 import type { SendRequest, SendResult, DropTarget } from './send'
 import {
   continueMark,
+  filesHanded,
   freshStash,
+  handedOf,
+  isOnItsWay,
+  NOT_CARRIED,
   STASH_CONTINUE_KEY,
   STASH_RETURN_PARAM,
+  uploadPath,
   type Stash,
 } from './stash'
 
@@ -78,8 +83,10 @@ const stashStore = (mode: IDBTransactionMode) =>
       opening.result.createObjectStore(STASH.store)
     opening.onerror = () => reject(opening.error)
     opening.onsuccess = () => {
-      const transaction = opening.result.transaction(STASH.store, mode)
-      transaction.oncomplete = () => opening.result.close()
+      const database = opening.result
+      const transaction = database.transaction(STASH.store, mode)
+      for (const end of ['complete', 'abort'])
+        transaction.addEventListener(end, () => database.close())
       resolve(transaction.objectStore(STASH.store))
     }
   })
@@ -88,6 +95,19 @@ const settled = <T>(request: IDBRequest<T>) =>
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
   })
+/**
+ * Puts a record in the storage. It is there once the transaction is complete:
+ * that there is no room may come out only after the storage took it.
+ */
+const put = async (record: unknown, key: string) => {
+  const store = await stashStore('readwrite')
+  await new Promise<void>((resolve, reject) => {
+    const { transaction } = store
+    transaction.addEventListener('complete', () => resolve())
+    transaction.addEventListener('abort', () => reject(transaction.error))
+    store.put(record, key)
+  })
+}
 export const stash = {
   /** Read and, when this visit consumes it, remove the same saved record. */
   async read(consume?: () => boolean) {
@@ -102,9 +122,7 @@ export const stash = {
       return null
     }
   },
-  async write(record: Stash<File>) {
-    await settled((await stashStore('readwrite')).put(record, STASH.key))
-  },
+  write: (record: Stash<File>) => put(record, STASH.key),
   async clear() {
     try {
       await settled((await stashStore('readwrite')).delete(STASH.key))
@@ -112,12 +130,52 @@ export const stash = {
   },
 }
 
+// What is dropped on the top page is taken by the page to upload, which this
+// tab opens next. Each lies under a token, which the address of that page
+// carries, so two tabs do not take each other's.
+const handedKeys = async (store: IDBObjectStore) =>
+  (await settled(store.getAllKeys())).filter((key) => key !== STASH.key)
+export const hand = {
+  async over(files: readonly File[]) {
+    try {
+      const token = crypto.randomUUID()
+      await put(handedOf(files, token, Date.now()), token)
+      location.assign(uploadPath(token))
+    } catch {
+      // The storage is refused or full.
+      location.assign(uploadPath(NOT_CARRIED))
+    }
+  },
+  /**
+   * The files this page was opened for. They are kept no longer, and neither
+   * are those of a page that never came.
+   */
+  async take() {
+    try {
+      const token = new URL(location.href).searchParams.get(STASH_RETURN_PARAM)
+      const store = await stashStore('readwrite')
+      const now = Date.now()
+      let files: readonly File[] | null = null
+      for (const key of await handedKeys(store)) {
+        const record = await settled(store.get(key))
+        const taken = filesHanded<File>(record, token, now)
+        if (taken || !isOnItsWay(record, now)) await settled(store.delete(key))
+        files ??= taken
+      }
+      if (files) returned()
+      return files
+    } catch {
+      return null
+    }
+  },
+}
+
 // Pressing "sign in to continue" leaves a mark in this tab: the attempt of
 // the kept file, a token that this one sign-in carries to the service and
 // back, and the time. Only a return that comes with the token of its own
 // mark, soon enough, receives the file, and the mark is taken away when it
-// is read, so it works once. Without it, whoever is signed in when the top
-// page opens gets nothing sent in their name. Storage may be blocked; then
+// is read, so it works once. Without it, whoever is signed in when the page
+// opens gets nothing sent in their name. Storage may be blocked; then
 // nothing is received by itself.
 export const mark = {
   leave(attempt: string, token: string) {
@@ -139,7 +197,7 @@ export const mark = {
   },
 }
 
-/** The token the sign-in came back with, taken out of the address. */
+/** The token the page was opened with, taken out of the address. */
 export const returned = () => {
   try {
     const url = new URL(location.href)
@@ -151,6 +209,14 @@ export const returned = () => {
   } catch {
     return null
   }
+}
+
+/** Whether the files dropped on the top page were lost on the way; said once. */
+export const wasNotCarried = () => {
+  const { searchParams } = new URL(location.href)
+  if (searchParams.get(STASH_RETURN_PARAM) !== NOT_CARRIED) return false
+  returned()
+  return true
 }
 
 /** Asks the service whether the visitor is signed in; null when it did not say. */

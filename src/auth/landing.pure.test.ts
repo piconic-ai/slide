@@ -5,17 +5,17 @@ test('Given the settings destination, When sign-in chooses a landing, Then it re
   expect(landingOf('settings')).toBe('/settings')
 })
 
-test('F22-AC10: Given the top page or the page to upload as the destination, When sign-in chooses a landing, Then it returns there, where a kept file is received', () => {
+test('F22-AC10: Given the top page or the page to upload as the destination, When sign-in chooses a landing, Then it returns there, and with the token of a kept file to the page that receives it', () => {
   expect(landingOf('top')).toBe('/')
   expect(landingOf('top', '9d0b6a51-7c1e-4f55-8a43-5e2f1b7c9a10')).toBe(
-    '/?drop=9d0b6a51-7c1e-4f55-8a43-5e2f1b7c9a10',
+    '/upload?drop=9d0b6a51-7c1e-4f55-8a43-5e2f1b7c9a10',
   )
   expect(landingOf('top', '//evil.example')).toBe('/')
   expect(landingOf('upload')).toBe('/upload')
   expect(landingOf('upload', '9d0b6a51-7c1e-4f55-8a43-5e2f1b7c9a10')).toBe(
     '/upload?drop=9d0b6a51-7c1e-4f55-8a43-5e2f1b7c9a10',
   )
-  // The token belongs to the pages a file waits on.
+  // The token belongs to the page a file waits on.
   expect(landingOf('settings', '9d0b6a51-7c1e-4f55-8a43-5e2f1b7c9a10')).toBe(
     '/settings',
   )

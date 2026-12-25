@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import { applyMigrations } from '../db/test-migrations'
+import { chooseOwnerView } from '../preview/owner-view'
+import { readOwnerDeck } from '../preview/owner-view-store'
 import { readLatestReady, readPointedVersion } from './store'
-import { resetTables, seedDeck, seedDeployment } from './test-support'
+import { OWNER_ID, resetTables, seedDeck, seedDeployment } from './test-support'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const db = platform.env.DB
@@ -24,6 +26,22 @@ test('F02-AC49: Given versions received in the same second, When the newest is r
   const latest = await readLatestReady(db, 'talk')
 
   expect(latest?.deploymentId).toBe(ids.at(-1))
+})
+
+test('F02-AC49: Given a slide with versions of the same second and none public, When its author opens the viewer, Then it shows the one put in last, as their list does', async () => {
+  const ids: string[] = []
+  for (let index = 0; index < 24; index++)
+    ids.push(await seedDeployment(db, 'talk'))
+
+  const deck = await readOwnerDeck(db, {
+    ownerUserId: OWNER_ID,
+    slug: 'talk',
+    requested: null,
+  })
+
+  expect(
+    chooseOwnerView({ kind: 'draft' }, deck?.versions ?? [], null),
+  ).toEqual({ kind: 'draft', deploymentId: ids.at(-1) })
 })
 
 test('F02-AC49: Given two versions of the same second, When each is read as the one the publication points at, Then the later one carries a greater order than the earlier', async () => {

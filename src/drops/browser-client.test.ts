@@ -2,13 +2,19 @@ import { afterEach, expect, test, vi } from 'vitest'
 import {
   askSession,
   getDropDestination,
+  hand,
   mark,
   request,
   returned,
   signedIn,
   stash,
 } from './browser-client'
-import { isContinuing, STASH_CONTINUE_KEY } from './stash'
+import {
+  isContinuing,
+  NOT_CARRIED,
+  STASH_CONTINUE_KEY,
+  uploadPath,
+} from './stash'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -126,6 +132,64 @@ test('when private storage is inaccessible, a saved file is not offered and the 
   ).rejects.toBe(denied)
   await expect(stash.clear()).resolves.toBeUndefined()
 })
+
+/** A request that succeeds in a moment. */
+function succeeding(request: { onsuccess?: () => void }, then = () => {}) {
+  queueMicrotask(() => {
+    request.onsuccess?.()
+    queueMicrotask(then)
+  })
+  return request
+}
+
+/** A storage that takes what is put, and may find only then that it is full. */
+function storage(end: 'complete' | 'abort') {
+  const close = vi.fn()
+  const transaction = () => {
+    const begun = Object.assign(new EventTarget(), {
+      error: new DOMException('full', 'QuotaExceededError'),
+      objectStore: () => ({
+        transaction: begun,
+        put: () => succeeding({}, () => begun.dispatchEvent(new Event(end))),
+      }),
+    })
+    return begun
+  }
+  vi.stubGlobal('indexedDB', {
+    open: () =>
+      succeeding({ result: { transaction, close } } as {
+        onsuccess?: () => void
+      }),
+  })
+  return { close }
+}
+
+test.each(['complete', 'abort'] as const)(
+  'F22-AC60: Given a storage that takes the files and ends with %s, When they are handed over, Then the page to upload is told whether they are there',
+  async (end) => {
+    const { close } = storage(end)
+    const assign = vi.fn()
+    vi.stubGlobal('location', { assign })
+    const kept = {
+      file: new File(['talk'], 'talk.html'),
+      attempt: 'test-attempt-01234567',
+      storedAt: Date.now(),
+    }
+
+    await hand.over([kept.file])
+    const writing = stash.write(kept)
+
+    if (end === 'abort') {
+      expect(assign).toHaveBeenCalledExactlyOnceWith(uploadPath(NOT_CARRIED))
+      await expect(writing).rejects.toThrow('full')
+    } else {
+      expect(assign).toHaveBeenCalledOnce()
+      expect(assign).not.toHaveBeenCalledWith(uploadPath(NOT_CARRIED))
+      await writing
+    }
+    expect(close).toHaveBeenCalledTimes(2)
+  },
+)
 
 test('when a browser refuses tab storage and history changes, a sign-in return cannot resume a file', () => {
   const denied = () => {

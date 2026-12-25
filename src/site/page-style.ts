@@ -1901,7 +1901,7 @@ export const pageStyle = html`<style>
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  .drop-zone-large .drop-mark {
+  :is(.drop-zone-large, .home-drop) .drop-mark {
     width: 64px;
     height: 64px;
     stroke-width: 2.2;
@@ -1919,22 +1919,8 @@ export const pageStyle = html`<style>
     font-family: var(--font-head);
     line-height: 1.5;
   }
-  .drop-zone-large .drop-title {
+  :is(.drop-zone-large, .home-drop) .drop-title {
     font-size: var(--text-small);
-  }
-  /* A signed-in visitor's frame on the top page is the small one from the first
-     paint, as the part makes it once it knows who is here: what is under it
-     does not move. */
-  .home[data-member='yes'] .drop-zone-large .drop-frame {
-    min-height: 0;
-  }
-  .home[data-member='yes'] .drop-zone-large .drop-mark {
-    width: 44px;
-    height: 44px;
-    stroke-width: 2.4;
-  }
-  .home[data-member='yes'] .drop-zone-large .drop-title {
-    font-size: var(--text-label);
   }
   .drop-or,
   .drop-note,
@@ -1968,25 +1954,40 @@ export const pageStyle = html`<style>
   }
   /* A file is held over the frame, is being received, or is kept for a
      sign-in: the slide is as good as here, and the line is solid. */
-  .drop-zone:is([data-over], [data-busy], [data-picked]) .drop-frame {
+  .drop-zone:is([data-over], [data-busy], [data-picked]) .drop-frame,
+  .home-drop .drop-frame {
     border-style: solid;
     border-color: var(--foreground);
     background: var(--background);
   }
-  /* The rest keeps its place, so the frame does not move under the file, and
-     lets the pointer through, so that crossing it is not leaving the frame. */
-  .drop-zone[data-over] .drop-frame > * {
-    pointer-events: none;
+  /* While a file is held over the frame, this lies over what is in it, so the
+     frame keeps its size. */
+  .drop-over {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 10px;
+    background: var(--background);
   }
-  .drop-zone[data-over]
-    .drop-frame
-    > :not(.drop-mark, .drop-title, [data-drop-input]) {
-    visibility: hidden;
+  .drop-over > * {
+    margin: 0;
   }
-  /* The large frame has a height of its own, so what is left can move to its
-     middle. */
-  .drop-zone-large[data-over] .drop-frame > :not(.drop-mark, .drop-title) {
+  /* A file over the top page: the frame of /upload comes over all of it. */
+  .home-drop {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    box-sizing: border-box;
+    padding: var(--pad);
+    background: color-mix(in srgb, var(--background) 80%, transparent);
+  }
+  .home-drop[hidden] {
     display: none;
+  }
+  .home-drop .drop-frame {
+    height: 100%;
   }
   .drop-picked {
     display: flex;
@@ -3410,6 +3411,11 @@ export const pageStyle = html`<style>
   }
   .drop-zone-low :is(.drop-refusal, .drop-note, .progress, .drop-status) {
     flex-basis: 100%;
+  }
+  .drop-zone-low .drop-over {
+    grid-auto-flow: column;
+    align-items: center;
+    justify-content: center;
   }
   .drop-zone-first .drop-frame {
     min-height: 160px;

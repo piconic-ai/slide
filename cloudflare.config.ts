@@ -28,6 +28,8 @@ const application = {
       // Screenshots of public decks' first slides; see src/covers.
       CoverShots: exports.worker({ cache: { enabled: true } }),
       TranslatedCoverShots: exports.worker({ cache: { enabled: true } }),
+      // The covers of a list, made small from either; see src/covers.
+      SmallCovers: exports.worker({ cache: { enabled: true } }),
       // Uploaded profile pictures; see src/profile/face-picture-store.ts.
       FacePictures: exports.worker({ cache: { enabled: true } }),
     },
@@ -69,6 +71,10 @@ const application = {
       // Takes the cover of a deck that names no image of its own, through
       // @cloudflare/puppeteer.
       BROWSER: bindings.browser(),
+      // Makes the covers of a list small. The free plan makes 5,000 images
+      // small a month, each width of a cover counted once a month; after that
+      // it refuses, and readers get the covers as they are (F44-AC54).
+      IMAGES: bindings.images(),
       // Workers AI translates a page of a slide for a reader of another
       // language (F50).
       AI: bindings.ai({ dev: { remote: true } }),
