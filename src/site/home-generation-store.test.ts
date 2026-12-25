@@ -13,6 +13,7 @@ import {
   updateMeetingTalk,
 } from '../communities/external-talk-store'
 import { seedCommunity } from '../communities/test-communities'
+import { saveSlideCover } from '../external-slides/cover-store'
 import { listPublicDecks } from '../share/store'
 import { readHomeGeneration } from './home-generation-store'
 
@@ -232,9 +233,34 @@ test('F44-AC48: Given gatherings, when a link, an event, a listed slide, an addr
   await same("UPDATE decks SET slug='renamed-draft' WHERE id='registered'")
   await changed('UPDATE external_slides SET published_at=10')
   await changed("UPDATE external_slides SET title='Public'")
-  await same(
-    "UPDATE external_slides SET cover_image_url='https://i.example/b.png', cover_expires_at=9",
+  // A new look for its cover brings the page's text again, the same as before.
+  await saveSlideCover(
+    db,
+    'registered',
+    'https://s.example/2',
+    'https://i.example/b.png',
+    20,
+    null,
+    { title: 'Public', description: null },
   )
+  const looked = await generation()
+  await saveSlideCover(
+    db,
+    'registered',
+    'https://s.example/2',
+    'https://i.example/c.png',
+    30,
+    await db
+      .prepare('SELECT cover_expires_at FROM external_slides')
+      .first<number>('cover_expires_at'),
+    { title: 'Public', description: null },
+  )
+  expect(
+    await db
+      .prepare('SELECT cover_image_url FROM external_slides')
+      .first('cover_image_url'),
+  ).toBe('https://i.example/c.png')
+  expect(await generation()).toBe(looked)
   await changed("UPDATE decks SET slug='renamed-public' WHERE id='registered'")
   await changed("UPDATE decks SET hidden_at=10 WHERE id='registered'")
   await changed("UPDATE accounts SET handle='moved' WHERE user_id='9'")
@@ -243,6 +269,36 @@ test('F44-AC48: Given gatherings, when a link, an event, a listed slide, an addr
   )
   await changed("DELETE FROM suspensions WHERE user_id='9'")
   await changed('DELETE FROM external_slides')
+})
+
+test('F44-AC46: Given the newest people and communities, when someone without a slide or a community comes, changes how they are shown or goes, then the generation changes, and not when only the time of a look at Gravatar does', async () => {
+  for (const query of [
+    "INSERT INTO accounts(user_id,handle,created_at) VALUES ('20','newcomer',1)",
+    "UPDATE accounts SET handle='renamed' WHERE user_id='20'",
+    "INSERT INTO profiles(user_id,name) VALUES ('20','Someone')",
+    "UPDATE profiles SET name='Someone else' WHERE user_id='20'",
+    "INSERT INTO profile_pictures(user_id,uploaded_at) VALUES ('20',1)",
+    "UPDATE profile_pictures SET uploaded_at=2 WHERE user_id='20'",
+    "DELETE FROM profile_pictures WHERE user_id='20'",
+    "INSERT INTO suspensions(user_id,reason,suspended_at,suspended_by) VALUES ('20','reason',1,'operator@example.com')",
+    "DELETE FROM suspensions WHERE user_id='20'",
+    "INSERT INTO communities(id,name,color,created_at) VALUES (8,'New','red',1)",
+    "INSERT INTO handles(handle,owner_kind,owner_id,created_at) VALUES ('new-group','community','8',1)",
+    "UPDATE communities SET name='Renamed' WHERE id=8",
+    "UPDATE handles SET handle='newer-group' WHERE owner_id='8'",
+    "DELETE FROM handles WHERE owner_id='8'",
+    'DELETE FROM communities WHERE id=8',
+  ])
+    await changed(query)
+  const before = await generation()
+  for (const query of [
+    "UPDATE profiles SET gravatar_at=9, bio='Hello' WHERE user_id='20'",
+    "UPDATE profiles SET name=name WHERE user_id='20'",
+  ])
+    await db.prepare(query).run()
+  expect(await generation()).toBe(before)
+  await changed("DELETE FROM profiles WHERE user_id='20'")
+  await changed("DELETE FROM accounts WHERE user_id='20'")
 })
 
 test('Given two simultaneous publications, when one is taken down or a later transaction rolls back, then readers see a matching committed generation', async () => {
