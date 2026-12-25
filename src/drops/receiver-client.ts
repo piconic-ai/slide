@@ -155,7 +155,11 @@ export function receiveDrops(
     const handed = await hand.take()
     if (selection !== 0) return
     if (handed) void take(handed)
-    else if (wasNotCarried()) refuse(words.notCarried)
+    else if (wasNotCarried()) {
+      // They were a selection too, only that nothing came of it.
+      selection += 1
+      refuse(words.notCarried)
+    }
   }
   return {
     files: take,
@@ -166,9 +170,9 @@ export function receiveDrops(
       const answer = await visitor
       if (signal.aborted) return
       if (answer !== null) onVisitor(answer)
-      const kept = await stash.read(
-        () => answer === true && selection === 0 && !signal.aborted,
-      )
+      // Once someone is signed in, a file kept before is not left for the next
+      // visitor, whatever becomes of a new selection.
+      const kept = await stash.read(() => answer === true && !signal.aborted)
       if (signal.aborted) return
       if (answer === null) {
         if (kept && selection === 0) refuse(words.keptUnknown)

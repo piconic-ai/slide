@@ -156,12 +156,16 @@ export function DropZone(props: DropZoneProps) {
     zone = element
     window.addEventListener('pagehide', leave)
     window.addEventListener('pageshow', restored)
+    // The mouse is not heard while something is dragged: however the drag
+    // ended, and whether or not the frame was told, it is over.
+    window.addEventListener('mousemove', drag.end, { passive: true })
     void start()
   }
   onCleanup(() => {
     leave()
     window.removeEventListener('pagehide', leave)
     window.removeEventListener('pageshow', restored)
+    window.removeEventListener('mousemove', drag.end)
   })
   const entered = (event: DragEvent) => {
     event.preventDefault()

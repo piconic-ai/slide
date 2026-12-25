@@ -518,6 +518,11 @@ test('F22-AC57, F22-AC59: Given a frame that has just refused a file, When anoth
   await drag('dragenter', '[data-drop-choose]')
   await drag('dragleave', '[data-drop-choose]')
   expect(await looks()).toEqual(before)
+
+  // The drag is given up and the page is not told, but the mouse moves again.
+  await drag('dragenter', '[data-drop-choose]')
+  await page.mouse.move(10, 10)
+  expect(await looks()).toEqual(before)
   await page.context().close()
 })
 
@@ -565,15 +570,17 @@ test('F22-AC60: Given the top page, When a file is held over it and let go, Then
   await page.context().close()
 })
 
+/** What the frame says of a file it does not take. */
+const refusalOf = (page: Page) => page.locator(`${ZONE} [role="alert"]`)
+
 test('F22-AC60: Given a guest on the top page, When they let go of a file, Then the page to upload says why it takes none, keeps it until they sign in, or says that it was lost', async () => {
   const { page, exchanges } = await openPage(browser, env, '/')
   await holdOverTop(page)
   await dropFiles(page, '.home-drop', [
     { name: 'talk.pdf', type: 'application/pdf', text: '%PDF' },
   ])
-  const alert = page.locator(`${ZONE} [role="alert"]`)
   await expect
-    .poll(() => alert.textContent(), SETTLE)
+    .poll(() => refusalOf(page).textContent(), SETTLE)
     .toContain('HTML(.html)か zip のファイルを選んでください。')
   expect(page.url()).toBe(TEST_ORIGIN + PAGE)
 
@@ -583,23 +590,26 @@ test('F22-AC60: Given a guest on the top page, When they let go of a file, Then 
   await page.locator('[data-drop-sign-in]:visible').waitFor(SETTLE)
   expect(await page.locator('.drop-file').innerText()).toContain('My Talk.html')
   expect(starts(exchanges)).toEqual([])
+  await page.context().close()
 
-  // A browser that refuses the storage: the file is lost, and that is said.
-  await page.addInitScript(() => {
-    IDBFactory.prototype.open = () => {
-      throw new Error('refused')
-    }
+  // A storage with no room, which says so only after it took the file.
+  const { page: full } = await openPage(browser, env, '/')
+  const devtools = await full.context().newCDPSession(full)
+  await devtools.send('Storage.overrideQuotaForOrigin', {
+    origin: TEST_ORIGIN,
+    quotaSize: 1000,
   })
-  await page.goto(TEST_ORIGIN + '/')
-  await holdOverTop(page)
-  await dropFiles(page, '.home-drop', [html('Lost')])
+  await holdOverTop(full)
+  await dropFiles(full, '.home-drop', [
+    { name: 'lost.html', type: 'text/html', text: 'x'.repeat(2_000_000) },
+  ])
   await expect
-    .poll(() => alert.textContent(), SETTLE)
+    .poll(() => refusalOf(full).textContent(), SETTLE)
     .toBe(
       'このブラウザではファイルを受け渡せませんでした。ここに、もう一度ドロップしてください。',
     )
-  expect(page.url()).toBe(TEST_ORIGIN + PAGE)
-  await page.context().close()
+  expect(full.url()).toBe(TEST_ORIGIN + PAGE)
+  await full.context().close()
 })
 
 test('F22-AC56: Given a phone, When the page to upload opens, Then it asks to choose a file and not to drag one, and nothing is wider than the screen', async () => {

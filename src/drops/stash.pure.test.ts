@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { VERSION_LIMITS } from '../uploads/version-limits'
 import {
   continueMark,
   freshStash,
@@ -189,14 +190,24 @@ describe('files dropped on the top page', () => {
   const small = file('talk.zip', 20 * 1024 * 1024)
   const film = file('talk.zip', 20 * 1024 * 1024 + 1)
 
-  it('F22-AC60: Given one file that may be read, When it is handed over and the page opened with its token, Then the page gets that very file', () => {
-    const handed = handedOf([small], token, now)
+  it.each([
+    ['a zip', small],
+    ['a page', file('talk.html', VERSION_LIMITS.fileBytes)],
+  ])(
+    'F22-AC60: Given %s as large as may be read, When it is handed over and the page opened with its token, Then the page gets that very file',
+    (_name, dropped) => {
+      const handed = handedOf([dropped], token, now)
 
-    expect(filesHanded(handed, token, now + 1000)?.[0]).toBe(small)
-  })
+      expect(filesHanded(handed, token, now + 1000)?.[0]).toBe(dropped)
+    },
+  )
 
   it.each([
     ['a zip too large to be read', [film]],
+    [
+      'a page too large for one file',
+      [file('talk.html', VERSION_LIMITS.fileBytes + 1)],
+    ],
     ['a file of another kind', [file('talk.pdf')]],
     ['a folder', [file('talk', 96)]],
     ['a file with nothing in it', [file('talk.html', 0)]],

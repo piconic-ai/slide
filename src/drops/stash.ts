@@ -1,6 +1,6 @@
 import { routeOf } from '@/zero/shared'
 import { VERSION_LIMITS } from '../uploads/version-limits'
-import { dropKind } from './precheck'
+import { refusedUnread } from './precheck'
 
 /** How long a file picked before signing in is kept in the browser. */
 export const STASH_MAX_AGE_MS = 24 * 60 * 60 * 1000
@@ -91,10 +91,7 @@ export type Handed<F> = Readonly<{
 
 /** Whether they may be read, and not be refused by name and size alone. */
 const mayBeRead = (files: readonly FileLike[]) =>
-  files.length === 1 &&
-  dropKind(files[0]!.name) !== null &&
-  files[0]!.size > 0 &&
-  files[0]!.size <= 2 * VERSION_LIMITS.deploymentBytes
+  files.length === 1 && refusedUnread(files[0]!, VERSION_LIMITS) === null
 
 /**
  * What is refused without being read goes without its bytes: someone may let

@@ -83,8 +83,10 @@ const stashStore = (mode: IDBTransactionMode) =>
       opening.result.createObjectStore(STASH.store)
     opening.onerror = () => reject(opening.error)
     opening.onsuccess = () => {
-      const transaction = opening.result.transaction(STASH.store, mode)
-      transaction.oncomplete = () => opening.result.close()
+      const database = opening.result
+      const transaction = database.transaction(STASH.store, mode)
+      for (const end of ['complete', 'abort'])
+        transaction.addEventListener(end, () => database.close())
       resolve(transaction.objectStore(STASH.store))
     }
   })
@@ -93,6 +95,19 @@ const settled = <T>(request: IDBRequest<T>) =>
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
   })
+/**
+ * Puts a record in the storage. It is there once the transaction is complete:
+ * that there is no room may come out only after the storage took it.
+ */
+const put = async (record: unknown, key: string) => {
+  const store = await stashStore('readwrite')
+  await new Promise<void>((resolve, reject) => {
+    const { transaction } = store
+    transaction.addEventListener('complete', () => resolve())
+    transaction.addEventListener('abort', () => reject(transaction.error))
+    store.put(record, key)
+  })
+}
 export const stash = {
   /** Read and, when this visit consumes it, remove the same saved record. */
   async read(consume?: () => boolean) {
@@ -107,9 +122,7 @@ export const stash = {
       return null
     }
   },
-  async write(record: Stash<File>) {
-    await settled((await stashStore('readwrite')).put(record, STASH.key))
-  },
+  write: (record: Stash<File>) => put(record, STASH.key),
   async clear() {
     try {
       await settled((await stashStore('readwrite')).delete(STASH.key))
@@ -126,8 +139,7 @@ export const hand = {
   async over(files: readonly File[]) {
     try {
       const token = crypto.randomUUID()
-      const store = await stashStore('readwrite')
-      await settled(store.put(handedOf(files, token, Date.now()), token))
+      await put(handedOf(files, token, Date.now()), token)
       location.assign(uploadPath(token))
     } catch {
       // The storage is refused or full.
