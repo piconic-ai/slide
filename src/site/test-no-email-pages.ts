@@ -91,6 +91,7 @@ export const OTHER_PATHS = [
   '/covers/en/none.jpg',
   '/covers/small/480/none.webp',
   '/covers/small/480/ja/none.webp',
+  '/covers/small/480/external-talk/1',
   '/covers/ja/none.jpg',
   '/covers/none/none.png',
   '/uploads/none',

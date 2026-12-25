@@ -340,9 +340,11 @@ test('Given the cache of covers breaks off, When a small one is asked of the int
   expect(answer.headers.get('Cache-Control')).toBe('no-store')
 })
 
-test('Given an internal URL whose cover is no address of the service, When it is asked for, Then nothing is read', async () => {
+test('F47-AC60: Given an internal URL whose cover lies on a host the service may not ask, When it is asked for, Then nothing is read', async () => {
   const { env } = envWith(picture)
-  const url = `https://small-covers.internal/s1/480/${encodeURIComponent('https://elsewhere.example/a.png')}`
-  const small = await takeSmallCover(env, {}, new Request(url), () => {})
-  expect(small.status).toBe(404)
+  for (const source of ['https://10.0.0.1/a.png', 'https://a.internal/a.png']) {
+    const url = `https://small-covers.internal/s1/480/${encodeURIComponent(source)}`
+    const small = await takeSmallCover(env, {}, new Request(url), () => {})
+    expect(small.status).toBe(404)
+  }
 })

@@ -11,11 +11,16 @@ import {
   type CoverContext,
 } from './cover-shared-routes'
 import { takeCoverShot } from './serve-routes'
+import { readExternalImage } from '../communities/external-oembed-client'
+import { serviceOrigins } from '../site/service-origins'
 import { NO_STORE_HEADERS, parseShotUrl } from './shot'
 import {
+  isOutside,
   isPixels,
+  OUTSIDE_COVER_SECONDS,
   parseSmallCoverUrl,
   type SmallCoverName,
+  type SmallCoverWidth,
 } from './small-cover'
 import { parseTranslatedCoverUrl } from './translated-image-shot'
 import { takeTranslatedCoverShot } from './translated-image-shot-routes'
@@ -96,6 +101,43 @@ async function coverItself(
   return null
 }
 
+/** Makes a picture small, for the internal cache to keep as `kept` says. */
+async function makeSmall(
+  env: Env,
+  bytes: Uint8Array<ArrayBuffer>,
+  width: SmallCoverWidth,
+  kept: Record<string, string>,
+) {
+  if (!isPixels(bytes)) return notSmaller(3600)
+  try {
+    const small = await env.IMAGES.input(new Blob([bytes]).stream())
+      .transform({ width, fit: 'scale-down' })
+      // Of a picture that moves, the first frame.
+      .output({ format: 'image/webp', quality: QUALITY, anim: false })
+    return small.response({ headers: kept })
+  } catch (error) {
+    console.warn('A cover could not be made small', error)
+    return notSmaller(lasts(error) ? 3600 : 60)
+  }
+}
+
+/**
+ * The same for an image on another site, whose address is checked there as
+ * every address someone else chose. A site that does not give its image is left
+ * alone for an hour.
+ */
+async function takeOutsideCover(
+  env: Env,
+  source: string,
+  width: SmallCoverWidth,
+) {
+  const image = await readExternalImage(source, serviceOrigins(env))
+  if (!image) return notSmaller(3600)
+  return makeSmall(env, image, width, {
+    'Cache-Control': `public, max-age=${OUTSIDE_COVER_SECONDS}`,
+  })
+}
+
 /**
  * Makes one cover small for the internal cache. Callers have already checked
  * that anyone may see it. Where the cover is not there, or not yet, what its
@@ -110,6 +152,8 @@ export async function takeSmallCover(
   const asked =
     request.method === 'GET' ? parseSmallCoverUrl(request.url) : null
   if (!asked) return none()
+  if (isOutside(asked.source))
+    return takeOutsideCover(env, asked.source, asked.width)
   let cover: Awaited<ReturnType<typeof coverItself>>
   try {
     cover = await coverItself(env, cached, asked.source, waitUntil)
@@ -126,22 +170,10 @@ export async function takeSmallCover(
     return told
   }
   const bytes = new Uint8Array(await answer.arrayBuffer())
-  if (!isPixels(bytes)) return notSmaller(3600)
-  try {
-    const small = await env.IMAGES.input(new Blob([bytes]).stream())
-      .transform({ width: asked.width, fit: 'scale-down' })
-      // Of a picture that moves, the first frame.
-      .output({ format: 'image/webp', quality: QUALITY, anim: false })
-    return small.response({
-      headers: {
-        'Cache-Control': 'public, max-age=31536000, immutable',
-        'Cache-Tag': `deployment-${deploymentId}`,
-      },
-    })
-  } catch (error) {
-    console.warn('A cover could not be made small', error)
-    return notSmaller(lasts(error) ? 3600 : 60)
-  }
+  return makeSmall(env, bytes, asked.width, {
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'Cache-Tag': `deployment-${deploymentId}`,
+  })
 }
 
 /** Hono throws when a request has no execution context, as in tests. */
