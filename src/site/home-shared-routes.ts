@@ -10,6 +10,13 @@ export type HomeEnv = { Bindings: Env; Variables: NoticeVariables }
 // handlers are defined from a factory bound to it rather than the app's.
 export const { defineHandler } = createFactory<HomeEnv>()
 
+/** What the shared cache is asked for (home-cache.ts). */
+export const sharedPartSchema = z.object({
+  build: z.string(),
+  lang: z.string(),
+  generation: z.string(),
+})
+
 export const recentDeckSchema = z.strictObject({
   translationAllowed: z.boolean().optional(),
   name: z.string(),

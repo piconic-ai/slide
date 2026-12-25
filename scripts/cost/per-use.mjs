@@ -123,7 +123,7 @@ export const PER_USE = {
     topMember: {
       workerRequests: 2,
       internalRequests: 0,
-      d1Queries: 19,
+      d1Queries: 20,
       cpuMs: 69,
       d1RowsRead: 3288,
       d1RowsWritten: 0,

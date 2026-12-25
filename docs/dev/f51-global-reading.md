@@ -89,6 +89,8 @@ session は、最初の問い合わせのときに開く。メンテナンス中
 - cache にあるとき: cache がそのまま答え、entrypoint は呼ばれない。読者は、複製の遅れの間、古い世代のトップを受け取る。これは、仕様で許した遅れに当たる([仕様の決めたこと](../features/f51-global-reading.md#決めたこと))。
 - cache にないとき: entrypoint が、主の世代と、gateway が読んだ世代の違いを見つけて `409` を返す(今の作り)。gateway は cache を使わずに組み立て直す。古い世代の鍵で、新しい内容を cache に入れることはない。
 
+ログイン中の人のトップも、だれも隠していなければ、スライドの一覧をこの cache から受け取る([匿名トップの中身の世代](home-generation.md#匿名トップの読み取りと検証))。D1 を順に待つ回数は、訪問者で 1 回、ログイン中の人で 5 回(うち 4 回は、だれかを確かめる分)である。cache にないときは、中身だけで 6 回かかる。`src/perf/home-round-trips.test.ts` が、増えないことを見る。
+
 ### 版のファイルの往復を 1 回にする(F51-AC7)
 
 `readAccessFacts`(`src/preview/access-store.ts`)は、公開の状態と作者の下見の session を読む 2 つの文に加えて、request の path のファイルの行を読む文を、1 つの batch で送る。以前はファイルの行を別の関数(`readDeployedFile`)で、許可の判断のあとに読んでいた。許可の判断(`decideAccess`)は、今までどおり、R2 からファイルの中身を読む前に行う。許可されなかったときは、ファイルの行を使わずに捨てる。テストは、往復を数える包みで D1 を渡して確かめる(`src/preview/delivery.test.ts` の F51-AC7)。
