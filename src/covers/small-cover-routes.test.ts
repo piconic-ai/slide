@@ -342,9 +342,15 @@ test('Given the cache of covers breaks off, When a small one is asked of the int
 
 test('F47-AC60: Given an internal URL whose cover lies on a host the service may not ask, When it is asked for, Then nothing is read', async () => {
   const { env } = envWith(picture)
-  for (const source of ['https://10.0.0.1/a.png', 'https://a.internal/a.png']) {
-    const url = `https://small-covers.internal/s1/480/${encodeURIComponent(source)}`
-    const small = await takeSmallCover(env, {}, new Request(url), () => {})
-    expect(small.status).toBe(404)
+  const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue('asked')
+  try {
+    for (const host of ['10.0.0.1', 'a.internal']) {
+      const { url } = await smallCoverName(`https://${host}/a.png`, 480)
+      const small = await takeSmallCover(env, {}, new Request(url), () => {})
+      expect(small.status).toBe(404)
+    }
+    expect(fetch).not.toHaveBeenCalled()
+  } finally {
+    fetch.mockRestore()
   }
 })

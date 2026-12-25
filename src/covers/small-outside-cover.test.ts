@@ -118,14 +118,16 @@ test('F44-AC54: Given a listed slide whose page names no image, When its small c
 test('F44-AC55: Given a listed slide that an operator hid, When its small cover is asked for, with or without a copy at hand, Then it is not found and the other site is not asked', async () => {
   const etag = (await get(small())).headers.get('ETag')!
   read.mockClear()
+  discover.mockClear()
   await drizzle(env.DB)
     .update(externalTalks)
-    .set({ hidden_at: 2 })
+    .set({ hidden_at: 2, cover_expires_at: 0 })
     .where(eq(externalTalks.id, id))
 
   for (const init of [{}, { headers: { 'If-None-Match': etag } }])
     expect((await get(small(), init)).status).toBe(404)
   expect(read).not.toHaveBeenCalled()
+  expect(discover).not.toHaveBeenCalled()
 })
 
 test('Given a width that is not made, or a number that is none, When a small cover is asked for, Then it is not found', async () => {
@@ -134,7 +136,7 @@ test('Given a width that is not made, or a number that is none, When a small cov
   expect(read).not.toHaveBeenCalled()
 })
 
-test('Given the internal cache, When an image of another site is made small, Then it is kept for a week, and one that could not be read for an hour', async () => {
+test('Given the internal cache, When an image of another site is made small, Then the answer may be kept for a week, and for an hour when the image could not be read', async () => {
   const { url } = await outsideCoverName(IMAGE, 480, Date.now())
   const take = () => takeSmallCover(env, {}, new Request(url), () => {})
 

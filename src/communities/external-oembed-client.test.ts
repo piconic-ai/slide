@@ -550,12 +550,13 @@ test.each([
       }),
   ],
   [
-    'turns out to be over 10 MB',
+    'says it is small and is over 10 MB',
     () =>
       new Response(
         new ReadableStream({
           pull: (controller) => controller.enqueue(new Uint8Array(1024 * 1024)),
         }),
+        { headers: { 'Content-Length': '3' } },
       ),
   ],
   ['is not found', () => new Response(null, { status: 404 })],
@@ -572,23 +573,36 @@ test.each([
   },
 )
 
-test('F44-AC54: Given an image that never comes, When its ten seconds are over, Then there is none', async () => {
-  const deadline = new AbortController()
-  const timeout = vi
-    .spyOn(AbortSignal, 'timeout')
-    .mockReturnValue(deadline.signal)
-  try {
-    const read = readExternalImage(cover, own, {
-      fetch: () => new Promise<Response>(() => {}),
-      addresses,
-    })
-    deadline.abort()
-    expect(await read).toBeNull()
-    expect(timeout).toHaveBeenCalledExactlyOnceWith(10_000)
-  } finally {
-    timeout.mockRestore()
-  }
-})
+test.each([
+  ['never comes', () => new Promise<Response>(() => {})],
+  [
+    'stops half way',
+    async () =>
+      new Response(
+        new ReadableStream({
+          start: (controller) => controller.enqueue(bytes),
+        }),
+      ),
+  ],
+])(
+  'F44-AC54: Given an image that %s, When its ten seconds are over, Then there is none',
+  async (_name, answer) => {
+    const deadline = new AbortController()
+    const timeout = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockReturnValue(deadline.signal)
+    try {
+      const fetch = vi.fn(answer)
+      const read = readExternalImage(cover, own, { fetch, addresses })
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce())
+      deadline.abort()
+      expect(await read).toBeNull()
+      expect(timeout).toHaveBeenCalledExactlyOnceWith(10_000)
+    } finally {
+      timeout.mockRestore()
+    }
+  },
+)
 
 test('F47-AC8: Given a public HTTP slide redirecting to HTTPS, When the final response forbids framing, Then registration learns the blocking header', async () => {
   const fetch = vi.fn(async (request: Request) =>

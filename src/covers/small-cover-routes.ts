@@ -124,7 +124,7 @@ async function makeSmall(
 /**
  * The same for an image on another site, whose address is checked there as
  * every address someone else chose. A site that does not give its image is left
- * alone for an hour.
+ * alone for an hour: each try may keep a reader waiting for ten seconds.
  */
 async function takeOutsideCover(
   env: Env,

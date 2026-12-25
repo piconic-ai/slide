@@ -56,16 +56,11 @@ async function nameOf(
     'SHA-256',
     new TextEncoder().encode(source),
   )
-  const name = (of: string) =>
-    [
-      SMALL_COVER_REVISION,
-      width,
-      of,
-      ...(week === undefined ? [] : [week]),
-    ].join('/')
+  const name = `${SMALL_COVER_REVISION}/${width}`
+  const tail = week === undefined ? '' : `/${week}`
   return {
-    url: `${INTERNAL_HOST}/${name(encodeURIComponent(source))}`,
-    tag: name(hexDigest(digest)),
+    url: `${INTERNAL_HOST}/${name}/${encodeURIComponent(source)}${tail}`,
+    tag: `${name}/${hexDigest(digest)}${tail}`,
   }
 }
 
