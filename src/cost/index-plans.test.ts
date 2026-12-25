@@ -55,23 +55,12 @@ type Added = Readonly<{
 }>
 
 const LIST = 'order by "deployments"."ready_at"'
+const NEW_SLIDES = 'order by "decks"."first_published_at"'
 const ADDED: readonly Added[] = [
   {
     index: 'deployments_ready_at',
     migration: 'migrations/0069_deployments_ready_at.sql',
     targets: [
-      {
-        screen: 'top page, a visitor (/api/public/slides)',
-        path: '/api/public/slides',
-        signedIn: false,
-        statement: LIST,
-      },
-      {
-        screen: 'top page, a member (/api/public/slides)',
-        path: '/api/public/slides',
-        signedIn: true,
-        statement: LIST,
-      },
       {
         screen: 'top page, the people a member follows (/api/home)',
         path: '/api/home',
@@ -79,6 +68,16 @@ const ADDED: readonly Added[] = [
         statement: LIST,
       },
     ],
+  },
+  {
+    index: 'decks_first_published_at',
+    migration: 'migrations/0096_decks_first_published_at.sql',
+    targets: [false, true].map((signedIn) => ({
+      screen: `top page, a ${signedIn ? 'member' : 'visitor'} (/api/public/slides)`,
+      path: '/api/public/slides',
+      signedIn,
+      statement: NEW_SLIDES,
+    })),
   },
 ]
 

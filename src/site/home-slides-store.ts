@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { z } from 'zod'
 import { notBlockedBy } from '../blocks/store'
@@ -16,13 +16,17 @@ const newSlide = z.object({
   slug: deckSlugSchema,
   title: z.string().nullable(),
   authorName: z.string().nullable(),
-  readyAt: z.number().int(),
+  /** When it first became public. */
+  publishedAt: z.number().int(),
   deploymentId: z.string(),
   coverPath: z.string().nullable(),
 })
 export type NewSlide = Readonly<z.infer<typeof newSlide>>
 
-/** Public slides, the most recently published first (F44-AC42, F44-AC50). */
+/**
+ * Public slides, those that first became public last before the others (F44-AC42,
+ * F44-AC44, F44-AC50). A new version of a slide does not bring it back.
+ */
 export async function listNewSlides(
   database: D1Database,
   {
@@ -47,25 +51,30 @@ export async function listNewSlides(
       slug: decks.slug,
       title: deployments.title,
       authorName: profiles.name,
-      readyAt: deployments.ready_at,
+      publishedAt: decks.first_published_at,
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,
     })
     .from(decks)
+    // Not to be turned around: the slides are walked by the index of their
+    // order, until there are enough (COST-AC6).
+    .crossJoin(deployments)
     .innerJoin(accounts, eq(accounts.user_id, decks.owner_user_id))
     .leftJoin(profiles, eq(profiles.user_id, accounts.user_id))
-    .innerJoin(deployments, readyListedVersion)
     .where(
       and(
+        readyListedVersion,
         notHidden,
         notMutedBy(viewer),
         notBlockedBy(viewer),
         except.length
           ? sql`${decks.id} NOT IN (SELECT value FROM json_each(${JSON.stringify(except)}))`
           : undefined,
+        // Every slide that is public has one (migration 0095).
+        isNotNull(decks.first_published_at),
         after
-          ? sql`(${deployments.ready_at} < ${after.at}
-              OR (${deployments.ready_at} = ${after.at} AND (
+          ? sql`(${decks.first_published_at} < ${after.at}
+              OR (${decks.first_published_at} = ${after.at} AND (
                 ${accounts.handle} > ${after.handle}
                 OR (${accounts.handle} = ${after.handle}
                   AND ${decks.slug} > ${after.slug}))))`
@@ -73,7 +82,7 @@ export async function listNewSlides(
       ),
     )
     // Those of the same second keep one order across pages.
-    .orderBy(desc(deployments.ready_at), accounts.handle, decks.slug)
+    .orderBy(desc(decks.first_published_at), accounts.handle, decks.slug)
     .limit(limit)
   return newSlide.array().parse(rows)
 }

@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
@@ -7,7 +8,7 @@ import {
   seedCommunity,
   seedTalkLink,
 } from '../communities/test-communities'
-import { accounts, follows, mutes } from '../db/schema'
+import { accounts, decks, deployments, follows, mutes } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
   OWNER_ID,
@@ -177,6 +178,27 @@ test('F44-AC38, F44-AC43, F44-AC44: Given a public slide in no gathering of two,
     ['/link/meet.example/meeting', '/@carol/second', '/@bob/first'],
   ])
   expect(after.slides).toEqual(['/@bob/earlier'])
+})
+
+test('F44-AC42, F44-AC44: Given a slide that was put up long ago, When it is published for the first time, Then it leads the new slides, and a new version of an older one does not bring that back', async () => {
+  await addPeople()
+  await talk('older', 100)
+  await talk('newer', 200)
+  await seedPublic(db, 'draft', 50, 'draft', BOB)
+  await orm
+    .update(decks)
+    .set({ first_published_at: 300 })
+    .where(eq(decks.id, 'draft'))
+  await orm
+    .update(deployments)
+    .set({ ready_at: 400 })
+    .where(eq(deployments.deck_id, 'older'))
+
+  expect((await open()).slides).toEqual([
+    '/@bob/draft',
+    '/@bob/newer',
+    '/@bob/older',
+  ])
 })
 
 test('F44-AC50: Given a gathering of two slides and one of three, When a reader muted an author of both, Then only the larger one is a poster to them, and the slide left of the other is among the new ones', async () => {

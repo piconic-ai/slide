@@ -152,7 +152,9 @@ const measured = (page: Page) =>
         (item) => box(item).height > 0,
       ).length,
       cut: [
-        ...document.querySelectorAll('.newcomer-name, .words > li > a'),
+        ...document.querySelectorAll(
+          '.slide-by, .newcomer-name, .words > li > a',
+        ),
       ].flatMap((name) =>
         name.scrollWidth > name.clientWidth ? [name.textContent] : [],
       ),
@@ -227,6 +229,12 @@ test('F44-AC40, F44-AC41, F44-AC42, F44-AC51: Given gatherings of several sizes,
       await page.evaluate(() => document.fonts.ready)
       const seen = await measured(page)
       expect(seen.overflow, at).toBeLessThanOrEqual(0)
+      // Nor when the last cover of a row shows its colours.
+      await page
+        .locator('.slide-list a.slide:visible')
+        .nth(slides - 1)
+        .hover()
+      expect((await measured(page)).overflow, at).toBeLessThanOrEqual(0)
       expect(seen.cut, at).toEqual([])
       expect(seen.slides, at).toBe(slides)
       checkPosters(seen.posters, sizes, width, at)

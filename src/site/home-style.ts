@@ -52,6 +52,11 @@ export const homeStyle = html`<style>
   .slide-list .slide {
     --disc: inherit;
   }
+  /* The discs of the last cover of a row reach past the screen, which does not
+     begin to scroll sideways for them. */
+  main:has(.slide-list) {
+    overflow-x: clip;
+  }
   .slide > .deck-cover {
     container-type: inline-size;
     margin: 0;
@@ -73,12 +78,10 @@ export const homeStyle = html`<style>
     min-height: 44px;
     box-sizing: border-box;
     padding: 11px 0;
-    overflow: hidden;
     color: inherit;
     font: 700 var(--text-label) / 1.3 var(--font-head);
+    overflow-wrap: anywhere;
     text-decoration: none;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   @media (min-width: 761px) and (min-height: 481px) and (orientation: landscape) {
     .slide-list {

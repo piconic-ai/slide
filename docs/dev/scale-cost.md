@@ -87,13 +87,13 @@
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | view small | 9 | 5 | 16 | 40,042 | 0 | 0 | 5 | 306 |
 | revisit small | 9 | 0 | 16 | 40,042 | 0 | 0 | 0 | 152 |
-| upload small | 7 | 0 | 72 | 136 | 43 | 5 | 7 | 706 |
+| upload small | 7 | 0 | 72 | 136 | 44 | 5 | 7 | 706 |
 | view normal | 34 | 30 | 41 | 40,117 | 0 | 0 | 30 | 641 |
 | revisit normal | 34 | 0 | 41 | 40,117 | 0 | 0 | 0 | 551 |
-| upload normal | 32 | 0 | 297 | 550 | 193 | 30 | 32 | 2,949 |
+| upload normal | 32 | 0 | 297 | 550 | 194 | 30 | 32 | 2,949 |
 | view large | 104 | 100 | 111 | 40,327 | 0 | 0 | 100 | 2,248 |
 | revisit large | 104 | 0 | 111 | 40,327 | 0 | 0 | 0 | 1,957 |
-| upload large | 102 | 0 | 927 | 1,636 | 613 | 100 | 102 | 7,316 |
+| upload large | 102 | 0 | 927 | 1,636 | 614 | 100 | 102 | 7,316 |
 | list topVisitor | 2 | 0 | 5 | 3,200 | 0 | 0 | 0 | 31 |
 | list topMember | 2 | 0 | 19 | 3,288 | 0 | 0 | 0 | 69 |
 | list profile | 1 | 0 | 9 | 30,473 | 0 | 0 | 0 | 138 |
@@ -365,6 +365,14 @@ CREATE INDEX deployments_ready_at ON deployments (ready_at);
 
 migration は 1 つ(`0069_deployments_ready_at.sql`)で、割り当てのもう 1 つは使わなかった。空いた番号は、統合の作業で、後ろの migration を付け替えて詰めた(番号の対応は [第四スコープの統合の記録](scope4-integration.md#migration) にある)。
 
+2026-12-26 に、もう 1 つ足した(`migrations/0096_decks_first_published_at.sql`)。新しいトップの「あたらしいスライド」は、版が ready になった日ではなく、スライドを初めて公開した日(`decks.first_published_at`)の新しい順に並べる(F44-AC44)。
+
+```sql
+CREATE INDEX decks_first_published_at ON decks (first_published_at);
+```
+
+SQLite は、放っておくと版の表から読み始めて、この索引を使わない。そこで、スライドの表を外側にする `CROSS JOIN` で書いて、順を決めている(`listNewSlides`、`src/site/home-slides-store.ts`)。`/api/public/slides` の読む行は、ログインしていない人で 50,000 → 44、ログインした人で 50,005 → 49 になった。1 回のアップロードで書く行は 1 行増える。
+
 ### 索引で減らせないもの
 
 理由と案だけを書く。直さない(問い合わせの作り直しは、この作業の範囲外である)。
@@ -403,7 +411,7 @@ migration は 1 つ(`0069_deployments_ready_at.sql`)で、割り当てのもう 
 | COST-AC3 | 単価の表のすべての行に、公式の文書の URL と、確かめた日がある | `scripts/cost/formula.pure.test.mjs` |
 | COST-AC4 | 試験の台本は、本番の origin(`slide.community`、`slideusercontent.com` とその下)を、大文字、末尾の点、ポート、サブドメイン、`http`、全角、`%2E` の綴りでも指定すると、1 本も送らずに断る。台本が送る先(ページが指す先)も、本番なら送らずに止まる | `scripts/load/guard.pure.test.mjs`、`load.pure.test.mjs`、`run.test.mjs`(プロセスとして) |
 | COST-AC5 | 試験の台本は、ローカルの起動に向けて短く走らせると、応答の時間の分布とステータスごとの数と `429` の割合を出す。同じ IP からの 300 人、50 本のアップロードの形を取る | `scripts/load/load.pure.test.mjs`、`data.pure.test.mjs`、`run.test.mjs`(小さな行き先のサーバー)。ローカルの開発サーバーに向けて、3 つとも手で走らせた(上) |
-| COST-AC6 | 足した索引(`deployments_ready_at`)のそれぞれについて、対象の問い合わせの読む行の数が、足す前より減っている。計画が索引を使う。migration は索引を足すだけである | `src/cost/index-plans.test.ts` |
+| COST-AC6 | 足した索引(`deployments_ready_at`、`decks_first_published_at`)のそれぞれについて、対象の問い合わせの読む行の数が、足す前より減っている。計画が索引を使う。migration は索引を足すだけである | `src/cost/index-plans.test.ts` |
 | COST-AC7 | 足した索引で、同じ画面の答えが変わらず、ほかの問い合わせ(アップロードとスライドのページ)の読む行が増えず、書く行の増えが 4 行以内である。既存のテストの結果は変わらない | `src/cost/index-plans.test.ts`、CI の全件 |
 | COST-AC12 | store と schema の外で D1 に触れるファイルは、既知の 3 つだけで、増えない | `scripts/db-access.test.mjs` |
 | COST-AC8 | アップロード 1 回の要求、R2 の書き込み、D1 の行を、小さい・普通・大きいの 3 つで数え、表(`per-use.mjs`)と合う。外への通信は 0 | `src/cost/per-use.test.ts` |

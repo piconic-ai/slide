@@ -65,6 +65,7 @@ export const decks = sqliteTable(
     hidden_by: text(),
   },
   (table) => [
+    index('decks_first_published_at').on(table.first_published_at),
     check(
       'deck_hidden_reason',
       sql`${table.hidden_reason} IS NULL OR length(${table.hidden_reason}) BETWEEN 1 AND 500`,
