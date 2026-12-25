@@ -28,7 +28,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: pullfrog/pullfrog@v0.1.171
+      - uses: pullfrog/pullfrog@v0.1.195
         with:
           # One of Pullfrog's own names, which follow the latest version of a tier. `effort` did not apply to
           # `openai/gpt-6.1-sol`, a version Pullfrog does not list.
