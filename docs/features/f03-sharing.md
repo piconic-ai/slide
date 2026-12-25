@@ -278,7 +278,7 @@
 
 ## 決めたこと
 
-2026-12-25 に、依頼者が、新しい見た目の相談([#1563](https://github.com/piconic-ai/slide/issues/1563))で、スライドのページと共通の枠を決めた。ラフ: https://claude.ai/artifact/Tmqon7i4vczcB1YbQei5F5 、見本帳: https://claude.ai/artifact/PwbMQhCiro6xWWbR9c78JF 、ロゴ: https://claude.ai/artifact/DfWCtrWLZCQEH7F941VLBq
+2026-12-25 に、依頼者が、新しい見た目の相談([#1563](https://github.com/piconic-ai/slide/issues/1563))で、スライドのページと共通の枠を決めた。モック: [slide.html](../mocks/redesign/slide.html)、見本帳: [parts.html](../mocks/redesign/parts.html)
 
 - 画面は、ロゴをそのまま大きくした形にする。左上の丸は話した人、右下の丸は読む人で、その間にスライドがある。
 - 色えらびと、開いたままの付箋は、見る画面に置かない(「ちょっと邪魔に見える」)。付箋は、しるしだけを出し、押したときに [スライドに付箋を貼って、あとで読み返す](f48-sticky-notes.md) の画面が開く。
@@ -296,7 +296,7 @@
 | F03-AC211 の高さ 40px と、F03-AC212 の押せる範囲 40px 四方 | どちらも 44px 以上(`DESIGN.md`) |
 | F03-AC214、F03-AC215 の、ページ数が行の右端にあること | F03-AC225。ページ数は「全画面」の左どなり |
 | F03-AC219 と、[コミュニティに外部のスライドを集める](f46-external-talks.md) の F46-AC50 の、表紙がないときと読めないときの黒い面 | 白い面に題名(`DESIGN.md` の「一覧」) |
-| [スライドに付箋を貼って、あとで読み返す](f48-sticky-notes.md) の F48-AC1、F48-AC65、F48-AC69、F48-AC73 の、付箋のアイコンが「スライドの下」にあること | F03-AC225、F03-AC226。塗られる条件と、押したときの動きは残す |
+| [スライドに付箋を貼って、あとで読み返す](f48-sticky-notes.md) の F48-AC1、F48-AC65、F48-AC69、F48-AC73 の、付箋のアイコンが「スライドの下」にあること | F03-AC225、F03-AC226。塗られる条件と、押したときの動きは残す。塗る色は黒ではなく、丸の上の文字の色(`DESIGN.md` の「色」の表)にする |
 | F03-AC177(表紙の縁の太さ) | `DESIGN.md` の値(内側に重ねる 1.5px の透過 12% の黒)。`border` にしないことは残す |
 | F03-AC218(操作の並びと、「全画面」の場所) | F03-AC225、F03-AC226 |
 

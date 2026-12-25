@@ -2,7 +2,9 @@
 
 2026-12-25 に決めた新しい見た目([DESIGN.md](../../DESIGN.md))へ、サイトの画面を移す順番と、作り方を書く。何を満たすかは、それぞれの仕様の受け入れ条件にある。
 
-相談のページ(ラフ。正本ではない): [トップ](https://claude.ai/artifact/1Qu1nojwFtyNZZSceJjNYg)、[一覧とスライドのページ](https://claude.ai/artifact/Tmqon7i4vczcB1YbQei5F5)、[見本帳](https://claude.ai/artifact/PwbMQhCiro6xWWbR9c78JF)、[順番](https://claude.ai/artifact/VD2m69mZREhs8FpD97hrLp)、[ロゴ](https://claude.ai/artifact/DfWCtrWLZCQEH7F941VLBq)。ロゴの SVG は、ロゴのページに付いている。
+画面の見本は、この文書と同じリポジトリの [モック](#モック) にある。
+
+相談のページ(依頼者だけが開ける。正本ではない): [トップ](https://claude.ai/artifact/1Qu1nojwFtyNZZSceJjNYg)、[一覧とスライドのページ](https://claude.ai/artifact/Tmqon7i4vczcB1YbQei5F5)、[見本帳](https://claude.ai/artifact/PwbMQhCiro6xWWbR9c78JF)、[順番](https://claude.ai/artifact/VD2m69mZREhs8FpD97hrLp)、[ロゴ](https://claude.ai/artifact/DfWCtrWLZCQEH7F941VLBq)。ロゴの SVG は、ロゴのページに付いている。
 
 ## 順番
 
@@ -21,6 +23,26 @@
 - トップの `アップロード` のボタン(F03-AC220)は、行き先の `/upload` ができる 2 回目に出す。
 - 4 回目と 5 回目の画面のうち、ラフがあるのは、集まり、スライドの管理、設定である。ほかは、作る前にラフを依頼者に見せる。
 - 利用者がまだいないので、前の見た目に戻す設定や、両方を出し分ける仕組みは作らない。
+
+## モック
+
+`docs/mocks/redesign/` に、決まった画面の HTML のモックを置く。ファイルをブラウザーで直接開ける。ビルドもサーバーも要らない。下の帯で、ほかの画面と、日本語・英語に切り替えられる。
+
+| ファイル | 画面 | 仕様 |
+| --- | --- | --- |
+| [parts.html](../mocks/redesign/parts.html) | 見本帳(18 種類の部品) | [DESIGN.md](../../DESIGN.md#部品) |
+| [top.html](../mocks/redesign/top.html) | トップ | F44-AC37〜F44-AC51 |
+| [gathering.html](../mocks/redesign/gathering.html) | 集まりのページ | F45-AC52〜F45-AC54 |
+| [slide.html](../mocks/redesign/slide.html) | スライドのページ | F03-AC224〜F03-AC232 |
+| [upload.html](../mocks/redesign/upload.html) | アップロード | F22-AC55〜F22-AC61 |
+| [manage.html](../mocks/redesign/manage.html) | スライドの管理 | DESIGN.md、F52-AC7 |
+| [settings.html](../mocks/redesign/settings.html) | 設定 | DESIGN.md |
+
+- 値は `parts.css` にまとまっている。食い違ったときは、`DESIGN.md` と仕様が正しい。モックのほうを直す。
+- モックは見本で、サイトのコードではない。サイトから読み込まず、`mock.js` を写して使わない。部品は registry から取り込んで作る。
+- 集まり、スライド、人の名前は、すべて架空である。実在の人の顔、名前、スライドの表紙を入れない。
+- ロゴの図形は、まだ入れていない。スライドの色のしるしも、2 つの丸で代えている。
+- **画面を作る、または並びを変える PR には、その画面のモックを一緒に置く。** まだモックのない画面(プロフィール、コミュニティ、編集、ログインなど)は、先にモックだけの PR を出し、依頼者が見てから作る。モックは claude.ai のアーティファクトにも置き、PR の本文にリンクを書く。
 
 ## registry の部品を取り込む
 
@@ -69,7 +91,7 @@
 [一覧とスライドを、動きで行き来する](../features/f53-slide-transitions.md) を作るときの、ラフで分かったこと。
 
 - スライドのページの応答は、2026-12-25 の測定で 0.4〜1.2 秒だった。応答を待ってから動かすと、もっさりする。押したらすぐに、一覧にある表紙、色、作者の名前だけで先に開き、中身はあとから入れる。
-- Safari のエンジンでは、動いている途中にページの移動を始めると、動きが止まる。本物のページへの移動は、動きが終わってから始める。先読みは、Chromium では効き、Safari のエンジンでは効かなかった。
+- Safari のエンジンでは、動いている途中にページの移動を始めると、動きが止まる。本物のページへの移動は、動きが終わってから始める。先読みは、Chromium では効き、Safari のエンジンでは効かなかった。そのぶん、操作できるスライドが届くのが、動きの長さだけ遅れる。遅れの大きさは、まだ測っていない。
 - 大きい画像の読み込みを待たない。大きい画像が届くまで、一覧の表紙をそのまま使う。
 - スライドのページは CSP がほかの画面と違い、行き来はページ全体の移動である(F03-AC72)。動きのために CSP を広げない(F53-AC9)。
 - 動きの長さ: 丸は、はねる動きで 0.34 秒。スライドは、はねない動きで 0.23 秒。

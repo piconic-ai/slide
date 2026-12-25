@@ -126,7 +126,7 @@
 
 ## 決めたこと
 
-2026-12-25 に、依頼者が、新しい見た目の相談([#1563](https://github.com/piconic-ai/slide/issues/1563))で、トップを次のように決めた。ラフ: https://claude.ai/artifact/1Qu1nojwFtyNZZSceJjNYg
+2026-12-25 に、依頼者が、新しい見た目の相談([#1563](https://github.com/piconic-ai/slide/issues/1563))で、トップを次のように決めた。モック: [top.html](../mocks/redesign/top.html)
 
 - 集まりから始める(「A のようにスライドを沢山並べるのは賑やかで面白い」)。ふれたスライドは大きくしない(「うるさい感じがした」)。
 - 集まりが増えたら、大と小の 2 つの大きさで並べる(「動きがあって面白い」)。

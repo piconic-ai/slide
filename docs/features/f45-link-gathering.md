@@ -109,7 +109,7 @@ HTML のスライドは、リンクでつながる。スライドの中のリン
 
 ## 決めたこと
 
-2026-12-25 に、依頼者が、新しい見た目の相談([#1563](https://github.com/piconic-ai/slide/issues/1563))で、集まりのページを、トップのポスターを大きくした形にすると決めた。ポスターの見出しを押すと、同じ見出しの下に、スライドが読める大きさで並ぶ。ラフ: https://claude.ai/artifact/1Qu1nojwFtyNZZSceJjNYg#g-yapc
+2026-12-25 に、依頼者が、新しい見た目の相談([#1563](https://github.com/piconic-ai/slide/issues/1563))で、集まりのページを、トップのポスターを大きくした形にすると決めた。ポスターの見出しを押すと、同じ見出しの下に、スライドが読める大きさで並ぶ。モック: [gathering.html](../mocks/redesign/gathering.html)
 
 それより前の決定:
 
