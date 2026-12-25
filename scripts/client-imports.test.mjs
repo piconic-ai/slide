@@ -43,24 +43,28 @@ const packageOf = (specifier) =>
     (name) => specifier === name || specifier.startsWith(name + '/'),
   )
 
-/** The shortest way from a component to each of those packages, as a line. */
+/** What a file loads when it runs: the sources, and the packages of the server. */
+function loadedBy(path) {
+  const modules = files
+    .get(path)
+    .imports.filter(({ typesOnly }) => !typesOnly)
+    .map(({ module }) => module)
+  return {
+    packages: modules.flatMap((module) => packageOf(module) ?? []),
+    sources: modules.flatMap((module) => fileOf(path, module) ?? []),
+  }
+}
+
+/** The shortest way from a source to each of those packages, as a line. */
 function waysOut(start) {
-  const before = new Map([[start, null]])
-  const found = []
-  for (const path of before.keys())
-    for (const { module, typesOnly } of files.get(path).imports) {
-      if (typesOnly) continue
-      const name = packageOf(module)
-      if (name) {
-        const way = [name]
-        for (let at = path; at !== null; at = before.get(at)) way.unshift(at)
-        found.push(way.join(' > '))
-        continue
-      }
-      const next = fileOf(path, module)
-      if (next !== null && !before.has(next)) before.set(next, path)
-    }
-  return found
+  const ways = new Map([[start, start]])
+  // A source found on the way is visited in its turn.
+  for (const [path, way] of ways)
+    for (const next of loadedBy(path).sources)
+      if (!ways.has(next)) ways.set(next, `${way} > ${next}`)
+  return [...ways].flatMap(([path, way]) =>
+    loadedBy(path).packages.map((name) => `${way} > ${name}`),
+  )
 }
 
 /** What is built for the browser beside the components, as the builds name it. */
