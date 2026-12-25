@@ -28,7 +28,7 @@ test.each([
   '/settings',
   '/',
 ])(
-  'F03-AC49: Given a link to the service page %s, When it is followed, Then the page moves inside the frame',
+  'F03-AC233: Given a link to the service page %s, When it is followed, Then the page moves inside the frame',
   (path) => {
     expect(movesInFrame(link({ href: `https://slide.example${path}` }))).toBe(
       true,
@@ -72,11 +72,11 @@ test.each([
   },
 )
 
-test('F03-AC49: Given a link whose target is the same frame, When it is followed, Then it moves inside the frame', () => {
+test('F03-AC233: Given a link whose target is the same frame, When it is followed, Then it moves inside the frame', () => {
   expect(movesInFrame(link({ target: '_self' }))).toBe(true)
 })
 
-test('F03-AC49: Given a link to a place on the same page, When it is followed, Then the browser scrolls to it', () => {
+test('F03-AC233: Given a link to a place on the same page, When it is followed, Then the browser scrolls to it', () => {
   expect(movesInFrame(link({ href: `${HERE}#notes` }))).toBe(false)
   expect(
     movesInFrame(
@@ -85,11 +85,11 @@ test('F03-AC49: Given a link to a place on the same page, When it is followed, T
   ).toBe(true)
 })
 
-test('F03-AC49: Given the language switch, When it is followed, Then it is a whole page load', () => {
+test('F03-AC233: Given the language switch, When it is followed, Then it is a whole page load', () => {
   expect(movesInFrame(link({ href: `${HERE}?lang=en` }))).toBe(false)
 })
 
-test('F03-AC49: Given addresses that cannot be read, When they are followed, Then it is a whole page load', () => {
+test('F03-AC233: Given addresses that cannot be read, When they are followed, Then it is a whole page load', () => {
   expect(movesInFrame(link({ href: 'not a url' }))).toBe(false)
   expect(movesInFrame(link({ from: 'nowhere' }))).toBe(false)
 })
@@ -219,7 +219,7 @@ test.each([
   '/help',
   '/notifications',
 ])(
-  'F03-AC49: Given the path %s, When it is asked, Then it is a page of the frame',
+  'F03-AC233: Given the path %s, When it is asked, Then it is a page of the frame',
   (path) => {
     expect(isWholePagePath(path)).toBe(false)
   },

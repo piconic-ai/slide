@@ -10,7 +10,7 @@ const directive = (policy: string, name: string) =>
     ?.split(' ')
     .slice(1)
 
-test('F44-AC31, F44-AC54: Given the policy that the lists share, When the one of the top page is made, Then only styles and images differ, the images of any site among them for the covers that lie there', () => {
+test('F44-AC54, F44-AC57: Given the policy that the lists share, When the one of the top page is made, Then only styles and images differ, the images of any site among them for the covers that lie there', () => {
   const differs = /^(style|img)-src /
   const others = (policy: string) =>
     policy.split('; ').filter((part) => !differs.test(part))
@@ -26,7 +26,7 @@ test('F44-AC31, F44-AC54: Given the policy that the lists share, When the one of
   }
 })
 
-test('F44-AC31: Given the two policies, When a move between their pages is judged, Then only a page that may show the images of any site leads to the top page without a page load', () => {
+test('F44-AC58: Given the two policies, When a move between their pages is judged, Then only a page that may show the images of any site leads to the top page without a page load', () => {
   // The pages that share the policy serve it with style-src 'self'.
   const shared = homePagePolicy(CONTENT).replace(
     "style-src 'unsafe-inline'",

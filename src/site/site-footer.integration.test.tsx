@@ -4,7 +4,7 @@ import { SiteFooter } from '@/components/SiteFooter'
 import { REPOSITORY_URL } from './footer'
 import { withoutBfMarks } from './test-bf-marks'
 
-test('F03-AC49: Given the Japanese home page, When rendered, Then the footer preserves its markup', () => {
+test('F03-AC233: Given the Japanese home page, When rendered, Then the footer preserves its markup', () => {
   const html = String(
     <SiteFooter lang="ja" url={new URL('https://example.test/')} />,
   )
@@ -13,7 +13,7 @@ test('F03-AC49: Given the Japanese home page, When rendered, Then the footer pre
   )
 })
 
-test('F03-AC49: Given an English page with reserved query characters, When rendered, Then the footer preserves its markup', () => {
+test('F03-AC233: Given an English page with reserved query characters, When rendered, Then the footer preserves its markup', () => {
   const html = String(
     <SiteFooter
       lang="en"
@@ -26,7 +26,7 @@ test('F03-AC49: Given an English page with reserved query characters, When rende
   )
 })
 
-test('F03-AC49: Given a maintenance page, When rendered, Then the footer preserves its markup', () => {
+test('F03-AC233: Given a maintenance page, When rendered, Then the footer preserves its markup', () => {
   const html = String(
     <SiteFooter
       lang="ja"

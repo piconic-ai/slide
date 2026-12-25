@@ -168,7 +168,7 @@ test.each(PAGES)(
 const MOVING_PAGES = PAGES.filter(([, path]) => !path.startsWith('/uploads/'))
 
 test.each(MOVING_PAGES)(
-  'F03-AC49: Given %s, When it is opened, Then only the page and the footer language links are replaced, with the header and footer around the main',
+  'F03-AC233: Given %s, When it is opened, Then only the page and the footer language links are replaced, with the header and footer around the main',
   async (_name, path, signedIn) => {
     const response = await server.fetch(
       new Request(`${TEST_ORIGIN}${path}`, {
@@ -203,7 +203,7 @@ test.each(MOVING_PAGES)(
   },
 )
 
-test('F03-AC49: Given the receipt page of an upload, When it is opened, Then it is not a region of the router, and a move to it is a page load', async () => {
+test('F03-AC233: Given the receipt page of an upload, When it is opened, Then it is not a region of the router, and a move to it is a page load', async () => {
   const page = await (
     await server.fetch(new Request(`${TEST_ORIGIN}/uploads/x`), env)
   ).text()
