@@ -6,7 +6,7 @@
 
 | 経路 | 利用者・表示条件 | 現在の描画・操作 | 移行先 | 検証 |
 | --- | --- | --- | --- | --- |
-| / | 匿名、会員、保守告知、ja/en。言語別 SSG に閲覧者情報を合成 | src/routes/index.get.ts、HomeTabs、HomeTimeline、固定 style を埋め込み | U06〜U09。先頭最大12件を SSR し、匿名 HTML のみ共有 | src/site/home-routes.test.ts、src/site/home-timeline.browser.test.ts |
+| / | 匿名、会員、保守告知、ja/en。言語別 SSG に閲覧者情報を合成 | src/routes/index.get.ts、homeContent、共通 CSS | U06〜U09。中身の全部を SSR し、匿名 HTML のみ共有 | src/site/home-content.test.ts、src/site/home-routes.test.ts、src/site/home-page.browser.test.ts |
 | /@コミュニティ/edit | 管理者は編集、その他は 404。保存時には入力エラー・競合も表示 | handle-routes → showCommunityEdit → editPageBody、管理者・モデレーターパネル、AccountPicker | U01・U02。共通 CSS、管理者認可後の JSX、選択・任命・解除 | src/communities/edit.test.ts、src/site/account-picker.browser.test.tsx |
 | /help | 保守中も利用可能。登録方式と言語で記事集合が変わる | helpEntryPage、検索フォーム | U10・U11。固定部分をビルドし、設定・言語を入口で選択 | src/help/routes.test.ts |
 | /help?q=検索語 | 空の検索は入口、有効な検索語は結果ページ。結果に noindex | helpSearchPage、検索結果と該当なし表示 | U11。検索語と結果に応じて描画 | src/help/help.browser.test.ts |
@@ -55,7 +55,7 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 
 ### 資料カードの操作
 
-トップ、コミュニティの各回、リンク集、外部資料の関連欄の内部カードは `CompactSlideCover` を使う。マウスの位置に応じ、指しているページ画像だけを読み、離脱・ウィンドウのフォーカス喪失・部品の破棄で表紙に戻る。タッチ・Enter・JavaScript 無効時の行き先は初回 HTML の通常リンクである。外部カードは掲載元が指定した題名・発表者と遅延読込の表紙を表示し、ページ画像を要求しない。`src/site/home-flip.browser.test.ts` と `src/site/home-cover.browser.test.ts` で確認する。
+トップ、コミュニティの各回、リンク集、外部資料の関連欄の内部カードは `CompactSlideCover` を使う。マウスの位置に応じ、指しているページ画像だけを読み、離脱・ウィンドウのフォーカス喪失・部品の破棄で表紙に戻る。タッチ・Enter・JavaScript 無効時の行き先は初回 HTML の通常リンクである。外部カードは掲載元が指定した題名・発表者と遅延読込の表紙を表示し、ページ画像を要求しない。`src/site/home-flip.browser.test.ts` と `src/site/home-page.browser.test.ts` で確認する。
 
 個人プロフィール・コミュニティの「スライド」タブと引用先の一覧には通常サイズの表紙がある。既存の題名、代替表示、作者・公開状態を維持する。旧 HTML の `data-slide-preview` は固定配布の `/share.js` が引き続き処理する。新しい表紙はこの印を出さない。
 
@@ -122,7 +122,7 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 | 管理 /terms、/privacy、/privacy/external | 法的文書を legalPage で表示。ja/en と保守時の公開を維持し、U10・U11 で固定本文を配信 | src/site/legal-pages.test.ts、F34 |
 | 管理 /contact | 問い合わせ先。ヘルプから来た場合に記事を記録するため、入口で参照元を読む | src/site/legal-pages.test.ts、F40-AC13 |
 | 管理 /goodbye | 退会後の文書。アカウント削除フォームから 303 で到達 | src/site/goodbye-page.ts、U12 |
-| 管理 /communities | 読者向けの新着コミュニティ一覧。トップのカルーセルとは別にページを開ける | U11、F30-AC46・47・53 |
+| 管理 /communities | 読者向けの新着コミュニティ一覧。トップの「コミュニティ」とは別にページを開ける | U11、F30-AC46・47・53 |
 | 管理 /communities/new | 新規コミュニティの入力とエラー表示。リンク先を持ち込む場合もある | U12、src/communities/routes.test.ts |
 | 管理の未登録経路、例外を返す既存経路 | 404・サーバーエラーは app.notFound・onError が処理し計測。停止中の本人は専用 HTML を 403 で返す。API の停止応答は JSON | U12、F40-AC14、src/share/suspensions.test.ts |
 | 管理の保守対象経路 | 保守ミドルウェアが通常経路の手前で応答。法的文書・問い合わせ・ヘルプは先に登録されており閲覧可能 | U12、F38、src/app/routes.tsx |
