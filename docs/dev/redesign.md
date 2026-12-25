@@ -86,9 +86,9 @@ GitHub は、HTML を、制限のある枠の中に出す(2026-12-25 に、表�
 
 **`dialog` と `alert-dialog`。** registry の作りは `<div role="dialog">` で、開いている間に後ろを操作できなくする働きと、閉じたあとにフォーカスを元へ戻す働きがない([#1022 の試行](https://github.com/piconic-ai/slide/issues/1022))。取り込んだうえで、部品の名前と使い方は残し、中身をネイティブの `<dialog>` と `showModal()` に替える。いまの確認の画面のテスト(F27-AC53、F27-AC58 など)は、期待を変えない。
 
-**registry にないもの。** スライドの表紙とポスターは、slide だけの部品として書く。アップロードの枠は、registry の `button`、`input-group`、`progress` を組み合わせて作る。ui.barefootjs.dev の [file-upload](https://ui.barefootjs.dev/components/file-upload) は、取り込めないドキュメントの例なので、並びと言葉の参考にする。
+**registry にないもの。** スライドの表紙とポスターは、slide だけの部品として書く。アップロードの枠は、registry の `button`、`input`、`progress` を組み合わせて作る。ui.barefootjs.dev の [file-upload](https://ui.barefootjs.dev/components/file-upload) は、取り込めないドキュメントの例なので、並びと言葉の参考にする。
 
-**検査。** 画面のファイルに、生の `<button>`、`<input>`(`type="hidden"` を除く)、`<textarea>`、`<select>` が増えたら、CI が落ちる(`scripts/raw-elements.test.mjs`)。まだ置き換えていない分は、そのファイルの「既知の一覧」にあり、減らすだけにする。`components/ui/` の中は数えない。押すと移るリンクは `<a>` のままにし、ボタンと同じクラス(`button-primary`、`button-secondary`、`button-danger`)を付ける。
+**検査。** 画面のファイルに、生の `<button>`、`<input>`(`type="hidden"` を除く)、`<textarea>`、`<select>`、`<progress>` が増えたら、CI が落ちる(`scripts/raw-elements.test.mjs`)。まだ置き換えていない分は、そのファイルの「既知の一覧」にあり、減らすだけにする。`components/ui/` の中は数えない。押すと移るリンクは `<a>` のままにし、ボタンと同じクラス(`button-primary`、`button-secondary`、`button-danger`)を付ける。
 
 ## 書体の配信
 

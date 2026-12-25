@@ -28,6 +28,8 @@ let browser: Browser
 const SETTLE = { timeout: 60000 }
 vi.setConfig({ testTimeout: 120000, hookTimeout: 60000 })
 const ZONE = '[data-drop-zone="new"]'
+/** Where a slide is put, signed in or not (F22-AC55). */
+const PAGE = '/upload'
 const talk = {
   name: 'Kept Talk.html',
   type: 'text/html',
@@ -64,9 +66,9 @@ const kept = (page: Page) =>
         }
       }),
   )
-/** A visitor who is not signed in picks a file on the top page. */
+/** A visitor who is not signed in picks a file on the page to upload. */
 async function pickSignedOut(options: Parameters<typeof openPage>[3] = {}) {
-  const visit = await openPage(browser, env, '/', options)
+  const visit = await openPage(browser, env, PAGE, options)
   await ready(visit.page)
   await dropFiles(visit.page, ZONE, [talk])
   await expect
@@ -87,7 +89,7 @@ afterAll(async () => {
   await platform.dispose()
 })
 
-test('F22-AC9: Given a visitor who is not signed in, When they pick a file on the top page, Then the frame shows the file\’s name and size with the way to sign in, and nothing is sent to the service', async () => {
+test('F22-AC9: Given a visitor who is not signed in, When they pick a file on the page to upload, Then the frame shows the file\’s name and size with the way to sign in, and nothing is sent to the service', async () => {
   const { page, exchanges, errors } = await pickSignedOut()
   const zone = page.locator(ZONE)
 
@@ -100,7 +102,7 @@ test('F22-AC9: Given a visitor who is not signed in, When they pick a file on th
   const link = zone.getByRole('link', { name: 'ログインして続ける' })
   // Each showing of a kept file has its own token for the sign-in.
   expect(await link.getAttribute('href')).toMatch(
-    /^\/login\?to=top&drop=[0-9a-f-]{36}$/,
+    /^\/login\?to=upload&drop=[0-9a-f-]{36}$/,
   )
   expect(
     await zone.getByRole('button', { name: '別のファイルにする' }).isVisible(),
@@ -110,7 +112,9 @@ test('F22-AC9: Given a visitor who is not signed in, When they pick a file on th
   )
   // The line turns solid, and the button to choose is out of the way.
   expect(
-    await zone.evaluate((element) => getComputedStyle(element).borderTopStyle),
+    await zone
+      .locator('.drop-frame')
+      .evaluate((element) => getComputedStyle(element).borderTopStyle),
   ).toBe('solid')
   expect(await zone.locator('[data-drop-choose]').isVisible()).toBe(false)
   // Only reads went out: who is signed in, and the page's own files.
@@ -121,7 +125,7 @@ test('F22-AC9: Given a visitor who is not signed in, When they pick a file on th
   await page.context().close()
 })
 
-test('F22-AC42: Given a file kept before signing in, When the visitor presses "Sign in to continue" and comes back signed in, Then the file is received once, and returning to the top page with Back, directly or in another tab sends nothing more', async () => {
+test('F22-AC42: Given a file kept before signing in, When the visitor presses "Sign in to continue" and comes back signed in, Then the file is received once, and returning to the page with Back, directly or in another tab sends nothing more', async () => {
   const { page, exchanges } = await pickSignedOut({
     signIn: () => signIn(env, 'alice'),
   })
@@ -144,16 +148,16 @@ test('F22-AC42: Given a file kept before signing in, When the visitor presses "S
   expect(
     await db.select({ public: decks.public_deployment_id }).from(decks),
   ).toEqual([{ public: null }])
-  // The file is not kept any longer: the top page again sends nothing.
+  // The file is not kept any longer: the page again sends nothing.
   const sent = writes(exchanges).length
   await page.goBack()
   await ready(page)
   expect(writes(exchanges)).toHaveLength(sent)
-  await page.goto(`${TEST_ORIGIN}/`)
+  await page.goto(TEST_ORIGIN + PAGE)
   await ready(page)
   expect(await kept(page)).toBeNull()
   expect(writes(exchanges)).toHaveLength(sent)
-  const other = await openPage(browser, env, '/', {
+  const other = await openPage(browser, env, PAGE, {
     cookie: await signIn(env, 'alice'),
     context: page.context(),
   })
@@ -164,13 +168,13 @@ test('F22-AC42: Given a file kept before signing in, When the visitor presses "S
   await page.context().close()
 })
 
-test('F22-AC11: Given a file someone kept and walked away from, When another person signs in from the header and opens the top page, Then nothing is sent in their name, they see the ordinary top page, and the file is not kept for the next visitor', async () => {
+test('F22-AC11: Given a file someone kept and walked away from, When another person signs in from the header and opens the page, Then nothing is sent in their name, they see the ordinary page, and the file is not kept for the next visitor', async () => {
   const before = await pickSignedOut()
   await before.page.close()
   // Signed in elsewhere: no "continue" was pressed for this file.
   const cookie = await signIn(env, 'alice')
 
-  const { page, exchanges, errors } = await openPage(browser, env, '/', {
+  const { page, exchanges, errors } = await openPage(browser, env, PAGE, {
     cookie,
     context: before.page.context(),
   })
@@ -182,14 +186,14 @@ test('F22-AC11: Given a file someone kept and walked away from, When another per
   expect(await zone.getAttribute('data-picked')).toBeNull()
   expect(await zone.getAttribute('data-busy')).toBeNull()
   expect(await zone.locator('[data-drop-title]').textContent()).toBe(
-    'スライドをここにドロップ',
+    'ここにファイルをドラッグ&ドロップ',
   )
   expect(await zone.locator('[role="alert"]').count()).toBe(0)
   expect(errors).toEqual([])
   // The file is gone: the next visitor who is not signed in, who may be
   // someone else, is not shown its name.
   expect(await kept(page)).toBeNull()
-  const visitor = await openPage(browser, env, '/', {
+  const visitor = await openPage(browser, env, PAGE, {
     context: before.page.context(),
   })
   await ready(visitor.page)
@@ -200,7 +204,7 @@ test('F22-AC11: Given a file someone kept and walked away from, When another per
   await page.context().close()
 })
 
-test('F22-AC42: Given someone pressed "continue" and walked away at the login page, When another person signs in from the header in the same tab and opens the top page, Then the file is not received in their name, and it is not kept for the next visitor', async () => {
+test('F22-AC42: Given someone pressed "continue" and walked away at the login page, When another person signs in from the header in the same tab and opens the page, Then the file is not received in their name, and it is not kept for the next visitor', async () => {
   const session: { cookie?: string } = {}
   const { page, exchanges } = await pickSignedOut({
     // The sign-in goes nowhere: it is abandoned on the way to the login page.
@@ -219,7 +223,7 @@ test('F22-AC42: Given someone pressed "continue" and walked away at the login pa
 
   // Someone else signs in from the header, which lands on their slides.
   session.cookie = await signIn(env, 'alice')
-  await page.goto(`${TEST_ORIGIN}/`)
+  await page.goto(TEST_ORIGIN + PAGE)
   await ready(page)
   await expect.poll(() => kept(page), SETTLE).toBeNull()
 
@@ -229,12 +233,12 @@ test('F22-AC42: Given someone pressed "continue" and walked away at the login pa
   await page.context().close()
 })
 
-test('F22-AC11: Given a kept file, When the top page is opened signed in in another tab before "continue" is pressed, Then the file is forgotten there, and the sign-in comes back to the ordinary top page with nothing sent', async () => {
+test('F22-AC11: Given a kept file, When the page is opened signed in in another tab before "continue" is pressed, Then the file is forgotten there, and the sign-in comes back to the ordinary page with nothing sent', async () => {
   const first = await pickSignedOut({ signIn: () => signIn(env, 'alice') })
   const cookie = await signIn(env, 'alice')
   // Another tab of the same browser, already signed in: it has no mark,
   // and whoever is signed in there may not be who kept the file.
-  const other = await openPage(browser, env, '/', {
+  const other = await openPage(browser, env, PAGE, {
     cookie,
     context: first.page.context(),
   })
@@ -244,7 +248,7 @@ test('F22-AC11: Given a kept file, When the top page is opened signed in in anot
 
   // Record every navigation of the tab before pressing "continue": the
   // sign-in can bounce through the login page and back faster than a wait
-  // for the login URL can observe, and the tab already sits on the top page.
+  // for the login URL can observe, and the tab already sits on the page to upload.
   const visited: string[] = []
   first.page.on('framenavigated', (frame) => {
     if (frame === first.page.mainFrame()) visited.push(frame.url())
@@ -255,7 +259,7 @@ test('F22-AC11: Given a kept file, When the top page is opened signed in in anot
       const login = visited.findIndex((url) =>
         url.startsWith(`${TEST_ORIGIN}/login`),
       )
-      return login >= 0 && visited.slice(login).includes(`${TEST_ORIGIN}/`)
+      return login >= 0 && visited.slice(login).includes(TEST_ORIGIN + PAGE)
     }, SETTLE)
     .toBe(true)
   await ready(first.page)
@@ -293,7 +297,7 @@ test('F22-AC42: Given the upload after "continue" does not finish, When the auth
   )
   expect(await continueLink(page).isVisible()).toBe(false)
   // The address no longer carries the token of the sign-in.
-  expect(page.url()).toBe(`${TEST_ORIGIN}/`)
+  expect(page.url()).toBe(TEST_ORIGIN + PAGE)
   // It is held by the page only: the browser keeps it for nobody.
   expect(await kept(page)).toBeNull()
 
@@ -340,7 +344,7 @@ test('Given an older stashed file and a delayed session, When a visitor drops a 
   const answered = Promise.withResolvers<void>()
   try {
     const cookie = await signIn(env, 'alice')
-    const visit = await openPage(browser, env, '/', {
+    const visit = await openPage(browser, env, PAGE, {
       context,
       hold: (_method, path) =>
         path === '/api/session' ? answered.promise : undefined,
@@ -351,9 +355,7 @@ test('Given an older stashed file and a delayed session, When a visitor drops a 
       name: 'New file.html',
       text: '<title>New file</title><p>new</p>',
     }
-    await visit.page
-      .locator(ZONE + ' [role="progressbar"]')
-      .waitFor({ state: 'attached' })
+    await visit.page.locator(`${ZONE}[data-mounted]`).waitFor()
     await dropFiles(visit.page, ZONE, [newer])
     expect(await visit.page.locator(ZONE).getAttribute('data-busy')).toBe('')
     answered.resolve()
@@ -376,14 +378,11 @@ test('Given an older stashed file and a delayed session, When a visitor drops a 
 
 test('F22-AC9: Given the service has not answered yet who is signed in, When a visitor drops a file, Then nothing about the file is sent: it is kept and the frame asks to sign in', async () => {
   const answered = Promise.withResolvers<void>()
-  const { page, exchanges } = await openPage(browser, env, '/', {
+  const { page, exchanges } = await openPage(browser, env, PAGE, {
     hold: (_method, path) =>
       path === '/api/session' ? answered.promise : undefined,
   })
-  await page.locator(`${ZONE} [role="progressbar"]`).waitFor({
-    ...SETTLE,
-    state: 'attached',
-  })
+  await page.locator(`${ZONE}[data-mounted]`).waitFor(SETTLE)
 
   await dropFiles(page, ZONE, [talk])
   // While nobody knows who is here, the file waits in the page.
@@ -402,7 +401,7 @@ test('F22-AC9: Given the service has not answered yet who is signed in, When a v
 
 test('F22-AC9: Given the service keeps failing to say who is signed in, When a signed-in author drops a file, Then nothing is sent or kept, and the frame says it could not check, not to sign in', async () => {
   const cookie = await signIn(env, 'alice')
-  const { page, exchanges } = await openPage(browser, env, '/', {
+  const { page, exchanges } = await openPage(browser, env, PAGE, {
     cookie,
     down: (_method, path) => path === '/api/session',
   })
@@ -428,7 +427,7 @@ test('F22-AC9: Given the service keeps failing to say who is signed in, When a s
 test('F22-AC2: Given the service failed once to say who is signed in, When a signed-in author drops a file, Then it asks once more and receives the file', async () => {
   const cookie = await signIn(env, 'alice')
   let asked = 0
-  const { page } = await openPage(browser, env, '/', {
+  const { page } = await openPage(browser, env, PAGE, {
     cookie,
     down: (_method, path) => path === '/api/session' && asked++ === 0,
   })
@@ -474,12 +473,22 @@ test('F22-AC42: Given a kept file and "continue" pressed, When the visitor comes
 test('F22-AC11: Given no file is kept, When a signed-in author opens the top page, Then it is the ordinary top page: the smaller frame, nothing sent, no error', async () => {
   const cookie = await signIn(env, 'alice')
 
+  const answered = Promise.withResolvers<void>()
   const { page, exchanges, errors } = await openPage(browser, env, '/', {
     cookie,
+    hold: (_method, path) =>
+      path === '/api/session' ? answered.promise : undefined,
   })
+  const zone = page.locator(ZONE)
+  const heightOf = () =>
+    zone.evaluate((element) => element.getBoundingClientRect().height)
+  await page.locator(`${ZONE}[data-mounted]`).waitFor()
+  const first = await heightOf()
+  answered.resolve()
   await ready(page)
 
-  const zone = page.locator(ZONE)
+  // It was the smaller one before the page knew who is here.
+  expect(await heightOf()).toBe(first)
   expect(await zone.locator('[data-drop-title]').textContent()).toBe(
     'スライドをここにドロップ',
   )
@@ -501,9 +510,9 @@ test.each([
   ['kept more than 24 hours ago', { ageMs: 24 * 60 * 60 * 1000 + 1000 }],
   ['that is not a file at all', { broken: true }],
 ])(
-  'F22-AC11: Given something %s in the browser\’s storage, When a signed-in author opens the top page, Then nothing is sent, no error shows, and the storage is cleared',
+  'F22-AC11: Given something %s in the browser\’s storage, When a signed-in author opens the page, Then nothing is sent, no error shows, and the storage is cleared',
   async (_name, stale) => {
-    const first = await openPage(browser, env, '/')
+    const first = await openPage(browser, env, PAGE)
     await ready(first.page)
     await first.page.evaluate(
       ({ ageMs, broken }) =>
@@ -534,7 +543,7 @@ test.each([
     await first.page.close()
     const cookie = await signIn(env, 'alice')
 
-    const { page, exchanges, errors } = await openPage(browser, env, '/', {
+    const { page, exchanges, errors } = await openPage(browser, env, PAGE, {
       cookie,
       context: first.page.context(),
     })
@@ -557,16 +566,18 @@ test('F22-AC12: Given a kept file, When the visitor presses "Choose another file
 
   await expect.poll(() => zone.getAttribute('data-picked'), SETTLE).toBeNull()
   expect(await zone.locator('[data-drop-title]').textContent()).toBe(
-    'スライドをここにドロップ',
+    'ここにファイルをドラッグ&ドロップ',
   )
-  expect(await zone.locator('[data-drop-note]').isVisible()).toBe(false)
+  expect(await zone.locator('[data-drop-note]').textContent()).toBe(
+    'HTML(5 MB まで)か ZIP(展開して 10 MB、1 ファイル 5 MB まで)',
+  )
   expect(await zone.locator('[data-drop-choose]').isVisible()).toBe(true)
   expect(await zone.locator('.drop-picked').isVisible()).toBe(false)
   expect(await kept(page)).toBeNull()
   expect(writes(exchanges)).toEqual([])
   // Coming back, even signed in, receives nothing.
   const cookie = await signIn(env, 'alice')
-  const after = await openPage(browser, env, '/', {
+  const after = await openPage(browser, env, PAGE, {
     cookie,
     context: page.context(),
   })
@@ -580,7 +591,7 @@ test('Given a kept file, When the visitor comes back still signed out, Then the 
   const before = await pickSignedOut()
   await before.page.close()
 
-  const { page, exchanges } = await openPage(browser, env, '/', {
+  const { page, exchanges } = await openPage(browser, env, PAGE, {
     context: before.page.context(),
   })
 
@@ -607,7 +618,7 @@ test('Given a kept file, When the visitor picks another, Then only the newer one
 })
 
 test('F22-AC6: Given a visitor who is not signed in, When they pick a file that would not be taken, Then the reason shows at once and nothing is kept', async () => {
-  const { page, exchanges } = await openPage(browser, env, '/')
+  const { page, exchanges } = await openPage(browser, env, PAGE)
   await ready(page)
 
   await dropFiles(page, ZONE, [
@@ -634,8 +645,8 @@ test('F22-AC40: Given a file kept by someone whose address is not invited, When 
   const told = await server.fetch(new Request(`${TEST_ORIGIN}/login`), env)
   expect(await told.text()).toContain('招待制')
 
-  // Back on the top page they are still a visitor.
-  const { page, exchanges } = await openPage(browser, env, '/', {
+  // Back on the page to upload they are still a visitor.
+  const { page, exchanges } = await openPage(browser, env, PAGE, {
     cookie: refused,
     context: before.page.context(),
   })
@@ -649,9 +660,9 @@ test('F22-AC40: Given a file kept by someone whose address is not invited, When 
   await page.context().close()
 })
 
-test('Given an author whose session ended while the top page was open, When they drop a file, Then it is kept for the next sign-in instead of being lost', async () => {
+test('Given an author whose session ended while the page was open, When they drop a file, Then it is kept for the next sign-in instead of being lost', async () => {
   const cookie = await signIn(env, 'alice')
-  const { page } = await openPage(browser, env, '/', {
+  const { page } = await openPage(browser, env, PAGE, {
     cookie,
     signIn: () => signIn(env, 'alice'),
   })
@@ -713,7 +724,7 @@ test.each(['expired', 'unrelated sign-in'] as const)(
     const { page, exchanges } =
       reason === 'expired'
         ? first
-        : await openPage(browser, env, '/', {
+        : await openPage(browser, env, PAGE, {
             context,
             cookie: await signIn(env, 'alice'),
           })

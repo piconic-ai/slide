@@ -5,7 +5,6 @@ export const homeText = messages({
   ja: {
     title: 'スライドを置く',
     dropTitle: 'スライドをここにドロップ',
-    chooseFile: 'HTML スライドを選ぶ（HTML・ZIP）',
     tabsLabel: 'トップの一覧',
     tabAll: 'すべて',
     tabFollowing: 'フォロー',
@@ -45,7 +44,6 @@ export const homeText = messages({
   en: {
     title: 'Put your slides up',
     dropTitle: 'Drop your slides here',
-    chooseFile: 'Choose slides (HTML or ZIP)',
     tabsLabel: 'Lists on the top page',
     tabAll: 'All',
     tabFollowing: 'Following',

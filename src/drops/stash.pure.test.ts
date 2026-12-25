@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { stashSignInPath as cachedSignInPath } from './browser'
 import {
   continueMark,
   freshStash,
   isContinuing,
+  isStashPlace,
   STASH_CONTINUE_MAX_AGE_MS,
   STASH_MAX_AGE_MS,
-  STASH_SIGN_IN_PATH,
   stashLanding,
   stashSignInPath,
 } from './stash'
@@ -82,10 +83,6 @@ describe('freshStash', () => {
       expect(freshStash(stored, now)).toBeNull()
     },
   )
-})
-
-it('F22-AC10: Given the way to sign in from a kept file, When read, Then it asks sign-in to come back to the top page', () => {
-  expect(STASH_SIGN_IN_PATH).toBe('/login?to=top')
 })
 
 describe('isContinuing', () => {
@@ -165,13 +162,29 @@ describe('isContinuing', () => {
 describe('the way to sign in for a kept file', () => {
   const token = '9d0b6a51-7c1e-4f55-8a43-5e2f1b7c9a10'
 
-  it('F22-AC10: Given a token, When the way to sign in is made, Then it asks to come back to the top page with that token', () => {
-    expect(stashSignInPath(token)).toBe(`/login?to=top&drop=${token}`)
+  it.each([
+    ['top', '/'],
+    ['upload', '/upload'],
+  ] as const)(
+    'F22-AC10: Given a file kept on the page %s, When its owner signs in, Then the way there asks to come back to %s with the token of this press',
+    (place, path) => {
+      expect(stashSignInPath(place, token)).toBe(
+        `/login?to=${place}&drop=${token}`,
+      )
+      expect(stashLanding(place, token)).toBe(`${path}?drop=${token}`)
+    },
+  )
+
+  it('Given a document cached before a file could wait on another page, When its script asks where to sign in, Then the way there comes back to the top page', () => {
+    expect(cachedSignInPath(token)).toBe(`/login?to=top&drop=${token}`)
   })
 
-  it('F22-AC10: Given the token a sign-in carried, When it lands, Then the top page is reached with that token', () => {
-    expect(stashLanding(token)).toBe(`/?drop=${token}`)
-  })
+  it.each(['', 'toString', '__proto__', '/upload', 'Upload', undefined, 1])(
+    'Given %j as the page, When a sign-in lands, Then it is no page a file waits on',
+    (value) => {
+      expect(isStashPlace(value)).toBe(false)
+    },
+  )
 
   it.each([
     ['nothing', undefined],
@@ -182,9 +195,10 @@ describe('the way to sign in for a kept file', () => {
     ['a value that is too long', 'a'.repeat(65)],
     ['a value that is not text', 12],
   ])(
-    'Given %s as the token, When a sign-in lands, Then it is the plain top page',
+    'Given %s as the token, When a sign-in lands, Then it is the plain page',
     (_name, value) => {
-      expect(stashLanding(value)).toBe('/')
+      expect(stashLanding('top', value)).toBe('/')
+      expect(stashLanding('upload', value)).toBe('/upload')
     },
   )
 })

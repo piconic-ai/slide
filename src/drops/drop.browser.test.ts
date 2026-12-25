@@ -49,6 +49,8 @@ let cookie = ''
 const SETTLE = { timeout: 60000 }
 vi.setConfig({ testTimeout: 120000, hookTimeout: 60000 })
 const ZONE = '[data-drop-zone="new"]'
+/** Where a slide is put, signed in or not (F22-AC55). */
+const PAGE = '/upload'
 const html = (title: string, body = '<h1>one</h1>') => ({
   name: 'My Talk.html',
   type: 'text/html',
@@ -77,8 +79,8 @@ afterAll(async () => {
   await platform.dispose()
 })
 
-test('F22-AC33, F22-AC47: Given a signed-in author on the top page, When they drop one HTML file, Then its private slide opens and index.html keeps the original bytes', async () => {
-  const { page, errors, exchanges } = await openPage(browser, env, '/', {
+test('F22-AC33, F22-AC47: Given a signed-in author on the page to upload, When they drop one HTML file, Then its private slide opens and index.html keeps the original bytes', async () => {
+  const { page, errors, exchanges } = await openPage(browser, env, PAGE, {
     cookie,
   })
   await expect
@@ -114,7 +116,7 @@ test('F22-AC33, F22-AC47: Given a signed-in author on the top page, When they dr
 })
 
 test('F22-AC2: Given a signed-in author using only the keyboard, When they reach "Choose a file" with Tab, press Enter and pick a file, Then the same happens as with a drop', async () => {
-  const { page } = await openPage(browser, env, '/', { cookie })
+  const { page } = await openPage(browser, env, PAGE, { cookie })
   // Listening from the start has the browser hand file choosers to the test
   // before any key is pressed; turned on only at the press, the first
   // chooser of a page was sometimes missed on a busy machine.
@@ -273,7 +275,7 @@ test('F47-AC27: Given twenty existing slides, When the author drops another, The
     await seedDeck(database, slug)
     await seedDeployment(database, slug)
   }
-  const { page } = await openPage(browser, env, '/', { cookie })
+  const { page } = await openPage(browser, env, PAGE, { cookie })
   try {
     await page.locator(ZONE + ' [data-drop-choose]:enabled').waitFor()
     await dropFiles(page, ZONE, [html('Twenty first')])
@@ -284,12 +286,12 @@ test('F47-AC27: Given twenty existing slides, When the author drops another, The
   }
 })
 
-test('F22-AC38: Given an author taken off the registration while signed in, When they drop a file on the top page, Then nothing is sent or received: the service no longer knows them, so the file waits for a sign-in, which tells them it is by invitation', async () => {
+test('F22-AC38: Given an author taken off the registration while signed in, When they drop a file on the page to upload, Then nothing is sent or received: the service no longer knows them, so the file waits for a sign-in, which tells them it is by invitation', async () => {
   const removed = await signIn(env, 'bob', { id: INVITED_ID })
   // Bob is taken off the invitations now.
   await keepInvited(platform.env.DB, [OWNER_ID])
   const onlyFirst = testEnv(platform.env)
-  const { page, exchanges } = await openPage(browser, onlyFirst, '/', {
+  const { page, exchanges } = await openPage(browser, onlyFirst, PAGE, {
     cookie: removed,
   })
   await expect
@@ -310,7 +312,7 @@ test('F22-AC38: Given an author taken off the registration while signed in, When
       .locator(ZONE)
       .getByRole('link', { name: 'ログインして続ける' })
       .getAttribute('href'),
-  ).toMatch(/^\/login\?to=top&drop=[0-9a-f-]{36}$/)
+  ).toMatch(/^\/login\?to=upload&drop=[0-9a-f-]{36}$/)
   expect(
     await signIn(onlyFirst, 'bob', { id: INVITED_ID, invited: false }),
   ).toBe('')
@@ -405,7 +407,7 @@ test('F42-AC32, F36-AC37: Given a new author at the limit of the day, When they 
     ...env,
     NEW_AUTHOR_LIMITS: { perDay: 1 },
   } as unknown as Env
-  const { page, exchanges } = await openPage(browser, limited, '/', {
+  const { page, exchanges } = await openPage(browser, limited, PAGE, {
     cookie,
   })
   await expect
@@ -433,9 +435,9 @@ test('F42-AC32, F36-AC37: Given a new author at the limit of the day, When they 
   await page.context().close()
 })
 
-test('Given a file being received, When the frame is looked at, Then it says so, names the file, shows a progress bar, and takes no second file', async () => {
+test('F22-AC58: Given a file being received, When the frame is looked at, Then it says so, names the file and its size, shows a progress bar, and takes no second file', async () => {
   const release = Promise.withResolvers<void>()
-  const { page } = await openPage(browser, env, '/', {
+  const { page } = await openPage(browser, env, PAGE, {
     cookie,
     hold: (method) => (method === 'PUT' ? release.promise : undefined),
   })
@@ -445,15 +447,18 @@ test('Given a file being received, When the frame is looked at, Then it says so,
 
   await dropFiles(page, ZONE, [html('Slow Talk')])
 
-  const bar = page.locator(`${ZONE} [role="progressbar"]`)
+  const bar = page.locator(ZONE).getByRole('progressbar')
   await expect.poll(() => bar.isVisible(), SETTLE).toBe(true)
-  expect(await bar.getAttribute('aria-valuenow')).toBe('0')
-  expect(await bar.getAttribute('aria-valuemax')).toBe('1')
-  expect(await page.locator(`${ZONE} [data-drop-title]`).textContent()).toBe(
-    '受け取っています',
+  expect(await bar.getAttribute('value')).toBe('0')
+  expect(await bar.getAttribute('max')).toBe('1')
+  expect(await bar.getAttribute('aria-valuetext')).toBe(
+    '1 個のうち 0 個を受け取りました',
   )
-  expect(await page.locator(`${ZONE} [data-drop-note]`).textContent()).toBe(
-    'My Talk.html',
+  expect(await page.locator(`${ZONE} [data-drop-title]`).textContent()).toBe(
+    'アップロードしています',
+  )
+  expect(await page.locator(`${ZONE} [data-drop-note]`).textContent()).toMatch(
+    /^My Talk\.html\(\d+ KB\)$/,
   )
   expect(await page.locator(`${ZONE} [data-drop-choose]`).isVisible()).toBe(
     false,
@@ -469,28 +474,87 @@ test('Given a file being received, When the frame is looked at, Then it says so,
   await page.context().close()
 })
 
-test('Given a file held over the frame, When it is dragged in and out, Then the frame shows it would take the file only while it is over', async () => {
-  const { page } = await openPage(browser, env, '/', { cookie })
+test('F22-AC57: Given a file held over the frame, When it is dragged in and out, Then the line is solid and the words say to let go only while it is over the frame itself, which keeps its place', async () => {
+  const { page } = await openPage(browser, env, PAGE, { cookie })
   await expect
     .poll(() => page.locator(`${ZONE} [data-drop-choose]`).isEnabled(), SETTLE)
     .toBe(true)
   const transfer = await page.evaluateHandle(() => new DataTransfer())
+  const frame = page.locator(`${ZONE} .drop-frame`)
+  const looks = () =>
+    frame.evaluate((element) => ({
+      line: getComputedStyle(element).borderTopStyle,
+      words: element.querySelector('[data-drop-title]')?.textContent,
+      height: element.getBoundingClientRect().height,
+    }))
+  const before = await looks()
+  expect(before.line).toBe('dashed')
 
-  await page.dispatchEvent(ZONE, 'dragover', { dataTransfer: transfer })
-  expect(await page.locator(ZONE).getAttribute('data-over')).toBe('')
-  expect(
-    await page
-      .locator(ZONE)
-      .evaluate((element) => getComputedStyle(element).borderTopStyle),
-  ).toBe('solid')
+  // The field for a URL under it is no place for a file.
+  const field = page.getByLabel('ほかのサイトのスライドは URL で')
+  await field.dispatchEvent('dragenter', { dataTransfer: transfer })
+  await field.dispatchEvent('dragover', { dataTransfer: transfer })
+  expect(await looks()).toEqual(before)
 
-  await page.dispatchEvent(ZONE, 'dragleave', { dataTransfer: transfer })
-  expect(await page.locator(ZONE).getAttribute('data-over')).toBeNull()
+  // It comes in over the button, which then lets the pointer through: the
+  // button is left for the frame, though Safari does not say for what.
+  const button = page.locator(`${ZONE} [data-drop-choose]`)
+  await button.dispatchEvent('dragenter', { dataTransfer: transfer })
+  await button.dispatchEvent('dragleave', { dataTransfer: transfer })
+  await frame.dispatchEvent('dragover', { dataTransfer: transfer })
+  const over = {
+    line: 'solid',
+    words: 'ここで、はなしてください',
+    height: before.height,
+  }
+  expect(await looks()).toEqual(over)
+  await button.dispatchEvent('dragleave', { dataTransfer: transfer })
+  expect(await looks()).toEqual(over)
+
+  await frame.dispatchEvent('dragleave', { dataTransfer: transfer })
+  expect(await looks()).toEqual(before)
   await page.context().close()
 })
 
+test('F22-AC56: Given a phone, When the page to upload opens, Then it asks to choose a file and not to drag one, and nothing is wider than the screen', async () => {
+  const context = await browser.newContext({
+    locale: 'ja-JP',
+    viewport: { width: 320, height: 640 },
+    hasTouch: true,
+    // Firefox has no such option, and this test runs in Chromium only.
+    isMobile: true,
+  })
+  const { page } = await openPage(browser, env, PAGE, { cookie, context })
+  await page.locator(ZONE + ' [data-drop-choose]:enabled').waitFor()
+  expect(await page.getByRole('heading', { level: 1 }).textContent()).toBe(
+    'スライドをアップロード',
+  )
+  expect(await page.locator(ZONE + ' [data-drop-title]').isVisible()).toBe(
+    false,
+  )
+  expect(await page.getByText('または', { exact: true }).isVisible()).toBe(
+    false,
+  )
+  expect(
+    await page.getByRole('button', { name: 'ファイルを選ぶ' }).isVisible(),
+  ).toBe(true)
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true)
+  // A tablet can hold a file over the frame all the same.
+  await page.dispatchEvent(ZONE + ' .drop-frame', 'dragover', {
+    dataTransfer: await page.evaluateHandle(() => new DataTransfer()),
+  })
+  expect(await page.getByText('ここで、はなしてください').isVisible()).toBe(
+    true,
+  )
+  await context.close()
+})
+
 test('Given the page in English, When a file is refused, Then the reason is in English', async () => {
-  const { page, exchanges } = await openPage(browser, env, '/?lang=en', {
+  const { page, exchanges } = await openPage(browser, env, PAGE + '?lang=en', {
     cookie,
     lang: 'en-US',
   })
@@ -521,7 +585,7 @@ test('F22-AC8: Given slides dropped without the page script that turn pages by `
     ...env,
     CONTENT_ORIGIN: 'https://content.example',
   } as unknown as Env
-  const { page } = await openPage(browser, paged, '/', {
+  const { page } = await openPage(browser, paged, PAGE, {
     cookie,
     contentHost: 'content.example',
   })
@@ -629,7 +693,7 @@ test.each([
 ] as const)(
   '%s: Given a signed-in author, When they drop a zip %s, Then the slide’s page opens, and the slide shows index.html with its stylesheet and picture loaded',
   async (_id, _name, entries) => {
-    const { page } = await openPage(browser, withContent, '/', {
+    const { page } = await openPage(browser, withContent, PAGE, {
       cookie,
       contentHost: 'content.example',
     })
@@ -695,7 +759,7 @@ test('F22-AC36: Given a signed-in author on the list of their slides, When they 
 
 test('Given a drop whose upload did not finish, When the author drops the same file again as the frame asks, Then the same upload is finished: one slide, of the name itself', async () => {
   let down = true
-  const { page, exchanges } = await openPage(browser, env, '/', {
+  const { page, exchanges } = await openPage(browser, env, PAGE, {
     cookie,
     controlTime: true,
     down: (method) => method === 'PUT' && down,
@@ -724,7 +788,7 @@ test('Given a drop whose upload did not finish, When the author drops the same f
 
 test('Given a file being received, When several files are dropped on the frame, Then the frame keeps showing the upload and says nothing else', async () => {
   const release = Promise.withResolvers<void>()
-  const { page } = await openPage(browser, env, '/', {
+  const { page } = await openPage(browser, env, PAGE, {
     cookie,
     hold: (method) => (method === 'PUT' ? release.promise : undefined),
   })
@@ -733,10 +797,7 @@ test('Given a file being received, When several files are dropped on the frame, 
     .toBe(true)
   await dropFiles(page, ZONE, [html('Busy Talk')])
   await expect
-    .poll(
-      () => page.locator(`${ZONE} [role="progressbar"]`).isVisible(),
-      SETTLE,
-    )
+    .poll(() => page.locator(ZONE).getByRole('progressbar').isVisible(), SETTLE)
     .toBe(true)
 
   await dropFiles(page, ZONE, [
@@ -746,9 +807,9 @@ test('Given a file being received, When several files are dropped on the frame, 
 
   expect(await page.locator(ZONE).getAttribute('data-busy')).toBe('')
   expect(await page.locator(`${ZONE} [data-drop-title]`).textContent()).toBe(
-    '受け取っています',
+    'アップロードしています',
   )
-  expect(await page.locator(`${ZONE} [role="progressbar"]`).isVisible()).toBe(
+  expect(await page.locator(ZONE).getByRole('progressbar').isVisible()).toBe(
     true,
   )
   expect(await page.locator(`${ZONE} [role="alert"]`).count()).toBe(0)
@@ -763,7 +824,7 @@ test('Given a file being received, When several files are dropped on the frame, 
 
 test('F22-AC2: Given someone using only the keyboard, When the file they chose is refused, Then focus is back on "Choose a file", and while a file is received it stays inside the frame', async () => {
   const release = Promise.withResolvers<void>()
-  const { page } = await openPage(browser, env, '/', {
+  const { page } = await openPage(browser, env, PAGE, {
     cookie,
     hold: (method) => (method === 'PUT' ? release.promise : undefined),
   })
@@ -807,10 +868,7 @@ test('F22-AC2: Given someone using only the keyboard, When the file they chose i
     buffer: Buffer.from(html('Focus Talk').text),
   })
   await expect
-    .poll(
-      () => page.locator(`${ZONE} [role="progressbar"]`).isVisible(),
-      SETTLE,
-    )
+    .poll(() => page.locator(ZONE).getByRole('progressbar').isVisible(), SETTLE)
     .toBe(true)
   expect(await focusIsOn()).toBe('frame')
   release.resolve()
@@ -818,8 +876,8 @@ test('F22-AC2: Given someone using only the keyboard, When the file they chose i
   await page.context().close()
 })
 
-test('F22-AC6: Given two files dropped at once, When the author retries with a zip containing a refused name, Then the alert changes to name that file and nothing is sent', async () => {
-  const { page, exchanges } = await openPage(browser, env, '/', { cookie })
+test('F22-AC6, F22-AC59: Given two files dropped at once, When the author retries with a zip containing a refused name, Then the alert changes to name that file and nothing is sent', async () => {
+  const { page, exchanges } = await openPage(browser, env, PAGE, { cookie })
   await expect
     .poll(() => page.locator(`${ZONE} [data-drop-choose]`).isEnabled(), SETTLE)
     .toBe(true)
@@ -832,6 +890,14 @@ test('F22-AC6: Given two files dropped at once, When the author retries with a z
   await expect
     .poll(() => alert.textContent(), SETTLE)
     .toContain('HTML(.html)か zip のファイルを選んでください。')
+  expect(
+    await alert.evaluate((element) => getComputedStyle(element).color),
+  ).toBe('rgb(196, 22, 28)')
+  // The frame is as it was, and takes another file.
+  expect(await page.locator(ZONE).getAttribute('data-over')).toBeNull()
+  expect(await page.locator(`${ZONE} [data-drop-title]`).textContent()).toBe(
+    'ここにファイルをドラッグ&ドロップ',
+  )
   expect(await page.locator(`${ZONE} [data-drop-choose]`).isEnabled()).toBe(
     true,
   )
@@ -856,7 +922,7 @@ const viewerBody = (page: import('playwright').Page) =>
   page.frameLocator('iframe#deck').locator('#body').textContent(SETTLE)
 
 test('F22-AC15: Given public slides, When the author drops a new version on their page, Then readers still get the earlier version at the share URL, and get the new one at the same URL once the author publishes it', async () => {
-  const { page } = await openPage(browser, withContent, '/', {
+  const { page } = await openPage(browser, withContent, PAGE, {
     cookie,
     contentHost: 'content.example',
   })
@@ -1013,7 +1079,7 @@ test('F22-AC14: Given slides that were never published, When the author opens th
 })
 
 test('F47-AC36, F47-AC37, F47-AC38: Given an uploaded slide with HTML metadata, When the author edits one field, uploads a new version and goes back to the source, Then only that field stays fixed until it follows the HTML again', async () => {
-  const { page } = await openPage(browser, env, '/', {
+  const { page } = await openPage(browser, env, PAGE, {
     cookie,
     followNavigation: true,
   })
@@ -1121,31 +1187,39 @@ test('F47-AC36, F47-AC37, F47-AC38: Given an uploaded slide with HTML metadata, 
   }
 })
 
-test('F47-AC1: Given a guest pastes a slide URL, When they return from sign-in, Then it is registered once as their draft', async () => {
-  const { page } = await openPage(browser, env, '/', {
-    followNavigation: true,
-    signIn: async () => {
-      expect(await db.select().from(decks)).toHaveLength(0)
-      return cookie
-    },
-  })
-  try {
-    await page
-      .getByLabel('資料の URL')
-      .fill('https://speakerdeck.com/example/guest')
-    await page.getByRole('button', { name: 'ログインして続ける' }).click()
-    await page.waitForURL(/\/my\/slides\/external-[a-f0-9-]+$/, SETTLE)
-    expect(await db.select().from(decks)).toHaveLength(1)
-    await page.goto(TEST_ORIGIN + '/my/slides')
-    await page
-      .locator('.deck-row')
-      .filter({ hasText: 'speakerdeck.com/example/guest' })
-      .locator('.status-draft')
-      .waitFor()
-  } finally {
-    await page.context().close()
-  }
-})
+test.each([
+  ['a guest, who signs in on the way', false],
+  ['an author', true],
+])(
+  'F47-AC1, F22-AC61: Given %s, When they add a slide by its URL on the page to upload, Then it is registered once as their draft',
+  async (_who, member) => {
+    const { page } = await openPage(browser, env, PAGE, {
+      ...(member ? { cookie } : {}),
+      followNavigation: true,
+      signIn: async () => {
+        expect(member).toBe(false)
+        expect(await db.select().from(decks)).toHaveLength(0)
+        return cookie
+      },
+    })
+    try {
+      await page
+        .getByLabel('ほかのサイトのスライドは URL で')
+        .fill('https://speakerdeck.com/example/guest')
+      await page.getByRole('button', { name: '登録' }).click()
+      await page.waitForURL(/\/my\/slides\/external-[a-f0-9-]+$/, SETTLE)
+      expect(await db.select().from(decks)).toHaveLength(1)
+      await page.goto(TEST_ORIGIN + '/my/slides')
+      await page
+        .locator('.deck-row')
+        .filter({ hasText: 'speakerdeck.com/example/guest' })
+        .locator('.status-draft')
+        .waitFor()
+    } finally {
+      await page.context().close()
+    }
+  },
+)
 
 test('F47-AC1, F47-AC3, F47-AC33, F47-AC34: Given the author’s drop area, When they correct a refused external URL and register it, Then the draft opens for editing and appears in their list', async () => {
   const { page } = await openPage(browser, env, '/my/slides', {
@@ -1153,8 +1227,8 @@ test('F47-AC1, F47-AC3, F47-AC33, F47-AC34: Given the author’s drop area, When
     followNavigation: true,
   })
   try {
-    const url = page.getByLabel('資料の URL')
-    const save = page.getByRole('button', { name: '下書きに登録' })
+    const url = page.getByLabel('ほかのサイトのスライドは URL で')
+    const save = page.getByRole('button', { name: '登録' })
     await page.locator(ZONE + ' [data-drop-choose]:enabled').waitFor()
     await url.fill('https://user@example.org/talk')
     await save.click()
@@ -1216,8 +1290,10 @@ test('F47-AC4, F47-AC50, F47-AC51, F47-AC57: Given another author registered the
   })
   try {
     await page.locator(ZONE + ' [data-drop-choose]:enabled').waitFor()
-    await page.getByLabel('資料の URL').fill(original + '/')
-    await page.getByRole('button', { name: '下書きに登録' }).click()
+    await page
+      .getByLabel('ほかのサイトのスライドは URL で')
+      .fill(original + '/')
+    await page.getByRole('button', { name: '登録' }).click()
     await page
       .getByText('この資料は、ほかの作者がすでに登録しています。', {
         exact: false,
@@ -1260,8 +1336,8 @@ test('F47-AC9, F47-AC10, F47-AC36, F47-AC51, F47-AC46, F47-AC49, F02-AC69: Given
     followNavigation: true,
   })
   try {
-    await page.getByLabel('資料の URL').fill(source)
-    await page.getByRole('button', { name: '下書きに登録' }).click()
+    await page.getByLabel('ほかのサイトのスライドは URL で').fill(source)
+    await page.getByRole('button', { name: '登録' }).click()
     const publish = page.getByRole('button', { name: '公開する', exact: true })
     await publish.waitFor()
     expect(

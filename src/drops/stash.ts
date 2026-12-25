@@ -2,10 +2,12 @@ import { routeOf } from '@/zero/shared'
 /** How long a file picked before signing in is kept in the browser. */
 export const STASH_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
-/** Where the script asks the visitor to sign in so the kept file is received. */
-export const STASH_SIGN_IN_PATH = routeOf('GET /login', {
-  query: { to: 'top' },
-})
+/** The pages a file waits on while its owner signs in, as `to` names them. */
+const PLACES = { top: 'GET /', upload: 'GET /upload' } as const
+export type StashPlace = keyof typeof PLACES
+
+export const isStashPlace = (value: unknown): value is StashPlace =>
+  typeof value === 'string' && Object.hasOwn(PLACES, value)
 
 /**
  * A file kept in the browser while its owner signs in. `attempt` names the
@@ -67,14 +69,14 @@ export const isStashToken = (value: unknown): value is string =>
   typeof value === 'string' && TOKEN.test(value)
 
 /** Where one press of "sign in to continue" goes, carrying its token. */
-export const stashSignInPath = (token: string): string =>
-  `${STASH_SIGN_IN_PATH}&${STASH_RETURN_PARAM}=${token}`
+export const stashSignInPath = (place: StashPlace, token: string): string =>
+  routeOf('GET /login', { query: { to: place, [STASH_RETURN_PARAM]: token } })
 
-/** Where a sign-in for a kept file lands: the top page, with its token. */
-export const stashLanding = (token: unknown): string =>
+/** Where a sign-in for a kept file lands: the page it waits on, with its token. */
+export const stashLanding = (place: StashPlace, token: unknown): string =>
   isStashToken(token)
-    ? routeOf('GET /', { query: { [STASH_RETURN_PARAM]: token } })
-    : routeOf('GET /')
+    ? routeOf(PLACES[place], { query: { [STASH_RETURN_PARAM]: token } })
+    : routeOf(PLACES[place])
 
 /**
  * The mark one press of "sign in to continue" leaves: which kept file, the
@@ -87,8 +89,8 @@ export const continueMark = (
 ): string => JSON.stringify({ attempt, token, at: now })
 
 /**
- * Whether a signed-in visitor on the top page is the one who pressed "sign
- * in to continue" for this kept file, in this tab, and has just come back
+ * Whether a signed-in visitor on the page is the one who pressed "sign in to
+ * continue" for this kept file, in this tab, and has just come back
  * from that sign-in. Only then is the file received by itself: the mark
  * names this file, the page was reached with the mark's own token, which
  * only that sign-in returns with, and the press was a short while ago. A

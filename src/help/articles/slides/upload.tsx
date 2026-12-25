@@ -13,13 +13,12 @@ export default defineArticle({
     body: (n) => (
       <>
         <p>
-          <a href={routeOf('GET /')}>トップページ</a>
-          を開き、「スライドをここにドロップ」と書かれた枠を探します。
+          <a href={routeOf('GET /upload')}>アップロードの画面</a>を開きます。
         </p>
         <img
           class="help-registration-image"
           src="/help-images/register-slides-ja.png"
-          alt="登録画面。上にファイルを選ぶボタン、下に資料の URL 入力欄があります。"
+          alt="アップロードの画面。点線の枠の中に「ファイルを選ぶ」のボタン、その下に URL の欄があります。"
         />
         {n.invitationOnly && (
           <p>
@@ -29,7 +28,7 @@ export default defineArticle({
         )}
         <h2>手元のファイルを使う</h2>
         <ol>
-          <li>枠の中の「HTML スライドを選ぶ（HTML・ZIP）」を押します。</li>
+          <li>枠の中の「ファイルを選ぶ」を押します。</li>
           <li>
             パソコンやスマートフォンに保存した HTML ファイルか ZIP
             ファイルを選びます。
@@ -39,9 +38,12 @@ export default defineArticle({
         <h2>別のサイトで公開したスライドを使う</h2>
         <ol>
           <li>スライドが載っているページを開き、その URL をコピーします。</li>
-          <li>トップページの「資料の URL」に貼り付けます。</li>
           <li>
-            「下書きに登録」を押します。ログイン前なら「ログインして続ける」を押します。
+            アップロードの画面の「ほかのサイトのスライドは URL
+            で」の欄に貼り付けます。
+          </li>
+          <li>
+            「登録」を押します。ログイン前なら、ログインの画面が開き、ログインを終えると登録されます。
           </li>
         </ol>
         <p>
@@ -93,7 +95,7 @@ export default defineArticle({
         <img
           class="help-registration-image"
           src="/help-images/register-slides-en.png"
-          alt="The registration area has a file picker above the document URL field."
+          alt="The page to upload: a button to choose a file inside a dashed frame, and a field for a URL under it."
         />
         {n.invitationOnly ? (
           <p>
@@ -111,8 +113,8 @@ export default defineArticle({
         <h2>Upload an HTML or ZIP file</h2>
         <ol>
           <li>
-            On the home page or “Your slides”, drop your file into the upload
-            area or click “Choose slides (HTML or ZIP)”.
+            On the <a href={routeOf('GET /upload')}>upload page</a> or “Your
+            slides”, drop your file into the frame or click “Choose a file”.
           </li>
           <li>
             If you are signed out, choose “Sign in to continue” in this tab.
@@ -128,16 +130,16 @@ export default defineArticle({
         <p>
           The browser keeps only one file, and it is discarded after{' '}
           {n.stashHours} hours. If you sign in from the header or take longer,
-          drop the file again. Opening the home page while signed in clears the
-          stored file.
+          drop the file again. Opening the upload page while signed in clears
+          the stored file.
         </p>
         <h2>Register slides hosted elsewhere by URL</h2>
         <ol>
           <li>Open the slides on the original site and copy the page URL.</li>
           <li>
-            Paste it into “Document URL” on the home page or “Your slides” and
-            choose “Register draft”. If signed out, choose “Sign in to continue”
-            and sign in in the same tab.
+            Paste it into “Slides on another site, by URL” on the upload page or
+            “Your slides” and choose “Add”. If you are signed out, sign in in
+            the same tab, and the slides are registered when you come back.
           </li>
           <li>
             Choose “Author preview” on the edit page. The slides open at their

@@ -3,6 +3,7 @@ import { dayTimeFormats } from '../share/dates'
 import { messages, type Lang } from '../site/i18n'
 import type { DropRefusal } from './precheck'
 import type { DropFailureReason, SendFailure } from './send'
+import { VERSION_LIMITS } from '../uploads/version-limits'
 
 const MEBIBYTE = 1024 * 1024
 
@@ -13,8 +14,15 @@ export function formatBytes(bytes: number): string {
     : `${(bytes / MEBIBYTE).toFixed(1)} MB`
 }
 
+const FILE_MB = VERSION_LIMITS.fileBytes / MEBIBYTE
+const VERSION_MB = VERSION_LIMITS.deploymentBytes / MEBIBYTE
+
 const text = messages({
   ja: {
+    release: 'ここで、はなしてください',
+    or: 'または',
+    choose: 'ファイルを選ぶ',
+    limits: `HTML(${FILE_MB} MB まで)か ZIP(展開して ${VERSION_MB} MB、1 ファイル ${FILE_MB} MB まで)`,
     picked: 'このスライドを置きます',
     pickedFile: (name: string, size: string) => `${name}(${size})`,
     signInToContinue: 'ログインして続ける',
@@ -31,7 +39,7 @@ const text = messages({
       'ログインしているかを確かめられませんでした。何も送っていません。しばらくしてから、もう一度お試しください。',
     keptUnknown:
       'ログインしているかを確かめられませんでした。預かったファイルは、そのままです。しばらくしてから、ページを読み込み直してください。',
-    receiving: '受け取っています',
+    receiving: 'アップロードしています',
     receivingNote: '終わると、このスライドを確かめる画面が開きます。',
     progress: (received: number, total: number) =>
       `${total} 個のうち ${received} 個を受け取りました`,
@@ -109,6 +117,10 @@ const text = messages({
       }`,
   },
   en: {
+    release: 'Drop it here',
+    or: 'or',
+    choose: 'Choose a file',
+    limits: `HTML (up to ${FILE_MB} MB) or ZIP (up to ${VERSION_MB} MB unzipped, ${FILE_MB} MB a file)`,
     picked: 'These slides will be put up',
     pickedFile: (name: string, size: string) => `${name} (${size})`,
     signInToContinue: 'Sign in to continue',
@@ -125,7 +137,7 @@ const text = messages({
       'Could not check whether you are signed in. Nothing was sent. Try again in a moment.',
     keptUnknown:
       'Could not check whether you are signed in. The file you picked is still kept. Read the page again in a moment.',
-    receiving: 'Receiving',
+    receiving: 'Uploading',
     receivingNote: 'When it is done, the page to check these slides opens.',
     progress: (received: number, total: number) =>
       `Received ${received} of ${total} files`,
@@ -201,6 +213,10 @@ const text = messages({
 
 /** The words of a drop zone while it works, by language. */
 export const dropText = (lang: Lang) => ({
+  release: text[lang].release,
+  or: text[lang].or,
+  choose: text[lang].choose,
+  limits: text[lang].limits,
   picked: text[lang].picked,
   pickedFile: text[lang].pickedFile,
   signInToContinue: text[lang].signInToContinue,

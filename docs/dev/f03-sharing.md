@@ -103,10 +103,11 @@ viewer、スライドの編集、スライドの管理、設定、トップは�
 | プロフィール | 全体の並びと、スライドの格子 | `profileBody`(`src/share/profile-page.tsx`) |
 | プロフィール | 切り替え「スライド / コミュニティ / フォロー中 / フォロワー / 引用した / 引用された」 | `profileTabs`(`src/profile/profile-tabs.tsx`) |
 | プロフィール | フォロー中とフォロワーの一覧 | `peopleListBody`(`src/follows/people-pages.tsx`) |
+| アップロード | 全体(題、ドロップ枠、URL の欄) | `uploadPage`(`src/drops/upload-page.tsx`) |
 | トップ | ドロップ枠 | `HomeDropFrame`(`src/site/home-drop-frame.tsx`) |
 | トップ | 2 つのタブ(F44。[トップを、1 本のタイムラインにする](../features/f44-home-timeline.md)) | `HomeTabs`(`components/HomeTabs.tsx`)。タブの中身は `HomeTimeline`。「すべて」は最初の HTML の先頭 12 件を残し、12 件目の次に続きがあるかを `/api/public/slides` で確かめる。先頭の資料はカルーセルの位置で区切って描き(`timelineSegments`)、カルーセルの場所は `/api/home/discover` が届く前から同じ高さで取っておく。「フォロー」は初めて選んだとき、ログイン済みなら `/api/home/following-slides` を取得し、訪問者ならログインの案内を出す。「すべて」の途中に `HomeCarousel`(`/api/home/discover`)が入る。API は `src/routes/api/home/following-slides.get.ts`、`src/routes/api/home/discover.get.ts`、SQL は `home-timeline-store.ts`、位置と出どころの判断は `home-timeline.ts`(純粋)。カードの切り替え(F44-AC27〜AC30)は、表紙の `<button>` と、同じ場所に重ねる `/embed/@handle/slug?t=compact` の `<iframe>`(`src/site/home-flip.ts` が枠の行き先と、枠に入ったものがスライドかを判断し、`flip-frame.ts` が読み込み後の確認、フォーカス、画面の外に出たことの検知(`IntersectionObserver`)を行う)。開くのは同時に 1 枚で、枠は読み込み後に `#deck` を持つとき(公開されていて、枠に入れられたとき)だけ見せる |
 
-viewer の共有 URL と埋め込みコードのコピーは `ViewerShareMenu`(`components/ViewerShareMenu.tsx`)、設定の MCP URL のコピーは `CopyField`(`components/CopyField.tsx`) が扱う。トップ、スライドの管理、差し替えのドロップ枠は `DropZone`(`components/DropZone.tsx`) を共有する。表紙のカードは `DeckCard`(`components/DeckCard.tsx`)、日付の書式は `dayFormats`(`src/share/dates.ts`)、メニューは `<details data-menu>`(`public/share.js` が 1 か所で開閉を扱う)である。
+viewer の共有 URL と埋め込みコードのコピーは `ViewerShareMenu`(`components/ViewerShareMenu.tsx`)、設定の MCP URL のコピーは `CopyField`(`components/CopyField.tsx`) が扱う。アップロード、トップ、スライドの管理、差し替えのドロップ枠は `DropZone`(`components/DropZone.tsx`) を共有する。表紙のカードは `DeckCard`(`components/DeckCard.tsx`)、日付の書式は `dayFormats`(`src/share/dates.ts`)、メニューは `<details data-menu>`(`public/share.js` が 1 か所で開閉を扱う)である。
 
 スライドの管理の一覧と、スライドの編集の題名・表紙は、作者のスライドを `listOwnDecks`(`src/decks/own-decks-store.ts`)で読む。
 

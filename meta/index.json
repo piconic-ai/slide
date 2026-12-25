@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-25T15:26:43.151Z",
+  "generatedAt": "2026-12-25T16:23:34.319Z",
   "components": [
     {
       "name": "button",
@@ -30,12 +30,9 @@
       "name": "progress",
       "title": "Progress",
       "category": "display",
-      "description": "Progress Component Displays an indicator showing the completion progress of a task. Supports controlled mode where the parent updates the value reactively.",
-      "tags": [
-        "stateful",
-        "aria"
-      ],
-      "stateful": true
+      "description": "How far something has come, from the BarefootJS registry and drawn as DESIGN.md says. The registry moves its bar with an inline style, which the pages of the service refuse, so this is the browser's own bar.",
+      "tags": [],
+      "stateful": false
     },
     {
       "name": "switch",
