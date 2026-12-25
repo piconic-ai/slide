@@ -41,6 +41,29 @@ export type DropRefusal =
   | Readonly<{ reason: 'no_index' }>
   | ZipRefusal
 
+/**
+ * Why a dropped file is refused by its name and size alone, or null for one
+ * that has to be read to know.
+ */
+export function refusedUnread(
+  { name, size }: Readonly<{ name: string; size: number }>,
+  limits: VersionLimits,
+): DropRefusal | null {
+  const kind = dropKind(name)
+  if (kind === null) return { reason: 'unsupported_kind' }
+  // A file with nothing in it is no slide.
+  if (size === 0) return { reason: 'empty' }
+  if (kind === 'html')
+    return size > limits.fileBytes
+      ? { reason: 'file_too_large', path: name, size, limit: limits.fileBytes }
+      : null
+  // Packing rarely makes files larger, so a zip well over what one version
+  // may hold is over it unpacked as well.
+  return size > 2 * limits.deploymentBytes
+    ? { reason: 'version_too_large', size, limit: limits.deploymentBytes }
+    : null
+}
+
 export type SizedFile = Readonly<{ path: string; size: number }>
 
 /**

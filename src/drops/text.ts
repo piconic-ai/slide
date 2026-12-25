@@ -31,6 +31,8 @@ const text = messages({
       'ログインのあと、このページに戻って自動で受け取ります。公開するまでは自分だけが見られます。',
     notKept:
       'このブラウザではファイルを預かれませんでした。ログインしてから、もう一度ドロップしてください。',
+    notCarried:
+      'このブラウザではファイルを受け渡せませんでした。ここに、もう一度ドロップしてください。',
     notReceived: '受け取れませんでした',
     notReceivedNote:
       'ファイルは、このページを開いている間だけ持っています。ページを離れると、もう一度選び直しになります。',
@@ -129,6 +131,8 @@ const text = messages({
       'After you sign in, you come back to this page and the file is received by itself. Only you can see the slides until you publish.',
     notKept:
       'This browser could not keep the file. Sign in, then drop the file once more.',
+    notCarried:
+      'This browser could not carry the file over. Drop it here once more.',
     notReceived: 'The slides were not received',
     notReceivedNote:
       'The file is held only while this page is open. After leaving the page, choose it again.',
@@ -223,6 +227,7 @@ export const dropText = (lang: Lang) => ({
   pickAnother: text[lang].pickAnother,
   pickedNote: text[lang].pickedNote,
   notKept: text[lang].notKept,
+  notCarried: text[lang].notCarried,
   notReceived: text[lang].notReceived,
   notReceivedNote: text[lang].notReceivedNote,
   sendAgain: text[lang].sendAgain,

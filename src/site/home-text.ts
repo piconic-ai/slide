@@ -1,10 +1,8 @@
 import { messages } from './i18n'
 
-/** The words of the top page, which begins with the place to drop slides. */
+/** The words of the top page. */
 export const homeText = messages({
   ja: {
-    title: 'スライドを置く',
-    dropTitle: 'スライドをここにドロップ',
     tabsLabel: 'トップの一覧',
     tabAll: 'すべて',
     tabFollowing: 'フォロー',
@@ -42,8 +40,6 @@ export const homeText = messages({
     unfollowOf: (name: string) => `${name} のフォローを解除する`,
   },
   en: {
-    title: 'Put your slides up',
-    dropTitle: 'Drop your slides here',
     tabsLabel: 'Lists on the top page',
     tabAll: 'All',
     tabFollowing: 'Following',

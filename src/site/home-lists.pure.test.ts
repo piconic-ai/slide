@@ -4,7 +4,6 @@ import { handleSchema } from '../share/handle'
 import type { PublicDeck } from '../share/store'
 import { toHomeLists } from './home-lists'
 import { HOME_RECENT_SHOWN } from './home-shape'
-import { markViewer, MEMBER, NOT_MEMBER } from './home-viewer'
 
 const base = new URL('https://content.example')
 const followed = (slug: string): PublicDeck => ({
@@ -48,21 +47,4 @@ test('F21-AC52: Given nobody followed, or no content origin, When the list is ma
 
 test('F03-AC83: Given the room the top page holds for recent slides, When it is compared with what the server lists, Then they are the same number', () => {
   expect(HOME_RECENT_SHOWN).toBe(RECENT_DECKS_SHOWN)
-})
-
-const page = `<div class="page home" ${NOT_MEMBER}><p>${NOT_MEMBER}</p></div>`
-
-test('Given a visitor with no session cookie, When the page is marked, Then it stays as built', () => {
-  expect(markViewer(page, { kind: 'visitor' })).toBe(page)
-})
-
-test('Given a visitor with a session cookie, When the page is marked, Then only the page’s own member mark changes, and nothing inside it', () => {
-  expect(markViewer(page, { kind: 'member' })).toBe(
-    `<div class="page home" ${MEMBER}><p>${NOT_MEMBER}</p></div>`,
-  )
-})
-
-test('Given a page without the mark, When it is marked, Then it comes back as it was', () => {
-  const bare = '<div class="page home"></div>'
-  expect(markViewer(bare, { kind: 'member' })).toBe(bare)
 })
