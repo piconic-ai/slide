@@ -152,6 +152,7 @@ BarefootJS と Hono を使い、Cloudflare Workers・D1・非公開の R2 で動
 | 型が合う | CI の `pnpm exec tsc --noEmit` |
 | ファイル名が表す層の外に触れない(既知の例外は減らすだけ)。`components/` のサーバーコンポーネントは、pages の層と同じ決まりで見る | CI の `pnpm test:coverage`(`scripts/layers.test.mjs`) |
 | 純粋関数のテストを `*.pure.test.*` に分け、実行環境への依存を持ち込まない | CI の `pnpm test:coverage`(`scripts/pure-test-layout.test.mjs`) |
+| ブラウザーに届く JS に、zod・drizzle-orm・better-auth を入れない | CI の全件のテスト(`scripts/client-imports.test.mjs`)。client の部品と `vite*.config.ts` の入口から import をたどる。`import()` と、ほかの大きなパッケージは見ない |
 | テストのカバレッジを下げない | CI の `pnpm test:coverage`(下限は `vitest.config.ts`) |
 | 関数の Cognitive Complexity は 15 以下 | CI の `Cognitive complexity`(`cccc.toml`) |
 | 受け入れ条件に、機能番号の合う、重複しない ID がある | CI の `Documentation`(`scripts/check-docs.py`) |

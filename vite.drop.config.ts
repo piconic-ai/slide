@@ -1,8 +1,6 @@
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
-// @ts-expect-error -- a plain ES module without type declarations
-import { zodJitlessBanner } from './scripts/zod-jitless.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -16,11 +14,6 @@ export default defineConfig({
     outDir: 'public',
     emptyOutDir: false,
     target: 'es2022',
-    rollupOptions: {
-      output: {
-        banner: zodJitlessBanner,
-      },
-    },
     lib: {
       entry: resolve(HERE, 'src/drops/browser.ts'),
       formats: ['es'],

@@ -1,5 +1,4 @@
 import { routeOf } from '@/zero/shared'
-import { z } from 'zod'
 
 /**
  * Bumped whenever the image taken of the same deployment would change, so
@@ -46,7 +45,11 @@ export const pageShotPath = (deploymentId: string, page: number) =>
     params: { deployment: deploymentId, file: `${page}.jpg` },
   })
 
-const deploymentIdSchema = z.uuid()
+/** A deployment's ID. The top page reads the paths of covers too, without zod. */
+const DEPLOYMENT_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const isDeploymentId = (value: string | undefined): value is string =>
+  value !== undefined && DEPLOYMENT_ID.test(value)
 
 /** A page that may be taken, as a path spells it: 1 to MAX_SHOT_PAGE. */
 function parseShotPage(segment: string | undefined): number | null {
@@ -58,8 +61,7 @@ function parseShotPage(segment: string | undefined): number | null {
 /** The cover a cover path's last segment names, or null. */
 export function parseCoverFile(file: string): ShotTarget | null {
   const id = /^(.+)\.jpg$/.exec(file)?.[1]
-  const parsed = deploymentIdSchema.safeParse(id)
-  return parsed.success ? { kind: 'cover', deploymentId: parsed.data } : null
+  return isDeploymentId(id) ? { kind: 'cover', deploymentId: id } : null
 }
 
 /** The page the last two segments of a page image's path name, or null. */
@@ -67,10 +69,9 @@ export function parsePageFile(
   deployment: string,
   file: string,
 ): ShotTarget | null {
-  const parsed = deploymentIdSchema.safeParse(deployment)
   const page = parseShotPage(/^(.+)\.jpg$/.exec(file)?.[1])
-  return parsed.success && page !== null
-    ? { kind: 'page', deploymentId: parsed.data, page }
+  return isDeploymentId(deployment) && page !== null
+    ? { kind: 'page', deploymentId: deployment, page }
     : null
 }
 
@@ -102,14 +103,13 @@ export function parseShotUrl(url: string): ShotTarget | null {
   const { origin, pathname, search } = new URL(url)
   if (origin !== INTERNAL_HOST || search) return null
   const [revision, id, page, ...rest] = pathname.slice(1).split('/')
-  const parsed = deploymentIdSchema.safeParse(id)
-  if (!parsed.success || rest.length) return null
+  if (!isDeploymentId(id) || rest.length) return null
   if (revision === COVER_SHOT_REVISION && page === undefined)
-    return { kind: 'cover', deploymentId: parsed.data }
+    return { kind: 'cover', deploymentId: id }
   const number = revision === PAGE_SHOT_REVISION ? parseShotPage(page) : null
   return number === null
     ? null
-    : { kind: 'page', deploymentId: parsed.data, page: number }
+    : { kind: 'page', deploymentId: id, page: number }
 }
 
 /**

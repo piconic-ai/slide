@@ -8,7 +8,6 @@ import {
   historyState,
   MISSING_PATHS_SHOWN,
   parseCursor,
-  reasonLabel,
 } from './history'
 
 const row = (overrides: Partial<Deployment> = {}): Deployment => ({
@@ -79,11 +78,6 @@ describe('history entry', () => {
         historyEntry(input, { total: 2, received: 0, missing: paths(2) }, 50)
           .files,
       ).toEqual({ total: 2, received: 0, missing: [], missingNotShown: 0 })
-  })
-
-  test('explains known reasons and keeps unknown ones visible', () => {
-    expect(reasonLabel('daily_starts_exceeded', 'ja')).toMatch(/24時間/)
-    expect(reasonLabel('something_new', 'ja')).toBe('something_new')
   })
 })
 

@@ -1,11 +1,10 @@
 import { z } from 'zod'
-
-const NAME = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/
+import { DECK_NAME } from './deck-name'
 
 /** The key of a deck: what other tables point at. */
 export const deckIdSchema = z
   .string()
-  .regex(NAME, 'Invalid deck ID')
+  .regex(DECK_NAME, 'Invalid deck ID')
   .brand<'DeckId'>()
 export type DeckId = z.infer<typeof deckIdSchema>
 
@@ -15,6 +14,6 @@ export type DeckId = z.infer<typeof deckIdSchema>
  */
 export const deckSlugSchema = z
   .string()
-  .regex(NAME, 'Invalid deck slug')
+  .regex(DECK_NAME, 'Invalid deck slug')
   .brand<'DeckSlug'>()
 export type DeckSlug = z.infer<typeof deckSlugSchema>

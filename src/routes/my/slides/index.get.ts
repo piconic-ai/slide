@@ -1,6 +1,6 @@
 import {
   parseAvailableAt,
-  registrationNotice,
+  registrationNoticeOf,
 } from '../../../external-slides/notice'
 import { claimStateOf } from '../../../reports/authorship-check'
 import { readAuthorshipClaim } from '../../../reports/authorship-store'
@@ -30,13 +30,13 @@ export default defineHandler(async (c) => {
       401,
     )
   const contentBase = contentBaseOf(c.env)
-  const notice = registrationNotice.safeParse(c.req.query('registration'))
+  const notice = registrationNoticeOf(c.req.query('registration'))
   const claimId = c.req.query('claim')
   const claimDeck = deckIdSchema.safeParse(claimId)
   const [decks, handle, claim] = await Promise.all([
     listOwnDecks(c.env.DB, owner.userId),
     readHandle(c.env.DB, owner.userId),
-    notice.success && notice.data === 'claimed' && claimDeck.success
+    notice === 'claimed' && claimDeck.success
       ? readAuthorshipClaim(c.env.DB, claimDeck.data, owner.userId)
       : undefined,
   ])
@@ -50,7 +50,7 @@ export default defineHandler(async (c) => {
       lang,
       contentBase,
       handle,
-      notice.success ? notice.data : undefined,
+      notice,
       claimId,
       parseAvailableAt(c.req.query('available')),
       issued,

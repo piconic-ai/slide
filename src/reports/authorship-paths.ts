@@ -2,7 +2,7 @@ import { routeOf } from '@/zero/shared'
 import {
   ownershipDisputePath,
   parseAvailableAt,
-  registrationNotice,
+  registrationNoticeOf,
   type RegistrationNotice,
 } from '../external-slides/notice'
 import type { CheckOutcome } from './authorship-check-api'
@@ -22,17 +22,12 @@ export function parseCheckResult(
   available: string | undefined,
 ): CheckResult | null {
   if (result === 'missing' || result === 'wait') return { kind: result }
-  const reason = registrationNotice.safeParse(result)
-  if (
-    !reason.success ||
-    reason.data === 'claimed' ||
-    reason.data === 'not_allowed'
-  )
-    return null
+  const reason = registrationNoticeOf(result)
+  if (!reason || reason === 'claimed' || reason === 'not_allowed') return null
   const availableAt = parseAvailableAt(available)
   return availableAt === undefined
-    ? { kind: 'refused', reason: reason.data }
-    : { kind: 'refused', reason: reason.data, availableAt }
+    ? { kind: 'refused', reason }
+    : { kind: 'refused', reason, availableAt }
 }
 
 /** Where a check leads the claimant, by what it came to. */

@@ -12,7 +12,7 @@ import {
 import { AccountPicker } from './AccountPicker'
 import {
   moderatorText,
-  noticeSchema,
+  moderatorNoticeOf,
   type ModeratorNotice,
 } from '../src/communities/moderator-text'
 import type { Moderator } from '../src/communities/moderator-store'
@@ -62,8 +62,8 @@ export function ModeratorPanel(props: ModeratorPanelProps) {
           error.body &&
           'notice' in error.body
         ) {
-          const parsed = noticeSchema.safeParse(error.body.notice)
-          if (parsed.success) return { notice: parsed.data }
+          const notice = moderatorNoticeOf(error.body.notice)
+          if (notice) return { notice }
         }
         throw error
       })
