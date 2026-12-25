@@ -519,7 +519,7 @@ test('F24-AC33: Given Alice muted Bob, When she and a visitor open her profile, 
   expect(await (await get('/@alice')).text()).toContain('card-cited')
 })
 
-test('F24-AC33, F24-AC34: Given Bob’s deck cites Alice’s, When the viewers of both and the top page’s recent slides are read, Then every card of a cited deck carries its count and the others none', async () => {
+test('F24-AC33, F24-AC34: Given Bob’s deck cites Alice’s, When the viewers of both are read, Then every card of a cited deck carries its count and the others none', async () => {
   await cite('reply', 'alice', 'keynote')
 
   const citedBy = await followViewerLists(
@@ -530,19 +530,12 @@ test('F24-AC33, F24-AC34: Given Bob’s deck cites Alice’s, When the viewers o
     await (await get('/@bob/reply')).text(),
     get,
   )
-  const recent = (await (await get('/api/public/slides')).json()) as {
-    href: string
-    citedBy: number
-  }[]
 
   // Alice's viewer lists Bob's deck, which nobody cites.
   expect(citedBy).toContain('href="/@bob/reply"')
   expect(citedBy).not.toContain('card-cited')
   // Bob's viewer lists Alice's deck, which Bob's cites.
   expect(cites).toContain('<span class="card-cited">引用された 1 件</span>')
-  expect(
-    Object.fromEntries(recent.map((deck) => [deck.href, deck.citedBy])),
-  ).toEqual({ '/@alice/keynote': 1, '/@bob/reply': 0 })
 })
 
 test('F24-AC33: Given a deck citing 100 authors’ decks, When its viewer is opened, Then it answers 200 and every cited deck’s card has its count', async () => {

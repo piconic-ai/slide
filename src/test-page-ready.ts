@@ -32,6 +32,26 @@ export async function stylesApplied(page: Page): Promise<void> {
 }
 
 /**
+ * Settles once the text of the page stands in its own faces. The sheet of the
+ * characters that only names have is linked for print, until the page's script
+ * hands it to the screen (src/site/name-faces.tsx), and a face is asked for when
+ * text in it is first drawn.
+ */
+export async function facesLoaded(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    [
+      ...document.querySelectorAll<HTMLLinkElement>('link[data-name-faces]'),
+    ].every((link) => link.media !== 'print' && link.sheet !== null),
+  )
+  await page.evaluate(async () => {
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    )
+    await document.fonts.ready
+  })
+}
+
+/**
  * Brings an element into view and lets the scroll settle, so the next press
  * lands on it. Slides run in a frame of another origin, and right after a
  * scroll the browser still sends a press to where that frame was drawn last:

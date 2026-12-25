@@ -18,6 +18,7 @@ import {
   testEnv,
 } from '../publication/test-support'
 import { openTestBrowser } from '../test-open-browser'
+import { facesLoaded } from '../test-page-ready'
 import { getPlatformProxy } from '../test-platform'
 import { POSTER_SIZES, posterSize } from './poster-shape'
 
@@ -228,7 +229,7 @@ test('F44-AC40, F44-AC41, F44-AC42, F44-AC51: Given gatherings of several sizes,
     ] as const) {
       const at = `${lang} at ${width}px`
       await page.setViewportSize({ width, height: width < 500 ? 844 : 760 })
-      await page.evaluate(() => document.fonts.ready)
+      await facesLoaded(page)
       const seen = await measured(page)
       expect(seen.overflow, at).toBeLessThanOrEqual(0)
       // Nor when the last cover of a row shows its colours.
