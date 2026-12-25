@@ -5,11 +5,12 @@ import { delaying } from './test-latency'
 /**
  * Counts how many times a request waits for D1, one wait after another: the
  * calls that are on their way together are one round. Only D1 takes part.
+ * `contextOf` gives the Worker its context, from the bindings that count.
  */
 export async function countRounds(
   env: Env,
   request: Request,
-  ctx?: ExecutionContext,
+  contextOf?: (env: Env) => ExecutionContext,
 ) {
   let rounds = 0
   const pending: (() => void)[] = []
@@ -20,8 +21,9 @@ export async function countRounds(
     wait: (_ms) => new Promise<void>((resolve) => pending.push(resolve)),
     now: () => rounds,
   })
+  const counted = { ...env, DB: delayed.env.DB }
   const response = Promise.resolve(
-    server.fetch(request, { ...env, DB: delayed.env.DB }, ctx),
+    server.fetch(request, counted, contextOf?.(counted)),
   )
   let done = false
   const finish = () => {
