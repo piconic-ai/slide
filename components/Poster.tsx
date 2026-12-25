@@ -15,6 +15,7 @@ export function Poster(props: {
 }) {
   const poster = props.poster
   const slides = poster.slides
+  const sizes = coverSizes(slides.length, props.first)
   return (
     <section className="poster">
       <h2 className="poster-name" {...widthDigits(poster.width)}>
@@ -38,8 +39,7 @@ export function Poster(props: {
                 {slide.cover && (
                   <img
                     data-cover=""
-                    {...smallCoverSources(slide.cover)}
-                    sizes={coverSizes(slides.length, props.first)}
+                    {...smallCoverSources(slide.cover, sizes)}
                     alt=""
                     loading="lazy"
                     decoding="async"

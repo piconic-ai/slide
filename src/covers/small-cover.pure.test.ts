@@ -29,9 +29,16 @@ test.each(SMALL_COVER_WIDTHS)(
 
 test('F44-AC52: Given the cover of a slide a community listed, When an image is to show it, Then the browser may choose between both widths', () => {
   const path = '/covers/small/480/external-talk/12'
-  expect(smallCoverSources({ kind: 'external-talk', id: 12 })).toEqual({
-    src: path,
-    srcset: `${path} 480w, ${path.replace('480', '960')} 960w`,
+  const cover = { kind: 'external-talk', id: 12 } as const
+  expect(smallCoverSources(cover, '50vw')).toEqual({
+    src: '/covers/small/480/external-talk/12',
+    srcset:
+      '/covers/small/480/external-talk/12 480w, /covers/small/960/external-talk/12 960w',
+    sizes: '50vw',
+  })
+  // Never shown wider than the small one is for: there is nothing to choose.
+  expect(smallCoverSources(cover, null)).toEqual({
+    src: '/covers/small/480/external-talk/12',
   })
 })
 

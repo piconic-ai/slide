@@ -21,18 +21,80 @@ export const POSTER_SIZES = [
 export const posterSize = (slides: number) =>
   POSTER_SIZES.findIndex(({ most }) => slides <= most)
 
+/** What stands between two covers, in pixels. */
+const GAP = 6
+
+/** The widest a cover is shown from the smaller of its images (F44-AC52). */
+const SMALL = 240
+
 /**
- * How wide a cover is on the screen, for the browser to choose its image by.
- * The gaps between them are left out: that is never too little. A screen under
- * 380px has three in a row where this says four; the least image is wide enough
- * for either.
+ * What a browser is told of a cover no wider than that: less than it is, so that
+ * it takes the smaller image on a screen of up to four dots to a pixel.
  */
-export function coverSizes(slides: number, first: boolean) {
+const AS_SMALL = '120px'
+
+/** One row of covers on the screens of some widths. */
+type Row = Readonly<{
+  /** The screens it stands on, in pixels. */
+  from: number
+  to: number
+  /** Its own width: a share of the screen, less its margins, up to a limit. */
+  share: number
+  less: number
+  most: number
+  columns: number
+}>
+
+/** From which screen on a cover of the row has which width. */
+function widthsOf({ from, to, share, less, most, columns }: Row) {
+  const gaps = GAP * (columns - 1)
+  const least = Math.floor(((SMALL * columns + gaps + less) * 100) / share) + 1
+  const large = Math.max(from, least)
+  const widest = Math.ceil((most - gaps) / columns)
+  const small = [from, AS_SMALL] as const
+  if (widest <= SMALL || large > to) return [small]
+  const width = `min((${share}vw - ${less + gaps}px) / ${columns}, ${widest}px)`
+  return large === from
+    ? [[from, width] as const]
+    : [[large, width] as const, small]
+}
+
+/**
+ * How wide a cover is on the screen, for the browser to choose its image by. It
+ * is null when no screen shows it wider than the smaller one is for: then there
+ * is nothing to choose.
+ */
+export function coverSizes(slides: number, first: boolean): string | null {
   const { wide, middle, half, narrow } = POSTER_SIZES[posterSize(slides)]!
-  const above = first
-    ? `(min-width: 1100px) calc(min(100vw - 60px, 1400px) / ${wide}), (min-width: 761px) calc((100vw - 60px) / ${middle})`
-    : `(min-width: 761px) calc(min(50vw - 46px, 684px) / ${half})`
-  return `${above}, calc((100vw - 36px) / ${narrow})`
+  const page = { share: 100, less: 60, most: 1400 }
+  const rows: Row[] = [
+    ...(first
+      ? [
+          { ...page, from: 1100, to: Infinity, columns: wide },
+          { ...page, from: 761, to: 1099, columns: middle },
+        ]
+      : [
+          {
+            from: 761,
+            to: Infinity,
+            share: 50,
+            less: 46,
+            most: 684,
+            columns: half,
+          },
+        ]),
+    { ...page, from: 0, to: 760, less: 36, columns: narrow },
+  ]
+  const widths = rows
+    .flatMap(widthsOf)
+    // The last of those that say the same holds for all of them.
+    .filter(([, width], n, all) => width !== all[n + 1]?.[1])
+  const least = widths.at(-1)![1]
+  if (widths.length === 1 && least === AS_SMALL) return null
+  const above = widths
+    .slice(0, -1)
+    .map(([from, width]) => `(min-width: ${from}px) ${width}`)
+  return [...above, least].join(', ')
 }
 
 /**

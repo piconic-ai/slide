@@ -25,9 +25,9 @@ const poster: Gathered = {
     { title: 'No picture', href: '/@bob/x', cover: null, colours: 'matcha' },
   ],
 }
-const drawn = (first: boolean) => {
+const drawn = (first: boolean, slides = poster.slides) => {
   const { children } = parseDocument(
-    String(<Poster poster={poster} first={first} />),
+    String(<Poster poster={{ ...poster, slides }} first={first} />),
   )
   const all = (name: string) => DomUtils.getElementsByTagName(name, children)
   return { all, children }
@@ -66,6 +66,17 @@ test.each([true, false])(
     }
   },
 )
+
+test('F44-AC53: Given a poster of 58 covers, which no screen shows large, When it is drawn, Then only the small ones can be read', () => {
+  const [slide] = poster.slides
+  const { all } = drawn(true, Array(58).fill(slide))
+  const images = all('img')
+  expect(images).toHaveLength(58)
+  for (const { attribs } of images) {
+    expect(attribs.src).toMatch(/^\/covers\/small\/480\//)
+    expect(attribs.srcset ?? attribs.sizes).toBeUndefined()
+  }
+})
 
 test('F44-AC41, F44-AC47: Given a poster, When it is drawn, Then the width of its name and the colours of its slides come without a style of their own, which the page forbids', () => {
   const { all, children } = drawn(true)

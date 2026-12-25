@@ -19,10 +19,15 @@ export const smallCoverPath = (cover: CoverOf, width: SmallCoverWidth) =>
         params: { width: String(width), id: String(cover.id) },
       })
 
-/** The sources of an `<img>`, of which the browser takes the least that will do. */
-export const smallCoverSources = (cover: CoverOf) => ({
-  src: smallCoverPath(cover, SMALL_COVER_WIDTHS[0]),
-  srcset: SMALL_COVER_WIDTHS.map(
+/**
+ * Where an `<img>` has a cover from: the small one, or with `sizes`, which says
+ * how wide it is shown, the least of the two that will do.
+ */
+export function smallCoverSources(cover: CoverOf, sizes: string | null) {
+  const src = smallCoverPath(cover, SMALL_COVER_WIDTHS[0])
+  if (sizes === null) return { src }
+  const srcset = SMALL_COVER_WIDTHS.map(
     (width) => `${smallCoverPath(cover, width)} ${width}w`,
-  ).join(', '),
-})
+  )
+  return { src, srcset: srcset.join(', '), sizes }
+}
