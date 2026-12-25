@@ -16,6 +16,7 @@ import {
   externalSlides,
   externalTalks,
   mutes,
+  suspensions,
 } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
@@ -287,6 +288,24 @@ test('F44-AC39: Given an event and an address that leads to its page, When the p
   expect(second.next).toBeNull()
 })
 
+test.each([
+  ['event', '/link/meet.example'],
+  ['other', '/link/meet.example/'],
+] as const)(
+  'F44-AC38: Given slides linked as %s to the top of a site, When the posters are read, Then they are a poster, as they are a page',
+  async (kind, page) => {
+    await talk('root-a', 100, 'https://meet.example/', BOB, kind)
+    await talk('root-b', 110, 'https://meet.example/', CAROL, kind)
+
+    const { posters } = await listPosters(db, null, all)
+
+    expect(posters.map(({ href }) => href)).toEqual([page])
+    expect(await cardsOn(page)).toEqual(
+      posters[0]!.slides.map(({ href, title }) => ({ href, title })),
+    )
+  },
+)
+
 test('F44-AC38, F44-AC50: Given a page that is there for a slide its community listed, When a reader mutes the author of that slide, Then the two others are still a poster, as they are still on the page', async () => {
   const meeting = 'https://www.meet.example/quiet'
   await seedPublic(db, 'listed-one', 200, 'listed-one', CAROL)
@@ -373,6 +392,29 @@ test.each([
     expect((await open('/api/home/posters' + query)).status).toBe(400)
   },
 )
+
+test('F44-AC39, F44-AC50: Given a reader whose account is suspended, When they ask for more posters, Then they come as on the top page, without the authors they muted', async () => {
+  for (const [slug, owner] of [
+    ['one', BOB],
+    ['two', CAROL],
+    ['three', CAROL],
+  ] as const)
+    await talk(slug, 100, 'https://meet.example/open', owner)
+  await orm
+    .insert(mutes)
+    .values({ muter_user_id: OWNER_ID, muted_user_id: BOB, created_at: 1 })
+  await orm.insert(suspensions).values({
+    user_id: OWNER_ID,
+    reason: 'spam',
+    suspended_at: 300,
+    suspended_by: 'op@example.com',
+  })
+
+  const response = await open('/api/home/posters?at=9999&key=-', alice)
+
+  expect(response.status).toBe(200)
+  expect(slidesOf(await response.json())).toEqual([['three', 'two']])
+})
 
 test('Given a listing whose stored address cannot be read, When posters are read, Then it does not make up the two slides', async () => {
   await talk('one', 100, 'https://meet.example/one')

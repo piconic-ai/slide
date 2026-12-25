@@ -24,7 +24,8 @@ export default defineHandler({
   const after = parsePosterPage(c.req.query())
   if (!after)
     throw new HTTPException(400, { res: c.json({ error: 'bad page' }, 400) })
-  const viewer = (await currentOwner(c))?.userId ?? null
+  const viewer =
+    (await currentOwner(c, { allowSuspended: true }))?.userId ?? null
   c.header(
     'Cache-Control',
     viewer === null ? 'public, max-age=60' : 'private, no-store',
