@@ -47,24 +47,37 @@ test('F50-AC30: Given an author on settings, When she stops translation and allo
     expect(await allowed.isChecked()).toBe(true)
     // Off and on again before the first answer: both are sent, in that order.
     const sent: (string | null)[] = []
-    let answer = () => {}
-    const held = new Promise<void>((resolve) => (answer = resolve))
+    let first = Promise.withResolvers<void>()
     await page.route('**/settings/translation', async (route) => {
       sent.push(
         /name="allowed"\s+([01])/.exec(route.request().postData() ?? '')?.[1] ??
           null,
       )
-      if (sent.length === 1) await held
+      if (sent.length === 1) await first.promise
       await route.fallback()
     })
     await allowed.click()
     await expect.poll(() => sent).toEqual(['0'])
     await allowed.click()
     expect(await allowed.isChecked()).toBe(true)
-    answer()
+    first.resolve()
     await expect.poll(() => sent).toEqual(['0', '1'])
     await expect.poll(() => readTranslationAllowed(env.DB, OWNER_ID)).toBe(true)
     expect(await allowed.isChecked()).toBe(true)
+    // The same, but the page is left while the first answer is awaited. A
+    // request that outlives its page is not seen here, so the event is given.
+    sent.length = 0
+    first = Promise.withResolvers<void>()
+    await allowed.click()
+    await expect.poll(() => sent).toEqual(['0'])
+    await allowed.click()
+    await page.evaluate(() =>
+      window.dispatchEvent(new PageTransitionEvent('pagehide')),
+    )
+    await expect.poll(() => sent).toEqual(['0', '1'])
+    const answered = page.waitForResponse('**/settings/translation')
+    first.resolve()
+    await answered
   } finally {
     await context.close()
   }
