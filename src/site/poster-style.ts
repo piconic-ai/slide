@@ -162,14 +162,13 @@ export const posterStyle = html`<style>
   .poster-name {
     align-self: end;
     margin: 0;
-    overflow-x: clip;
     container-type: inline-size;
   }
   /*
    * As wide as the covers under it, by the width of the name in ems. Set the
-   * smallest it may be, it goes on in a second line. Any larger, its box runs on
-   * far past the covers, so that no face standing in for one that is not here
-   * yet, however wide, breaks its one line and moves the covers.
+   * smallest it may be, it goes on in a second line. Any larger, the line runs on
+   * far past the link, so that no face standing in for one that is not here yet,
+   * however wide, breaks it and moves the covers.
    */
   .poster-name > a {
     --least: 34px;
@@ -182,12 +181,15 @@ export const posterStyle = html`<style>
     display: grid;
     align-content: center;
     min-height: 44px;
-    margin-right: calc(1000 * (var(--least) - var(--size)));
+    overflow-x: clip;
     color: inherit;
     font-size: var(--size);
     line-height: max(1.06em, 1.25 * var(--least));
     letter-spacing: ${NAME_SPACING}em;
     text-decoration: none;
+  }
+  .poster-name > a > span {
+    margin-right: calc(1000 * (var(--least) - var(--size)));
   }
   @container (max-width: 619px) {
     .poster-name > a {
@@ -197,16 +199,6 @@ export const posterStyle = html`<style>
   @media (min-width: 761px) {
     .poster:not(:first-child) > .poster-name > a {
       --most: 110px;
-    }
-  }
-  /* The outline goes around what is seen of that box. */
-  @supports selector(:has(a)) {
-    .poster-name:has(> a:focus-visible) {
-      outline: 4px solid var(--ring);
-      outline-offset: 3px;
-    }
-    .poster-name > a:focus-visible {
-      outline: none;
     }
   }
   .poster-slides {

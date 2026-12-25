@@ -18,7 +18,9 @@ export function Poster(props: {
   return (
     <section className="poster">
       <h2 className="poster-name" {...widthDigits(poster.width)}>
-        <a href={poster.href}>{poster.title}</a>
+        <a href={poster.href}>
+          <span>{poster.title}</span>
+        </a>
       </h2>
       <ul className="poster-slides" data-size={posterSize(slides.length)}>
         {slides.map((slide) => (
