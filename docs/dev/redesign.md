@@ -50,9 +50,10 @@
 付けるときと、取り出すとき(`gh extension install github/gh-pr-artifact` で入れる。2026-12-25 の時点で public preview。開くには GitHub へのサインインが要る):
 
 ```sh
-gh pr-artifact publish <PR> 'mock.html#<画面>のモック' --commit ''   # 同じ名前で付け直すと、新しい版になる
-gh pr-artifact list <PR> --commit all                                # 番号を調べる
 gh pr-artifact view 1567 1 --json body --jq .body > mock.html         # いまのモックを取り出し、直して使う
+gh pr-artifact publish <PR> 'mock.html#<画面>のモック' --commit ''   # 新しく付ける
+gh pr-artifact list <PR> --commit all                                # 番号を調べる
+gh pr-artifact edit <PR> <番号> --body-file mock.html                # 付けたものを直す。リンクは変わらず、新しい版になる
 ```
 
 `--commit ''` を付けないと、付けたときの commit に結び付き、PR に commit を足したあとの一覧に出なくなる。
