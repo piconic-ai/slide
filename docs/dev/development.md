@@ -43,7 +43,7 @@ pnpm build
 
 `bf debug` はソースを静的に読むので、実行時のことは示さない。たとえば `slider?.style.setProperty('--p', progress())` の effect は、`slider` がないと `progress` を読まず、依存が登録されない。それでも `bf debug graph` は、`progress -> effect:e0` と常に依存するように表示する。値が二度書かれる、生成された印がぶつかる、属性名が違う(`readonly` と `readOnly`)といった不具合も、図には現れない。これらは、ブラウザで再現し、`public/components/` の生成されたコードを読んで確かめる。
 
-`vite build` が生成する `dist/`、`public/components/`(ページ間を移る router の入口 `public/components/assets/router.js` を含む。元は `src/site/router-entry.ts`)、`public/index.html`、`public/_home/`と、旧 HTML 用に `vite build -c vite.drop.config.ts` が生成する `public/drop-core.js`と、`vite build -c vite.offline.config.ts` が生成する `public/offline-sw.js`(一度開いたスライドを手元に残す Service Worker)と `public/offline-client.js`(その script を読む側。元は `src/offline/`)は直接編集せず、ソースを変更して再生成する。`pnpm build` はすべてを実行する。ドロップ枠のブラウザのテスト(`src/drops/drop.browser.test.ts`)と、版の origin が Service Worker を配るテスト(`src/offline/` の配信のテスト)も、生成済みのファイルを読むので、`pnpm build` の後に実行する。トップページのテスト（`src/site/home-routes.test.ts` と `src/site/home.browser.test.ts`）は生成済みのトップページ(日本語は `public/index.html`、英語は `public/_home/en/index.html`)を読むので、`pnpm build` の後に実行する。トップページは生成時のスクリプト名(ハッシュ付き)を参照するので、`vite build` のたびにトップページも書き直す。`pnpm dev` の起動中にトップページの説明を変えたときは、`pnpm build` で生成し直す。
+`vite build` が生成する `dist/`、`public/components/`(ページ間を移る router の入口 `public/components/assets/router.js` を含む。元は `src/site/router-entry.ts`)、`public/index.html`、`public/_home/`と、旧 HTML 用に `vite build -c vite.drop.config.ts` が生成する `public/drop-core.js`と、`vite build -c vite.offline.config.ts` が生成する `public/offline-sw.js`(一度開いたスライドを手元に残す Service Worker)と `public/offline-client.js`(その script を読む側。元は `src/offline/`)は直接編集せず、ソースを変更して再生成する。`pnpm build` はすべてを実行する。ドロップ枠のブラウザのテスト(`src/drops/drop.browser.test.ts`)と、版の origin が Service Worker を配るテスト(`src/offline/` の配信のテスト)も、生成済みのファイルを読むので、`pnpm build` の後に実行する。トップページのテスト（`src/site/home-routes.test.ts` と `src/site/home-page.browser.test.ts`）は生成済みのトップページ(日本語は `public/index.html`、英語は `public/_home/en/index.html`)を読むので、`pnpm build` の後に実行する。トップページは生成時のスクリプト名(ハッシュ付き)を参照するので、`vite build` のたびにトップページも書き直す。`pnpm dev` の起動中にトップページの説明を変えたときは、`pnpm build` で生成し直す。
 
 ## D1 のクエリとスキーマを変更する
 
@@ -78,8 +78,8 @@ Drizzle 0.45.4 の D1 driver は、パラメーター付きの `SQLiteRaw` を `
 | --- | --- |
 | タイトルの取り出し | `pnpm test:pure src/uploads/title.pure.test.ts` |
 | 保存ファイルの R2 配信 | `pnpm test src/preview/stored-file-store.test.ts` |
-| トップページの一覧コンポーネントの構造 | `pnpm test src/site/home-timeline-component.test.ts` |
-| トップページのブラウザー操作 | `pnpm test src/site/home.browser.test.ts` |
+| 部品のコンパイル後の構造 | `pnpm test components/ArticlePageFrames.ir.test.ts` |
+| トップページのブラウザー操作 | `pnpm test src/site/home-page.browser.test.ts` |
 | ドキュメントの構成とリンク | `python3 scripts/check-docs.py` |
 
 Worker の設定は、`cloudflare.config.ts`(`cf` と Cloudflare の Vite plugin が読む形)にある。[Cloudflare の道具を `cf` に揃える設計](cloudflare-cli.md)で、設定をここに 1 つにまとめた。本番の名前、経路、D1、R2、制限、Access の値は、`scripts/release-flow.test.mjs`(REL-AC1)が固定している。`cloudflare.config.ts` は、既定の mode が本体の Worker で、mode `service-assets` が、前のリリースの資産を R2 から返す Worker である。資産のディレクトリは設定には書かず、Vite の `publicDir` で決める(段階 3)。
