@@ -177,7 +177,7 @@ test.each([['/'], ['/my/slides']])(
           ]),
         ),
     ).toEqual([
-      ['/', 'slide.community α'],
+      ['/', 'slide.community'],
       ['/upload', 'アップロード'],
       ['/notifications', 'お知らせ'],
       [null, 'メニュー (kobaken)'],

@@ -434,20 +434,26 @@ export const pageStyle = html`<style>
     font-size: var(--text-note);
     line-height: 1.7;
   }
+  /* All that the rest of the header leaves, so that the logo goes by it. */
+  .site-header .brand-room {
+    flex: 1 1 0;
+    min-width: 0;
+    container-type: inline-size;
+  }
   .site-header .brand {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    min-width: 0;
+    max-width: 100%;
     color: inherit;
     text-decoration: none;
-    margin-right: auto;
+    vertical-align: top;
   }
-  /* The wordmark of the introduction slide's cover (wordmark.generated.ts):
-     26px tall at 203px wide, shrinking when the account area leaves less room. */
-  .site-header .brand .wordmark {
+  /* 36px tall, or 30px up to 760px; smaller where what follows leaves less
+     room. */
+  .site-header .brand .logo {
     display: block;
-    width: 203px;
+    width: 239px;
     max-width: 100%;
     height: auto;
   }
@@ -472,8 +478,12 @@ export const pageStyle = html`<style>
     .site-header {
       gap: 4px;
     }
-    .site-header .brand .wordmark {
-      width: 164px;
+    /* With the gap, what the logo needs around it. */
+    .site-header .brand-room {
+      padding-right: 8px;
+    }
+    .site-header .brand .logo {
+      width: 199px;
     }
     .site-header .to-upload {
       position: relative;
@@ -490,6 +500,18 @@ export const pageStyle = html`<style>
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
+    }
+  }
+  /* The name would be under 160px here, too small to read, so the mark stands
+     alone (DESIGN.md, "ロゴ"). */
+  @container (max-width: 159.9px) {
+    .site-header .brand {
+      width: 44px;
+      overflow: hidden;
+    }
+    .site-header .brand .logo {
+      flex: none;
+      max-width: none;
     }
   }
   /* Holds its height while empty, so the header does not move when filled. */

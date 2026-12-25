@@ -7,7 +7,7 @@ export const maintenanceStyle = `
   a { color: inherit; display: inline-flex; align-items: center; min-height: 44px }
   :focus-visible { outline: 4px solid ${frameColors.ring}; outline-offset: 3px }
   .site-header, .site-footer { padding: 12px 30px; font-size: 15px }
-  .wordmark { display: block; width: 203px; max-width: 100%; height: auto }
+  .logo { display: block; width: 199px; max-width: 100%; height: auto }
   main { max-width: 600px; margin: 20px 0 auto; padding: 0 30px }
   h1 { margin: 0 0 16px; font-size: clamp(30px, 3.9vw, 54px); font-weight: 800; line-height: 1.2 }
   h2 { margin: 32px 0 8px; font-size: clamp(20px, 1.9vw, 27px); font-weight: 800; line-height: 1.35 }
@@ -21,4 +21,4 @@ export const maintenanceStyle = `
 `
 
 export const MAINTENANCE_PAGE_POLICY =
-  "default-src 'none'; style-src 'sha256-SQ4Css2XY8d7/kcjgUB+Cq+NQUuzQNVPLDCW1SKwrnE='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  "default-src 'none'; style-src 'sha256-k6ZbeRlMmHb1nYSuvaKm1BaWEOWRtOs/hyOJKVBQw7U='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
