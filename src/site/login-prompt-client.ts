@@ -1,6 +1,6 @@
 import type { LoginPromptKind } from './login-prompt-text'
 
-/** Links may be rendered by the Worker or added later by the discovery carousel. */
+/** Links may be rendered by the Worker or added later by a component. */
 export function loginPromptSession(
   dialog: HTMLDialogElement,
   kind: LoginPromptKind,

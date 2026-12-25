@@ -1,13 +1,18 @@
 /**
- * What a follow button of the top page's carousels sends (F44-AC21). The
- * page is static, so the button asks the service's own forms for JSON, as
- * /share.js does for the follow button of a profile. This file reaches the
- * browser, so it holds no parser.
+ * What a "+" of the top page sends (F44-AC21): the service's own forms, asked
+ * for JSON, as /share.js does for the follow button of a profile. This file
+ * reaches the browser, so it holds no parser.
  */
 
 import { routeOf } from '@/zero/shared'
 
-/** What a card's button follows. */
+/**
+ * Where a visitor who presses one is led: the sign-in, which returns to the top
+ * page (src/auth/landing.ts).
+ */
+export const HOME_SIGN_IN_PATH = routeOf('GET /login', { query: { to: 'top' } })
+
+/** What a button follows. */
 export type FollowKind = 'person' | 'community'
 
 /** A request for the forms that follow and unfollow. */
@@ -42,39 +47,6 @@ export const followRequest = (
     fields: { handle, back: routeOf('GET /') },
   }
 }
-
-/**
- * Whether a card's button stands at "Following" (F44-AC17, F44-AC21): what
- * a press saved last, by the card's key (`kind:handle`), or else what the
- * carousel data said when it came.
- */
-export const followingNow = (
-  saved: Readonly<Record<string, boolean>>,
-  key: string,
-  initial: boolean,
-): boolean => saved[key] ?? initial
-
-/**
- * Whether the "following" list shown is older than the follows (F44-AC26):
- * `changes` counts the follows and unfollows that succeeded, `loaded` the
- * count the list was asked for at. A list that is not in view is left as it
- * is, and asked for once its tab is chosen.
- */
-export const followListStale = (
-  changes: number,
-  loaded: number,
-  active: boolean,
-): boolean => active && changes !== loaded
-
-/**
- * The address of a list's request, told apart by how many follow changes it
- * was asked after (F44-AC26). A query joins a request that is already on its
- * way to the same address, so the answer to one sent before a follow must not
- * stand for the one after it. `address` already holds a query; the server
- * ignores the name `follows`.
- */
-export const followVersioned = (address: string, changes: number): string =>
-  changes === 0 ? address : `${address}&follows=${changes}`
 
 /** The sign-in prompt a visitor who is not signed in gets (F44-AC22). */
 export const followPromptKind = (kind: FollowKind) =>

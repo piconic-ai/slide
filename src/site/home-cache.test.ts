@@ -67,7 +67,13 @@ function transport(bindings: Env = env) {
   }
   return {
     get,
-    requests,
+    /** What was asked of the cache, but for the slides that members share. */
+    get requests() {
+      return requests.filter(({ url }) => !url.endsWith('/lists'))
+    },
+    get lists() {
+      return requests.filter(({ url }) => url.endsWith('/lists'))
+    },
     get misses() {
       return misses
     },
@@ -194,6 +200,77 @@ test('Given a shared visitor page, when two readers with different mute settings
   expect(await logout.text()).toContain('/@owner/first')
 })
 
+test.each(['mutes', 'blocks'] as const)(
+  'F44-AC50: Given members who hide nobody and one with %s, when they open the page, then the first share the slides that were read once, and the last has slides of their own',
+  async (hiding) => {
+    const counted = counting(env)
+    try {
+      const cache = transport(counted.env)
+      const members = await Promise.all(
+        ['one', 'two', 'hiding'].map((name) =>
+          signIn(env, `${hiding}-${name}`, { id: `${hiding}-${name}` }),
+        ),
+      )
+      const [by, whom] =
+        hiding === 'mutes'
+          ? ['muter_user_id', 'muted_user_id']
+          : ['blocker_user_id', 'blocked_user_id']
+      await env.DB.prepare(
+        `INSERT INTO ${hiding}(${by}, ${whom}, created_at) VALUES(?,?,1)`,
+      )
+        .bind(`${hiding}-hiding`, OWNER_ID)
+        .run()
+      const open = async (cookie: string) => {
+        counted.reset()
+        const response = await cache.get('/', { headers: { Cookie: cookie } })
+        expect(response.status).toBe(200)
+        expect(response.headers.get('Cache-Control')).toContain('private')
+        return {
+          shows: (await response.text()).includes('/@owner/first'),
+          lists: counted.log.filter(({ sql }) => sql.includes('deployments')),
+        }
+      }
+
+      expect((await open(members[0]!)).shows).toBe(true)
+      expect(cache.misses).toBe(1)
+      const second = await open(members[1]!)
+      expect(second.shows).toBe(true)
+      expect(second.lists).toEqual([])
+      const own = await open(members[2]!)
+      expect(own.shows).toBe(false)
+      expect(own.lists.length).toBeGreaterThan(0)
+      expect(cache.misses).toBe(1)
+      // The last is not among those who asked for the shared ones.
+      expect(cache.lists).toHaveLength(2)
+      expect(cache.requests).toEqual([])
+      expect(new Set(cache.lists.map(({ url }) => url)).size).toBe(1)
+      // The way there is not public.
+      expect(
+        (await cache.get(new URL(cache.lists[0]!.url).pathname)).status,
+      ).toBe(404)
+    } finally {
+      counted.restore()
+    }
+  },
+)
+
+test.each(['{}', '{"posters":[{}],"next":null,"slides":[]}', '{"posters":['])(
+  'F44-AC48: Given a cache that answers %s for the slides, when a member opens the page, then the slides are read for them',
+  async (kept) => {
+    const member = await signIn(env, 'careful', { id: 'careful' })
+    const response = await server.fetch(
+      new Request(TEST_ORIGIN + '/', { headers: { Cookie: member } }),
+      env,
+      {
+        exports: { AnonymousHome: { fetch: async () => new Response(kept) } },
+        waitUntil() {},
+      } as unknown as ExecutionContext,
+    )
+    expect(response.status).toBe(200)
+    expect(await response.text()).toContain('/@owner/first')
+  },
+)
+
 test('Given a cached deck, when its publication is withdrawn, then an old ETag and a stale internal request cannot return the deck', async () => {
   const cache = transport()
   await seedPublic(env.DB, 'removed', 30, 'Removed deck')
@@ -314,5 +391,6 @@ test('Given a shell that sets a cookie, when the anonymous home is requested, th
     expect(response.headers.has('Cf-Cache-Status')).toBe(false)
     expect(response.headers.has('X-Home-Cache')).toBe(false)
   }
-  expect(cache.misses).toBe(2)
+  // Twice for the page, which is not kept, and once for its slides, which are.
+  expect(cache.misses).toBe(3)
 })

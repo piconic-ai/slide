@@ -123,7 +123,7 @@ export async function openPage(
     const headers = await request.allHeaders()
     // Miniflare's asset proxy refuses an Origin outside its own hostnames,
     // which module scripts send; the service itself reads it on a POST.
-    if (method === 'GET') delete headers.origin
+    if (method === 'GET' || method === 'HEAD') delete headers.origin
     else headers.origin = TEST_ORIGIN
     const cookie = signedInAs ?? options.cookie
     if (cookie && !content) headers.cookie = cookie

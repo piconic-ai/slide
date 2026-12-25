@@ -1,7 +1,14 @@
 import { and, desc, eq, or, sql, type SQL } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
-import { accounts, blocks, decks, follows, suspensions } from '../db/schema'
+import {
+  accounts,
+  blocks,
+  decks,
+  follows,
+  mutes,
+  suspensions,
+} from '../db/schema'
 import type { DeckColumns } from '../publication/suspension-store'
 
 /** A person in a condition: a user ID, or the column that holds one. */
@@ -28,6 +35,17 @@ export function notBlockedByOf(deck: DeckColumns, viewer: string | null) {
 /** `notBlockedByOf` for the `decks` table itself. */
 export const notBlockedBy = (viewer: string | null) =>
   notBlockedByOf(decks, viewer)
+
+/**
+ * Whether the reader muted or blocked anyone at all. Who did not sees the lists
+ * of public slides as a visitor does.
+ */
+export async function hidesSomeone(database: D1Database, viewer: string) {
+  const row = await drizzle(database).get<{ hides: number }>(sql`
+    SELECT EXISTS (SELECT 1 FROM ${mutes} WHERE ${mutes.muter_user_id} = ${viewer})
+      OR EXISTS (SELECT 1 FROM ${blocks} WHERE ${blocks.blocker_user_id} = ${viewer}) AS hides`)
+  return row?.hides !== 0
+}
 
 export type BlockPair = Readonly<{ blocker: string; blocked: string }>
 

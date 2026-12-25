@@ -669,13 +669,6 @@ export const pageStyle = html`<style>
       margin-left: 0;
     }
   }
-  .cards {
-    list-style: none;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 16px;
-  }
   .card {
     background: var(--card);
     border: 1px solid var(--border);
@@ -1104,8 +1097,7 @@ export const pageStyle = html`<style>
     text-decoration: none;
   }
   /* The row slides sideways, so it would cut an outline outside the tab. */
-  .profile-tabs a:focus-visible,
-  .home-tab-row [role='tab']:focus-visible {
+  .profile-tabs a:focus-visible {
     outline-offset: -4px;
   }
   .profile-tabs a[aria-current='page'] {
@@ -1509,7 +1501,7 @@ export const pageStyle = html`<style>
       .published,
       .community-page,
       .followed-communities,
-      .home-tabs,
+      .home-slides,
       .citations-list
     )
     [data-viewer-translation]
@@ -1520,7 +1512,7 @@ export const pageStyle = html`<style>
       .published,
       .community-page,
       .followed-communities,
-      .home-tabs,
+      .home-slides,
       .citations-list
     )
     [data-viewer-translation]
@@ -1572,38 +1564,6 @@ export const pageStyle = html`<style>
   .deck-card .card-meta a {
     color: inherit;
   }
-  /*
-   * The top page's cards hold the same height whether they are placeholders,
-   * real or spares (F03-AC80, F03-AC83): the name takes two lines, the
-   * line under it one.
-   */
-  .home .deck-card .deck-name {
-    min-height: 48px;
-  }
-  .home .deck-card .card-meta {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  /* Room kept for cards that did not come, and for a visitor who is no one. */
-  .home-spare {
-    visibility: hidden;
-  }
-  /*
-   * In a tab on a narrow screen, cards stand one across, and the room of
-   * the cards that did not come would leave a long blank above the footer:
-   * it goes once the list came (F03-AC179). Placeholders still hold it.
-   */
-  @media (max-width: 599px) {
-    .home-tabs .home-spare {
-      display: none;
-    }
-    /* With no spares under it, a note stands in the flow. */
-    .home-tabs .home-room-note {
-      position: static;
-      padding: 48px 16px 0;
-    }
-  }
   .visually-hidden {
     position: absolute;
     width: 1px;
@@ -1614,129 +1574,7 @@ export const pageStyle = html`<style>
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  /*
-   * The tabs of the top page's lists (F03-AC158), drawn as a profile's are.
-   * They stay on one row: where they are wider than the page, the row alone
-   * slides sideways, and the page does not (F03-AC171).
-   */
-  .home-tab-row {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 0 24px;
-    margin: 40px 0 24px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: thin;
-  }
-  .home-tab-row [role='tab'] {
-    flex: none;
-    white-space: nowrap;
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    margin: 0;
-    padding: 0 4px;
-    border: 0;
-    border-bottom: 4px solid transparent;
-    background: none;
-    color: var(--muted-foreground);
-    font: 700 var(--text-label) / 1.4 var(--font-head);
-    cursor: pointer;
-  }
-  .home-tab-row [role='tab'][aria-selected='true'] {
-    border-bottom-color: var(--foreground);
-    color: var(--foreground);
-  }
-  .home-tabs [role='tabpanel'][hidden] {
-    display: none;
-  }
-  /* On a narrow screen a tab's slides stand one across (F03-AC171). */
-  @media (max-width: 599px) {
-    .home-tabs .deck-grid {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  /*
-   * In a tab, a note stands at the top of the room it holds: one across on
-   * a narrow screen, that room is tall, and a note in its middle would sit
-   * far below the tabs. The room keeps its height (F03-AC178).
-   */
-  .home-tabs .home-room-note {
-    justify-content: flex-start;
-    padding-top: 48px;
-  }
-  /* With no card to show, the note stands alone in place of the room. */
-  .home-tabs .home-room-empty {
-    position: static;
-    padding: 48px 16px 0;
-  }
-  /*
-   * "Show more" under a tab's cards, and the note that takes its place
-   * when the next cards could not be read (F03-AC162, F03-AC165).
-   */
-  .home-tabs .home-more,
-  .home-more-note {
-    display: flex;
-    margin: 32px 0 0;
-  }
-  .home-more-note {
-    flex-direction: column;
-    gap: 12px;
-    align-items: flex-start;
-    color: var(--muted-foreground);
-  }
-  .home-more-note p {
-    margin: 0;
-  }
-  /* What following does, for a visitor who is not signed in (F03-AC167). */
-  .home-prompt .home-prompt-title {
-    color: var(--foreground);
-    font-weight: 700;
-    font-family: var(--font-head);
-  }
-  .home-room {
-    position: relative;
-  }
-  .home-room-note p {
-    margin: 0;
-  }
-  .home-room-note {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    align-items: center;
-    justify-content: center;
-    margin: 0;
-    padding: 0 16px;
-    color: var(--muted-foreground);
-    text-align: center;
-  }
-  .recent-message {
-    color: var(--muted-foreground);
-  }
-  /*
-   * Under each card's author in the "followed communities" tab, the
-   * community, after a small mark of its color (F31-AC4). The mark is the
-   * only place the community's color reaches on a card (D-45).
-   */
-  .card-community {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-  }
-  .card-community a {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .community-mark {
-    flex: none;
-    width: 10px;
-    height: 10px;
-    border-radius: 3px;
-  }
+  /* A color of a community, as a note has it too (src/sticky-notes/). */
   .community-mark-red {
     background: var(--community-red);
   }
@@ -3108,11 +2946,6 @@ export const pageStyle = html`<style>
       overflow-wrap: anywhere;
       max-width: 100%;
     }
-  }
-  .event-talks-count {
-    color: var(--muted-foreground);
-    font-size: var(--text-note);
-    font-weight: 400;
   }
   /* One part of a page, under a black line. */
   .panel {

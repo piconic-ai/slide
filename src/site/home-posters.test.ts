@@ -1,5 +1,5 @@
 import { drizzle } from 'drizzle-orm/d1'
-import { eq } from 'drizzle-orm'
+import { eq, inArray, like } from 'drizzle-orm'
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import server from '../app/routes'
@@ -16,9 +16,12 @@ import {
   externalSlides,
   externalTalks,
   mutes,
+  relatedLinkEvents,
+  relatedLinks,
   suspensions,
 } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
+import { addEventAliases } from '../feeds/alias-store'
 import {
   OWNER_ID,
   resetTables,
@@ -42,6 +45,7 @@ const orm = drizzle(db)
 const env = testEnv(platform.env)
 const BOB = '2'
 const CAROL = '3'
+const DAVE = '4'
 const GROUP = 61
 let alice = ''
 
@@ -68,6 +72,9 @@ const open = (path: string, cookie = '') =>
     new Request(TEST_ORIGIN + path, { headers: { Cookie: cookie } }),
     env,
   )
+
+const seedDave = () =>
+  orm.insert(accounts).values({ user_id: DAVE, handle: 'dave', created_at: 30 })
 
 /** The cards of the page of a gathering, as they stand on it. */
 async function cardsOn(path: string, cookie = '') {
@@ -268,6 +275,135 @@ test('F44-AC38, F44-AC50: Given gatherings of one, two and three slides, When a 
   })
   expect(await forAlice()).toEqual([])
   expect(slidesOf(await listPosters(db, null, all))).toEqual(everything)
+})
+
+test('F44-AC33: Given an address two authors share, an event and an address of one author, When a later slide joins the event, Then each stands since its page was there, and the last has none', async () => {
+  const shared = 'https://docs.example/book'
+  const event = 'https://meet.example/tokyo'
+  await talk('early', 110, shared, BOB, 'other')
+  await talk('same-author', 140, shared, BOB, 'other')
+  await talk('second-author', 220, shared, CAROL, 'other')
+  await talk('older-event', 180, event)
+  await talk('latest', 390, event, CAROL, 'other')
+  await talk('lonely', 500, 'https://docs.example/only', BOB, 'other')
+  await talk('lonely-too', 510, 'https://docs.example/only', BOB, 'other')
+
+  const { posters } = await listPosters(db, null, all)
+  expect(
+    posters.map(({ href, slides }) => [href, slides.map(({ title }) => title)]),
+  ).toEqual([
+    ['/link/docs.example/book', ['second-author', 'same-author', 'early']],
+    ['/link/meet.example/tokyo', ['latest', 'older-event']],
+  ])
+})
+
+test('F44-AC33: Given an untied address of an event and one that Luma knows by another name, When the posters are read, Then each leads to a page that is there', async () => {
+  const connpass = 'https://connpass.com/event/33'
+  const luma = 'https://luma.com/event/evt-ABC'
+  for (const [name, url] of [
+    ['legacy', connpass],
+    ['luma', luma],
+  ] as const)
+    for (const owner of [BOB, CAROL]) await talk(name + owner, 200, url, owner)
+  const legacy = await orm
+    .select({ id: relatedLinks.id })
+    .from(relatedLinks)
+    .where(like(relatedLinks.deck_id, 'legacy%'))
+  await orm.delete(relatedLinkEvents).where(
+    inArray(
+      relatedLinkEvents.link_id,
+      legacy.map(({ id }) => id),
+    ),
+  )
+  await addEventAliases(
+    db,
+    [{ aliasKey: luma, eventKey: 'https://luma.com/winter' }],
+    300,
+  )
+  const paths = (await listPosters(db, null, all)).posters.map(
+    ({ href }) => href,
+  )
+  expect(paths).toEqual([
+    '/link/connpass.com/event/33',
+    '/link/luma.com/winter',
+  ])
+  for (const path of paths) expect((await open(path)).status).toBe(200)
+})
+
+test('F44-AC33, F44-AC50: Given an event of Luma and slides that carry its id as an ordinary address, When a reader mutes the author of the event’s own link, Then the two others are still a poster', async () => {
+  const aliasKey = 'https://luma.com/event/evt-abc'
+  await seedDave()
+  await talk('talk', 110, aliasKey)
+  for (const [slug, owner] of [
+    ['another', CAROL],
+    ['third', DAVE],
+  ] as const)
+    await talk(slug, 120, 'https://www.luma.com/event/evt-abc', owner, 'other')
+  await addEventAliases(
+    db,
+    [{ aliasKey, eventKey: 'https://luma.com/winter' }],
+    300,
+  )
+  await orm
+    .insert(mutes)
+    .values({ muter_user_id: OWNER_ID, muted_user_id: BOB, created_at: 5 })
+
+  const { posters } = await listPosters(db, OWNER_ID, all)
+  expect(
+    posters.map(({ href, slides }) => [href, slides.map(({ title }) => title)]),
+  ).toEqual([['/link/luma.com/winter', ['another', 'third']]])
+})
+
+test('F44-AC33, F44-AC37: Given an event with two slides of other sites and one here, When the one here is withdrawn, Then the two are still its poster, and lead to its page', async () => {
+  const meeting = 'https://meet.example/conf/'
+  await talk('hosted', 110, meeting)
+  for (const [n, now] of [
+    ['one', 200],
+    ['two', 210],
+  ] as const)
+    await listed(`https://slides.example/${n}`, meeting, undefined, now)
+  await orm
+    .update(decks)
+    .set({ public_deployment_id: null })
+    .where(eq(decks.id, 'hosted'))
+
+  const { posters } = await listPosters(db, null, all)
+  expect(slidesOf({ posters, next: null })).toEqual([
+    ['Listed https://slides.example/one', 'Listed https://slides.example/two'],
+  ])
+  const { status } = await open(posters[0]!.href)
+  expect(status).toBe(200)
+})
+
+test('F44-AC33: Given a listing whose address cannot be read, When its gathering has others, Then the earliest that can be read sets its place, though only one is asked for', async () => {
+  const first = 'https://meet.example/first'
+  const second = 'https://meet.example/second'
+  await talk('hosted', 300, first)
+  for (const [meeting, now] of [
+    [first, 100],
+    [second, 200],
+    [second, 210],
+    [first, 400],
+  ] as const)
+    await listed(`https://slides.example/${now}`, meeting, undefined, now)
+  const paths = async (limit: number) =>
+    (await listPosters(db, null, { limit, after: null })).posters.map(
+      ({ href }) => href,
+    )
+  expect(await paths(5)).toEqual([
+    '/link/meet.example/second',
+    '/link/meet.example/first',
+  ])
+  expect(await paths(1)).toEqual(['/link/meet.example/second'])
+  await orm
+    .update(externalTalks)
+    .set({ url: 'bad URL' })
+    .where(eq(externalTalks.created_at, 100))
+  expect(await paths(5)).toEqual([
+    '/link/meet.example/first',
+    '/link/meet.example/second',
+  ])
+  expect(await paths(1)).toEqual(['/link/meet.example/first'])
 })
 
 test('F44-AC39: Given gatherings, some made in the same second and some of one slide, When they are read a few at a time, Then each poster comes once, the newest first, and one that appears in between neither repeats nor hides one', async () => {

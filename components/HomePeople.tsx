@@ -1,5 +1,5 @@
 import { faceSizes, faceSrcset } from '../src/profile/face-size'
-import type { DiscoverPerson } from '../src/site/home-discover'
+import type { HomePerson } from '../src/site/home-newcomers'
 import { homeText } from '../src/site/home-text'
 import type { Lang } from '../src/site/i18n'
 import { FollowOffer } from './FollowOffer'
@@ -10,7 +10,7 @@ const FACE = 140
 /** The newest people as their faces and names (F44-AC46). */
 export function HomePeople(props: {
   lang: Lang
-  people: readonly DiscoverPerson[]
+  people: readonly HomePerson[]
   signedIn: boolean
 }) {
   return (

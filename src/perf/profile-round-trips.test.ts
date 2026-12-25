@@ -1,10 +1,9 @@
-import { afterAll, expect, it, vi } from 'vitest'
-import server from '../app/routes'
+import { afterAll, expect, it } from 'vitest'
 import { applyMigrations } from '../db/test-migrations'
 import { placeFiles, publish } from '../exports/test-upload'
 import { signIn, TEST_ORIGIN, testEnv } from '../publication/test-support'
 import { getPlatformProxy } from '../test-platform'
-import { delaying } from './test-latency'
+import { countRounds } from './test-rounds'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const database = platform.env.DB
@@ -23,38 +22,12 @@ it('Given a public profile, When an anonymous reader opens it, Then it takes at 
   })
   await publish(database, slug, deploymentId)
 
-  let rounds = 0
-  const pending: (() => void)[] = []
-  const delay = { ms: 1, jitterMs: 0 }
-  const { env, trips } = delaying(baseEnv, {
-    delays: { primary: delay, replica: delay, r2: delay },
-    seed: 'profile',
-    wait: (_ms) => new Promise<void>((resolve) => pending.push(resolve)),
-    now: () => rounds,
-  })
-
-  // Only D1 participates in the round count.
-  const request = new Request(`${TEST_ORIGIN}/@alice`)
-  const response = Promise.resolve(
-    server.fetch(request, { ...baseEnv, DB: env.DB }),
+  const { response, rounds, trips } = await countRounds(
+    baseEnv,
+    new Request(`${TEST_ORIGIN}/@alice`),
   )
-  let done = false
-  const finish = () => {
-    done = true
-  }
-  response.then(finish, finish)
-  while (!done) {
-    await vi.waitFor(() => expect(done || pending.length > 0).toBe(true), {
-      interval: 1,
-    })
-    if (done) break
-    rounds++
-    for (const release of pending.splice(0)) release()
-  }
 
-  expect((await response).status).toBe(200)
+  expect(response.status).toBe(200)
   expect(rounds).toBeLessThanOrEqual(2)
-  expect(trips.filter((trip) => trip.kind === 'd1').length).toBeLessThanOrEqual(
-    11,
-  )
+  expect(trips).toBeLessThanOrEqual(11)
 }, 120_000)

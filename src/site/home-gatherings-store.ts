@@ -2,10 +2,6 @@ import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { z } from 'zod'
 import {
-  readViews,
-  listEventCommunities,
-} from '../communities/event-communities-store'
-import {
   communityTalkKey,
   listedStoredTalk,
 } from '../communities/external-membership-store'
@@ -21,7 +17,6 @@ import {
   linkedDeck,
   listedSince,
 } from './home-gathering-slides-store'
-import type { DiscoverGathering } from './home-discover'
 import {
   byNewest,
   posterOf,
@@ -149,19 +144,17 @@ async function readGatherings(
       viewer,
     ),
   ])
-  return pages.map(({ key, at, title, href, eventId, external }) => {
-    const local = hosted.get(key)!
-    return {
-      key,
-      at,
-      title,
-      href,
-      eventId,
-      communityId: local.communityId ?? external[0]?.communityId ?? null,
-      ...gatheredSlides(local.decks, external, listed),
-    }
-  })
+  return pages.map(({ key, at, title, href, external }) => ({
+    key,
+    at,
+    title,
+    href,
+    ...gatheredSlides(hosted.get(key) ?? [], external, listed),
+  }))
 }
+
+/** The fewest slides to see that make a poster (F44-AC38). */
+const POSTER_LEAST = 2
 
 /** The earliest valid external talk is known after validating stored URLs. A
  * gathering cannot be newer than its hosted qualification, or (without one)
@@ -170,16 +163,10 @@ async function readGatherings(
 async function listGatherings(
   database: D1Database,
   viewer: string | null,
-  wanted: Readonly<{
-    limit: number
-    /** The fewest slides that make one. */
-    least: number
-    after?: GatheringAfter | null
-  }>,
+  { limit, after }: Readonly<{ limit: number; after: GatheringAfter | null }>,
 ): Promise<readonly Gathering[]> {
-  const { limit, least, after = null } = wanted
-  // Of those with more slides to have, fewer candidates make the cut.
-  const step = limit * least
+  // Some candidates have fewer slides than a poster needs.
+  const step = limit * POSTER_LEAST
   const begin = after ? sql`lowerAt <= ${after.at}` : sql`1`
   const legacy = await untiedEventKeys(database)
   const read: Gathering[] = []
@@ -198,7 +185,7 @@ async function listGatherings(
     const gatherings = await readGatherings(database, candidates, viewer)
     read.push(
       ...gatherings.filter(
-        ({ decks, talks }) => decks.length + talks.length >= least,
+        ({ decks, talks }) => decks.length + talks.length >= POSTER_LEAST,
       ),
     )
     top = read
@@ -215,36 +202,6 @@ async function listGatherings(
 const settled = (end: Gathering | undefined, { upperAt, key }: Candidate) =>
   end !== undefined && byNewest(end, { at: upperAt, key }) <= 0
 
-export async function listNewGatherings(
-  database: D1Database,
-  viewer: string | null,
-  limit: number,
-): Promise<readonly DiscoverGathering[]> {
-  const gatherings = await listGatherings(database, viewer, { limit, least: 1 })
-  const [ofEvents, communities] = await Promise.all([
-    listEventCommunities(
-      database,
-      gatherings.flatMap(({ eventId }) => eventId ?? []),
-    ),
-    readViews(database, [
-      ...new Set(gatherings.flatMap(({ communityId }) => communityId ?? [])),
-    ]),
-  ])
-  return gatherings.map(({ eventId, communityId, ...gathering }) => {
-    const { title, href, slides } = posterOf(gathering)
-    const community =
-      (eventId === null ? null : ofEvents.get(eventId)) ??
-      (communityId === null ? null : communities.get(communityId))
-    return {
-      title,
-      href,
-      communityName: community?.name ?? null,
-      slideCount: slides.length,
-      sampleTitles: slides.slice(0, 2).map((slide) => slide.title),
-    }
-  })
-}
-
 /**
  * The gatherings with two slides or more for this reader to see, the newest
  * first (F44-AC38, F44-AC39), and where the ones after them begin.
@@ -256,7 +213,6 @@ export async function listPosters(
 ): Promise<Posters & Readonly<{ decks: readonly string[] }>> {
   const gatherings = await listGatherings(database, viewer, {
     limit: limit + 1,
-    least: 2,
     after,
   })
   const shown = gatherings.slice(0, limit)

@@ -2,20 +2,21 @@ import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 import { listTranslationCaps } from '../../../translations/list-translation-caps'
 import { currentOwner } from '../../../auth/owner-middleware'
-import { RECENT_DECKS_SHOWN } from '../../../share/list-pages'
 import { parseDeckPage } from '../../../site/home-more-query'
 import { newSlideCards } from '../../../site/home-render-routes'
 import {
   defineHandler,
-  HomeEnv,
   homeSlideSchema,
 } from '../../../site/home-shared-routes'
+
+/** How many come when the query names no number. */
+const UNASKED = 8
 
 /** The public slides "show more" adds to the new ones (F44-AC42). */
 export default defineHandler({ response: z.array(homeSlideSchema) })(async (
   c,
 ) => {
-  const page = parseDeckPage(c.req.query(), RECENT_DECKS_SHOWN)
+  const page = parseDeckPage(c.req.query(), UNASKED)
   if (!page)
     throw new HTTPException(400, { res: c.json({ error: 'bad page' }, 400) })
   const owner = await currentOwner(c, { allowSuspended: true })

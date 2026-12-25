@@ -22,22 +22,10 @@ import {
   decks,
   deployments,
   externalSlides,
-  follows,
-  profilePictures,
-  profiles,
   suspensions,
   translationOptOuts,
 } from '../db/schema'
-import { authorFaceFields } from '../profile/author-face-store'
-import {
-  authorAvatarUrl,
-  authorFaceColumns,
-  type AuthorFaceColumns,
-} from '../profile/face'
-import { notBlockedBy } from '../blocks/store'
-import { notMutedBy } from '../mutes/store'
 import { handleSchema, type Handle } from './handle'
-import type { DeckAfter } from '../site/home-more'
 import { notHidden } from '../publication/takedown-store'
 
 /**
@@ -140,117 +128,6 @@ export async function findVisibleAuthor(database: D1Database, input: unknown) {
     )
     .get()
   return row ? { handle: handle.data, userId: row.userId } : null
-}
-
-const publicDeckRow = z.object({
-  handle: handleSchema,
-  slug: deckSlugSchema,
-  title: z.string().nullable(),
-  readyAt: z.number().int(),
-  /** The deployment readers see. */
-  deploymentId: z.string(),
-  /** The image file the deck names as its cover, from the deck's root. */
-  coverPath: z.string().nullable(),
-  ...authorFaceColumns.shape,
-})
-export type PublicDeck = Readonly<
-  Omit<z.infer<typeof publicDeckRow>, keyof AuthorFaceColumns> & {
-    /** Where the author's picture is served from. */
-    authorAvatarUrl: string
-  }
->
-
-/** A row of a list, with the author's face made into the address a card uses. */
-const toPublicDeck = ({
-  authorUserId,
-  uploadedAt,
-  useGravatar,
-  gravatarAt,
-  ...deck
-}: z.infer<typeof publicDeckRow>): PublicDeck => ({
-  ...deck,
-  authorAvatarUrl: authorAvatarUrl({
-    authorUserId,
-    uploadedAt,
-    useGravatar,
-    gravatarAt,
-  }),
-})
-
-/**
- * The decks sorted after `after`: published before it, or in the same
- * second and after it by handle, then by slug.
- */
-const sortedAfter = (after: DeckAfter) => sql`(
-  ${deployments.ready_at} < ${after.at}
-  OR (${deployments.ready_at} = ${after.at} AND (
-    ${accounts.handle} > ${after.handle}
-    OR (${accounts.handle} = ${after.handle} AND ${decks.slug} > ${after.slug})
-  ))
-)`
-
-/**
- * Public decks, newest first. The recent list supplies a viewer to apply
- * their mutes. `followedBy`
- * narrows the list to the decks of the people that person follows, under
- * the same rules as the recent list.
- */
-export async function listPublicDecks(
-  database: D1Database,
-  {
-    handle,
-    limit,
-    viewer = null,
-    followedBy,
-    after,
-  }: {
-    handle?: Handle
-    limit: number
-    viewer?: string | null
-    followedBy?: string
-    /** Read only the decks sorted after this one (F03-AC163). */
-    after?: DeckAfter | null
-  },
-): Promise<PublicDeck[]> {
-  const rows = await drizzle(database)
-    .select({
-      handle: accounts.handle,
-      slug: decks.slug,
-      title: deployments.title,
-      readyAt: deployments.ready_at,
-      deploymentId: deployments.id,
-      coverPath: deployments.cover_path,
-      ...authorFaceFields,
-    })
-    .from(accounts)
-    .leftJoin(profiles, eq(profiles.user_id, accounts.user_id))
-    .leftJoin(profilePictures, eq(profilePictures.user_id, accounts.user_id))
-    .innerJoin(decks, and(eq(decks.owner_user_id, accounts.user_id), notHidden))
-    .innerJoin(
-      deployments,
-      and(
-        eq(deployments.id, decks.public_deployment_id),
-        eq(deployments.deck_id, decks.id),
-        eq(deployments.state, 'ready'),
-      ),
-    )
-    .where(
-      and(
-        handle === undefined ? undefined : eq(accounts.handle, handle),
-        notMutedBy(viewer),
-        notBlockedBy(viewer),
-        followedBy === undefined
-          ? undefined
-          : sql`EXISTS (SELECT 1 FROM ${follows}
-              WHERE ${follows.follower_user_id} = ${followedBy}
-                AND ${follows.followee_user_id} = ${decks.owner_user_id})`,
-        after ? sortedAfter(after) : undefined,
-      ),
-    )
-    // Decks published in the same second keep one order across pages.
-    .orderBy(desc(deployments.ready_at), accounts.handle, decks.slug)
-    .limit(limit)
-  return publicDeckRow.array().parse(rows).map(toPublicDeck)
 }
 
 const profileDeckRow = z

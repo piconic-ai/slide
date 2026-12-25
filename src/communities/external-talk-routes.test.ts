@@ -998,13 +998,10 @@ test('F30-AC75 F44-AC37 F44-AC38 F46-AC51 F46-AC18 F46-AC20: Given mixed and ext
     '/api/public/slides',
     '/@owner',
     '/notifications',
-    '/api/home/communities',
-    '/api/home/following-slides',
   ]) {
     const response = await get(path, bob)
     expect(response.status, path).toBe(200)
     const body = await response.text()
-    if (path.startsWith('/api/home/')) expect(body).toContain('Hosted deck')
     for (const title of titles) expect(body, path).not.toContain(title)
   }
   await db.delete(communityLinks).where(eq(communityLinks.community_id, 1))

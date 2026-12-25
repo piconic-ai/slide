@@ -1,13 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs'
-import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
-import { communityFollows, follows } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import { placeFiles, publish } from '../exports/test-upload'
 import {
-  OWNER_ID,
   resetTables,
   signIn,
   TEST_ORIGIN,
@@ -54,21 +51,8 @@ type Added = Readonly<{
   targets: readonly Target[]
 }>
 
-const LIST = 'order by "deployments"."ready_at"'
 const NEW_SLIDES = 'order by "decks"."first_published_at"'
 const ADDED: readonly Added[] = [
-  {
-    index: 'deployments_ready_at',
-    migration: 'migrations/0069_deployments_ready_at.sql',
-    targets: [
-      {
-        screen: 'top page, the people a member follows (/api/home)',
-        path: '/api/home',
-        signedIn: true,
-        statement: LIST,
-      },
-    ],
-  },
   {
     index: 'decks_first_published_at',
     migration: 'migrations/0096_decks_first_published_at.sql',
@@ -86,23 +70,6 @@ beforeAll(async () => {
   await resetTables(database)
   member = await signIn(env, 'alice')
   await seedDataset(database, LARGE_DATASET)
-  const orm = drizzle(database)
-  // The newest slides are of the first people, so a member who follows them
-  // finds the first matches near the top of the list.
-  await orm.insert(follows).values(
-    Array.from({ length: 20 }, (_, i) => ({
-      follower_user_id: OWNER_ID,
-      followee_user_id: `u${i + 1}`,
-      created_at: 1,
-    })),
-  )
-  await orm.insert(communityFollows).values(
-    [1, 2, 3].map((id) => ({
-      user_id: OWNER_ID,
-      community_id: id,
-      created_at: 1,
-    })),
-  )
 }, 120_000)
 
 type Reading = { rows: number; statementRows: number; body: string }
