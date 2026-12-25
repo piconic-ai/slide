@@ -12,22 +12,32 @@ test('F44-AC40: Given a number of slides, When the poster takes its size, Then t
   ])
 })
 
+const MATH = /min\(\(([\d.]+)vw - (\d+)px\) \/ (\d+), (\d+)px\)$/
+
 /** The width a browser reads in `sizes` for a screen, as CSS works it out. */
 function toldAt(sizes: string, screen: number) {
-  const entries = sizes.split(/, (?=\(min-width|\d+px$|min\()/)
-  const entry = entries.find((part) => {
+  const entry = sizes.split(/, (?=\(min-width|\d+px$|min\()/).find((part) => {
     const from = /^\(min-width: (\d+)px\)/.exec(part)?.[1]
-    return from === undefined || screen >= Number(from)
+    return screen >= Number(from ?? 0)
   })!
-  const math = /min\(\((\d+)vw - (\d+)px\) \/ (\d+), (\d+)px\)$/.exec(entry)
-  if (!math) return Number(/(\d+)px$/.exec(entry)![1])
-  const [share, less, columns, most] = math.slice(1).map(Number) as [
-    number,
-    number,
-    number,
-    number,
-  ]
-  return Math.min(((screen * share) / 100 - less) / columns, most)
+  const [share, less, columns, most] = (MATH.exec(entry) ?? [])
+    .slice(1)
+    .map(Number)
+  return share === undefined
+    ? Number.parseFloat(entry.replace(/^.*\) /, ''))
+    : Math.min(((screen * share) / 100 - less!) / columns!, most!)
+}
+
+/** How wide a cover stands on a screen, by the rules of poster-style.ts. */
+function widthAt(screen: number, slides: number, first: boolean) {
+  const { wide, middle, half, narrow } = POSTER_SIZES[posterSize(slides)]!
+  const each = (room: number, columns: number) =>
+    (room - 6 * (columns - 1)) / columns
+  if (screen <= 760) return each(screen - 36, narrow)
+  const page = Math.min(screen - 60, 1400)
+  if (first) return each(page, screen < 1100 ? middle : wide)
+  const between = Math.min(Math.max(32, screen * 0.044), 64)
+  return each((page - between) / 2, half)
 }
 
 test.each([
@@ -44,20 +54,11 @@ test.each([
 ])(
   'F44-AC52: Given %i slides with first=%s, When a cover is wider than 240px on a screen, Then the browser is told how wide, and else to take the small one at any density',
   (slides, first) => {
-    const { wide, middle, half, narrow } = POSTER_SIZES[posterSize(slides)]!
+    const sizes = coverSizes(slides, first) ?? '120px'
     for (let screen = 320; screen <= 2400; screen += 1) {
-      const page = Math.min(screen - (screen > 760 ? 60 : 36), 1400)
-      const [room, columns] =
-        screen <= 760
-          ? [page, narrow]
-          : first
-            ? [page, screen < 1100 ? middle : wide]
-            : [Math.min(screen / 2 - 46, 684), half]
-      const width = (room - 6 * (columns - 1)) / columns
-      const sizes = coverSizes(slides, first)
-      const told = sizes === null ? 120 : toldAt(sizes, screen)
-      if (width > 240) expect(Math.abs(told - width)).toBeLessThan(1)
-      else expect(told).toBe(120)
+      const width = widthAt(screen, slides, first)
+      const told = toldAt(sizes, screen)
+      expect(width > 240 ? Math.abs(told - width) < 1 : told === 120).toBe(true)
     }
   },
 )

@@ -74,12 +74,14 @@ export function coverSizes(slides: number, first: boolean): string | null {
           { ...page, from: 761, to: 1099, columns: middle },
         ]
       : [
+          // Half of the page and of what stands between two posters: 4.4vw,
+          // and 64px at most (poster-style.ts).
           {
             from: 761,
             to: Infinity,
-            share: 50,
-            less: 46,
-            most: 684,
+            share: 47.8,
+            less: 30,
+            most: 668,
             columns: half,
           },
         ]),
