@@ -26,6 +26,8 @@ export async function servicePage(
     titleLang?: Lang
     head?: PageContent
     account?: 'shown' | 'none'
+    /** Whether the header leads to /upload (F03-AC220). */
+    upload?: 'shown' | 'none'
     pageClass?: string
     languageSwitchUrl?: URL
     fullNavigation?: boolean
@@ -53,7 +55,7 @@ export async function servicePage(
           )}
         </head>
         <body>
-          {await serviceHeader(lang, options.account)}
+          {await serviceHeader(lang, options.account, options.upload)}
           <main bf-region={options.fullNavigation ? undefined : 'page'}>
             <div
               class={['page', `page-${width}`, options.pageClass]

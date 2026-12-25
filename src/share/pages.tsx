@@ -753,6 +753,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
     'wide',
     {
       pageClass: 'viewer',
+      upload: 'none',
       head: viewerHead(name, deckUrl, view),
     },
   )

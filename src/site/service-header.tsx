@@ -8,8 +8,9 @@ import type { Lang } from './i18n'
 export const serviceHeader = (
   lang: Lang,
   account: 'shown' | 'none' = 'shown',
+  upload: 'shown' | 'none' = 'shown',
 ) => (
-  <SiteHeader lang={lang} account={account}>
+  <SiteHeader lang={lang} account={account} upload={upload}>
     {account === 'shown' ? (
       <AccountMenu __instanceId="AccountMenu_header" lang={lang} />
     ) : undefined}

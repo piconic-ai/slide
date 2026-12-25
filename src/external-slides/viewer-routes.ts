@@ -196,6 +196,7 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
   return c.html(
     await servicePage(c, doc.title, body, 'wide', {
       pageClass: 'viewer',
+      upload: 'none',
       head: html`${view.head ?? ''}${
         doc.description
           ? html`<meta name="description" content="${doc.description}" />

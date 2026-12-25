@@ -171,6 +171,9 @@ test.each([
   '/oauth/authorize',
   '/login',
   '/embed/@a/b',
+  '/upload',
+  '/uploads/1/files',
+  '/view/talks.example/presentation',
 ])(
   'F03-AC72: Given the path %s, When it is asked, Then it is a whole page, and a link to or from it is a page load',
   (path) => {

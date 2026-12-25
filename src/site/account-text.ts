@@ -4,6 +4,7 @@ export const accountText = messages({
   ja: {
     notes: '付箋',
     signIn: 'ログイン',
+    upload: 'アップロード',
     decks: 'スライドの管理',
     communities: 'コミュニティの管理',
     notifications: 'お知らせ',
@@ -17,6 +18,7 @@ export const accountText = messages({
   en: {
     notes: 'Notes',
     signIn: 'Sign in',
+    upload: 'Upload',
     decks: 'Your slides',
     communities: 'Your communities',
     notifications: 'Notifications',

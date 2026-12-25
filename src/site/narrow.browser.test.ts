@@ -235,7 +235,7 @@ test.each([
   ['signed-in', '/settings', true],
   ['signed-out', '/communities', false],
 ] as const)(
-  'F03-AC180: Given the %s header on a 320px screen, When it settles, Then the wordmark shrinks to the width left, the account area keeps its size on one line, and nothing runs past the screen',
+  'F03-AC180, F03-AC220: Given the %s header on a 320px screen, When it settles, Then the wordmark shrinks to the width left, the way to upload is only its mark and keeps its name, the account area keeps its size on one line, and nothing runs past the screen',
   async (_state, path, signedIn) => {
     const page = await settled(path, 320, signedIn)
     try {
@@ -253,9 +253,17 @@ test.each([
       })
       expect(measured.scrollWidth).toBe(320)
       expect(Math.ceil(measured.account?.right ?? 0)).toBeLessThanOrEqual(320)
-      // The wordmark ends before the account area starts.
-      expect(measured.brandRight).toBeLessThanOrEqual(
-        Math.floor(measured.account?.left ?? 0),
+      // The wordmark ends before the way to upload, and that before the
+      // account area.
+      const upload = await page
+        .getByRole('link', { name: 'アップロード', exact: true })
+        .boundingBox()
+      expect([upload?.width, upload?.height]).toEqual([44, 44])
+      const word = await page.locator('.to-upload span').boundingBox()
+      expect([word?.width, word?.height]).toEqual([1, 1])
+      expect(measured.brandRight).toBeLessThanOrEqual(upload?.x ?? 0)
+      expect((upload?.x ?? 0) + 44).toBeLessThanOrEqual(
+        measured.account?.left ?? 0,
       )
       // One line of the way in, so the header keeps its height.
       expect(measured.header).toBeLessThanOrEqual(69)
