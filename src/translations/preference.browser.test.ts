@@ -45,39 +45,28 @@ test('F50-AC30: Given an author on settings, When she stops translation and allo
     await page.getByText('自分のスライドを自動翻訳する').click()
     await expect.poll(() => readTranslationAllowed(env.DB, OWNER_ID)).toBe(true)
     expect(await allowed.isChecked()).toBe(true)
-    // Off and on again before the first answer: both are sent, in that order.
-    const sent: (string | null)[] = []
-    let first = Promise.withResolvers<void>()
+    // Until the answer it takes no other press: what it shows is what it sent.
+    const answer = Promise.withResolvers<void>()
+    let sent = 0
     await page.route('**/settings/translation', async (route) => {
-      sent.push(
-        /name="allowed"\s+([01])/.exec(route.request().postData() ?? '')?.[1] ??
-          null,
-      )
-      if (sent.length === 1) await first.promise
+      sent++
+      await answer.promise
       await route.fallback()
     })
     await allowed.click()
-    await expect.poll(() => sent).toEqual(['0'])
+    expect(await allowed.isChecked()).toBe(false)
     await allowed.click()
-    expect(await allowed.isChecked()).toBe(true)
-    first.resolve()
-    await expect.poll(() => sent).toEqual(['0', '1'])
+    expect(await allowed.isChecked()).toBe(false)
+    expect(await allowed.getAttribute('aria-busy')).toBe('true')
+    answer.resolve()
+    await expect.poll(() => allowed.getAttribute('aria-busy')).toBeNull()
+    expect(sent).toBe(1)
+    expect(await allowed.isChecked()).toBe(false)
+    expect(await readTranslationAllowed(env.DB, OWNER_ID)).toBe(false)
+    // And then the next.
+    await allowed.click()
     await expect.poll(() => readTranslationAllowed(env.DB, OWNER_ID)).toBe(true)
     expect(await allowed.isChecked()).toBe(true)
-    // The same, but the page is left while the first answer is awaited. A
-    // request that outlives its page is not seen here, so the event is given.
-    sent.length = 0
-    first = Promise.withResolvers<void>()
-    await allowed.click()
-    await expect.poll(() => sent).toEqual(['0'])
-    await allowed.click()
-    await page.evaluate(() =>
-      window.dispatchEvent(new PageTransitionEvent('pagehide')),
-    )
-    await expect.poll(() => sent).toEqual(['0', '1'])
-    const answered = page.waitForResponse('**/settings/translation')
-    first.resolve()
-    await answered
   } finally {
     await context.close()
   }

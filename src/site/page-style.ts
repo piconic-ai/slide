@@ -266,6 +266,14 @@ export const pageStyle = html`<style>
     translate: 24px 0;
     background: var(--on);
   }
+  /* It takes no press until the answer, which shows only when that is slow. */
+  .switch[aria-busy] {
+    opacity: 0.5;
+    cursor: progress;
+    transition:
+      background-color 0.12s,
+      opacity 0.1s 0.4s;
+  }
   /* Before a form is sent: a box with a tick, or a ring with a dot. */
   .checkbox,
   .radio {
