@@ -127,6 +127,26 @@ test('F03-AC222: Given a Japanese and an English page, When they are opened, The
     expect([...elsewhere, ...blocked]).toEqual([])
 })
 
+test('F03-AC222: Given a name with a kanji that no word of the service has, When it shows in a heading, Then a small file brings it, after the page has been drawn', async () => {
+  const { page, files } = await open('/help', 1280, Promise.resolve(true))
+  await facesSettled(page)
+  const before = files.size
+  await page
+    .locator('main h1')
+    .evaluate((heading) => (heading.textContent = '髙'))
+  await expect.poll(() => files.size).toBe(before + 1)
+  expect([...files.keys()].at(-1)).toMatch(/\/800-9a80\.woff2$/)
+  await expect
+    .poll(() => facesOf(page, 'main h1'))
+    .toEqual([[expect.stringMatching(/^LINE Seed JP/), true]])
+  // The sheet with the rules for names does not hold the page back.
+  expect(
+    await page
+      .locator('link[href*="/assets/names."]')
+      .evaluate((link) => link.parentElement?.tagName),
+  ).toBe('BODY')
+})
+
 test.each([
   ['/help', 390],
   ['/help', 1280],

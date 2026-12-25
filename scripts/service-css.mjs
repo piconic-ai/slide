@@ -77,7 +77,9 @@ export async function writeServiceCss(root, server) {
     resolve(root, 'dist/operator-css.json'),
     JSON.stringify({ css: operatorCss }),
   )
-  const { fontFacesCss } = await server.ssrLoadModule('/src/site/font-faces.ts')
+  const { fontFacesCss, nameFacesCss } = await server.ssrLoadModule(
+    '/src/site/font-faces.ts',
+  )
   const css = [
     fontFacesCss,
     cssText(await pageStyle),
@@ -106,6 +108,7 @@ export async function writeServiceCss(root, server) {
   await mkdir(resolve(root, 'public/components/assets'), { recursive: true })
   await Promise.all([
     writeHashedSheet(root, 'app', 'service-css', compact.code),
+    writeHashedSheet(root, 'names', 'name-faces-css', nameFacesCss),
     writeHashedSheet(root, 'embed', 'embed-css', embedCss),
     writeHashedSheet(
       root,
