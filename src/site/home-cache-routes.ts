@@ -25,9 +25,15 @@ export const anonymousHome = {
 
 /**
  * What the shared cache has of the current generation, or makes for it. Null
- * without a generation, a cache or a Worker's context, as in a local Worker.
+ * without a generation, a cache or a Worker's context, as in a local Worker, and
+ * for a reader whom it is not for, who is looked up along with the generation.
  */
-async function readShared(c: Context, lang: Lang, part: SharedPart) {
+async function readShared(
+  c: Context,
+  lang: Lang,
+  part: SharedPart,
+  isFor: () => Promise<boolean> = async () => true,
+) {
   const env = c.env as Env
   const build = env.WORKER_VERSION?.id
   if (!build) return null
@@ -36,8 +42,11 @@ async function readShared(c: Context, lang: Lang, part: SharedPart) {
       c.executionCtx as unknown as ExecutionContext,
     ).AnonymousHome
     if (!cache) return null
-    const generation = await readHomeGeneration(env.DB)
-    if (!generation) return null
+    const [generation, forReader] = await Promise.all([
+      readHomeGeneration(env.DB),
+      isFor(),
+    ])
+    if (!generation || !forReader) return null
     const response = await cache.fetch(
       new Request(
         homeCacheKey(env.PUBLIC_ORIGIN, build, lang, generation, part),
@@ -52,12 +61,16 @@ async function readShared(c: Context, lang: Lang, part: SharedPart) {
   }
 }
 
-/** The slides of the top page as every visitor sees them; null to read them. */
+/**
+ * The slides of the top page as every visitor sees them; null to read them, as
+ * for a reader who sees others.
+ */
 export async function sharedHomeLists(
   c: Context,
   lang: Lang,
+  seesAsVisitors: () => Promise<boolean>,
 ): Promise<HomeLists | null> {
-  const shared = await readShared(c, lang, 'lists')
+  const shared = await readShared(c, lang, 'lists', seesAsVisitors)
   const kept = await shared?.response.json().catch(() => null)
   return homeListsSchema.safeParse(kept).data ?? null
 }

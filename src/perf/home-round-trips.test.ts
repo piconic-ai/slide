@@ -62,33 +62,39 @@ afterAll(() => platform.dispose())
 const home = (cookie = '') =>
   new Request(TEST_ORIGIN + '/', { headers: { Cookie: cookie } })
 
-/** A Worker's context whose cache keeps what was once made for it. */
+/** Contexts of a Worker whose cache keeps what was once made for it. */
 function keeping() {
   const kept = new Map<string, Response>()
-  const fetch = async (request: Request) => {
-    const made =
-      kept.get(request.url) ?? (await anonymousHome.fetch(request, env))
-    kept.set(request.url, made)
-    return made.clone()
+  return (counted: Env) => {
+    const fetch = async (request: Request) => {
+      const made =
+        kept.get(request.url) ?? (await anonymousHome.fetch(request, counted))
+      kept.set(request.url, made)
+      return made.clone()
+    }
+    return {
+      exports: { AnonymousHome: { fetch } },
+      waitUntil() {},
+    } as unknown as ExecutionContext
   }
-  return {
-    exports: { AnonymousHome: { fetch } },
-    waitUntil() {},
-  } as unknown as ExecutionContext
 }
 
-// Four of a member's rounds find out who they are.
-it('F44-AC48: Given gatherings that the shared cache has, When a visitor or a member opens the top page, Then the visitor waits for D1 once and the member five times', async () => {
-  const ctx = keeping()
-  await countRounds(env, home(), ctx)
-  await countRounds(env, home(alice), ctx)
+// Four of a member's rounds find out who they are. What the cache does not have
+// takes two more than without it: the generation is read before and after.
+it('F44-AC48: Given gatherings, When a visitor and a member open the top page twice, Then they wait for D1 8 and 12 times at most while the shared cache has nothing, and then once and 5 times', async () => {
+  const contextOf = keeping()
+  const open = async (cookie?: string) => {
+    const { response, rounds } = await countRounds(env, home(cookie), contextOf)
+    expect(await response.text()).toContain('Meeting 6')
+    return { rounds, shared: response.headers.has('X-Home-Cache') }
+  }
+  const visitor = await open()
+  expect(visitor.shared).toBe(true)
+  expect(visitor.rounds).toBeLessThanOrEqual(8)
+  expect((await open(alice)).rounds).toBeLessThanOrEqual(12)
 
-  const visitor = await countRounds(env, home(), ctx)
-  expect(visitor.response.headers.get('X-Home-Cache')).not.toBeNull()
-  expect(visitor.rounds).toBe(1)
-  const member = await countRounds(env, home(alice), ctx)
-  expect(await member.response.text()).toContain('Meeting 6')
-  expect(member.rounds).toBeLessThanOrEqual(5)
+  expect(await open()).toEqual({ rounds: 1, shared: true })
+  expect((await open(alice)).rounds).toBeLessThanOrEqual(5)
 }, 120_000)
 
 it('F44-AC48: Given gatherings and no shared cache, When a visitor opens the top page, Then they wait for D1 six times at most', async () => {

@@ -240,6 +240,8 @@ test.each(['mutes', 'blocks'] as const)(
       expect(own.shows).toBe(false)
       expect(own.lists.length).toBeGreaterThan(0)
       expect(cache.misses).toBe(1)
+      // The last is not among those who asked for the shared ones.
+      expect(cache.lists).toHaveLength(2)
       expect(cache.requests).toEqual([])
       expect(new Set(cache.lists.map(({ url }) => url)).size).toBe(1)
       // The way there is not public.

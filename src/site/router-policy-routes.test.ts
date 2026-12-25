@@ -115,7 +115,7 @@ test('F03-AC63: Given the page a site frames to embed slides, When it is request
   expect(policy).not.toContain('github.com')
 })
 
-test('F44-AC31: Given the top page, When it is requested, Then it may show the images of any site, and no other page here does, for a visitor or a signed-in author alike', async () => {
+test('F44-AC57: Given the top page, When it is requested, Then it may show the images of any site, and no other page here does, for a visitor or a signed-in author alike', async () => {
   for (const [path, withSession] of [['/', true] as const, ...PAGES]) {
     const policy =
       (await get(path, withSession)).headers.get('Content-Security-Policy') ??
