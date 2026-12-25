@@ -23,6 +23,7 @@ import {
   type ExternalTalkEdit,
 } from './external-talk-input'
 import { mayManageExternalTalks } from './role-store'
+import { nextHomeGeneration } from '../site/home-generation-store'
 import { externalMeeting } from './external-meeting-store'
 import {
   communityTalkKey,
@@ -334,6 +335,7 @@ async function correctExternalTalkUrl(
           edit.url === target.url ? undefined : notExists(duplicate),
         ),
       ),
+    nextHomeGeneration(db),
   ])
   if (updated.meta.changes === 1) return 'updated'
   if (!existing[0]) return 'notFound'
@@ -380,20 +382,22 @@ export async function updateMeetingTalk(
 ) {
   const db = drizzle(database)
   const meeting = externalMeeting(database, pageMeetingUrl)
-  const updated = await db
-    .update(externalTalks)
-    .set({ title: edit.title, presenter_post_url: edit.presenterPostUrl })
-    .from(meeting.page)
-    .where(
-      and(
-        managedRow(target),
-        meeting.visible,
-        isNull(externalTalks.linked_deck_id),
-      ),
-    )
-    .returning({ id: externalTalks.id })
-    .get()
-  return updated !== undefined
+  const [updated] = await db.batch([
+    db
+      .update(externalTalks)
+      .set({ title: edit.title, presenter_post_url: edit.presenterPostUrl })
+      .from(meeting.page)
+      .where(
+        and(
+          managedRow(target),
+          meeting.visible,
+          isNull(externalTalks.linked_deck_id),
+        ),
+      )
+      .returning({ id: externalTalks.id }),
+    nextHomeGeneration(db),
+  ])
+  return updated.length > 0
 }
 
 export async function removeExternalTalk(

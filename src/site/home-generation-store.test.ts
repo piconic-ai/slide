@@ -7,6 +7,12 @@ import {
   seedDeployment,
   seedPublic,
 } from '../publication/test-support'
+import {
+  addExternalTalk,
+  updateExternalTalk,
+  updateMeetingTalk,
+} from '../communities/external-talk-store'
+import { seedCommunity } from '../communities/test-communities'
 import { listPublicDecks } from '../share/store'
 import { readHomeGeneration } from './home-generation-store'
 
@@ -111,6 +117,132 @@ test('Given private drafts and a public article, when autosave and publication a
   )
   await changed("DELETE FROM article_citations WHERE deck_id='first'")
   await changed("UPDATE articles SET status='draft' WHERE deck_id='first'")
+})
+
+test('F44-AC48: Given gatherings, when a link, an event, a listed slide, an address of a community or a slide registered on another site changes what the posters show, then the generation changes, and not when a cover is looked up again or a registration is still a draft', async () => {
+  await seedCommunity(db, {
+    id: 7,
+    handle: 'group',
+    links: ['https://group.example/'],
+  })
+  const same = async (query: string, ...values: (string | number)[]) => {
+    const before = await generation()
+    await db
+      .prepare(query)
+      .bind(...values)
+      .run()
+    expect(await generation()).toBe(before)
+  }
+  const each: readonly string[] = [
+    "INSERT INTO community_links(id,community_id,url,kind,host,created_at) VALUES (70,7,'https://meet.example/','web','meet.example',1)",
+    "UPDATE community_links SET host='meet2.example' WHERE id=70",
+    "INSERT INTO community_repo_links(community_id,url,created_at) VALUES (7,'https://github.com/a/b',1)",
+    "UPDATE community_repo_links SET url='https://github.com/a/c'",
+    'DELETE FROM community_repo_links',
+    "INSERT INTO community_feed_events(link_id,event_key,added_at) VALUES (70,'https://luma.com/a',1)",
+    'DELETE FROM community_feed_events',
+    'DELETE FROM community_links WHERE id=70',
+    "INSERT INTO luma_event_aliases(alias_key,event_key,added_at) VALUES ('https://luma.com/event/evt-a','https://luma.com/a',1)",
+    "UPDATE luma_event_aliases SET event_key='https://luma.com/b'",
+    'DELETE FROM luma_event_aliases',
+    "INSERT INTO external_talks(id,community_id,gather_key,meeting_url,url,normalized_url,title,presenter,added_by,created_at) VALUES (90,7,'https://meet.example/a','https://meet.example/a','https://s.example/1','https://s.example/1','One','','1',1)",
+    'UPDATE external_talks SET hidden_at=5 WHERE id=90',
+    'DELETE FROM external_talks WHERE id=90',
+  ]
+  for (const query of each) await changed(query)
+
+  await changed(
+    "INSERT INTO related_links(id,deck_id,kind,url,title,position,created_at) VALUES ('l','first','other','https://meet.example/a','Tokyo',0,1)",
+  )
+  await db
+    .prepare(
+      "INSERT INTO events(id,key,service,ref,host,url,created_at) VALUES (80,'https://meet.example/a','web','a','meet.example','https://meet.example/a',1)",
+    )
+    .run()
+  await changed(
+    "INSERT INTO related_link_events(link_id,event_id,host,created_at) VALUES ('l',80,'meet.example',1)",
+  )
+  await changed("UPDATE events SET name='Tokyo #1' WHERE id=80")
+  await changed("DELETE FROM related_link_events WHERE link_id='l'")
+  await changed("UPDATE related_links SET title='Osaka' WHERE id='l'")
+  await changed("DELETE FROM related_links WHERE id='l'")
+
+  await db
+    .prepare(
+      "INSERT INTO external_talks(id,community_id,gather_key,meeting_url,url,normalized_url,title,presenter,added_by,created_at) VALUES (91,7,'k','https://meet.example/a','u','n','Two','','1',1)",
+    )
+    .run()
+  await same(
+    "UPDATE external_talks SET cover_source_url='u', cover_image_url='https://i.example/a.png', cover_expires_at=9 WHERE id=91",
+  )
+
+  await db.prepare('DELETE FROM external_talks').run()
+  const listing = {
+    communityId: 7,
+    meetingUrl: 'https://group.example/a',
+    title: 'Two',
+    presenter: '',
+    url: 'https://s.example/3',
+  }
+  const added = await addExternalTalk(db, {
+    ...listing,
+    playerUrl: null,
+    addedBy: OWNER_ID,
+    now: 1,
+  })
+  const target = {
+    communityId: 7,
+    talkId: added.kind === 'added' ? added.id : 0,
+    userId: OWNER_ID,
+  }
+  const before = await generation()
+  expect(
+    await updateMeetingTalk(db, target, listing.meetingUrl, { title: 'Three' }),
+  ).toBe(true)
+  const renamed = await generation()
+  expect(renamed).not.toBe(before)
+  expect(
+    await updateExternalTalk(
+      db,
+      { ...target, pageUrl: listing.meetingUrl, url: listing.url },
+      { ...listing, url: 'https://s.example/4' },
+      null,
+    ),
+  ).toBe('updated')
+  const corrected = await generation()
+  expect(corrected).not.toBe(renamed)
+  // Nobody else may edit it: nothing changes.
+  const other = { ...target, userId: '9' }
+  expect(
+    await updateMeetingTalk(db, other, listing.meetingUrl, { title: 'Four' }),
+  ).toBe(false)
+  expect(await generation()).toBe(corrected)
+
+  // An author whose only public slide lies on another site.
+  await db
+    .prepare(
+      "INSERT INTO accounts(user_id,handle,created_at) VALUES ('9','elsewhere',1)",
+    )
+    .run()
+  await seedDeck(db, 'registered', '9')
+  await same(
+    "INSERT INTO external_slides(deck_id,source_url,normalized_url,title) VALUES ('registered','https://s.example/2','https://s.example/2','Draft')",
+  )
+  await same("UPDATE external_slides SET title='Still a draft'")
+  await same("UPDATE decks SET slug='renamed-draft' WHERE id='registered'")
+  await changed('UPDATE external_slides SET published_at=10')
+  await changed("UPDATE external_slides SET title='Public'")
+  await same(
+    "UPDATE external_slides SET cover_image_url='https://i.example/b.png', cover_expires_at=9",
+  )
+  await changed("UPDATE decks SET slug='renamed-public' WHERE id='registered'")
+  await changed("UPDATE decks SET hidden_at=10 WHERE id='registered'")
+  await changed("UPDATE accounts SET handle='moved' WHERE user_id='9'")
+  await changed(
+    "INSERT INTO suspensions(user_id,reason,suspended_at,suspended_by) VALUES ('9','reason',1,'operator@example.com')",
+  )
+  await changed("DELETE FROM suspensions WHERE user_id='9'")
+  await changed('DELETE FROM external_slides')
 })
 
 test('Given two simultaneous publications, when one is taken down or a later transaction rolls back, then readers see a matching committed generation', async () => {
