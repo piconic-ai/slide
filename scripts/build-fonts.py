@@ -5,7 +5,7 @@
 # ///
 """Cut the service's two faces into the files under public/fonts/.
 
-Usage: uv run scripts/build-fonts.py [DIRECTORY]
+Usage: uv run scripts/build-fonts.py [--common] [DIRECTORY]
 
 Run it when scripts/fonts.test.mjs names a character that is missing. The two
 faces come from the Google Fonts repository at a fixed commit (SIL Open Font
@@ -15,15 +15,20 @@ between runs (a temporary one by default). What it writes:
 - outfit.<hash>.woff2: Latin letters, digits and signs, weights 700 to 800.
 - seed-700.<hash>.woff2, seed-800.<hash>.woff2: Japanese in the service's own
   labels and headings (scripts/ui-characters.mjs).
-- seed-<hash>/<weight>-<first>.woff2: every character of LINE Seed JP, 128 code
-  points to a file, for the names and titles that people write. They do not
-  depend on the service's words, so they change only with the face. The hash is
-  in the folder, since one in each name would double their rules' compressed size.
+- seed-<hash>/<weight>-common-<n>.woff2: the 2,400 characters that Japanese pages
+  use most and the service's own words do not, 12 to a file, for the names and
+  titles that people write. Which ones they are is kept in the list below, so
+  the files stay as they are when the service's words change; --common chooses
+  them anew.
+- seed-<hash>/<weight>-<first>.woff2: every other character of LINE Seed JP, 128
+  code points to a file. The hash of all these is in the folder, since one in
+  each name would double their rules' compressed size.
 - src/site/fonts.generated.json: the files and what each one holds.
 """
 import hashlib
 import io
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -54,6 +59,15 @@ FACES = {
         '649849e9e6881be25ac7bf5b02e9ea8d98e1dbfdffc5416784319731969e48ab',
     ),
 }
+# How much each character is used on Japanese pages: Google Fonts' slices, the
+# most used last (Apache License 2.0). Only their order is taken.
+USE = (
+    'https://raw.githubusercontent.com/googlefonts/nam-files/'
+    '80f8e537a43ff6754810666709740dc18de8a17f/slices/japanese_default.txt',
+    '3032f27de94485ab2885c14b927b35d12e31a281ad4eb287b9ec28fe45b8509d',
+)
+COMMON = 2400
+EACH = 12
 # Latin with the accents of European and Vietnamese names, and the signs.
 LATIN = [
     *range(0x20, 0x7F), *range(0xA0, 0x180), *range(0x1E00, 0x1F00),
@@ -71,16 +85,31 @@ JAPANESE = [
 BLOCK = 128
 
 
-def source(name, directory):
-    url, digest = FACES[name]
-    path = directory / f'{name}.ttf'
+def fetched(source, path):
+    url, digest = source
     if not path.exists():
         with urllib.request.urlopen(url) as response:
             path.write_bytes(response.read())
     if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
-        sys.exit(f'{path} is not the face this script was written for')
+        sys.exit(f'{path} is not the file this script was written for')
+    return path
+
+
+def source(name, directory):
+    path = fetched(FACES[name], directory / f'{name}.ttf')
     # The same input gives the same bytes, so the time is not written.
     return TTFont(path, recalcTimestamp=False)
+
+
+def by_use(directory):
+    """Every character of the slices, the most used first."""
+    text = fetched(USE, directory / 'use.txt').read_text()
+    slices = re.findall(r'^subsets \{\n(.*?)^\}', text, re.DOTALL | re.MULTILINE)
+    order = {}
+    for one in reversed(slices):
+        for code in re.findall(r'^  codepoints: (\d+)', one, re.MULTILINE):
+            order.setdefault(int(code))
+    return list(order)
 
 
 def cut(font, characters):
@@ -118,7 +147,16 @@ def ranges(characters):
     )
 
 
-def main(directory):
+def characters(spans):
+    """The characters of a `unicode-range`."""
+    ends = (span[2:].split('-') for span in spans.split(','))
+    return [
+        c for pair in ends
+        for c in range(int(pair[0], 16), int(pair[-1], 16) + 1)
+    ]
+
+
+def main(directory, choose_common):
     words = json.loads(subprocess.run(
         ['node', 'scripts/ui-characters.mjs', '--json'],
         cwd=ROOT, check=True, capture_output=True, text=True,
@@ -142,6 +180,7 @@ def main(directory):
         if any(c in part for part in JAPANESE)
     }
     assert has <= set(source(800, directory).getBestCmap())
+    service = set(has)
     for weight, group in ((700, 'labels'), (800, 'headings')):
         own = (set(KANA) | set(map(ord, words[group]))) & has
         data = cut(source(weight, directory), own)
@@ -150,19 +189,30 @@ def main(directory):
             'range': ranges(own),
         }
         files[listed['main'][weight]['file']] = data
+        service &= own
 
+    if choose_common:
+        most = [c for c in by_use(directory) if c in has - service][:COMMON]
+        common = [sorted(most[at:at + EACH]) for at in range(0, COMMON, EACH)]
+    else:
+        kept = json.loads((ROOT / LISTED).read_text())['names']['common']
+        common = [characters(one) for one in kept]
+    apart = {c for one in common for c in one}
     blocks = {}
-    for character in sorted(has):
+    for character in sorted(has - apart):
         blocks.setdefault(character // BLOCK * BLOCK, []).append(character)
+    parts = {f'{first:x}': own for first, own in blocks.items()}
+    parts |= {f'common-{n}': own for n, own in enumerate(common)}
     small = {
-        f'{weight}-{first:x}.woff2': cut(source(weight, directory), characters)
+        f'{weight}-{name}.woff2': cut(source(weight, directory), own)
         for weight in (700, 800)
-        for first, characters in blocks.items()
+        for name, own in parts.items()
     }
     folder = f"seed-{hashlib.sha256(b''.join(small.values())).hexdigest()[:16]}"
     files |= {f'{folder}/{name}': data for name, data in small.items()}
-    listed['blocks'] = {
+    listed['names'] = {
         'folder': folder,
+        'common': [ranges(one) for one in common],
         'size': BLOCK,
         'first': [f'{first:x}' for first in blocks],
     }
@@ -184,8 +234,11 @@ def main(directory):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) > 1:
-        main(Path(sys.argv[1]))
+    arguments = sys.argv[1:]
+    choose = '--common' in arguments
+    kept = [one for one in arguments if one != '--common']
+    if kept:
+        main(Path(kept[0]), choose)
     else:
         with tempfile.TemporaryDirectory() as temporary:
-            main(Path(temporary))
+            main(Path(temporary), choose)

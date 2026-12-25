@@ -32,6 +32,7 @@ const homePage = (lang: Lang) => (
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{`${homeText[lang].title} - ${SERVICE_NAME}`}</title>
+    <NameFaces />
     <link rel="stylesheet" href={stylesheet} data-service-stylesheet="" />
     <PageScripts />
     <body>
@@ -48,7 +49,6 @@ const homePage = (lang: Lang) => (
         </div>
       </main>
       <SiteFooter lang={lang} url={topUrl} />
-      <NameFaces />
       <BfScripts />
     </body>
   </html>
