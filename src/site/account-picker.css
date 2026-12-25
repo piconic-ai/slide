@@ -9,8 +9,8 @@
 }
 .account-picker [role='listbox'],
 .account-picker .account-card {
-  border: 1px solid var(--control-border, var(--muted-foreground));
-  border-radius: 8px;
+  border: var(--line) solid var(--input);
+  border-radius: var(--radius);
   overflow: hidden;
 }
 .account-picker [role='listbox'] {

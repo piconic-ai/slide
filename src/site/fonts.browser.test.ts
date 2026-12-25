@@ -4,22 +4,11 @@ import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
 import { TEST_ORIGIN, testEnv } from '../publication/test-support'
 import { openTestBrowser } from '../test-open-browser'
-import { stylesApplied } from '../test-page-ready'
 import { getPlatformProxy } from '../test-platform'
-import { fontFacesCss, HEAD_FONTS } from './font-faces'
 
 // Which files a page loads, whether its policy lets them in and how far the
 // layout moves when they arrive are decided by the browser alone.
 vi.setConfig({ testTimeout: 60_000 })
-
-/**
- * No screen uses the faces yet (#1571 gives them to all of them), so the
- * shared stylesheet is answered with them added, on what DESIGN.md sets in
- * them. The pages, their policy and the files are the service's own.
- */
-const SET = `${fontFacesCss}
-h1,h2,h3{font-family:${HEAD_FONTS}!important;font-weight:800!important}
-button,.site-header a{font-family:${HEAD_FONTS}!important;font-weight:700!important}`
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const env = {
@@ -36,7 +25,11 @@ afterAll(async () => {
   await platform.dispose()
 })
 
-/** Opens a page of the service; its font files wait for `arrive`, which says whether they come at all. */
+/**
+ * Opens a page of the service. Its font files, and the sheet with the faces of
+ * names, wait for `arrive`, which says whether they come at all; the page has
+ * been drawn before.
+ */
 async function open(path: string, width: number, arrive: Promise<boolean>) {
   const page = await browser.newPage({ viewport: { width, height: 900 } })
   const files = new Map<string, number>()
@@ -59,21 +52,23 @@ async function open(path: string, width: number, arrive: Promise<boolean>) {
       new Request(url, { headers: asked }),
       env,
     )
-    const headers = Object.fromEntries(response.headers)
-    // The length is that of the sheet before the faces are added.
-    delete headers['content-length']
-    let body = Buffer.from(await response.arrayBuffer())
-    if (/\/app\.\w+\.css$/.test(url.pathname))
-      body = Buffer.concat([body, Buffer.from(SET)])
-    if (url.pathname.startsWith('/fonts/')) {
-      files.set(url.pathname, body.length)
-      if (!(await arrive)) return route.fulfill({ status: 404 })
-    }
-    return route.fulfill({ status: response.status, headers, body })
+    const body = Buffer.from(await response.arrayBuffer())
+    const font = url.pathname.startsWith('/fonts/')
+    if (font) files.set(url.pathname, body.length)
+    if ((font || url.pathname.includes('/assets/names.')) && !(await arrive))
+      return route.fulfill({ status: 404 })
+    return route.fulfill({
+      status: response.status,
+      headers: Object.fromEntries(response.headers),
+      body,
+    })
   })
-  // The load event waits for the files, so it is not waited for here.
-  await page.goto(`${TEST_ORIGIN}${path}`, { waitUntil: 'domcontentloaded' })
-  await stylesApplied(page)
+  // The scripts and the load event wait for what is held back; the first
+  // paint does not.
+  await page.goto(`${TEST_ORIGIN}${path}`, { waitUntil: 'commit' })
+  await page.waitForFunction(
+    () => performance.getEntriesByName('first-contentful-paint').length > 0,
+  )
   return { page, files, elsewhere, blocked }
 }
 
@@ -112,6 +107,10 @@ test('F03-AC222: Given a Japanese and an English page, When they are opened, The
     expect(await facesOf(japanese.page, words)).toEqual([
       [expect.stringMatching(/^LINE Seed JP/), true],
     ])
+  // What is read stays in the face of the device, and so does what is written.
+  for (const words of ['main .help-aim-summary', 'main .help-links a'])
+    for (const [, custom] of await facesOf(japanese.page, words))
+      expect(custom).toBe(false)
   // The service's own words are all in the two main files of Japanese.
   expect([...japanese.files.keys()].sort()).toEqual([
     expect.stringMatching(/^\/fonts\/outfit\./),
@@ -120,6 +119,15 @@ test('F03-AC222: Given a Japanese and an English page, When they are opened, The
   ])
   const total = [...japanese.files.values()].reduce((a, b) => a + b, 0)
   expect(total).toBeLessThanOrEqual(180 * 1024)
+  // A kanji that only a name has comes from a small file.
+  await japanese.page
+    .locator('main h1')
+    .evaluate((heading) => (heading.textContent = '髙'))
+  await expect.poll(() => japanese.files.size).toBe(4)
+  expect([...japanese.files.keys()].at(-1)).toMatch(/\/800-9a80\.woff2$/)
+  await expect
+    .poll(() => facesOf(japanese.page, 'main h1'))
+    .toEqual([[expect.stringMatching(/^LINE Seed JP/), true]])
 
   const english = await open('/help?lang=en', 1280, now)
   await facesSettled(english.page)

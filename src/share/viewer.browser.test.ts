@@ -18,6 +18,7 @@ import {
   type Request as PlaywrightRequest,
   type Route,
 } from 'playwright'
+import { scrolledTo } from '../test-page-ready'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { accounts, citations, mutes, uploadFiles } from '../db/schema'
@@ -1802,6 +1803,7 @@ test.each([
         expect(await buttons.count()).toBe(3)
         for (let index = 0; index < 3; index++) {
           const button = buttons.nth(index)
+          await scrolledTo(button)
           await button.hover()
           await page.mouse.down()
           // Force a style read under :active, then let any press transition
@@ -1889,9 +1891,9 @@ test('Given a browser that refuses the clipboard, When the reader presses “cop
     expect(await url.isVisible()).toBe(true)
     expect(await url.getAttribute('aria-label')).toBe('共有 URL')
 
-    await menu
-      .getByRole('button', { name: 'URL をコピー', exact: true })
-      .click()
+    const copy = menu.getByRole('button', { name: 'URL をコピー', exact: true })
+    await scrolledTo(copy)
+    await copy.click()
 
     await expect
       .poll(() =>
@@ -2108,9 +2110,9 @@ test('F03-AC13, F03-AC14, F03-AC18: Given a reader on page 3 of slides that tell
     const status = menu.getByRole('status')
     expect(await status.textContent()).toBe('')
 
-    await menu
-      .getByRole('button', { name: 'URL をコピー', exact: true })
-      .click()
+    const copy = menu.getByRole('button', { name: 'URL をコピー', exact: true })
+    await scrolledTo(copy)
+    await copy.click()
     await expect.poll(() => status.textContent()).toBe('コピーしました')
     expect(await copied(page)).toBe(`${TEST_ORIGIN}/@owner/shared`)
     // Said where the reader pressed, too.
@@ -2149,6 +2151,7 @@ test('F03-AC17, F25-AC1: Given the viewer of public slides, When the reader pres
     // The code is not shown until the clipboard refuses it.
     expect(await menu.locator('#embed-code').isVisible()).toBe(false)
 
+    await scrolledTo(button)
     await button.click()
 
     await expect
@@ -2440,6 +2443,7 @@ test('F03-AC13 F03-AC17: if an old copy is refused after a newer copy, it cannot
     await page.goto(TEST_ORIGIN + '/@owner/shared/3')
     const menu = page.locator('details.share-menu')
     await menu.locator('summary').click()
+    await scrolledTo(menu.locator('[data-viewer-copy="embed-code"]'))
     await menu.locator('[data-viewer-copy="embed-code"]').click()
     await menu.locator('[data-viewer-copy="share-url"]').click()
     await page.evaluate(() =>

@@ -16,7 +16,7 @@ const embedMaxWidth = 420
 export const articleStyle = html`<style>
   .article-text {
     max-width: 40em;
-    font-size: 17px;
+    font-size: var(--text-body);
     line-height: 1.8;
   }
   .article-text > * {
@@ -27,15 +27,14 @@ export const articleStyle = html`<style>
   .article-text h5,
   .article-text h6 {
     margin: 1.6em 0 0.6em;
-    line-height: 1.5;
   }
   .article-text h3 {
-    font-size: 18px;
+    font: 800 var(--text-small) / 1.35 var(--font-head);
   }
   .article-text h4,
   .article-text h5,
   .article-text h6 {
-    font-size: 17px;
+    font: 700 var(--text-label) / 1.5 var(--font-head);
   }
   .article-text ul,
   .article-text ol,
@@ -54,7 +53,7 @@ export const articleStyle = html`<style>
   }
   .article-text code {
     padding: 1px 5px;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     background: var(--secondary);
     font-family: var(--font-mono);
     font-size: 0.9em;
@@ -101,7 +100,6 @@ export const articleStyle = html`<style>
     position: relative;
     overflow: hidden;
     aspect-ratio: 16 / 9;
-    border-radius: var(--radius);
     background: var(--stage);
   }
   [data-article-frame] > iframe {
@@ -122,14 +120,13 @@ export const articleStyle = html`<style>
   [data-article-frame] > .article-embed-link {
     position: absolute;
     inset: 0;
-    border-radius: inherit;
     z-index: 1;
-    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
+    box-shadow: inset 0 0 0 1.5px var(--border);
   }
   .article-embed-caption {
     margin: 6px 0 0;
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-note);
     line-height: 1.6;
   }
 

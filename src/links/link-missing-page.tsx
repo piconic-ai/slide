@@ -27,7 +27,7 @@ export const linkMissingTitle = (lang: Lang) => text[lang].title
 export function linkMissingBody(address: string, lang: Lang) {
   const t = text[lang]
   return (
-    <div class="color-block color-block-ecru error-block">
+    <div class="error-block">
       <h1>{t.title}</h1>
       <p class="link-missing-address">{address}</p>
       <p>{t.how}</p>

@@ -1,16 +1,16 @@
 import { expect, it } from 'vitest'
 import { DAY_WIDTH_STEPS, dayColumnWidth, dayWidthCss } from './day-width'
 
-// Measured in Chromium at 13px, in the list's font.
+// Measured in Chromium at 15px, in the list's font.
 const measured = {
-  '12月13日': 53.8,
-  '12月9日': 47.9,
-  '2025年12月13日': 98.4,
-  '2025年1月1日': 82.5,
-  'Dec 13': 41.5,
-  'Dec 9': 35.7,
-  'Dec 13, 2025': 80.1,
-  'Sep 30, 2025': 81.7,
+  '12月13日': 61.4,
+  '12月9日': 54.9,
+  '2025年12月13日': 112.3,
+  '2025年1月1日': 94.3,
+  'Dec 13': 47,
+  'Dec 9': 40.5,
+  'Dec 13, 2025': 90.6,
+  'Sep 30, 2025': 92.5,
 } as const
 
 it('F48-AC85: Given no day, when the width is asked, then there is none', () => {

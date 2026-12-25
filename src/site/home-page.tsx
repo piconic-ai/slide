@@ -14,6 +14,7 @@ import { homeText } from './home-text'
 import { href as stylesheet } from '../../dist/service-css.json'
 import { loginPrompt } from './login-prompt'
 import { LANGS, type Lang } from './i18n'
+import { NameFaces } from './name-faces'
 import { PageScripts } from './page-scripts'
 import { SERVICE_NAME } from './service'
 
@@ -47,6 +48,7 @@ const homePage = (lang: Lang) => (
         </div>
       </main>
       <SiteFooter lang={lang} url={topUrl} />
+      <NameFaces />
       <BfScripts />
     </body>
   </html>

@@ -13,7 +13,7 @@ export const viewerNoticeCss = `
     gap: 12px 16px;
     margin: 0 0 16px;
     padding: 12px 16px;
-    border: 2px solid var(--foreground);
+    border: var(--line) solid var(--foreground);
     border-radius: var(--radius);
   }
   .viewer-notice p {

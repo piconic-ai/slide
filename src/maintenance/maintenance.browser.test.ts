@@ -44,11 +44,12 @@ test('F38-AC12 F38-AC18 F38-AC28: Given a held service with Assets down, When a 
     expect(await links.count()).toBe(4)
     for (const link of await links.all())
       expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    // A browser alone draws a heading at 700.
     expect(
       await page
-        .locator('main')
-        .evaluate((el) => getComputedStyle(el).backgroundColor),
-    ).toBe('rgb(245, 240, 227)')
+        .locator('h1')
+        .evaluate((el) => getComputedStyle(el).fontWeight),
+    ).toBe('800')
     expect(await page.locator('html').evaluate((el) => el.scrollWidth)).toBe(
       390,
     )

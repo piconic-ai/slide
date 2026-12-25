@@ -12,6 +12,7 @@ import type { Lang } from './i18n'
 import { langOf } from './lang'
 import { SERVICE_NAME } from './service'
 import type { PageWidth } from './shell'
+import { NameFaces } from './name-faces'
 import { PageScripts } from './page-scripts'
 
 type PageContent = JSXNode | HtmlEscapedString | Promise<HtmlEscapedString>
@@ -62,6 +63,7 @@ export async function servicePage(
             </div>
           </main>
           <SiteFooter lang={lang} url={url} routed={!options.fullNavigation} />
+          <NameFaces />
           <BfScripts />
         </body>
       </html>

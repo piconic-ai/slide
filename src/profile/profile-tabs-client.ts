@@ -7,3 +7,29 @@ export function revealProfileTab(row: HTMLElement) {
   row.scrollLeft +=
     openBox.left - rowBox.left - (rowBox.width - openBox.width) / 2
 }
+
+/**
+ * Bring the active link into view, and once more when the faces of the service
+ * have come: the links change width with them. A reader who has moved the strip
+ * in the meantime is left where they are.
+ */
+export async function keepProfileTabInView(
+  row: HTMLElement,
+  faces: () => Promise<unknown>,
+) {
+  revealProfileTab(row)
+  const left = row.scrollLeft
+  await faces()
+  if (row.scrollLeft === left) revealProfileTab(row)
+}
+
+/**
+ * Bring a link the keyboard reaches all the way into the strip: a browser
+ * leaves one that is only cut off at the edge where it is. A press focuses a
+ * link too, and one that moved under the finger would not be followed.
+ */
+export function revealReachedTab(event: FocusEvent) {
+  const link = event.target as HTMLElement
+  if (link.matches(':focus-visible'))
+    link.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}

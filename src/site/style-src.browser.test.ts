@@ -17,7 +17,7 @@ import {
   testEnv,
   withInvited,
 } from '../publication/test-support'
-import { pageReady } from '../test-page-ready'
+import { pageReady, scrolledTo } from '../test-page-ready'
 import { openTestBrowser } from '../test-open-browser'
 
 // These service pages allow the service's stylesheet and no inline style:
@@ -224,9 +224,9 @@ test.each([false, true])(
     await page
       .locator('details.share-menu > summary', { hasText: '共有' })
       .click()
-    await page
-      .getByRole('button', { name: 'URL をコピー', exact: true })
-      .click()
+    const copy = page.getByRole('button', { name: 'URL をコピー', exact: true })
+    await scrolledTo(copy)
+    await copy.click()
     await expect
       .poll(
         () => page.getByRole('button', { name: 'コピーしました' }).count(),

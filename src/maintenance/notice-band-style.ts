@@ -6,9 +6,10 @@ export const maintenanceBandCss = `
     justify-content: center;
     column-gap: 16px;
     padding: 4px 16px;
-    background: var(--block-yellow);
-    color: var(--foreground);
-    font-size: 14px;
+    background: var(--foreground);
+    color: var(--background);
+    font-size: var(--text-note);
+    font-weight: 700;
     line-height: 1.6;
   }
   .maintenance-band p {
@@ -18,6 +19,6 @@ export const maintenanceBandCss = `
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    color: var(--foreground);
+    color: inherit;
   }
 `.trim()

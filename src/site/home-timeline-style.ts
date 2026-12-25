@@ -68,10 +68,6 @@ export const timelineStyle = html`<style>
   .icon-link:hover > span {
     background: var(--border);
   }
-  .icon-link:focus-visible {
-    outline: 2px solid var(--foreground);
-    outline-offset: -2px;
-  }
   .icon-link svg {
     width: 18px;
     height: 18px;
@@ -84,7 +80,7 @@ export const timelineStyle = html`<style>
     gap: 0 6px;
     margin: 4px 0 0;
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-note);
     line-height: 1.6;
   }
   .timeline-card .card-source {
@@ -99,6 +95,9 @@ export const timelineStyle = html`<style>
   .timeline-card .card-meta a,
   .timeline-card .card-source a {
     color: inherit;
+  }
+  .timeline-card .card-source a {
+    font: 700 var(--text-note) / 1.6 var(--font-head);
   }
   .timeline-card .source-label {
     padding: 0 8px;
@@ -149,13 +148,13 @@ export const timelineStyle = html`<style>
    * is the padding, the borders and the head; the rest is the card.
    */
   .timeline-carousel-gatherings {
-    --carousel-card: 257px;
+    --carousel-card: 270px;
   }
   .timeline-carousel-people {
-    --carousel-card: 191px;
+    --carousel-card: 200px;
   }
   .timeline-carousel-communities {
-    --carousel-card: 224px;
+    --carousel-card: 236px;
   }
   .timeline-carousel {
     box-sizing: border-box;
@@ -173,10 +172,10 @@ export const timelineStyle = html`<style>
   .carousel-title {
     flex: 1 1 auto;
     margin: 0;
-    font-size: 13px;
+    font-size: var(--text-note);
     font-weight: 700;
+    font-family: var(--font-head);
     line-height: 1.4;
-    letter-spacing: 0.1em;
   }
   /* A phone slides the track with a finger; the arrows are for wider screens. */
   @media (max-width: 599px) {
@@ -194,6 +193,9 @@ export const timelineStyle = html`<style>
     overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;
     scrollbar-width: none;
+  }
+  .carousel-track :focus-visible {
+    outline-offset: -4px;
   }
   .carousel-track::-webkit-scrollbar {
     display: none;
@@ -240,9 +242,6 @@ export const timelineStyle = html`<style>
   .gathering-link:focus-visible {
     border-color: var(--foreground);
   }
-  .gathering-link:focus-visible {
-    outline-offset: -3px;
-  }
   .gathering-title,
   .gathering-samples li {
     display: -webkit-box;
@@ -252,13 +251,12 @@ export const timelineStyle = html`<style>
     line-clamp: 2;
   }
   .gathering-title {
-    font-size: 18px;
-    line-height: 1.5;
+    font: 700 var(--text-label) / 1.5 var(--font-head);
   }
   .gathering-samples {
     margin: 0;
     padding: 0;
-    font-size: 14px;
+    font-size: var(--text-note);
   }
   .gathering-samples li::before {
     content: '• ';
@@ -266,7 +264,7 @@ export const timelineStyle = html`<style>
   .gathering-open {
     margin-top: auto;
     padding-top: 4px;
-    font-size: 14px;
+    font-size: var(--text-note);
     text-decoration: underline;
   }
   .carousel-card-link {
@@ -287,10 +285,11 @@ export const timelineStyle = html`<style>
     overflow: hidden;
     border-radius: var(--radius-full);
     font-weight: 700;
+    font-family: var(--font-head);
     line-height: 1;
   }
   .carousel-face-person {
-    background: var(--border);
+    background: var(--secondary);
   }
   .carousel-face-logo {
     border-radius: var(--radius);
@@ -312,8 +311,9 @@ export const timelineStyle = html`<style>
   .carousel-name {
     display: block;
     overflow: hidden;
-    font-size: 14px;
-    font-weight: 600;
+    font-size: var(--text-note);
+    font-weight: 700;
+    font-family: var(--font-head);
     line-height: 1.7;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -322,7 +322,7 @@ export const timelineStyle = html`<style>
     display: block;
     overflow: hidden;
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-note);
     line-height: 1.6;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -336,7 +336,7 @@ export const timelineStyle = html`<style>
     min-height: 3.2em;
     margin: 0;
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-note);
     line-height: 1.6;
   }
   .carousel-card-body .follow-form {

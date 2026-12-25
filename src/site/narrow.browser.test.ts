@@ -949,6 +949,8 @@ test('F21-AC66: Given a profile opened on its last tab on a 375px screen, When i
   const page = await settled('/@owner/cited', 375, false)
   const tabs = page.locator('.profile-tabs a')
   expect(await tabs.count()).toBe(6)
+  // The links change width when the faces of the service come.
+  await page.evaluate(() => document.fonts.ready)
   const inView = (index: number) =>
     tabs.nth(index).evaluate((tab) => {
       const row = tab.parentElement?.getBoundingClientRect()

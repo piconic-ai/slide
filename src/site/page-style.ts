@@ -8,7 +8,7 @@ import { designTokensCssRaw } from './design-tokens'
 /** The styles every service page shares: the frame, type, controls and parts. */
 export const pageStyle = html`<style>
   ${designTokensCssRaw} body {
-    font: 16px/1.8 var(--font-sans);
+    font: var(--text-body) / 1.85 var(--font-sans);
     margin: 0;
     color: var(--foreground);
     background: var(--background);
@@ -46,21 +46,29 @@ export const pageStyle = html`<style>
   /* Headings and paragraphs set their own space; no browser default stays. */
   h1 {
     margin: 40px 0 16px;
-    font-size: 32px;
-    font-weight: 700;
-    line-height: 1.35;
+    font: 800 var(--text-large) / 1.2 var(--font-head);
   }
   h2 {
     margin: 56px 0 16px;
-    font-size: 24px;
-    font-weight: 700;
-    line-height: 1.4;
+    font: 800 var(--text-small) / 1.35 var(--font-head);
   }
   h3 {
     margin: 32px 0 8px;
-    font-size: 18px;
-    font-weight: 700;
-    line-height: 1.5;
+    font: 700 var(--text-label) / 1.5 var(--font-head);
+  }
+  /* Japanese breaks between phrases where the browser can, not in a word. */
+  h1,
+  h2,
+  h3 {
+    word-break: auto-phrase;
+  }
+  /* Latin letters need less air between the lines, and stand closer together
+     when they are large. */
+  body:lang(en) {
+    line-height: 1.65;
+  }
+  h1:lang(en) {
+    letter-spacing: -0.014em;
   }
   p,
   ul,
@@ -109,14 +117,9 @@ export const pageStyle = html`<style>
     right: -4px;
   }
   :focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
+    outline: 4px solid var(--ring);
+    outline-offset: 3px;
   }
-  /*
-   * Outline sits outside the control on the page canvas. On a white page keep
-   * --ring (ink). White outlines belong only on truly dark surrounds (navy
-   * color-blocks), which stage 4 can scope.
-   */
   table {
     width: 100%;
     border-collapse: collapse;
@@ -132,7 +135,7 @@ export const pageStyle = html`<style>
   code {
     overflow-wrap: anywhere;
     font-family: var(--font-mono);
-    font-size: 13px;
+    font-size: var(--text-note);
   }
   pre {
     background: var(--card);
@@ -170,21 +173,27 @@ export const pageStyle = html`<style>
     box-sizing: border-box;
     width: 100%;
     max-width: 28em;
-    min-height: 44px;
-    padding: 6px 12px;
-    border: 1px solid var(--input);
-    border-radius: var(--radius);
+    min-height: 52px;
+    padding: 6px 20px;
+    border: var(--line) solid var(--input);
+    border-radius: 26px;
     background: var(--background);
     color: var(--foreground);
-    font: 16px/1.8 var(--font-sans);
+    font: var(--text-body) / 1.6 var(--font-sans);
+  }
+  textarea,
+  textarea.text-input {
+    padding-block: 12px;
+    border-radius: var(--radius);
   }
   /* A label sits above its field, a note under it. */
   label,
   .field-label {
     display: block;
     margin: 0 0 4px;
-    font-size: 14px;
-    font-weight: 600;
+    font-size: var(--text-note);
+    font-weight: 700;
+    font-family: var(--font-head);
     line-height: 1.7;
   }
   label > input,
@@ -197,7 +206,7 @@ export const pageStyle = html`<style>
   .field-note {
     margin: 4px 0 0;
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-note);
     line-height: 1.6;
   }
   /* A link to the help that stands alone: tall enough to press. */
@@ -205,7 +214,7 @@ export const pageStyle = html`<style>
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    font-size: 13px;
+    font-size: var(--text-note);
   }
   form > p,
   form > label {
@@ -219,23 +228,18 @@ export const pageStyle = html`<style>
   form > input + button {
     margin-top: 24px;
   }
-  .text-input:focus,
-  input:not(
-      [type='checkbox'],
-      [type='radio'],
-      [type='file'],
-      [type='hidden'],
-      [type='submit'],
-      [type='button'],
-      [type='reset'],
-      [type='image'],
-      [type='range'],
-      [type='color']
-    ):focus,
-  textarea:focus,
-  select:focus {
-    border: 2px solid var(--foreground);
-    outline: none;
+  /* What is wrong with a field: its line turns red, and red words under it
+     say what to do. */
+  :is(input, textarea, select)[aria-invalid='true'],
+  .prefixed-field:has([aria-invalid='true']) {
+    border-color: var(--destructive);
+  }
+  .field-error {
+    margin: 6px 0 0;
+    color: var(--destructive);
+    font-size: var(--text-note);
+    font-weight: 700;
+    line-height: 1.6;
   }
   input[type='checkbox'],
   input[type='radio'] {
@@ -250,46 +254,72 @@ export const pageStyle = html`<style>
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 8px;
     box-sizing: border-box;
     min-height: 44px;
+    padding: 8px 18px;
+    border: var(--line) solid var(--primary);
     border-radius: var(--radius-full);
-    font: 600 15px/1.2 var(--font-sans);
+    font: 700 var(--text-note) / 1.2 var(--font-head);
     text-align: center;
     text-decoration: none;
     cursor: pointer;
   }
   .button-primary,
   .cta {
-    padding: 10px 20px;
-    border: 0;
     background: var(--primary);
     color: var(--primary-foreground);
   }
-  .button-primary:hover,
-  .cta:hover {
-    opacity: 0.85;
+  /* The main thing to do here, and what stands beside it or beside a field,
+     are as tall as a field. In a list or the viewer they keep to 44px. */
+  .cta,
+  form > .button-primary,
+  form > .button-primary ~ .button-secondary,
+  form > :is(p, div) > .button-primary,
+  form > :is(p, div):has(> .button-primary) > .button-secondary,
+  .block-actions > .button-secondary,
+  .drop-source-form button {
+    min-height: 52px;
+    padding-inline: 26px;
+    font-size: var(--text-label);
   }
   .button-secondary,
   .site-header > noscript a,
   .site-header .account > a.sign-in {
-    padding: 9px 19px;
-    border: 1px solid var(--input);
     background: var(--background);
     color: var(--foreground);
   }
-  .button-secondary:hover,
-  .site-header > noscript a:hover,
-  .site-header .account > a.sign-in:hover {
-    background: var(--secondary);
-  }
   .button-danger {
-    padding: 9px 19px;
-    border: 1px solid var(--destructive);
+    border-color: var(--destructive);
     background: var(--background);
     color: var(--destructive);
   }
-  .button-danger:disabled {
-    opacity: 0.5;
+  /* Where a finger presses, a hover would stay on after the press. */
+  @media (hover: hover) {
+    .button-primary:hover,
+    .cta:hover {
+      background: var(--primary-hover);
+    }
+    .button-secondary:hover,
+    .site-header > noscript a:hover,
+    .site-header .account > a.sign-in:hover {
+      background: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .button-danger:hover {
+      background: var(--destructive);
+      color: var(--destructive-foreground);
+    }
+  }
+  .button-primary:disabled,
+  .button-secondary:disabled,
+  .button-danger:disabled,
+  .picture-pick:has(> input:disabled) {
+    border-color: var(--secondary);
+    background: var(--secondary);
+    color: var(--disabled-foreground);
+    opacity: 1;
+    cursor: not-allowed;
   }
   .reason {
     color: var(--destructive);
@@ -304,7 +334,7 @@ export const pageStyle = html`<style>
     border-bottom: 1px solid var(--border);
     background: var(--background);
     color: var(--foreground);
-    font-size: 14px;
+    font-size: var(--text-note);
     line-height: 1.7;
   }
   .site-header .brand {
@@ -360,12 +390,13 @@ export const pageStyle = html`<style>
     border-radius: var(--radius-full);
     background: var(--secondary);
     font-weight: 700;
-    font-size: 15px;
+    font-family: var(--font-head);
+    font-size: var(--text-note);
     line-height: 1.2;
     text-transform: uppercase;
   }
   .site-header .bell > span {
-    border: 1px solid var(--input);
+    border: var(--line) solid var(--input);
     background: var(--background);
   }
   .site-header .bell svg {
@@ -405,15 +436,14 @@ export const pageStyle = html`<style>
     z-index: 10;
     min-width: 200px;
     padding: 6px;
-    border: 1px solid var(--border);
+    border: var(--line) solid var(--foreground);
     border-radius: var(--radius);
     background: var(--card);
-    box-shadow: var(--shadow-menu);
   }
   .site-header .menu-items form {
     max-width: none;
     margin: 0;
-    border-top: 1px solid var(--border-soft);
+    border-top: 1px solid var(--border);
   }
   .site-header .menu-items a,
   .site-header .menu-items button {
@@ -427,7 +457,7 @@ export const pageStyle = html`<style>
     border-radius: var(--radius-sm);
     background: none;
     color: inherit;
-    font: inherit;
+    font: 700 var(--text-note) / 1.4 var(--font-head);
     text-align: left;
     text-decoration: none;
     cursor: pointer;
@@ -445,9 +475,12 @@ export const pageStyle = html`<style>
     margin-top: 24px;
     padding: 24px 32px;
     border-top: 1px solid var(--border);
-    color: var(--muted-foreground);
-    font-size: 14px;
-    line-height: 1.7;
+    font: 700 var(--text-note) / 1.7 var(--font-head);
+  }
+  /* The languages stay in the device's face: an English page would load the
+     Japanese file for the word 日本語. */
+  .site-footer p {
+    font: 400 var(--text-note) / 1.7 var(--font-sans);
   }
   .site-footer nav {
     display: flex;
@@ -499,12 +532,13 @@ export const pageStyle = html`<style>
   .card {
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: var(--radius-card);
+    border-radius: var(--radius);
     padding: 16px;
   }
   .card-title {
-    font-weight: 600;
-    font-size: 17px;
+    font-weight: 700;
+    font-family: var(--font-head);
+    font-size: var(--text-body);
     color: inherit;
     overflow-wrap: anywhere;
   }
@@ -538,7 +572,7 @@ export const pageStyle = html`<style>
     height: 8px;
     margin-top: 0.55em;
     border-radius: var(--radius-full);
-    background: var(--unread);
+    background: var(--destructive);
   }
   @keyframes unread-pop {
     0% {
@@ -552,12 +586,9 @@ export const pageStyle = html`<style>
     .unread-dot {
       animation: unread-pop 300ms var(--ease-spring);
     }
-    .deck-card:hover .deck-cover {
-      transform: translateY(-2px);
-    }
   }
   .notification-list .unread .notification-message {
-    font-weight: 600;
+    font-weight: 700;
   }
   .notification-message,
   .notification-meta {
@@ -573,7 +604,7 @@ export const pageStyle = html`<style>
     gap: 8px;
     margin-top: 6px;
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-note);
     font-weight: 400;
     line-height: 1.6;
   }
@@ -626,13 +657,6 @@ export const pageStyle = html`<style>
   .card-meta {
     overflow-wrap: anywhere;
   }
-  .color-block {
-    position: relative;
-    overflow: hidden;
-    border-radius: var(--radius-block);
-    padding: var(--space-block);
-    color: var(--foreground);
-  }
   .profile-heading {
     display: flex;
     align-items: center;
@@ -657,7 +681,7 @@ export const pageStyle = html`<style>
     place-items: center;
     padding: 16px;
     box-sizing: border-box;
-    background: color-mix(in oklch, var(--foreground) 40%, transparent);
+    background: color-mix(in srgb, var(--foreground) 60%, transparent);
   }
   dialog.login-prompt:not([open]),
   dialog.link-check:not([open]) {
@@ -688,17 +712,15 @@ export const pageStyle = html`<style>
     width: min(100%, 440px);
     max-height: 100%;
     overflow-y: auto;
-    padding: 24px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-xl);
+    padding: 22px 24px;
+    border: var(--line) solid var(--foreground);
+    border-radius: var(--radius);
     background: var(--card);
     color: var(--card-foreground);
   }
   .login-prompt-panel h2,
   .link-check-panel h2 {
     margin: 0 0 12px;
-    font-size: 20px;
-    line-height: 1.4;
     /* A long Japanese title breaks into even lines, not mid-phrase. */
     text-wrap: balance;
   }
@@ -712,7 +734,7 @@ export const pageStyle = html`<style>
     border-radius: var(--radius);
     background: var(--muted);
     font-family: var(--font-mono);
-    font-size: 13px;
+    font-size: var(--text-note);
     line-height: 1.6;
     overflow-wrap: anywhere;
     word-break: break-all;
@@ -728,10 +750,11 @@ export const pageStyle = html`<style>
     position: relative;
     z-index: 1;
   }
-  .profile-heading button:focus-visible,
-  .people-list button:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
+  /* Whom one follows is yellow, on every screen. */
+  button.following,
+  .follow-form button[aria-pressed='true'] {
+    background: var(--on);
+    color: var(--foreground);
   }
   /*
    * Pressing "following" unfollows; hover and focus say so before the press.
@@ -758,6 +781,7 @@ export const pageStyle = html`<style>
   button.following:focus-visible {
     border-color: var(--destructive);
     color: var(--destructive);
+    background: var(--background);
   }
   .profile .portrait {
     position: relative;
@@ -766,7 +790,7 @@ export const pageStyle = html`<style>
     height: 96px;
     overflow: hidden;
     border-radius: var(--radius-full);
-    background: var(--border);
+    background: var(--secondary);
   }
   .profile .portrait {
     flex: none;
@@ -839,7 +863,8 @@ export const pageStyle = html`<style>
     place-items: center;
     color: var(--muted-foreground);
     font-size: 40px;
-    font-weight: 700;
+    font-weight: 800;
+    font-family: var(--font-head);
     line-height: 1;
   }
   .profile .profile-bio {
@@ -865,13 +890,13 @@ export const pageStyle = html`<style>
   }
   .profile .fact-name {
     color: var(--muted-foreground);
-    font-size: 14px;
+    font-size: var(--text-note);
     margin-right: 4px;
   }
   .card-meta,
   .empty {
     color: var(--muted-foreground);
-    font-size: 14px;
+    font-size: var(--text-note);
     margin: 8px 0 0;
   }
   /*
@@ -884,7 +909,6 @@ export const pageStyle = html`<style>
     flex-wrap: nowrap;
     gap: 0 24px;
     margin: 32px 0 24px;
-    border-bottom: 1px solid var(--border);
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: thin;
@@ -897,18 +921,23 @@ export const pageStyle = html`<style>
     gap: 6px;
     min-height: 44px;
     padding: 0 4px;
-    border-bottom: 3px solid transparent;
-    color: var(--foreground);
-    font-size: 15px;
+    border-bottom: 4px solid transparent;
+    color: var(--muted-foreground);
+    font: 700 var(--text-label) / 1.4 var(--font-head);
     text-decoration: none;
+  }
+  /* The row slides sideways, so it would cut an outline outside the tab. */
+  .profile-tabs a:focus-visible,
+  .home-tab-row [role='tab']:focus-visible {
+    outline-offset: -4px;
   }
   .profile-tabs a[aria-current='page'] {
     border-bottom-color: var(--foreground);
-    font-weight: 700;
+    color: var(--foreground);
   }
   .profile-tabs .count {
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-note);
     font-weight: 400;
   }
   .people-list {
@@ -934,8 +963,9 @@ export const pageStyle = html`<style>
     width: 48px;
     height: 48px;
     border-radius: var(--radius-full);
-    background: var(--border);
+    background: var(--secondary);
     font-weight: 700;
+    font-family: var(--font-head);
     overflow: hidden;
   }
   .person-face img {
@@ -952,7 +982,8 @@ export const pageStyle = html`<style>
   }
   .person-name {
     color: var(--foreground);
-    font-weight: 600;
+    font-weight: 700;
+    font-family: var(--font-head);
     text-decoration: none;
   }
   .person-name::after {
@@ -966,17 +997,16 @@ export const pageStyle = html`<style>
   .follows-you {
     display: inline-block;
     margin-left: 8px;
-    padding: 0 6px;
-    border-radius: 4px;
-    background: var(--muted);
-    color: var(--muted-foreground);
-    font-size: 12px;
-    line-height: 20px;
+    padding: 2px 10px;
+    border-radius: var(--radius-full);
+    background: var(--secondary);
+    color: var(--foreground);
+    font: 700 var(--text-note) / 1.6 var(--font-head);
   }
   .person-handle {
     display: block;
     color: var(--muted-foreground);
-    font-size: 14px;
+    font-size: var(--text-note);
   }
   .people-none {
     color: var(--muted-foreground);
@@ -1012,6 +1042,7 @@ export const pageStyle = html`<style>
     flex: 1;
     min-width: 0;
     font-weight: 700;
+    font-family: var(--font-head);
     overflow-wrap: anywhere;
   }
   .followed-community-name a {
@@ -1060,14 +1091,15 @@ export const pageStyle = html`<style>
     margin: 0;
   }
   .citation-deck {
-    font-size: 14px;
+    font-size: var(--text-note);
   }
   .citation-deck a {
     color: var(--foreground);
     text-decoration: none;
   }
   .citation-deck .citation-title {
-    font-weight: 600;
+    font-weight: 700;
+    font-family: var(--font-head);
   }
   .citation-deck a:hover {
     text-decoration: underline;
@@ -1078,14 +1110,15 @@ export const pageStyle = html`<style>
     width: 20px;
     height: 20px;
     border-radius: var(--radius-full);
-    background: var(--border);
+    background: var(--secondary);
     font-size: 11px;
     font-weight: 700;
+    font-family: var(--font-head);
   }
   .citation-line {
     margin-top: 8px;
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-note);
   }
   /* Cards wrap and never run sideways: 2 across on a phone, 3 or 4 wider. */
   .deck-grid {
@@ -1130,10 +1163,8 @@ export const pageStyle = html`<style>
     display: block;
     aspect-ratio: 16 / 9;
     margin-bottom: 8px;
-    border-radius: var(--radius);
     background: var(--stage);
     overflow: hidden;
-    transition: transform var(--duration-fast);
   }
   /*
    * A white first slide on the white page has no visible edge. A faint line
@@ -1144,8 +1175,7 @@ export const pageStyle = html`<style>
     content: '';
     position: absolute;
     inset: 0;
-    border-radius: inherit;
-    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
+    box-shadow: inset 0 0 0 1.5px var(--border);
     pointer-events: none;
   }
   @media (forced-colors: active) {
@@ -1169,10 +1199,15 @@ export const pageStyle = html`<style>
     -webkit-line-clamp: 2;
     line-clamp: 2;
     color: var(--primary-foreground);
-    font-size: 13px;
+    font-size: var(--text-note);
     font-weight: 700;
+    font-family: var(--font-head);
     line-height: 1.5;
     text-align: center;
+  }
+  /* Under an image the name is not read, so no file is fetched for it. */
+  .deck-cover:has(> img:not([hidden])) > .deck-cover-name {
+    font-family: var(--font-sans);
   }
   /*
    * An external cover holds its name until the image shows. The image covers
@@ -1252,8 +1287,9 @@ export const pageStyle = html`<style>
   .deck-card .card-title {
     display: block;
     min-height: 44px;
-    font-size: 16px;
+    font-size: var(--text-body);
     font-weight: 700;
+    font-family: var(--font-head);
     line-height: 1.5;
     text-decoration: none;
   }
@@ -1320,7 +1356,7 @@ export const pageStyle = html`<style>
     overflow-wrap: anywhere;
     margin: 4px 0 0;
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-note);
     font-weight: 400;
     line-height: 1.6;
   }
@@ -1329,6 +1365,7 @@ export const pageStyle = html`<style>
     align-items: center;
     gap: 6px;
     min-width: 0;
+    font: 700 var(--text-note) / 1.6 var(--font-head);
   }
   .card-author-face {
     position: relative;
@@ -1339,9 +1376,10 @@ export const pageStyle = html`<style>
     height: 20px;
     overflow: hidden;
     border-radius: var(--radius-full);
-    background: var(--border);
+    background: var(--secondary);
     font-size: 11px;
     font-weight: 700;
+    font-family: var(--font-head);
     line-height: 1;
   }
   .card-author-face img {
@@ -1409,7 +1447,6 @@ export const pageStyle = html`<style>
     flex-wrap: nowrap;
     gap: 0 24px;
     margin: 40px 0 24px;
-    border-bottom: 1px solid var(--border);
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: thin;
@@ -1423,16 +1460,15 @@ export const pageStyle = html`<style>
     margin: 0;
     padding: 0 4px;
     border: 0;
-    border-bottom: 3px solid transparent;
+    border-bottom: 4px solid transparent;
     background: none;
-    color: var(--foreground);
-    font: inherit;
-    font-size: 15px;
+    color: var(--muted-foreground);
+    font: 700 var(--text-label) / 1.4 var(--font-head);
     cursor: pointer;
   }
   .home-tab-row [role='tab'][aria-selected='true'] {
     border-bottom-color: var(--foreground);
-    font-weight: 700;
+    color: var(--foreground);
   }
   .home-tabs [role='tabpanel'][hidden] {
     display: none;
@@ -1480,6 +1516,7 @@ export const pageStyle = html`<style>
   .home-prompt .home-prompt-title {
     color: var(--foreground);
     font-weight: 700;
+    font-family: var(--font-head);
   }
   .home-room {
     position: relative;
@@ -1614,7 +1651,8 @@ export const pageStyle = html`<style>
     height: 48px;
     border-radius: 22%;
     font-size: 22px;
-    font-weight: 700;
+    font-weight: 800;
+    font-family: var(--font-head);
     line-height: 1;
     object-fit: cover;
     overflow: hidden;
@@ -1633,15 +1671,16 @@ export const pageStyle = html`<style>
     line-clamp: 2;
   }
   .community-card-name {
-    font-size: 16px;
+    font-size: var(--text-body);
     font-weight: 700;
+    font-family: var(--font-head);
     line-height: 1.5;
   }
   .community-card-description {
     min-height: 3.2em;
     margin-top: 8px;
     color: var(--muted-foreground);
-    font-size: 14px;
+    font-size: var(--text-note);
     line-height: 1.6;
   }
   ${raw(toneCss)}
@@ -1658,8 +1697,7 @@ export const pageStyle = html`<style>
     box-sizing: border-box;
     margin: 40px 0 0;
     padding: 24px 16px;
-    border: 2px dashed var(--input);
-    border-radius: var(--radius-block);
+    border: 3px dashed var(--dash);
     text-align: center;
   }
   .drop-zone .drop-source-form {
@@ -1681,7 +1719,7 @@ export const pageStyle = html`<style>
     align-items: center;
     gap: 0.75rem;
     flex-basis: 100%;
-    font-size: 0.8125rem;
+    font-size: var(--text-note);
     color: var(--muted-foreground);
   }
   .drop-source-or::before,
@@ -1696,7 +1734,6 @@ export const pageStyle = html`<style>
     min-width: 0;
     display: grid;
     gap: 4px;
-    font-size: 0.875rem;
   }
   .drop-source-form input {
     width: 100%;
@@ -1721,7 +1758,7 @@ export const pageStyle = html`<style>
     padding: 24px 16px;
   }
   .home[data-member='yes'] .drop-zone-large .drop-title {
-    font-size: 18px;
+    font-size: var(--text-label);
     line-height: 1.5;
   }
   .drop-zone p {
@@ -1734,17 +1771,14 @@ export const pageStyle = html`<style>
     margin: 0;
   }
   .drop-title {
-    font-size: 18px;
-    font-weight: 700;
+    font-size: var(--text-small);
+    font-weight: 800;
+    font-family: var(--font-head);
     line-height: 1.5;
-  }
-  .drop-zone-large .drop-title {
-    font-size: 24px;
-    line-height: 1.4;
   }
   .drop-note {
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-note);
     line-height: 1.6;
   }
   /* While a file is being received, or kept for a sign-in, the line is solid. */
@@ -1764,29 +1798,30 @@ export const pageStyle = html`<style>
   }
   .drop-picked .drop-file {
     flex-basis: 100%;
-    font-weight: 600;
+    font-weight: 700;
+    font-family: var(--font-head);
     overflow-wrap: anywhere;
   }
   .drop-status {
-    font-size: 14px;
+    font-size: var(--text-note);
     line-height: 1.6;
   }
   .drop-status[data-refusal] {
     color: var(--destructive);
-    font-weight: 600;
+    font-weight: 700;
   }
   .drop-progress {
     appearance: none;
     border: 0;
     width: 100%;
     max-width: 28em;
-    height: 8px;
+    height: 14px;
     overflow: hidden;
-    border-radius: 999px;
-    background: var(--muted);
+    border-radius: var(--radius-full);
+    background: var(--secondary);
   }
   .drop-progress::-webkit-progress-bar {
-    background: var(--muted);
+    background: var(--secondary);
   }
   .drop-progress::-webkit-progress-value {
     background: var(--foreground);
@@ -1800,15 +1835,12 @@ export const pageStyle = html`<style>
     cursor: not-allowed;
   }
   .empty-state {
-    border-radius: var(--radius-block);
-    padding: 24px;
-    background: var(--block-ecru);
     color: var(--foreground);
   }
   .empty-state p {
     margin: 0 0 16px;
     color: var(--foreground);
-    font-size: 16px;
+    font-size: var(--text-body);
     font-weight: 400;
     line-height: 1.8;
   }
@@ -1834,6 +1866,7 @@ export const pageStyle = html`<style>
   .action-menu > summary.button-icon {
     font-size: 18px;
     font-weight: 700;
+    font-family: var(--font-head);
     line-height: 1;
   }
   .action-menu .menu-items {
@@ -1843,10 +1876,9 @@ export const pageStyle = html`<style>
     z-index: 10;
     min-width: 14em;
     padding: 6px;
-    border: 1px solid var(--border);
+    border: var(--line) solid var(--foreground);
     border-radius: var(--radius);
     background: var(--card);
-    box-shadow: var(--shadow-menu);
   }
   .action-menu .menu-items a,
   .action-menu .menu-items button {
@@ -1860,7 +1892,7 @@ export const pageStyle = html`<style>
     border-radius: var(--radius-sm);
     background: none;
     color: inherit;
-    font: inherit;
+    font: 700 var(--text-note) / 1.4 var(--font-head);
     text-align: left;
     text-decoration: none;
     white-space: nowrap;
@@ -1877,7 +1909,7 @@ export const pageStyle = html`<style>
     max-width: none;
     margin-bottom: 4px;
     font-family: var(--font-mono);
-    font-size: 13px;
+    font-size: var(--text-note);
   }
   /* An item waiting for what makes it usable, and a field shown on need. */
   .action-menu .menu-items [hidden] {
@@ -1903,7 +1935,6 @@ export const pageStyle = html`<style>
   }
   .notes-heading h1 {
     margin: 0 auto 0 0;
-    font-size: 28px;
   }
   .notes-icon,
   .note-chip {
@@ -1911,7 +1942,7 @@ export const pageStyle = html`<style>
     flex: none;
     align-items: center;
     justify-content: center;
-    border: 1px solid var(--input);
+    border: var(--line) solid var(--input);
     border-radius: var(--radius-full);
     background: var(--background);
     color: inherit;
@@ -1934,13 +1965,9 @@ export const pageStyle = html`<style>
     min-width: 0;
     height: 44px;
     padding-inline: 14px;
-    border: 1px solid var(--input);
+    border: var(--line) solid var(--input);
     border-radius: var(--radius-full);
     font: inherit;
-  }
-  .notes-list :focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: 2px;
   }
   .notes-menu {
     position: absolute;
@@ -1948,41 +1975,38 @@ export const pageStyle = html`<style>
     inset: calc(100% + 6px) 0 auto auto;
     min-width: 164px;
     padding: 6px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-card);
+    border: var(--line) solid var(--foreground);
+    border-radius: var(--radius);
     background: var(--background);
-    box-shadow: var(--shadow-menu);
   }
   .notes-menu a {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding-inline: 8px;
-    min-height: 40px;
+    padding-inline: 12px;
+    min-height: 44px;
     color: inherit;
     text-decoration: none;
+    font: 700 var(--text-note) / 1.4 var(--font-head);
+    border-radius: var(--radius-sm);
   }
   .notes-menu a span {
     width: 14px;
   }
-  .notes-menu [aria-checked='true'] {
-    font-weight: 700;
-  }
   .note-filters {
     overflow-x: auto;
-    padding: 4px;
-    margin: 12px -4px;
+    padding: 8px;
+    margin: 8px -8px;
   }
   .note-chip {
     gap: 6px;
     height: 36px;
     padding-inline: 14px;
-    font-size: 14px;
+    font: 700 var(--text-note) / 1.4 var(--font-head);
   }
   .note-chip[aria-current='true'] {
-    border: 2px solid var(--note-color);
     background: color-mix(in srgb, var(--note-color) 12%, var(--background));
-    font-weight: 700;
+    border-color: var(--note-color);
   }
   .note-all {
     --note-color: var(--muted-foreground);
@@ -2013,7 +2037,7 @@ export const pageStyle = html`<style>
   }
   .note-group h2 {
     margin: 0;
-    font-size: 15px;
+    font: 700 var(--text-note) / 1.5 var(--font-head);
   }
   .note-group ul {
     display: grid;
@@ -2048,7 +2072,7 @@ export const pageStyle = html`<style>
     padding: 16px 18px;
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: var(--radius) var(--radius) 0 var(--radius);
+    border-radius: var(--radius-sm) var(--radius-sm) 0 var(--radius-sm);
   }
   .note-entry::after {
     content: '';
@@ -2160,7 +2184,7 @@ export const pageStyle = html`<style>
     align-items: center;
     flex-wrap: wrap;
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-note);
   }
   /* The status, the error and the count gather at the right end, under the
      memo's last line, whichever of them show. */
@@ -2179,7 +2203,7 @@ export const pageStyle = html`<style>
     border-radius: 50%;
     background: var(--muted);
     color: var(--foreground);
-    font-size: 20px;
+    font-size: var(--text-small);
     cursor: pointer;
   }
   .note-menu {
@@ -2192,9 +2216,8 @@ export const pageStyle = html`<style>
     padding: 6px;
     background: var(--card);
     color: var(--card-foreground);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    box-shadow: var(--shadow-menu);
+    border: var(--line) solid var(--foreground);
+    border-radius: var(--radius);
   }
   .note-menu hr {
     border: 0;
@@ -2203,13 +2226,15 @@ export const pageStyle = html`<style>
   }
   .note-menu button {
     width: 100%;
-    padding: 10px;
+    padding: 8px 12px;
     text-align: start;
     background: transparent;
     color: inherit;
     border: 0;
-    font: inherit;
+    font: 700 var(--text-note) / 1.4 var(--font-head);
     cursor: pointer;
+    min-height: 44px;
+    border-radius: var(--radius-sm);
   }
   .note-menu button.note-delete {
     color: var(--destructive);
@@ -2230,10 +2255,11 @@ export const pageStyle = html`<style>
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    padding: 6px 16px;
-    border-radius: 8px;
+    padding: 2px 22px;
+    border-radius: var(--radius-full);
     background: var(--primary);
     color: var(--primary-foreground);
+    font: 700 var(--text-note) / 1.4 var(--font-head);
   }
   .note-undo-toast button {
     min-height: 44px;
@@ -2324,8 +2350,8 @@ export const pageStyle = html`<style>
     outline-offset: 2px;
   }
   .sticky-colors input:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 4px;
+    outline: 4px solid var(--ring);
+    outline-offset: 3px;
   }
   .note-stack {
     width: 100%;
@@ -2376,11 +2402,11 @@ export const pageStyle = html`<style>
     right: 4px;
   }
   /* The press area stays 44px square (F48-AC77); the drawn circle is the
-     36px of DESIGN.md's button-icon: the fill stops at the content box. */
+     36px of .button-icon: the fill stops at the content box. */
   .list-note .note-actions-trigger {
     padding: 4px;
     background-clip: content-box;
-    font-size: 16px;
+    font-size: var(--text-body);
   }
   .list-note .note-actions-trigger:focus-visible {
     outline-offset: -4px;
@@ -2454,7 +2480,7 @@ export const pageStyle = html`<style>
   .list-note .note-card textarea,
   .note-memo {
     white-space: pre-wrap;
-    font-size: 16px;
+    font-size: var(--text-body);
     line-height: 1.6;
   }
   .note-group time,
@@ -2462,7 +2488,7 @@ export const pageStyle = html`<style>
   .note-group .card-author,
   .note-muted {
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-note);
   }
   .note-status {
     display: block;
@@ -2527,38 +2553,37 @@ export const pageStyle = html`<style>
   .block-actions button {
     margin: 0;
   }
-  .narrow h1 {
-    font-size: 32px;
-    font-weight: 700;
-    line-height: 1.35;
-  }
   .field-label {
     display: block;
-    font-size: 14px;
-    font-weight: 600;
+    font-size: var(--text-note);
+    font-weight: 700;
+    font-family: var(--font-head);
     line-height: 1.7;
   }
   .notice-success,
   .notice-warning,
   .notice-danger {
+    border: var(--line) solid var(--foreground);
     border-radius: var(--radius);
-    padding: 12px 16px;
-    border: 1px solid;
-  }
-  .notice-success {
-    background: var(--success-soft);
-    color: var(--success);
-    border-color: var(--success);
-  }
-  .notice-warning {
-    background: var(--warning-soft);
-    color: var(--warning);
-    border-color: var(--warning);
+    padding: 10px 18px;
+    background: var(--foreground);
+    color: var(--background);
   }
   .notice-danger {
-    background: var(--destructive-soft);
-    color: var(--destructive);
     border-color: var(--destructive);
+    background: var(--background);
+    color: var(--destructive);
+  }
+  :is(.notice-success, .notice-warning) .button-secondary {
+    border-color: var(--background);
+  }
+  .notice-danger.field-error {
+    border: 0;
+    padding: 0;
+    background: none;
+  }
+  :is(.notice-success, .notice-warning, .notice-danger) a:not([class]) {
+    color: inherit;
   }
   /* A notice of several paragraphs, a list or a button. */
   .notice-stack {
@@ -2579,22 +2604,8 @@ export const pageStyle = html`<style>
   .preserve-lines {
     white-space: pre-wrap;
   }
-  .color-block-ecru {
-    background: var(--block-ecru);
-  }
   .error-block {
     margin-top: 40px;
-  }
-  .color-block-ecru h1 {
-    margin: 0 0 16px;
-    font-size: 32px;
-    font-weight: 700;
-    line-height: 1.35;
-  }
-  .color-block-ecru h2 {
-    font-size: 24px;
-    font-weight: 700;
-    line-height: 1.4;
   }
   .status-chip {
     display: inline-block;
@@ -2603,28 +2614,14 @@ export const pageStyle = html`<style>
     margin: 8px 0;
     padding: 2px 10px;
     border-radius: var(--radius-full);
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 1.6;
+    background: var(--secondary);
+    font: 700 var(--text-note) / 1.6 var(--font-head);
   }
   /* The display above outranks the browser's own [hidden] rule. */
   .status-chip[hidden] {
     display: none;
   }
-  .status-draft {
-    background: var(--secondary);
-    color: var(--foreground);
-  }
-  .status-public {
-    background: var(--success-soft);
-    color: var(--success);
-  }
-  .status-paused {
-    background: var(--warning-soft);
-    color: var(--warning);
-  }
   .status-hidden {
-    background: var(--destructive-soft);
     color: var(--destructive);
   }
   .data-table {
@@ -2634,8 +2631,9 @@ export const pageStyle = html`<style>
   }
   .data-table th {
     color: var(--muted-foreground);
-    font-size: 13px;
-    font-weight: 600;
+    font-size: var(--text-note);
+    font-weight: 700;
+    font-family: var(--font-head);
     line-height: 1.6;
   }
   .cell-label {
@@ -2655,7 +2653,7 @@ export const pageStyle = html`<style>
   }
   p code {
     padding: 0 4px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-xs);
     background: var(--secondary);
   }
   /* The dispute page keeps one space between all of its blocks. */
@@ -2693,8 +2691,9 @@ export const pageStyle = html`<style>
     gap: 12px;
     align-items: center;
     margin: 12px 0;
-    font-size: 18px;
+    font-size: var(--text-label);
     font-weight: 700;
+    font-family: var(--font-head);
     line-height: 1.5;
     counter-increment: step;
   }
@@ -2707,8 +2706,9 @@ export const pageStyle = html`<style>
     border-radius: var(--radius-full);
     background: var(--foreground);
     color: var(--background);
-    font-size: 13px;
+    font-size: var(--text-note);
     font-weight: 700;
+    font-family: var(--font-head);
     line-height: 1;
   }
   /* Related links on the editing page of one slide. */
@@ -2736,7 +2736,7 @@ export const pageStyle = html`<style>
   }
   .link-row-place {
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-note);
   }
   .link-row-kind {
     display: inline-flex;
@@ -2745,8 +2745,9 @@ export const pageStyle = html`<style>
     flex: none;
     min-width: 76px;
     min-height: 44px;
-    font-size: 13px;
+    font-size: var(--text-note);
     font-weight: 700;
+    font-family: var(--font-head);
   }
   .link-row-body {
     display: flex;
@@ -2761,7 +2762,7 @@ export const pageStyle = html`<style>
   }
   .link-row-site {
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-note);
   }
   /* On a narrow screen the kind and "remove" share the first line, and the
      title, the site and the place take the whole second one. */
@@ -2842,7 +2843,7 @@ export const pageStyle = html`<style>
     align-items: center;
     gap: 8px;
     margin: 0;
-    font-size: 14px;
+    font-size: var(--text-note);
   }
   .event-community-prompt {
     display: flex;
@@ -2876,33 +2877,30 @@ export const pageStyle = html`<style>
       gap: 8px;
     }
     .external-talks-heading h2 {
-      font-size: 18px;
       gap: 6px;
     }
     .external-talks-heading > .button-secondary {
       min-height: 44px;
       padding-inline: 12px;
-      font-size: 14px;
+      font-size: var(--text-note);
       overflow-wrap: anywhere;
       max-width: 100%;
     }
   }
   .event-talks-count {
     color: var(--muted-foreground);
-    font-size: 14px;
+    font-size: var(--text-note);
     font-weight: 400;
   }
-  /* A bordered box holding one part of a page. */
+  /* One part of a page, under a black line. */
   .panel {
     box-sizing: border-box;
-    margin: 0 0 20px;
-    padding: 20px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    margin: 0;
+    padding: 28px 0;
+    border-top: var(--line) solid var(--foreground);
   }
   .panel > h2 {
     margin: 0 0 12px;
-    font-size: 20px;
   }
   /* A panel with a ? mark for its help in the top right corner. The mark is
      28px, and 44px to press; the heading leaves room for it. */
@@ -2933,7 +2931,7 @@ export const pageStyle = html`<style>
     height: 28px;
     border: 1px solid var(--control-border, var(--border));
     border-radius: var(--radius-full);
-    font-size: 15px;
+    font-size: var(--text-note);
     font-weight: 700;
     line-height: 1;
   }
@@ -2973,23 +2971,22 @@ export const pageStyle = html`<style>
     display: flex;
     align-items: stretch;
     max-width: 28em;
-    border: 1px solid var(--input);
-    border-radius: var(--radius);
+    border: var(--line) solid var(--input);
+    border-radius: 26px;
     overflow: hidden;
     background: var(--background);
   }
   .prefixed-field:focus-within {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
+    outline: 4px solid var(--ring);
+    outline-offset: 3px;
   }
   .prefixed-field > span {
     display: flex;
     align-items: center;
-    padding: 0 10px;
+    padding: 0 0 0 20px;
     white-space: nowrap;
-    background: var(--secondary);
     color: var(--muted-foreground);
-    font-size: 14px;
+    font-size: var(--text-body);
   }
   .prefixed-field input,
   .prefixed-field input:focus {
@@ -2997,6 +2994,7 @@ export const pageStyle = html`<style>
     border: 0;
     border-radius: 0;
     outline: none;
+    padding-left: 2px;
   }
   /* The way to change the end of a slide's URL: a link that opens the field. */
   .url-change {
@@ -3007,7 +3005,8 @@ export const pageStyle = html`<style>
     align-items: center;
     min-height: 44px;
     cursor: pointer;
-    font-weight: 600;
+    font-weight: 700;
+    font-family: var(--font-head);
     text-decoration: underline;
   }
   .url-change[open] > summary {
@@ -3026,7 +3025,7 @@ export const pageStyle = html`<style>
     min-width: 0;
     max-width: none;
     font-family: var(--font-mono);
-    font-size: 13px;
+    font-size: var(--text-note);
   }
   .copy-row button {
     flex: none;
@@ -3061,8 +3060,9 @@ export const pageStyle = html`<style>
   .choices legend {
     margin: 0 0 4px;
     padding: 0;
-    font-size: 14px;
-    font-weight: 600;
+    font-size: var(--text-note);
+    font-weight: 700;
+    font-family: var(--font-head);
     line-height: 1.7;
   }
   label.choice {
@@ -3073,7 +3073,7 @@ export const pageStyle = html`<style>
     min-height: 44px;
     margin: 0;
     padding: 8px 0;
-    font-size: 16px;
+    font-size: var(--text-body);
     font-weight: 400;
     line-height: 1.7;
     cursor: pointer;
@@ -3094,9 +3094,10 @@ export const pageStyle = html`<style>
     box-sizing: border-box;
     width: 100%;
     aspect-ratio: 16 / 9;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    border: 0;
     background: var(--stage);
+    outline: 1.5px solid var(--border);
+    outline-offset: -1.5px;
   }
   .choice-row {
     display: flex;
@@ -3123,7 +3124,7 @@ export const pageStyle = html`<style>
     flex: 1 1 320px;
     min-width: 0;
     margin: 0;
-    font-size: 24px;
+    font-size: var(--text-medium);
     line-height: 1.4;
     overflow-wrap: anywhere;
   }
@@ -3188,7 +3189,7 @@ export const pageStyle = html`<style>
     text-align: left;
   }
   .drop-zone-low .drop-title {
-    font-size: 15px;
+    font-size: var(--text-label);
   }
   .drop-zone-low .drop-note {
     flex-basis: 100%;
@@ -3234,7 +3235,8 @@ export const pageStyle = html`<style>
     gap: 4px 8px;
   }
   .version-row-kind {
-    font-weight: 600;
+    font-weight: 700;
+    font-family: var(--font-head);
   }
   /*
    * On a narrow screen the name, its tag and the date take the whole line,
@@ -3247,7 +3249,7 @@ export const pageStyle = html`<style>
   }
   .version-row-date {
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-note);
   }
   /* The slides of "Export your data": a group each, not a table. */
   .export-slides {
@@ -3265,11 +3267,12 @@ export const pageStyle = html`<style>
     overflow-wrap: anywhere;
   }
   .export-slide-name {
-    font-weight: 600;
+    font-weight: 700;
+    font-family: var(--font-head);
   }
   .export-slide-state {
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-note);
   }
   .export-pages {
     display: flex;
@@ -3310,6 +3313,7 @@ export const pageStyle = html`<style>
   }
   .deck-row-name {
     font-weight: 700;
+    font-family: var(--font-head);
     line-height: 1.5;
   }
   .deck-row-name a {
@@ -3335,9 +3339,6 @@ export const pageStyle = html`<style>
   .profile-form .field > input + input,
   .profile-form .field > .field-error + input {
     margin-top: 8px;
-  }
-  .profile-form .field-error {
-    margin: 8px 0 0;
   }
   /* A labelled checkbox: the box beside its words, 44px tall. */
   .profile-form .check-row {
@@ -3381,29 +3382,13 @@ export const pageStyle = html`<style>
   .picture-pick {
     position: relative;
     margin: 0;
-    cursor: pointer;
-    padding: 9px 19px;
-    border: 1px solid var(--input);
-    background: var(--background);
-    color: var(--foreground);
-  }
-  .picture-pick:hover {
-    background: var(--secondary);
-  }
-  /* Until the script can shrink a picture, no file can be chosen. */
-  .picture-pick:has(> input:disabled) {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-  .picture-pick:has(> input:disabled):hover {
-    background: var(--background);
   }
   .picture-pick > input[type='file']:disabled {
     cursor: not-allowed;
   }
   .picture-pick:focus-within {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
+    outline: 4px solid var(--ring);
+    outline-offset: 3px;
   }
   .picture-pick > input[type='file'] {
     position: absolute;
@@ -3427,8 +3412,9 @@ export const pageStyle = html`<style>
     min-width: 0;
   }
   .account-facts dt {
-    font-size: 13px;
-    font-weight: 600;
+    font-size: var(--text-note);
+    font-weight: 700;
+    font-family: var(--font-head);
   }
   .account-facts dd {
     margin: 4px 0 0;
@@ -3459,18 +3445,19 @@ export const pageStyle = html`<style>
     min-width: 0;
   }
   .device-name {
-    font-weight: 600;
+    font-weight: 700;
+    font-family: var(--font-head);
   }
   .device-current {
     margin-left: 8px;
-    padding: 1px 8px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    font-size: 12px;
-    color: var(--muted-foreground);
+    padding: 2px 10px;
+    border-radius: var(--radius-full);
+    color: var(--foreground);
+    background: var(--secondary);
+    font: 700 var(--text-note) / 1.6 var(--font-head);
   }
   .device-times {
-    font-size: 13px;
+    font-size: var(--text-note);
     color: var(--muted-foreground);
   }
   .device-row form {
@@ -3495,8 +3482,9 @@ export const pageStyle = html`<style>
     overflow: hidden;
     border-radius: var(--radius-full);
     background: var(--secondary);
-    font-size: 24px;
-    font-weight: 700;
+    font-size: var(--text-small);
+    font-weight: 800;
+    font-family: var(--font-head);
     text-transform: uppercase;
   }
   .settings-face img {
@@ -3548,8 +3536,9 @@ export const pageStyle = html`<style>
   .stacked-table .cell-label {
     display: block;
     color: var(--muted-foreground);
-    font-size: 13px;
-    font-weight: 600;
+    font-size: var(--text-note);
+    font-weight: 700;
+    font-family: var(--font-head);
     line-height: 1.6;
   }
   @media (max-width: 599px) {
@@ -3588,8 +3577,9 @@ export const pageStyle = html`<style>
     .cell-label {
       display: block;
       color: var(--muted-foreground);
-      font-size: 13px;
-      font-weight: 600;
+      font-size: var(--text-note);
+      font-weight: 700;
+      font-family: var(--font-head);
       line-height: 1.6;
     }
   }
@@ -3603,6 +3593,8 @@ export const pageStyle = html`<style>
   .upload-receipt iframe {
     width: 100%;
     height: 65vh;
-    border: 1px solid var(--input-strong);
+    border: 0;
+    outline: 1.5px solid var(--border);
+    outline-offset: -1.5px;
   }
 </style>`

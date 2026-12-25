@@ -6,29 +6,40 @@ import {
   stageColors,
 } from './design-tokens'
 
-test('Given designTokensCss, When inspected, Then it declares DESIGN.md frame values and the full font stacks', () => {
+test('Given designTokensCss, When inspected, Then it declares the values of DESIGN.md and the full font stacks', () => {
   expect(designTokensCss).toContain(':root {')
-  expect(designTokensCss).toContain('--background: #ffffff;')
-  expect(designTokensCss).toContain('--foreground: #111111;')
-  expect(designTokensCss).toContain('--primary: #111111;')
-  expect(designTokensCss).toContain('--muted-foreground: #5c5c5c;')
-  expect(designTokensCss).toContain('--border: #e6e6e6;')
-  expect(designTokensCss).toContain('--input: #8c8c8c;')
-  expect(designTokensCss).toContain('--stage: #000000;')
-  expect(designTokensCss).toContain('--warning: #8a5200;')
-  expect(designTokensCss).toContain('--unread: #ff3d8b;')
-  expect(designTokensCss).toContain('--block-yellow: #feeba6;')
-  expect(designTokensCss).toContain('--radius-xs: 2px;')
-  expect(designTokensCss).toContain('--radius-full: 9999px;')
-  expect(designTokensCss).toContain('--radius-block: 24px;')
-  expect(designTokensCss).toContain('--space-section: 96px;')
-  expect(designTokensCss).toContain('--duration-fast: 0.15s;')
+  for (const declaration of [
+    // Colors: black, white, grey and red; yellow for "on", blue for the focus.
+    '--background: #ffffff;',
+    '--foreground: #000000;',
+    '--primary: #000000;',
+    '--secondary: #ebebeb;',
+    '--muted-foreground: #595959;',
+    '--destructive: #c4161c;',
+    '--border: #0000001f;',
+    '--input: #000000;',
+    '--dash: #8c8c8c;',
+    '--ring: #5b8cff;',
+    '--on: #ffd23c;',
+    '--stage: #000000;',
+    // Sizes of the letters.
+    '--text-large: clamp(30px, 3.9vw, 54px);',
+    '--text-medium: clamp(26px, 2.8vw, 40px);',
+    '--text-small: clamp(20px, 1.9vw, 27px);',
+    '--text-label: 17px;',
+    '--text-body: 17px;',
+    '--text-note: 15px;',
+    // Lines and corners.
+    '--line: 2.5px;',
+    '--radius: 18px;',
+    '--radius-full: 9999px;',
+  ]) {
+    expect(designTokensCss).toContain(declaration)
+  }
+  expect(designTokensCss).not.toContain('--shadow')
   expect(designTokensCss).toContain(
-    '--shadow-menu: 0 6px 20px rgb(0 0 0 / 0.12);',
+    "--font-head: Outfit, 'LINE Seed JP', 'Outfit Fallback',",
   )
-  expect(designTokensCss).toContain('--ink-strong: var(--foreground);')
-  expect(designTokensCss).toContain('--footer-ink: var(--muted-foreground);')
-  expect(designTokensCss).not.toContain('--mock-')
   expect(designTokensCss).toMatch(/--font-sans:[^;]*['"]Segoe UI['"]/)
   expect(designTokensCss).toMatch(/--font-sans:[^;]*['"]Hiragino Sans['"]/)
   expect(designTokensCss).toMatch(/--font-sans:[^;]*['"]Noto Sans JP['"]/)
@@ -49,14 +60,11 @@ test('Given a style element that embeds designTokensCssRaw, When rendered to a s
   expect(page).toMatch(/['"]Noto Sans JP['"]/)
 })
 
-test('Given shared page chrome, When primary controls are focused, Then the outline stays ink on a light canvas', async () => {
+test('Given shared page chrome, When anything is focused with the keyboard, Then one outline marks it', async () => {
   const { pageStyle } = await import('./page-style')
   const css = String(await pageStyle)
-  expect(css).not.toMatch(
-    /\.cta:focus-visible[^{]*\{[^}]*outline-color:\s*var\(--primary-foreground\)/,
-  )
   expect(css).toMatch(
-    /\.profile-heading button:focus-visible[^{]*\{[^}]*outline:\s*2px solid var\(--ring\)/,
+    /\n\s*:focus-visible\s*\{\s*outline:\s*4px solid var\(--ring\);\s*outline-offset:\s*3px;/,
   )
 })
 

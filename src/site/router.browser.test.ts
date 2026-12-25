@@ -15,6 +15,7 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
+import { scrolledTo } from '../test-page-ready'
 
 // The top page and the router are built by `pnpm build`; CI builds first.
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -890,7 +891,9 @@ async function useViewer(page: Page, slug: string, turn = 3) {
   // One press opens it, one closes it: two changes of aria-expanded.
   await expect.poll(async () => (await spied(page)).expanded, SETTLE).toBe(2)
   await summary.click()
-  await page.locator('button[data-viewer-copy="share-url"]').click()
+  const copy = page.locator('button[data-viewer-copy="share-url"]')
+  await scrolledTo(copy)
+  await copy.click()
   await expect
     .poll(async () => (await spied(page)).writes, SETTLE)
     .toEqual([`${TEST_ORIGIN}/@owner/${slug}`])

@@ -93,7 +93,7 @@ function observeArticle() {
   function visible(el: Element) {
     return (
       el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) &&
-      !getComputedStyle(el).color.endsWith(', 0)')
+      !/^rgba\(.*, 0\)$/.test(getComputedStyle(el).color)
     )
   }
   function tick() {

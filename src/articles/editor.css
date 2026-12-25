@@ -42,21 +42,21 @@ main:has(.article-edit) {
 }
 .article-saved {
   color: var(--muted-foreground);
-  font-size: 13px;
+  font-size: var(--text-note);
 }
 .article-guide {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   margin-left: auto;
-  font-size: 13px;
+  font-size: var(--text-note);
 }
 .article-input {
   max-width: none;
   height: clamp(620px, 62dvh, 900px);
   min-height: 320px;
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: var(--text-note);
   line-height: 1.7;
   resize: vertical;
 }
@@ -81,9 +81,7 @@ main:has(.article-edit) {
     top: 16px;
     max-height: calc(100dvh - 32px);
     overflow: auto;
-    padding: 0 20px 16px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    padding: 0 0 16px;
   }
   .article-pane .viewer-article {
     margin-top: 16px;
@@ -112,7 +110,7 @@ main:has(.article-edit) {
 }
 .article-frame-info {
   color: var(--muted-foreground);
-  font-size: 13px;
+  font-size: var(--text-note);
   line-height: 1.6;
 }
 .article-frame-actions {

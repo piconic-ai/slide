@@ -275,7 +275,7 @@ test('F46-AC49, F46-AC50: Given external covers, When their image is pending, fa
         background: getComputedStyle(el).backgroundColor,
         pulse: getComputedStyle(el, '::before').animationName,
       })),
-  ).toEqual({ background: 'rgb(247, 247, 245)', pulse: 'cover-pulse' })
+  ).toEqual({ background: 'rgb(235, 235, 235)', pulse: 'cover-pulse' })
   await pending.close()
 
   // Without script a failed image cannot be seen, so the name is repeated in noscript.

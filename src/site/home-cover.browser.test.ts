@@ -277,7 +277,7 @@ test('F03-AC10: Given a cover that cannot be read, When the top page opens, Then
       const style = getComputedStyle(node)
       return [style.color, style.fontSize, style.fontWeight, style.textAlign]
     }),
-  ).toEqual(['rgb(255, 255, 255)', '13px', '700', 'center'])
+  ).toEqual(['rgb(255, 255, 255)', '15px', '700', 'center'])
   await card.locator('a.compact-slide').click()
   await page.waitForURL(`${TEST_ORIGIN}/@owner/talk`)
   await page.unrouteAll({ behavior: 'ignoreErrors' })
@@ -341,7 +341,7 @@ test('F03-AC42, F03-AC48, F03-AC177, F03-AC219: Given a generated cover still on
     }))
     expect(waiting).toEqual({
       held: true,
-      background: 'rgb(247, 247, 245)',
+      background: 'rgb(235, 235, 235)',
       pulse: 'cover-pulse',
     })
     const before = await card.boundingBox()
@@ -356,8 +356,8 @@ test('F03-AC42, F03-AC48, F03-AC177, F03-AC219: Given a generated cover still on
       return { shadow: style.boxShadow, events: style.pointerEvents }
     })
     expect(line.shadow).toContain('inset')
-    expect(line.shadow).toMatch(/rgba\(0, 0, 0, 0\.0[78]\d*\)/)
-    expect(line.shadow).toMatch(/0px 0px 0px 1px/)
+    expect(line.shadow).toMatch(/rgba\(0, 0, 0, 0\.12\d*\)/)
+    expect(line.shadow).toMatch(/0px 0px 0px 1\.5px/)
     expect(line.events).toBe('none')
 
     const pictured = page

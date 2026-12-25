@@ -1,5 +1,6 @@
 import { withoutBfMarks } from './test-bf-marks'
 import { DomUtils, parseDocument } from 'htmlparser2'
+import { href as names } from '../../dist/name-faces-css.json'
 import { href as stylesheet } from '../../dist/service-css.json'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
@@ -70,7 +71,7 @@ test.each(PAGES)(
       children,
     )
     expect(response.headers.get('X-Service-Stylesheet')).toBe(stylesheet)
-    expect(sheets.map((el) => el.attribs.href)).toEqual([stylesheet])
+    expect(sheets.map((el) => el.attribs.href)).toEqual([stylesheet, names])
     // The faces of the sheet come from this origin and no other (F03-AC222).
     // The upload receipt is answered without a policy.
     if (path !== '/uploads/x')
@@ -96,6 +97,8 @@ test.each(PAGES)(
     expect(header).toBeLessThan(main)
     expect(main).toBeLessThan(end)
     expect(end).toBeLessThan(footer)
+    // What stands above the sheet with the faces of names is drawn without it.
+    expect(footer).toBeLessThan(page.indexOf(names))
     expect(page).toMatch(/<script src="\/share\.js" defer(="")?><\/script>/)
   },
 )

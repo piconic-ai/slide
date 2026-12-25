@@ -50,7 +50,7 @@ test('F38-AC27: Given the band, When its rules are read, Then its link is at lea
   expect(maintenanceBandCss).toMatch(
     /\.maintenance-band a \{[^}]*min-height: 44px/,
   )
-  expect(maintenanceBandCss).toContain('var(--block-yellow)')
+  expect(maintenanceBandCss).toContain('background: var(--foreground)')
   expect(maintenanceBandCss).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
 })
 

@@ -1,5 +1,9 @@
 import { expect, test, vi } from 'vitest'
-import { revealProfileTab } from './profile-tabs-client'
+import {
+  keepProfileTabInView,
+  revealProfileTab,
+  revealReachedTab,
+} from './profile-tabs-client'
 
 function strip(
   width: number,
@@ -35,3 +39,33 @@ test('Given a partially scrolled strip, when the chosen tab is to its right or l
   expect(strip(300, 700, { left: 400, width: 80 }).scrollLeft).toBe(305)
   expect(strip(300, 700, { left: 100, width: 80 }).scrollLeft).toBe(5)
 })
+
+test('F21-AC66: Given a strip shown before the faces of the service have come, When they come and the links grow wider, Then the open tab is brought into view again', async () => {
+  const link = { left: 400, width: 80 }
+  const row = strip(300, 700, link)
+  await keepProfileTabInView(row as unknown as HTMLElement, async () => {
+    link.left = 420
+  })
+  // Twice by the first width (270), then by the wider one (290).
+  expect(row.scrollLeft).toBe(35 + 270 + 270 + 290)
+})
+
+test('F21-AC66: Given a reader who moves the strip before the faces have come, When they come, Then the strip stays where the reader left it', async () => {
+  const row = strip(300, 700, { left: 400, width: 80 })
+  await keepProfileTabInView(row as unknown as HTMLElement, async () => {
+    row.scrollLeft = 12
+  })
+  expect(row.scrollLeft).toBe(12)
+})
+
+test.each([
+  ['the keyboard', true, 1],
+  ['a press', false, 0],
+] as const)(
+  'F21-AC66: Given a link reached with %s, When it takes the focus, Then it is brought all the way into the strip only for the keyboard',
+  (_, seen, times) => {
+    const link = { matches: () => seen, scrollIntoView: vi.fn() }
+    revealReachedTab({ target: link } as unknown as FocusEvent)
+    expect(link.scrollIntoView).toHaveBeenCalledTimes(times)
+  },
+)

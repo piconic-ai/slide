@@ -24,7 +24,7 @@ const flatRulesOf = (css: string) =>
 
 const sheets = [String(pageStyle), String(viewerStyle)]
 
-test('Given the dialogs of the login prompt and the link check, When their panels are styled, Then they are bordered and carry no shadow (DESIGN.md: panels carry none)', () => {
+test('Given the dialogs of the login prompt and the link check, When their panels are styled, Then they have the black line of what opens over a page (DESIGN.md)', () => {
   const panels = rulesOf(String(pageStyle)).filter(({ selectors }) =>
     selectors
       .split(',')
@@ -35,28 +35,21 @@ test('Given the dialogs of the login prompt and the link check, When their panel
   )
   expect(panels.length).toBeGreaterThan(0)
   for (const { body } of panels) {
-    expect(body).toContain('border: 1px solid var(--border)')
-    expect(body).not.toContain('box-shadow')
+    expect(body).toContain('border: var(--line) solid var(--foreground)')
+    expect(body).toContain('border-radius: var(--radius)')
   }
 })
 
-test('Given the styles of the pages and the viewer, When their shadows are read, Then only menus carry one, and the one other use is the cover’s inset 1px edge line (DESIGN.md: shadows are for menus only)', () => {
+test('Given the styles of the pages and the viewer, When their shadows are read, Then the only one is the edge laid inside a slide (DESIGN.md: no shadows)', () => {
   const shadowed = sheets
     .flatMap(rulesOf)
     .filter(({ body }) => /box-shadow\s*:/.test(body))
   expect(shadowed.length).toBeGreaterThan(0)
   for (const { selectors, body } of shadowed) {
-    for (const selector of selectors.split(',')) {
-      if (/^\s*\.deck-cover::after\s*$/.test(selector)) {
-        // A line drawn with an inset shadow, not elevation.
-        expect(body).toMatch(
-          /box-shadow:\s*(inset 0 0 0 1px rgb\(0 0 0 \/ 0\.08\)|none);/,
-        )
-      } else {
-        expect(selector).toMatch(/menu/)
-        expect(body).toMatch(/box-shadow:\s*var\(--shadow-menu\);/)
-      }
-    }
+    expect(selectors).toMatch(/^\.deck-cover::after$/)
+    expect(body).toMatch(
+      /box-shadow:\s*(inset 0 0 0 1\.5px var\(--border\)|none);/,
+    )
   }
 })
 

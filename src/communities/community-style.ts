@@ -12,7 +12,8 @@ export const communityStyle = html`<style>
     flex: none;
     box-sizing: border-box;
     border-radius: 22%;
-    font-weight: 700;
+    font-weight: 800;
+    font-family: var(--font-head);
     line-height: 1;
     object-fit: cover;
     overflow: hidden;
@@ -30,7 +31,7 @@ export const communityStyle = html`<style>
   .community-logo-28 {
     width: 28px;
     height: 28px;
-    font-size: 14px;
+    font-size: var(--text-note);
   }
   .community-head {
     margin-top: 0;
@@ -52,7 +53,7 @@ export const communityStyle = html`<style>
     padding: 0;
     list-style: none;
     color: var(--muted-foreground);
-    font-size: 14px;
+    font-size: var(--text-note);
   }
   .community-places > li {
     display: inline-flex;
@@ -87,7 +88,6 @@ export const communityStyle = html`<style>
   }
   .community-event h2 {
     margin: 0;
-    font-size: 18px;
     overflow-wrap: anywhere;
   }
   .community-event h2 a {
@@ -98,7 +98,7 @@ export const communityStyle = html`<style>
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    font-size: 14px;
+    font-size: var(--text-note);
   }
   .community-add-unlisted {
     border-top: 1px solid var(--border);
@@ -118,18 +118,6 @@ export const communityStyle = html`<style>
   }
   .community-form .field {
     margin: 0 0 24px;
-  }
-  .community-form .field-error,
-  .community-links .field-error {
-    margin: 6px 0 0;
-    color: var(--destructive);
-    font-size: 14px;
-  }
-  .community-form [aria-invalid='true'] {
-    border-color: var(--destructive);
-  }
-  .community-form .prefixed-field:has([aria-invalid='true']) {
-    border-color: var(--destructive);
   }
   .community-form .prefixed-field input,
   .community-form .prefixed-field input:focus {
@@ -154,15 +142,25 @@ export const communityStyle = html`<style>
     grid-template-columns: max-content minmax(0, 1fr);
     gap: 4px 16px;
     margin: 12px 0 16px;
-    font-size: 13px;
+    font-size: var(--text-note);
   }
   .community-link-forms dt {
-    font-weight: 600;
+    font-weight: 700;
+    font-family: var(--font-head);
   }
   .community-link-forms dd {
     margin: 0;
     color: var(--muted-foreground);
     overflow-wrap: anywhere;
+  }
+  @media (max-width: 599px) {
+    .community-link-forms {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+    .community-link-forms dd {
+      margin-bottom: 8px;
+    }
   }
   .community-link-row {
     margin: 0 0 12px;
@@ -215,7 +213,7 @@ export const communityStyle = html`<style>
     gap: 6px;
     min-width: 52px;
     padding: 4px 0;
-    font-size: 14px;
+    font-size: var(--text-note);
     font-weight: 400;
     cursor: pointer;
   }
@@ -236,7 +234,8 @@ export const communityStyle = html`<style>
     height: 44px;
     border-radius: 22%;
     font-size: 22px;
-    font-weight: 700;
+    font-weight: 800;
+    font-family: var(--font-head);
     line-height: 1;
   }
   .community-color > input:checked + .community-swatch {
@@ -249,9 +248,10 @@ export const communityStyle = html`<style>
   }
   .community-color > input:checked ~ .community-color-name {
     font-weight: 700;
+    font-family: var(--font-head);
   }
   .community-color > input:focus-visible + .community-swatch {
-    outline: 2px solid var(--ring);
+    outline: 4px solid var(--ring);
     outline-offset: 8px;
   }
   .community-cover-preview > .cover-pattern,
