@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import type { DeviceSession } from '../auth/sessions-store'
 import { dayTimeFormats } from '../share/dates'
@@ -87,19 +88,16 @@ const deviceRow = (row: DeviceRow, lang: Lang) => {
       </div>
       {row.current ? (
         <form method="post" action={routeOf('POST /auth/logout')}>
-          <button class="button-secondary" aria-label={t.signOutThisDevice}>
+          <PageButton variant="outline" aria-label={t.signOutThisDevice}>
             {t.signOutDevice}
-          </button>
+          </PageButton>
         </form>
       ) : (
         <form method="post" action={routeOf('POST /auth/logout-device')}>
           <input type="hidden" name="session" value={row.id} />
-          <button
-            class="button-secondary"
-            aria-label={t.signOutDeviceName(name)}
-          >
+          <PageButton variant="outline" aria-label={t.signOutDeviceName(name)}>
             {t.signOutDevice}
-          </button>
+          </PageButton>
         </form>
       )}
     </li>

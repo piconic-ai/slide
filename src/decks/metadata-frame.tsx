@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import { messages, type Lang } from '../site/i18n'
@@ -84,14 +85,14 @@ const sourceNote = (
     {field === 'title' ? t.originalTitle : t.originalDescription}
     {view.original[field] ?? t.noOriginal}
     {view.manual[field] && (
-      <button
-        class="button-secondary"
+      <PageButton
+        variant="outline"
         form={REVERT_FORM}
         name="revert"
         value={field}
       >
         {t.revert}
-      </button>
+      </PageButton>
     )}
   </p>
 )
@@ -179,7 +180,7 @@ export const metadataFrame = (
           {sourceNote(view.metadata, 'description', t)}
         </div>
         {view.hosted && <p class="field-note">{t.keptNote}</p>}
-        <button class="button-secondary">{t.save}</button>
+        <PageButton variant="outline">{t.save}</PageButton>
       </form>
       <form
         id={REVERT_FORM}

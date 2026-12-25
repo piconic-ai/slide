@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import { SERVICE_NAME } from '../site/service'
@@ -281,9 +282,7 @@ export const loginPage = (
           />
         </div>
         {turnstileWidget(input.siteKey, t.botCheck)}
-        <button class="button-primary" type="submit">
-          {t.sendCode}
-        </button>
+        <PageButton type="submit">{t.sendCode}</PageButton>
       </form>
       <p class="field-note">{t.loginNote}</p>
       <p class="field-note terms-note">{termsLinks(t.readFirst, t)}</p>
@@ -342,9 +341,7 @@ export const codePage = (
             maxlength={CODE_LENGTH}
           />
         </div>
-        <button class="button-primary" type="submit">
-          {t.login}
-        </button>
+        <PageButton type="submit">{t.login}</PageButton>
       </form>
       <div class="secondary-actions">
         <form method="post" action={routeOf('POST /login')}>

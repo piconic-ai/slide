@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageButton } from '@/components/ui/button/server'
 import type { Child } from 'hono/jsx'
 import type { OperatorHomeView } from './pages'
 import { REMOVAL_REASON_MAX } from '../profile/picture-removal'
@@ -71,7 +72,7 @@ const hiddenRow = (deck: HiddenDeck) => (
     {cell('操作者', deck.takedown.operator)}
     <td>
       <form method="post" action={`/takedowns/${deck.deckId}/release`}>
-        <button class="button-secondary">解除する</button>
+        <PageButton variant="outline">解除する</PageButton>
       </form>
     </td>
   </tr>
@@ -90,7 +91,7 @@ const suspendedRow = (account: SuspendedAccount) => (
     {cell('停止した人', account.suspension.operator)}
     <td>
       <form method="post" action={`/suspensions/${account.userId}/release`}>
-        <button class="button-secondary">停止を解除する</button>
+        <PageButton variant="outline">停止を解除する</PageButton>
       </form>
     </td>
   </tr>
@@ -123,7 +124,7 @@ const suspensionSections = (suspended: readonly SuspendedAccount[]) => (
           required
         ></textarea>
       </p>
-      <button class="button-secondary">アカウントを停止する</button>
+      <PageButton variant="outline">アカウントを停止する</PageButton>
     </form>
     <h2>停止中のアカウント（{suspended.length} 件）</h2>
     <table class="data-table">
@@ -174,7 +175,7 @@ const pictureSection = () => (
           required
         ></textarea>
       </p>
-      <button class="button-secondary">プロフィール画像を外す</button>
+      <PageButton variant="outline">プロフィール画像を外す</PageButton>
     </form>
   </>
 )
@@ -187,7 +188,7 @@ const inviteRow = (invite: Invite) => (
     <td>
       <form method="post" action="/invites/remove">
         <input type="hidden" name="email" value={invite.email} />
-        <button class="button-secondary">外す</button>
+        <PageButton variant="outline">外す</PageButton>
       </form>
     </td>
   </tr>
@@ -211,7 +212,7 @@ const inviteSections = (invites: readonly Invite[]) => (
           maxlength={254}
         />
       </p>
-      <button class="button-secondary">招待する</button>
+      <PageButton variant="outline">招待する</PageButton>
     </form>
     <h2>招待している人（{invites.length} 件）</h2>
     <table class="data-table">
@@ -296,7 +297,7 @@ export const operatorHomeBody = (
           required
         ></textarea>
       </p>
-      <button class="button-secondary">非表示にする</button>
+      <PageButton variant="outline">非表示にする</PageButton>
     </form>
     <h2>外部のスライドを非表示にする</h2>
     <form method="post" action="/external-talks/hide">
@@ -312,7 +313,7 @@ export const operatorHomeBody = (
           required
         />
       </p>
-      <button class="button-secondary">外部のスライドを非表示にする</button>
+      <PageButton variant="outline">外部のスライドを非表示にする</PageButton>
     </form>
     {authorshipSection(view.disputes)}
     <h2>通報されたスライド（{view.reported.length} 件）</h2>

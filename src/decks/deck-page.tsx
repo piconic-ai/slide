@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import { deckTitles } from './pages'
@@ -167,10 +168,8 @@ export const deckPageBody = (view: DeckPageView, lang: Lang) => (
           <div class="external-actions">
             <form method="post" action={publicationAction(view.slug)}>
               {hiddenRevision(view.publication.state)}
-              <button
-                class={
-                  view.source.published ? 'button-secondary' : 'button-primary'
-                }
+              <PageButton
+                variant={view.source.published ? 'outline' : 'default'}
                 type="submit"
                 name="action"
                 value={
@@ -178,7 +177,7 @@ export const deckPageBody = (view: DeckPageView, lang: Lang) => (
                 }
               >
                 {view.source.published ? text[lang].pause : text[lang].publish}
-              </button>
+              </PageButton>
             </form>
             {/* Its own address, where the author alone sees it until it is public (F47-AC49). */}
             {view.shareUrl && (

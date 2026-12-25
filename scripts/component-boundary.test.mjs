@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { expect, test } from 'vitest'
+import { isServerComponent } from './layers.mjs'
+import { filesBelow } from './route-table.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 
@@ -79,4 +81,62 @@ test('Given application sources, when a UI component is added, then the applicat
       failures.push(...registrations(path, source))
   }
   expect(failures).toEqual([])
+})
+
+/**
+ * The components a .tsx file makes: the functions of its top level, written
+ * either way, whose names begin with a capital letter.
+ */
+function componentsOf(path, source) {
+  const tree = ts.createSourceFile(
+    path,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  )
+  const declared = tree.statements.flatMap((one) =>
+    ts.isVariableStatement(one) ? one.declarationList.declarations : [one],
+  )
+  const isFunction = (one) =>
+    ts.isFunctionDeclaration(one) ||
+    (ts.isVariableDeclaration(one) &&
+      one.initializer !== undefined &&
+      (ts.isArrowFunction(one.initializer) ||
+        ts.isFunctionExpression(one.initializer)))
+  return {
+    kind: isServerComponent(path, tree) ? 'server' : 'client',
+    names: declared
+      .filter(isFunction)
+      .map((one) => one.name?.text ?? '')
+      .filter((name) => /^[A-Z]/.test(name)),
+  }
+}
+
+test.each([
+  ["'use client'\nexport function Card() {}", 'client', ['Card']],
+  ["/* a note */\n'use client'\nexport function Card() {}", 'client', ['Card']],
+  ['export const Card = () => <p />', 'server', ['Card']],
+  ['const Card = function () { return <p /> }', 'server', ['Card']],
+  ['function price() {}\nexport const LIMIT = 3', 'server', []],
+])(
+  'Given a part written as %j, when it is read, then it is a %s part that makes %j',
+  (source, kind, names) => {
+    expect(componentsOf('components/Part.tsx', source)).toEqual({ kind, names })
+  },
+)
+
+test('Given the parts of components/, when their names are listed, then a part without a script never has the name of one with a script', () => {
+  // The browser looks for a part to start by its name. It would start the one
+  // the server wrote as the other, with none of its props.
+  const names = { client: new Set(), server: new Set() }
+  for (const file of filesBelow('components')) {
+    if (!file.endsWith('.tsx') || file.includes('.test.')) continue
+    const path = join('components', file)
+    const part = componentsOf(path, readFileSync(join(root, path), 'utf8'))
+    for (const name of part.names) names[part.kind].add(name)
+  }
+  expect(names.client.size).toBeGreaterThan(20)
+  expect(names.server.size).toBeGreaterThan(20)
+  expect([...names.server].filter((name) => names.client.has(name))).toEqual([])
 })

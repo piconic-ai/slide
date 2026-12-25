@@ -143,9 +143,6 @@ code {
   font-size: 14px;
   line-height: 1.7;
 }
-.pending-note {
-  color: var(--muted-foreground);
-}
 .table-scroll {
   overflow-x: auto;
 }

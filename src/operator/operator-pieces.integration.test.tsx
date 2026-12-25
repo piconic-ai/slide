@@ -1,7 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import { expect, test } from 'vitest'
 import { NotConfigured } from '@/components/NotConfigured'
-import { PendingNote } from '@/components/PendingNote'
 import { TimeTag } from '@/components/TimeTag'
 import { OperatorNav } from '@/components/OperatorNav'
 import { OPERATOR_PAGES, type OperatorPagePath } from './operator-nav'
@@ -20,12 +19,6 @@ test('Given several names with markup, When rendered, Then it preserves the mark
     withoutBfMarks(String(<NotConfigured missing={['', '&<"']} doc={'<&"'} />)),
   ).toBe(
     '<p class="not-configured" role="status">未設定: <code></code>、<code>&amp;&lt;&quot;</code> が設定されていません。設定の手順は <code>&lt;&amp;&quot;</code> を見てください。</p>',
-  )
-})
-
-test('Given an unfinished frame, When rendered, Then it preserves the markup', () => {
-  expect(withoutBfMarks(String(<PendingNote />))).toBe(
-    '<p class="pending-note">準備中です。</p>',
   )
 })
 
@@ -114,10 +107,6 @@ test('Given names or a path with markup, When drawn, Then the markup is escaped'
   expect(out).not.toContain('<script>')
   expect(out).not.toContain('<img')
   expect(out).toContain('&lt;script&gt;')
-})
-
-test('Given a frame not built yet, When its note is drawn, Then it is one line saying so', () => {
-  expect(withoutBfMarks(String(<PendingNote />))).toContain('準備中です。')
 })
 
 test.each(OPERATOR_PAGES.map((page) => page.path))(

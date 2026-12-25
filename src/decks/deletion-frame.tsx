@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import type { JSX } from 'hono/jsx/jsx-runtime'
 import { messages, type Lang } from '../site/i18n'
@@ -53,9 +54,9 @@ export const deletionFrame = (
             required
           />
         </div>
-        <button class="button-danger" type="submit">
+        <PageButton variant="destructive" type="submit">
           {t.delete}
-        </button>
+        </PageButton>
       </form>
     </section>
   )
