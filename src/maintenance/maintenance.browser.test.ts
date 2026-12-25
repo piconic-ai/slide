@@ -60,6 +60,8 @@ test('F38-AC12 F38-AC18 F38-AC28: Given a held service with Assets down, When a 
     await page.locator('main').getByRole('link', { name: 'Help' }).click()
     expect(new URL(page.url()).pathname).toBe('/help')
     expect(await page.locator('h1').textContent()).toMatch(/Help|ヘルプ/)
+    // The files the help asks for, its faces say, may still be on their way.
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
   } finally {
     await browser.close()
   }
