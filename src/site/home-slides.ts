@@ -15,6 +15,12 @@ import {
 /** One row of the widest screen; a narrower one shows fewer of them at first. */
 export const HOME_SLIDES_FIRST = 5
 
+/**
+ * How many a press of "show more" asks for: with the first ones that a narrower
+ * screen kept hidden until then, it adds 100 at most (F44-AC13).
+ */
+export const HOME_SLIDES_STEP = HOME_MORE_STEP - HOME_SLIDES_FIRST
+
 /** A slide as the list shows it. */
 export type HomeSlide = Readonly<{
   name: string
@@ -47,7 +53,7 @@ export type MoreSlides = Readonly<{
 }>
 
 const nextOf = (last: HomeSlide | undefined, more: boolean) =>
-  more && last ? deckMoreQuery(deckAfterOf(last)) : null
+  more && last ? deckMoreQuery(deckAfterOf(last), HOME_SLIDES_STEP) : null
 
 /** The list as the page brings it: its first slides, and whether it goes on. */
 export const firstSlides = (
@@ -67,7 +73,7 @@ export function receiveSlides(
   came: readonly HomeSlide[],
   stands: (href: string) => boolean,
 ): MoreSlides {
-  const { cards, more } = takeShown(came, HOME_MORE_STEP)
+  const { cards, more } = takeShown(came, HOME_SLIDES_STEP)
   const slides = cards.filter(({ href }) => !stands(href))
   return {
     added: [
