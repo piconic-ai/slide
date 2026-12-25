@@ -1,3 +1,8 @@
+// The faces that only names and titles need are linked for print, so that no
+// page waits for them (src/site/name-faces.tsx). By now the page is drawn.
+for (const sheet of document.querySelectorAll('link[data-name-faces]'))
+  sheet.media = 'all'
+
 // The header's account area starts empty. Ask who is signed in, then put
 // the way in, or the bell and their icon,
 // which opens their menu. The last answer is kept in this browser and drawn

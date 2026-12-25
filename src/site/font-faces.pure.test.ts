@@ -2,7 +2,8 @@ import { describe, expect, test } from 'vitest'
 import { HEAD_FONTS } from './design-tokens'
 import { fontFacesCss, nameFacesCss } from './font-faces'
 
-const rules = [fontFacesCss, nameFacesCss].join('\n').split('\n')
+/** In the order the pages link the two sheets. */
+const rules = [nameFacesCss, fontFacesCss].join('\n').split('\n')
 const value = (rule: string, name: string) =>
   new RegExp(`[;{]${name}:([^;}]*)`).exec(rule)?.[1]
 
@@ -18,10 +19,10 @@ const spans = (rule: string) =>
       return [from!, to!] as const
     })
 
-/** The file a browser takes a character from. */
+/** The file a browser takes a character from: the last rule that covers it. */
 function fileOf(character: string, family: string, weight: number) {
   const code = character.codePointAt(0)!
-  const found = rules.find((rule) => {
+  const found = rules.findLast((rule) => {
     const [least, most = least] = value(rule, 'font-weight')!
       .split(' ')
       .map(Number)
@@ -48,43 +49,36 @@ describe('fontFacesCss', () => {
     expect(seed('設', 800)).toMatch(/^\/fonts\/seed-800\.[0-9a-f]{16}\.woff2$/)
   })
 
-  test('F03-AC222: Given a kanji only people write, When it is in a name, Then a small file has it, one for each weight', () => {
-    expect(seed('髙', 700)).toMatch(
-      /^\/fonts\/seed-[0-9a-f]{16}\/700-9a80\.woff2$/,
+  test('F03-AC222: Given a kanji that names use often, When it is in a name, Then a file of a dozen has it, one for each weight', () => {
+    for (const weight of [700, 800]) {
+      const file = seed('藤', weight)
+      expect(file).toMatch(
+        new RegExp(`^/fonts/seed-[0-9a-f]{16}/${weight}-common-\\d+\\.woff2$`),
+      )
+      const rule = rules.find((one) => one.includes(`url(${file})`))!
+      expect(
+        spans(rule).reduce((sum, [from, to]) => sum + to - from + 1, 0),
+      ).toBe(12)
+    }
+  })
+
+  test('F03-AC222: Given a kanji that names seldom use, When it is in a name, Then the file of its code points has it, one for each weight', () => {
+    expect(seed('鷗', 700)).toMatch(
+      /^\/fonts\/seed-[0-9a-f]{16}\/700-9d80\.woff2$/,
     )
-    expect(seed('髙', 800)).toMatch(
-      /^\/fonts\/seed-[0-9a-f]{16}\/800-9a80\.woff2$/,
+    expect(seed('鷗', 800)).toMatch(
+      /^\/fonts\/seed-[0-9a-f]{16}\/800-9d80\.woff2$/,
     )
-    // One file covers U+9A80 to U+9AFF, and the next one begins after it.
-    const at = (code: number) => seed(String.fromCodePoint(code), 700)
-    expect(at(0x9a80)).toBe(at(0x9aff))
-    expect(at(0x9b00)).toMatch(/\/700-9b00\.woff2$/)
   })
 
   test('F03-AC222: Given the sheet every page waits for, When its rules are counted, Then it has the faces of the service’s own words alone, and the names’ are in the other', () => {
     expect(fontFacesCss.split('\n')).toHaveLength(5)
     expect(fontFacesCss).not.toMatch(/\/seed-[0-9a-f]{16}\//)
     for (const rule of nameFacesCss.split('\n'))
-      expect(rule).toMatch(/\/seed-[0-9a-f]{16}\/(700|800)-[0-9a-f]+\.woff2/)
+      expect(rule).toMatch(
+        /\/seed-[0-9a-f]{16}\/(700|800)-([0-9a-f]+|common-\d+)\.woff2/,
+      )
   })
-
-  test.each(['700', '800'])(
-    'F03-AC222: Given the rules of Japanese at %s, When their characters are listed, Then none is in two files, or a page would fetch both',
-    (weight) => {
-      const characters = rules
-        .filter(
-          (rule) =>
-            value(rule, 'font-family') === "'LINE Seed JP'" &&
-            value(rule, 'font-weight') === weight,
-        )
-        .flatMap(spans)
-        .flatMap(([from, to]) =>
-          Array.from({ length: to - from + 1 }, (_, at) => from + at),
-        )
-      expect(characters.length).toBeGreaterThan(20_000)
-      expect(new Set(characters).size).toBe(characters.length)
-    },
-  )
 
   test('F03-AC222: Given an English page, When it has letters, accents, digits, quotes and arrows, Then no Japanese file is asked for', () => {
     for (const character of 'Aaé9“”’…→×&') {

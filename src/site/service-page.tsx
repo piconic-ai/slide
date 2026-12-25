@@ -43,6 +43,7 @@ export async function servicePage(
           <title lang={options.titleLang}>
             {title} - {SERVICE_NAME}
           </title>
+          <NameFaces />
           <link rel="stylesheet" href={stylesheet} data-service-stylesheet="" />
           {await options.head}
           {options.fullNavigation ? (
@@ -63,7 +64,6 @@ export async function servicePage(
             </div>
           </main>
           <SiteFooter lang={lang} url={url} routed={!options.fullNavigation} />
-          <NameFaces />
           <BfScripts />
         </body>
       </html>

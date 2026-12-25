@@ -99,7 +99,7 @@ test('F03-AC222: Given a font file, whose name changes with its content, When a 
   for (const path of [
     fonts.outfit.file,
     fonts.main[700].file,
-    `${fonts.blocks.folder}/800-4e00.woff2`,
+    `${fonts.names.folder}/800-4e00.woff2`,
   ]) {
     const response = await get(`${TEST_ORIGIN}/fonts/${path}`)
     expect(response.status).toBe(200)

@@ -54,6 +54,9 @@ test('Given the service asset package, when the files are staged, then every cli
   const css = await readFile(stage + href)
   const hash = createHash('sha256').update(css).digest('hex').slice(0, 20)
   expect(href).toBe(`/components/assets/app.${hash}.css`)
+  // It names the sheet it is used with, so a change of either is a new name.
+  const names = JSON.parse(await readFile('dist/name-faces-css.json', 'utf8'))
+  expect(css.toString()).toContain(names.href)
   expect(headers).toContain(
     '/components/assets/*\n  Cache-Control: public, max-age=31536000, immutable',
   )
