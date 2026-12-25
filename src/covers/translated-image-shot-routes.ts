@@ -25,6 +25,7 @@ import {
   type TranslatedImageShotEligibility,
 } from './translated-image-shot-store'
 import type { CoverContext } from './cover-shared-routes'
+import type { SmallCover } from './small-cover-routes'
 import {
   closeBrowser,
   launchBrowser,
@@ -130,11 +131,10 @@ async function capture(
 }
 
 /** Another version of a translated cover, to answer with where it is there. */
-type Version = (source: string) => Readonly<{
-  tag: string
-  headers: Record<string, string>
-  answer: () => Promise<Response | null>
-}>
+type Version = (
+  source: string,
+) => Pick<SmallCover, 'tag' | 'headers' | 'ask'> &
+  Readonly<{ answer: (image: Response) => Response }>
 
 /** The translated cover that a path names. */
 export async function answerTranslatedCoverPath(
@@ -174,7 +174,11 @@ export async function answerTranslatedCover(
     return c.body(null, 304, headers)
   if (c.req.method === 'HEAD') return c.body(null, 200, headers)
 
-  return (await version?.answer()) ?? fetchTranslatedCover(c, key)
+  const said = await version?.ask()
+  if (version && said?.kind === 'small') return version.answer(said.image)
+  // What the cache of translated covers said is not asked for again.
+  if (said?.kind === 'none') return translatedReaderResponse(said.answer, key)
+  return fetchTranslatedCover(c, key)
 }
 
 async function fetchTranslatedCover(

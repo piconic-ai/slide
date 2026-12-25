@@ -21,6 +21,9 @@ import { takeTranslatedCoverShot } from './translated-image-shot-routes'
 /** WebP at this quality keeps the letters of a slide clear at 480 pixels. */
 const QUALITY = 80
 
+/** Says that there is a cover, only not a small one. */
+const NOT_SMALLER = 'X-Not-Smaller'
+
 /**
  * A cover that could not be made small is not tried again for an hour: a kind
  * of picture that is not read stays one, and a month's allowance that is used
@@ -29,7 +32,7 @@ const QUALITY = 80
 const notSmaller = () =>
   new Response(null, {
     status: 404,
-    headers: { 'Cache-Control': 'public, max-age=3600' },
+    headers: { 'Cache-Control': 'public, max-age=3600', [NOT_SMALLER]: 'true' },
   })
 const none = () =>
   new Response(null, { status: 404, headers: NO_STORE_HEADERS })
@@ -61,8 +64,8 @@ async function coverItself(
 
 /**
  * Makes one cover small for the internal cache. Callers have already checked
- * that anyone may see it. Where the cover is not there, or is no picture yet,
- * nothing keeps that: its own cache knows when to ask for it again.
+ * that anyone may see it. Where the cover is not there, or not yet, what its
+ * own cache said of that is given back as it is.
  */
 export async function takeSmallCover(
   env: Env,
@@ -75,12 +78,9 @@ export async function takeSmallCover(
   const cover =
     asked && (await coverItself(env, cached, asked.source, waitUntil))
   if (!asked || !cover) return none()
-  // A translated cover that is not there says so in words.
+  // Why there is no translated cover is told in words.
   const inWords = cover.headers.get('Content-Type') === 'application/json'
-  if (!cover.ok || inWords) {
-    await cover.body?.cancel()
-    return none()
-  }
+  if (!cover.ok || inWords) return cover
   const bytes = new Uint8Array(await cover.arrayBuffer())
   if (!isPixels(bytes)) return notSmaller()
   try {
@@ -130,15 +130,43 @@ export function smallCover(
       'X-Content-Type-Options': 'nosniff',
       ETag: weakEtag(tag),
     },
-    // Without the cached entrypoint, as in tests, it is made each time.
-    ask: async () =>
-      cached.SmallCovers?.fetch(internal) ??
-      takeSmallCover(c.env, cached, internal, (work) => ctx?.waitUntil(work)),
+    ask: () =>
+      askSmallCover(cached, internal, () =>
+        takeSmallCover(c.env, cached, internal, (work) => ctx?.waitUntil(work)),
+      ),
   }
 }
 export type SmallCover = ReturnType<typeof smallCover>
 
-/** The image of an answer from the internal cache, for a reader. */
+/** What the internal cache has to say of a small cover. */
+type Asked =
+  | Readonly<{ kind: 'small'; image: Response }>
+  /** There is a cover, only not a small one. */
+  | Readonly<{ kind: 'whole' }>
+  /** There is no cover, or none yet, as the cache of covers says it. */
+  | Readonly<{ kind: 'none'; answer: Response }>
+
+async function askSmallCover(
+  cached: CachedEntrypoints,
+  internal: Request,
+  make: () => Promise<Response>,
+): Promise<Asked> {
+  let answer: Response
+  try {
+    // Without the cached entrypoint, as in tests, it is made each time.
+    answer = await (cached.SmallCovers?.fetch(internal) ?? make())
+  } catch (error) {
+    console.warn('A small cover could not be asked for', error)
+    return { kind: 'whole' }
+  }
+  if (answer.headers.get('Content-Type') === 'image/webp' && answer.ok)
+    return { kind: 'small', image: answer }
+  if (!answer.headers.has(NOT_SMALLER)) return { kind: 'none', answer }
+  await answer.body?.cancel()
+  return { kind: 'whole' }
+}
+
+/** A small cover from the internal cache, for a reader. */
 export const smallCoverAnswer = (
   c: CoverContext,
   small: SmallCover,
@@ -163,9 +191,9 @@ export async function answerSmallCover(
     return c.body(null, 304, small.headers)
   // Asking whether an image exists makes none.
   if (c.req.method === 'HEAD') return c.body(null, 200, small.headers)
-  const image = await small.ask()
-  if (image.ok) return smallCoverAnswer(c, small, image)
-  await image.body?.cancel()
+  const asked = await small.ask()
+  if (asked.kind === 'small') return smallCoverAnswer(c, small, asked.image)
+  if (asked.kind === 'none') await asked.answer.body?.cancel()
   c.header('Cache-Control', 'no-store')
   return c.redirect(itself, 302)
 }

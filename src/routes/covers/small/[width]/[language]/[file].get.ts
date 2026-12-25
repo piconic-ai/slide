@@ -32,12 +32,7 @@ export default defineHandler({
       const small = smallCover(c, source, asked.width)
       return {
         ...small,
-        answer: async () => {
-          const image = await small.ask()
-          if (image.ok) return smallCoverAnswer(c, small, image)
-          await image.body?.cancel()
-          return null
-        },
+        answer: (image) => smallCoverAnswer(c, small, image),
       }
     },
   )

@@ -72,7 +72,7 @@ function serviceWith(answer: () => Response, images: Env['IMAGES'] = IMAGES) {
   } as unknown as ExecutionContext
   const get = (path: string, init?: RequestInit) =>
     server.fetch(new Request(TEST_ORIGIN + path, init), env, context)
-  return { get, translated }
+  return { get, translated, entries }
 }
 const small = (id: string, width = '480') =>
   routeOf('GET /covers/small/:width/:language/:file', {
@@ -117,6 +117,18 @@ test('F44-AC54: Given a translated cover that cannot be made small, When it is a
   expect(new Uint8Array(await response.arrayBuffer())).toEqual(slide)
 })
 
+test('F44-AC54: Given the making of small covers is broken, When a translated one is asked for, Then the whole one comes', async () => {
+  const id = await seedPublic(db, 'talk', 1, 'Talk')
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const { get, entries } = serviceWith(picture)
+  entries.SmallCovers = { fetch: () => Promise.reject(new Error('gone')) }
+
+  const response = await get(small(id))
+
+  expect(response.status).toBe(200)
+  expect(response.headers.get('Content-Type')).toBe('image/jpeg')
+})
+
 test.each([
   [
     'is not taken yet',
@@ -138,7 +150,7 @@ test.each([
   'Given a translated cover that %s, When the small one is asked for, Then the answer is that of the whole one',
   async (_name, answer) => {
     const id = await seedPublic(db, 'talk', 1, 'Talk')
-    const { get } = serviceWith(answer)
+    const { get, translated } = serviceWith(answer)
     const said = async (path: string) => {
       const response = await get(path)
       const { status, headers } = response
@@ -146,20 +158,24 @@ test.each([
     }
 
     expect(await said(small(id))).toEqual(await said(whole(id)))
+    translated.mockClear()
     expect((await said(small(id)))[0]).not.toBe(200)
+    // Asking spends an allowance, so it is asked once.
+    expect(translated).toHaveBeenCalledOnce()
   },
 )
 
-test('F44-AC55: Given slides that are stopped, or whose author allows no translation, When the small translated cover is asked for, Then it is not found and nothing is asked for', async () => {
+test('F44-AC55: Given a path that names none, slides that are stopped, or an author who allows no translation, When the small translated cover is asked for, Then it is not found and nothing is asked for', async () => {
   const id = await seedPublic(db, 'talk', 1, 'Talk')
   const { get, translated } = serviceWith(picture)
 
+  expect((await get('/covers/small/480/fr/' + id + '.webp')).status).toBe(404)
+  expect((await get('/covers/small/481/en/' + id + '.webp')).status).toBe(404)
+  expect((await get('/covers/small/480/en/talk.webp')).status).toBe(404)
   await setTranslationAllowed(db, OWNER_ID, false, 2)
   expect((await get(small(id))).status).toBe(404)
   await setTranslationAllowed(db, OWNER_ID, true, 3)
   await drizzle(db).update(decks).set({ public_deployment_id: null })
   expect((await get(small(id))).status).toBe(404)
-  expect((await get('/covers/small/480/fr/' + id + '.webp')).status).toBe(404)
-  expect((await get('/covers/small/481/en/' + id + '.webp')).status).toBe(404)
   expect(translated).not.toHaveBeenCalled()
 })

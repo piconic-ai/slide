@@ -85,15 +85,20 @@ test.each([
   },
 )
 
-test('F44-AC53: Given a slide with words over a picture, When its cover is made small, Then 58 like it are at most 1 MB', async () => {
+test('F44-AC53: Given 58 slides, every fourth with words over a photograph, When their covers are made small, Then they are at most 1 MB together', async () => {
   const id = await seedPublic(db, 'talk', 100, 'Talk')
-  const { env } = envWith(picture)
+  const bytesOf = async (cover: Uint8Array<ArrayBuffer>) => {
+    const { env } = envWith(() => new Response(cover))
+    const small = await get(env, smallCoverPath(id, 480))
+    expect(small.headers.get('Content-Type')).toBe('image/webp')
+    return (await small.arrayBuffer()).byteLength
+  }
 
-  const small = await get(env, smallCoverPath(id, 480))
+  const plain = await bytesOf(slide)
+  const photograph = await bytesOf(await slidePicture(IMAGES, 'photograph'))
 
-  const { byteLength } = await small.arrayBuffer()
-  expect(byteLength).toBeGreaterThan(0)
-  expect(58 * byteLength).toBeLessThanOrEqual(1024 * 1024)
+  expect(photograph).toBeGreaterThan(plain)
+  expect(44 * plain + 14 * photograph).toBeLessThanOrEqual(1024 * 1024)
 })
 
 test('F44-AC52: Given a slide that names its own image, When its small cover is asked for, Then that image comes, no wider than it is, and no browser is started', async () => {
