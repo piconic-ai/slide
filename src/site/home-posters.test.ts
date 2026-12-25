@@ -32,6 +32,8 @@ import { getPlatformProxy } from '../test-platform'
 import { listPosters } from './home-gatherings-store'
 import type { GatheringAfter, Posters } from './home-posters'
 import type { LinkKind } from '../links/link'
+import { normalizedUrlOf } from '../links/normalize'
+import { coloursOf } from '../decks/slide-colours'
 import { counting } from '../cost/test-counting'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -209,6 +211,36 @@ test.each([
       expect((await open(href)).status, href).toBe(200)
   },
 )
+
+test('F52-AC3, F52-AC4: Given a slide on another site that its author registered and a community listed at a second gathering, When the posters are read, Then it has the same colours on both, and a slide here those of its own', async () => {
+  const address = 'https://slides.example/keynote'
+  await talk('here', 200, 'https://meet.example/first')
+  await seedDeck(db, 'registered', CAROL)
+  await orm.insert(externalSlides).values({
+    deck_id: 'registered',
+    source_url: address + '/',
+    normalized_url: normalizedUrlOf(address + '/'),
+    title: 'Registered',
+    published_at: 210,
+  })
+  await seedTalkLink(db, {
+    deckId: 'registered',
+    owner: CAROL,
+    url: 'https://meet.example/first',
+    kind: 'event',
+  })
+  await talk('there', 100, 'https://meet.example/second')
+  await listed(address, 'https://meet.example/second')
+
+  const { posters } = await listPosters(db, null, all)
+
+  expect(
+    posters.map(({ slides }) => slides.map(({ colours }) => colours)),
+  ).toEqual([
+    [coloursOf(normalizedUrlOf(address)), coloursOf('here')],
+    [coloursOf(normalizedUrlOf(address)), coloursOf('there')],
+  ])
+})
 
 test('F44-AC38, F44-AC50: Given gatherings of one, two and three slides, When a reader mutes or blocks an author, Then the posters are those that still have two to see', async () => {
   await talk('one', 100, 'https://meet.example/one')

@@ -167,9 +167,9 @@ export const posterStyle = html`<style>
   }
   /*
    * As wide as the covers under it, by the width of the name in ems. Set the
-   * smallest it may be, it goes on in a second line. The box is wider than the
-   * covers by as much as the name is larger than that, so that a face that is
-   * not here yet does not break the one line of the others.
+   * smallest it may be, it goes on in a second line. Any larger, its box runs on
+   * far past the covers, so that no face standing in for one that is not here
+   * yet, however wide, breaks its one line and moves the covers.
    */
   .poster-name > a {
     --least: 34px;
@@ -182,7 +182,7 @@ export const posterStyle = html`<style>
     display: grid;
     align-content: center;
     min-height: 44px;
-    margin-right: calc(var(--least) - var(--size));
+    margin-right: calc(1000 * (var(--least) - var(--size)));
     color: inherit;
     font-size: var(--size);
     line-height: max(1.06em, 1.25 * var(--least));
@@ -199,12 +199,15 @@ export const posterStyle = html`<style>
       --most: 110px;
     }
   }
-  .poster-name:has(> a:focus-visible) {
-    outline: 4px solid var(--ring);
-    outline-offset: 3px;
-  }
-  .poster-name > a:focus-visible {
-    outline: none;
+  /* The outline goes around what is seen of that box. */
+  @supports selector(:has(a)) {
+    .poster-name:has(> a:focus-visible) {
+      outline: 4px solid var(--ring);
+      outline-offset: 3px;
+    }
+    .poster-name > a:focus-visible {
+      outline: none;
+    }
   }
   .poster-slides {
     display: grid;

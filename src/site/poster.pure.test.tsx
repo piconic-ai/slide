@@ -3,6 +3,7 @@ import { DomUtils, parseDocument } from 'htmlparser2'
 import { expect, test } from 'vitest'
 import { Poster } from '@/components/Poster'
 import type { Poster as Gathered } from './home-posters'
+import { coverSizes } from './poster-shape'
 
 const poster: Gathered = {
   title: '<LT> ナイト #12',
@@ -50,19 +51,21 @@ test('F44-AC37: Given a gathering, When its poster is drawn, Then its name leads
   )
 })
 
-test('F44-AC49, F44-AC52: Given covers, When they are drawn, Then each small one is read as it comes near, in the width it is shown at, and a slide without one has no image', () => {
-  const images = drawn(false).all('img')
-  expect(images).toHaveLength(2)
-  for (const { attribs } of images) {
-    expect(attribs.loading).toBe('lazy')
-    expect(attribs.srcset).toMatch(/ 480w, \S+ 960w$/)
-    expect(attribs.sizes).toContain('/ 3)')
-  }
-  expect(images.map(({ attribs }) => attribs.src)).toEqual([
-    '/covers/small/480/0f8fad5b-d9cb-469f-a165-70867728950e.webp',
-    '/covers/small/480/external-talk/7',
-  ])
-})
+test.each([true, false])(
+  'F44-AC49, F44-AC52: Given covers, When they are drawn with first=%s, Then each small one is read as it comes near, in the width it is shown at, and a slide without one has no image',
+  (first) => {
+    const images = drawn(first).all('img')
+    expect(images.map(({ attribs }) => attribs.src)).toEqual([
+      '/covers/small/480/0f8fad5b-d9cb-469f-a165-70867728950e.webp',
+      '/covers/small/480/external-talk/7',
+    ])
+    for (const { attribs } of images) {
+      expect(attribs.loading).toBe('lazy')
+      expect(attribs.srcset).toMatch(/ 480w, \S+ 960w$/)
+      expect(attribs.sizes).toBe(coverSizes(3, first))
+    }
+  },
+)
 
 test('F44-AC41, F44-AC47: Given a poster, When it is drawn, Then the width of its name and the colours of its slides come without a style of their own, which the page forbids', () => {
   const { all, children } = drawn(true)

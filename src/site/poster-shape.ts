@@ -23,7 +23,9 @@ export const posterSize = (slides: number) =>
 
 /**
  * How wide a cover is on the screen, for the browser to choose its image by.
- * The gaps between them are left out: that is never too little.
+ * The gaps between them are left out: that is never too little. A screen under
+ * 380px has three in a row where this says four; the least image is wide enough
+ * for either.
  */
 export function coverSizes(slides: number, first: boolean) {
   const { wide, middle, half, narrow } = POSTER_SIZES[posterSize(slides)]!
