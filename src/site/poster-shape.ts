@@ -21,6 +21,14 @@ export const POSTER_SIZES = [
 export const posterSize = (slides: number) =>
   POSTER_SIZES.findIndex(({ most }) => slides <= most)
 
+/**
+ * How many covers of a poster are read at once, and not only when they come
+ * near: a row of the newest, as wide as the page, which every screen shows
+ * first (F44-AC49).
+ */
+export const coversAtOnce = (slides: number, first: boolean) =>
+  first ? POSTER_SIZES[posterSize(slides)]!.wide : 0
+
 /** What stands between two covers, in pixels. */
 const GAP = 6
 

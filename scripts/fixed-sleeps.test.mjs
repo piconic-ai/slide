@@ -32,7 +32,6 @@ const KNOWN = {
   'src/share/end-card.browser.test.ts': 7,
   'src/share/link-check.browser.test.ts': 3,
   'src/share/viewer.browser.test.ts': 7,
-  'src/site/home-timeline.browser.test.ts': 2,
   'src/site/rate-limit.test.ts': 1,
   'src/site/router.browser.test.ts': 3,
   'src/sticky-notes/list-look.browser.test.ts': 1,

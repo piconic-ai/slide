@@ -204,7 +204,7 @@ describe('following a community', () => {
     expect(page).toContain('href="/login?to=%2F%40kanagawapm"')
     expect(page).toContain('data-login-prompt-for="follow-community"')
     expect(page).toContain(
-      'ログインすると、フォローしたコミュニティに新しいスライドが入ったときに、ヘッダーのベルのお知らせで受け取れます。トップにも並びます。',
+      'ログインすると、フォローしたコミュニティに新しいスライドが入ったときに、ヘッダーのベルのお知らせで受け取れます。',
     )
     expect(page).not.toContain('action="/communities/follows"')
   })

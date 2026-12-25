@@ -4,15 +4,15 @@ import { listTranslationCaps } from '../../../translations/list-translation-caps
 import { currentOwner } from '../../../auth/owner-middleware'
 import { RECENT_DECKS_SHOWN } from '../../../share/list-pages'
 import { parseDeckPage } from '../../../site/home-more-query'
-import { recentCards } from '../../../site/home-render-routes'
+import { newSlideCards } from '../../../site/home-render-routes'
 import {
   defineHandler,
   HomeEnv,
-  recentDeckSchema,
+  homeSlideSchema,
 } from '../../../site/home-shared-routes'
 
-/** The recent public slides requested by the hydrated timeline. */
-export default defineHandler({ response: z.array(recentDeckSchema) })(async (
+/** The public slides "show more" adds to the new ones (F44-AC42). */
+export default defineHandler({ response: z.array(homeSlideSchema) })(async (
   c,
 ) => {
   const page = parseDeckPage(c.req.query(), RECENT_DECKS_SHOWN)
@@ -22,5 +22,6 @@ export default defineHandler({ response: z.array(recentDeckSchema) })(async (
   c.header('Cache-Control', owner ? 'private, no-store' : 'public, max-age=60')
   c.header('Vary', 'Cookie', { append: true })
   const caps = listTranslationCaps(c.env.TRANSLATION_LIMITS)
-  return recentCards(c.env, owner?.userId ?? null, page, caps, 'json')
+  const viewer = owner?.userId ?? null
+  return newSlideCards(c.env, { ...page, viewer }, caps, 'json')
 })

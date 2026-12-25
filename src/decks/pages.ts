@@ -25,13 +25,14 @@ export const homePagePolicy = (contentBase: URL | null) =>
  * slides pages, and in addition a frame for the service's embed pages,
  * `/embed/…` on the page's own origin, where a card of the timeline turns
  * into the slides (F44-AC27). The other pages keep `homePagePolicy`, which
- * frames nothing; this one is not theirs to share.
+ * frames nothing; this one is not theirs to share. A small cover that cannot be
+ * made leads to the image where it lies, which may be any site (F44-AC54).
  */
 export const topPagePolicy = (contentBase: URL | null, origin: string) =>
   `${homePagePolicy(contentBase).replace(
     "style-src 'unsafe-inline'",
     "style-src 'self'",
-  )}; frame-src ${origin}/embed/`
+  )} https:; frame-src ${origin}/embed/`
 
 const accountText = messages({
   ja: {

@@ -40,10 +40,6 @@ export const pageStyle = html`<style>
   .page-narrow {
     max-width: 600px;
   }
-  /* Its cards stand two across until the top page is made anew (#1575). */
-  .page.home {
-    max-width: 960px;
-  }
   /* Headings and paragraphs set their own space; no browser default stays. */
   h1 {
     margin: 20px 0 16px;

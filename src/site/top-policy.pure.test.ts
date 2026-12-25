@@ -17,21 +17,19 @@ test('F44-AC27: Given the origin of the service, When the top policy is made, Th
   expect(policy.match(/frame-src/g)).toHaveLength(1)
 })
 
-test('F44-AC27: Given the shared home policy, When the top policy is made, Then only the stylesheet and embed directives add sources', () => {
+test('F44-AC27, F44-AC54: Given the shared home policy, When the top policy is made, Then only styles, frames and images differ, the images of any site among them for the covers that lie there', () => {
+  const differs = /^(style|frame|img)-src /
+  const others = (policy: string) =>
+    policy.split('; ').filter((part) => !differs.test(part))
   for (const content of [CONTENT, null]) {
     const shared = homePagePolicy(content)
     const top = topPagePolicy(content, ORIGIN)
+    expect(others(top)).toEqual(others(shared))
     expect(directive(top, 'style-src')).toEqual(["'self'"])
-    expect(
-      top
-        .split('; ')
-        .filter(
-          (part) =>
-            !part.startsWith('style-src ') && !part.startsWith('frame-src '),
-        ),
-    ).toEqual(
-      shared.split('; ').filter((part) => !part.startsWith('style-src ')),
-    )
+    expect(directive(top, 'img-src')).toEqual([
+      ...directive(shared, 'img-src')!,
+      'https:',
+    ])
   }
 })
 

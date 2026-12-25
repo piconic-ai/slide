@@ -940,7 +940,7 @@ test('F30-AC75: Given mixed and external-only meetings, When their community ope
   expect(await sections()).toHaveLength(1)
 })
 
-test('F30-AC75 F46-AC11 F46-AC12 F46-AC18 F46-AC20: Given mixed and external-only meetings, When the links tab opens, Then it orders meetings by their earliest material and external slides only appear under the matching meetings', async () => {
+test('F30-AC75 F44-AC37 F44-AC38 F46-AC51 F46-AC18 F46-AC20: Given mixed and external-only meetings, When the links tab opens, Then it orders meetings by their earliest material and external slides only appear under the matching meetings and on their posters', async () => {
   expect(
     await followCommunity(database, { userId: '2', communityId: 1, now: 50 }),
   ).toBe(true)
@@ -986,9 +986,15 @@ test('F30-AC75 F46-AC11 F46-AC12 F46-AC18 F46-AC20: Given mixed and external-onl
   } finally {
     fetch.mockRestore()
   }
+  // On the top page they stand on the poster of a gathering of two or more.
+  const home = await (await get('/', bob)).text()
+  expect(titles.map((title) => home.includes(title))).toEqual([
+    true,
+    true,
+    false,
+  ])
   for (const path of [
     '/@team/slides',
-    '/',
     '/api/public/slides',
     '/@owner',
     '/notifications',

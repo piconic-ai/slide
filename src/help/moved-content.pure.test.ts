@@ -18,8 +18,6 @@ import { BIO_MAX, LINKS_MAX } from '../profile/profile-lines'
 import { PICTURE_MAX_BYTES, PICTURE_SIDE } from '../profile/picture-policy'
 import { VERSION_LIMITS } from '../uploads/version-limits'
 import { DEFAULT_UPLOAD_LIMITS } from '../uploads/limits'
-import { HOME_MORE_STEP } from '../site/home-more'
-import { HOME_FOLLOWING_SHOWN } from '../site/home-shape'
 import type { Lang } from '../site/i18n'
 import { findArticle } from './catalog'
 import { HELP_CATALOG } from './default-catalog'
@@ -199,7 +197,6 @@ describe('what the help said before, now in its articles', () => {
       `${stashHours} 時間たつと捨てます`,
       `先頭の ${kb} KB までです`,
       `${DECKS_SHOWN} 件まで並べ`,
-      `最初は ${HOME_FOLLOWING_SHOWN} 件。「もっと見る」で続きを ${HOME_MORE_STEP} 件ずつ`,
       `ハイフンで、${MAX_SLUG_LENGTH} 文字まで`,
       `本文は ${MAX_ARTICLE_CHARS.toLocaleString('en-US')} 文字まで`,
       `1 本のスライドに、${MAX_LINKS} 件まで`,
@@ -220,7 +217,6 @@ describe('what the help said before, now in its articles', () => {
       `discarded after ${stashHours} hours`,
       `the first ${kb} KB are read`,
       `Up to ${DECKS_SHOWN} are shown`,
-      `the first ${HOME_FOLLOWING_SHOWN} at once; “Show more” reads on, ${HOME_MORE_STEP} at a time`,
       `up to ${MAX_SLUG_LENGTH} characters`,
       `up to ${MAX_ARTICLE_CHARS.toLocaleString('en-US')} characters`,
       `up to ${MAX_LINKS} links`,

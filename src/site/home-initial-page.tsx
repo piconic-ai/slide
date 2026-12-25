@@ -1,42 +1,32 @@
 /** @jsxImportSource hono/jsx */
 import type { Context } from 'hono'
 import { RequestContext } from 'hono/jsx-renderer'
-import { HomeTabs } from '@/components/HomeTabs'
-import { TranslatedImages } from '@/components/TranslatedImages'
-import type { RecentDeck } from '../share/recent'
-import type { ReceiveCaps } from '../translations/receive-caps'
+import { homeContent, type HomeContent } from './home-content'
 import type { Lang } from './i18n'
-import { HOME_TABS_START, HOME_TABS_END } from './home-assets'
+import { HOME_CONTENT_END, HOME_CONTENT_START } from './home-assets'
 
-/** Keep the language-specific SSG shell and its compiled script manifest. */
-export function withInitialSlides(
+/** Puts the content into the shell built for its language (home-page.tsx). */
+export function withHomeContent(
   shell: string,
   c: Context,
   lang: Lang,
-  decks: readonly RecentDeck[],
-  signedIn: boolean,
-  translationCaps?: ReceiveCaps,
-  translatedImages = false,
+  content: HomeContent,
 ) {
-  const first = shell.indexOf(HOME_TABS_START)
-  const last = shell.indexOf(HOME_TABS_END, first + HOME_TABS_START.length)
-  if (first < 0 || last < 0) throw new Error('Home asset has no timeline slot')
-  const tabs = (
+  const first = shell.indexOf(HOME_CONTENT_START)
+  const last = shell.indexOf(
+    HOME_CONTENT_END,
+    first + HOME_CONTENT_START.length,
+  )
+  if (first < 0 || last < 0)
+    throw new Error('The built top page has no place for its content')
+  const written = (
     <RequestContext.Provider value={c}>
-      <HomeTabs
-        lang={lang}
-        initial={decks}
-        signedIn={signedIn}
-        translationCaps={translationCaps}
-      />
-      {translatedImages && (
-        <TranslatedImages enabled={translatedImages} language={lang} />
-      )}
+      {homeContent(lang, content)}
     </RequestContext.Provider>
   )
   return (
     shell.slice(0, first) +
-    String(tabs) +
-    shell.slice(last + HOME_TABS_END.length)
+    String(written) +
+    shell.slice(last + HOME_CONTENT_END.length)
   )
 }

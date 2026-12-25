@@ -78,7 +78,7 @@
 - **閲覧(`view`)。** 初めて開く読者の 1 回。スライドのページ、`/api/session`、版のすべてのファイル、ページを伝える script。実際の閲覧は、スライドが参照したファイルだけを読むので、これは上限である。
 - **再訪(`revisit`)。** 同じ読者の 2 回目以降。ブラウザがファイルを持ち、検証の要求に `304` を返される。ファイルは内部の呼び出しも R2 の読み出しもしないが、要求と D1 の読み出しは毎回ある(`no-cache` のため)。
 - **アップロード(`upload`)。** 開始、ファイルごとの送信、確定。R2 の Class B は、確定のときの `head` である。
-- **一覧(`list`)。** `topVisitor` と `topMember` は、訪問者とログインした人がトップで「すべて」を開く場面。どちらも最初の HTML (`/`) で先頭 12 件を取得し、`/api/session`、`/api/home/discover`、12 件目の次に続きがあるかを 1 件だけ読む `/api/public/slides` を各 1 回呼ぶ。「フォロー」を開く操作は別なので含まない。`profile` は人のページ、`community` はコミュニティのページ。script と CSS は Static Assets の要求なので数えない([料金](https://developers.cloudflare.com/workers/platform/pricing/))。カードの引用件数は、HTML と記事の引用の既存索引から対象作者のリンクを読み、引用元と引用先の資料を特定して集計する。
+- **一覧(`list`)。** `topVisitor` と `topMember` は、訪問者とログインした人がトップを開く場面。どちらも、最初の HTML (`/`) に、集まりのポスター、「あたらしいスライド」、「あたらしい顔ぶれ」、「コミュニティ」の全部が載り、あとは `/api/session` を 1 回呼ぶだけである。「もっと見る」を押す操作は別なので含まない。`profile` は人のページ、`community` はコミュニティのページ。script と CSS は Static Assets の要求なので数えない([料金](https://developers.cloudflare.com/workers/platform/pricing/))。カードの引用件数は、HTML と記事の引用の既存索引から対象作者のリンクを読み、引用元と引用先の資料を特定して集計する。
 - **表紙(`cover`)。** cache に当たった表紙の 1 枚。viewer のページには、カードの数だけ表紙の要求が付く(最大 24)。
 
 閲覧の試算には、引用・関連発表の欄まで読む場合の通信を含める。匿名で公開版を開くときは、ハンドルの持ち主を別に調べる問い合わせが 1 回減る。表の閲覧・再訪の問い合わせ数は従来の実測値から 1 を引き、読む行数は再計測まで従来の値を使う。30 ファイルの資料を開いた時点で 36 クエリ(版のファイルは 1 つにつき 1 クエリ)。欄に近づくと追加で 1 リクエスト・5 クエリ・40,020 行を使う。欄を表示しない閲覧は、この追加分を使わない。
@@ -87,15 +87,15 @@
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | view small | 9 | 5 | 16 | 40,042 | 0 | 0 | 5 | 306 |
 | revisit small | 9 | 0 | 16 | 40,042 | 0 | 0 | 0 | 152 |
-| upload small | 7 | 0 | 72 | 136 | 43 | 5 | 7 | 706 |
+| upload small | 7 | 0 | 72 | 136 | 44 | 5 | 7 | 706 |
 | view normal | 34 | 30 | 41 | 40,117 | 0 | 0 | 30 | 641 |
 | revisit normal | 34 | 0 | 41 | 40,117 | 0 | 0 | 0 | 551 |
-| upload normal | 32 | 0 | 297 | 550 | 193 | 30 | 32 | 2,949 |
+| upload normal | 32 | 0 | 297 | 550 | 194 | 30 | 32 | 2,949 |
 | view large | 104 | 100 | 111 | 40,327 | 0 | 0 | 100 | 2,248 |
 | revisit large | 104 | 0 | 111 | 40,327 | 0 | 0 | 0 | 1,957 |
-| upload large | 102 | 0 | 927 | 1,636 | 613 | 100 | 102 | 7,316 |
-| list topVisitor | 4 | 0 | 8 | 3,652 | 0 | 0 | 0 | 37 |
-| list topMember | 4 | 0 | 31 | 3,649 | 0 | 0 | 0 | 68 |
+| upload large | 102 | 0 | 927 | 1,636 | 614 | 100 | 102 | 7,316 |
+| list topVisitor | 2 | 0 | 5 | 3,200 | 0 | 0 | 0 | 31 |
+| list topMember | 2 | 0 | 19 | 3,288 | 0 | 0 | 0 | 69 |
 | list profile | 1 | 0 | 9 | 30,473 | 0 | 0 | 0 | 138 |
 | list community | 1 | 0 | 6 | 226 | 0 | 0 | 0 | 12 |
 | cover | 1 | 1 | 1 | 2 | 0 | 0 | 0 | 9 |
@@ -174,8 +174,8 @@ D1 容量   = slides × d1BytesPerSlide ÷ 10⁹                                
 | ---: | ---: | --- |
 | 10,000 | $5.00 | - |
 | 100,000 | $6.49 | workersCpu, r2Storage |
-| 1,000,000 | $103.49 | workersRequests, workersCpu, r2Storage, r2ClassB, d1RowsRead, logs, email |
-| 10,000,000 | $1434.55 | workersRequests, workersCpu, r2Storage, r2ClassA, r2ClassB, d1RowsRead, logs, analytics, email |
+| 1,000,000 | $103.01 | workersRequests, workersCpu, r2Storage, r2ClassB, d1RowsRead, logs, email |
+| 10,000,000 | $1429.81 | workersRequests, workersCpu, r2Storage, r2ClassA, r2ClassB, d1RowsRead, logs, analytics, email |
 
 読み方は次のとおり。
 
@@ -188,8 +188,8 @@ D1 容量   = slides × d1BytesPerSlide ÷ 10⁹                                
 | ---: | ---: | --- |
 | 10,000 | $5.00 | - |
 | 100,000 | $6.40 | workersCpu, r2Storage |
-| 1,000,000 | $81.55 | workersRequests, workersCpu, r2Storage, d1RowsRead, logs, email |
-| 10,000,000 | $1187.95 | workersRequests, workersCpu, r2Storage, r2ClassA, r2ClassB, d1RowsRead, logs, analytics, email |
+| 1,000,000 | $81.08 | workersRequests, workersCpu, r2Storage, d1RowsRead, logs, email |
+| 10,000,000 | $1183.21 | workersRequests, workersCpu, r2Storage, r2ClassA, r2ClassB, d1RowsRead, logs, analytics, email |
 
 ## 本番で測る手順
 
@@ -365,6 +365,14 @@ CREATE INDEX deployments_ready_at ON deployments (ready_at);
 
 migration は 1 つ(`0069_deployments_ready_at.sql`)で、割り当てのもう 1 つは使わなかった。空いた番号は、統合の作業で、後ろの migration を付け替えて詰めた(番号の対応は [第四スコープの統合の記録](scope4-integration.md#migration) にある)。
 
+2026-12-26 に、もう 1 つ足した(`migrations/0096_decks_first_published_at.sql`)。新しいトップの「あたらしいスライド」は、版が ready になった日ではなく、スライドを初めて公開した日(`decks.first_published_at`)の新しい順に並べる(F44-AC44)。
+
+```sql
+CREATE INDEX decks_first_published_at ON decks (first_published_at);
+```
+
+SQLite は、放っておくと版の表から読み始めて、この索引を使わない。そこで、スライドの表を外側にする `CROSS JOIN` で書いて、順を決めている(`listNewSlides`、`src/site/home-slides-store.ts`)。`/api/public/slides` の読む行は、ログインしていない人で 50,000 → 44、ログインした人で 50,005 → 49 になった。1 回のアップロードで書く行は 1 行増える。
+
 ### 索引で減らせないもの
 
 理由と案だけを書く。直さない(問い合わせの作り直しは、この作業の範囲外である)。
@@ -403,7 +411,7 @@ migration は 1 つ(`0069_deployments_ready_at.sql`)で、割り当てのもう 
 | COST-AC3 | 単価の表のすべての行に、公式の文書の URL と、確かめた日がある | `scripts/cost/formula.pure.test.mjs` |
 | COST-AC4 | 試験の台本は、本番の origin(`slide.community`、`slideusercontent.com` とその下)を、大文字、末尾の点、ポート、サブドメイン、`http`、全角、`%2E` の綴りでも指定すると、1 本も送らずに断る。台本が送る先(ページが指す先)も、本番なら送らずに止まる | `scripts/load/guard.pure.test.mjs`、`load.pure.test.mjs`、`run.test.mjs`(プロセスとして) |
 | COST-AC5 | 試験の台本は、ローカルの起動に向けて短く走らせると、応答の時間の分布とステータスごとの数と `429` の割合を出す。同じ IP からの 300 人、50 本のアップロードの形を取る | `scripts/load/load.pure.test.mjs`、`data.pure.test.mjs`、`run.test.mjs`(小さな行き先のサーバー)。ローカルの開発サーバーに向けて、3 つとも手で走らせた(上) |
-| COST-AC6 | 足した索引(`deployments_ready_at`)のそれぞれについて、対象の問い合わせの読む行の数が、足す前より減っている。計画が索引を使う。migration は索引を足すだけである | `src/cost/index-plans.test.ts` |
+| COST-AC6 | 足した索引(`deployments_ready_at`、`decks_first_published_at`)のそれぞれについて、対象の問い合わせの読む行の数が、足す前より減っている。計画が索引を使う。migration は索引を足すだけである | `src/cost/index-plans.test.ts` |
 | COST-AC7 | 足した索引で、同じ画面の答えが変わらず、ほかの問い合わせ(アップロードとスライドのページ)の読む行が増えず、書く行の増えが 4 行以内である。既存のテストの結果は変わらない | `src/cost/index-plans.test.ts`、CI の全件 |
 | COST-AC12 | store と schema の外で D1 に触れるファイルは、既知の 3 つだけで、増えない | `scripts/db-access.test.mjs` |
 | COST-AC8 | アップロード 1 回の要求、R2 の書き込み、D1 の行を、小さい・普通・大きいの 3 つで数え、表(`per-use.mjs`)と合う。外への通信は 0 | `src/cost/per-use.test.ts` |

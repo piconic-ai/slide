@@ -11,8 +11,9 @@ export const HOME_ASSET_PATHS: Readonly<Record<Lang, string>> = {
   en: '/_home/en/',
 }
 
-export const HOME_TABS_START = '<!--home-tabs-start-->'
-export const HOME_TABS_END = '<!--home-tabs-end-->'
+/** Around what the Worker writes anew for each reader. */
+export const HOME_CONTENT_START = '<!--home-content-start-->'
+export const HOME_CONTENT_END = '<!--home-content-end-->'
 
 /**
  * Requests the Worker answers instead of Static Assets: the top page, and

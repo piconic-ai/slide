@@ -8,7 +8,7 @@ export function TranslatedImages(props: { enabled: boolean; language: Lang }) {
   let marker: HTMLElement
   let stop: (() => void) | undefined
   onMount(() => {
-    const root = marker.parentElement?.querySelector('.home-tabs')
+    const root = marker.parentElement?.querySelector('.home-slides')
     if (root) stop = watchTranslatedImages(root, props.enabled, props.language)
   })
   onCleanup(() => stop?.())

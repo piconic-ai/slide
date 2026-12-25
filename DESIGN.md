@@ -232,7 +232,7 @@ components:
 
 | 画面 | 仕様 |
 | --- | --- |
-| トップ | [トップを、1 本のタイムラインにする](docs/features/f44-home-timeline.md) の F44-AC37 から |
+| トップ | [トップを、集まりのポスターから始める](docs/features/f44-home-timeline.md) の F44-AC37 から |
 | アップロード | [スライドを、ドロップして置く](docs/features/f22-browser-drop.md) の F22-AC55 から |
 | スライドのページ | [URL を渡して読んでもらう](docs/features/f03-sharing.md) の F03-AC224 から |
 | 集まりのページ | [同じリンクでスライドが集まる](docs/features/f45-link-gathering.md) の F45-AC52 から |

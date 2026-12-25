@@ -2,12 +2,9 @@ import { drizzle } from 'drizzle-orm/d1'
 import { DomUtils, parseDocument } from 'htmlparser2'
 import type { Browser, Locator } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { coverShotPath } from '../covers/shot'
 import { accounts } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
-import { follow } from '../follows/store'
 import {
-  OWNER_ID,
   seedPublic,
   signIn,
   TEST_ORIGIN,
@@ -17,6 +14,7 @@ import { serve } from '../share/test-page-nav-browser'
 import { openTestBrowser } from '../test-open-browser'
 import { stylesApplied } from '../test-page-ready'
 import { getPlatformProxy } from '../test-platform'
+import { HOME_SLIDES_FIRST } from './home-slides'
 import { setTranslationAllowed } from '../translations/author-setting-store'
 import type { ChatMessage } from '../translations/prompt'
 import { modelLines, readModelInput } from '../translations/test-model'
@@ -46,14 +44,14 @@ const env = {
   },
 } as unknown as Env
 
-const pixel = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
-  'base64',
-)
+/** As large as a cover: by its `srcset` a pixel would come out as none. */
+const picture =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"/>'
+/** The versions whose covers cannot be read. */
 const failures = new Set<string>()
 let browser: Browser
 let cookie: string
-let delayed: string
+let sea: string
 
 beforeAll(async () => {
   await applyMigrations(db)
@@ -61,23 +59,19 @@ beforeAll(async () => {
   for (const [id, handle] of [
     ['2', 'bob'],
     ['3', 'carol'],
-  ]) {
+  ])
     await drizzle(db)
       .insert(accounts)
       .values({ user_id: id, handle, created_at: 1 })
-    await follow(db, { follower: OWNER_ID, followee: id, now: 1 })
-  }
   await setTranslationAllowed(db, '3', false, 1)
-  failures.add(coverShotPath(await seedPublic(db, 'sky', 100, 'Sky')))
-  delayed = coverShotPath(await seedPublic(db, 'sea', 99, 'Sea'))
+  failures.add(await seedPublic(db, 'sky', 100, 'Sky'))
+  sea = await seedPublic(db, 'sea', 99, 'Sea')
   for (let i = 0; i < 10; i++)
     await seedPublic(db, 'image-' + i, 98 - i, 'Image ' + i)
-  failures.add(coverShotPath(await seedPublic(db, 'forest', 80, 'Forest', '2')))
-  failures.add(coverShotPath(await seedPublic(db, 'denied', 79, 'Denied', '3')))
-  failures.add(coverShotPath(await seedPublic(db, 'same', 78, '日本語', '2')))
-  for (let i = 0; i < 9; i++)
-    await seedPublic(db, 'other-' + i, 60 - i, 'Other ' + i, '2')
-  failures.add(coverShotPath(await seedPublic(db, 'last', 10, 'Last', '2')))
+  failures.add(await seedPublic(db, 'forest', 80, 'Forest', '2'))
+  failures.add(await seedPublic(db, 'denied', 79, 'Denied', '3'))
+  failures.add(await seedPublic(db, 'same', 78, '日本語', '2'))
+  failures.add(await seedPublic(db, 'last', 10, 'Last', '2'))
   browser = await openTestBrowser()
 })
 
@@ -110,11 +104,11 @@ function checkInitial(html: string) {
     (el) => el.attribs.class === 'timeline-card-body',
     parseDocument(html).children,
   )
-  expect(cards).toHaveLength(12)
+  expect(cards).toHaveLength(HOME_SLIDES_FIRST)
   for (const [i, card] of cards.entries()) {
     const expected = i === 0 ? 'Sky' : i === 1 ? 'Sea' : 'Image ' + (i - 2)
     const cover = DomUtils.findOne(
-      (el) => el.attribs.class === 'card-cover compact-slide',
+      (el) => el.attribs.class === 'card-cover compact-slide slide',
       card.children,
     )!
     expect(cover.attribs['aria-label']).toBe(expected)
@@ -129,18 +123,19 @@ async function open(width: number, delaySea = false) {
   })
   const batches: { target: string; slugs: string[] }[] = []
   const first = Promise.withResolvers<void>()
-  const sea = Promise.withResolvers<void>()
+  const late = Promise.withResolvers<void>()
   await page.route('**/*', async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname
-    if (path.startsWith('/covers/')) {
-      if (delaySea && path === delayed) {
-        await sea.promise
+    const cover = /^\/covers\/small\/\d+\/([^/]+)\.webp$/.exec(path)?.[1]
+    if (cover) {
+      if (delaySea && cover === sea) {
+        await late.promise
         return route.abort()
       }
-      return failures.has(path)
+      return failures.has(cover)
         ? route.abort()
-        : route.fulfill({ contentType: 'image/png', body: pixel })
+        : route.fulfill({ contentType: 'image/svg+xml', body: picture })
     }
     if (path === '/api/public/translations/titles') {
       const { target, items } = request.postDataJSON()
@@ -157,66 +152,35 @@ async function open(width: number, delaySea = false) {
   })
   await stylesApplied(page)
   checkInitial(await response!.text())
-  const all = page.locator('#home-tab-all-panel')
-  const following = page.locator('#home-tab-following-panel')
-  const notice = page.locator('.home-tabs [data-viewer-translation]')
+  const list = page.locator('.home-slides')
+  const rows = list.locator('.timeline-card-body')
+  const notice = list.locator('[data-viewer-translation]')
   const original = notice.getByRole('button', { name: '原文を表示' })
-  return { page, batches, first, sea, all, following, notice, original }
+  return { page, batches, first, late, list, rows, notice, original }
 }
 
-const cards = '.timeline-card-body'
-const failed = '.deck-cover > img[data-cover][hidden]'
-
-async function showMore(panel: Locator) {
-  await panel.locator('.home-more').click()
-  const last = panel.locator(cards).last()
-  await panel.locator('a[href="/@bob/last"]').scrollIntoViewIfNeeded()
-  await last.locator(failed).waitFor({ state: 'attached' })
-  return last
-}
-
-async function checkMore(panel: Locator, firstTitle: string) {
-  const watch = await panel.evaluateHandle((root, title) => {
-    let changed = false
-    let frame: number
-    function sample() {
-      const card = root.querySelector('.timeline-card-body')
-      const name = card?.querySelector('.deck-cover-name')
-      const link = card?.querySelector('a.card-cover')
-      if (
-        name?.textContent !== title ||
-        link?.getAttribute('aria-label') !== title ||
-        card?.hasAttribute('data-translation-hold')
-      )
-        changed = true
-      frame = requestAnimationFrame(sample)
-    }
-    sample()
-    return () => {
-      cancelAnimationFrame(frame)
-      return changed
-    }
-  }, firstTitle)
-  await checkTitle(await showMore(panel), '訳：Last')
-  await checkTitle(panel.locator(cards).first(), firstTitle)
-  expect(await watch.evaluate((stop) => stop())).toBe(false)
-  await watch.dispose()
+/** A card of a slide, once its cover is on the screen and has failed. */
+async function failedCard(list: Locator, href: string) {
+  const card = list.locator('.timeline-card-body').filter({
+    has: list.page().locator(`a.card-cover[href="${href}"]`),
+  })
+  await card.scrollIntoViewIfNeeded()
+  await card
+    .locator('.deck-cover > img[data-cover][hidden]')
+    .waitFor({ state: 'attached' })
+  return card
 }
 
 const expectedBatches = (...slugs: string[]) =>
   slugs.map((slug) => ({ target: 'ja', slugs: [slug] }))
 
-for (const width of [390, 1280]) {
-  test(`F50-AC151 F50-AC153: Given twelve original covers at ${width}px, When one fails and the reader chooses originals, Then one batch and one notice preserve positions and both tabs keep added cards original`, async () => {
-    const { page, batches, first, all, following, notice, original } =
+test.each([390, 1280])(
+  'F50-AC151 F50-AC153: Given original covers at %ipx, When one fails and the reader chooses originals, Then one batch and one notice preserve positions, and added cards stay original',
+  async (width) => {
+    const { page, batches, first, list, rows, notice, original } =
       await open(width)
     try {
-      const rows = all.locator(cards)
       await rows.nth(1).locator('.deck-cover[data-loaded]').waitFor()
-      await all.locator('.home-more').waitFor()
-      await expect
-        .poll(() => all.locator('.timeline-carousel-held').count())
-        .toBe(0)
       await expect.poll(() => batches).toEqual(expectedBatches('sky'))
       expect(await notice.count()).toBe(1)
       const before = await positions(rows)
@@ -228,68 +192,66 @@ for (const width of [390, 1280]) {
       await original.click()
       await checkTitle(rows.first(), 'Sky')
       expect(await positions(rows)).toEqual(before)
-      await page.locator('#home-tab-following').click()
-      await following
-        .locator(cards)
-        .first()
-        .locator(failed)
-        .waitFor({ state: 'attached' })
-      await checkTitle(following.locator(cards).first(), 'Forest')
-      await checkTitle(await showMore(following), 'Last')
-      await page.locator('#home-tab-all').click()
-      await checkTitle(await showMore(all), 'Last')
-      await positions(all.locator(cards))
+      await list.getByRole('button', { name: 'もっと見る' }).click()
+      await checkTitle(await failedCard(list, '/@bob/last'), 'Last')
       expect(await notice.locator('button:visible').count()).toBe(0)
-      expect(
-        await page.locator('.home-tabs [data-translation-hold]').count(),
-      ).toBe(0)
+      expect(await list.locator('[data-translation-hold]').count()).toBe(0)
       expect(batches).toEqual(expectedBatches('sky'))
     } finally {
       first.resolve()
       await page.close()
     }
-  })
+  },
+)
 
-  test(`F50-AC151 F50-AC153: Given a hidden image failure at ${width}px, When following and additional cards appear, Then only the open tab requests eligible titles and reuses earlier translations`, async () => {
-    const { page, batches, first, sea, all, following, original } = await open(
-      width,
-      true,
-    )
-    try {
-      first.resolve()
-      await original.waitFor()
-      await page.locator('#home-tab-following').click()
-      sea.resolve()
-      await all
-        .locator(cards)
-        .nth(1)
-        .locator(failed)
-        .waitFor({ state: 'attached' })
-      const rows = following.locator(cards)
-      await checkTitle(rows.first(), '訳：Forest')
-      for (const i of [1, 2]) {
-        await rows.nth(i).scrollIntoViewIfNeeded()
-        await rows.nth(i).locator(failed).waitFor({ state: 'attached' })
+test('F50-AC151 F50-AC153: Given translated titles, When covers fail later and in cards that were added, Then only eligible titles are asked for, each once, and the first ones never change back', async () => {
+  const { page, batches, first, late, list, rows, original } = await open(
+    1280,
+    true,
+  )
+  try {
+    first.resolve()
+    await original.waitFor()
+    await checkTitle(rows.first(), '訳：Sky')
+    const watch = await rows.first().evaluateHandle((card) => {
+      let changed = false
+      let frame: number
+      function sample() {
+        const name = card.querySelector('.deck-cover-name')
+        const link = card.querySelector('a.card-cover')
+        if (
+          name?.textContent !== '訳：Sky' ||
+          link?.getAttribute('aria-label') !== '訳：Sky' ||
+          card.hasAttribute('data-translation-hold')
+        )
+          changed = true
+        frame = requestAnimationFrame(sample)
       }
-      await checkTitle(rows.nth(1), 'Denied')
-      await checkTitle(rows.nth(2), '日本語')
-      expect(
-        await rows.nth(1).getAttribute('data-translation-handle'),
-      ).toBeNull()
-      await checkMore(following, '訳：Forest')
-      expect(batches).toEqual(expectedBatches('sky', 'forest', 'last'))
-      await page.locator('#home-tab-all').click()
-      await checkTitle(all.locator(cards).first(), '訳：Sky')
-      await checkTitle(all.locator(cards).nth(1), '訳：Sea')
-      await checkMore(all, '訳：Sky')
-      expect(batches).toEqual(expectedBatches('sky', 'forest', 'last', 'sea'))
-      await original.click()
-      await checkTitle(all.locator(cards).first(), 'Sky')
-      await checkTitle(all.locator(cards).last(), 'Last')
-    } finally {
-      first.resolve()
-      sea.resolve()
-      await page.close()
-    }
-  })
-}
+      sample()
+      return () => {
+        cancelAnimationFrame(frame)
+        return changed
+      }
+    })
+    late.resolve()
+    await checkTitle(await failedCard(list, '/@owner/sea'), '訳：Sea')
+    await list.getByRole('button', { name: 'もっと見る' }).click()
+    await checkTitle(await failedCard(list, '/@bob/forest'), '訳：Forest')
+    const denied = await failedCard(list, '/@carol/denied')
+    await checkTitle(denied, 'Denied')
+    expect(await denied.getAttribute('data-translation-handle')).toBeNull()
+    await checkTitle(await failedCard(list, '/@bob/same'), '日本語')
+    await checkTitle(await failedCard(list, '/@bob/last'), '訳：Last')
+    const asked = batches.flatMap(({ slugs }) => slugs)
+    expect(asked.toSorted()).toEqual(['forest', 'last', 'sea', 'sky'])
+    expect(await watch.evaluate((stop) => stop())).toBe(false)
+    await watch.dispose()
+    await original.click()
+    await checkTitle(rows.first(), 'Sky')
+    await checkTitle(rows.last(), 'Last')
+  } finally {
+    first.resolve()
+    late.resolve()
+    await page.close()
+  }
+})

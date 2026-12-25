@@ -253,7 +253,7 @@ export async function listPosters(
   database: D1Database,
   viewer: string | null,
   { limit, after }: Readonly<{ limit: number; after: GatheringAfter | null }>,
-): Promise<Posters> {
+): Promise<Posters & Readonly<{ decks: readonly string[] }>> {
   const gatherings = await listGatherings(database, viewer, {
     limit: limit + 1,
     least: 2,
@@ -265,5 +265,7 @@ export async function listPosters(
     posters: shown.map(posterOf),
     next:
       last && gatherings.length > limit ? { at: last.at, key: last.key } : null,
+    // What the other lists of the page leave out (F44-AC43).
+    decks: shown.flatMap(({ decks }) => decks.map(({ deckId }) => deckId)),
   }
 }

@@ -31,23 +31,18 @@ test('Given the built top page, When it is requested, Then the initial HTML is s
   expect(response.headers.get('Referrer-Policy')).toBe('no-referrer')
   expect(response.headers.get('X-Frame-Options')).toBe('DENY')
   const page = (await response.text()).replace(/<!--[^>]*-->/g, '')
-  // No explanation: the page is the row of tabs, then the panel of all slides.
+  // No explanation: the page is the gatherings and their slides (F44-AC37).
   // Its one h1 is the service's name, which is only read out.
   expect(page.match(/<h1[\s>]/g)).toHaveLength(1)
   expect(page).toContain('<h1 class="visually-hidden">slide.community</h1>')
   expect(page).toContain('<title>slide.community</title>')
   const main = page.slice(page.indexOf('<main'), page.indexOf('</main>'))
-  const order = ['role="tablist"', 'id="home-tab-all-panel"'].map((part) =>
-    main.indexOf(part),
-  )
-  expect(order.every((at) => at > -1)).toBe(true)
-  expect(order).toEqual([...order].sort((a, b) => a - b))
+  // Nothing to choose a list by (F44-AC45), and nothing else to wait for.
+  expect(main).not.toMatch(/role="tab|aria-busy/)
   // The place to drop slides is /upload. Here its frame comes only with a file
   // that is held over the page (F22-AC60).
   expect(main).not.toContain('data-drop-zone')
   expect(main).toMatch(/<div class="home-drop"[^>]* hidden/)
-  // The lists are filled in after the page loads, under one row of tabs.
-  expect(main).toMatch(/<div class="home-list home-tabs"/)
   expect(main).not.toContain('自分のスライド')
   expect(main).toContain('<div class="page page-wide home">')
   expect(page).not.toMatch(/<style[\s>]/)
@@ -57,17 +52,23 @@ test('Given the built top page, When it is requested, Then the initial HTML is s
     expect(page).not.toContain(gone)
 })
 
-test('Given the built top page, When it is opened, Then the tabs load their component script', async () => {
+test('F44-AC48: Given a top page with nothing on it yet, When it is opened, Then nothing stands in for what will be there, and it loads the script of every part that can', async () => {
   const page = await (await get()).text()
-  expect(page).toMatch(/bf-s="HomeTabs_[^"]+"/)
-  expect(page).not.toContain('class="timeline-list timeline-loading"')
-  expect(page).toMatch(
-    /<script type="module" src="\/components\/assets\/components\/HomeTabs\.tsx-[^"]+\.js">/,
-  )
-  // No deck is baked in at build time.
-  expect(page).not.toContain('class="icon-link"')
-  // The two tabs, and no other (F44-AC1).
-  expect(page.match(/role="tab"/g)).toHaveLength(2)
+  expect(page).not.toMatch(/<section|class="[^"]*(slide|poster|newcomer|words)/)
+  for (const part of [
+    'HomeDrop',
+    'MorePosters',
+    'HomeSlides',
+    'CompactSlideCover',
+    'ListTitleTranslation',
+    'TranslatedImages',
+    'FollowPlus',
+  ])
+    expect(page).toMatch(
+      new RegExp(
+        `<script type="module" src="/components/assets/components/${part}\\.tsx-[^"]+\\.js">`,
+      ),
+    )
 })
 
 test('Given the top page was seen, When it is revalidated with its ETag, Then it answers 304 with the page headers', async () => {
@@ -97,7 +98,7 @@ test('Given a visitor with a session cookie, When the top page is requested, The
   )
 })
 
-test('F44-AC35: Given a changing public list and a muted author, When readers open the home page, Then the raw HTML contains the newest zero to twelve visible decks and its validator follows those cards', async () => {
+test('F44-AC42, F44-AC48, F44-AC50: Given a changing public list and a muted author, When readers open the home page, Then the raw HTML contains the newest zero to five visible slides and its validator follows them', async () => {
   const db = env.DB
   await signIn(env)
   const reader = await signIn(env, 'reader', { id: 'reader' })
@@ -107,7 +108,9 @@ test('F44-AC35: Given a changing public list and a muted author, When readers op
     const html = await response.text()
     return {
       hrefs: Array.from(
-        html.matchAll(/class="card-cover compact-slide" href="([^"]+)"/g),
+        html.matchAll(
+          /class="card-cover compact-slide slide"[^>]* href="([^"]+)"/g,
+        ),
         (match) => match[1],
       ),
       etag: response.headers.get('ETag') ?? '',
@@ -120,7 +123,7 @@ test('F44-AC35: Given a changing public list and a muted author, When readers op
   const one = await cards({ 'If-None-Match': empty.etag })
   expect(one.hrefs).toEqual(['/@owner/first'])
   expect(one.etag).not.toBe(empty.etag)
-  const newer = Array.from({ length: 11 }, (_, index) => `second-${index}`)
+  const newer = Array.from({ length: 4 }, (_, index) => `second-${index}`)
   for (const [index, id] of newer.entries())
     await seedPublic(db, id, 20 + index, `Second ${index}`)
   await seedPublic(db, 'third', 100, 'Third', 'reader')

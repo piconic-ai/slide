@@ -186,24 +186,20 @@ test('F32-AC7, F24-AC50: Given Alice blocked Bob, When she opens her cited list,
   expect(await citedList(alice)).toEqual({ rows: carolTalks, count: 5 })
 })
 
-/** The cited count on the card of Alice's main deck in a JSON list. */
-async function cardCount(path: string, cookie: string) {
-  const response = await get(path, cookie)
-  expect(response.status).toBe(200)
-  const body = (await response.json()) as
-    | { href: string; citedBy: number }[]
-    | { following: { href: string; citedBy: number }[] }
-    | null
-  const cards = body === null ? [] : Array.isArray(body) ? body : body.following
-  return cards.find((card) => card.href === '/@alice/main')?.citedBy ?? null
+/** The cited count on the card of Alice's main deck, on her profile. */
+async function cardCount(cookie: string) {
+  const page = withoutBfMarks(await (await get('/@alice', cookie)).text())
+  const card = /href="\/@alice\/main"[\s\S]*?<\/li>/.exec(page)?.[0]
+  return Number(
+    /class="card-cited">\s*引用された (\d+) 件/.exec(card ?? '')?.[1],
+  )
 }
 
 /** Everything a reader sees of the citations of Alice's main deck. */
 const citationsSeenBy = async (cookie: string) => ({
   citedBy: await readerList(cookie, 'cited-by'),
   cited: await citedList(cookie),
-  recent: await cardCount('/api/public/slides', cookie),
-  home: await cardCount('/api/home', cookie),
+  card: await cardCount(cookie),
 })
 
 test.each([
@@ -213,45 +209,23 @@ test.each([
 ])(
   'F32-AC7, F32-AC8: Given Bob’s deck cites Alice’s, When Alice blocks Bob, Then what %s sees of the citations of her deck — the list under it, her cited list and the card counts — stays the same',
   async (_, reader) => {
-    // Both readers follow Alice, so her deck is on their top page too.
-    await db.insert(follows).values([
-      {
-        follower_user_id: INVITED_ID,
-        followee_user_id: OWNER_ID,
-        created_at: 1,
-      },
-      { follower_user_id: CAROL_ID, followee_user_id: OWNER_ID, created_at: 1 },
-    ])
     const before = await citationsSeenBy(reader())
     expect(before.citedBy.cards).toContain(bobTalk)
     expect(before.cited.rows).toContain(bobTalk)
+    expect(before.card).toBe(6)
 
     await aliceBlocksBob()
-    // The block drops the follows; put the reader's back to compare.
-    await db
-      .insert(follows)
-      .values([
-        {
-          follower_user_id: CAROL_ID,
-          followee_user_id: OWNER_ID,
-          created_at: 1,
-        },
-      ])
-      .onConflictDoNothing()
 
-    const after = await citationsSeenBy(reader())
-    if (reader() === bob)
-      expect({ ...after, home: before.home }).toEqual(before)
-    else expect(after).toEqual(before)
+    expect(await citationsSeenBy(reader())).toEqual(before)
   },
   30_000,
 )
 
 test('F32-AC7: Given Bob’s deck cites Alice’s, When Alice blocks Bob, Then her own view of the card counts leaves Bob’s citation out', async () => {
-  const before = await cardCount('/api/public/slides', alice)
+  expect(await cardCount(alice)).toBe(6)
   await aliceBlocksBob()
 
-  expect(await cardCount('/api/public/slides', alice)).toBe((before ?? 0) - 1)
+  expect(await cardCount(alice)).toBe(5)
 })
 
 test('F32-AC5, F20-AC13: Given Alice blocked Bob, When Bob’s deck citing hers is published, Then she gets no notification, while Carol’s citation reaches her', async () => {

@@ -1,6 +1,6 @@
 import type { Locator, Page } from 'playwright'
 import { expect, test } from 'vitest'
-import { coverShotPath } from '../covers/shot'
+import { smallCoverPath } from '../covers/small-cover-path'
 import { applyMigrations } from '../db/test-migrations'
 import {
   seedPublic,
@@ -31,7 +31,7 @@ function monitor(original: Locator) {
     const src = image.src
     const cover = image.parentElement!
     const neighbors = document.querySelectorAll(
-      '.home-tabs .timeline-card-body, .home-tabs .timeline-card-head',
+      '.home-slides .timeline-card-body, .home-slides .slide-by',
     )
     const bounds = (node: Element) => {
       const { x, y, width, height } = node.getBoundingClientRect()
@@ -88,8 +88,10 @@ test('F50-AC252 F50-AC253 F50-AC254 F50-AC237: Given a visible original, When En
   try {
     await applyMigrations(env.DB)
     await signIn(env)
-    const path = coverShotPath(await seedPublic(env.DB, 'sky', 2, '青い空'))
-    const failed = coverShotPath(await seedPublic(env.DB, 'sea', 1, '青い海'))
+    const small = (id: string) =>
+      smallCoverPath({ kind: 'deployment', id }, 480)
+    const path = small(await seedPublic(env.DB, 'sky', 2, '青い空'))
+    const failed = small(await seedPublic(env.DB, 'sea', 1, '青い海'))
     const page = await browser.newPage({
       viewport: { width: 1280, height: 1100 },
     })
@@ -102,11 +104,11 @@ test('F50-AC252 F50-AC253 F50-AC254 F50-AC237: Given a visible original, When En
       if (url === failed) return route.abort()
       if (url === path)
         return route.fulfill({ contentType: 'image/jpeg', body: blue })
-      if (url.startsWith('/covers/ja/')) {
+      if (url.startsWith('/covers/small/480/ja/')) {
         japanese.push(url)
         return route.fulfill({ status: 204 })
       }
-      if (url.startsWith('/covers/en/')) {
+      if (url.startsWith('/covers/small/480/en/')) {
         requests.push(url)
         await gate.promise
         return route.fulfill({ contentType: 'image/jpeg', body: red })
@@ -122,7 +124,7 @@ test('F50-AC252 F50-AC253 F50-AC254 F50-AC237: Given a visible original, When En
     )
     await page.goto(TEST_ORIGIN + '/?lang=ja')
     await original.waitFor()
-    const ja = path.replace('/covers/', '/covers/ja/')
+    const ja = path.replace('/480/', '/480/ja/')
     await expect.poll(() => japanese.length).toBeGreaterThanOrEqual(1)
     expect(japanese.length).toBeLessThanOrEqual(2)
     expect(new Set(japanese)).toEqual(new Set([ja]))
@@ -132,7 +134,7 @@ test('F50-AC252 F50-AC253 F50-AC254 F50-AC237: Given a visible original, When En
     await stylesApplied(page)
     const restore = page.getByRole('button', { name: 'Show original' })
     await restore.waitFor()
-    const english = path.replace('/covers/', '/covers/en/')
+    const english = path.replace('/480/', '/480/en/')
     // The initial fetch and the Image load can request the same URL twice.
     await expect.poll(() => requests.length).toBeGreaterThanOrEqual(1)
     expect(requests.length).toBeLessThanOrEqual(2)

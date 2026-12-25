@@ -10,11 +10,13 @@ import {
 import { openTestBrowser } from '../test-open-browser'
 import { stylesApplied } from '../test-page-ready'
 import { getPlatformProxy } from '../test-platform'
-import { OPEN_PANEL } from './list-title-translation'
 import { serve } from './test-page-nav-browser'
 
 const cover =
   '.timeline-card-body a.card-cover.compact-slide .deck-cover > img[data-cover]:visible'
+
+/** Matches the path of a small cover in English. */
+const ENGLISH = /\/covers\/small\/\d+\/en\//
 
 async function nearby(covers: Locator) {
   return covers.evaluateAll(async (images: HTMLImageElement[]) => {
@@ -23,7 +25,7 @@ async function nearby(covers: Locator) {
     return images
       .map((image) => {
         const { top, bottom } = image.getBoundingClientRect()
-        const url = image.src.replace('/covers/', '/covers/en/')
+        const url = image.src.replace(/(\/small\/\d+\/)/, '$1en/')
         return { url, gap: Math.max(0, -bottom, top - innerHeight) }
       })
       .filter(({ gap }) => gap <= innerHeight)
@@ -32,7 +34,7 @@ async function nearby(covers: Locator) {
   })
 }
 
-test('F50-AC255: Given twelve home covers, When the reader scrolls with two requests pending, Then only the nearest eligible covers start as slots open', async () => {
+test('F50-AC255: Given twenty-four home covers, When the reader scrolls with two requests pending, Then only the nearest eligible covers start as slots open', async () => {
   const platform = await getPlatformProxy<Env>({ persist: false })
   const env = Object.assign(testEnv(platform.env), {
     CONTENT_ORIGIN: 'https://content.example',
@@ -58,10 +60,10 @@ test('F50-AC255: Given twelve home covers, When the reader scrolls with two requ
   try {
     await applyMigrations(env.DB)
     await signIn(env)
-    for (let i = 1; i <= 12; i++)
+    for (let i = 1; i <= 24; i++)
       await seedPublic(env.DB, 'sky' + i, i, '青い空')
     const page = await browser.newPage({
-      viewport: { width: 390, height: 720 },
+      viewport: { width: 390, height: 300 },
     })
     const data = await page.evaluate(() =>
       document.createElement('canvas').toDataURL('image/jpeg'),
@@ -75,7 +77,7 @@ test('F50-AC255: Given twelve home covers, When the reader scrolls with two requ
     let peak: number | undefined
     const overlaps: string[] = []
     page.on('request', (request) => {
-      if (!request.url().startsWith(TEST_ORIGIN + '/covers/en/')) return
+      if (!ENGLISH.test(request.url())) return
       pending.add(request)
       requests.add(request)
       if (peak === undefined) return
@@ -96,7 +98,7 @@ test('F50-AC255: Given twelve home covers, When the reader scrolls with two requ
     await page.route('**/*', async (route) => {
       const url = route.request().url()
       if (!url.startsWith(TEST_ORIGIN + '/covers/')) return serve(route, env)
-      if (url.startsWith(TEST_ORIGIN + '/covers/en/')) {
+      if (ENGLISH.test(url)) {
         const request = route.request()
         if (!pending.has(request)) return
         const gate = Promise.withResolvers<void>()
@@ -112,9 +114,11 @@ test('F50-AC255: Given twelve home covers, When the reader scrolls with two requ
     })
     await page.goto(TEST_ORIGIN + '/?lang=en')
     await stylesApplied(page)
-    const panel = page.locator('.home-tabs:visible').locator(OPEN_PANEL).first()
-    const images = panel.locator(cover)
-    await expect.poll(() => images.count()).toBe(12)
+    const list = page.locator('.home-slides')
+    const images = list.locator(cover)
+    await list.getByRole('button', { name: 'Show more' }).click()
+    await expect.poll(() => images.count()).toBe(24)
+    await page.evaluate(() => window.scrollTo(0, 0))
     await images.evaluateAll((nodes: HTMLImageElement[]) =>
       Promise.all(
         nodes.map((node) => {
@@ -133,20 +137,20 @@ test('F50-AC255: Given twelve home covers, When the reader scrolls with two requ
     expect(urls('fetch')).toHaveLength(2)
     for (const url of initial) expect(before).toContain(url)
     await images
-      .nth(6)
+      .nth(16)
       .evaluate((node) => node.scrollIntoView({ block: 'center' }))
     const after = await nearby(images)
     // Each slot gets a layer, but only the nearest copy starts a fetch.
     const next = [...new Set(after)].filter((url) => !initial.has(url))
     expect(next.length).toBeGreaterThan(1)
     expect(before).not.toContain(next[0])
-    expect(new Set([...before, ...after]).size).toBeLessThan(12)
+    expect(new Set([...before, ...after]).size).toBeLessThan(24)
     const expected = [...initial, ...next]
     await expect
       .poll(async () => {
         const nextGate = gates.keys().next().value
         if (nextGate) open(nextGate)
-        return panel.locator(cover + ' + img[src^="/covers/en/"]').count()
+        return list.locator(cover + ' + img[src*="/en/"]').count()
       })
       .toBe(after.length)
     expect(urls('fetch')).toEqual(expected)
