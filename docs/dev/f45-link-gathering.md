@@ -293,8 +293,6 @@ Pullfrog のレビューの指摘(#738、#741、#745、#746、#751、#752)を受
 | 場所 | ファイル |
 | --- | --- |
 | コミュニティの「スライド」のタブとその数 | `src/communities/page-store.ts` の `listTalkRows` |
-| トップの「フォローコミュニティ」の新着(F31-AC3) | `src/communities/feed-store.ts` |
-| トップの「フォロー中」の一覧(F44-AC5) | `src/site/home-timeline-store.ts` |
 | プロフィールのコミュニティのタブの最近のスライド(F31-AC8) | `src/profile/communities-store.ts` |
 | お知らせ | `src/notifications/store.ts` |
 

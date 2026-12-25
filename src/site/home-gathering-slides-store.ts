@@ -33,14 +33,10 @@ export type GatheringPage = Readonly<{
   gatherKey: string
   eventId: number | null
 }>
-const page = z.object({
-  key: z.string(),
-  communityId: z.number().nullable(),
-  /** Null in the one row of a page with no slide to see. */
-  deckId: z.string().nullable(),
-})
 const gathered = z
   .object({
+    /** The page it is on. */
+    key: z.string(),
     deckId: z.string(),
     handle: handleSchema,
     slug: deckSlugSchema,
@@ -50,9 +46,9 @@ const gathered = z
   .and(listedSourceSchema)
 export type GatheredDeck = z.infer<typeof gathered>
 
-/** Read the slides linked to each requested page, the newest first, and the
- * community that holds one of its links. Event pages also list ordinary links
- * carried under the gathered keys of their public event links. */
+/** Read the slides linked to each requested page, the newest first. Event pages
+ * also list ordinary links carried under the gathered keys of their public
+ * event links. */
 export async function gatheringSlides(
   database: D1Database,
   pages: readonly GatheringPage[],
@@ -73,36 +69,12 @@ export async function gatheringSlides(
       SELECT key, id FROM direct UNION ALL
       SELECT g.key, l.id FROM gathered g JOIN related_links l ON l.gather_key = g.gatherKey
       WHERE NOT EXISTS (SELECT 1 FROM related_link_events e WHERE e.link_id = l.id)
-    ), public AS MATERIALIZED (
-      SELECT m.key, ${decks.id} AS id, ${accounts.handle} AS handle, ${decks.slug} AS slug,
-        ${listedTitle} AS title, ${listedSince} AS publishedAt, ${deployments.id} AS deploymentId,
-        ${deployments.cover_path} AS coverPath, ${externalSlides.normalized_url} AS externalUrl,
-        l.link_host AS host, l.repo_url AS repoUrl,
-        ${and(notMutedBy(viewer), notBlockedBy(viewer)) ?? sql`1`} AS visible
-      FROM members m JOIN related_links l ON l.id = m.id ${linkedDeck} WHERE ${isListed}
-    ), slides AS (
-      SELECT DISTINCT key, id, handle, slug, title, publishedAt, deploymentId, coverPath, externalUrl
-      FROM public WHERE visible
     )
-    SELECT p.key, s.id AS deckId, s.handle, s.slug, s.title, s.publishedAt, s.deploymentId, s.coverPath, s.externalUrl,
-      (SELECT community_id FROM (
-        SELECT c.community_id, 0 AS source, c.id FROM public a JOIN community_links c ON c.host = a.host
-        WHERE p.eventId IS NULL AND a.key = p.key
-        UNION ALL
-        SELECT cr.community_id, 1, cr.id FROM public a JOIN community_repo_links cr ON cr.url = a.repoUrl
-        WHERE p.eventId IS NULL AND a.key = p.key
-      ) ORDER BY source, id LIMIT 1) AS communityId
-    FROM pages p LEFT JOIN slides s ON s.key = p.key
-    ORDER BY s.publishedAt DESC, s.slug, s.id`)
-  const slides = new Map<
-    string,
-    { decks: GatheredDeck[]; communityId: number | null }
-  >()
-  for (const row of rows) {
-    const { key, communityId, deckId } = page.parse(row)
-    const item = slides.get(key) ?? { decks: [], communityId }
-    if (deckId !== null) item.decks.push(gathered.parse(row))
-    slides.set(key, item)
-  }
-  return slides
+    SELECT DISTINCT m.key, ${decks.id} AS deckId, ${accounts.handle} AS handle, ${decks.slug} AS slug,
+      ${listedTitle} AS title, ${listedSince} AS publishedAt, ${deployments.id} AS deploymentId,
+      ${deployments.cover_path} AS coverPath, ${externalSlides.normalized_url} AS externalUrl
+    FROM members m JOIN related_links l ON l.id = m.id ${linkedDeck}
+    WHERE ${and(isListed, notMutedBy(viewer), notBlockedBy(viewer))}
+    ORDER BY publishedAt DESC, slug, deckId`)
+  return Map.groupBy(gathered.array().parse(rows), ({ key }) => key)
 }

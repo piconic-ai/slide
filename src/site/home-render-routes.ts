@@ -11,21 +11,21 @@ import { href as stylesheet } from '../../dist/service-css.json'
 import { HOME_ASSET_PATHS } from './home-assets'
 import { sharedHomeLists } from './home-cache-routes'
 import type { HomeContent, HomeLists } from './home-content'
-import {
-  carouselPeople,
-  toDiscoverCommunity,
-  toDiscoverPerson,
-} from './home-discover'
 import { listPosters } from './home-gatherings-store'
 import { withHomeContent } from './home-initial-page'
 import type { DeckAfter } from './home-more'
+import {
+  HOME_NEWCOMERS_SHOWN,
+  peopleToShow,
+  toHomeCommunity,
+  toHomePerson,
+} from './home-newcomers'
 import { HOME_POSTERS_FIRST } from './home-posters'
 import { HOME_SLIDES_FIRST, type HomeSlide } from './home-slides'
 import { listNewSlides } from './home-slides-store'
-import { HOME_CAROUSEL_SHOWN } from './home-timeline'
-import { listFollowedPeople, listNewPeople } from './home-timeline-store'
 import { timelineEligibility } from './home-title-store'
 import { alternateLinks, type Lang } from './i18n'
+import { listFollowedPeople, listNewPeople } from './new-people-store'
 import { toHomeSlide } from './new-slide'
 
 type Asked = Readonly<{
@@ -101,22 +101,22 @@ async function readContent(
   const flag: string = env.TRANSLATED_COVER_SHOTS
   const [lists, others, followed, communities] = await Promise.all([
     listsFor(c, lang, viewer),
-    listNewPeople(env.DB, { viewer, limit: HOME_CAROUSEL_SHOWN }),
+    listNewPeople(env.DB, { viewer, limit: HOME_NEWCOMERS_SHOWN }),
     viewer === null
       ? []
-      : listFollowedPeople(env.DB, { viewer, limit: HOME_CAROUSEL_SHOWN }),
+      : listFollowedPeople(env.DB, { viewer, limit: HOME_NEWCOMERS_SHOWN }),
     listNewCommunities(env.DB, {
-      limit: HOME_CAROUSEL_SHOWN,
+      limit: HOME_NEWCOMERS_SHOWN,
       offset: 0,
       notFollowedBy: viewer,
     }),
   ])
   return {
     ...lists,
-    people: carouselPeople(others, followed, HOME_CAROUSEL_SHOWN).map(
-      toDiscoverPerson,
+    people: peopleToShow(others, followed, HOME_NEWCOMERS_SHOWN).map(
+      toHomePerson,
     ),
-    communities: communities.map(toDiscoverCommunity),
+    communities: communities.map(toHomeCommunity),
     signedIn: viewer !== null,
     translationCaps: caps,
     translatedImages: !!caps && translatedImagesEnabled(flag),
@@ -155,10 +155,7 @@ export async function renderHome<E extends { Bindings: Env }>(
     'ETag',
   ])
     headers.delete(name)
-  headers.set(
-    'Content-Security-Policy',
-    topPagePolicy(contentBaseOf(c.env), url.origin),
-  )
+  headers.set('Content-Security-Policy', topPagePolicy(contentBaseOf(c.env)))
   headers.set('Referrer-Policy', 'no-referrer')
   headers.set('Link', alternateLinks(c.env.PUBLIC_ORIGIN, url))
   headers.set('X-Service-Stylesheet', stylesheet)

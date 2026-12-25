@@ -1,11 +1,7 @@
 import { z } from 'zod'
 import { deckSlugSchema } from '../decks/deck-id'
 import { handleSchema } from '../share/handle'
-import {
-  HOME_MORE_STEP,
-  type CommunityAfter,
-  type DeckAfter,
-} from './home-more'
+import { HOME_MORE_STEP, type DeckAfter } from './home-more'
 import type { GatheringAfter } from './home-posters'
 
 /**
@@ -69,11 +65,6 @@ const deckAfterSchema: z.ZodType<DeckAfter> = z.object({
   slug: deckSlugSchema,
 })
 
-const communityAfterSchema: z.ZodType<CommunityAfter> = z.object({
-  at: atSchema,
-  id: digits.pipe(z.number().int().positive()),
-})
-
 const gatheringAfterSchema: z.ZodType<GatheringAfter> = z.object({
   at: atSchema,
   key: z.string().min(1).max(8192),
@@ -89,10 +80,3 @@ export const parseDeckPage = (
   fallback: number,
 ): ListPage<DeckAfter> | null =>
   pageOf(query, ['at', 'handle', 'slug'], deckAfterSchema, fallback)
-
-/** A page of the list of communities: `?at=&id=&limit=`. */
-export const parseCommunityPage = (
-  query: QueryValues,
-  fallback: number,
-): ListPage<CommunityAfter> | null =>
-  pageOf(query, ['at', 'id'], communityAfterSchema, fallback)

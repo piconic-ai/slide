@@ -31,12 +31,9 @@ test.each([
   ['/start', 'viewer'],
   ['/settings', 'management'],
   ['/api/session', 'viewer'],
-  // F21-AC18: every visitor of the top page asks it, signed in or not.
-  ['/api/home', 'viewer'],
-  ['/api/home/', 'management'],
-  // F31-AC3: asked by the top page like /api/home.
-  ['/api/home/communities', 'viewer'],
-  ['/api/home/communities/', 'management'],
+  // Every visitor of the top page may ask it, signed in or not.
+  ['/api/home/posters', 'viewer'],
+  ['/api/home/posters/', 'management'],
   ['/api/homepage', 'management'],
   ['/api/public/slides', 'viewer'],
   ['/reports', 'management'],

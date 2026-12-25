@@ -24,8 +24,6 @@ export type Gathering = GatheringAfter &
   Readonly<{
     title: string
     href: string
-    eventId: number | null
-    communityId: number | null
     decks: readonly (Readonly<{
       deckId: string
       handle: Handle

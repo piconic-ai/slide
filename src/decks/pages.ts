@@ -21,18 +21,15 @@ export const homePagePolicy = (contentBase: URL | null) =>
     : PAGE_POLICY
 
 /**
- * The top page's own policy: the one of the articles, communities and
- * slides pages, and in addition a frame for the service's embed pages,
- * `/embed/…` on the page's own origin, where a card of the timeline turns
- * into the slides (F44-AC27). The other pages keep `homePagePolicy`, which
- * frames nothing; this one is not theirs to share. A small cover that cannot be
- * made leads to the image where it lies, which may be any site (F44-AC54).
+ * The top page's own policy: the one of the articles, communities and slides
+ * pages, but for the images. A small cover that cannot be made leads to the
+ * image where it lies, which may be any site (F44-AC54).
  */
-export const topPagePolicy = (contentBase: URL | null, origin: string) =>
+export const topPagePolicy = (contentBase: URL | null) =>
   `${homePagePolicy(contentBase).replace(
     "style-src 'unsafe-inline'",
     "style-src 'self'",
-  )} https:; frame-src ${origin}/embed/`
+  )} https:`
 
 const accountText = messages({
   ja: {

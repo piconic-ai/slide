@@ -66,7 +66,7 @@ migration は 0042(リンクと切り替え)、0043(画像と運営の記録)、
 
 | 場所 | CSS の幅 | 出す画像 |
 | --- | --- | --- |
-| カード(作者)、引用 | 20 px | `srcset`(`<FaceImage shown>`、`components/FaceImage.tsx`。`components/DeckMeta.tsx` は自分で持つ) |
+| カード(作者)、引用 | 20 px | `srcset`(`<FaceImage shown>`、`components/FaceImage.tsx`) |
 | viewer の作者 | 36 px | `srcset` |
 | ヘッダー | 44 px | `srcset`(`/share.js` と `components/AccountMenu.tsx`) |
 | 人の一覧(フォロー、ブロック、トップのカルーセル、選ぶ欄) | 48 px | `srcset` |

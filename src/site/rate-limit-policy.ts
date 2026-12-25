@@ -46,12 +46,9 @@ export function limitGroupOf(path: string): LimitGroup | null {
     path === routeOf('GET /start') ||
     // Every page with the header asks it, readers' pages among them.
     path === routeOf('GET /api/session') ||
-    // The top page asks it for every visitor, signed in or not; counted
-    // with owner pages, readers at one venue would lock its authors out.
-    path === routeOf('GET /api/home') ||
-    path === routeOf('GET /api/home/communities') ||
-    path === routeOf('GET /api/home/following-slides') ||
-    path === routeOf('GET /api/home/discover') ||
+    // Asked for by "show more", signed in or not; counted with owner pages,
+    // readers at one venue would lock its authors out.
+    path === routeOf('GET /api/home/posters') ||
     path.startsWith('/api/public/') ||
     path.startsWith('/covers/')
   )

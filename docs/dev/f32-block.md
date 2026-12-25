@@ -46,7 +46,7 @@
 | --- | --- | --- |
 | フォローの保存(`src/follows/store.ts` の `follow`) | `notBlocking(フォローされる人, フォローする人)` と `notBlocking(フォローする人, フォローされる人)`。ブロックしている間は、どちら向きのフォローも保存しない | F32-AC2、F21-AC64 |
 | プロフィールの「フォロー」とフォローの確認のページ(`src/share/answer-shared-routes.ts`、`src/routes/follows/`) | `blockedBetween(見る人, 相手)`。どちら向きのブロックでも、同じ「この人はフォローできません。」を出す | F32-AC2 |
-| トップの「最近のスライド」「フォロー中の人の新着」(`src/share/store.ts` の `listPublicDecks`) | `notBlockedBy(viewer)` | F32-AC3 |
+| トップのポスター(`src/site/home-gathering-slides-store.ts`)と「あたらしいスライド」(`src/site/home-slides-store.ts`) | `notBlockedBy(viewer)` | F32-AC3、F44-AC50 |
 | スライドのページの、引用している・引用されている一覧と「ほか N 件」(`src/citations/store.ts`) | `notBlockedBy(viewer)` | F32-AC3、F32-AC6、F24-AC49 |
 | プロフィールの「引用した」「引用された」の数と一覧、カードの引用の数(`src/citations/pair-store.ts`) | `notBlockedByOf(far, viewer)` | F32-AC7、F24-AC50 |
 | お知らせの挿入と、一覧・未読の数(`src/notifications/store.ts`) | `notBlocking(受け手, 相手)` | F32-AC5、F20-AC13 |

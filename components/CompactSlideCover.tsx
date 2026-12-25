@@ -3,11 +3,8 @@
 import { createMemo, createSignal, onCleanup } from '@barefootjs/client'
 import { smallCoverSources, type CoverOf } from '../src/covers/small-cover-path'
 import type { SlideColours } from '../src/decks/slide-colours'
-import type { CoverLoading } from '../src/site/home-timeline'
 
 interface CompactSlideCoverProps {
-  /** How the cover is read; lazily unless told otherwise. */
-  loading?: CoverLoading
   href: string
   name: string
   coverUrl: string | null
@@ -97,13 +94,7 @@ export function CompactSlideCover(props: CompactSlideCoverProps) {
           data-own={props.small?.own ? '' : undefined}
           hidden={!sources().src}
           alt=""
-          loading={
-            props.loading === 'first' || props.loading === 'eager'
-              ? 'eager'
-              : 'lazy'
-          }
-          // The JSX types lack fetchpriority; the attribute reaches the HTML.
-          {...{ fetchpriority: props.loading === 'first' ? 'high' : undefined }}
+          loading="lazy"
           referrerpolicy="no-referrer"
         />
         <img

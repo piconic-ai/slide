@@ -115,17 +115,13 @@ test('F03-AC63: Given the page a site frames to embed slides, When it is request
   expect(policy).not.toContain('github.com')
 })
 
-test('F44-AC27: Given the top page, When it is requested, Then it may frame the embed pages of its own origin, and no other page does, for a visitor or a signed-in author alike', async () => {
-  for (const withSession of [false, true]) {
-    const top = await get('/', withSession)
-    expect(
-      directive(top.headers.get('Content-Security-Policy') ?? '', 'frame-src'),
-    ).toEqual([`${TEST_ORIGIN}/embed/`])
-  }
-  for (const [path, withSession] of PAGES.filter(([path]) => path !== '/')) {
+test('F44-AC57: Given the top page, When it is requested, Then it may show the images of any site, and no other page here does, for a visitor or a signed-in author alike', async () => {
+  for (const [path, withSession] of [['/', true] as const, ...PAGES]) {
     const policy =
       (await get(path, withSession)).headers.get('Content-Security-Policy') ??
       ''
+    const anySite = directive(policy, 'img-src')?.includes('https:') ?? false
+    expect(anySite, path).toBe(path === '/')
     // The viewer frames its one deck; every other page frames nothing.
     if (path === '/@owner/talk') continue
     expect(directive(policy, 'frame-src'), path).toBeUndefined()

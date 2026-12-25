@@ -16,15 +16,15 @@
 
 ## ローカルで試す
 
-表紙の例は [HomeTimeline の IR テスト](../../src/site/home-timeline-component.test.ts) にある。パッケージをインストールした worktree で、次のコマンドで実行できる。
+例は [記事の中のページの枠の IR テスト](../../components/ArticlePageFrames.ir.test.ts) にある。パッケージをインストールした worktree で、次のコマンドで実行できる。
 
 ```sh
-pnpm test src/site/home-timeline-component.test.ts
+pnpm test components/ArticlePageFrames.ir.test.ts
 ```
 
-このテストは TSX の実ソースを読み、コンパイルエラーがないことを確認してから、閲覧リンクの子孫に代替表示と表紙画像があるかを調べる。コンパイル結果からは画像の実際の URL、読み込みの成功、クリック後の移動先は決まらない。これらは [トップのブラウザーテスト](../../src/site/home-page.browser.test.ts) で確認する。テストを試すには先に `pnpm build` を実行し、Chromium を用意する。
+このテストは TSX の実ソースを読み、コンパイルエラーがないことを確認してから、部品が置く要素と、その属性を調べる。コンパイル結果からは、画像の実際の URL、読み込みの成功、クリック後の移動先は決まらない。これらは、[トップのブラウザーテスト](../../src/site/home-page.browser.test.ts) のように、実際の画面で確認する。テストを試すには先に `pnpm build` を実行し、Chromium を用意する。
 
-`@barefootjs/test@0.41.3` の ESM 配布物は `HomeTimeline` と `HomeCarousel` の解析時に TypeScript のファイルシステムを初期化できない。`vitest.config.ts` で、この依存だけを同梱のソース入口に解決している。BarefootJS の更新時にはこの2つの本番コンポーネントで通常のエントリーポイントを再検証する。
+`@barefootjs/test@0.41.3` の ESM 配布物は、部品によって、解析時に TypeScript のファイルシステムを初期化できない。`vitest.config.ts` で、この依存だけを同梱のソース入口に解決している。BarefootJS の更新時には、いまある IR テスト(`*.ir.test.ts`)で、通常のエントリーポイントを再検証する。
 
 ## 複数人・複数エージェントで進める
 

@@ -1,5 +1,8 @@
-import { followPromptKind, type FollowKind } from '../src/site/home-follow'
-import { HOME_SIGN_IN_PATH } from '../src/site/home-shape'
+import {
+  followPromptKind,
+  HOME_SIGN_IN_PATH,
+  type FollowKind,
+} from '../src/site/home-follow'
 import { homeText } from '../src/site/home-text'
 import type { Lang } from '../src/site/i18n'
 import { PLUS_MARK } from '../src/site/plus-mark'

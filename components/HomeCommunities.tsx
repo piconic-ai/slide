@@ -1,4 +1,4 @@
-import type { DiscoverCommunity } from '../src/site/home-discover'
+import type { HomeCommunity } from '../src/site/home-newcomers'
 import { homeText } from '../src/site/home-text'
 import type { Lang } from '../src/site/i18n'
 import { FollowOffer } from './FollowOffer'
@@ -6,7 +6,7 @@ import { FollowOffer } from './FollowOffer'
 /** The newest communities as their names alone (F44-AC46). */
 export function HomeCommunities(props: {
   lang: Lang
-  communities: readonly DiscoverCommunity[]
+  communities: readonly HomeCommunity[]
   signedIn: boolean
 }) {
   return (

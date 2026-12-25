@@ -15,7 +15,6 @@ import {
 } from '../publication/test-support'
 import { withoutBfMarks } from '../site/test-bf-marks'
 import { listEventCommunities } from './event-communities-store'
-import { followCommunity } from './follow-store'
 import { listCommunityEventIds, listLinkCommunityIds } from './store'
 import {
   resetCommunities,
@@ -232,17 +231,4 @@ test('F30-AC89: Given a repository event on a private slide, When membership is 
       )
     ).size,
   ).toBe(0)
-})
-
-test('F31-AC3: F30-AC89: Given a repository community follower, When a public slide links its repository, Then the follow feed includes the slide', async () => {
-  await community()
-  await followCommunity(db, { userId: bobId, communityId: id, now: 1 })
-  await publicLink('included', repo)
-  await publicLink('excluded', repo + '-other')
-  const home = await open('/api/home/communities', bob)
-  expect(await home.json()).toMatchObject({
-    talks: [{ href: '/@owner/included', community: { href: '/@group' } }],
-  })
-  const feed = await open('/api/home/following-slides', bob)
-  expect(await feed.json()).toMatchObject([{ href: '/@owner/included' }])
 })
