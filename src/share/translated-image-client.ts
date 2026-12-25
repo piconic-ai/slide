@@ -43,8 +43,10 @@ type State = Slot &
   (Pending | { kind: 'ready'; layer: HTMLImageElement } | Original)
 
 /**
- * The path of the image on the screen: of the widths of one, the chosen one. A
- * picture of the author's own has none: it is not the slide's first page.
+ * The path of the image on the screen: of the widths of one, the chosen one.
+ * A window made wider later keeps the image it has in the other language, since
+ * a cover changes once and no more (F50-AC252). A picture of the author's own
+ * has no path: it is not the slide's first page.
  */
 function shownPath(image: HTMLImageElement) {
   if (image.getAttribute('data-own') !== null) return ''
