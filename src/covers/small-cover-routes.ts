@@ -20,8 +20,8 @@ import {
   OUTSIDE_COVER_SECONDS,
   parseSmallCoverUrl,
   type SmallCoverName,
-  type SmallCoverWidth,
 } from './small-cover'
+import type { SmallCoverWidth } from './small-cover-path'
 import { parseTranslatedCoverUrl } from './translated-image-shot'
 import { takeTranslatedCoverShot } from './translated-image-shot-routes'
 

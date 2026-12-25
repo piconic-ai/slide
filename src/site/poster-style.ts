@@ -1,0 +1,243 @@
+import { html, raw } from 'hono/html'
+import { SLIDE_COLOURS } from '../decks/slide-colours'
+import { slideColours } from './design-tokens'
+import { NAME_SPACING } from './name-width'
+import { POSTER_SIZES } from './poster-shape'
+
+const colours = SLIDE_COLOURS.map((name) => {
+  const [author, reader] = slideColours[name]
+  return `[data-colours='${name}']{--slide-author:${author};--slide-reader:${reader}}`
+}).join('')
+
+const sizes = POSTER_SIZES.map(
+  ({ wide, middle, half, narrow }, n) =>
+    `[data-size='${n}']{--wide:${wide};--middle:${middle};--half:${half};--narrow:${narrow}}`,
+).join('')
+
+const digits = ['tens', 'ones', 'tenths', 'hundredths']
+  .flatMap((place) =>
+    Array.from(
+      { length: 9 },
+      (_, n) => `[data-${place}='${n + 1}']{--${place}:${n + 1}}`,
+    ),
+  )
+  .join('')
+
+/**
+ * A slide and a poster (DESIGN.md, "かたちで、何か分かる" and "ポスター"):
+ * components/Poster.tsx draws what these name.
+ */
+export const posterStyle = html`<style>
+  ${raw(colours + sizes + digits)}
+  /*
+   * A slide has right angles and a thin edge laid inside it. Two discs look out
+   * from behind its corners while it is touched; it never grows or moves.
+   */
+  .slide {
+    --disc: clamp(7px, 0.9vw, 14px);
+    position: relative;
+    display: block;
+    isolation: isolate;
+    color: inherit;
+    text-decoration: none;
+  }
+  .slide::before,
+  .slide::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    width: calc(2 * var(--disc));
+    height: calc(2 * var(--disc));
+    border-radius: 50%;
+    scale: 0;
+  }
+  .slide::before {
+    left: calc(-1 * var(--disc));
+    top: calc(-1 * var(--disc));
+    background: var(--slide-author);
+  }
+  .slide::after {
+    right: calc(-1 * var(--disc));
+    bottom: calc(-1 * var(--disc));
+    background: var(--slide-reader);
+  }
+  .slide:focus-visible::before,
+  .slide:focus-visible::after {
+    scale: 1;
+  }
+  @media (hover: hover) {
+    .slide:hover::before,
+    .slide:hover::after {
+      scale: 1;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .slide::before,
+    .slide::after {
+      transition: scale 90ms ease-in;
+    }
+    .slide:is(:hover, :focus-visible)::before,
+    .slide:is(:hover, :focus-visible)::after {
+      transition: scale var(--pop-time) var(--pop);
+    }
+  }
+  .slide-face {
+    position: relative;
+    display: block;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    container-type: inline-size;
+    background: var(--card);
+  }
+  .slide-face::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    box-shadow: inset 0 0 0 1.5px var(--border);
+    pointer-events: none;
+  }
+  @media (forced-colors: active) {
+    .slide-face::after {
+      box-shadow: none;
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
+  }
+  .slide-face > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .slide-face > img[hidden] {
+    display: none;
+  }
+  /* The title stands where there is no picture: none was given, or it failed
+     and the script hid it (src/site/cover-fallback-client.ts). */
+  .slide-title {
+    position: absolute;
+    inset: 0;
+    display: -webkit-box;
+    box-sizing: border-box;
+    height: fit-content;
+    max-height: 100%;
+    margin: auto 0;
+    padding: 0 7cqi;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    font: 800 10cqi / 1.3 var(--font-head);
+    word-break: auto-phrase;
+  }
+  @media (scripting: enabled) {
+    .slide-face:has(> img:not([hidden])) > .slide-title {
+      visibility: hidden;
+    }
+  }
+
+  /* The newest gathering is as wide as the page, the others stand in twos. */
+  .posters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(60px, 5.9vw, 92px) clamp(32px, 4.4vw, 64px);
+  }
+  .poster {
+    display: grid;
+    align-content: start;
+    gap: clamp(8px, 1vw, 15px);
+    min-width: 0;
+  }
+  .poster:first-child {
+    grid-column: 1 / -1;
+    gap: clamp(10px, 1.55vw, 22px);
+  }
+  /* Names stand on one line, and covers hang from one line. */
+  .poster:not(:first-child) {
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    row-gap: clamp(8px, 1vw, 15px);
+  }
+  .poster-name {
+    align-self: end;
+    margin: 0;
+    overflow-x: clip;
+    container-type: inline-size;
+  }
+  /*
+   * As wide as the covers under it, by the width of the name in ems. Set the
+   * smallest it may be, it goes on in a second line. The box is wider than the
+   * covers by as much as the name is larger than that, so that a face that is
+   * not here yet does not break the one line of the others.
+   */
+  .poster-name > a {
+    --least: 34px;
+    --most: min(25svh, 260px);
+    --ems: calc(
+      var(--tens, 0) * 10 + var(--ones, 0) + var(--tenths, 0) / 10 +
+        var(--hundredths, 0) / 100
+    );
+    --size: clamp(var(--least), 100cqi / var(--ems), var(--most));
+    display: grid;
+    align-content: center;
+    min-height: 44px;
+    margin-right: calc(var(--least) - var(--size));
+    color: inherit;
+    font-size: var(--size);
+    line-height: max(1.06em, 1.25 * var(--least));
+    letter-spacing: ${NAME_SPACING}em;
+    text-decoration: none;
+  }
+  @container (max-width: 619px) {
+    .poster-name > a {
+      --least: 26px;
+    }
+  }
+  @media (min-width: 761px) {
+    .poster:not(:first-child) > .poster-name > a {
+      --most: 110px;
+    }
+  }
+  .poster-name:has(> a:focus-visible) {
+    outline: 4px solid var(--ring);
+    outline-offset: 3px;
+  }
+  .poster-name > a:focus-visible {
+    outline: none;
+  }
+  .poster-slides {
+    display: grid;
+    grid-template-columns: repeat(var(--half), minmax(0, 1fr));
+    align-content: start;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .poster:first-child > .poster-slides {
+    grid-template-columns: repeat(var(--wide), minmax(0, 1fr));
+  }
+  @media (max-width: 1099px) {
+    .poster:first-child > .poster-slides {
+      grid-template-columns: repeat(var(--middle), minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 760px) {
+    .posters {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .poster:not(:first-child) {
+      grid-row: auto;
+      grid-template-rows: none;
+    }
+    .poster > .poster-slides {
+      grid-template-columns: repeat(var(--narrow), minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 379px) {
+    .poster > .poster-slides:not([data-size='0'], [data-size='1']) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+</style>`

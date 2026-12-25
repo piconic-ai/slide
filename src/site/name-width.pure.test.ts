@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { nameWidth, widthDigits } from './name-width'
+import { nameWidth } from './name-width'
 
 test.each([
   // Measured in Chromium 2026-12-26, in the service's own files at 100px.
@@ -31,16 +31,3 @@ test('Given characters that neither face has, When the width is worked out, Then
   expect(nameWidth('')).toBe(0.1)
   expect(nameWidth('長'.repeat(500))).toBe(99.99)
 })
-
-test.each([
-  [99.99, [9, 9, 9, 9]],
-  [14.03, [1, 4, undefined, 3]],
-  [7, [undefined, 7, undefined, undefined]],
-  [20.5, [2, undefined, 5, undefined]],
-  [0.1, [undefined, undefined, 1, undefined]],
-])(
-  'Given a width of %d ems, When it is brought to the stylesheet, Then each digit has its attribute, and a zero has none',
-  (width, digits) => {
-    expect(Object.values(widthDigits(width))).toEqual(digits)
-  },
-)

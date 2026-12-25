@@ -57,18 +57,3 @@ export function nameWidth(name: string): number {
   }
   return Math.min(99.99, Math.ceil(Math.max(width, 0.1) * 100 - 1e-6) / 100)
 }
-
-/**
- * A width as the attributes that bring it to the stylesheet, a digit each: the
- * pages' policy lets no element bring a style of its own.
- */
-export function widthDigits(width: number) {
-  const all = Math.round(width * 100)
-  const digit = (place: number) => Math.floor(all / place) % 10 || undefined
-  return {
-    'data-tens': digit(1000),
-    'data-ones': digit(100),
-    'data-tenths': digit(10),
-    'data-hundredths': digit(1),
-  }
-}

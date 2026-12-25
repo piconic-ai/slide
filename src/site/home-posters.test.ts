@@ -75,6 +75,14 @@ async function cardsOn(path: string, cookie = '') {
   ).map(({ attribs }) => ({ href: attribs.href, title: attribs['aria-label'] }))
 }
 
+type More = Readonly<{ html: string; next: GatheringAfter | null }>
+/** The names of the posters in what the service sends to be added. */
+const namesIn = (html: string) =>
+  DomUtils.findAll(
+    ({ attribs }) => attribs.class === 'poster-name',
+    parseDocument(html).children,
+  ).map((name) => DomUtils.textContent(name))
+
 const all = { limit: 100, after: null }
 const slidesOf = ({ posters }: Posters) =>
   posters.map(({ slides }) => slides.map(({ title }) => title))
@@ -338,8 +346,8 @@ test('F44-AC39, F44-AC50: Given more gatherings than the top page shows, When th
   const response = await more(first.next!)
   expect(response.status).toBe(200)
   expect(response.headers.get('Cache-Control')).toBe('public, max-age=60')
-  const page = (await response.json()) as Posters
-  expect(page.posters.map(({ title }) => title)).toEqual(
+  const page = (await response.json()) as More
+  expect(namesIn(page.html)).toEqual(
     Array.from({ length: 10 }, (_, n) => `https://meet.example/${10 - n}`),
   )
   expect(page.next).not.toBeNull()
@@ -349,7 +357,7 @@ test('F44-AC39, F44-AC50: Given more gatherings than the top page shows, When th
     .values({ muter_user_id: OWNER_ID, muted_user_id: BOB, created_at: 5 })
   const mine = await more(first.next!, alice)
   expect(mine.headers.get('Cache-Control')).toBe('private, no-store')
-  expect(await mine.json()).toEqual({ posters: [], next: null })
+  expect(await mine.json()).toEqual({ html: '', next: null })
 })
 
 test.each([

@@ -1,3 +1,5 @@
+/** @jsxImportSource hono/jsx */
+import { Poster } from '@/components/Poster'
 import { defineHandler } from '@/zero/server'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
@@ -6,37 +8,16 @@ import { listPosters } from '../../../site/home-gatherings-store'
 import { parsePosterPage } from '../../../site/home-more-query'
 import { HOME_POSTERS_STEP } from '../../../site/home-posters'
 
-const posterSchema = z.strictObject({
-  title: z.string(),
-  href: z.string(),
-  slides: z
-    .array(
-      z.strictObject({
-        title: z.string(),
-        href: z.string(),
-        cover: z
-          .discriminatedUnion('kind', [
-            z.strictObject({ kind: z.literal('deployment'), id: z.string() }),
-            z.strictObject({
-              kind: z.literal('external-talk'),
-              id: z.number(),
-            }),
-          ])
-          .nullable(),
-      }),
-    )
-    .readonly(),
-})
-
 /**
- * The posters "show more" adds after those on the top page (F44-AC39), without
+ * The posters "show more" adds after those on the top page (F44-AC39), drawn as
+ * they stand there: a poster has nothing for a script to do. They come without
  * the slides of the people the reader muted or blocked (F44-AC50). Every
  * visitor who is not signed in gets the same, so a shared cache may keep it for
  * a minute.
  */
 export default defineHandler({
   response: z.strictObject({
-    posters: z.array(posterSchema).readonly(),
+    html: z.string(),
     next: z.strictObject({ at: z.number(), key: z.string() }).nullable(),
   }),
 })(async (c) => {
@@ -49,5 +30,12 @@ export default defineHandler({
     viewer === null ? 'public, max-age=60' : 'private, no-store',
   )
   c.header('Vary', 'Cookie', { append: true })
-  return listPosters(c.env.DB, viewer, { limit: HOME_POSTERS_STEP, after })
+  const { posters, next } = await listPosters(c.env.DB, viewer, {
+    limit: HOME_POSTERS_STEP,
+    after,
+  })
+  const html = posters.map((poster) =>
+    String(<Poster poster={poster} first={false} />),
+  )
+  return { html: html.join(''), next }
 })
