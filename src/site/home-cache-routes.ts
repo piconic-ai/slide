@@ -6,6 +6,7 @@ import { homeCacheKey, type SharedPart } from './home-cache'
 import type { HomeLists } from './home-content'
 import { cachedEntrypointsOf } from '../app/cached-entrypoints'
 import { readHomeGeneration } from './home-generation-store'
+import { homeListsSchema } from './home-shared-routes'
 
 let homeApp: Hono<{ Bindings: Env }> | undefined
 
@@ -57,8 +58,8 @@ export async function sharedHomeLists(
   lang: Lang,
 ): Promise<HomeLists | null> {
   const shared = await readShared(c, lang, 'lists')
-  // Written by the same build, which is part of the key.
-  return shared && shared.response.json<HomeLists>().catch(() => null)
+  const kept = await shared?.response.json().catch(() => null)
+  return homeListsSchema.safeParse(kept).data ?? null
 }
 
 /** The page of the current generation, to a visitor who may share it. */

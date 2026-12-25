@@ -1,7 +1,9 @@
 import { createFactory } from 'hono/factory'
 import { z } from 'zod'
+import type { CoverOf } from '../covers/small-cover-path'
 import { SLIDE_COLOURS } from '../decks/slide-colours'
 import { COMMUNITY_COLORS } from './cover-pattern'
+import type { HomeLists } from './home-content'
 import type { NoticeVariables } from '../maintenance/notice-middleware'
 
 export type HomeEnv = { Bindings: Env; Variables: NoticeVariables }
@@ -46,6 +48,33 @@ export const homeSlideSchema = z.strictObject({
   colours: z.enum(SLIDE_COLOURS),
   previewPages: z.array(z.string()).readonly(),
   translationAllowed: z.boolean().optional(),
+})
+
+const coverSchema: z.ZodType<CoverOf> = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('deployment'), id: z.string() }),
+  z.strictObject({ kind: z.literal('external-talk'), id: z.number() }),
+])
+
+/** The slides of the page as the shared cache kept them (home-cache-routes.ts). */
+export const homeListsSchema: z.ZodType<HomeLists> = z.strictObject({
+  posters: z.array(
+    z.strictObject({
+      title: z.string(),
+      width: z.number(),
+      href: z.string(),
+      slides: z.array(
+        z.strictObject({
+          title: z.string(),
+          href: z.string(),
+          cover: coverSchema.nullable(),
+          colours: z.enum(SLIDE_COLOURS),
+        }),
+      ),
+    }),
+  ),
+  next: z.strictObject({ at: z.number(), key: z.string() }).nullable(),
+  slides: z.array(homeSlideSchema),
+  moreSlides: z.boolean(),
 })
 
 export const cardImageSchema = z.strictObject({

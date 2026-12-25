@@ -252,6 +252,23 @@ test.each(['mutes', 'blocks'] as const)(
   },
 )
 
+test.each(['{}', '{"posters":[{}],"next":null,"slides":[]}', '{"posters":['])(
+  'F44-AC48: Given a cache that answers %s for the slides, when a member opens the page, then the slides are read for them',
+  async (kept) => {
+    const member = await signIn(env, 'careful', { id: 'careful' })
+    const response = await server.fetch(
+      new Request(TEST_ORIGIN + '/', { headers: { Cookie: member } }),
+      env,
+      {
+        exports: { AnonymousHome: { fetch: async () => new Response(kept) } },
+        waitUntil() {},
+      } as unknown as ExecutionContext,
+    )
+    expect(response.status).toBe(200)
+    expect(await response.text()).toContain('/@owner/first')
+  },
+)
+
 test('Given a cached deck, when its publication is withdrawn, then an old ETag and a stale internal request cannot return the deck', async () => {
   const cache = transport()
   await seedPublic(env.DB, 'removed', 30, 'Removed deck')
