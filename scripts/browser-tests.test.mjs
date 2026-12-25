@@ -101,7 +101,7 @@ const KNOWN = {
   'src/site/footer-github.browser.test.ts': 4,
   'src/site/home-flip.browser.test.ts': 3,
   'src/site/home-list-title-translation.browser.test.ts': 2,
-  'src/site/home-page.browser.test.ts': 7,
+  'src/site/home-page.browser.test.ts': 8,
   'src/site/login-prompt.browser.test.ts': 12,
   'src/site/narrow.browser.test.ts': 27,
   'src/site/router.browser.test.ts': 24,

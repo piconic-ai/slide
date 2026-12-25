@@ -7,7 +7,13 @@ import {
   seedCommunity,
   seedTalkLink,
 } from '../communities/test-communities'
-import { accounts, communityFollows, follows, profiles } from '../db/schema'
+import {
+  accounts,
+  communityFollows,
+  decks,
+  follows,
+  profiles,
+} from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import { openPage } from '../drops/test-browser'
 import {
@@ -370,6 +376,27 @@ test('F44-AC13, F44-AC14, F44-AC25, F44-AC39, F44-AC43: Given six gatherings and
   expect(await focused(page)).toBe('Alone 4')
   await page.context().close()
 }, 60_000)
+
+test('F44-AC13: Given every slide of the page on the screen, When the reader asks for more and the last one is gone meanwhile, Then the way to more goes away and the focus stays in the list', async () => {
+  for (let n = 1; n <= 6; n += 1) await talk(100 + n, `Alone ${n}`)
+  const context = await browser.newContext({
+    locale: 'ja-JP',
+    viewport: { width: 1920, height: 1000 },
+  })
+  const { page } = await openPage(browser, env, '/', { context })
+  await orm
+    .update(decks)
+    .set({ public_deployment_id: null })
+    .where(eq(decks.id, `t${count - 5}`))
+
+  await more(page).press('Enter')
+  await expect.poll(() => more(page).count(), POLL).toBe(0)
+  expect(await names(page.locator('.home-slides a.slide'))).toEqual(
+    [6, 5, 4, 3, 2].map((n) => `Alone ${n}`),
+  )
+  await expect.poll(() => focused(page), POLL).toBe('Alone 2')
+  await context.close()
+})
 
 test('F44-AC47, F52-AC5: Given a poster, When a cover is pointed at or reached by the keyboard, Then the two colours of that slide alone look out from its corners, and nothing changes its size or place', async () => {
   await gathering('会', 4, 100)
