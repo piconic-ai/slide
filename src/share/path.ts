@@ -1,6 +1,8 @@
 import { routeOf } from '@/zero/shared'
-import { deckSlugSchema, type DeckSlug } from '../decks/deck-id'
-import { handleSchema, type Handle } from './handle'
+import type { DeckSlug } from '../decks/deck-id'
+import { isDeckSlug } from '../decks/deck-name'
+import type { Handle } from './handle'
+import { isHandle } from './handle-name'
 
 export type SharePath =
   | Readonly<{ kind: 'deck'; handle: Handle; slug: DeckSlug }>
@@ -68,21 +70,18 @@ export function parseSharePath(pathname: string): SharePath {
   if (!decoded) return invalid
   const [handleSegment = '', slugSegment, pageSegment] = decoded
   if (!handleSegment.startsWith('@')) return invalid
-  const handle = handleSchema.safeParse(handleSegment.slice(1).toLowerCase())
-  if (!handle.success) return invalid
+  const handle = handleSegment.slice(1).toLowerCase()
+  if (!isHandle(handle)) return invalid
   if (slugSegment === undefined)
-    return spelled(pathname, profilePath(handle.data), {
-      kind: 'profile',
-      handle: handle.data,
-    })
-  const list = profileListOf(handle.data, slugSegment.toLowerCase())
+    return spelled(pathname, profilePath(handle), { kind: 'profile', handle })
+  const list = profileListOf(handle, slugSegment.toLowerCase())
   if (list !== null)
     return pageSegment === undefined
       ? spelled(pathname, list.canonical, list.path)
       : invalid
-  const slug = deckSlugSchema.safeParse(slugSegment.toLowerCase())
-  if (!slug.success) return invalid
-  const deck = { handle: handle.data, slug: slug.data }
+  const slug = slugSegment.toLowerCase()
+  if (!isDeckSlug(slug)) return invalid
+  const deck = { handle, slug }
   if (pageSegment === undefined)
     return spelled(pathname, sharePath(deck.handle, deck.slug), {
       kind: 'deck',

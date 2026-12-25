@@ -3,8 +3,6 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import { barefoot } from '@barefootjs/hono/vite'
 // @ts-expect-error -- a plain ES module without type declarations
-import { zodJitlessBanner } from './scripts/zod-jitless.mjs'
-// @ts-expect-error -- a plain ES module without type declarations
 import { renderHome } from './scripts/home-ssg.mjs'
 
 // @ts-expect-error -- build helpers run as native ES modules
@@ -49,7 +47,6 @@ export default defineConfig({
         'picture-client': resolve(HERE, 'src/profile/picture-client.ts'),
       },
       output: {
-        banner: zodJitlessBanner,
         entryFileNames: (chunk) =>
           chunk.name === 'router' || chunk.name === 'picture-client'
             ? 'assets/[name].js'

@@ -17,7 +17,7 @@ import {
 } from './edit-page'
 import { adminNoticeOf, type AdminNotice } from './admin-notice'
 import { listCommunityModerators } from './moderator-store'
-import { noticeSchema } from './moderator-text'
+import { moderatorNoticeOf } from './moderator-text'
 import { listCommunityAdmins } from './admin-store'
 import { findCommunity, isCommunityAdmin } from './page-store'
 
@@ -85,7 +85,7 @@ export const editPage = async <E extends AppEnv>(
           ...input,
           admins,
           moderators,
-          moderatorNotice: noticeSchema.safeParse(c.req.query('notice')).data,
+          moderatorNotice: moderatorNoticeOf(c.req.query('notice')),
         },
         lang,
       ),

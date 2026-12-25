@@ -1,14 +1,17 @@
-import { z } from 'zod'
 import { messages } from '../site/i18n'
 
-export const noticeSchema = z.enum([
+const MODERATOR_NOTICES = [
   'moderator-added',
   'moderator-already',
   'moderator-removed',
   'moderator-unknown',
   'moderator-absent',
-])
-export type ModeratorNotice = z.infer<typeof noticeSchema>
+] as const
+export type ModeratorNotice = (typeof MODERATOR_NOTICES)[number]
+
+/** What became of an appointment, as an address or an answer names it. */
+export const moderatorNoticeOf = (value: unknown) =>
+  MODERATOR_NOTICES.find((notice) => notice === value)
 
 export const moderatorText = messages({
   ja: {

@@ -1,11 +1,10 @@
 import { routeOf } from '@/zero/shared'
-import { z } from 'zod'
 import { messages } from '../site/i18n'
 
 export const ownershipDisputePath = (deckId: string) =>
   routeOf('GET /reports/authorship/:deck', { params: { deck: deckId } })
 
-export const registrationNotice = z.enum([
+const REGISTRATION_NOTICES = [
   'url_invalid',
   'url_scheme',
   'url_credentials',
@@ -15,8 +14,12 @@ export const registrationNotice = z.enum([
   'new_author_limit',
   'daily_starts_exceeded',
   'not_allowed',
-])
-export type RegistrationNotice = z.infer<typeof registrationNotice>
+] as const
+export type RegistrationNotice = (typeof REGISTRATION_NOTICES)[number]
+
+/** The refusal that an address names, if it names one. */
+export const registrationNoticeOf = (value: string | undefined) =>
+  REGISTRATION_NOTICES.find((notice) => notice === value)
 
 /** Why a registration was refused, as the registration gives it. */
 export type RegistrationRefusal =

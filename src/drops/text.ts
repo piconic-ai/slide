@@ -1,4 +1,4 @@
-import { reasonLabel } from '../decks/history'
+import { reasonLabel } from '../decks/failure-reason'
 import { dayTimeFormats } from '../share/dates'
 import { messages, type Lang } from '../site/i18n'
 import type { DropRefusal } from './precheck'

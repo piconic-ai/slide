@@ -35,6 +35,8 @@
 
 部品はディレクトリで入れ子にせず、`components/` に平らに置く。どの機能がどの部品でできているか、どの部品がいくつの機能に共有されているかは、ファイルの置き場所ではなく import で決まる。調べるには `node scripts/components.mjs`(機能ごとの一覧、`<機能>` で部品の木、`--shared`、`--uses <部品>`)を使う。ページが書いている生の `<button>`・`<input>`・`<form>` などの数(機能ごと)と、CSS のクラスの使用数・未定義・未使用・1 回だけは、`node scripts/classes.mjs`(`--raw`、`--undefined`、`--unused`、`--once`、`<クラス>`)で調べる。リテラルの class 属性だけを読むので、動的に作るクラス名と UnoCSS のユーティリティは、見えない(限界は `scripts/classes-query.mjs` の先頭にある)。
 
+ブラウザーに届くもの(client の部品と、`vite*.config.ts` の入口)は、import をたどった先でも、zod、drizzle-orm、better-auth を読み込まない。zod は gzip で 40 KB あり、一時はトップの JS の 3 分の 1 を占めていた。ハンドル、スライドの名前、決まった語のように、形だけを確かめるときは、zod を読まない関数(`isHandle`、`isDeckSlug`、`registrationNoticeOf`)を使う。`scripts/client-imports.test.mjs` が見る。
+
 サーバーコンポーネントが触れてよいものは pages の層に近く(`fetch` も使えない)、`scripts/layers.test.mjs` が見る。client の部品は調べないが、`@/zero/server` を読み込むと落ちる。BarefootJS は、サーバーコンポーネントに client の部品へ渡す関数(BF004)、イベントハンドラーと `ref`(BF005)、`/* @client */`(BF006)、`Context.Provider`(BF007)、key のない `.map()`(BF023)を書くとコンパイルを止める。コンパイルが通っても起きる落とし穴は、piconic-ai/barefootjs#4157 にある。レビューでは、特に次を見る。
 
 - 関数を client の部品へ渡していないこと(BF004 は、オブジェクトの中の関数や、関数の呼び出しの戻り値を見逃す)。
