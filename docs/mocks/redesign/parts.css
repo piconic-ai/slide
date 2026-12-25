@@ -197,6 +197,9 @@ textarea {
   gap: 20px;
 }
 .site-header .brand {
+  display: grid;
+  align-items: center;
+  min-height: 44px;
   margin-right: auto;
   font: 800 26px/1 var(--head);
   letter-spacing: -0.01em;
@@ -408,7 +411,7 @@ textarea.input {
 .toggle-group span {
   display: grid;
   place-items: center;
-  min-height: 42px;
+  min-height: 44px;
   padding: 0 20px;
   border-radius: 99px;
   font: 700 var(--note) / 1 var(--head);
@@ -503,6 +506,7 @@ textarea.input {
 }
 .tabs button {
   flex: none;
+  min-width: 44px;
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -698,6 +702,9 @@ textarea.input {
   line-height: 1.2;
 }
 .fit a {
+  display: grid;
+  align-content: center;
+  min-height: 44px;
   text-decoration: none;
 }
 .posters {
@@ -764,6 +771,11 @@ textarea.input {
 .person a {
   display: block;
 }
+.words a {
+  display: grid;
+  align-items: center;
+  min-height: 44px;
+}
 .person .avatar {
   margin-bottom: 12px;
 }
@@ -773,6 +785,7 @@ textarea.input {
   top: calc(clamp(104px, 9.6vw, 140px) - 36px);
 }
 .plus {
+  flex: none;
   display: grid;
   place-items: center;
   width: 44px;
@@ -824,6 +837,13 @@ textarea.input {
   font-size: clamp(17px, 1.5vw, 20px);
   font-weight: 700;
   line-height: 1.45;
+}
+/* A line of words takes 44px to press without moving what stands around it. */
+.row h3 a,
+.label a {
+  display: inline-block;
+  padding-block: 12px;
+  margin-block: -12px;
 }
 .row h3 a {
   text-decoration: none;
@@ -929,6 +949,7 @@ textarea.input {
     font-size: 21px;
   }
   .site-header .main {
+    flex: none;
     width: 44px;
     padding: 0;
   }
