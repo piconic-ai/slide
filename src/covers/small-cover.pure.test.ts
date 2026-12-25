@@ -6,8 +6,7 @@ import {
   parseSmallCoverUrl,
   SMALL_COVER_WIDTHS,
   smallCoverPath,
-  smallCoverTag,
-  smallCoverUrl,
+  smallCoverName,
 } from './small-cover'
 
 const id = '0f8fad5b-d9cb-469f-a165-70867728950e'
@@ -34,14 +33,20 @@ test.each([
   expect(parseSmallCover(w, file)).toBeNull()
 })
 
-test('Given a cover and a width, When its internal URL is made, Then it reads back as both, holds the revision of the cover, and another width or cover has a URL of its own', () => {
-  const url = smallCoverUrl(source, 480)
+test('Given a cover and a width, When it is named, Then the internal URL reads back as both and holds the revision of the cover, and a reader is told only a digest', async () => {
+  const { url, tag } = await smallCoverName(source, 480)
 
   expect(parseSmallCoverUrl(url)).toEqual({ source, width: 480 })
-  expect(smallCoverUrl(source, 960)).not.toBe(url)
-  expect(smallCoverUrl(source + '/2', 480)).not.toBe(url)
   expect(url).toContain(encodeURIComponent('/v2/'))
-  expect(url).toContain(smallCoverTag(source, 480))
+  expect(tag).toMatch(/^s1\/480\/[0-9a-f]{64}$/)
+  for (const naming of [
+    smallCoverName(source, 960),
+    smallCoverName(source + '/2', 480),
+  ]) {
+    const other = await naming
+    expect(other.url).not.toBe(url)
+    expect(other.tag).not.toBe(tag)
+  }
 })
 
 test.each([

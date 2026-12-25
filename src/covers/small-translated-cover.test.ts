@@ -146,11 +146,18 @@ test.each([
       }),
   ],
   ['is not there', () => new Response(null, { status: 404 })],
+  [
+    'cannot be asked for',
+    () => {
+      throw new Error('gone')
+    },
+  ],
 ])(
   'Given a translated cover that %s, When the small one is asked for, Then the answer is that of the whole one',
   async (_name, answer) => {
     const id = await seedPublic(db, 'talk', 1, 'Talk')
     const { get, translated } = serviceWith(answer)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
     const said = async (path: string) => {
       const response = await get(path)
       const { status, headers } = response
@@ -165,11 +172,22 @@ test.each([
   },
 )
 
+test.each(['%65n', 'EN', 'en-US', 'fr'])(
+  'F50-AC247: Given the language spelled %s, When a small translated cover is asked for, Then it is not found and nothing is asked for',
+  async (language) => {
+    const id = await seedPublic(db, 'talk', 1, 'Talk')
+    const { get, translated } = serviceWith(picture)
+    const path = small(id).replace('/en/', `/${language}/`)
+
+    expect((await get(path)).status).toBe(404)
+    expect(translated).not.toHaveBeenCalled()
+  },
+)
+
 test('F44-AC55: Given a path that names none, slides that are stopped, or an author who allows no translation, When the small translated cover is asked for, Then it is not found and nothing is asked for', async () => {
   const id = await seedPublic(db, 'talk', 1, 'Talk')
   const { get, translated } = serviceWith(picture)
 
-  expect((await get('/covers/small/480/fr/' + id + '.webp')).status).toBe(404)
   expect((await get('/covers/small/481/en/' + id + '.webp')).status).toBe(404)
   expect((await get('/covers/small/480/en/talk.webp')).status).toBe(404)
   await setTranslationAllowed(db, OWNER_ID, false, 2)

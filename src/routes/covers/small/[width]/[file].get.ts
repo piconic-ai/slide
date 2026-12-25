@@ -4,7 +4,7 @@ import { storedFileUrl } from '../../../../preview/stored-file'
 import { coverUrl } from '../../../../share/cover'
 import { defineHandler, notFound } from '../../../../covers/cover-shared-routes'
 import { shotUrl } from '../../../../covers/shot'
-import { parseSmallCover } from '../../../../covers/small-cover'
+import { parseSmallCover, smallCoverName } from '../../../../covers/small-cover'
 import {
   answerSmallCover,
   smallCover,
@@ -33,5 +33,6 @@ export default defineHandler({
   const source = cover.file
     ? storedFileUrl({ deploymentId, ...cover.file })
     : shotUrl({ kind: 'cover', deploymentId })
-  return answerSmallCover(c, smallCover(c, source, width), itself)
+  const name = await smallCoverName(source, width)
+  return answerSmallCover(c, smallCover(c, name), itself)
 })

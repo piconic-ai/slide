@@ -1,5 +1,6 @@
 import { routeOf } from '@/zero/shared'
 import { z } from 'zod'
+import { hexDigest } from '../uploads/stored-objects'
 
 /**
  * Bumped whenever a cover made small would come out different, so old cache
@@ -33,11 +34,30 @@ export function parseSmallCover(
 }
 
 /**
- * The internal URL of a cover made small. It is the cache key: the width, and
- * the internal URL of the cover itself, which names bytes that never change.
+ * How a cover made small is called: by the internal cache, and to a reader who
+ * asks whether the copy at hand is still good.
  */
-export const smallCoverUrl = (source: string, width: SmallCoverWidth) =>
-  `${INTERNAL_HOST}/${SMALL_COVER_REVISION}/${width}/${encodeURIComponent(source)}`
+export type SmallCoverName = Readonly<{ url: string; tag: string }>
+
+/**
+ * The internal URL is the cache key: the width, and the internal URL of the
+ * cover itself, which names bytes that never change. That one may say where a
+ * file lies in the storage, so a reader is told only its digest.
+ */
+export async function smallCoverName(
+  source: string,
+  width: SmallCoverWidth,
+): Promise<SmallCoverName> {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(source),
+  )
+  const name = `${SMALL_COVER_REVISION}/${width}`
+  return {
+    url: `${INTERNAL_HOST}/${name}/${encodeURIComponent(source)}`,
+    tag: `${name}/${hexDigest(digest)}`,
+  }
+}
 
 /** The cover and the width an internal URL names, or null for any other URL. */
 export function parseSmallCoverUrl(
@@ -55,10 +75,6 @@ export function parseSmallCoverUrl(
     return null
   }
 }
-
-/** Names a cover made small, for a reader's revalidation. */
-export const smallCoverTag = (source: string, width: SmallCoverWidth) =>
-  new URL(smallCoverUrl(source, width)).pathname.slice(1)
 
 const SIGNATURES: readonly (readonly [number, string])[][] = [
   [[0, '\u00ff\u00d8\u00ff']], // JPEG

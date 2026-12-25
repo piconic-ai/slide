@@ -5,15 +5,17 @@ import {
 import { matchesIfNoneMatch, weakEtag } from '../preview/etag'
 import { serveStoredFile } from '../preview/stored-file-store'
 import { parseStoredFileUrl } from '../preview/stored-file'
-import { COVER_CACHE, type CoverContext } from './cover-shared-routes'
+import {
+  COVER_CACHE,
+  retryLater,
+  type CoverContext,
+} from './cover-shared-routes'
 import { takeCoverShot } from './serve-routes'
 import { NO_STORE_HEADERS, parseShotUrl } from './shot'
 import {
   isPixels,
   parseSmallCoverUrl,
-  smallCoverTag,
-  smallCoverUrl,
-  type SmallCoverWidth,
+  type SmallCoverName,
 } from './small-cover'
 import { parseTranslatedCoverUrl } from './translated-image-shot'
 import { takeTranslatedCoverShot } from './translated-image-shot-routes'
@@ -40,6 +42,15 @@ const notSmaller = (seconds: 60 | 3600) =>
   })
 const none = () =>
   new Response(null, { status: 404, headers: NO_STORE_HEADERS })
+
+/**
+ * The cache that keeps a cover broke off. It may have spent an allowance or
+ * started a browser, so the cover is not asked for a second time.
+ */
+function brokenOff(error: unknown) {
+  console.warn('A cover could not be read', error)
+  return new Response(null, { status: 502, headers: NO_STORE_HEADERS })
+}
 
 /**
  * What the binding would say again: no picture, one with too many pixels, a
@@ -98,9 +109,14 @@ export async function takeSmallCover(
 ): Promise<Response> {
   const asked =
     request.method === 'GET' ? parseSmallCoverUrl(request.url) : null
-  const cover =
-    asked && (await coverItself(env, cached, asked.source, waitUntil))
-  if (!asked || !cover) return none()
+  if (!asked) return none()
+  let cover: Awaited<ReturnType<typeof coverItself>>
+  try {
+    cover = await coverItself(env, cached, asked.source, waitUntil)
+  } catch (error) {
+    return brokenOff(error)
+  }
+  if (!cover) return none()
   const { answer, deploymentId } = cover
   // Why there is no translated cover is told in words.
   const inWords = answer.headers.get('Content-Type') === 'application/json'
@@ -141,13 +157,8 @@ function executionContext(c: CoverContext) {
  * A cover made small, for a reader who may see it: what it is called, its
  * headers, and the image, which is made when it is asked for.
  */
-export function smallCover(
-  c: CoverContext,
-  source: string,
-  width: SmallCoverWidth,
-) {
-  const tag = smallCoverTag(source, width)
-  const internal = new Request(smallCoverUrl(source, width))
+export function smallCover(c: CoverContext, { url, tag }: SmallCoverName) {
+  const internal = new Request(url)
   const ctx = executionContext(c)
   const cached = cachedEntrypointsOf(ctx)
   return {
@@ -221,7 +232,12 @@ export async function answerSmallCover(
   if (c.req.method === 'HEAD') return c.body(null, 200, small.headers)
   const asked = await small.ask()
   if (asked.kind === 'small') return smallCoverAnswer(c, small, asked.image)
-  if (asked.kind === 'none') await asked.answer.body?.cancel()
+  if (asked.kind === 'none') {
+    const { status, headers, body } = asked.answer
+    await body?.cancel()
+    // Led to the cover, a reader would have it taken again at once.
+    if (status >= 500) return retryLater(c, headers.get('Retry-After') ?? '60')
+  }
   c.header('Cache-Control', 'no-store')
   return c.redirect(itself, 302)
 }

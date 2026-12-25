@@ -133,8 +133,10 @@ async function capture(
 /** Another version of a translated cover, to answer with where it is there. */
 type Version = (
   source: string,
-) => Pick<SmallCover, 'tag' | 'headers' | 'ask'> &
-  Readonly<{ answer: (image: Response) => Response }>
+) => Promise<
+  Pick<SmallCover, 'tag' | 'headers' | 'ask'> &
+    Readonly<{ answer: (image: Response) => Response }>
+>
 
 /** The translated cover that a path names. */
 export async function answerTranslatedCoverPath(
@@ -166,7 +168,7 @@ export async function answerTranslatedCover(
   if (access.eligibility !== 'eligible')
     return translatedMissing(access.eligibility)
   const key = await translatedImageShotKey(target, asked.language)
-  const version = versionOf?.(key.url)
+  const version = await versionOf?.(key.url)
   const headers = version?.headers ?? translatedImageHeaders(key.etag)
   if (
     matchesIfNoneMatch(c.req.header('If-None-Match'), version?.tag ?? key.tag)

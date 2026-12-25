@@ -14,7 +14,7 @@ import {
 } from '../publication/test-support'
 import { getPlatformProxy } from '../test-platform'
 import { takeSmallCover } from './small-cover-routes'
-import { smallCoverPath, smallCoverUrl } from './small-cover'
+import { smallCoverName, smallCoverPath } from './small-cover'
 import { shotUrl } from './shot'
 import { pictureIn, slidePicture } from './test-slide-picture'
 
@@ -171,14 +171,37 @@ test.each([
   },
 )
 
-test('F44-AC54: Given a slide the browser could not take yet, When its small cover is asked for, Then the reader is led to the cover, which says when to come back', async () => {
+test('F44-AC54: Given a slide the browser could not take yet, When its small cover is asked for, Then the answer says when to come back, as that of the cover does, and the browser runs no more for it', async () => {
   const id = await seedPublic(db, 'talk', 100, 'Talk')
-  const { env } = envWith(() => new Response(null))
+  const { env, asked } = envWith(() => new Response(null))
+  const said = async (path: string) => {
+    asked.mockClear()
+    const { status, headers } = await get(env, path)
+    return {
+      status,
+      retry: headers.get('Retry-After'),
+      cache: headers.get('Cache-Control'),
+      runs: asked.mock.calls.length,
+    }
+  }
 
-  const response = await get(env, smallCoverPath(id, 480))
+  const small = await said(smallCoverPath(id, 480))
 
-  expect(response.headers.get('Location')).toBe(hosted(id))
-  expect((await get(env, hosted(id))).status).toBe(503)
+  expect(small).toMatchObject({ status: 503, retry: '60', cache: 'no-store' })
+  expect(small).toEqual(await said(hosted(id)))
+})
+
+test('Given an image that lies in the storage, When its small cover is asked for, Then nothing of the answer says where', async () => {
+  const id = await seedPublic(db, 'talk', 100, 'Talk')
+  await nameCover(id, 'img/cover.png', png(300, 200))
+  const { env } = envWith(picture)
+
+  const { headers } = await get(env, smallCoverPath(id, 480), {
+    method: 'HEAD',
+  })
+
+  expect(headers.get('ETag')).toMatch(/^W\/"s1\/480\/[0-9a-f]{64}"$/)
+  expect([...headers].join()).not.toContain('cover.png')
 })
 
 test.each([
@@ -233,7 +256,7 @@ test('Given the internal cache, When a cover is made small, Then the cover itsel
   const small = await takeSmallCover(
     env,
     { CoverShots: { fetch: shots } },
-    new Request(smallCoverUrl(source, 480)),
+    new Request((await smallCoverName(source, 480)).url),
     () => {},
   )
 
@@ -268,7 +291,7 @@ test.each([
     const answer = await takeSmallCover(
       envWith(picture, images).env,
       {},
-      new Request(smallCoverUrl(source, 480)),
+      new Request((await smallCoverName(source, 480)).url),
       () => {},
     )
 
@@ -290,12 +313,30 @@ test('Given a cover that is not there yet, When the small one is asked of the in
   const answer = await takeSmallCover(
     envWith(picture).env,
     { CoverShots: { fetch: async () => failed } },
-    new Request(smallCoverUrl(source, 480)),
+    new Request((await smallCoverName(source, 480)).url),
     () => {},
   )
 
   expect(answer.status).toBe(503)
   expect(answer.headers.get('Retry-After')).toBe('60')
+  expect(answer.headers.get('Cache-Control')).toBe('no-store')
+})
+
+test('Given the cache of covers breaks off, When a small one is asked of the internal cache, Then that is answered and kept by nothing', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const source = shotUrl({
+    kind: 'cover',
+    deploymentId: await seedPublic(db, 'talk', 100, 'Talk'),
+  })
+
+  const answer = await takeSmallCover(
+    envWith(picture).env,
+    { CoverShots: { fetch: () => Promise.reject(new Error('gone')) } },
+    new Request((await smallCoverName(source, 480)).url),
+    () => {},
+  )
+
+  expect(answer.status).toBe(502)
   expect(answer.headers.get('Cache-Control')).toBe('no-store')
 })
 
