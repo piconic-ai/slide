@@ -373,6 +373,8 @@ CREATE INDEX decks_first_published_at ON decks (first_published_at);
 
 SQLite は、放っておくと版の表から読み始めて、この索引を使わない。そこで、スライドの表を外側にする `CROSS JOIN` で書いて、順を決めている(`listNewSlides`、`src/site/home-slides-store.ts`)。`/api/public/slides` の読む行は、ログインしていない人で 50,000 → 44、ログインした人で 50,005 → 49 になった。1 回のアップロードで書く行は 1 行増える。
 
+同じ日に、フォローしている人の新着(`/api/home`)をなくした。上の 0069 の索引は、トップでは使わなくなり、運営の画面が期間で絞るとき(`src/metrics/table-store.ts`)に使う。
+
 ### 索引で減らせないもの
 
 理由と案だけを書く。直さない(問い合わせの作り直しは、この作業の範囲外である)。
@@ -411,7 +413,7 @@ SQLite は、放っておくと版の表から読み始めて、この索引を�
 | COST-AC3 | 単価の表のすべての行に、公式の文書の URL と、確かめた日がある | `scripts/cost/formula.pure.test.mjs` |
 | COST-AC4 | 試験の台本は、本番の origin(`slide.community`、`slideusercontent.com` とその下)を、大文字、末尾の点、ポート、サブドメイン、`http`、全角、`%2E` の綴りでも指定すると、1 本も送らずに断る。台本が送る先(ページが指す先)も、本番なら送らずに止まる | `scripts/load/guard.pure.test.mjs`、`load.pure.test.mjs`、`run.test.mjs`(プロセスとして) |
 | COST-AC5 | 試験の台本は、ローカルの起動に向けて短く走らせると、応答の時間の分布とステータスごとの数と `429` の割合を出す。同じ IP からの 300 人、50 本のアップロードの形を取る | `scripts/load/load.pure.test.mjs`、`data.pure.test.mjs`、`run.test.mjs`(小さな行き先のサーバー)。ローカルの開発サーバーに向けて、3 つとも手で走らせた(上) |
-| COST-AC6 | 足した索引(`deployments_ready_at`、`decks_first_published_at`)のそれぞれについて、対象の問い合わせの読む行の数が、足す前より減っている。計画が索引を使う。migration は索引を足すだけである | `src/cost/index-plans.test.ts` |
+| COST-AC6 | 足した索引(`decks_first_published_at`。`deployments_ready_at` は、測る対象だった一覧をなくしたので、2026-12-26 に外した)について、対象の問い合わせの読む行の数が、足す前より減っている。計画が索引を使う。migration は索引を足すだけである | `src/cost/index-plans.test.ts` |
 | COST-AC7 | 足した索引で、同じ画面の答えが変わらず、ほかの問い合わせ(アップロードとスライドのページ)の読む行が増えず、書く行の増えが 4 行以内である。既存のテストの結果は変わらない | `src/cost/index-plans.test.ts`、CI の全件 |
 | COST-AC12 | store と schema の外で D1 に触れるファイルは、既知の 3 つだけで、増えない | `scripts/db-access.test.mjs` |
 | COST-AC8 | アップロード 1 回の要求、R2 の書き込み、D1 の行を、小さい・普通・大きいの 3 つで数え、表(`per-use.mjs`)と合う。外への通信は 0 | `src/cost/per-use.test.ts` |
