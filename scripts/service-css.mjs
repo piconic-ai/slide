@@ -106,9 +106,17 @@ export async function writeServiceCss(root, server) {
   )
   const { embedCss } = await server.ssrLoadModule('/src/embed/embed-style.ts')
   await mkdir(resolve(root, 'public/components/assets'), { recursive: true })
+  const names = await writeHashedSheet(
+    root,
+    'names',
+    'name-faces-css',
+    nameFacesCss,
+  )
   await Promise.all([
-    writeHashedSheet(root, 'app', 'service-css', compact.code),
-    writeHashedSheet(root, 'names', 'name-faces-css', nameFacesCss),
+    // A page left open takes the next one whole when the name of this sheet
+    // has changed (src/site/router-entry.ts). So this one names the other, or
+    // the old page would go on asking for files that are gone.
+    writeHashedSheet(root, 'app', 'service-css', `${compact.code}/*${names}*/`),
     writeHashedSheet(root, 'embed', 'embed-css', embedCss),
     writeHashedSheet(
       root,
@@ -127,4 +135,5 @@ async function writeHashedSheet(root, asset, manifest, css) {
     resolve(root, 'dist', manifest + '.json'),
     JSON.stringify({ href }),
   )
+  return href
 }

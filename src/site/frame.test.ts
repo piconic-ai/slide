@@ -71,13 +71,18 @@ test.each(PAGES)(
       children,
     )
     expect(response.headers.get('X-Service-Stylesheet')).toBe(stylesheet)
-    expect(sheets.map((el) => el.attribs.href)).toEqual([names, stylesheet])
+    expect(sheets.map((el) => el.attribs.href)).toEqual([
+      names,
+      names,
+      stylesheet,
+    ])
     // No page waits for the faces of names: they are linked for print, and
-    // share.js hands them to the screen.
+    // share.js hands them to the screen. Without scripts the page waits.
     expect(sheets[0]!.attribs).toMatchObject({
       media: 'print',
       'data-name-faces': '',
     })
+    expect(sheets[1]!.parent).toMatchObject({ name: 'noscript' })
     // The faces of the sheet come from this origin and no other (F03-AC222).
     // The upload receipt is answered without a policy.
     if (path !== '/uploads/x')
