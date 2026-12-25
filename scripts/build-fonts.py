@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["brotli==1.1.0", "fonttools==4.60.1"]
+# dependencies = ["brotli==1.1.0", "fonttools==4.60.1", "uharfbuzz==0.50.2"]
 # ///
 """Cut the service's two faces into the files under public/fonts/.
 
@@ -23,7 +23,8 @@ between runs (a temporary one by default). What it writes:
 - seed-<hash>/<weight>-<first>.woff2: every other character of LINE Seed JP, 128
   code points to a file. The hash of all these is in the folder, since one in
   each name would double their rules' compressed size.
-- src/site/fonts.generated.json: the files and what each one holds.
+- src/site/fonts.generated.json: the files and what each one holds, and how wide
+  the characters of Outfit are, in their order (src/site/name-width.ts).
 """
 import hashlib
 import io
@@ -35,8 +36,10 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
+import uharfbuzz as hb
 from fontTools import subset
 from fontTools.ttLib import TTFont
+from fontTools.ttLib.tables.otBase import USE_HARFBUZZ_REPACKER
 from fontTools.varLib import instancer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -125,6 +128,8 @@ def cut(font, characters):
     subsetter.subset(font)
     data = io.BytesIO()
     font.flavor = 'woff2'
+    # HarfBuzz is here to measure; the files stay as fontTools packs them.
+    font.cfg[USE_HARFBUZZ_REPACKER] = False
     font.save(data)
     return data.getvalue()
 
@@ -163,6 +168,35 @@ def latin_file(directory):
     )
     latin = set(LATIN) & set(outfit.getBestCmap())
     return cut(outfit, latin), latin
+
+
+def latin_widths(data, latin):
+    """How wide the characters of the file are at weight 800, in thousandths of
+    their size: each by itself, and what two of ASCII lose or gain side by side.
+    Measured in the file as it is served, which has no ligatures."""
+    plain = io.BytesIO()
+    file = TTFont(io.BytesIO(data))
+    file.flavor = None
+    file.save(plain)
+    font = hb.Font(hb.Face(plain.getvalue()))
+    font.set_variations({'wght': 800})
+    assert font.face.upem == 1000
+
+    def width(text):
+        buffer = hb.Buffer()
+        buffer.add_str(text)
+        buffer.guess_segment_properties()
+        hb.shape(font, buffer)
+        return sum(place.x_advance for place in buffer.glyph_positions)
+
+    ascii = {chr(c): width(chr(c)) for c in range(0x20, 0x7F)}
+    kerns = {
+        a + b: width(a + b) - ascii[a] - ascii[b] for a in ascii for b in ascii
+    }
+    return {
+        'widths': [width(chr(c)) for c in sorted(latin)],
+        'kerns': '\n'.join(f'{pair}{by}' for pair, by in kerns.items() if by),
+    }
 
 
 def chosen(directory, has, service, choose_common):
@@ -206,7 +240,11 @@ def main(directory, choose_common):
     ).stdout)
     data, latin = latin_file(directory)
     listed = {
-        'outfit': {'file': named('outfit', data), 'range': ranges(latin)},
+        'outfit': {
+            'file': named('outfit', data),
+            'range': ranges(latin),
+            **latin_widths(data, latin),
+        },
         'main': {},
     }
     files = {listed['outfit']['file']: data}

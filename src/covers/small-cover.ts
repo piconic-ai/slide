@@ -1,16 +1,12 @@
-import { routeOf } from '@/zero/shared'
 import { z } from 'zod'
 import { hexDigest } from '../uploads/stored-objects'
+import { SMALL_COVER_WIDTHS, type SmallCoverWidth } from './small-cover-path'
 
 /**
  * Bumped whenever a cover made small would come out different, so old cache
  * entries are never read again.
  */
 export const SMALL_COVER_REVISION = 's1'
-
-/** Enough for 240 CSS pixels on a dense screen, and for twice that (F44-AC52). */
-export const SMALL_COVER_WIDTHS = [480, 960] as const
-export type SmallCoverWidth = (typeof SMALL_COVER_WIDTHS)[number]
 
 const INTERNAL_HOST = 'https://small-covers.internal'
 
@@ -19,13 +15,7 @@ export const parseSmallWidth = (
 ): SmallCoverWidth | null =>
   SMALL_COVER_WIDTHS.find((width) => String(width) === value) ?? null
 
-/** The path of a deployment's cover made small, whichever image its cover is. */
-export const smallCoverPath = (deploymentId: string, width: SmallCoverWidth) =>
-  routeOf('GET /covers/small/:width/:file', {
-    params: { width: String(width), file: `${deploymentId}.webp` },
-  })
-
-/** What the last two segments of such a path name, or null. */
+/** What the last two segments of a path of `smallCoverPath` name, or null. */
 export function parseSmallCover(
   width: string,
   file: string,

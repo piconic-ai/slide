@@ -14,7 +14,8 @@ import {
 } from '../publication/test-support'
 import { getPlatformProxy } from '../test-platform'
 import { takeSmallCover } from './small-cover-routes'
-import { smallCoverName, smallCoverPath } from './small-cover'
+import { smallCoverName } from './small-cover'
+import { smallCoverPath } from './small-cover-path'
 import { shotUrl } from './shot'
 import { pictureIn, slidePicture } from './test-slide-picture'
 
@@ -76,7 +77,10 @@ test.each([
     const id = await seedPublic(db, 'talk', 100, 'Talk')
     const { env } = envWith(picture)
 
-    const response = await get(env, smallCoverPath(id, width))
+    const response = await get(
+      env,
+      smallCoverPath({ kind: 'deployment', id }, width),
+    )
 
     expect(response.status).toBe(200)
     expect(response.headers.get('Content-Type')).toBe('image/webp')
@@ -90,7 +94,10 @@ test('F44-AC53: Given 58 slides, every fourth with words over a photograph, When
   const id = await seedPublic(db, 'talk', 100, 'Talk')
   const bytesOf = async (cover: Uint8Array<ArrayBuffer>) => {
     const { env } = envWith(() => new Response(cover))
-    const small = await get(env, smallCoverPath(id, 480))
+    const small = await get(
+      env,
+      smallCoverPath({ kind: 'deployment', id }, 480),
+    )
     expect(small.headers.get('Content-Type')).toBe('image/webp')
     return (await small.arrayBuffer()).byteLength
   }
@@ -107,7 +114,10 @@ test('F44-AC52: Given a slide that names its own image, When its small cover is 
   await nameCover(id, 'img/cover 1.png', png(300, 200))
   const { env, asked } = envWith(picture)
 
-  const response = await get(env, smallCoverPath(id, 480))
+  const response = await get(
+    env,
+    smallCoverPath({ kind: 'deployment', id }, 480),
+  )
 
   expect(response.status).toBe(200)
   expect(await sizeOf(response)).toEqual(['image/webp', 300, 200])
@@ -117,16 +127,26 @@ test('F44-AC52: Given a slide that names its own image, When its small cover is 
 test('Given a small cover a reader holds, When it is asked for again, Then 304 comes and nothing is made, while the other width is another image', async () => {
   const id = await seedPublic(db, 'talk', 100, 'Talk')
   const { env, asked } = envWith(picture)
-  const etag = (await get(env, smallCoverPath(id, 480))).headers.get('ETag')!
+  const etag = (
+    await get(env, smallCoverPath({ kind: 'deployment', id }, 480))
+  ).headers.get('ETag')!
   asked.mockClear()
 
   const again = { headers: { 'If-None-Match': etag } }
-  expect((await get(env, smallCoverPath(id, 480), again)).status).toBe(304)
-  const head = await get(env, smallCoverPath(id, 480), { method: 'HEAD' })
+  expect(
+    (await get(env, smallCoverPath({ kind: 'deployment', id }, 480), again))
+      .status,
+  ).toBe(304)
+  const head = await get(env, smallCoverPath({ kind: 'deployment', id }, 480), {
+    method: 'HEAD',
+  })
   expect([head.status, head.headers.get('ETag')]).toEqual([200, etag])
   expect(asked).not.toHaveBeenCalled()
 
-  expect((await get(env, smallCoverPath(id, 960), again)).status).toBe(200)
+  expect(
+    (await get(env, smallCoverPath({ kind: 'deployment', id }, 960), again))
+      .status,
+  ).toBe(200)
 })
 
 const hosted = (id: string) => `/covers/${id}.jpg`
@@ -163,7 +183,10 @@ test.each([
     const { env } = envWith(picture, failure ? refusing : IMAGES)
     vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-    const response = await get(env, smallCoverPath(id, 480))
+    const response = await get(
+      env,
+      smallCoverPath({ kind: 'deployment', id }, 480),
+    )
 
     expect(response.status).toBe(302)
     expect(response.headers.get('Location')).toBe(itself(id))
@@ -185,7 +208,7 @@ test('F44-AC54: Given a slide the browser could not take yet, When its small cov
     }
   }
 
-  const small = await said(smallCoverPath(id, 480))
+  const small = await said(smallCoverPath({ kind: 'deployment', id }, 480))
 
   expect(small).toMatchObject({ status: 503, retry: '60', cache: 'no-store' })
   expect(small).toEqual(await said(hosted(id)))
@@ -196,9 +219,13 @@ test('Given an image that lies in the storage, When its small cover is asked for
   await nameCover(id, 'img/cover.png', png(300, 200))
   const { env } = envWith(picture)
 
-  const { headers } = await get(env, smallCoverPath(id, 480), {
-    method: 'HEAD',
-  })
+  const { headers } = await get(
+    env,
+    smallCoverPath({ kind: 'deployment', id }, 480),
+    {
+      method: 'HEAD',
+    },
+  )
 
   expect(headers.get('ETag')).toMatch(/^W\/"s1\/480\/[0-9a-f]{64}"$/)
   expect([...headers].join()).not.toContain('cover.png')
@@ -219,7 +246,9 @@ test.each([
   async (_name, change) => {
     const id = await seedPublic(db, 'talk', 100, 'Talk')
     const { env, asked } = envWith(picture)
-    const etag = (await get(env, smallCoverPath(id, 480))).headers.get('ETag')!
+    const etag = (
+      await get(env, smallCoverPath({ kind: 'deployment', id }, 480))
+    ).headers.get('ETag')!
     asked.mockClear()
     await orm
       .update(decks)
@@ -227,7 +256,11 @@ test.each([
       .where(eq(decks.id, 'talk'))
 
     for (const init of [{}, { headers: { 'If-None-Match': etag } }]) {
-      const response = await get(env, smallCoverPath(id, 480), init)
+      const response = await get(
+        env,
+        smallCoverPath({ kind: 'deployment', id }, 480),
+        init,
+      )
       expect(response.status).toBe(404)
       expect(response.headers.get('Cache-Control')).toBe('no-store')
     }

@@ -37,10 +37,11 @@ const page = z.object({
   key: z.string(),
   communityId: z.number().nullable(),
   /** Null in the one row of a page with no slide to see. */
-  id: z.string().nullable(),
+  deckId: z.string().nullable(),
 })
 const gathered = z
   .object({
+    deckId: z.string(),
     handle: handleSchema,
     slug: deckSlugSchema,
     title: z.string().nullable(),
@@ -83,7 +84,7 @@ export async function gatheringSlides(
       SELECT DISTINCT key, id, handle, slug, title, publishedAt, deploymentId, coverPath, externalUrl
       FROM public WHERE visible
     )
-    SELECT p.key, s.id, s.handle, s.slug, s.title, s.publishedAt, s.deploymentId, s.coverPath, s.externalUrl,
+    SELECT p.key, s.id AS deckId, s.handle, s.slug, s.title, s.publishedAt, s.deploymentId, s.coverPath, s.externalUrl,
       (SELECT community_id FROM (
         SELECT c.community_id, 0 AS source, c.id FROM public a JOIN community_links c ON c.host = a.host
         WHERE p.eventId IS NULL AND a.key = p.key
@@ -98,9 +99,9 @@ export async function gatheringSlides(
     { decks: GatheredDeck[]; communityId: number | null }
   >()
   for (const row of rows) {
-    const { key, communityId, id } = page.parse(row)
+    const { key, communityId, deckId } = page.parse(row)
     const item = slides.get(key) ?? { decks: [], communityId }
-    if (id !== null) item.decks.push(gathered.parse(row))
+    if (deckId !== null) item.decks.push(gathered.parse(row))
     slides.set(key, item)
   }
   return slides

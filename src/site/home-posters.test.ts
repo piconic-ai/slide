@@ -32,6 +32,8 @@ import { getPlatformProxy } from '../test-platform'
 import { listPosters } from './home-gatherings-store'
 import type { GatheringAfter, Posters } from './home-posters'
 import type { LinkKind } from '../links/link'
+import { normalizedUrlOf } from '../links/normalize'
+import { coloursOf } from '../decks/slide-colours'
 import { counting } from '../cost/test-counting'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -75,6 +77,19 @@ async function cardsOn(path: string, cookie = '') {
     document.children,
   ).map(({ attribs }) => ({ href: attribs.href, title: attribs['aria-label'] }))
 }
+
+type More = Readonly<{ html: string; next: GatheringAfter | null }>
+/** The names of the posters in what the service sends to be added. */
+const namesIn = (html: string) =>
+  DomUtils.findAll(
+    ({ attribs }) => attribs.class === 'poster-name',
+    parseDocument(html).children,
+  ).map((name) => DomUtils.textContent(name))
+const slidesIn = (html: string) =>
+  DomUtils.findAll(
+    ({ attribs }) => attribs.class === 'slide',
+    parseDocument(html).children,
+  ).map(({ attribs }) => attribs['aria-label'])
 
 const all = { limit: 100, after: null }
 const slidesOf = ({ posters }: Posters) =>
@@ -196,6 +211,36 @@ test.each([
       expect((await open(href)).status, href).toBe(200)
   },
 )
+
+test('F52-AC3, F52-AC4: Given a slide on another site that its author registered and a community listed at a second gathering, When the posters are read, Then it has the same colours on both, and a slide here those of its own', async () => {
+  const address = 'https://slides.example/keynote'
+  await talk('here', 200, 'https://meet.example/first')
+  await seedDeck(db, 'registered', CAROL)
+  await orm.insert(externalSlides).values({
+    deck_id: 'registered',
+    source_url: address + '/',
+    normalized_url: normalizedUrlOf(address + '/'),
+    title: 'Registered',
+    published_at: 210,
+  })
+  await seedTalkLink(db, {
+    deckId: 'registered',
+    owner: CAROL,
+    url: 'https://meet.example/first',
+    kind: 'event',
+  })
+  await talk('there', 100, 'https://meet.example/second')
+  await listed(address, 'https://meet.example/second')
+
+  const { posters } = await listPosters(db, null, all)
+
+  expect(
+    posters.map(({ slides }) => slides.map(({ colours }) => colours)),
+  ).toEqual([
+    [coloursOf(normalizedUrlOf(address)), coloursOf('here')],
+    [coloursOf(normalizedUrlOf(address)), coloursOf('there')],
+  ])
+})
 
 test('F44-AC38, F44-AC50: Given gatherings of one, two and three slides, When a reader mutes or blocks an author, Then the posters are those that still have two to see', async () => {
   await talk('one', 100, 'https://meet.example/one')
@@ -357,8 +402,8 @@ test('F44-AC39, F44-AC50: Given more gatherings than the top page shows, When th
   const response = await more(first.next!)
   expect(response.status).toBe(200)
   expect(response.headers.get('Cache-Control')).toBe('public, max-age=60')
-  const page = (await response.json()) as Posters
-  expect(page.posters.map(({ title }) => title)).toEqual(
+  const page = (await response.json()) as More
+  expect(namesIn(page.html)).toEqual(
     Array.from({ length: 10 }, (_, n) => `https://meet.example/${10 - n}`),
   )
   expect(page.next).not.toBeNull()
@@ -368,7 +413,7 @@ test('F44-AC39, F44-AC50: Given more gatherings than the top page shows, When th
     .values({ muter_user_id: OWNER_ID, muted_user_id: BOB, created_at: 5 })
   const mine = await more(first.next!, alice)
   expect(mine.headers.get('Cache-Control')).toBe('private, no-store')
-  expect(await mine.json()).toEqual({ posters: [], next: null })
+  expect(await mine.json()).toEqual({ html: '', next: null })
 })
 
 test.each([
@@ -405,7 +450,10 @@ test('F44-AC39, F44-AC50: Given a reader whose account is suspended, When they a
   const response = await open('/api/home/posters?at=9999&key=-', alice)
 
   expect(response.status).toBe(200)
-  expect(slidesOf(await response.json())).toEqual([['three', 'two']])
+  expect(slidesIn(((await response.json()) as More).html)).toEqual([
+    'three',
+    'two',
+  ])
 })
 
 test('Given a listing whose stored address cannot be read, When posters are read, Then it does not make up the two slides', async () => {

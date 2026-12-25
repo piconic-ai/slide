@@ -1,4 +1,5 @@
 import { raw } from 'hono/html'
+import type { SlideColours } from '../decks/slide-colours'
 
 /**
  * The stage behind a slide and the letters on it, for what the service
@@ -17,6 +18,27 @@ export const frameColors = {
   border: '#0000001f',
   ring: '#5b8cff',
 } as const
+
+/**
+ * The two colours of a slide, its author's disc and its reader's, by the name
+ * of the pair (DESIGN.md, "色"). No other part of the service has a colour.
+ */
+export const slideColours: Readonly<
+  Record<SlideColours, readonly [author: string, reader: string]>
+> = {
+  'lemon-soda': ['#ffd23c', '#45c8f2'],
+  'sakura-mochi': ['#ff8fbe', '#7ccf5a'],
+  mikan: ['#ff8f2b', '#ffd23c'],
+  'cream-soda': ['#2fc27e', '#ffe9a8'],
+  grape: ['#a07bff', '#a9dc3f'],
+  'strawberry-milk': ['#ff5a6e', '#ffc4d4'],
+  'choco-mint': ['#6fe3c4', '#4a2c24'],
+  ramune: ['#5b8cff', '#bfeaff'],
+  'black-sesame': ['#35353b', '#cfcfd4'],
+  hojicha: ['#ab8262', '#ecdfcc'],
+  matcha: ['#8aa35e', '#e8e5cf'],
+  blueberry: ['#4b5b88', '#d2d8e8'],
+}
 
 /**
  * What headings, names and buttons are set in; see DESIGN.md, "書体". Latin

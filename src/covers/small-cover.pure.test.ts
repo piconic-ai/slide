@@ -6,10 +6,13 @@ import {
   outsideCoverName,
   parseSmallCover,
   parseSmallCoverUrl,
-  SMALL_COVER_WIDTHS,
-  smallCoverPath,
   smallCoverName,
 } from './small-cover'
+import {
+  SMALL_COVER_WIDTHS,
+  smallCoverPath,
+  smallCoverSources,
+} from './small-cover-path'
 
 const id = '0f8fad5b-d9cb-469f-a165-70867728950e'
 const source = shotUrl({ kind: 'cover', deploymentId: id })
@@ -17,12 +20,27 @@ const source = shotUrl({ kind: 'cover', deploymentId: id })
 test.each(SMALL_COVER_WIDTHS)(
   'F44-AC52: Given a deployment, When its cover %i wide is asked for, Then its path names both, and reads back as both',
   (width) => {
-    const path = smallCoverPath(id, width)
+    const path = smallCoverPath({ kind: 'deployment', id }, width)
     expect(path).toBe(`/covers/small/${width}/${id}.webp`)
     const [wide, file] = path.split('/').slice(-2)
     expect(parseSmallCover(wide!, file!)).toEqual({ width, deploymentId: id })
   },
 )
+
+test('F44-AC52: Given the cover of a slide a community listed, When an image is to show it, Then the browser may choose between both widths', () => {
+  const path = '/covers/small/480/external-talk/12'
+  const cover = { kind: 'external-talk', id: 12 } as const
+  expect(smallCoverSources(cover, '50vw')).toEqual({
+    src: '/covers/small/480/external-talk/12',
+    srcset:
+      '/covers/small/480/external-talk/12 480w, /covers/small/960/external-talk/12 960w',
+    sizes: '50vw',
+  })
+  // Never shown wider than the small one is for: there is nothing to choose.
+  expect(smallCoverSources(cover, null)).toEqual({
+    src: '/covers/small/480/external-talk/12',
+  })
+})
 
 test.each([
   ['a width that is not made', '481', `${id}.webp`],
