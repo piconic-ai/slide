@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageInput } from '@/components/ui/input/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
@@ -271,7 +272,7 @@ export const loginPage = (
         {carried(input.carry)}
         <div class="field">
           <label for="login-email">{t.email}</label>
-          <input
+          <PageInput
             id="login-email"
             name="email"
             type="email"
@@ -331,7 +332,7 @@ export const codePage = (
         <input type="hidden" name="email" value={input.email} />
         <div class="field">
           <label for="login-code">{t.code}</label>
-          <input
+          <PageInput
             id="login-code"
             name="code"
             inputmode="numeric"

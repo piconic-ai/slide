@@ -1,5 +1,6 @@
 'use client'
 
+import { Input } from './ui/input'
 import { Button } from './ui/button'
 import { createSignal } from '@barefootjs/client'
 
@@ -13,13 +14,13 @@ export function CommunityDeleteForm(props: {
   return (
     <form method="post" action={props.action}>
       <label for="community-delete-confirm">{props.label}</label>
-      <input
+      <Input
         id="community-delete-confirm"
         name="confirm"
         type="text"
         required
         autocomplete="off"
-        {...{ autocapitalize: 'none' }}
+        autocapitalize="none"
         spellcheck={false}
         onInput={(event: Event) =>
           setTyped((event.currentTarget as HTMLInputElement).value)

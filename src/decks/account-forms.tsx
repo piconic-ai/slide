@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageInput } from '@/components/ui/input/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
@@ -28,8 +29,7 @@ export const accountDeletion = (
       )}
       <form method="post" action={routeOf('POST /account/delete')}>
         <label for="leave-confirm">{t.deleteAccountConfirm}</label>
-        <input
-          class="text-input"
+        <PageInput
           id="leave-confirm"
           name="confirm"
           autocomplete="off"

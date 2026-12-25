@@ -1,4 +1,6 @@
 /** @jsxImportSource hono/jsx */
+import { PageInput } from '@/components/ui/input/server'
+import { PageNativeSelect } from '@/components/ui/native-select/server'
 import { PageButton } from '@/components/ui/button/server'
 import { Notice } from '@/components/Notice'
 import { formatJst, reasonLabel } from '../maintenance/maintenance-text'
@@ -146,8 +148,7 @@ export const maintenanceFrame = (view: MaintenanceFrameView) =>
       <form method="post" action="/operations/maintenance" noValidate>
         <p>
           <label for="notice-starts-at">開始の見込み</label>
-          <input
-            class="text-input"
+          <PageInput
             id="notice-starts-at"
             name="starts_at"
             type="datetime-local"
@@ -159,8 +160,7 @@ export const maintenanceFrame = (view: MaintenanceFrameView) =>
         {problemFor(view, 'starts_at')}
         <p>
           <label for="notice-ends-at">終了の見込み</label>
-          <input
-            class="text-input"
+          <PageInput
             id="notice-ends-at"
             name="ends_at"
             type="datetime-local"
@@ -172,8 +172,7 @@ export const maintenanceFrame = (view: MaintenanceFrameView) =>
         {problemFor(view, 'ends_at')}
         <p>
           <label for="notice-reason">理由の区分</label>
-          <select
-            class="text-input"
+          <PageNativeSelect
             id="notice-reason"
             name="reason"
             required
@@ -187,7 +186,7 @@ export const maintenanceFrame = (view: MaintenanceFrameView) =>
                 {reasonLabel(reason, 'ja')}
               </option>
             ))}
-          </select>
+          </PageNativeSelect>
         </p>
         {problemFor(view, 'reason')}
         <p>

@@ -108,6 +108,9 @@ test.each([375, 1280])(
     await page.clock.fastForward(300)
     await page.getByRole('option', { name: /遥.*@haruka/ }).waitFor()
     expect(searches).toEqual(['@@HAR', '@HAR'])
+    // The script has started, and a handle is still typed as it is.
+    expect(await input.getAttribute('spellcheck')).toBe('false')
+    expect(await input.getAttribute('autocapitalize')).toBe('none')
     const fieldWidth = await input.evaluate(
       (node) => node.getBoundingClientRect().width,
     )

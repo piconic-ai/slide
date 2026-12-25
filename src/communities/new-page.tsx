@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageInput } from '@/components/ui/input/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { handleRefusalText, type HandleProblem } from '../handles/refusals'
@@ -99,7 +100,7 @@ export function newCommunityBody(form: NewCommunityForm, lang: Lang) {
         <div class="field">
           <label for="community-handle">{t.handle}</label>
           <PrefixedField prefix={`${SERVICE_NAME}/@`}>
-            <input
+            <PageInput
               id="community-handle"
               name="handle"
               type="text"
@@ -128,7 +129,7 @@ export function newCommunityBody(form: NewCommunityForm, lang: Lang) {
         </div>
         <div class="field">
           <label for="community-name">{t.name}</label>
-          <input
+          <PageInput
             id="community-name"
             name="name"
             type="text"

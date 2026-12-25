@@ -1,12 +1,20 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-25T13:52:50.319Z",
+  "generatedAt": "2026-12-25T14:32:15.449Z",
   "components": [
     {
       "name": "button",
       "title": "Button",
       "category": "input",
       "description": "The button of a `'use client'` part, from the BarefootJS registry and drawn as DESIGN.md says. A page without state takes `./server`, which brings no script.",
+      "tags": [],
+      "stateful": false
+    },
+    {
+      "name": "input",
+      "title": "Input",
+      "category": "input",
+      "description": "The one-line field of a `'use client'` part, from the BarefootJS registry and drawn as DESIGN.md says. A page without state takes `./server`, which brings no script.",
       "tags": [],
       "stateful": false
     }

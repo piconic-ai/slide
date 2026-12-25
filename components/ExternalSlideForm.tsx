@@ -1,5 +1,6 @@
 'use client'
 
+import { Input } from './ui/input'
 import { Button } from './ui/button'
 import { routeOf } from '@/zero/shared'
 import { createSignal } from '@barefootjs/client'
@@ -56,7 +57,7 @@ export function ExternalSlideForm(props: {
       <label className="drop-source-label">
         {props.lang === 'ja' ? '資料の URL' : 'Document URL'}
 
-        <input
+        <Input
           name="url"
           type="url"
           placeholder="https://…"

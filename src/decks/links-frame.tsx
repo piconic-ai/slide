@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageInput } from '@/components/ui/input/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
@@ -184,8 +185,7 @@ export const linksFrame = (
       >
         <div class="field">
           <label for="link-url">{t.url}</label>
-          <input
-            class="text-input"
+          <PageInput
             id="link-url"
             name="url"
             type="url"
@@ -196,8 +196,7 @@ export const linksFrame = (
         </div>
         <div class="field">
           <label for="link-title">{t.title}</label>
-          <input
-            class="text-input"
+          <PageInput
             id="link-title"
             name="title"
             autocomplete="off"

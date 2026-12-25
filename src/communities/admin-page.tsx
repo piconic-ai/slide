@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageInput } from '@/components/ui/input/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { CommunityDeleteForm } from '@/components/CommunityDeleteForm'
@@ -159,7 +160,7 @@ export function adminsPanel(
           <div class="community-link-line">
             <div class="prefixed-field">
               <span aria-hidden="true">@</span>
-              <input
+              <PageInput
                 id="community-admin-handle"
                 name="handle"
                 type="text"

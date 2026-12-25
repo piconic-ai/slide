@@ -1,0 +1,39 @@
+{
+  "name": "input",
+  "title": "Input",
+  "category": "input",
+  "description": "The one-line field of a `'use client'` part, from the BarefootJS registry and drawn as DESIGN.md says. A page without state takes `./server`, which brings no script.",
+  "tags": [],
+  "stateful": false,
+  "props": [
+    {
+      "name": "className",
+      "type": "string",
+      "required": false,
+      "description": ""
+    },
+    {
+      "name": "autocapitalize",
+      "type": "'none'",
+      "required": false,
+      "description": "BarefootJS's types leave it out."
+    }
+  ],
+  "examples": [],
+  "accessibility": {
+    "ariaAttributes": [],
+    "dataAttributes": []
+  },
+  "dependencies": {
+    "internal": [
+      "field-class"
+    ],
+    "external": []
+  },
+  "related": [
+    "textarea",
+    "label",
+    "select"
+  ],
+  "source": "components/ui/input/index.tsx"
+}

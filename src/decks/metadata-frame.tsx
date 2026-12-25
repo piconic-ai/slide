@@ -1,4 +1,6 @@
 /** @jsxImportSource hono/jsx */
+import { PageInput } from '@/components/ui/input/server'
+import { PageTextarea } from '@/components/ui/textarea/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
@@ -150,7 +152,7 @@ export const metadataFrame = (
         <input type="hidden" name="description_before" value={description} />
         <div class="field">
           <label for="deck-title">{t.title}</label>
-          <input
+          <PageInput
             id="deck-title"
             name="title"
             required
@@ -165,7 +167,7 @@ export const metadataFrame = (
         </div>
         <div class="field">
           <label for="deck-description">{t.description}</label>
-          <textarea
+          <PageTextarea
             id="deck-description"
             name="description"
             rows={3}
@@ -173,7 +175,7 @@ export const metadataFrame = (
             aria-describedby="deck-description-note"
           >
             {description}
-          </textarea>
+          </PageTextarea>
           <p class="field-note" id="deck-description-note">
             {t.descriptionNote}
           </p>

@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageTextarea } from '@/components/ui/textarea/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
@@ -117,8 +118,8 @@ export function editBody(view: EditView, lang: Lang) {
               name="revision"
               value={String(view.revision ?? '')}
             />
-            <textarea
-              class="article-input"
+            <PageTextarea
+              className="article-input"
               id="article-body"
               name="body"
               rows={24}
@@ -127,7 +128,7 @@ export function editBody(view: EditView, lang: Lang) {
               placeholder={t.placeholder}
             >
               {'\n' + view.body}
-            </textarea>
+            </PageTextarea>
             {(state === 'published' || state === 'pending') && (
               <div class="article-actions">
                 <PageButton type="submit" name="action" value="update">

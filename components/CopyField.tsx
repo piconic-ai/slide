@@ -1,5 +1,6 @@
 'use client'
 
+import { Input } from './ui/input'
 import { Button } from './ui/button'
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 
@@ -51,8 +52,7 @@ export function CopyField(props: {
   }
   return (
     <div className="copy-row">
-      <input
-        className="text-input"
+      <Input
         id={props.id}
         readonly
         value={props.value}

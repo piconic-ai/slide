@@ -1,5 +1,6 @@
 'use client'
 
+import { Input } from './ui/input'
 import { Button } from './ui/button'
 import { createSignal, onCleanup } from '@barefootjs/client'
 import { receiptText } from '../src/uploads/receipt-text'
@@ -48,18 +49,16 @@ export function UploadReceipt(props: { lang: Lang; deployment: string }) {
         }}
       >
         <label for="deployment">Deployment ID</label>
-        <input
+        <Input
           id="deployment"
-          className="text-input"
           required
           autocomplete="off"
           value={props.deployment}
           onInput={() => client.reset()}
         />
         <label for="credential">{text.credential}</label>
-        <input
+        <Input
           id="credential"
-          className="text-input"
           type="password"
           required
           autocomplete="off"

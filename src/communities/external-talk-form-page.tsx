@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { PageInput } from '@/components/ui/input/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
@@ -30,7 +31,7 @@ function TalkField(props: {
   return (
     <div class="field">
       <label for={id}>{text[lang][field]}</label>
-      <input
+      <PageInput
         id={id}
         name={field}
         type={field === 'url' || field.endsWith('Url') ? 'url' : 'text'}

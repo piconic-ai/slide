@@ -6,6 +6,7 @@ import server from '../../app/routes'
 import { decks, reports } from '../../db/schema'
 import { applyMigrations } from '../../db/test-migrations'
 import { applyOperatorCommand } from '../../publication/takedown-store'
+import { withoutBfMarks } from '../../site/test-bf-marks'
 import {
   INVITED_ID,
   OWNER_ID,
@@ -186,7 +187,7 @@ test('F17-AC16: Given markup in invalid form details, When the form is shown aga
   expect(response.status).toBe(400)
   const page = await response.text()
   expect(page).not.toContain(note)
-  expect(page).toContain(
+  expect(withoutBfMarks(page)).toContain(
     '<textarea class="text-input" name="note" maxlength="500" rows="5">\n&lt;/textarea&gt;&lt;script&gt;alert(1)&lt;/script&gt;</textarea>',
   )
   expect(await db.select().from(reports)).toEqual([])

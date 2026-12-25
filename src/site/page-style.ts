@@ -156,21 +156,9 @@ export const pageStyle = html`<style>
   select {
     font: inherit;
   }
-  .text-input,
-  input:not(
-    [type='checkbox'],
-    [type='radio'],
-    [type='file'],
-    [type='hidden'],
-    [type='submit'],
-    [type='button'],
-    [type='reset'],
-    [type='image'],
-    [type='range'],
-    [type='color']
-  ),
-  textarea,
-  select {
+  /* The fields of components/ui: one line, many lines, and a choice from a
+     list. */
+  .text-input {
     box-sizing: border-box;
     width: 100%;
     max-width: 28em;
@@ -182,8 +170,7 @@ export const pageStyle = html`<style>
     color: var(--foreground);
     font: var(--text-body) / 1.6 var(--font-sans);
   }
-  textarea,
-  textarea.text-input {
+  :where(textarea).text-input {
     padding-block: 12px;
     border-radius: var(--radius);
   }
