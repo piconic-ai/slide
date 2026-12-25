@@ -16,6 +16,7 @@ import {
   externalSlides,
   externalTalks,
   mutes,
+  suspensions,
 } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
@@ -383,6 +384,29 @@ test.each([
     expect((await open('/api/home/posters' + query)).status).toBe(400)
   },
 )
+
+test('F44-AC39, F44-AC50: Given a reader whose account is suspended, When they ask for more posters, Then they come as on the top page, without the authors they muted', async () => {
+  for (const [slug, owner] of [
+    ['one', BOB],
+    ['two', CAROL],
+    ['three', CAROL],
+  ] as const)
+    await talk(slug, 100, 'https://meet.example/open', owner)
+  await orm
+    .insert(mutes)
+    .values({ muter_user_id: OWNER_ID, muted_user_id: BOB, created_at: 1 })
+  await orm.insert(suspensions).values({
+    user_id: OWNER_ID,
+    reason: 'spam',
+    suspended_at: 300,
+    suspended_by: 'op@example.com',
+  })
+
+  const response = await open('/api/home/posters?at=9999&key=-', alice)
+
+  expect(response.status).toBe(200)
+  expect(slidesOf(await response.json())).toEqual([['three', 'two']])
+})
 
 test('Given a listing whose stored address cannot be read, When posters are read, Then it does not make up the two slides', async () => {
   await talk('one', 100, 'https://meet.example/one')
