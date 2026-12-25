@@ -23,7 +23,6 @@ export default defineHandler({
     c,
     lang,
     new URL(routeOf('GET /'), c.env.PUBLIC_ORIGIN),
-    false,
     null,
   )
   // The gateway read the requested generation before this invocation. The

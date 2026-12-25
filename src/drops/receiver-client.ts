@@ -3,6 +3,7 @@ import type { Remembered } from './attempt'
 import {
   askSession,
   getDropDestination,
+  hand,
   mark,
   request,
   returned,
@@ -136,19 +137,24 @@ export function receiveDrops(
       busy = false
     }
   }
+  async function take(files: readonly File[]) {
+    if (busy || signal.aborted || !files.length) return
+    const current = ++selection
+    if (files.length === 1) return send(files[0]!)
+    const { refusalHelp } = await import('./browser')
+    if (current !== selection) return
+    const refusal = { reason: 'unsupported_kind' } as const
+    refuse(refusalMessage(refusal, lang), refusalHelp(refusal, lang))
+  }
   return {
-    async files(files: File[]) {
-      if (busy || signal.aborted || !files.length) return
-      const current = ++selection
-      if (files.length === 1) return send(files[0]!)
-      const { refusalHelp } = await import('./browser')
-      if (current !== selection) return
-      const refusal = { reason: 'unsupported_kind' } as const
-      refuse(refusalMessage(refusal, lang), refusalHelp(refusal, lang))
-    },
+    files: take,
     send,
     async restore(onVisitor: (signed: boolean) => void) {
       if (!keeps) return
+      // Dropped on the top page a moment ago: they are taken as if here, and
+      // like any new selection they come before a file kept from earlier.
+      const handed = await hand.take()
+      if (handed && selection === 0) void take(handed)
       const answer = await visitor
       if (signal.aborted) return
       if (answer !== null) onVisitor(answer)

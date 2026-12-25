@@ -2,7 +2,7 @@ import { openTestBrowser } from '../test-open-browser'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
-import type { Browser } from 'playwright'
+import type { Browser, Page } from 'playwright'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import {
@@ -516,6 +516,67 @@ test('F22-AC57: Given a file held over the frame, When it is dragged in and out,
   await page.context().close()
 })
 
+/** Holds a file over the top page once its script takes one. */
+async function holdOverTop(page: Page) {
+  const transfer = await page.evaluateHandle(() => {
+    const data = new DataTransfer()
+    data.items.add(new File(['x'], 'held.html'))
+    return data
+  })
+  const enter = async () => {
+    await page.dispatchEvent('body', 'dragenter', { dataTransfer: transfer })
+    return page.locator('.home-drop').isVisible()
+  }
+  await expect.poll(enter, SETTLE).toBe(true)
+  return { transfer, enter }
+}
+
+test('F22-AC60: Given the top page, When a file is held over it and let go, Then the frame lies over the whole page while it is held, and the slide is put up as on the page to upload', async () => {
+  const { page } = await openPage(browser, env, '/', { cookie })
+  const { transfer, enter } = await holdOverTop(page)
+  const cover = page.locator('.home-drop')
+  expect(await cover.innerText()).toBe('ここで、はなしてください')
+  expect(await cover.boundingBox()).toEqual({
+    x: 0,
+    y: 0,
+    ...page.viewportSize(),
+  })
+  await cover.dispatchEvent('dragleave', { dataTransfer: transfer })
+  expect(await cover.isVisible()).toBe(false)
+  // A picture of the page itself is dragged: that is no file to put up.
+  await page.dispatchEvent('body', 'dragstart')
+  expect(await enter()).toBe(false)
+  await page.dispatchEvent('body', 'dragend')
+  expect(await enter()).toBe(true)
+
+  await dropFiles(page, '.home-drop', [html('Dropped Anywhere')])
+
+  await page.waitForURL(TEST_ORIGIN + '/@alice/dropped-anywhere', SETTLE)
+  expect(await db.$count(decks)).toBe(1)
+  await page.context().close()
+})
+
+test('F22-AC60: Given a guest on the top page, When they let go of a file, Then the page to upload says why it takes none, or keeps it until they sign in', async () => {
+  const { page, exchanges } = await openPage(browser, env, '/')
+  await holdOverTop(page)
+  await dropFiles(page, '.home-drop', [
+    { name: 'talk.pdf', type: 'application/pdf', text: '%PDF' },
+  ])
+  const alert = page.locator(`${ZONE} [role="alert"]`)
+  await expect
+    .poll(() => alert.textContent(), SETTLE)
+    .toContain('HTML(.html)か zip のファイルを選んでください。')
+  expect(page.url()).toBe(TEST_ORIGIN + PAGE)
+
+  await page.goto(TEST_ORIGIN + '/')
+  await holdOverTop(page)
+  await dropFiles(page, '.home-drop', [html('Kept')])
+  await page.locator('[data-drop-sign-in]:visible').waitFor(SETTLE)
+  expect(await page.locator('.drop-file').innerText()).toContain('My Talk.html')
+  expect(starts(exchanges)).toEqual([])
+  await page.context().close()
+})
+
 test('F22-AC56: Given a phone, When the page to upload opens, Then it asks to choose a file and not to drag one, and nothing is wider than the screen', async () => {
   const context = await browser.newContext({
     locale: 'ja-JP',
@@ -918,7 +979,7 @@ test('F22-AC6, F22-AC59: Given two files dropped at once, When the author retrie
 })
 
 const REPLACE = '[data-drop-zone="replace"]'
-const viewerBody = (page: import('playwright').Page) =>
+const viewerBody = (page: Page) =>
   page.frameLocator('iframe#deck').locator('#body').textContent(SETTLE)
 
 test('F22-AC15: Given public slides, When the author drops a new version on their page, Then readers still get the earlier version at the share URL, and get the new one at the same URL once the author publishes it', async () => {

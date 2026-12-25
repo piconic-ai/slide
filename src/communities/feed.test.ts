@@ -163,8 +163,7 @@ describe('the new slides of followed communities on the top page', () => {
   test('F03-AC158: Given a visitor whose session follows a community, When the top page is served, Then it carries no mark of it, as every tab is there for everyone', async () => {
     await followCommunity(db, { userId: BOB, communityId: HONO, now: 1 })
     const page = await (await open('/', bob)).text()
-    expect(page).toContain('data-member="yes"')
-    expect(page).not.toMatch(/data-communities="(yes|no)"/)
+    expect(page).not.toMatch(/data-(communities|member)=/)
   })
 
   test('F31-AC7, F32-AC22: Given the visitor blocked one author and muted another, When the top page reads the list, Then neither author’s slides come', async () => {

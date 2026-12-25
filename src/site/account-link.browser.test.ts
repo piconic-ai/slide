@@ -119,8 +119,8 @@ test.each([
   },
 )
 
-test('Given a fresh top page, when the header and upload area initialize, then both use the same session request', async () => {
-  const { page } = await open('/')
+test('Given the page to upload, when the header and the frame initialize, then both use the same session request', async () => {
+  const { page } = await open('/upload')
   try {
     await expect
       .poll(() => page.locator('.account .sign-in').count(), SETTLE)

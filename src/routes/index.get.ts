@@ -20,13 +20,13 @@ export default defineHandler(async (c) => {
     const cached = await sharedHomeResponse(c, lang)
     if (cached) return cached
   }
-  const member = Boolean(getCookie(c, OWNER_COOKIE))
-  const owner = member ? await currentOwner(c, { allowSuspended: true }) : null
+  const owner = getCookie(c, OWNER_COOKIE)
+    ? await currentOwner(c, { allowSuspended: true })
+    : null
   const { body, headers, validatorInput } = await renderHome(
     c,
     lang,
     url,
-    member,
     owner?.userId ?? null,
   )
   const revalidate = eligible && !headers.has('Set-Cookie')

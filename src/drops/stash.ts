@@ -1,13 +1,8 @@
 import { routeOf } from '@/zero/shared'
+import { VERSION_LIMITS } from '../uploads/version-limits'
+
 /** How long a file picked before signing in is kept in the browser. */
 export const STASH_MAX_AGE_MS = 24 * 60 * 60 * 1000
-
-/** The pages a file waits on while its owner signs in, as `to` names them. */
-const PLACES = { top: 'GET /', upload: 'GET /upload' } as const
-export type StashPlace = keyof typeof PLACES
-
-export const isStashPlace = (value: unknown): value is StashPlace =>
-  typeof value === 'string' && Object.hasOwn(PLACES, value)
 
 /**
  * A file kept in the browser while its owner signs in. `attempt` names the
@@ -22,11 +17,14 @@ export type Stash<F> = Readonly<{
 
 type FileLike = Readonly<{ name: string; size: number }>
 
-const isFileLike = (value: unknown): value is FileLike =>
+const isNamed = (value: unknown): value is FileLike =>
   typeof value === 'object' &&
   value !== null &&
   typeof (value as FileLike).name === 'string' &&
-  Number.isFinite((value as FileLike).size) &&
+  Number.isFinite((value as FileLike).size)
+
+const isFileLike = (value: unknown): value is FileLike =>
+  isNamed(value) &&
   typeof (value as { arrayBuffer?: unknown }).arrayBuffer === 'function'
 
 /**
@@ -69,14 +67,70 @@ export const isStashToken = (value: unknown): value is string =>
   typeof value === 'string' && TOKEN.test(value)
 
 /** Where one press of "sign in to continue" goes, carrying its token. */
-export const stashSignInPath = (place: StashPlace, token: string): string =>
-  routeOf('GET /login', { query: { to: place, [STASH_RETURN_PARAM]: token } })
+export const stashSignInPath = (token: string): string =>
+  routeOf('GET /login', {
+    query: { to: 'upload', [STASH_RETURN_PARAM]: token },
+  })
 
-/** Where a sign-in for a kept file lands: the page it waits on, with its token. */
-export const stashLanding = (place: StashPlace, token: unknown): string =>
+/**
+ * The page to upload, with the token that says which file it goes on with: the
+ * one a sign-in was for, or the one dropped on the top page.
+ */
+export const uploadPath = (token?: unknown): string =>
   isStashToken(token)
-    ? routeOf(PLACES[place], { query: { [STASH_RETURN_PARAM]: token } })
-    : routeOf(PLACES[place])
+    ? routeOf('GET /upload', { query: { [STASH_RETURN_PARAM]: token } })
+    : routeOf('GET /upload')
+
+/** What was dropped on the top page, on its way to the page to upload. */
+export type Handed<F> = Readonly<{
+  files: readonly F[]
+  token: string
+  storedAt: number
+}>
+
+/**
+ * Files are refused by their number, names and sizes alone where that is
+ * enough, and then they go without their bytes: someone may let go of a whole
+ * folder of films over the page.
+ */
+export const handedOf = <F extends FileLike>(
+  files: readonly F[],
+  token: string,
+  now: number,
+): Handed<F | FileLike> => ({
+  files: files.map((file) =>
+    files.length === 1 && file.size <= 2 * VERSION_LIMITS.deploymentBytes
+      ? file
+      : { name: file.name, size: file.size },
+  ),
+  token,
+  storedAt: now,
+})
+
+const isRecent = (storedAt: unknown, now: number) =>
+  typeof storedAt === 'number' &&
+  now - storedAt >= 0 &&
+  now - storedAt < STASH_CONTINUE_MAX_AGE_MS
+
+/** Whether files may still be on their way, to this page or another tab's. */
+export const isOnItsWay = (record: unknown, now: number): boolean =>
+  typeof record === 'object' &&
+  record !== null &&
+  isRecent((record as Record<string, unknown>).storedAt, now)
+
+/** The files of a record that the page opened with this token came for. */
+export function filesHanded<F extends FileLike>(
+  record: unknown,
+  token: string | null,
+  now: number,
+): readonly F[] | null {
+  if (!isOnItsWay(record, now)) return null
+  const { files, token: own } = record as Record<string, unknown>
+  if (!isStashToken(own) || own !== token) return null
+  if (!Array.isArray(files) || !files.length || !files.every(isNamed))
+    return null
+  return files as F[]
+}
 
 /**
  * The mark one press of "sign in to continue" leaves: which kept file, the

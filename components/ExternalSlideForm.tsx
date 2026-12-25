@@ -4,7 +4,6 @@ import { Input } from './ui/input'
 import { Button } from './ui/button'
 import { routeOf } from '@/zero/shared'
 import { createSignal } from '@barefootjs/client'
-import type { StashPlace } from '../src/drops/stash'
 import { registrationWords } from '../src/external-slides/notice'
 import { parseSourceUrl } from '../src/external-slides/registration'
 import type { Lang } from '../src/site/i18n'
@@ -25,8 +24,8 @@ const words = {
 
 export function ExternalSlideForm(props: {
   lang: Lang
-  /** Where a guest signs in to and comes back from; none for a member. */
-  signIn: StashPlace | null
+  /** Signs in first, and comes back here with the URL. */
+  guest: boolean
   ready: boolean
 }) {
   const t = words[props.lang]
@@ -43,10 +42,10 @@ export function ExternalSlideForm(props: {
       setError(registrationWords[props.lang][parsed.reason])
       return
     }
-    if (props.signIn) {
+    if (props.guest) {
       event.preventDefault()
       try {
-        signInForSource(url().trim(), props.signIn)
+        signInForSource(url().trim())
       } catch {
         setError(t.notKept)
       }

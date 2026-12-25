@@ -5,7 +5,7 @@ import { DropZone } from '../../components/DropZone'
 import { DropZone as BuiltZone } from '@/components/DropZone'
 import { DROP_ACCEPT } from './accept'
 
-test.each(['upload', 'home', 'first', 'list', 'replace'] as const)(
+test.each(['upload', 'first', 'list', 'replace'] as const)(
   'the initial %s upload entrance exposes the same accessible file control in the source and compiled page',
   (placement) => {
     const title = 'Add your slides'
@@ -29,8 +29,6 @@ test.each(['upload', 'home', 'first', 'list', 'replace'] as const)(
         (el) => 'data-drop-title' in el.attribs,
         zone.children,
       )!
-      // The other pages have a heading of their own above the frame.
-      expect(heading.name).toBe(placement === 'home' ? 'h1' : 'p')
       expect(DomUtils.textContent(heading)).toBe(title)
       const input = DomUtils.getElementsByTagName('input', zone)[0]!
       expect(input.attribs.accept).toBe(DROP_ACCEPT)

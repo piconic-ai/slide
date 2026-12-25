@@ -9,7 +9,7 @@ import { DROP_ACCEPT } from '../src/drops/accept'
 import { mark, stash } from '../src/drops/browser-client'
 import { receiveDrops, type DropView } from '../src/drops/receiver-client'
 import { resumeSource } from '../src/external-slides/pending-client'
-import { stashSignInPath, type StashPlace } from '../src/drops/stash'
+import { stashSignInPath } from '../src/drops/stash'
 import { dropText, formatBytes } from '../src/drops/text'
 import type { Lang } from '../src/site/i18n'
 import { UPLOAD_MARK } from '../src/site/upload-mark'
@@ -17,11 +17,10 @@ import { UPLOAD_MARK } from '../src/site/upload-mark'
 interface DropZoneProps {
   lang: Lang
   /**
-   * Where the frame stands: on the page to upload, on the top page, over the
-   * list of slides, or on the page of one slide, before and after its first
-   * version.
+   * Where the frame stands: on the page to upload, over the list of slides, or
+   * on the page of one slide, before and after its first version.
    */
-  placement: 'upload' | 'home' | 'list' | 'first' | 'replace'
+  placement: 'upload' | 'list' | 'first' | 'replace'
   title: string
   /** Said under the button in place of the kinds and sizes it takes. */
   note?: string
@@ -30,40 +29,24 @@ interface DropZoneProps {
 
 const marker = (present: boolean) => (present ? '' : undefined)
 
-function zoneClass(placement: DropZoneProps['placement'], member: boolean) {
-  const classes = {
-    upload: 'drop-zone drop-zone-large',
-    home: member ? 'drop-zone' : 'drop-zone drop-zone-large',
-    list: 'drop-zone',
-    first: 'drop-zone drop-zone-first',
-    replace: 'drop-zone drop-zone-low',
-  }
-  return classes[placement]
+const CLASSES = {
+  upload: 'drop-zone drop-zone-large',
+  list: 'drop-zone',
+  first: 'drop-zone drop-zone-first',
+  replace: 'drop-zone drop-zone-low',
 }
-
-/** The page a guest comes back to; the other frames are for members only. */
-const returnOf = (placement: DropZoneProps['placement']): StashPlace | null =>
-  placement === 'upload' ? 'upload' : placement === 'home' ? 'top' : null
 
 /** A new slide, or a new version of the slide this frame belongs to. */
 const targetOf = (slug: string | undefined) =>
   slug ? { kind: 'version' as const, slug } : { kind: 'new' as const }
-
-/**
- * Once sign-in is known: a member continues the URL they pasted before
- * signing in; for a guest, the top page shows its parts for guests.
- */
-function membershipKnown(zone: HTMLElement, signed: boolean) {
-  if (signed) resumeSource(zone)
-  else zone.closest('.home')?.setAttribute('data-member', 'no')
-}
 
 /** The label, live announcement, and next action belong to this frame's current file. */
 export function DropZone(props: DropZoneProps) {
   const help = frameMarkTarget('drop-source', props.lang)
   const words = dropText(props.lang)
   const target = targetOf(props.slug)
-  const place = returnOf(props.placement)
+  // Guests come here too; the other frames are for members only.
+  const keeps = props.placement === 'upload'
   const [view, setView] = createSignal<DropView>({ kind: 'idle' })
   const [mounted, setMounted] = createSignal(false)
   const [ready, setReady] = createSignal(false)
@@ -95,9 +78,7 @@ export function DropZone(props: DropZoneProps) {
   })
   const signInHref = createMemo(() => {
     const state = view()
-    return state.kind === 'picked' && place
-      ? stashSignInPath(place, state.token)
-      : undefined
+    return state.kind === 'picked' ? stashSignInPath(state.token) : undefined
   })
   const title = createMemo(() => {
     if (over()) return words.release
@@ -155,7 +136,7 @@ export function DropZone(props: DropZoneProps) {
     receiver = receiveDrops(
       props.lang,
       target,
-      place !== null,
+      keeps,
       current.signal,
       change,
       refresh,
@@ -163,7 +144,8 @@ export function DropZone(props: DropZoneProps) {
     setMounted(true)
     await receiver.restore((signed) => {
       setMember(signed)
-      if (zone) membershipKnown(zone, signed)
+      // They go on with the URL they pasted before signing in.
+      if (signed && zone) resumeSource(zone)
     })
     if (!current.signal.aborted) setReady(true)
   }
@@ -224,10 +206,10 @@ export function DropZone(props: DropZoneProps) {
   return (
     <section
       ref={mount}
-      className={zoneClass(props.placement, member())}
+      className={CLASSES[props.placement]}
       data-drop-zone={props.slug ? 'replace' : 'new'}
       data-deck={props.slug}
-      data-drop-stash={marker(place !== null)}
+      data-drop-stash={marker(keeps)}
       data-mounted={marker(mounted())}
       data-busy={marker(view().kind === 'receiving')}
       data-picked={marker(picked())}
@@ -240,7 +222,7 @@ export function DropZone(props: DropZoneProps) {
         onDragLeave={left}
         onDrop={drop}
       >
-        {!props.slug && props.placement !== 'upload' && (
+        {props.placement === 'list' && (
           <a
             className="help-mark"
             href={help.href}
@@ -269,20 +251,14 @@ export function DropZone(props: DropZoneProps) {
             </>
           )}
         </p>
-        {props.placement === 'home' ? (
-          <h1 className="drop-title" data-drop-title="" tabindex={-1}>
-            {title()}
-          </h1>
-        ) : (
-          <p
-            className="drop-title"
-            data-drop-title=""
-            data-by-mouse={marker(byMouse())}
-            tabindex={-1}
-          >
-            {title()}
-          </p>
-        )}
+        <p
+          className="drop-title"
+          data-drop-title=""
+          data-by-mouse={marker(byMouse())}
+          tabindex={-1}
+        >
+          {title()}
+        </p>
         <p className="drop-or" hidden={!idle()}>
           {words.or}
         </p>
@@ -351,7 +327,7 @@ export function DropZone(props: DropZoneProps) {
       {!props.slug && (
         <ExternalSlideForm
           lang={props.lang}
-          signIn={member() ? null : place}
+          guest={keeps && !member()}
           ready={ready() && idle()}
         />
       )}

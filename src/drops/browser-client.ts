@@ -2,9 +2,13 @@ import { routeOf } from '@/zero/shared'
 import type { SendRequest, SendResult, DropTarget } from './send'
 import {
   continueMark,
+  filesHanded,
   freshStash,
+  handedOf,
+  isOnItsWay,
   STASH_CONTINUE_KEY,
   STASH_RETURN_PARAM,
+  uploadPath,
   type Stash,
 } from './stash'
 
@@ -70,7 +74,12 @@ export const getDropDestination = (
 // owner comes back signed in. IndexedDB holds the File itself. A browser
 // that refuses the storage (some private windows) keeps nothing, and the
 // frame then says to sign in first.
-const STASH = { database: 'slide-drop', store: 'pending', key: 'drop' }
+const STASH = {
+  database: 'slide-drop',
+  store: 'pending',
+  key: 'drop',
+  handed: 'handed',
+}
 const stashStore = (mode: IDBTransactionMode) =>
   new Promise<IDBObjectStore>((resolve, reject) => {
     const opening = indexedDB.open(STASH.database, 1)
@@ -112,12 +121,48 @@ export const stash = {
   },
 }
 
+// What is dropped on the top page is taken by the page to upload, which this
+// tab opens next. It finds the files by the token in its address. Where the
+// storage is refused it opens empty, and the files are dropped once more.
+export const hand = {
+  async over(files: readonly File[]) {
+    const token = crypto.randomUUID()
+    try {
+      await settled(
+        (await stashStore('readwrite')).put(
+          handedOf(files, token, Date.now()),
+          STASH.handed,
+        ),
+      )
+      location.assign(uploadPath(token))
+    } catch {
+      location.assign(uploadPath())
+    }
+  },
+  /** The files this page was opened for, which are kept no longer. */
+  async take() {
+    try {
+      const token = new URL(location.href).searchParams.get(STASH_RETURN_PARAM)
+      const store = await stashStore('readwrite')
+      const record = await settled(store.get(STASH.handed))
+      const now = Date.now()
+      const files = filesHanded<File>(record, token, now)
+      if (record !== undefined && (files || !isOnItsWay(record, now)))
+        await settled(store.delete(STASH.handed))
+      if (files) returned()
+      return files
+    } catch {
+      return null
+    }
+  },
+}
+
 // Pressing "sign in to continue" leaves a mark in this tab: the attempt of
 // the kept file, a token that this one sign-in carries to the service and
 // back, and the time. Only a return that comes with the token of its own
 // mark, soon enough, receives the file, and the mark is taken away when it
-// is read, so it works once. Without it, whoever is signed in when the top
-// page opens gets nothing sent in their name. Storage may be blocked; then
+// is read, so it works once. Without it, whoever is signed in when the page
+// opens gets nothing sent in their name. Storage may be blocked; then
 // nothing is received by itself.
 export const mark = {
   leave(attempt: string, token: string) {
@@ -139,7 +184,7 @@ export const mark = {
   },
 }
 
-/** The token the sign-in came back with, taken out of the address. */
+/** The token the page was opened with, taken out of the address. */
 export const returned = () => {
   try {
     const url = new URL(location.href)

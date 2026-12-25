@@ -29,7 +29,9 @@ export default defineArticle({
         )}
         <h2>手元のファイルを使う</h2>
         <ol>
-          <li>枠の中の「ファイルを選ぶ」を押します。</li>
+          <li>
+            枠の中の「ファイルを選ぶ」を押します。パソコンでは、枠かトップの画面に、ファイルをドラッグ&amp;ドロップしても置けます。
+          </li>
           <li>
             パソコンやスマートフォンに保存した HTML ファイルか ZIP
             ファイルを選びます。
@@ -116,7 +118,7 @@ export default defineArticle({
           <li>
             On the <a href={routeOf('GET /upload')}>upload page</a> (“Upload” in
             the header) or “Your slides”, drop your file into the frame or click
-            “Choose a file”.
+            “Choose a file”. You can also drop it anywhere on the home page.
           </li>
           <li>
             If you are signed out, choose “Sign in to continue” in this tab.

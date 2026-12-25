@@ -4,13 +4,13 @@ import { defineHandler } from 'hono/handler'
 import { raw } from 'hono/html'
 import { jsxRenderer } from 'hono/jsx-renderer'
 import { BfScripts } from '@barefootjs/hono/scripts'
+import { HomeDrop } from '@/components/HomeDrop'
 import { HomeTabs } from '@/components/HomeTabs'
 import { TranslatedImages } from '@/components/TranslatedImages'
 import { SiteFooter } from '@/components/SiteFooter'
 import { serviceHeader } from './service-header'
 import { HOME_ASSET_PATHS, HOME_TABS_START, HOME_TABS_END } from './home-assets'
-import { HomeDropFrame } from './home-drop-frame'
-import { homeText } from './home-text'
+import { dropText } from '../drops/text'
 import { href as stylesheet } from '../../dist/service-css.json'
 import { loginPrompt } from './login-prompt'
 import { LANGS, type Lang } from './i18n'
@@ -22,16 +22,15 @@ import { SERVICE_NAME } from './service'
 const topUrl = new URL(routeOf('GET /'), 'https://slide.invalid')
 
 /**
- * The top page explains nothing: it begins with the place to drop slides,
- * and what dropping does says what the service is for. Under it, one row of
- * tabs holds the lists: every public slide, and the slides of the people and
- * communities the visitor follows (F44-AC1).
+ * The top page is the slides themselves: one row of tabs holds the lists, every
+ * public slide and the slides of the people and communities the visitor follows
+ * (F44-AC1). A file can be dropped anywhere on it (F22-AC60).
  */
 const homePage = (lang: Lang) => (
   <html lang={lang}>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{`${homeText[lang].title} - ${SERVICE_NAME}`}</title>
+    <title>{SERVICE_NAME}</title>
     <NameFaces />
     <link rel="stylesheet" href={stylesheet} data-service-stylesheet="" />
     <PageScripts />
@@ -40,8 +39,9 @@ const homePage = (lang: Lang) => (
       <main bf-region="page">
         {loginPrompt('follow', 'top', lang)}
         {loginPrompt('follow-community', 'top', lang)}
-        <div className="page page-wide home" data-member="no">
-          <HomeDropFrame lang={lang} />
+        <div className="page page-wide home">
+          <h1 className="visually-hidden">{SERVICE_NAME}</h1>
+          <HomeDrop release={dropText(lang).release} />
           {raw(HOME_TABS_START)}
           <HomeTabs lang={lang} />
           <TranslatedImages enabled={false} language={lang} />
