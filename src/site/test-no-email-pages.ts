@@ -103,6 +103,7 @@ export const OTHER_PATHS = [
   '/api/home/communities',
   '/api/home/following-slides',
   '/api/home/discover',
+  routeOf('GET /api/home/posters', { query: { at: '9999999999', key: '-' } }),
   '/account/export/picture',
   '/account/export/picture-small',
   '/_offline/evict',

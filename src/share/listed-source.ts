@@ -13,8 +13,10 @@ export const listedSourceSchema = z.union([
   }),
 ])
 
+export type ListedSource = z.infer<typeof listedSourceSchema>
+
 export function listedSlidePath(
-  deck: z.infer<typeof listedSourceSchema> & { handle: Handle; slug: DeckSlug },
+  deck: ListedSource & { handle: Handle; slug: DeckSlug },
 ) {
   return deck.deploymentId === null
     ? externalSharePath(deck.handle, deck.externalUrl)

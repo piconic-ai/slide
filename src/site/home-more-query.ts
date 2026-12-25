@@ -6,6 +6,7 @@ import {
   type CommunityAfter,
   type DeckAfter,
 } from './home-more'
+import type { GatheringAfter } from './home-posters'
 
 /**
  * The most cards a list of the top page may ask for at once: a press of
@@ -72,6 +73,15 @@ const communityAfterSchema: z.ZodType<CommunityAfter> = z.object({
   at: atSchema,
   id: digits.pipe(z.number().int().positive()),
 })
+
+const gatheringAfterSchema: z.ZodType<GatheringAfter> = z.object({
+  at: atSchema,
+  key: z.string().min(1).max(8192),
+})
+
+/** Where the next posters begin: `?at=&key=`; null for anything else. */
+export const parsePosterPage = (query: QueryValues): GatheringAfter | null =>
+  gatheringAfterSchema.safeParse(query).data ?? null
 
 /** A page of a list of slides: `?at=&handle=&slug=&limit=`. */
 export const parseDeckPage = (

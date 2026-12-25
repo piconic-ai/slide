@@ -1,5 +1,5 @@
 import { routeOf } from '@/zero/shared'
-import { newestFirst } from '../../links/gather'
+import { gatheredSlides } from '../../links/gathered-slides'
 import { defineHandler } from '@/zero/server'
 import { currentOwner } from '../../auth/owner-middleware'
 import { communityTitleTranslation } from '../../communities/handle-routes'
@@ -87,19 +87,19 @@ async function shownPage(
     ),
     viewer,
   )
-  const talks = new Map<string, LinkPageView['talks'][number]>(
-    read.talks.map((talk) => [listedSlidePath(talk), talk]),
+  const { decks, talks } = gatheredSlides(read.talks, externalTalks, byId)
+  const removeLinks = new Map(
+    externalTalks.flatMap(({ communityId, id, linkedDeckId }) => {
+      const deck = linkedDeckId && byId.get(linkedDeckId)
+      return deck && managed.has(communityId)
+        ? [[listedSlidePath(deck), { communityId, id }]]
+        : []
+    }),
   )
-  for (const talk of externalTalks) {
-    const deck = talk.linkedDeckId && byId.get(talk.linkedDeckId)
-    if (!deck) continue
-    const path = listedSlidePath(deck)
-    const removeLink = managed.has(talk.communityId)
-      ? { communityId: talk.communityId, id: talk.id }
-      : undefined
-    talks.set(path, { ...(talks.get(path) ?? deck), removeLink })
-  }
-  const shown = [...talks.values()].sort(newestFirst)
+  const shown: LinkPageView['talks'] = decks.map((deck) => ({
+    ...deck,
+    removeLink: removeLinks.get(listedSlidePath(deck)),
+  }))
   return show(c, target, {
     title: linkPageTitle(read.event),
     body: linkPageBody(
@@ -108,14 +108,12 @@ async function shownPage(
         path: routeOf('GET /link') + '/' + target.rest,
         talks: shown,
         translation: await communityTitleTranslation(c.env, shown, lang),
-        externalTalks: externalTalks
-          .filter((talk) => !talk.linkedDeckId)
-          .map((talk) => ({
-            ...talk,
-            managedCommunityId: managed.has(talk.communityId)
-              ? talk.communityId
-              : null,
-          })),
+        externalTalks: talks.map((talk) => ({
+          ...talk,
+          managedCommunityId: managed.has(talk.communityId)
+            ? talk.communityId
+            : null,
+        })),
         addTo,
         community: community
           ? {
@@ -133,7 +131,7 @@ async function shownPage(
       homePagePolicy(contentBase).replace(
         "style-src 'unsafe-inline'",
         "style-src 'self'",
-      ) + (externalTalks.some((talk) => !talk.linkedDeckId) ? ' https:' : ''),
+      ) + (talks.length ? ' https:' : ''),
     width: 'wide',
   })
 }
