@@ -82,7 +82,7 @@ components:
 
 2026-12-25 に決めた新しいデザインである([#1563](https://github.com/piconic-ai/slide/issues/1563) の相談)。画面の移行は、[新しい見た目への移行](docs/dev/redesign.md) の 5 回に分けて進める。**まだ移行していない画面を直すときは、見た目をいまのままにして、直すところだけを直す。** 前の見た目の値は `src/site/design-tokens.ts` と `src/site/page-style.ts` が持ち、前の文書(色面、切り紙の図形、画面ごとの幅)は git の履歴にある。
 
-見本は [見本帳のモック](docs/mocks/redesign/parts.html) にある。ほかの画面のモックも [同じ場所](docs/dev/redesign.md#モック) にある。移行の 1 回目で、本物の部品でできた見本帳のページをリポジトリに作り、それを正本にする。この文書は、考え方と、値と、部品の選び方だけを持つ。
+見本は、[モック](https://github.com/piconic-ai/slide/pull/1567/artifacts/1) の「見本帳」にある。ほかの画面も、同じモックで見られる([モックの決まり](docs/dev/redesign.md#モック))。移行の 1 回目で、本物の部品でできた見本帳のページをリポジトリに作り、それを正本にする。この文書は、考え方と、値と、部品の選び方だけを持つ。
 
 ## 考え方
 

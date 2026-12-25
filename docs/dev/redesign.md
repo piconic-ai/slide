@@ -2,7 +2,7 @@
 
 2026-12-25 に決めた新しい見た目([DESIGN.md](../../DESIGN.md))へ、サイトの画面を移す順番と、作り方を書く。何を満たすかは、それぞれの仕様の受け入れ条件にある。
 
-画面の見本は、この文書と同じリポジトリの [モック](#モック) にある。
+画面の見本は、[モック](https://github.com/piconic-ai/slide/pull/1567/artifacts/1) にある。
 
 相談のページ(依頼者だけが開ける。正本ではない): [トップ](https://claude.ai/artifact/1Qu1nojwFtyNZZSceJjNYg)、[一覧とスライドのページ](https://claude.ai/artifact/Tmqon7i4vczcB1YbQei5F5)、[見本帳](https://claude.ai/artifact/PwbMQhCiro6xWWbR9c78JF)、[順番](https://claude.ai/artifact/VD2m69mZREhs8FpD97hrLp)、[ロゴ](https://claude.ai/artifact/DfWCtrWLZCQEH7F941VLBq)。ロゴの SVG は、ロゴのページに付いている。
 
@@ -26,24 +26,45 @@
 
 ## モック
 
-`docs/mocks/redesign/` に、決まった画面の HTML のモックを置く。ファイルをブラウザーで直接開ける。ビルドもサーバーも要らない。下の帯で、ほかの画面と、日本語・英語に切り替えられる。
+画面のモックは、PR Artifact(GitHub の pull request に付ける HTML)に置く(2026-12-25、依頼者の決定)。リポジトリには入れない。
 
-| ファイル | 画面 | 仕様 |
-| --- | --- | --- |
-| [parts.html](../mocks/redesign/parts.html) | 見本帳(18 種類の部品) | [DESIGN.md](../../DESIGN.md#部品) |
-| [top.html](../mocks/redesign/top.html) | トップ | F44-AC37〜F44-AC51 |
-| [gathering.html](../mocks/redesign/gathering.html) | 集まりのページ | F45-AC52〜F45-AC54 |
-| [slide.html](../mocks/redesign/slide.html) | スライドのページ | F03-AC224〜F03-AC232 |
-| [upload.html](../mocks/redesign/upload.html) | アップロード | F22-AC55〜F22-AC61 |
-| [manage.html](../mocks/redesign/manage.html) | スライドの管理 | DESIGN.md、F52-AC7 |
-| [settings.html](../mocks/redesign/settings.html) | 設定 | DESIGN.md |
+決まった画面のモックは、[#1567 の「新しい見た目のモック」](https://github.com/piconic-ai/slide/pull/1567/artifacts/1) にある。上のボタンで、画面、日本語と英語、パソコンとスマホの幅を切り替える。
 
-- 値は `parts.css` にまとまっている。食い違ったときは、`DESIGN.md` と仕様が正しい。モックのほうを直す。
-- モックは見本で、サイトのコードではない。サイトから読み込まず、`mock.js` を写して使わない。部品は registry から取り込んで作る。
+| 画面 | 仕様 |
+| --- | --- |
+| 見本帳(18 種類の部品) | [DESIGN.md](../../DESIGN.md#部品) |
+| トップ | F44-AC37〜F44-AC51 |
+| スライド | F03-AC224〜F03-AC232 |
+| 集まり | F45-AC52〜F45-AC54 |
+| アップロード | F22-AC55〜F22-AC61 |
+| 管理 | DESIGN.md、F52-AC7 |
+| 設定 | DESIGN.md |
+
+- **画面を作る、または並びを変える PR には、その画面のモックを付ける。** まだモックのない画面(プロフィール、コミュニティ、編集、ログインなど)は、仕様を変える PR に先にモックを付け、依頼者が見てから作る。
+- 食い違ったときは、`DESIGN.md` と仕様が正しい。モックのほうを直す。
+- モックは見本で、サイトのコードではない。写して使わず、部品は registry から取り込んで作る。
 - 集まり、スライド、人の名前は、すべて架空である。実在の人の顔、名前、スライドの表紙を入れない。
-- スライドのページは、1 本ぶんだけある。どの表紙を押しても、同じスライドが開く。
+- スライドの画面は、1 本ぶんだけある。どの表紙を押しても、同じスライドが開く。
 - ロゴの図形は、まだ入れていない。スライドの色のしるしも、2 つの丸で代えている。
-- **画面を作る、または並びを変える PR には、その画面のモックを一緒に置く。** まだモックのない画面(プロフィール、コミュニティ、編集、ログインなど)は、先にモックだけの PR を出し、依頼者が見てから作る。モックは claude.ai のアーティファクトにも置き、PR の本文にリンクを書く。
+
+付けるときと、取り出すとき(`gh extension install github/gh-pr-artifact` で入れる。2026-12-25 の時点で public preview。開くには GitHub へのサインインが要る):
+
+```sh
+gh pr-artifact view 1567 1 --json body --jq .body > mock.html         # いまのモックを取り出し、直して使う
+gh pr-artifact publish <PR> 'mock.html#<画面>のモック' --commit ''   # 新しく付ける
+gh pr-artifact list <PR> --commit all                                # 番号を調べる
+gh pr-artifact edit <PR> <番号> --body-file mock.html                # 付けたものを直す。リンクは変わらず、新しい版になる
+```
+
+`--commit ''` を付けないと、付けたときの commit に結び付き、PR に commit を足したあとの一覧に出なくなる。
+
+GitHub は、HTML を、制限のある枠の中に出す(2026-12-25 に、表示用サーバーの応答のヘッダーと、[GitHub の discussion](https://github.com/orgs/community/discussions/214960) で確かめた)。モックは、次のように作る。
+
+- 1 つのファイルで完結させる。ほかのファイル、外部の CSS・書体・画像は読めない。書体と画像は `data:` で入れる。
+- `<script>` は動かない。切り替えは、ラジオボタン、チェックボックス、`<details>` と、CSS の `:has()` で作る。
+- ほかのモックへのリンクは開けない。行き来して見る画面は、1 つのファイルに入れる。
+- 画面の幅は、モックの中の箱の幅で決める(`@container`)。枠の幅に関わらず、パソコンとスマホの両方を見られるようにするためである。
+- 書体は 1 行がとても長い。ファイルを読むときは、`cut -c1-400` を通す。
 
 ## registry の部品を取り込む
 

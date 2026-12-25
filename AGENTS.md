@@ -44,6 +44,9 @@ BarefootJS と Hono を使い、Cloudflare Workers・D1・非公開の R2 で動
   `'use client'` を足さない。`'use client'` の部品からも使う共有の部品は、
   当面 `'use client'` のままにする(BF003、piconic-ai/barefootjs#4157)。
   置き場所と、触れてよいものは [設計の決まり](docs/dev/architecture.md#ui-の部品components) にある。
+- 画面を作る、または並びを変える PR には、その画面の HTML のモックを、PR Artifact
+  (`gh pr-artifact publish`)で付ける。リポジトリには入れない。作り方は
+  [新しい見た目への移行](docs/dev/redesign.md#モック) にある。
 - PR の確認にはコンポーネントのソースと、ビルドした画面で入力・選択などを
   通した結果を示す。実装例と検証方法は[開発手順](docs/dev/development.md#コンポーネントを調べる)にある。
 
