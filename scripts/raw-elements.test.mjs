@@ -100,7 +100,19 @@ describe('rawElements', () => {
     ).toEqual({})
   })
 
-  it('Given an input whose type is not known, when counted, then it is one', () => {
-    expect(count('const a = <input type={kind}/>')).toEqual({ input: 1 })
+  it.each([
+    ['its type is not known', '<input type={kind}/>'],
+    ['a spread may change its type', '<input type="hidden" {...props}/>'],
+    ['it has no type', '<input {...props}/>'],
+  ])('Given an input of which %s, when counted, then it is one', (_, text) => {
+    expect(count('const a = ' + text)).toEqual({ input: 1 })
+  })
+
+  it('Given a hidden input written with braces or after a spread, when counted, then it is none', () => {
+    for (const text of [
+      "<input type={'hidden'}/>",
+      '<input {...props} type="hidden"/>',
+    ])
+      expect(count('const a = ' + text)).toEqual({})
   })
 })

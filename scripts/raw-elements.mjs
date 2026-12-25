@@ -2,15 +2,21 @@ import ts from 'typescript'
 
 const TAGS = new Set(['button', 'input', 'textarea', 'select'])
 
-const attribute = (element, name) =>
-  element.attributes.properties.find(
-    (one) => ts.isJsxAttribute(one) && one.name.getText() === name,
-  )?.initializer
-
-/** An input nobody sees has no look to share. */
+/**
+ * An input nobody sees has no look to share. A spread after its type may give
+ * it another one, so it is taken for one that shows.
+ */
 const isHiddenInput = (element) => {
-  const type = attribute(element, 'type')
-  return type && ts.isStringLiteral(type) && type.text === 'hidden'
+  const { properties } = element.attributes
+  const at = properties.findIndex(
+    (one) => ts.isJsxAttribute(one) && one.name.getText() === 'type',
+  )
+  if (at < 0 || properties.slice(at).some(ts.isJsxSpreadAttribute)) return false
+  const value = properties[at].initializer
+  const type = value && ts.isJsxExpression(value) ? value.expression : value
+  return (
+    type !== undefined && ts.isStringLiteral(type) && type.text === 'hidden'
+  )
 }
 
 /**
