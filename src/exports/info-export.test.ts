@@ -99,6 +99,15 @@ describe('the information of one slide', () => {
     return placed
   }
 
+  it('F52-AC11: Given a slide, When its author chooses colours, Then its information names them, and none before', async () => {
+    const placed = await seedSlide()
+    const chosen = async () =>
+      (await json(`/my/slides/${placed.slug}/export/slide.json`)).slide.colours
+    expect(await chosen()).toBeNull()
+    await orm.update(decks).set({ colours: 'hojicha' })
+    expect(await chosen()).toBe('hojicha')
+  })
+
   it("F35-AC12, F35-AC13: Given a published slide, When its information is taken, Then it has the title, URL name, state, publication time, related links, events and each version's files with SHA-256, and the shape version", async () => {
     const placed = await seedSlide()
 
