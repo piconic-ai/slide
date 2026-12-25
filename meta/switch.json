@@ -1,0 +1,41 @@
+{
+  "name": "switch",
+  "title": "Switch",
+  "category": "input",
+  "description": "What is on or off and takes effect at once, from the BarefootJS registry and drawn as DESIGN.md says. Whoever uses it holds the state. Of the type `submit` it sends its form, so it works without scripts too; its name comes from a label.",
+  "tags": [
+    "aria"
+  ],
+  "stateful": false,
+  "props": [
+    {
+      "name": "checked",
+      "type": "boolean",
+      "required": true,
+      "description": ""
+    },
+    {
+      "name": "className",
+      "type": "string",
+      "required": false,
+      "description": ""
+    }
+  ],
+  "examples": [],
+  "accessibility": {
+    "role": "switch",
+    "ariaAttributes": [
+      "aria-checked"
+    ],
+    "dataAttributes": []
+  },
+  "dependencies": {
+    "internal": [],
+    "external": []
+  },
+  "related": [
+    "checkbox",
+    "toggle"
+  ],
+  "source": "components/ui/switch/index.tsx"
+}

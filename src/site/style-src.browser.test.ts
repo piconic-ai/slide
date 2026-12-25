@@ -286,9 +286,7 @@ test('Given an author on settings, When they edit the profile, choose a picture,
   const seen = await visit('/settings', true)
   const { page } = seen
   await page.getByRole('button', { name: 'コピー' }).click()
-  await page
-    .getByRole('button', { name: /「フォローされた」の受け取りを止める/ })
-    .click()
+  await page.getByRole('switch', { name: 'フォローされた' }).click()
   await page.waitForLoadState('networkidle')
   await page.getByLabel('自己紹介').fill('Talks about HTML slides.')
   await page.getByRole('button', { name: '保存する' }).click()
@@ -364,10 +362,7 @@ test('Given an author on notifications, When they go to choose what they receive
   const { page } = seen
   await page.getByRole('link', { name: '受け取るお知らせを選ぶ' }).click()
   await expect.poll(() => page.url(), SETTLE).toContain('/settings')
-  await page
-    .getByRole('button', { name: /受け取りを(止める|再開する)/ })
-    .first()
-    .click()
+  await page.getByRole('switch', { name: 'フォローされた' }).click()
   await page.waitForLoadState('networkidle')
   await expectNoInlineStyle(seen)
 })

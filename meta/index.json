@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-25T15:10:48.522Z",
+  "generatedAt": "2026-12-25T15:26:43.151Z",
   "components": [
     {
       "name": "button",
@@ -11,11 +11,29 @@
       "stateful": false
     },
     {
+      "name": "checkbox",
+      "title": "Checkbox",
+      "category": "input",
+      "description": "What is agreed to or chosen before a form is sent, from the BarefootJS registry and drawn as DESIGN.md says. It is the browser's own box, so a form takes it with it and it works without scripts. Put it first in a `label.choice`, before its words.",
+      "tags": [],
+      "stateful": false
+    },
+    {
       "name": "input",
       "title": "Input",
       "category": "input",
       "description": "The one-line field of a `'use client'` part, from the BarefootJS registry and drawn as DESIGN.md says. A page without state takes `./server`, which brings no script.",
       "tags": [],
+      "stateful": false
+    },
+    {
+      "name": "switch",
+      "title": "Switch",
+      "category": "input",
+      "description": "What is on or off and takes effect at once, from the BarefootJS registry and drawn as DESIGN.md says. Whoever uses it holds the state. Of the type `submit` it sends its form, so it works without scripts too; its name comes from a label.",
+      "tags": [
+        "aria"
+      ],
       "stateful": false
     }
   ]

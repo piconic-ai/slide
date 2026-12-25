@@ -1,4 +1,8 @@
 /** @jsxImportSource hono/jsx */
+import {
+  PageRadioGroup,
+  PageRadioGroupItem,
+} from '@/components/ui/radio-group/server'
 import { PageField } from '@/components/ui/field/server'
 import { PageTextarea } from '@/components/ui/textarea/server'
 import { PageButton } from '@/components/ui/button/server'
@@ -165,21 +169,18 @@ export function reportFormBody(
         {'slide' in view && (
           <input type="hidden" name="slide" value={view.slide} />
         )}
-        <fieldset class="choices">
-          <legend>{t.reasonLegend}</legend>
+        <PageRadioGroup legend={t.reasonLegend}>
           {reportReasonSchema.options.map((reason) => (
-            <label class="choice" key={reason}>
-              <input
-                type="radio"
-                name="reason"
-                value={reason}
-                required
-                checked={view.reason === reason}
-              />
-              <span>{t.reasons[reason]}</span>
-            </label>
+            <PageRadioGroupItem
+              name="reason"
+              value={reason}
+              required
+              checked={view.reason === reason}
+            >
+              {t.reasons[reason]}
+            </PageRadioGroupItem>
           ))}
-        </fieldset>
+        </PageRadioGroup>
         <PageField id="report-note" label={t.note}>
           <PageTextarea id="report-note" name="note" maxlength={500} rows={5}>
             {/* HTML parsers discard the first newline after the opening tag. */}

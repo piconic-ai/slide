@@ -137,7 +137,7 @@ test('F28-AC46: Given an uploaded picture that is then removed, When the face is
 test('F28-AC47: Given a new profile, When settings are opened, Then "use Gravatar" is on', async () => {
   const page = await (await get('/settings', cookie)).text()
   expect(page).toMatch(
-    /<input\s+type="checkbox"\s+name="gravatar"\s+value="1"\s+checked/,
+    /<input\s+type="checkbox"\s+class="checkbox"\s+name="gravatar"\s+value="1"\s+checked/,
   )
   expect(page).toContain('Gravatar の画像を使う')
   const english = await (await get('/settings?lang=en', cookie)).text()

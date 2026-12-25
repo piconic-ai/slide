@@ -1,0 +1,31 @@
+{
+  "name": "checkbox",
+  "title": "Checkbox",
+  "category": "input",
+  "description": "What is agreed to or chosen before a form is sent, from the BarefootJS registry and drawn as DESIGN.md says. It is the browser's own box, so a form takes it with it and it works without scripts. Put it first in a `label.choice`, before its words.",
+  "tags": [],
+  "stateful": false,
+  "props": [
+    {
+      "name": "className",
+      "type": "string",
+      "required": false,
+      "description": ""
+    }
+  ],
+  "examples": [],
+  "accessibility": {
+    "ariaAttributes": [],
+    "dataAttributes": []
+  },
+  "dependencies": {
+    "internal": [],
+    "external": []
+  },
+  "related": [
+    "switch",
+    "radio-group",
+    "toggle"
+  ],
+  "source": "components/ui/checkbox/index.tsx"
+}

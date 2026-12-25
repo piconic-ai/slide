@@ -441,7 +441,7 @@ async function bobsResponses() {
         // Instance suffixes are random for each SSR. Compare the complete
         // component props and markup, including every preference value.
         body: (await response.text()).replace(
-          /(bf-(?:s|h)="(?:NotificationPreference|DropZone|ViewerLists))_[a-z0-9]+(?="|_s[0-9]+")/gu,
+          /(bf-(?:s|h)="(?:PreferenceSwitch|DropZone|ViewerLists))_[a-z0-9]+(?="|_s[0-9]+")/gu,
           '$1',
         ),
       }

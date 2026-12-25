@@ -107,7 +107,13 @@ export const designTokensCss = `:root {
   --radius-xs: 6px;
   --radius-full: 9999px;
 
-  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  /* Motion — an answer to a press. What pops swings a little past its place
+     and is at rest within --pop-time. */
+  --pop: linear(
+    0, 0.0462, 0.157, 0.3, 0.45, 0.591, 0.716, 0.819, 0.9, 0.959, 1, 1.03,
+    1.04, 1.05, 1.05, 1.04, 1.03, 1.03, 1.02, 1.02, 1.01, 1.01, 1, 1, 1
+  );
+  --pop-time: 0.34s;
 }
 
 @media (max-width: 760px) {

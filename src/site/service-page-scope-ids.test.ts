@@ -57,9 +57,7 @@ test.each([
       ).toHaveLength(1)
       expect(ids).not.toContain('CopyField_mcp')
       expect(ids).not.toContain('ProfilePictureField_settings')
-      expect(ids).toContainEqual(
-        expect.stringMatching(/^NotificationPreference_/),
-      )
+      expect(ids).toContainEqual(expect.stringMatching(/^PreferenceSwitch_/))
       expect(ids).toContain('AccountMenu_header')
     } else {
       expect(ids).toContainEqual(expect.stringMatching(/^SignupConsent_/))
