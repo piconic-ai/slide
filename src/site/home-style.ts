@@ -149,7 +149,7 @@ export const homeStyle = html`<style>
     padding: 3px 9px 10px 3px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    scrollbar-width: none;
+    scrollbar-width: thin;
     list-style: none;
   }
   .newcomer {
