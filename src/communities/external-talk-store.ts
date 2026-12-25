@@ -23,6 +23,7 @@ import {
   type ExternalTalkEdit,
 } from './external-talk-input'
 import { mayManageExternalTalks } from './role-store'
+import { nextHomeGeneration } from '../site/home-generation-store'
 import { externalMeeting } from './external-meeting-store'
 import {
   communityTalkKey,
@@ -282,6 +283,38 @@ type UrlCorrection =
   | ({ source: 'gathering'; url: string } & MeetingTalkEdit)
   | ({ source: 'community' } & ExternalTalkEdit)
 
+/**
+ * The end of the batch of an edit: writes what a poster shows of the listing, and
+ * moves the generation of the top page. The statement before them checks the
+ * edit and writes the rest. Each of them does something only if the one before it
+ * did, so nothing moves for an edit that is refused, or that leaves both the
+ * address and the title as they were.
+ */
+const writeShown = (
+  db: ReturnType<typeof drizzle>,
+  talkId: number,
+  { url, title }: Readonly<{ url?: string; title?: string }>,
+) =>
+  [
+    db
+      .update(externalTalks)
+      .set({
+        url: url ?? sql`${externalTalks.url}`,
+        title: title ?? sql`${externalTalks.title}`,
+      })
+      .where(
+        and(
+          sql`changes() > 0`,
+          eq(externalTalks.id, talkId),
+          or(
+            url === undefined ? sql`0` : ne(externalTalks.url, url),
+            title === undefined ? sql`0` : ne(externalTalks.title, title),
+          ),
+        ),
+      ),
+    nextHomeGeneration(db),
+  ] as const
+
 async function correctExternalTalkUrl(
   database: D1Database,
   target: ManagedTalk & { pageUrl: string; url: string },
@@ -310,7 +343,7 @@ async function correctExternalTalkUrl(
         or(meeting.gathering, inArray(externalTalks.gather_key, storedKey)),
       ),
     )
-  const [existing, updated] = await db.batch([
+  const [existing, checked] = await db.batch([
     db
       .select({ url: externalTalks.url })
       .from(meeting.page)
@@ -319,10 +352,8 @@ async function correctExternalTalkUrl(
     db
       .update(externalTalks)
       .set({
-        url: edit.url,
         normalized_url: normalized,
         player_url: playerUrl ?? (edit.url === target.url ? undefined : null),
-        title: edit.title,
         presenter: edit.source === 'community' ? edit.presenter : undefined,
         presenter_post_url: edit.presenterPostUrl,
       })
@@ -334,8 +365,9 @@ async function correctExternalTalkUrl(
           edit.url === target.url ? undefined : notExists(duplicate),
         ),
       ),
+    ...writeShown(db, target.talkId, edit),
   ])
-  if (updated.meta.changes === 1) return 'updated'
+  if (checked.meta.changes === 1) return 'updated'
   if (!existing[0]) return 'notFound'
   return existing[0].url === target.url ? 'duplicate' : 'stale'
 }
@@ -380,20 +412,26 @@ export async function updateMeetingTalk(
 ) {
   const db = drizzle(database)
   const meeting = externalMeeting(database, pageMeetingUrl)
-  const updated = await db
-    .update(externalTalks)
-    .set({ title: edit.title, presenter_post_url: edit.presenterPostUrl })
-    .from(meeting.page)
-    .where(
-      and(
-        managedRow(target),
-        meeting.visible,
-        isNull(externalTalks.linked_deck_id),
-      ),
-    )
-    .returning({ id: externalTalks.id })
-    .get()
-  return updated !== undefined
+  const [checked] = await db.batch([
+    db
+      .update(externalTalks)
+      .set({
+        // Always written, since an edit may name the title alone.
+        community_id: target.communityId,
+        presenter_post_url: edit.presenterPostUrl,
+      })
+      .from(meeting.page)
+      .where(
+        and(
+          managedRow(target),
+          meeting.visible,
+          isNull(externalTalks.linked_deck_id),
+        ),
+      )
+      .returning({ id: externalTalks.id }),
+    ...writeShown(db, target.talkId, { title: edit.title }),
+  ])
+  return checked.length > 0
 }
 
 export async function removeExternalTalk(
