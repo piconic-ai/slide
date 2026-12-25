@@ -40,7 +40,6 @@ test('the file picker, sign-in mark, replacement, and page lifetime follow the c
   const focused = vi.fn()
   const zone = {
     contains: () => true,
-    closest: () => null,
     isConnected: true,
     querySelector: (selector: string) =>
       selector === '[data-drop-input]'
@@ -54,7 +53,7 @@ test('the file picker, sign-in mark, replacement, and page lifetime follow the c
   const { root, dispose } = createRoot((dispose) => ({
     root: DropZone({
       lang: 'en',
-      placement: 'home',
+      placement: 'upload',
       title: 'Upload',
       note: 'Choose',
     }),

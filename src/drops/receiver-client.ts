@@ -3,6 +3,7 @@ import type { Remembered } from './attempt'
 import {
   askSession,
   getDropDestination,
+  hand,
   mark,
   request,
   returned,
@@ -10,6 +11,7 @@ import {
   stash,
   titleOf,
   wait,
+  wasNotCarried,
 } from './browser-client'
 import { isContinuing } from './stash'
 import type { DropTarget, SendResult } from './send'
@@ -136,25 +138,41 @@ export function receiveDrops(
       busy = false
     }
   }
+  async function take(files: readonly File[]) {
+    if (busy || signal.aborted || !files.length) return
+    const current = ++selection
+    if (files.length === 1) return send(files[0]!)
+    const { refusalHelp } = await import('./browser')
+    if (current !== selection) return
+    const refusal = { reason: 'unsupported_kind' } as const
+    refuse(refusalMessage(refusal, lang), refusalHelp(refusal, lang))
+  }
+  /**
+   * Dropped on the top page a moment ago, files are taken as if here. Like any
+   * new selection, they come before a file kept from earlier.
+   */
+  async function arrive() {
+    const handed = await hand.take()
+    if (selection !== 0) return
+    if (handed) void take(handed)
+    else if (wasNotCarried()) {
+      // They were a selection too, only that nothing came of it.
+      selection += 1
+      refuse(words.notCarried)
+    }
+  }
   return {
-    async files(files: File[]) {
-      if (busy || signal.aborted || !files.length) return
-      const current = ++selection
-      if (files.length === 1) return send(files[0]!)
-      const { refusalHelp } = await import('./browser')
-      if (current !== selection) return
-      const refusal = { reason: 'unsupported_kind' } as const
-      refuse(refusalMessage(refusal, lang), refusalHelp(refusal, lang))
-    },
+    files: take,
     send,
     async restore(onVisitor: (signed: boolean) => void) {
       if (!keeps) return
+      await arrive()
       const answer = await visitor
       if (signal.aborted) return
       if (answer !== null) onVisitor(answer)
-      const kept = await stash.read(
-        () => answer === true && selection === 0 && !signal.aborted,
-      )
+      // Once someone is signed in, a file kept before is not left for the next
+      // visitor, whatever becomes of a new selection.
+      const kept = await stash.read(() => answer === true && !signal.aborted)
       if (signal.aborted) return
       if (answer === null) {
         if (kept && selection === 0) refuse(words.keptUnknown)

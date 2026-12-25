@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from 'drizzle-orm'
+import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { decks, deployments } from '../db/schema'
 import { publicationFields } from '../publication/store'
@@ -53,7 +53,7 @@ export async function readOwnerDeck(
     .where(
       and(eq(deployments.deck_id, deck.id), eq(deployments.state, 'ready')),
     )
-    .orderBy(desc(deployments.ready_at))
+    .orderBy(desc(deployments.ready_at), desc(sql`deployments.rowid`))
     .limit(VERSIONS_LOOKED_AT)
   const listed = versions.map((row) => ({
     id: row.id,

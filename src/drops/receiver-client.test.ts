@@ -3,9 +3,10 @@ import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
 import { signIn, TEST_ORIGIN, testEnv } from '../publication/test-support'
-import { mark, stash } from './browser-client'
+import { hand, mark, stash } from './browser-client'
 import { receiveDrops, type DropView } from './receiver-client'
-import { continueMark } from './stash'
+import { continueMark, NOT_CARRIED, uploadPath } from './stash'
+import { dropText } from './text'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const env = testEnv(platform.env)
@@ -151,6 +152,52 @@ test('restoring a signed-out account offers the kept file, while an unrelated si
   expect(stored).toBeNull()
   expect(unrelated.views).toEqual([])
   expect(unrelated.navigate).not.toHaveBeenCalled()
+})
+
+/** A file a guest kept, read as the storage reads it. */
+function keptByGuest() {
+  let stored: typeof saved | null = saved
+  vi.spyOn(stash, 'read').mockImplementation(async (consume) => {
+    const record = stored
+    if (consume?.()) stored = null
+    return record
+  })
+  vi.spyOn(mark, 'take').mockReturnValue(null)
+  return () => stored
+}
+
+test('F22-AC11: Given a file a guest kept, When a signed-in author lets go of one that is refused on the top page, Then the kept one is not left for the next visitor', async () => {
+  const stored = keptByGuest()
+  const { client, views } = mount(true, true)
+  vi.spyOn(hand, 'take').mockResolvedValue([new File(['%PDF'], 'talk.pdf')])
+
+  await client.restore(vi.fn())
+
+  await vi.waitFor(() =>
+    expect(views.at(-1)).toMatchObject({
+      kind: 'idle',
+      refusal: { help: expect.any(Object) },
+    }),
+  )
+  expect(stored()).toBeNull()
+})
+
+test('F22-AC60: Given a file a guest kept, When one let go on the top page is lost on the way, Then that is said, and the kept one is not offered in its place', async () => {
+  const stored = keptByGuest()
+  const { client, views } = mount(true, false)
+  location.href = TEST_ORIGIN + uploadPath(NOT_CARRIED)
+  vi.stubGlobal('history', { state: {}, replaceState: vi.fn() })
+  vi.spyOn(hand, 'take').mockResolvedValue(null)
+
+  await client.restore(vi.fn())
+
+  expect(views).toEqual([
+    {
+      kind: 'idle',
+      refusal: { message: dropText('en').notCarried, help: null },
+    },
+  ])
+  expect(stored()).toBe(saved)
 })
 
 test('the session is retried before handling a drop when the visitor could not be identified', async () => {

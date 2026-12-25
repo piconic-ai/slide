@@ -202,11 +202,14 @@ test('F02-AC33: Given a launch token past its time, When it is posted, Then noth
 
 test('F02-AC34: Given a token for one version, When it is posted to another version’s origin, Then nothing opens', async () => {
   await seedDeck(db, 'talk')
-  await seedDeployment(db, 'talk')
   const other = await seedDeployment(db, 'talk')
-  const { token } = await launchOf(await view('/@owner/talk', owner))
+  const shown = await seedDeployment(db, 'talk')
+  const { action, token } = await launchOf(await view('/@owner/talk', owner))
+  expect(action).toContain(originOf(shown))
   const wrong = `${originOf(other)}/_preview/launch`
   expect((await postLaunch(wrong, token)).status).toBe(403)
+  // The token itself is good: it was the origin that was refused.
+  expect((await postLaunch(action, token)).status).toBe(200)
 })
 
 test('F02-AC35: Given a session for a draft, When it is presented on another slides’ origin, Then nothing is read', async () => {

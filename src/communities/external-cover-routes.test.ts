@@ -89,3 +89,35 @@ test('F46-AC43: a public listing reuses its cached cover URL, and hiding it imme
     discover.mockRestore()
   }
 })
+
+test('F46-AC43: Given a listed slide at an HTTP address, When its cover is asked for, Then the HTTPS image its page names is given, and an HTTP one is not', async () => {
+  const address = 'http://talks.openwebconf.org/plain/'
+  const discover = vi
+    .spyOn(discovery, 'discoverExternalCover')
+    .mockResolvedValue(image)
+  try {
+    const listing = await addExternalTalk(env.DB, {
+      communityId: 1,
+      addedBy: OWNER_ID,
+      now: 1,
+      meetingUrl: 'https://events.openwebconf.org/2026',
+      url: address,
+      title: 'Plain deck',
+      presenter: '',
+      playerUrl: null,
+    })
+    if (listing.kind !== 'added') throw new Error('Could not list fixture')
+    const path = '/covers/external-talk/' + listing.id
+
+    expect((await get(path)).headers.get('Location')).toBe(image)
+    expect(discover).toHaveBeenCalledWith(address, expect.anything())
+
+    await drizzle(env.DB)
+      .update(externalTalks)
+      .set({ cover_image_url: image.replace('https:', 'http:') })
+      .where(eq(externalTalks.id, listing.id))
+    expect((await get(path)).status).toBe(404)
+  } finally {
+    discover.mockRestore()
+  }
+})
