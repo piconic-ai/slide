@@ -40,17 +40,18 @@
     <script>
       // The gathering whose name was pressed on the top page.
       const gatherings = {
-        festival: '高校生 LT まつり 2026',
-        night: 'しもきた LT ナイト #12',
-        books: 'デザインの本を読む会 9',
-        pair: 'はじめて話す会',
-        berlin: 'Berlin Demo Night #12',
-        students: 'Student Talks 2026',
+        festival: ['高校生 LT まつり 2026'],
+        night: ['しもきた LT ナイト #12'],
+        books: ['デザインの本を読む会 9', 'Design Book Club 9'],
+        pair: ['はじめて話す会'],
+        berlin: ['Berlin Demo Night #12'],
+        students: ['Student Talks 2026'],
       }
       const key = location.hash.slice(1)
       if (gatherings[key]) {
-        for (const name of document.querySelectorAll('.fit span'))
-          name.textContent = gatherings[key]
+        const [name, english = name] = gatherings[key]
+        document.querySelector('.fit[lang=ja] span').textContent = name
+        document.querySelector('.fit[lang=en] span').textContent = english
         for (const list of document.querySelectorAll('.slides')) fill(list, key)
         layout()
       }

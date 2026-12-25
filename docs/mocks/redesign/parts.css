@@ -559,11 +559,33 @@ textarea.input {
   height: 20px;
   stroke-width: 3;
 }
+/* Dark up to the page that shows (F03-AC213); --at is how far along it is, 0 to 1. */
 .pages input {
+  appearance: none;
   flex: 1;
   height: 44px;
   margin: 0 10px;
-  accent-color: var(--ink);
+  color: inherit;
+  background:
+    linear-gradient(currentColor, currentColor) 0 50% / calc(9px + (100% - 18px) * var(--at, 0)) 3px
+      no-repeat,
+    linear-gradient(#0000004d, #0000004d) 0 50% / 100% 3px no-repeat;
+  cursor: pointer;
+}
+.pages input::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: currentColor;
+}
+.pages input::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 /*

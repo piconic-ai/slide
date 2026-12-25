@@ -117,7 +117,7 @@
         </div>
         <div class="look sending" role="status">
           <h2 class="small" data-en="Uploading">アップロードしています</h2>
-          <p class="note">talk.zip(4.2 MB)</p>
+          <p class="note" id="file"></p>
           <div class="progress"><i style="width: 62%"></i></div>
         </div>
         <div class="look refused">
@@ -154,7 +154,11 @@
     <script src="mock.js"></script>
     <script>
       const zone = document.getElementById('zone')
-      const look = (name) => (zone.dataset.look = name)
+      const look = (name, file = { name: 'talk.zip', size: 4.2e6 }) => {
+        zone.dataset.look = name
+        const megabytes = Math.max(0.1, file.size / 1e6).toFixed(1)
+        document.getElementById('file').textContent = `${file.name}(${megabytes} MB)`
+      }
       document.querySelector('.looks').onclick = (event) =>
         event.target.value && look(event.target.value)
       for (const button of document.querySelectorAll('.choose'))
@@ -169,7 +173,7 @@
       )
       zone.addEventListener('drop', (event) => {
         const file = event.dataTransfer.files[0]
-        look(/\.(html?|zip)$/i.test(file?.name ?? '') ? 'sending' : 'refused')
+        look(/\.(html?|zip)$/i.test(file?.name ?? '') ? 'sending' : 'refused', file)
       })
     </script>
   </body>

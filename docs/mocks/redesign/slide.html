@@ -123,17 +123,40 @@
         width: var(--w);
         height: var(--h);
         display: grid;
-        place-items: center;
+        place-content: center;
+        justify-items: center;
+        gap: 14px;
         background: #0008;
         backdrop-filter: blur(7px);
       }
+      .veil button {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: #fff;
+        cursor: pointer;
+      }
+      /* A sheet of paper: its corner is folded in the colour of the note, and it has no round corners. */
       .paper {
-        width: min(560px, calc(100% - 60px));
-        padding: 14px 22px 30px;
+        display: grid;
+        justify-items: end;
+        width: min(880px, var(--w) - 60px);
+        padding: 14px 22px 10px;
         background:
-          linear-gradient(135deg, #0000 50%, var(--on) 50.5%) right bottom / 28px 28px no-repeat,
+          linear-gradient(135deg, var(--on) 50%, #0000 50.5%) right bottom / 20px 20px no-repeat,
           #fff;
-        clip-path: polygon(0 0, 100% 0, 100% calc(100% - 28px), calc(100% - 28px) 100%, 0 100%);
+        clip-path: polygon(0 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%);
+      }
+      /* A page with a note: the mark is filled in the ink of the disc (F48-AC65). */
+      #open-note.has path:first-child {
+        fill: currentColor;
+      }
+      #open-note.has .fold {
+        stroke: var(--c2);
       }
       .paper textarea {
         display: block;
@@ -230,7 +253,7 @@
           height: auto;
         }
         .paper {
-          width: calc(100% - 32px);
+          width: calc(100vw - 32px);
         }
       }
     </style>
@@ -285,7 +308,8 @@
       <div class="you">
         <button type="button" id="open-note">
           <svg class="icon" viewBox="0 0 28 28" aria-hidden="true">
-            <path d="M4.5 4.5h19v12l-7 7h-12zM23.5 16.5h-7v7" /></svg
+            <path d="M4.5 4.5h19v12l-7 7h-12z" />
+            <path class="fold" d="M23.5 16.5h-7v7" /></svg
           ><span data-en="Note">付箋</span>
         </button>
         <button type="button" id="open-share">
@@ -308,9 +332,18 @@
       <!-- The note opens over the slide, which goes dim (F48-AC43, F48-AC71). -->
       <div class="veil" id="note" hidden>
         <div class="paper">
-          <p class="label"><span id="note-page">1</span> ページ</p>
           <textarea id="memo" aria-label="メモ" placeholder="付箋に自分だけのメモ"></textarea>
+          <button type="button" aria-label="付箋のメニュー">
+            <svg class="icon" viewBox="0 0 28 28" aria-hidden="true" style="stroke-width: 5">
+              <path d="M6 14h.01M14 14h.01M22 14h.01" />
+            </svg>
+          </button>
         </div>
+        <button type="button" id="close-note" aria-label="閉じる">
+          <svg class="icon" viewBox="0 0 28 28" aria-hidden="true">
+            <path d="m7 7 14 14M21 7 7 21" />
+          </svg>
+        </button>
       </div>
       <article>
         <h1 class="medium">はじめての登壇で、話したこと</h1>
@@ -362,21 +395,27 @@
       ]
       const get = (id) => document.getElementById(id)
       let at = 1
-      // Each page has a note of its own.
+      // Each page has a note of its own. It stays only while the mock is open.
       const notes = {}
       function turn(to) {
         at = Math.min(Math.max(1, to), pages.length)
         get('stage').firstElementChild.textContent = pages[at - 1]
         get('seek').value = at
-        get('count').textContent = `${at} / ${pages.length}`
-        get('note-page').textContent = at
+        get('seek').style.setProperty('--at', (at - 1) / (pages.length - 1))
+        get('count').textContent = [at, pages.length].join(innerWidth > 760 ? ' / ' : '/')
         get('memo').value = notes[at] ?? ''
+        mark()
       }
+      const mark = () => get('open-note').classList.toggle('has', Boolean(notes[at]))
       get('prev').onclick = () => turn(at - 1)
       get('next').onclick = () => turn(at + 1)
       get('seek').oninput = () => turn(Number(get('seek').value))
-      get('memo').oninput = () => (notes[at] = get('memo').value)
+      get('memo').oninput = () => {
+        notes[at] = get('memo').value
+        mark()
+      }
       get('open-note').onclick = () => (get('note').hidden = false)
+      get('close-note').onclick = () => (get('note').hidden = true)
       get('note').onclick = (event) => event.target === get('note') && (get('note').hidden = true)
       get('open-share').onclick = () => (get('share').hidden = !get('share').hidden)
       addEventListener('keydown', (event) => {
