@@ -655,6 +655,18 @@ test('F03-AC10, F44-AC52, F44-AC54: Given covers on a poster and in the list, Wh
       expect(
         await bare.locator('main a.slide').getByText(title).isVisible(),
       ).toBe(true)
+    // Black on white (DESIGN.md, "一覧").
+    expect(
+      await bare.locator('main a.slide').evaluateAll((all) =>
+        all.map((slide) => {
+          const title = slide.querySelector('.slide-title, .deck-cover-name')!
+          return [
+            getComputedStyle(title.parentElement!).backgroundColor,
+            getComputedStyle(title).color,
+          ]
+        }),
+      ),
+    ).toEqual(Array(3).fill(['rgb(255, 255, 255)', 'rgb(0, 0, 0)']))
     await bare.getByRole('link', { name: 'Alone' }).click()
     await bare.waitForURL('**/@bob/*')
     await bare.context().close()

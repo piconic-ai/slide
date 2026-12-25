@@ -58,6 +58,8 @@ export const homeStyle = html`<style>
     overflow-x: clip;
   }
   .slide > .deck-cover {
+    /* What stands behind a cover: white here also once its image has failed. */
+    --stage: var(--card);
     container-type: inline-size;
     margin: 0;
     background: var(--card);
