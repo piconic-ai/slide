@@ -45,6 +45,26 @@ test('F50-AC30: Given an author on settings, When she stops translation and allo
     await page.getByText('自分のスライドを自動翻訳する').click()
     await expect.poll(() => readTranslationAllowed(env.DB, OWNER_ID)).toBe(true)
     expect(await allowed.isChecked()).toBe(true)
+    // Off and on again before the first answer: both are sent, in that order.
+    const sent: (string | null)[] = []
+    let answer = () => {}
+    const held = new Promise<void>((resolve) => (answer = resolve))
+    await page.route('**/settings/translation', async (route) => {
+      sent.push(
+        /name="allowed"\s+([01])/.exec(route.request().postData() ?? '')?.[1] ??
+          null,
+      )
+      if (sent.length === 1) await held
+      await route.fallback()
+    })
+    await allowed.click()
+    await expect.poll(() => sent).toEqual(['0'])
+    await allowed.click()
+    expect(await allowed.isChecked()).toBe(true)
+    answer()
+    await expect.poll(() => sent).toEqual(['0', '1'])
+    await expect.poll(() => readTranslationAllowed(env.DB, OWNER_ID)).toBe(true)
+    expect(await allowed.isChecked()).toBe(true)
   } finally {
     await context.close()
   }

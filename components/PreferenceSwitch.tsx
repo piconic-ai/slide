@@ -18,41 +18,47 @@ interface PreferenceSwitchProps {
 
 /**
  * A setting that is on or off and takes effect at once: its words, and the
- * switch at the right end. The switch turns with the press, and goes back when
- * the setting was not saved.
+ * switch at the right end. The switch turns with the press. What is pressed
+ * while an answer is awaited is sent after it, and when a setting was not
+ * saved, the switch goes back to what was.
  */
 export function PreferenceSwitch(props: PreferenceSwitchProps) {
   const [on, setOn] = createSignal(props.initial)
   const [failed, setFailed] = createSignal(false)
   let request: Readonly<{ action: string; body: FormData }>
-  let busy = false
+  let saved = props.initial
+  let saving = false
   const [, write] = createMutation(() =>
     http.post<Record<string, unknown>>(request.action, request.body, {
       headers: { Accept: 'application/json' },
     }),
   )
+  const save = async (form: HTMLFormElement) => {
+    const next = on()
+    const body = new FormData(form)
+    body.set(props.name, next ? '1' : '0')
+    request = { action: form.action, body }
+    const answer = (await write())[props.name]
+    if (typeof answer !== 'boolean') throw new Error()
+    saved = answer
+    if (answer !== next) setOn(answer)
+  }
   const submit = async (event: SubmitEvent) => {
-    if (!(event.target instanceof HTMLFormElement)) return
+    const form = event.target
+    if (!(form instanceof HTMLFormElement)) return
     event.preventDefault()
-    if (busy) return
-    busy = true
-    // What is sent is read first: the field turns with the switch.
-    request = {
-      action: event.target.action,
-      body: new FormData(event.target),
-    }
-    const before = on()
     setFailed(false)
-    setOn(!before)
+    setOn(!on())
+    if (saving) return
+    saving = true
     try {
-      const saved = (await write())[props.name]
-      if (typeof saved !== 'boolean') throw new Error()
-      setOn(saved)
+      do await save(form)
+      while (on() !== saved)
     } catch {
-      setOn(before)
+      setOn(saved)
       setFailed(true)
     } finally {
-      busy = false
+      saving = false
     }
   }
   return (
