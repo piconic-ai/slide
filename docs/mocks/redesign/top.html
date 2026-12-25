@@ -38,33 +38,33 @@
       <!-- A slide on a poster does not appear in the list below. -->
       <div class="posters" lang="ja">
         <section class="poster">
-          <h1 class="fit"><a href="gathering.html">高校生 LT まつり 2026</a></h1>
+          <h1 class="fit"><a href="gathering.html#festival">高校生 LT まつり 2026</a></h1>
           <ul class="wall" data-slides="festival"></ul>
         </section>
         <section class="poster">
-          <h2 class="fit"><a href="gathering.html">しもきた LT ナイト #12</a></h2>
+          <h2 class="fit"><a href="gathering.html#night">しもきた LT ナイト #12</a></h2>
           <ul class="wall" data-slides="night"></ul>
         </section>
         <section class="poster">
-          <h2 class="fit"><a href="gathering.html">デザインの本を読む会 9</a></h2>
+          <h2 class="fit"><a href="gathering.html#books">デザインの本を読む会 9</a></h2>
           <ul class="wall" data-slides="books"></ul>
         </section>
         <section class="poster">
-          <h2 class="fit"><a href="gathering.html">はじめて話す会</a></h2>
+          <h2 class="fit"><a href="gathering.html#pair">はじめて話す会</a></h2>
           <ul class="wall" data-slides="pair"></ul>
         </section>
       </div>
       <div class="posters" lang="en">
         <section class="poster">
-          <h1 class="fit"><a href="gathering.html">Berlin Demo Night #12</a></h1>
+          <h1 class="fit"><a href="gathering.html#berlin">Berlin Demo Night #12</a></h1>
           <ul class="wall" data-slides="berlin"></ul>
         </section>
         <section class="poster">
-          <h2 class="fit"><a href="gathering.html">Student Talks 2026</a></h2>
+          <h2 class="fit"><a href="gathering.html#students">Student Talks 2026</a></h2>
           <ul class="wall" data-slides="students"></ul>
         </section>
         <section class="poster">
-          <h2 class="fit"><a href="gathering.html">Design Book Club 9</a></h2>
+          <h2 class="fit"><a href="gathering.html#books">Design Book Club 9</a></h2>
           <ul class="wall" data-slides="books"></ul>
         </section>
       </div>
@@ -205,13 +205,15 @@
           const first = more ? Infinity : n > 2 ? n : 4
           ;[...list.children].forEach((item, i) => (item.hidden = i >= first))
         }
-        document.getElementById('more').hidden = more
+        const shown = document.querySelector(`.slides.two[lang="${document.documentElement.lang}"]`)
+        document.getElementById('more').hidden = !shown.querySelector('[hidden]')
       }
       document.getElementById('more').onclick = () => {
         more = true
         firstRow()
       }
       addEventListener('resize', firstRow)
+      addEventListener('language', firstRow)
       firstRow()
     </script>
   </body>

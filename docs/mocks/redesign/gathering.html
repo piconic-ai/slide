@@ -37,5 +37,23 @@
     </main>
 
     <script src="mock.js"></script>
+    <script>
+      // The gathering whose name was pressed on the top page.
+      const gatherings = {
+        festival: '高校生 LT まつり 2026',
+        night: 'しもきた LT ナイト #12',
+        books: 'デザインの本を読む会 9',
+        pair: 'はじめて話す会',
+        berlin: 'Berlin Demo Night #12',
+        students: 'Student Talks 2026',
+      }
+      const key = location.hash.slice(1)
+      if (gatherings[key]) {
+        for (const name of document.querySelectorAll('.fit span'))
+          name.textContent = gatherings[key]
+        for (const list of document.querySelectorAll('.slides')) fill(list, key)
+        layout()
+      }
+    </script>
   </body>
 </html>

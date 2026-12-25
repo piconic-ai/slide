@@ -165,13 +165,12 @@ const SAMPLES = {
   ],
 }
 
-for (const box of document.querySelectorAll('[data-slides]')) {
-  const all = SAMPLES[box.dataset.slides]
-  box.innerHTML = all
-    .slice(0, Number(box.dataset.first ?? all.length))
+function fill(box, key) {
+  box.innerHTML = SAMPLES[key]
     .map((sample, i) => slide(sample, i * 5 + 1, !box.matches('.wall')))
     .join('')
 }
+for (const box of document.querySelectorAll('[data-slides]')) fill(box, box.dataset.slides)
 
 const inJapanese = new Map()
 function speak(language) {
@@ -185,6 +184,7 @@ function speak(language) {
     .querySelectorAll('.mock button')
     .forEach((button) => button.setAttribute('aria-pressed', button.value === language))
   layout()
+  dispatchEvent(new Event('language'))
 }
 
 const strip = document.createElement('nav')

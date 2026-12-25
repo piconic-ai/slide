@@ -6,6 +6,10 @@
     <title>モック: アップロード</title>
     <link rel="stylesheet" href="parts.css" />
     <style>
+      /* No way to here from here (F03-AC220). */
+      .site-header .button {
+        display: none;
+      }
       main > * {
         width: min(1000px, 100%);
         margin-inline: auto;
@@ -93,7 +97,7 @@
             ここにファイルをドラッグ&amp;ドロップ
           </h2>
           <p class="note by-mouse" data-en="or">または</p>
-          <button class="button main" type="button" id="choose" data-en="Choose a file">
+          <button class="button main choose" type="button" data-en="Choose a file">
             ファイルを選ぶ
           </button>
           <p class="note" data-en="HTML (up to 5 MB) or ZIP (up to 10 MB unzipped, 5 MB a file)">
@@ -128,7 +132,9 @@
           <p class="error" role="alert" data-en="Choose an HTML (.html) or a zip file.">
             HTML(.html)か zip のファイルを選んでください。
           </p>
-          <button class="button main" type="button" data-en="Choose a file">ファイルを選ぶ</button>
+          <button class="button main choose" type="button" data-en="Choose a file">
+            ファイルを選ぶ
+          </button>
         </div>
       </div>
       <form class="by-url" onsubmit="return false">
@@ -151,14 +157,17 @@
       const look = (name) => (zone.dataset.look = name)
       document.querySelector('.looks').onclick = (event) =>
         event.target.value && look(event.target.value)
-      document.getElementById('choose').onclick = () => look('sending')
-      addEventListener('dragover', (event) => {
-        event.preventDefault()
-        look('over')
-      })
-      addEventListener('dragleave', (event) => event.relatedTarget || look('ask'))
-      addEventListener('drop', (event) => {
-        event.preventDefault()
+      for (const button of document.querySelectorAll('.choose'))
+        button.onclick = () => look('sending')
+      // Only the zone takes a file; elsewhere the browser must not open it.
+      addEventListener('dragover', (event) => event.preventDefault())
+      addEventListener('drop', (event) => event.preventDefault())
+      zone.addEventListener('dragover', () => look('over'))
+      zone.addEventListener(
+        'dragleave',
+        (event) => zone.contains(event.relatedTarget) || look('ask'),
+      )
+      zone.addEventListener('drop', (event) => {
         const file = event.dataTransfer.files[0]
         look(/\.(html?|zip)$/i.test(file?.name ?? '') ? 'sending' : 'refused')
       })
