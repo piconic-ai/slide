@@ -156,68 +156,34 @@ def characters(spans):
     ]
 
 
-def main(directory, choose_common):
-    words = json.loads(subprocess.run(
-        ['node', 'scripts/ui-characters.mjs', '--json'],
-        cwd=ROOT, check=True, capture_output=True, text=True,
-    ).stdout)
-    files = {}
-
+def latin_file(directory):
+    """Outfit's file: its bytes, and the characters in it."""
     outfit = instancer.instantiateVariableFont(
         source('outfit', directory), {'wght': (700, 800)},
     )
     latin = set(LATIN) & set(outfit.getBestCmap())
-    data = cut(outfit, latin)
-    listed = {
-        'outfit': {'file': named('outfit', data), 'range': ranges(latin)},
-        'main': {},
-    }
-    files[listed['outfit']['file']] = data
+    return cut(outfit, latin), latin
 
-    # The two weights hold the same characters.
-    has = {
-        c for c in source(700, directory).getBestCmap()
-        if any(c in part for part in JAPANESE)
-    }
-    assert has <= set(source(800, directory).getBestCmap())
-    service = set(has)
-    for weight, group in ((700, 'labels'), (800, 'headings')):
-        own = (set(KANA) | set(map(ord, words[group]))) & has
-        data = cut(source(weight, directory), own)
-        listed['main'][weight] = {
-            'file': named(f'seed-{weight}', data),
-            'range': ranges(own),
-        }
-        files[listed['main'][weight]['file']] = data
-        service &= own
 
+def chosen(directory, has, service, choose_common):
+    """The characters names use most, EACH to a file, the most used first."""
     if choose_common:
         most = [c for c in by_use(directory) if c in has - service][:COMMON]
-        common = [sorted(most[at:at + EACH]) for at in range(0, COMMON, EACH)]
-    else:
-        kept = json.loads((ROOT / LISTED).read_text())['names']['common']
-        common = [characters(one) for one in kept]
-    apart = {c for one in common for c in one}
-    blocks = {}
-    for character in sorted(has - apart):
-        blocks.setdefault(character // BLOCK * BLOCK, []).append(character)
-    parts = {f'{first:x}': own for first, own in blocks.items()}
-    parts |= {f'common-{n}': own for n, own in enumerate(common)}
-    small = {
-        f'{weight}-{name}.woff2': cut(source(weight, directory), own)
-        for weight in (700, 800)
-        for name, own in parts.items()
-    }
-    folder = f"seed-{hashlib.sha256(b''.join(small.values())).hexdigest()[:16]}"
-    files |= {f'{folder}/{name}': data for name, data in small.items()}
-    listed['names'] = {
-        'folder': folder,
-        'common': [ranges(one) for one in common],
-        'size': BLOCK,
-        'first': [f'{first:x}' for first in blocks],
-    }
+        return [sorted(most[at:at + EACH]) for at in range(0, COMMON, EACH)]
+    kept = json.loads((ROOT / LISTED).read_text())['names']['common']
+    return [characters(one) for one in kept]
 
-    # Everything is made by now, so a failure above leaves the old files alone.
+
+def blocks_of(rest):
+    """The other characters, BLOCK code points to a file."""
+    blocks = {}
+    for character in sorted(rest):
+        blocks.setdefault(character // BLOCK * BLOCK, []).append(character)
+    return {f'{first:x}': own for first, own in blocks.items()}
+
+
+def write(files, listed):
+    """Everything is made by now, so a failure above leaves the old files alone."""
     for old in OUT.glob('**/*.woff2'):
         old.unlink()
     for old in OUT.glob('seed-*/'):
@@ -231,6 +197,52 @@ def main(directory, choose_common):
     )
     size = sum(map(len, files.values()))
     print(f'{len(files)} files, {size / 1024 / 1024:.1f} MB')
+
+
+def main(directory, choose_common):
+    words = json.loads(subprocess.run(
+        ['node', 'scripts/ui-characters.mjs', '--json'],
+        cwd=ROOT, check=True, capture_output=True, text=True,
+    ).stdout)
+    data, latin = latin_file(directory)
+    listed = {
+        'outfit': {'file': named('outfit', data), 'range': ranges(latin)},
+        'main': {},
+    }
+    files = {listed['outfit']['file']: data}
+
+    # The two weights hold the same characters.
+    has = {
+        c for c in source(700, directory).getBestCmap()
+        if any(c in part for part in JAPANESE)
+    }
+    assert has <= set(source(800, directory).getBestCmap())
+    service = set(has)
+    for weight, group in ((700, 'labels'), (800, 'headings')):
+        own = (set(KANA) | set(map(ord, words[group]))) & has
+        data = cut(source(weight, directory), own)
+        name = named(f'seed-{weight}', data)
+        listed['main'][weight] = {'file': name, 'range': ranges(own)}
+        files[name] = data
+        service &= own
+
+    common = chosen(directory, has, service, choose_common)
+    blocks = blocks_of(has - {c for one in common for c in one})
+    parts = blocks | {f'common-{n}': own for n, own in enumerate(common)}
+    small = {
+        f'{weight}-{name}.woff2': cut(source(weight, directory), own)
+        for weight in (700, 800)
+        for name, own in parts.items()
+    }
+    folder = f"seed-{hashlib.sha256(b''.join(small.values())).hexdigest()[:16]}"
+    files |= {f'{folder}/{name}': data for name, data in small.items()}
+    listed['names'] = {
+        'folder': folder,
+        'common': [ranges(one) for one in common],
+        'size': BLOCK,
+        'first': list(blocks),
+    }
+    write(files, listed)
 
 
 if __name__ == '__main__':
