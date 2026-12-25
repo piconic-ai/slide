@@ -1,6 +1,6 @@
 'use client'
 
-import { createSignal, onCleanup } from '@barefootjs/client'
+import { createMemo, createSignal, onCleanup } from '@barefootjs/client'
 import { smallCoverSources, type CoverOf } from '../src/covers/small-cover-path'
 import type { SlideColours } from '../src/decks/slide-colours'
 import type { CoverLoading } from '../src/site/home-timeline'
@@ -59,13 +59,16 @@ export function CompactSlideCover(props: CompactSlideCoverProps) {
   }
 
   onCleanup(clear)
-  const sources = props.small?.cover
-    ? smallCoverSources(props.small.cover, props.small.sizes)
-    : {
-        src: props.coverUrl ?? undefined,
-        srcset: undefined,
-        sizes: undefined,
-      }
+  // A list read again may bring another version of the slide to the same card.
+  const sources = createMemo(() =>
+    props.small?.cover
+      ? smallCoverSources(props.small.cover, props.small.sizes)
+      : {
+          src: props.coverUrl ?? undefined,
+          srcset: undefined,
+          sizes: undefined,
+        },
+  )
   return (
     <a
       className={
@@ -81,18 +84,18 @@ export function CompactSlideCover(props: CompactSlideCoverProps) {
     >
       <span
         className="deck-cover"
-        data-hold-name={sources.src ? '' : undefined}
+        data-hold-name={sources().src ? '' : undefined}
       >
         <span className="deck-cover-name" aria-hidden="true">
           {props.name}
         </span>
         <img
           data-cover
-          src={sources.src}
-          srcset={sources.srcset}
-          sizes={sources.sizes}
+          src={sources().src}
+          srcset={sources().srcset}
+          sizes={sources().sizes}
           data-own={props.small?.own ? '' : undefined}
-          hidden={!sources.src}
+          hidden={!sources().src}
           alt=""
           loading={
             props.loading === 'first' || props.loading === 'eager'

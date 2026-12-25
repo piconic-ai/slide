@@ -61,10 +61,15 @@ export function HomeSlides(props: {
   const cards = () => [
     ...(section?.querySelectorAll<HTMLElement>('.slide-list > li') ?? []),
   ]
-  /** Makes a change after which there may be no more to ask for. */
+  /**
+   * Makes a change after which there may be no more to ask for. The focus then
+   * goes to the first card that came, or to the last one when none did.
+   */
   const change = (by: () => void) =>
     button
-      ? keepFocus(button, by, () => cards()[stood]?.querySelector('a'))
+      ? keepFocus(button, by, () =>
+          (cards()[stood] ?? cards().at(-1))?.querySelector('a'),
+        )
       : by()
   createEffect(() => {
     const came = answer()
