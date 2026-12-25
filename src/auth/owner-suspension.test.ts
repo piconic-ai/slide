@@ -130,7 +130,10 @@ test.each([
     expect(page).toContain('<header class="site-header"')
     expect(page).not.toContain('data-account')
     expect(page).not.toContain('href="/auth/github"')
-    expect(page).not.toContain('<noscript>')
+    // The one in the head only brings the faces of names.
+    expect(page.match(/<noscript>.*?<\/noscript>/gs)).toEqual([
+      expect.stringMatching(/^<noscript><link rel="stylesheet"/),
+    ])
     for (const absent of [
       title,
       slug,
