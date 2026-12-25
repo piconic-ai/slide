@@ -217,6 +217,8 @@ test('F44-AC40, F44-AC41, F44-AC42, F44-AC51: Given gatherings of several sizes,
   })
   for (const lang of ['ja', 'en']) {
     const { page } = await openPage(browser, env, `/?lang=${lang}`)
+    // The colours of a cover show at once, and not over some frames.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     for (const [width, slides] of [
       [320, 4],
       [390, 4],
