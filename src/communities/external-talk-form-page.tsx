@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { Button } from '@/components/ui/button/server'
+import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import { ExternalSlidePreview } from '@/components/ExternalSlidePreview'
@@ -147,7 +147,7 @@ export function externalAddBody(
             </div>
           </>
         </ExternalSlidePreview>
-        <Button type="submit">{t.add}</Button>
+        <PageButton type="submit">{t.add}</PageButton>
       </form>
     </div>
   )
@@ -186,7 +186,7 @@ export function externalEditBody(
           problem={problem}
         />
         <Details fields={fields} lang={lang} problem={problem} />
-        <Button type="submit">{t.save}</Button>
+        <PageButton type="submit">{t.save}</PageButton>
       </form>
       <a href={talkActionPath(id, talk, 'remove', returnTo)}>{t.remove}</a>
     </div>
@@ -216,9 +216,9 @@ export function externalRemoveBody(
           query: back ? { returnTo: back } : {},
         })}
       >
-        <Button type="submit" variant="destructive">
+        <PageButton type="submit" variant="destructive">
           {lang === 'ja' ? '削除する' : 'Remove'}
-        </Button>
+        </PageButton>
         <a href={back}>{lang === 'ja' ? 'キャンセル' : 'Cancel'}</a>
       </form>
     </div>

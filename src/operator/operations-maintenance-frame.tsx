@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { Button } from '@/components/ui/button/server'
+import { PageButton } from '@/components/ui/button/server'
 import { Notice } from '@/components/Notice'
 import { formatJst, reasonLabel } from '../maintenance/maintenance-text'
 import {
@@ -191,16 +191,16 @@ export const maintenanceFrame = (view: MaintenanceFrameView) =>
         </p>
         {problemFor(view, 'reason')}
         <p>
-          <Button variant="outline" type="submit">
+          <PageButton variant="outline" type="submit">
             予告を出す
-          </Button>
+          </PageButton>
         </p>
       </form>
       <form method="post" action="/operations/maintenance/clear">
         <p>
-          <Button variant="outline" type="submit">
+          <PageButton variant="outline" type="submit">
             予告を消す
-          </Button>
+          </PageButton>
         </p>
       </form>
       <p>

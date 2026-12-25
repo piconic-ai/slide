@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { expect, test } from 'vitest'
+import { filesBelow } from './route-table.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 
@@ -79,4 +80,34 @@ test('Given application sources, when a UI component is added, then the applicat
       failures.push(...registrations(path, source))
   }
   expect(failures).toEqual([])
+})
+
+/** The names of the components a .tsx file makes: functions that begin with a capital letter. */
+function componentNames(path, source) {
+  const tree = ts.createSourceFile(
+    path,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  )
+  return tree.statements
+    .filter((one) => ts.isFunctionDeclaration(one) && one.name)
+    .map((one) => one.name.text)
+    .filter((name) => /^[A-Z]/.test(name))
+}
+
+test('Given the parts of components/, when their names are listed, then a part without a script never has the name of one with a script', () => {
+  // The browser looks for a part to start by its name. It would start the one
+  // the server wrote as the other, with none of its props.
+  const names = { client: new Set(), server: new Set() }
+  for (const file of filesBelow('components')) {
+    if (!file.endsWith('.tsx') || file.includes('.test.')) continue
+    const source = readFileSync(join(root, 'components', file), 'utf8')
+    const kind = /^\s*['"]use client['"]/.test(source) ? 'client' : 'server'
+    for (const name of componentNames(file, source)) names[kind].add(name)
+  }
+  expect(names.client.size).toBeGreaterThan(20)
+  expect(names.server.size).toBeGreaterThan(20)
+  expect([...names.server].filter((name) => names.client.has(name))).toEqual([])
 })

@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { Button } from '@/components/ui/button/server'
+import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import type { Context } from 'hono'
 import { raw } from 'hono/html'
@@ -92,7 +92,7 @@ const searchForm = (lang: Lang, shown: string) => {
         maxlength={MAX_QUERY_CHARS}
         autocomplete="off"
       />
-      <Button type="submit">{t.searchButton}</Button>
+      <PageButton type="submit">{t.searchButton}</PageButton>
     </form>
   )
 }

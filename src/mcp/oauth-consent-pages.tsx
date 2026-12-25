@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { Button } from '@/components/ui/button/server'
+import { PageButton } from '@/components/ui/button/server'
 import { SERVICE_NAME } from '../site/service'
 import { messages, type Lang } from '../site/i18n'
 import { PLAIN_PAGE_POLICY } from '../site/shell'
@@ -192,12 +192,12 @@ export function consentBody(
           <input type="hidden" name={name} value={value} />
         ))}
         <p class="choice-row">
-          <Button name="decision" value="allow">
+          <PageButton name="decision" value="allow">
             {t.allow}
-          </Button>
-          <Button variant="outline" name="decision" value="deny">
+          </PageButton>
+          <PageButton variant="outline" name="decision" value="deny">
             {t.deny}
-          </Button>
+          </PageButton>
         </p>
       </form>
     </>

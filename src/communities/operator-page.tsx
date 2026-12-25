@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { Button } from '@/components/ui/button/server'
+import { PageButton } from '@/components/ui/button/server'
 import type { OperatorCommunity } from './admin-store'
 
 const date = (seconds: number) => new Date(seconds * 1000).toISOString()
@@ -70,7 +70,7 @@ export const operatorCommunitiesSection = (
         'コミュニティのハンドル',
       )}
       {field('community-admin-person', 'person', '足す人のハンドル')}
-      <Button variant="outline">管理者を足す</Button>
+      <PageButton variant="outline">管理者を足す</PageButton>
     </form>
     <form method="post" action="/communities/admins/remove">
       {field(
@@ -79,7 +79,7 @@ export const operatorCommunitiesSection = (
         'コミュニティのハンドル',
       )}
       {field('community-unadmin-person', 'person', '外す人のハンドル')}
-      <Button variant="outline">管理者から外す</Button>
+      <PageButton variant="outline">管理者から外す</PageButton>
     </form>
     <h3>ハンドルを変える</h3>
     <p>
@@ -93,7 +93,7 @@ export const operatorCommunitiesSection = (
         'コミュニティのハンドル',
       )}
       {field('community-rename-to', 'to', '新しいハンドル')}
-      <Button variant="outline">ハンドルを変える</Button>
+      <PageButton variant="outline">ハンドルを変える</PageButton>
     </form>
     <h3>削除する</h3>
     <p>
@@ -110,7 +110,7 @@ export const operatorCommunitiesSection = (
         'confirm',
         '確認のため、もう一度ハンドル',
       )}
-      <Button variant="outline">削除する</Button>
+      <PageButton variant="outline">削除する</PageButton>
     </form>
   </>
 )

@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { Button } from '@/components/ui/button/server'
+import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { loginPrompt } from '../site/login-prompt'
 import type { Context } from 'hono'
@@ -163,9 +163,9 @@ export const articlePreviewBand = (
     <form method="post" action={preview.action}>
       <input type="hidden" name="body" value={preview.body} />
       <input type="hidden" name="revision" value={preview.revision ?? ''} />
-      <Button type="submit" name="action" value="write">
+      <PageButton type="submit" name="action" value="write">
         {text[lang].backToEditing}
-      </Button>
+      </PageButton>
     </form>
   </div>
 )

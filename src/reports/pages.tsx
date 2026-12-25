@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { Button } from '@/components/ui/button/server'
+import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import { eventPagePath } from '../links/link-address'
@@ -188,7 +188,7 @@ export function reportFormBody(
             </textarea>
           </label>
         </p>
-        <Button type="submit">{t.title}</Button>
+        <PageButton type="submit">{t.title}</PageButton>
       </form>
     </>
   )

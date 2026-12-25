@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { Button } from '@/components/ui/button/server'
+import { PageButton } from '@/components/ui/button/server'
 import { externalHttpUrl } from '../communities/external-talk-input'
 import type { AuthorshipDispute } from './authorship-store'
 
@@ -28,12 +28,12 @@ export const authorshipSection = (disputes: readonly AuthorshipDispute[]) => (
             確認コード：<code>{dispute.code}</code>
           </p>
           <form method="post" action={`/authorship-disputes/${dispute.id}`}>
-            <Button variant="outline" name="decision" value="accepted">
+            <PageButton variant="outline" name="decision" value="accepted">
               認めて元の登録を削除する
-            </Button>
-            <Button variant="outline" name="decision" value="rejected">
+            </PageButton>
+            <PageButton variant="outline" name="decision" value="rejected">
               退ける
-            </Button>
+            </PageButton>
           </form>
         </div>
       ))

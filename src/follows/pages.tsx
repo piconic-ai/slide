@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { Button } from '@/components/ui/button/server'
+import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { RelationshipForm } from '@/components/RelationshipForm'
 import { RelationshipSignIn } from '@/components/RelationshipSignIn'
@@ -162,7 +162,7 @@ export function followButton(
     return (
       <form class="follow-form" method="post" action={target.release.action}>
         {hiddenFields(target.release.fields)}
-        <Button
+        <PageButton
           type="submit"
           variant="outline"
           className="following"
@@ -171,19 +171,19 @@ export function followButton(
         >
           <span class="state">{t.following}</span>
           <span class="act">{t.unfollowShort}</span>
-        </Button>
+        </PageButton>
       </form>
     )
   return (
     <form class="follow-form" method="post" action={target.follow.action}>
       {hiddenFields(target.follow.fields)}
-      <Button
+      <PageButton
         variant="outline"
         type="submit"
         aria-label={(followsYou && target.followBackName) || target.followName}
       >
         {followsYou ? t.followBack : t.follow}
-      </Button>
+      </PageButton>
     </form>
   )
 }
@@ -236,14 +236,14 @@ export function refusedFollowForm(lang: Lang) {
   const t = text[lang]
   return (
     <div class="follow-refused">
-      <Button
+      <PageButton
         variant="outline"
         type="button"
         disabled
         aria-describedby="follow-refused"
       >
         {t.follow}
-      </Button>
+      </PageButton>
       <p class="field-note" id="follow-refused">
         {t.refused}
       </p>

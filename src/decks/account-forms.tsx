@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { Button } from '@/components/ui/button/server'
+import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import type { Lang } from '../site/i18n'
@@ -7,7 +7,7 @@ import { accountTitles } from './pages'
 
 export const logoutForm = (lang: Lang) => (
   <form method="post" action={routeOf('POST /auth/logout')}>
-    <Button variant="outline">{accountTitles(lang).logout}</Button>
+    <PageButton variant="outline">{accountTitles(lang).logout}</PageButton>
   </form>
 )
 
@@ -47,9 +47,9 @@ export const accountDeletion = (
             </>
           )}
         </p>
-        <Button variant="destructive" type="submit">
+        <PageButton variant="destructive" type="submit">
           {t.deleteAccount}
-        </Button>
+        </PageButton>
       </form>
     </>
   )

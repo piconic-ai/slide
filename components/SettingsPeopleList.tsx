@@ -1,4 +1,4 @@
-import { Button } from './ui/button/server'
+import { PageButton } from './ui/button/server'
 export function SettingsPeopleList(props: {
   rows: readonly Readonly<{
     handle: string
@@ -13,13 +13,13 @@ export function SettingsPeopleList(props: {
         <li key={row.handle}>
           <form method="post" action={row.releaseAction}>
             <a href={`/@${row.handle}`}>@{row.handle}</a>
-            <Button
+            <PageButton
               variant="outline"
               type="submit"
               aria-label={row.releaseName}
             >
               {props.releaseLabel}
-            </Button>
+            </PageButton>
           </form>
         </li>
       ))}

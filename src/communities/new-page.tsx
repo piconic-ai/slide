@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { Button } from '@/components/ui/button/server'
+import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { handleRefusalText, type HandleProblem } from '../handles/refusals'
 import { HelpArticleLink } from '@/components/HelpArticleLink'
@@ -147,7 +147,7 @@ export function newCommunityBody(form: NewCommunityForm, lang: Lang) {
           )}
         </div>
         {linkFields(form.links, problems.links, lang)}
-        <Button type="submit">{t.create}</Button>
+        <PageButton type="submit">{t.create}</PageButton>
       </form>
     </div>
   )

@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { Button } from '@/components/ui/button/server'
+import { PageButton } from '@/components/ui/button/server'
 import type { FeedFailure } from './feed-answer'
 import type { StoppedFeed } from './store'
 
@@ -37,7 +37,7 @@ const row = (feed: StoppedFeed) => (
     <td>
       <form method="post" action="/feeds/resume">
         <input type="hidden" name="url" value={feed.url} />
-        <Button variant="outline">再開する</Button>
+        <PageButton variant="outline">再開する</PageButton>
       </form>
     </td>
   </tr>

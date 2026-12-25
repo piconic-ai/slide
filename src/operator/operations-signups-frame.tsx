@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { Button } from '@/components/ui/button/server'
+import { PageButton } from '@/components/ui/button/server'
 import type { SignupMode } from '../auth/signup-mode'
 import { operatorFrame } from './operator-frame'
 import { TimeTag } from '@/components/TimeTag'
@@ -27,7 +27,7 @@ const pauseForm = (
     <p>
       押すと、登録していないメールアドレスには、ログインのコードが送られなくなります。登録している人は、これまでどおりログインできます。
     </p>
-    <Button variant="outline">新しい登録を止める</Button>
+    <PageButton variant="outline">新しい登録を止める</PageButton>
   </form>
 )
 
@@ -36,7 +36,7 @@ const resumeForm = (
     <p>
       押すと、新しい登録を受け付けます(設定が招待制のときは、招待されている人だけです)。
     </p>
-    <Button variant="outline">再開する</Button>
+    <PageButton variant="outline">再開する</PageButton>
   </form>
 )
 

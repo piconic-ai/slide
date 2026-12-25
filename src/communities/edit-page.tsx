@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { Button } from '@/components/ui/button/server'
+import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import { CommunityAppearance } from '@/components/CommunityAppearance'
@@ -421,7 +421,7 @@ export function editPageBody(
         />
         {siteRows(form, lang)}
         <div class="flex flex-wrap gap-2">
-          <Button type="submit">{t.save}</Button>
+          <PageButton type="submit">{t.save}</PageButton>
           <a class="button-secondary" href={path}>
             {t.cancel}
           </a>

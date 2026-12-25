@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { Button } from '@/components/ui/button/server'
+import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import { ArticleEditor } from '@/components/ArticleEditor'
@@ -84,7 +84,7 @@ export function editBody(view: EditView, lang: Lang) {
         >
           {t.back(view.deckName)}
         </a>
-        <Button
+        <PageButton
           variant="outline"
           type="submit"
           form="article-form"
@@ -92,7 +92,7 @@ export function editBody(view: EditView, lang: Lang) {
           value="preview"
         >
           {t.preview}
-        </Button>
+        </PageButton>
       </div>
       <h1 class="visually-hidden">{t.title}</h1>
       {notice(view, lang)}
@@ -130,17 +130,17 @@ export function editBody(view: EditView, lang: Lang) {
             </textarea>
             {(state === 'published' || state === 'pending') && (
               <div class="article-actions">
-                <Button type="submit" name="action" value="update">
+                <PageButton type="submit" name="action" value="update">
                   {t.update}
-                </Button>
-                <Button
+                </PageButton>
+                <PageButton
                   variant="outline"
                   type="submit"
                   name="action"
                   value="discard"
                 >
                   {t.discard}
-                </Button>
+                </PageButton>
               </div>
             )}
           </form>

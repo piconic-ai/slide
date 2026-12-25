@@ -12,9 +12,10 @@ interface ButtonProps extends Omit<ButtonHTMLAttributes, 'className'> {
 /**
  * The button of a page that is written on the server and has no state: the
  * same as `components/ui/button`, without its script. A `'use client'` part
- * takes that one.
+ * takes that one. The two need different names: the browser starts a part by
+ * its name, and would start this one as the other.
  */
-export function Button({
+export function PageButton({
   variant = 'default',
   className = '',
   children,

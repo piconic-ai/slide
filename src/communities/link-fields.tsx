@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { Button } from '@/components/ui/button/server'
+import { PageButton } from '@/components/ui/button/server'
 import type { HtmlEscapedString } from 'hono/utils/html'
 import { profilePath } from '../share/path'
 import type { Handle } from '../share/handle'
@@ -132,7 +132,7 @@ function linkRow(field: LinkFieldView, index: number, lang: Lang) {
           aria-invalid={field.problem ? 'true' : undefined}
           aria-describedby={field.problem ? errorId : undefined}
         />
-        <Button
+        <PageButton
           variant="outline"
           type="submit"
           name="remove"
@@ -141,7 +141,7 @@ function linkRow(field: LinkFieldView, index: number, lang: Lang) {
           aria-label={t.removeLabel(index + 1)}
         >
           {t.remove}
-        </Button>
+        </PageButton>
       </div>
       {field.problem && (
         <p class="field-error" id={errorId}>
@@ -199,7 +199,7 @@ export function linkFields(
         </p>
       )}
       {rows.length < MAX_COMMUNITY_LINKS && (
-        <Button
+        <PageButton
           variant="outline"
           type="submit"
           name="add"
@@ -207,7 +207,7 @@ export function linkFields(
           formnovalidate
         >
           {t.add}
-        </Button>
+        </PageButton>
       )}
     </fieldset>
   )

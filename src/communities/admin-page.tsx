@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { Button } from '@/components/ui/button/server'
+import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { CommunityDeleteForm } from '@/components/CommunityDeleteForm'
 import { profilePath } from '../share/path'
@@ -101,7 +101,7 @@ function adminRow(
           {admin.name ? <span class="card-meta">@{admin.handle}</span> : null}
         </a>
         <form method="post" action={path}>
-          <Button
+          <PageButton
             variant="outline"
             type="submit"
             aria-label={own ? undefined : t.removeLabel(admin.handle)}
@@ -109,7 +109,7 @@ function adminRow(
             aria-describedby={stuck ? LAST_ADMIN_NOTE : undefined}
           >
             {own ? t.leave : t.remove}
-          </Button>
+          </PageButton>
         </form>
       </div>
       {stuck ? (
@@ -170,9 +170,9 @@ export function adminsPanel(
                 spellcheck={false}
               />
             </div>
-            <Button variant="outline" type="submit">
+            <PageButton variant="outline" type="submit">
               {t.addButton}
-            </Button>
+            </PageButton>
           </div>
         </form>
       </section>

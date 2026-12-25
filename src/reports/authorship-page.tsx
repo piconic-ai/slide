@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { Button } from '@/components/ui/button/server'
+import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import { NoticeBlock } from '@/components/NoticeBlock'
@@ -120,9 +120,9 @@ export type AuthorshipView = Readonly<{
 
 const postButton = (action: string, label: string, primary: boolean) => (
   <form method="post" action={action}>
-    <Button variant={primary ? 'default' : 'outline'} type="submit">
+    <PageButton variant={primary ? 'default' : 'outline'} type="submit">
       {label}
-    </Button>
+    </PageButton>
   </form>
 )
 

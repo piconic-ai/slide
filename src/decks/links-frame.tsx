@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { Button } from '@/components/ui/button/server'
+import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import {
@@ -158,13 +158,13 @@ export const linksFrame = (
                   params: { deck: view.slug, link: String(link.id) },
                 })}
               >
-                <Button
+                <PageButton
                   variant="outline"
                   type="submit"
                   aria-label={t.removeLabel(linkLabelOf(link))}
                 >
                   {t.remove}
-                </Button>
+                </PageButton>
               </form>
             </li>
           ))}
@@ -207,9 +207,9 @@ export const linksFrame = (
             {t.titleNote}
           </p>
         </div>
-        <Button variant="outline" type="submit">
+        <PageButton variant="outline" type="submit">
           {t.add}
-        </Button>
+        </PageButton>
       </form>
     </section>
   )
