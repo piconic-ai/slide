@@ -1,6 +1,6 @@
 import type { Page } from 'playwright'
 import { expect, test } from 'vitest'
-import { coverShotPath } from '../covers/shot'
+import { smallCoverPath } from '../covers/small-cover-path'
 import { applyMigrations } from '../db/test-migrations'
 import {
   seedPublic,
@@ -47,20 +47,22 @@ test('F50-AC237 F50-AC252 F50-AC253 F50-AC254: Given a Japanese home with an Eng
   try {
     await applyMigrations(env.DB)
     await signIn(env)
-    const path = coverShotPath(await seedPublic(env.DB, 'sky', 2, 'Blue sky'))
-    const failed = coverShotPath(await seedPublic(env.DB, 'sea', 1, 'Blue sea'))
+    const small = (id: string) =>
+      smallCoverPath({ kind: 'deployment', id }, 480)
+    const path = small(await seedPublic(env.DB, 'sky', 2, 'Blue sky'))
+    const failed = small(await seedPublic(env.DB, 'sea', 1, 'Blue sea'))
     const viewport = { width: 1280, height: 1100 }
     const page = await browser.newPage({ viewport })
     const blue = await jpeg(page, 'blue')
     const red = await jpeg(page, 'red')
-    const translated = path.replace('/covers/', '/covers/ja/')
+    const translated = path.replace('/480/', '/480/ja/')
     const requests: string[] = []
     await page.route('**/*', async (route) => {
       const url = new URL(route.request().url()).pathname
       if (url === failed) return route.abort()
       if (url === path)
         return route.fulfill({ contentType: 'image/jpeg', body: blue })
-      if (/^\/covers\/(ja|en)\//.test(url)) {
+      if (/^\/covers\/small\/480\/(ja|en)\//.test(url)) {
         requests.push(url)
         await gate.promise
         return route.fulfill({ contentType: 'image/jpeg', body: red })

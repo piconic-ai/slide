@@ -198,7 +198,7 @@ function checkPosters(
 
 test('F44-AC40, F44-AC41, F44-AC42, F44-AC51: Given gatherings of several sizes, one with a very long name, When the top page is shown from 320px to 1920px in both languages, Then posters, names and slides stand as DESIGN.md says, and nothing is cut or runs past the screen', async () => {
   const long =
-    'とても長い集まりの名前がついている勉強会の第十二回、東京と大阪の二会場で同時開催'
+    'とても長い集まりの名前がついている勉強会の第十二回、KubernetesCommunityDaysTokyoAndOsaka2026'
   await gathering('1111111111', 2, 100)
   await gathering(long, 3, 200)
   await gathering('しもきた LT ナイト #12', 9, 300)

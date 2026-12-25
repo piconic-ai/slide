@@ -224,6 +224,28 @@ test('F44-AC50: Given a gathering of two slides and one of three, When a reader 
   expect((await open()).posters).toHaveLength(2)
 })
 
+test('F44-AC38, F44-AC43: Given a slide shown at two gatherings, When the top page opens, Then it is on the poster of each, and not among the new ones', async () => {
+  await addPeople()
+  await talk('twice', 300, BOB, 'first')
+  await seedTalkLink(db, {
+    deckId: 'twice',
+    owner: BOB,
+    url: 'https://meet.example/second',
+    title: 'second',
+  })
+  await talk('c1', 100, CAROL, 'first')
+  await talk('c2', 200, CAROL, 'second')
+
+  const { posters, slides } = await open()
+  expect(
+    Object.fromEntries(posters.map(({ heading, links }) => [heading, links])),
+  ).toEqual({
+    first: ['/link/meet.example/first', '/@bob/twice', '/@carol/c1'],
+    second: ['/link/meet.example/second', '/@bob/twice', '/@carol/c2'],
+  })
+  expect(slides).toEqual([])
+})
+
 test('F44-AC46: Given a site with nothing on it, When the top page opens, Then no heading stands over nothing', async () => {
   expect((await open()).parts).toEqual([])
 })
