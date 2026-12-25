@@ -97,7 +97,7 @@ curl -sS "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/analytics_en
 
 - ホスト名。
 - `internal`: サービスの中からの移動。
-- 空: 参照元が分からない、または残さない。タイムラインのカードは同じサービスの中で開くので、ブラウザが参照元を送らず、空になることがある。
+- 空: 参照元が分からない、または残さない。
 
 IP アドレス、メールアドレス、パスつきの URL が出たら、プライバシーの決まり違反です。
 
@@ -115,18 +115,6 @@ curl -sS "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/analytics_en
 - 集計が失敗しているとき、運営の画面の「最後に写した日」が古いままになり、ログに `metrics_day_failed` と出る。
 - 運営の画面(`https://admin.slide.community/metrics`)の「計測」に、最後に写した日が出る。朝 5 時(日本時間)の集計のあとに出る。「最後に写した日」が前の日なら、動いている。
 - 「未設定」が出るとき: 名前が出ている設定が足りない。上の 1 と 3 を見直す。
-
-### タイムラインの記録の確かめ方(F40-AC26)
-
-次の問い合わせで、`via` が `timeline` の行が出ることを確かめます。ページの `page`、ブログの `embed` とは別の行になります。
-
-```sh
-curl -sS "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/analytics_engine/sql" \
-  -H "Authorization: Bearer $(security find-generic-password -s slide-analytics-token -w)" \
-  --data "SELECT blob1 AS via, SUM(_sample_interval) AS opens, max(timestamp) AS last FROM slide_events WHERE index1 = 'deck_opened' AND timestamp > NOW() - INTERVAL '1' DAY GROUP BY via FORMAT JSON"
-```
-
-`opens` は、標本化を考慮した推計値で、実際の件数とは少し違うことがあります。
 
 ## 7. 止めたいとき
 

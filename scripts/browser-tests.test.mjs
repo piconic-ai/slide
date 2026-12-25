@@ -47,7 +47,7 @@ const KNOWN = {
   'src/decks/edit-page.browser.test.ts': 2,
   'src/drops/drop.browser.test.ts': 32,
   'src/drops/stash.browser.test.ts': 20,
-  'src/embed/embed.browser.test.ts': 12,
+  'src/embed/embed.browser.test.ts': 9,
   'src/exports/export-download.browser.test.ts': 1,
   'src/help/help.browser.test.ts': 5,
   'src/links/link-page.browser.test.ts': 14,

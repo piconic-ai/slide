@@ -82,7 +82,10 @@ const is =
   (total) =>
     total.event === event && (detail === undefined || total.detail === detail)
 
-/** A view of a slide: an opened slide that was not a card on the timeline. */
+/**
+ * A view of a slide. Until December 2026 a card of the top page that turned into
+ * its slides was recorded as `timeline`, which was no view (F40-AC26).
+ */
 const isView: Pick = (total) =>
   total.event === 'deck_opened' && total.detail !== 'timeline'
 
