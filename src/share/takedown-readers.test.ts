@@ -143,6 +143,7 @@ test('F19-AC2: Given sources that use notHidden, When their mute conditions are 
   const exceptions = [
     'src/articles/embed-store.ts', // An author's own link to a page; the reader's mutes do not apply.
     'src/communities/external-talk-store.ts', // Rechecks public eligibility when a manager saves an association.
+    'src/covers/store.ts', // Authorizes a public cover image by deployment ID, as the original cover route does; an image has no viewer to mute.
     'src/covers/translated-image-shot-store.ts', // Authorizes a public cover image by deployment ID, as the original cover route does; an image has no viewer to mute.
     'src/external-slides/publication-store.ts', // Changes the author's own external publication.
     'src/external-slides/viewer-store.ts', // Direct share URLs stay readable after a mute (F19-AC3).
