@@ -34,7 +34,7 @@ test.each([
   expect(parseSmallCover(w, file)).toBeNull()
 })
 
-test('Given a cover and a width, When its internal URL is made, Then it reads back as both, and another width, cover or revision has a URL of its own', () => {
+test('Given a cover and a width, When its internal URL is made, Then it reads back as both, holds the revision of the cover, and another width or cover has a URL of its own', () => {
   const url = smallCoverUrl(source, 480)
 
   expect(parseSmallCoverUrl(url)).toEqual({ source, width: 480 })

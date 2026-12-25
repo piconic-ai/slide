@@ -25,21 +25,35 @@ const QUALITY = 80
 const NOT_SMALLER = 'X-Not-Smaller'
 
 /**
- * A cover that could not be made small is not tried again for an hour: a kind
- * of picture that is not read stays one, and a month's allowance that is used
- * up stays so for longer (F44-AC54).
+ * A cover that could not be made small is not tried again at once: for a minute
+ * after a failure that may pass, and for an hour after one that will not. A
+ * picture that is not read stays one, and a month's allowance that is used up
+ * stays so for longer (F44-AC54).
  */
-const notSmaller = () =>
+const notSmaller = (seconds: 60 | 3600) =>
   new Response(null, {
     status: 404,
-    headers: { 'Cache-Control': 'public, max-age=3600', [NOT_SMALLER]: 'true' },
+    headers: {
+      'Cache-Control': `public, max-age=${seconds}`,
+      [NOT_SMALLER]: 'true',
+    },
   })
 const none = () =>
   new Response(null, { status: 404, headers: NO_STORE_HEADERS })
 
+/**
+ * What the binding would say again: no picture, one with too many pixels, a
+ * month's allowance that is used up, a kind of picture it does not read.
+ */
+const LASTING = [9412, 9413, 9422, 9520]
+const lasts = (error: unknown) =>
+  error instanceof Error &&
+  'code' in error &&
+  LASTING.includes(Number(error.code))
+
 type WaitUntil = (work: Promise<unknown>) => void
 
-/** The cover itself, through the cache that keeps it. */
+/** A cover itself, through the cache that keeps it, and whose cover it is. */
 async function coverItself(
   env: Env,
   cached: CachedEntrypoints,
@@ -47,25 +61,34 @@ async function coverItself(
   waitUntil: WaitUntil,
 ) {
   const request = new Request(source)
-  if (parseShotUrl(source))
-    return cached.CoverShots?.fetch(request) ?? takeCoverShot(env, request)
-  if (parseStoredFileUrl(source))
-    return (
-      cached.ContentFiles?.fetch(request) ??
-      serveStoredFile(env.UPLOADS, request)
-    )
-  if (await parseTranslatedCoverUrl(source))
-    return (
-      cached.TranslatedCoverShots?.fetch(request) ??
-      takeTranslatedCoverShot(env, request, waitUntil)
-    )
+  const shot = parseShotUrl(source)
+  if (shot)
+    return {
+      deploymentId: shot.deploymentId,
+      answer: await (cached.CoverShots?.fetch(request) ??
+        takeCoverShot(env, request)),
+    }
+  const file = parseStoredFileUrl(source)
+  if (file)
+    return {
+      deploymentId: file.deploymentId,
+      answer: await (cached.ContentFiles?.fetch(request) ??
+        serveStoredFile(env.UPLOADS, request)),
+    }
+  const translated = await parseTranslatedCoverUrl(source)
+  if (translated)
+    return {
+      deploymentId: translated.target.deploymentId,
+      answer: await (cached.TranslatedCoverShots?.fetch(request) ??
+        takeTranslatedCoverShot(env, request, waitUntil)),
+    }
   return null
 }
 
 /**
  * Makes one cover small for the internal cache. Callers have already checked
  * that anyone may see it. Where the cover is not there, or not yet, what its
- * own cache said of that is given back as it is.
+ * own cache said of that is given back, and is not kept a second time.
  */
 export async function takeSmallCover(
   env: Env,
@@ -78,11 +101,16 @@ export async function takeSmallCover(
   const cover =
     asked && (await coverItself(env, cached, asked.source, waitUntil))
   if (!asked || !cover) return none()
+  const { answer, deploymentId } = cover
   // Why there is no translated cover is told in words.
-  const inWords = cover.headers.get('Content-Type') === 'application/json'
-  if (!cover.ok || inWords) return cover
-  const bytes = new Uint8Array(await cover.arrayBuffer())
-  if (!isPixels(bytes)) return notSmaller()
+  const inWords = answer.headers.get('Content-Type') === 'application/json'
+  if (!answer.ok || inWords) {
+    const told = new Response(answer.body, answer)
+    told.headers.set('Cache-Control', 'no-store')
+    return told
+  }
+  const bytes = new Uint8Array(await answer.arrayBuffer())
+  if (!isPixels(bytes)) return notSmaller(3600)
   try {
     const small = await env.IMAGES.input(new Blob([bytes]).stream())
       .transform({ width: asked.width, fit: 'scale-down' })
@@ -91,12 +119,12 @@ export async function takeSmallCover(
     return small.response({
       headers: {
         'Cache-Control': 'public, max-age=31536000, immutable',
-        'Cache-Tag': cover.headers.get('Cache-Tag') ?? '',
+        'Cache-Tag': `deployment-${deploymentId}`,
       },
     })
   } catch (error) {
     console.warn('A cover could not be made small', error)
-    return notSmaller()
+    return notSmaller(lasts(error) ? 3600 : 60)
   }
 }
 

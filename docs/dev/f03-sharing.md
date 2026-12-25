@@ -327,7 +327,7 @@ reveal.js の読み替え(縦のスライドを含む。#709)と、Slidev の読
 - 縮めるのは、[Cloudflare Images の binding](https://developers.cloudflare.com/images/optimization/binding/)(`IMAGES`)である。binding の応答は cache されないので、内部の cache 対象 entrypoint(`SmallCovers`)から呼ぶ。`SmallCovers` は、元の表紙を、それぞれの entrypoint(`CoverShots`、`ContentFiles`、`TranslatedCoverShots`)から受け取る。撮影の回数は増えない。
 - cache の key は、revision、幅、元の表紙の内部の URL である。元の表紙の中身は変わらないので、縮めた画像も長期に cache する。
 - 公開の確認は、縮めない表紙と同じに、毎回 D1 で行う。停止・置き換え・非表示のあとは 404 になる。読者には `Cache-Control: no-cache` と weak の `ETag` で返す。
-- 縮められないとき(SVG などの読めない形式、月の無料の枠を使い切ったとき)は、元の表紙へ `302` で送る。訳した表紙は、縮めない訳した表紙と同じ答えを返す。縮められなかったことは、1 時間だけ覚える。
+- 縮められないとき(SVG などの読めない形式、月の無料の枠を使い切ったとき)は、元の表紙へ `302` で送る。訳した表紙は、縮めない訳した表紙と同じ答えを返す。縮められなかったことは、変わらない理由(読めない形式、枠を使い切った)なら 1 時間、一時の失敗なら 1 分だけ覚える。
 - 形式は、名前ではなく、先頭のバイトで見分ける。SVG は binding が縮めずに返すので、渡さない。
 - 本番で先に用意する資源はない。画像を Cloudflare に保存しないので、無料の枠(月に、初めて縮めた「画像と幅の組」が 5,000 まで)で使える。
 - ローカルの開発サーバーとテストでは、Miniflare が同じ binding を手元で動かす(縮めることと形式を変えることだけができる)。

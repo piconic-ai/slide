@@ -7,13 +7,14 @@ import { applyMigrations } from '../db/test-migrations'
 import { png } from '../profile/test-picture'
 import {
   resetTables,
+  seedDeployment,
   seedPublic,
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
 import { getPlatformProxy } from '../test-platform'
 import { takeSmallCover } from './small-cover-routes'
-import { smallCoverPath } from './small-cover'
+import { smallCoverPath, smallCoverUrl } from './small-cover'
 import { shotUrl } from './shot'
 import { pictureIn, slidePicture } from './test-slide-picture'
 
@@ -181,10 +182,14 @@ test('F44-AC54: Given a slide the browser could not take yet, When its small cov
 })
 
 test.each([
-  ['stopped', { public_deployment_id: null, paused_at: 200 }],
+  ['stopped', async () => ({ public_deployment_id: null, paused_at: 200 })],
   [
     'hidden by an operator',
-    { hidden_at: 200, hidden_reason: 'abuse' as const },
+    async () => ({ hidden_at: 200, hidden_reason: 'abuse' as const }),
+  ],
+  [
+    'replaced by a new version',
+    async () => ({ public_deployment_id: await seedDeployment(db, 'talk') }),
   ],
 ])(
   'F44-AC55: Given a slide that was %s, When its small cover is asked for, with or without the copy a reader holds, Then it is not found and nothing is made',
@@ -193,7 +198,10 @@ test.each([
     const { env, asked } = envWith(picture)
     const etag = (await get(env, smallCoverPath(id, 480))).headers.get('ETag')!
     asked.mockClear()
-    await orm.update(decks).set(change).where(eq(decks.id, 'talk'))
+    await orm
+      .update(decks)
+      .set(await change())
+      .where(eq(decks.id, 'talk'))
 
     for (const init of [{}, { headers: { 'If-None-Match': etag } }]) {
       const response = await get(env, smallCoverPath(id, 480), init)
@@ -218,16 +226,14 @@ test('Given the internal cache, When a cover is made small, Then the cover itsel
   const shots = vi.fn(
     async (request: Request) =>
       new Response(request.url === source ? slide : null, {
-        headers: { 'Cache-Tag': `deployment-${id}` },
+        status: request.url === source ? 200 : 404,
       }),
   )
 
   const small = await takeSmallCover(
     env,
     { CoverShots: { fetch: shots } },
-    new Request(
-      `https://small-covers.internal/s1/480/${encodeURIComponent(source)}`,
-    ),
+    new Request(smallCoverUrl(source, 480)),
     () => {},
   )
 
@@ -238,6 +244,59 @@ test('Given the internal cache, When a cover is made small, Then the cover itsel
   expect(small.headers.get('Cache-Tag')).toBe(`deployment-${id}`)
   expect(shots).toHaveBeenCalledOnce()
   expect(asked).not.toHaveBeenCalled()
+})
+
+test.each([
+  ['the month’s allowance is used up', { code: 9422 }, 'public, max-age=3600'],
+  ['the binding does not read it', { code: 9520 }, 'public, max-age=3600'],
+  ['the binding failed inside', { code: 9523 }, 'public, max-age=60'],
+  ['something else failed', {}, 'public, max-age=60'],
+])(
+  'F44-AC54: Given the internal cache and a cover that could not be made small as %s, When that is answered, Then it is remembered only as long as it stays so',
+  async (_name, failure, control) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const images = {
+      input: () => {
+        throw Object.assign(new Error('refused'), failure)
+      },
+    } as unknown as Env['IMAGES']
+    const source = shotUrl({
+      kind: 'cover',
+      deploymentId: await seedPublic(db, 'talk', 100, 'Talk'),
+    })
+
+    const answer = await takeSmallCover(
+      envWith(picture, images).env,
+      {},
+      new Request(smallCoverUrl(source, 480)),
+      () => {},
+    )
+
+    expect(answer.status).toBe(404)
+    expect(answer.headers.get('Cache-Control')).toBe(control)
+  },
+)
+
+test('Given a cover that is not there yet, When the small one is asked of the internal cache, Then what the cache of covers said is given back and kept only there', async () => {
+  const source = shotUrl({
+    kind: 'cover',
+    deploymentId: await seedPublic(db, 'talk', 100, 'Talk'),
+  })
+  const failed = new Response(null, {
+    status: 503,
+    headers: { 'Cache-Control': 'public, max-age=60', 'Retry-After': '60' },
+  })
+
+  const answer = await takeSmallCover(
+    envWith(picture).env,
+    { CoverShots: { fetch: async () => failed } },
+    new Request(smallCoverUrl(source, 480)),
+    () => {},
+  )
+
+  expect(answer.status).toBe(503)
+  expect(answer.headers.get('Retry-After')).toBe('60')
+  expect(answer.headers.get('Cache-Control')).toBe('no-store')
 })
 
 test('Given an internal URL whose cover is no address of the service, When it is asked for, Then nothing is read', async () => {

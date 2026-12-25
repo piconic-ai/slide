@@ -175,7 +175,14 @@ test('F44-AC55: Given a path that names none, slides that are stopped, or an aut
   await setTranslationAllowed(db, OWNER_ID, false, 2)
   expect((await get(small(id))).status).toBe(404)
   await setTranslationAllowed(db, OWNER_ID, true, 3)
+  const etag = (await get(small(id))).headers.get('ETag')!
+  translated.mockClear()
   await drizzle(db).update(decks).set({ public_deployment_id: null })
-  expect((await get(small(id))).status).toBe(404)
+  for (const init of [
+    {},
+    { method: 'HEAD' },
+    { headers: { 'If-None-Match': etag } },
+  ])
+    expect((await get(small(id), init)).status).toBe(404)
   expect(translated).not.toHaveBeenCalled()
 })
