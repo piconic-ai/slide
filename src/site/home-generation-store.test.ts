@@ -120,6 +120,77 @@ test('Given private drafts and a public article, when autosave and publication a
   await changed("UPDATE articles SET status='draft' WHERE deck_id='first'")
 })
 
+test('F44-AC48: Given two slides a community listed at a gathering, when one is edited, then the generation changes with its title or its address, and with nothing else', async () => {
+  const meetingUrl = 'https://editors.example/a'
+  await seedCommunity(db, {
+    id: 6,
+    handle: 'editors',
+    links: ['https://editors.example/'],
+  })
+  const list = (n: number) =>
+    addExternalTalk(db, {
+      communityId: 6,
+      meetingUrl,
+      title: 'One',
+      presenter: '',
+      url: `https://s.example/${n}`,
+      playerUrl: null,
+      addedBy: OWNER_ID,
+      now: 1,
+    })
+  await list(1)
+  const added = await list(2)
+  const target = {
+    communityId: 6,
+    talkId: added.kind === 'added' ? added.id : 0,
+    userId: OWNER_ID,
+  }
+  const edit = (title: string, presenterPostUrl?: string, userId = OWNER_ID) =>
+    updateMeetingTalk(db, { ...target, userId }, meetingUrl, {
+      title,
+      presenterPostUrl,
+    })
+  /** With the address the form was opened at, and the one it was sent with. */
+  const correct = (from: number, to: number, title: string, presenter = '') =>
+    updateExternalTalk(
+      db,
+      { ...target, pageUrl: meetingUrl, url: `https://s.example/${from}` },
+      { title, presenter, url: `https://s.example/${to}` },
+      null,
+    )
+  const steps: readonly [() => Promise<unknown>, unknown, boolean][] = [
+    [() => edit('Two'), true, true],
+    [() => edit('Two'), true, false],
+    [() => edit('Two', 'https://x.com/a/status/1'), true, false],
+    [() => edit('Not theirs', undefined, '9'), false, false],
+    [() => correct(2, 3, 'Two'), 'updated', true],
+    [() => correct(3, 3, 'Three'), 'updated', true],
+    [() => correct(3, 3, 'Three', 'Someone'), 'updated', false],
+    [() => correct(3, 1, 'Listed'), 'duplicate', false],
+    [() => correct(2, 4, 'Gone'), 'stale', false],
+    [() => correct(2, 2, 'Gone'), 'stale', false],
+  ]
+  for (const [n, [step, answer, moves]] of steps.entries()) {
+    const before = await generation()
+    expect(await step(), `step ${n}`).toBe(answer)
+    expect((await generation()) !== before, `step ${n}`).toBe(moves)
+  }
+  expect(
+    await db
+      .prepare(
+        'SELECT url, normalized_url, title, presenter, presenter_post_url FROM external_talks WHERE id=?',
+      )
+      .bind(target.talkId)
+      .first(),
+  ).toEqual({
+    url: 'https://s.example/3',
+    normalized_url: 'https://s.example/3',
+    title: 'Three',
+    presenter: 'Someone',
+    presenter_post_url: 'https://x.com/a/status/1',
+  })
+})
+
 test('F44-AC48: Given gatherings, when a link, an event, a listed slide, an address of a community or a slide registered on another site changes what the posters show, then the generation changes, and not when a cover is looked up again or a registration is still a draft', async () => {
   await seedCommunity(db, {
     id: 7,
@@ -176,64 +247,6 @@ test('F44-AC48: Given gatherings, when a link, an event, a listed slide, an addr
   await same(
     "UPDATE external_talks SET cover_source_url='u', cover_image_url='https://i.example/a.png', cover_expires_at=9 WHERE id=91",
   )
-
-  await db.prepare('DELETE FROM external_talks').run()
-  const listing = {
-    communityId: 7,
-    meetingUrl: 'https://group.example/a',
-    title: 'Two',
-    presenter: '',
-    url: 'https://s.example/3',
-  }
-  const added = await addExternalTalk(db, {
-    ...listing,
-    playerUrl: null,
-    addedBy: OWNER_ID,
-    now: 1,
-  })
-  const target = {
-    communityId: 7,
-    talkId: added.kind === 'added' ? added.id : 0,
-    userId: OWNER_ID,
-  }
-  const before = await generation()
-  expect(
-    await updateMeetingTalk(db, target, listing.meetingUrl, { title: 'Three' }),
-  ).toBe(true)
-  const renamed = await generation()
-  expect(renamed).not.toBe(before)
-  expect(
-    await updateExternalTalk(
-      db,
-      { ...target, pageUrl: listing.meetingUrl, url: listing.url },
-      { ...listing, url: 'https://s.example/4' },
-      null,
-    ),
-  ).toBe('updated')
-  const corrected = await generation()
-  expect(corrected).not.toBe(renamed)
-  // Nobody else may edit it, and saved as it is it shows the same.
-  const other = { ...target, userId: '9' }
-  expect(
-    await updateMeetingTalk(db, other, listing.meetingUrl, { title: 'Four' }),
-  ).toBe(false)
-  const again = { title: listing.title, presenterPostUrl: null }
-  expect(await updateMeetingTalk(db, target, listing.meetingUrl, again)).toBe(
-    true,
-  )
-  expect(
-    await updateExternalTalk(
-      db,
-      {
-        ...target,
-        pageUrl: listing.meetingUrl,
-        url: 'https://s.example/4',
-      },
-      { ...listing, presenter: 'Someone', url: 'https://s.example/4' },
-      null,
-    ),
-  ).toBe('updated')
-  expect(await generation()).toBe(corrected)
 
   // An author whose only public slide lies on another site.
   await db

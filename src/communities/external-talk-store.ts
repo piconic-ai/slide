@@ -1,14 +1,4 @@
-import {
-  and,
-  eq,
-  exists,
-  inArray,
-  isNull,
-  ne,
-  notExists,
-  or,
-  sql,
-} from 'drizzle-orm'
+import { and, eq, inArray, isNull, ne, notExists, or, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import {
   accounts,
@@ -294,33 +284,36 @@ type UrlCorrection =
   | ({ source: 'community' } & ExternalTalkEdit)
 
 /**
- * Whether an edit is to change what a poster shows of the listing. The rest of
- * what the edit asks for is left out: with it, the statement would be deeper
- * than SQLite takes, and an edit that is refused for it only costs a reading.
+ * The end of the batch of an edit: writes what a poster shows of the listing, and
+ * moves the generation of the top page. The statement before them checks the
+ * edit and writes the rest. Each of them does something only if the one before it
+ * did, so nothing moves for an edit that is refused, or that leaves both the
+ * address and the title as they were.
  */
-const changesPoster = (
+const writeShown = (
   db: ReturnType<typeof drizzle>,
-  target: ManagedTalk,
-  edit: Readonly<{ url?: string; title?: string }>,
+  talkId: number,
+  { url, title }: Readonly<{ url?: string; title?: string }>,
 ) =>
-  exists(
+  [
     db
-      .select({ id: externalTalks.id })
-      .from(externalTalks)
+      .update(externalTalks)
+      .set({
+        url: url ?? sql`${externalTalks.url}`,
+        title: title ?? sql`${externalTalks.title}`,
+      })
       .where(
         and(
-          managedRow(target),
+          sql`changes() > 0`,
+          eq(externalTalks.id, talkId),
           or(
-            edit.url === undefined
-              ? undefined
-              : ne(externalTalks.url, edit.url),
-            edit.title === undefined
-              ? sql`0`
-              : ne(externalTalks.title, edit.title),
+            url === undefined ? sql`0` : ne(externalTalks.url, url),
+            title === undefined ? sql`0` : ne(externalTalks.title, title),
           ),
         ),
       ),
-  )
+    nextHomeGeneration(db),
+  ] as const
 
 async function correctExternalTalkUrl(
   database: D1Database,
@@ -350,20 +343,17 @@ async function correctExternalTalkUrl(
         or(meeting.gathering, inArray(externalTalks.gather_key, storedKey)),
       ),
     )
-  const [existing, , updated] = await db.batch([
+  const [existing, checked] = await db.batch([
     db
       .select({ url: externalTalks.url })
       .from(meeting.page)
       .crossJoin(externalTalks)
       .where(row),
-    nextHomeGeneration(db, changesPoster(db, target, edit)),
     db
       .update(externalTalks)
       .set({
-        url: edit.url,
         normalized_url: normalized,
         player_url: playerUrl ?? (edit.url === target.url ? undefined : null),
-        title: edit.title,
         presenter: edit.source === 'community' ? edit.presenter : undefined,
         presenter_post_url: edit.presenterPostUrl,
       })
@@ -375,8 +365,9 @@ async function correctExternalTalkUrl(
           edit.url === target.url ? undefined : notExists(duplicate),
         ),
       ),
+    ...writeShown(db, target.talkId, edit),
   ])
-  if (updated.meta.changes === 1) return 'updated'
+  if (checked.meta.changes === 1) return 'updated'
   if (!existing[0]) return 'notFound'
   return existing[0].url === target.url ? 'duplicate' : 'stale'
 }
@@ -421,11 +412,14 @@ export async function updateMeetingTalk(
 ) {
   const db = drizzle(database)
   const meeting = externalMeeting(database, pageMeetingUrl)
-  const [, updated] = await db.batch([
-    nextHomeGeneration(db, changesPoster(db, target, { title: edit.title })),
+  const [checked] = await db.batch([
     db
       .update(externalTalks)
-      .set({ title: edit.title, presenter_post_url: edit.presenterPostUrl })
+      .set({
+        // Always written, since an edit may name the title alone.
+        community_id: target.communityId,
+        presenter_post_url: edit.presenterPostUrl,
+      })
       .from(meeting.page)
       .where(
         and(
@@ -435,8 +429,9 @@ export async function updateMeetingTalk(
         ),
       )
       .returning({ id: externalTalks.id }),
+    ...writeShown(db, target.talkId, { title: edit.title }),
   ])
-  return updated.length > 0
+  return checked.length > 0
 }
 
 export async function removeExternalTalk(
