@@ -271,7 +271,7 @@ test('F17-AC18: Given a signed-out reader, When a report is posted, Then sign-in
 })
 
 test('F17-AC34, F17-AC35: Given a signed-in reader, When the report form is opened for page 3, Then the reasons sit in a fieldset with a legend, each mark inside its label beside its words, and the slides’ embed page is framed', async () => {
-  const page = await (await open(formPath)).text()
+  const page = withoutBfMarks(await (await open(formPath)).text())
   expect(page).toMatch(
     /<fieldset class="choices">\s*<legend>通報の理由<\/legend>/,
   )

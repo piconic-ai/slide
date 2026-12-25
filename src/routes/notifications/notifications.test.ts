@@ -26,6 +26,7 @@ import {
   withInvited,
 } from '../../publication/test-support'
 import { dayFormats } from '../../share/dates'
+import { withoutBfMarks } from '../../site/test-bf-marks'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const database = platform.env.DB
@@ -86,8 +87,7 @@ test.each(['/settings', '/notifications'])(
       const html = await result.text()
       expect(html).toContain(`href="${css}"`)
       const preferenceModules =
-        html.match(/<script\b[^>]*src="[^"]*NotificationPreference[^"]*"/g) ??
-        []
+        html.match(/<script\b[^>]*src="[^"]*PreferenceSwitch[^"]*"/g) ?? []
       expect(preferenceModules).toHaveLength(
         path === '/settings' && status === 200 ? 1 : 0,
       )
@@ -410,30 +410,22 @@ function expectPreference(
   kind: string,
   label: string,
   receive: boolean,
-  lang: 'ja' | 'en' = 'ja',
 ) {
-  const row = rows.find((item) => item.includes(`value="${kind}"`))
-  const state = {
-    ja: receive ? '受け取る' : '受け取らない',
-    en: receive ? 'Receiving' : 'Not receiving',
-  }
-  const name = {
-    ja: receive
-      ? `「${label}」の受け取りを止める`
-      : `「${label}」を受け取るようにする`,
-    en: `${receive ? 'Stop' : 'Start'} receiving “${label}” notifications`,
-  }
-  const visible = row?.replace(/<button\b[^>]*>[\s\S]*?<\/button>/g, '')
-  expect(visible).toContain(label)
-  expect(visible).toContain(state[lang])
+  const row = withoutBfMarks(
+    rows.find((item) => item.includes(`value="${kind}"`)) ?? '',
+  )
   expect(row).toContain('method="post"')
   expect(row).toContain('action="/notifications/preferences"')
   expect(row).toMatch(/\bname="kind"/)
   expect(row).toMatch(
     new RegExp(`<[^>]*name="receive"[^>]*value="${receive ? '0' : '1'}"`),
   )
-  expect(row?.match(/<button\b[^>]*\baria-label="([^"]*)"/)?.[1]).toBe(
-    name[lang],
+  // The switch says whether they are received, and its label which.
+  expect(row).toContain(`<label for="receive-${kind}">${label}</label>`)
+  expect(row).toMatch(
+    new RegExp(
+      `<button role="switch" aria-checked="${receive}"[^>]* id="receive-${kind}" type="submit"`,
+    ),
   )
 }
 
@@ -484,21 +476,19 @@ test('F20-AC7: Given Alice reads English and receives all four kinds, When she d
   )
   const settings = await preferenceRows('en')
   expect(settings).toHaveLength(4)
-  expectPreference(settings, 'followed', 'Someone followed you', false, 'en')
-  expectPreference(settings, 'cited', 'Your slides were cited', true, 'en')
+  expectPreference(settings, 'followed', 'Someone followed you', false)
+  expectPreference(settings, 'cited', 'Your slides were cited', true)
   expectPreference(
     settings,
     'followee_published',
     'Someone you follow published slides',
     true,
-    'en',
   )
   expectPreference(
     settings,
     'community_published',
     'New slides in communities you follow',
     true,
-    'en',
   )
   expect(await db.select().from(notificationOptOuts)).toEqual([
     { user_id: OWNER_ID, kind: 'followed' },

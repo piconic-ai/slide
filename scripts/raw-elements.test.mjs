@@ -23,9 +23,8 @@ const KNOWN = {
   'components/HomeTabs.tsx': { button: 1 },
   'components/NoteCard.tsx': { button: 5, input: 1, textarea: 1 },
   'components/NoteUndoToast.tsx': { button: 1 },
-  'components/ProfilePictureField.tsx': { input: 2 },
+  'components/ProfilePictureField.tsx': { input: 1 },
   'components/PublicationSubmit.tsx': { button: 1 },
-  'components/SignupConsent.tsx': { input: 1 },
   'components/StickyListControls.tsx': { button: 2 },
   'components/StickyListNote.tsx': { button: 1 },
   'components/UploadReceipt.tsx': { input: 1 },
@@ -35,7 +34,6 @@ const KNOWN = {
   'src/auth/login-pages.tsx': { button: 1 },
   'src/auth/welcome-pages.tsx': { button: 1 },
   'src/communities/new-page.tsx': { button: 1 },
-  'src/reports/pages.tsx': { input: 1 },
   'src/share/pages.tsx': { button: 1 },
   'src/site/settings-profile-frame.tsx': { input: 1 },
 }

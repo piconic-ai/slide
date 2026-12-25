@@ -84,10 +84,10 @@ test.each(['2', '', undefined])(
 )
 
 test.each([
-  { stopped: false, state: '許可している' },
-  { stopped: true, state: '止めている' },
+  { stopped: false, state: 'true' },
+  { stopped: true, state: 'false' },
 ])(
-  'F50-AC29: Given an author with opt-out set to $stopped, When she opens settings, Then the translation section shows $state',
+  'F50-AC29: Given an author with opt-out set to $stopped, When she opens settings, Then the switch of the translation section is on: $state',
   async ({ stopped, state }) => {
     if (stopped) await setTranslationAllowed(env.DB, OWNER_ID, false, 1)
     const result = await server.fetch(
@@ -102,6 +102,11 @@ test.each([
         await result.text(),
       )?.[1]
     expect(section).toContain('<h2>自動翻訳</h2>')
-    expect(section?.replace(/<[^>]+>/g, '')).toContain(state)
+    expect(section).toMatch(
+      new RegExp(`<button role="switch" aria-checked="${state}"`),
+    )
+    expect(section).toMatch(
+      /<label for="allow-translation"[^>]*>[\s\S]*自分のスライドを自動翻訳する/,
+    )
   },
 )

@@ -2,112 +2,30 @@
   "name": "checkbox",
   "title": "Checkbox",
   "category": "input",
-  "description": "Checkbox Component An accessible checkbox with custom styling. Supports both controlled and uncontrolled modes. Inspired by shadcn/ui with CSS variable theming support.",
-  "tags": [
-    "stateful",
-    "controlled",
-    "aria"
-  ],
-  "stateful": true,
+  "description": "What is agreed to or chosen before a form is sent, from the BarefootJS registry and drawn as DESIGN.md says. It is the browser's own box, so a form takes it with it and it works without scripts. Put it first in a `label.choice`, before its words.",
+  "tags": [],
+  "stateful": false,
   "props": [
     {
-      "name": "defaultChecked",
-      "type": "boolean",
+      "name": "className",
+      "type": "string",
       "required": false,
-      "default": "false",
-      "description": "Default checked state (for uncontrolled mode)."
-    },
-    {
-      "name": "checked",
-      "type": "boolean",
-      "required": false,
-      "description": "Controlled checked state. When provided, component is in controlled mode."
-    },
-    {
-      "name": "error",
-      "type": "boolean",
-      "required": false,
-      "default": "false",
-      "description": "Whether the checkbox is in an error state."
-    },
-    {
-      "name": "onCheckedChange",
-      "type": "(checked: boolean) => void",
-      "required": false,
-      "description": "Callback when the checked state changes."
+      "description": ""
     }
   ],
-  "examples": [
-    {
-      "title": "Uncontrolled (internal state)",
-      "code": "<Checkbox />\n<Checkbox defaultChecked />"
-    },
-    {
-      "title": "Controlled (external state)",
-      "code": "<Checkbox checked={isChecked} onCheckedChange={setIsChecked} />"
-    },
-    {
-      "title": "With label",
-      "code": "<label className=\"flex items-center gap-2\">\n  <Checkbox />\n  I agree to the terms\n</label>"
-    },
-    {
-      "title": "Disabled state",
-      "code": "<Checkbox checked disabled />"
-    }
-  ],
+  "examples": [],
   "accessibility": {
-    "role": "checkbox",
-    "ariaAttributes": [
-      "aria-checked",
-      "aria-invalid"
-    ],
-    "dataAttributes": [
-      "data-state",
-      "data-slot"
-    ]
+    "ariaAttributes": [],
+    "dataAttributes": []
   },
   "dependencies": {
-    "internal": [
-      "icon"
-    ],
-    "external": [
-      "@barefootjs/client"
-    ]
+    "internal": [],
+    "external": []
   },
   "related": [
     "switch",
     "radio-group",
     "toggle"
   ],
-  "source": "components/ui/checkbox/index.tsx",
-  "signals": [
-    {
-      "getter": "internalChecked",
-      "setter": "setInternalChecked",
-      "initialValue": "props.defaultChecked ?? false"
-    },
-    {
-      "getter": "controlledChecked",
-      "setter": "setControlledChecked",
-      "initialValue": "props.checked"
-    }
-  ],
-  "memos": [
-    {
-      "name": "isControlled",
-      "deps": []
-    },
-    {
-      "name": "isChecked",
-      "deps": [
-        "internalChecked",
-        "controlledChecked",
-        "isControlled"
-      ]
-    },
-    {
-      "name": "classes",
-      "deps": []
-    }
-  ]
+  "source": "components/ui/checkbox/index.tsx"
 }

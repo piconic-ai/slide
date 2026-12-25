@@ -229,9 +229,112 @@ export const pageStyle = html`<style>
     font-weight: 700;
     line-height: 1.6;
   }
-  input[type='checkbox'],
-  input[type='radio'] {
-    accent-color: var(--foreground);
+  /* The choices of components/ui. On or off at once: the dot goes to the
+     right and turns yellow. */
+  .switch {
+    position: relative;
+    flex: none;
+    box-sizing: border-box;
+    width: 58px;
+    height: 34px;
+    padding: 0;
+    border: var(--line) solid var(--input);
+    border-radius: var(--radius-full);
+    background: var(--background);
+    cursor: pointer;
+  }
+  .switch::before {
+    content: '';
+    position: absolute;
+    top: 3.5px;
+    left: 3.5px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--foreground);
+  }
+  /* Tall enough to press: 44px. */
+  .switch::after {
+    content: '';
+    position: absolute;
+    inset: -8px -4px;
+  }
+  .switch[aria-checked='true'] {
+    background: var(--foreground);
+  }
+  .switch[aria-checked='true']::before {
+    translate: 24px 0;
+    background: var(--on);
+  }
+  /* Before a form is sent: a box with a tick, or a ring with a dot. */
+  .checkbox,
+  .radio {
+    display: inline-grid;
+    place-content: center;
+    appearance: none;
+    flex: none;
+    box-sizing: border-box;
+    width: 28px;
+    height: 28px;
+    margin: 0;
+    border: var(--line) solid var(--input);
+    border-radius: 9px;
+    background: var(--background);
+    cursor: pointer;
+  }
+  .radio {
+    border-radius: 50%;
+  }
+  .checkbox:checked {
+    background: var(--foreground);
+  }
+  /* The tick is two sides of a box: some pages load no picture of a style. */
+  .checkbox:checked::before {
+    content: '';
+    box-sizing: border-box;
+    width: 9px;
+    height: 15px;
+    border: solid var(--background);
+    border-width: 0 3px 3px 0;
+    border-radius: 1.5px;
+    translate: 0 -2px;
+    rotate: 45deg;
+  }
+  .radio:checked {
+    background-image: radial-gradient(
+      circle,
+      var(--foreground) 6.5px,
+      transparent 7px
+    );
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .switch {
+      transition: background-color 0.12s;
+    }
+    .switch::before {
+      transition:
+        translate var(--pop-time) var(--pop),
+        background-color 0.12s;
+    }
+  }
+  /* Where the reader chose the colours, a background draws nothing. */
+  @media (forced-colors: active) {
+    .switch::before {
+      background: ButtonText;
+    }
+    .switch[aria-checked='true'] {
+      background: Highlight;
+    }
+    .switch[aria-checked='true']::before {
+      background: HighlightText;
+    }
+    .checkbox,
+    .radio {
+      appearance: auto;
+    }
+    .checkbox:checked::before {
+      content: none;
+    }
   }
   .button-primary,
   .cta,
@@ -567,7 +670,7 @@ export const pageStyle = html`<style>
   }
   @media (prefers-reduced-motion: no-preference) {
     .unread-dot {
-      animation: unread-pop 300ms var(--ease-spring);
+      animation: unread-pop 300ms var(--pop);
     }
   }
   .notification-list .unread .notification-message {
@@ -622,19 +725,49 @@ export const pageStyle = html`<style>
     margin: 0;
     row-gap: 6px;
   }
-  .preference-state {
-    color: var(--muted-foreground);
-  }
-  @media (width > 600px) {
-    #notifications .settings-rows {
-      grid-template-columns: minmax(0, 1fr) auto auto;
-    }
-  }
   @media (max-width: 600px) {
-    .preference-kind,
     .agent-name {
       grid-column: 1 / -1;
     }
+  }
+  /* A setting that is on or off: its words, which can be pressed too, and the
+     switch at the right end. */
+  .preference-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .preference-list > li {
+    border-bottom: 1px solid var(--border);
+  }
+  .preference-list > li:last-child {
+    border-bottom: 0;
+  }
+  .preference > form {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin: 0;
+  }
+  .preference label {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 62px;
+    margin: 0;
+    padding: 12px 0;
+    font: 400 var(--text-body) / 1.6 var(--font-sans);
+    cursor: pointer;
+  }
+  .preference > form > .switch {
+    margin: 0;
+  }
+  .preference > [role='alert'] {
+    margin: 0 0 12px;
+    color: var(--destructive);
+    font-size: var(--text-note);
+    font-weight: 700;
   }
   .profile h1,
   .card-meta {
@@ -3055,17 +3188,8 @@ export const pageStyle = html`<style>
     min-height: 44px;
     margin: 0;
     padding: 8px 0;
-    font-size: var(--text-body);
-    font-weight: 400;
-    line-height: 1.7;
+    font: 400 var(--text-body) / 1.7 var(--font-sans);
     cursor: pointer;
-  }
-  label.choice > input {
-    display: block;
-    flex: none;
-    width: 20px;
-    height: 20px;
-    margin: 4px 0 0;
   }
   /* The slides being reported: the same 16:9 as everywhere they are framed. */
   .report-slide {
@@ -3320,21 +3444,6 @@ export const pageStyle = html`<style>
   .profile-form .field > input + input,
   .profile-form .field > .field-error + input {
     margin-top: 8px;
-  }
-  /* A labelled checkbox: the box beside its words, 44px tall. */
-  .profile-form .check-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    margin: 8px 0 0;
-    font-weight: 400;
-  }
-  .profile-form .check-row > input {
-    display: inline-block;
-    width: 20px;
-    height: 20px;
-    margin: 0;
   }
   .picture-row {
     display: flex;

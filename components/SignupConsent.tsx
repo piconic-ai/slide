@@ -1,10 +1,11 @@
 'use client'
 
+import { Checkbox } from './ui/checkbox'
 import { Button } from './ui/button'
 import { routeOf } from '@/zero/shared'
 import { Notice } from './Notice'
 
-import { createSignal, onMount } from '@barefootjs/client'
+import { createSignal } from '@barefootjs/client'
 
 interface ConsentProps {
   lang: 'ja' | 'en'
@@ -18,25 +19,23 @@ interface ConsentProps {
 export function SignupConsent(props: ConsentProps) {
   const [ready, setReady] = createSignal(false)
   const [agreed, setAgreed] = createSignal(false)
-  let checkbox: HTMLInputElement
-  onMount(() => {
-    setAgreed(checkbox.checked)
-    setReady(true)
-  })
   return (
     <div className="signup-consent">
       <div className="field">
-        <label className="agree" for="welcome-terms">
-          <input
+        <label className="choice" for="welcome-terms">
+          <Checkbox
             id="welcome-terms"
             name="terms"
-            type="checkbox"
             value="on"
             data-terms=""
+            // It may have been pressed before this script came.
             ref={(input: HTMLInputElement) => {
-              checkbox = input
+              setAgreed(input.checked)
+              setReady(true)
             }}
-            onChange={() => setAgreed(checkbox.checked)}
+            onChange={(event: Event) =>
+              setAgreed((event.currentTarget as HTMLInputElement).checked)
+            }
           />
           <span>
             {props.lang === 'en' ? 'I agree to the ' : ''}

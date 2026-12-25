@@ -22,7 +22,7 @@ afterAll(async () => {
   await platform.dispose()
 })
 
-test('F50-AC30: Given an author on settings, When she stops translation and allows it again, Then the state, button and stored preference follow each change', async () => {
+test('F50-AC30: Given an author on settings, When she stops translation and allows it again, Then the switch and the stored preference follow each press', async () => {
   const context = await browser.newContext({
     extraHTTPHeaders: { 'Accept-Language': 'ja' },
   })
@@ -32,17 +32,19 @@ test('F50-AC30: Given an author on settings, When she stops translation and allo
       context,
     })
     await pageReady(page)
-    const section = page.locator('#translation')
-    const stop = section.getByRole('button', { name: '自動翻訳を止める' })
-    const allow = section.getByRole('button', { name: '自動翻訳を許可する' })
-    await stop.click()
-    await section.getByText('止めている', { exact: true }).waitFor()
-    expect(await allow.innerText()).toBe('許可する')
-    expect(await readTranslationAllowed(env.DB, OWNER_ID)).toBe(false)
-    await allow.click()
-    await section.getByText('許可している', { exact: true }).waitFor()
-    expect(await stop.innerText()).toBe('止める')
-    expect(await readTranslationAllowed(env.DB, OWNER_ID)).toBe(true)
+    const allowed = page
+      .locator('#translation')
+      .getByRole('switch', { name: '自分のスライドを自動翻訳する' })
+    expect(await allowed.isChecked()).toBe(true)
+    await allowed.click()
+    await expect
+      .poll(() => readTranslationAllowed(env.DB, OWNER_ID))
+      .toBe(false)
+    expect(await allowed.isChecked()).toBe(false)
+    // Its words can be pressed as well.
+    await page.getByText('自分のスライドを自動翻訳する').click()
+    await expect.poll(() => readTranslationAllowed(env.DB, OWNER_ID)).toBe(true)
+    expect(await allowed.isChecked()).toBe(true)
   } finally {
     await context.close()
   }

@@ -35,7 +35,7 @@ test.each([true, false])(
         cookie,
         context,
       })
-      const module = 'script[type="module"][src*="NotificationPreference"]'
+      const module = 'script[type="module"][src*="PreferenceSwitch"]'
       expect(await page.locator(module).count()).toBe(0)
       await page.getByRole('link', { name: 'Choose what you receive' }).click()
       await page
@@ -45,6 +45,8 @@ test.each([true, false])(
       const form = page
         .locator('form')
         .filter({ has: page.locator('[name="kind"][value="followed"]') })
+      const receive = form.getByRole('switch', { name: 'Someone followed you' })
+      expect(await receive.isChecked()).toBe(true)
       if (javaScriptEnabled) {
         // The link loads a new page, whose heading shows before its component
         // starts; until then the button submits the form as a page load (#1093).
@@ -52,19 +54,28 @@ test.each([true, false])(
         await page.evaluate(() => {
           document.body.dataset.beforeSubmit = 'yes'
         })
+        let answer = () => {}
+        const held = new Promise<void>((resolve) => (answer = resolve))
         await page.route(
           '**/notifications/preferences',
-          (route) => route.fulfill({ status: 503, body: '' }),
+          async (route) => {
+            await held
+            await route.fulfill({ status: 503, body: '' })
+          },
           { times: 1 },
         )
-        await form.getByRole('button').click()
+        // It turns with the press, and back once the service refused.
+        await receive.click()
+        await expect.poll(() => receive.isChecked()).toBe(false)
+        answer()
         await page
           .getByRole('alert')
           .filter({ hasText: 'Could not save' })
           .waitFor()
+        expect(await receive.isChecked()).toBe(true)
         expect(await readOptOuts(env.DB, OWNER_ID)).toEqual([])
       }
-      await form.getByRole('button').click()
+      await receive.click()
       await expect
         .poll(() => readOptOuts(env.DB, OWNER_ID))
         .toEqual(['followed'])

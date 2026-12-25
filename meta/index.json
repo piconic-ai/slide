@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-25T15:17:23.744Z",
+  "generatedAt": "2026-12-25T15:26:43.151Z",
   "components": [
     {
       "name": "button",
@@ -14,57 +14,9 @@
       "name": "checkbox",
       "title": "Checkbox",
       "category": "input",
-      "description": "Checkbox Component An accessible checkbox with custom styling. Supports both controlled and uncontrolled modes. Inspired by shadcn/ui with CSS variable theming support.",
-      "tags": [
-        "stateful",
-        "controlled",
-        "aria"
-      ],
-      "stateful": true
-    },
-    {
-      "name": "icon",
-      "title": "Icon",
-      "category": "display",
-      "description": "Icon Components SVG icons based on Lucide icon definitions. Each icon component directly returns an SVG element. Based on lucide-static v0.562.0 icon definitions.",
-      "tags": [
-        "aria"
-      ],
-      "stateful": false,
-      "subComponents": [
-        "ChevronDownIcon",
-        "ChevronUpIcon",
-        "ChevronLeftIcon",
-        "ChevronRightIcon",
-        "XIcon",
-        "PlusIcon",
-        "MinusIcon",
-        "SunIcon",
-        "MoonIcon",
-        "MonitorIcon",
-        "CopyIcon",
-        "ClipboardIcon",
-        "ClipboardCheckIcon",
-        "MenuIcon",
-        "ArrowLeftIcon",
-        "ArrowRightIcon",
-        "ArrowUpDownIcon",
-        "EllipsisIcon",
-        "GitHubIcon",
-        "SettingsIcon",
-        "GlobeIcon",
-        "LogOutIcon",
-        "CircleHelpIcon",
-        "SearchIcon",
-        "CircleCheckIcon",
-        "CircleXIcon",
-        "TriangleAlertIcon",
-        "InfoIcon",
-        "CalendarIcon",
-        "GripVerticalIcon",
-        "LoaderCircleIcon",
-        "PanelLeftIcon"
-      ]
+      "description": "What is agreed to or chosen before a form is sent, from the BarefootJS registry and drawn as DESIGN.md says. It is the browser's own box, so a form takes it with it and it works without scripts. Put it first in a `label.choice`, before its words.",
+      "tags": [],
+      "stateful": false
     },
     {
       "name": "input",
@@ -75,33 +27,14 @@
       "stateful": false
     },
     {
-      "name": "radio-group",
-      "title": "Radio Group",
-      "category": "input",
-      "description": "RadioGroup Component A set of checkable buttons where only one can be checked at a time. Supports both controlled and uncontrolled modes. Inspired by shadcn/ui with CSS variable theming support.",
-      "tags": [
-        "stateful",
-        "multi-component",
-        "context",
-        "controlled",
-        "aria"
-      ],
-      "stateful": true,
-      "subComponents": [
-        "RadioGroupItem"
-      ]
-    },
-    {
       "name": "switch",
       "title": "Switch",
       "category": "input",
-      "description": "Switch Component A toggle switch for boolean state. Supports both controlled and uncontrolled modes. Inspired by shadcn/ui with CSS variable theming support.",
+      "description": "What is on or off and takes effect at once, from the BarefootJS registry and drawn as DESIGN.md says. Whoever uses it holds the state. Of the type `submit` it sends its form, so it works without scripts too; its name comes from a label.",
       "tags": [
-        "stateful",
-        "controlled",
         "aria"
       ],
-      "stateful": true
+      "stateful": false
     }
   ]
 }

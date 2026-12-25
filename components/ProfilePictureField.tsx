@@ -1,5 +1,6 @@
 'use client'
 
+import { Checkbox } from './ui/checkbox'
 import { Button } from './ui/button'
 import { Notice } from './Notice'
 
@@ -137,15 +138,10 @@ export function ProfilePictureField(props: {
       >
         {error()}
       </Notice>
-      <label className="check-row">
-        <input type="hidden" name="gravatar" value="0" />
-        <input
-          type="checkbox"
-          name="gravatar"
-          value="1"
-          checked={props.useGravatar}
-        />
-        {props.gravatar}
+      <input type="hidden" name="gravatar" value="0" />
+      <label className="choice">
+        <Checkbox name="gravatar" value="1" checked={props.useGravatar} />
+        <span>{props.gravatar}</span>
       </label>
       <p className="field-note" id="profile-picture-note">
         {props.note}

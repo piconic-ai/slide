@@ -21,20 +21,6 @@
 .login-page .terms-note {
   margin-top: 12px;
 }
-.login-page .agree {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin: 0 0 8px;
-  font-weight: 400;
-}
-.login-page .agree input {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  min-height: 0;
-  margin: 4px 0 0;
-}
 .login-page .leave {
   margin-top: 24px;
   padding-top: 20px;
