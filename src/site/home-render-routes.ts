@@ -1,4 +1,5 @@
 import type { Context } from 'hono'
+import { hidesSomeone } from '../blocks/store'
 import { listNewCommunities } from '../communities/list-store'
 import { topPagePolicy } from '../decks/pages'
 import { contentBaseOf } from '../preview/config'
@@ -8,7 +9,8 @@ import { listTranslationCaps } from '../translations/list-translation-caps'
 import type { ReceiveCaps } from '../translations/receive-caps'
 import { href as stylesheet } from '../../dist/service-css.json'
 import { HOME_ASSET_PATHS } from './home-assets'
-import type { HomeContent } from './home-content'
+import { sharedHomeLists } from './home-cache-routes'
+import type { HomeContent, HomeLists } from './home-content'
 import {
   carouselPeople,
   toDiscoverCommunity,
@@ -50,31 +52,20 @@ export async function newSlideCards(
   return slides.map((slide) => toHomeSlide(slide, covered, eligibility))
 }
 
-/** Everything the page shows this reader, from its first HTML on (F44-AC48). */
-async function readContent(
+/** The slides of the page: its first posters, and the first on none of them. */
+export async function readLists(
   env: Env,
   lang: Lang,
   viewer: string | null,
-): Promise<HomeContent> {
-  const caps = listTranslationCaps(env.TRANSLATION_LIMITS)
-  const flag: string = env.TRANSLATED_COVER_SHOTS
-  const [{ posters, next, decks }, others, followed, communities] =
-    await Promise.all([
-      listPosters(env.DB, viewer, { limit: HOME_POSTERS_FIRST, after: null }),
-      listNewPeople(env.DB, { viewer, limit: HOME_CAROUSEL_SHOWN }),
-      viewer === null
-        ? []
-        : listFollowedPeople(env.DB, { viewer, limit: HOME_CAROUSEL_SHOWN }),
-      listNewCommunities(env.DB, {
-        limit: HOME_CAROUSEL_SHOWN,
-        offset: 0,
-        notFollowedBy: viewer,
-      }),
-    ])
+): Promise<HomeLists> {
+  const { posters, next, decks } = await listPosters(env.DB, viewer, {
+    limit: HOME_POSTERS_FIRST,
+    after: null,
+  })
   const slides = await newSlideCards(
     env,
     { viewer, limit: HOME_SLIDES_FIRST + 1, after: null, except: decks },
-    caps,
+    listTranslationCaps(env.TRANSLATION_LIMITS),
     lang,
   )
   return {
@@ -82,6 +73,46 @@ async function readContent(
     next,
     slides: slides.slice(0, HOME_SLIDES_FIRST),
     moreSlides: slides.length > HOME_SLIDES_FIRST,
+  }
+}
+
+/**
+ * The same for one reader. Who hides nobody's slides sees what every visitor
+ * does, and the shared cache has that.
+ */
+async function listsFor(c: Context, lang: Lang, viewer: string | null) {
+  const env = c.env as Env
+  const shared = await sharedHomeLists(
+    c,
+    lang,
+    async () => viewer === null || !(await hidesSomeone(env.DB, viewer)),
+  )
+  return shared ?? readLists(env, lang, viewer)
+}
+
+/** Everything the page shows this reader, from its first HTML on (F44-AC48). */
+async function readContent(
+  c: Context,
+  lang: Lang,
+  viewer: string | null,
+): Promise<HomeContent> {
+  const env = c.env as Env
+  const caps = listTranslationCaps(env.TRANSLATION_LIMITS)
+  const flag: string = env.TRANSLATED_COVER_SHOTS
+  const [lists, others, followed, communities] = await Promise.all([
+    listsFor(c, lang, viewer),
+    listNewPeople(env.DB, { viewer, limit: HOME_CAROUSEL_SHOWN }),
+    viewer === null
+      ? []
+      : listFollowedPeople(env.DB, { viewer, limit: HOME_CAROUSEL_SHOWN }),
+    listNewCommunities(env.DB, {
+      limit: HOME_CAROUSEL_SHOWN,
+      offset: 0,
+      notFollowedBy: viewer,
+    }),
+  ])
+  return {
+    ...lists,
     people: carouselPeople(others, followed, HOME_CAROUSEL_SHOWN).map(
       toDiscoverPerson,
     ),
@@ -110,7 +141,7 @@ export async function renderHome<E extends { Bindings: Env }>(
 ) {
   const [{ asset, shell }, content] = await Promise.all([
     readShell(c.env, lang, url),
-    readContent(c.env, lang, viewer),
+    readContent(c, lang, viewer),
   ])
   const headers = new Headers(asset.headers)
   for (const name of [

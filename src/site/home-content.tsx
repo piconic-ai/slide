@@ -11,12 +11,17 @@ import type { Posters } from './home-posters'
 import type { HomeSlide } from './home-slides'
 import type { Lang } from './i18n'
 
-/** What the top page holds from its first HTML on (F44-AC48). */
-export type HomeContent = Posters &
+/** The slides of the top page: the same for everyone who hides nobody's. */
+export type HomeLists = Posters &
   Readonly<{
     /** The first of the slides that stand on none of the posters. */
     slides: readonly HomeSlide[]
     moreSlides: boolean
+  }>
+
+/** What the top page holds from its first HTML on (F44-AC48). */
+export type HomeContent = HomeLists &
+  Readonly<{
     people: readonly DiscoverPerson[]
     communities: readonly DiscoverCommunity[]
     signedIn: boolean

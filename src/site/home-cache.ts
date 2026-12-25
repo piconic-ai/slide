@@ -18,14 +18,16 @@ export function canShareHome(request: Request, publicOrigin: string) {
   return name === LANG_COOKIE && isLang(value) && extra.length === 0
 }
 
+/** What visitors share: the whole page, or its slides, which members share too. */
+export type SharedPart = 'page' | 'lists'
+
 export function homeCacheKey(
   origin: string,
   build: string,
   lang: Lang,
   generation: string,
+  part: SharedPart = 'page',
 ) {
-  return new URL(
-    `/_home/shared/${encodeURIComponent(build)}/${lang}/${generation}`,
-    origin,
-  )
+  const page = `/_home/shared/${encodeURIComponent(build)}/${lang}/${generation}`
+  return new URL(part === 'page' ? page : `${page}/lists`, origin)
 }

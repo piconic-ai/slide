@@ -9,6 +9,7 @@ import { applyMigrations } from '../db/test-migrations'
 import { placeFiles, publish, type TestFiles } from '../exports/test-upload'
 import { listPublicDecks } from '../share/store'
 import { toRecentDeck } from '../share/recent'
+import { anonymousHome } from '../site/home-cache-routes'
 import { HOME_SSR_CARDS, timelineInitialQuery } from '../site/home-timeline'
 import { PAGE_SCRIPT_PATH } from '../pages/script'
 import { serveStoredFile } from '../preview/stored-file-store'
@@ -46,6 +47,8 @@ const baseEnv = {
   ...testEnv(platform.env),
   CONTENT_ORIGIN: 'https://content.example',
   UPLOAD_LIMITS: { activeSessions: 20, startsPerDay: 1000, files: 500 },
+  // With a build, the top page asks the shared cache.
+  WORKER_VERSION: { id: 'build', tag: '', timestamp: '' },
 } as unknown as Env
 
 const versionOf = (files: number): TestFiles => ({
@@ -67,6 +70,13 @@ const context = {
   waitUntil() {},
   passThroughOnException() {},
   exports: {
+    AnonymousHome: {
+      // As if the cache had nothing: what it is asked for is made each time.
+      fetch(request: Request) {
+        usage.internalRequests++
+        return anonymousHome.fetch(request, counted.env)
+      },
+    },
     ContentFiles: {
       fetch(request: Request) {
         usage.internalRequests++
