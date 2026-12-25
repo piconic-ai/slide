@@ -82,6 +82,7 @@ export const shellPolicy = (versionOrigin: string) =>
     `frame-src ${versionOrigin}`,
     "script-src 'self'",
     "style-src 'unsafe-inline'",
+    "font-src 'self'",
     "base-uri 'none'",
     "form-action 'none'",
     "frame-ancestors 'none'",

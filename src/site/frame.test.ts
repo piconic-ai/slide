@@ -53,7 +53,7 @@ const PAGES: readonly [name: string, path: string, signedIn: boolean][] = [
 ]
 
 test.each(PAGES)(
-  'F03-AC6, F03-AC67: Given %s, When it is opened, Then the shared document links its initial stylesheet and orders its header, main and footer',
+  'F03-AC6, F03-AC67, F03-AC222: Given %s, When it is opened, Then the shared document links its initial stylesheet, lets its faces in and orders its header, main and footer',
   async (_name, path, signedIn) => {
     const response = await server.fetch(
       new Request(`${TEST_ORIGIN}${path}`, {
@@ -71,6 +71,14 @@ test.each(PAGES)(
     )
     expect(response.headers.get('X-Service-Stylesheet')).toBe(stylesheet)
     expect(sheets.map((el) => el.attribs.href)).toEqual([stylesheet])
+    // The faces of the sheet come from this origin and no other (F03-AC222).
+    // The upload receipt is answered without a policy.
+    if (path !== '/uploads/x')
+      expect(
+        response.headers
+          .get('Content-Security-Policy')
+          ?.match(/font-src [^;]*/g),
+      ).toEqual(["font-src 'self'"])
     // The static home page omits the optional opening and closing head tags.
     const beforeBody = page.split(/<body[\s>]/i)[0]
     expect(beforeBody).toContain(`href="${stylesheet}"`)

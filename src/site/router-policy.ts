@@ -112,7 +112,13 @@ const covers = (allowed: readonly string[], source: string) =>
   })
 
 /** Directives that take what the page asks for from `default-src` when absent. */
-const FALLS_BACK = new Set(['img-src', 'frame-src', 'connect-src', 'style-src'])
+const FALLS_BACK = new Set([
+  'img-src',
+  'frame-src',
+  'connect-src',
+  'style-src',
+  'font-src',
+])
 
 /** Directives no page asks anything of, whatever another page names. */
 const NOT_ASKED = new Set(['default-src', 'base-uri', 'frame-ancestors'])

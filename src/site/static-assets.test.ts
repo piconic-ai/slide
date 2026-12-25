@@ -14,6 +14,7 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
+import fonts from './fonts.generated.json'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const db = platform.env.DB
@@ -92,6 +93,30 @@ test('Given the management host, When a service file is requested, Then Static A
     headers: { 'If-None-Match': etag },
   })
   expect(revalidated.status).toBe(304)
+})
+
+test('F03-AC222: Given a font file, whose name changes with its content, When a browser asks for it, Then it is kept for a year, and a name that is gone is not found', async () => {
+  for (const path of [
+    fonts.outfit.file,
+    fonts.main[700].file,
+    `${fonts.blocks.folder}/800-4e00.woff2`,
+  ]) {
+    const response = await get(`${TEST_ORIGIN}/fonts/${path}`)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Content-Type')).toBe('font/woff2')
+    expect(response.headers.get('Cache-Control')).toBe(
+      'public, max-age=31536000, immutable',
+    )
+    // The first bytes of a WOFF2 file.
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    expect(new TextDecoder().decode(bytes.slice(0, 4))).toBe('wOF2')
+  }
+  const licence = await get(`${TEST_ORIGIN}/fonts/OFL-Outfit.txt`)
+  expect(await licence.text()).toContain('SIL OPEN FONT LICENSE Version 1.1')
+  expect(licence.headers.get('Cache-Control')).not.toContain('immutable')
+  const gone = await get(`${TEST_ORIGIN}/fonts/outfit.0000000000000000.woff2`)
+  expect(gone.status).toBe(404)
+  expect(gone.headers.get('Cache-Control')).not.toContain('immutable')
 })
 
 test('Given the management host, When a browser asks for /favicon.ico, Then the service icon answers as SVG, including HEAD', async () => {

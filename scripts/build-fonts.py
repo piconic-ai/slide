@@ -1,0 +1,191 @@
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["brotli==1.1.0", "fonttools==4.60.1"]
+# ///
+"""Cut the service's two faces into the files under public/fonts/.
+
+Usage: uv run scripts/build-fonts.py [DIRECTORY]
+
+Run it when scripts/fonts.test.mjs names a character that is missing. The two
+faces come from the Google Fonts repository at a fixed commit (SIL Open Font
+License 1.1) and are checked against their digests; DIRECTORY keeps them
+between runs (a temporary one by default). What it writes:
+
+- outfit.<hash>.woff2: Latin letters, digits and signs, weights 700 to 800.
+- seed-700.<hash>.woff2, seed-800.<hash>.woff2: Japanese in the service's own
+  labels and headings (scripts/ui-characters.mjs).
+- seed-<hash>/<weight>-<first>.woff2: every character of LINE Seed JP, 128 code
+  points to a file, for the names and titles that people write. They do not
+  depend on the service's words, so they change only with the face. The hash is
+  in the folder, since one in each name would double their rules' compressed size.
+- src/site/fonts.generated.json: the files and what each one holds.
+"""
+import hashlib
+import io
+import json
+import subprocess
+import sys
+import tempfile
+import urllib.request
+from pathlib import Path
+
+from fontTools import subset
+from fontTools.ttLib import TTFont
+from fontTools.varLib import instancer
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / 'public/fonts'
+LISTED = 'src/site/fonts.generated.json'
+SOURCE = 'https://raw.githubusercontent.com/google/fonts'
+SEED = f'{SOURCE}/50f6edd14f3b6b4c4f56ae2ac86f4715554dd4d6/ofl/lineseedjp'
+OUTFIT = f'{SOURCE}/c6f965a0afa8fa6ceb9909884fc9a6c035b5a29f/ofl/outfit'
+FACES = {
+    'outfit': (
+        f'{OUTFIT}/Outfit%5Bwght%5D.ttf',
+        'fc7287273e66929776e2ba54f144fe699080bec29f61bf649d70d871468aeade',
+    ),
+    700: (
+        f'{SEED}/LINESeedJP-Bold.ttf',
+        '53490f437af892d2ae7cf3bdc5ebef9db33ded119d2a53a6d447ac451d61fbd7',
+    ),
+    800: (
+        f'{SEED}/LINESeedJP-ExtraBold.ttf',
+        '649849e9e6881be25ac7bf5b02e9ea8d98e1dbfdffc5416784319731969e48ab',
+    ),
+}
+# Latin with the accents of European and Vietnamese names, and the signs.
+LATIN = [
+    *range(0x20, 0x7F), *range(0xA0, 0x180), *range(0x1E00, 0x1F00),
+    *range(0x2010, 0x2028), *range(0x2030, 0x203B), 0x20AC, 0x2122,
+    *range(0x2190, 0x219A), 0x2212,
+]
+# Kana, Japanese punctuation and the full-width forms, whatever the words are.
+KANA = [*range(0x3000, 0x3020), *range(0x3041, 0x3100), *range(0xFF01, 0xFFA0)]
+# What LINE Seed JP is asked for. Letters and signs below stay with the Latin face,
+# or an arrow on an English page would bring in the Japanese one.
+JAPANESE = [
+    range(0x3000, 0xA000), range(0xF900, 0xFB00), range(0xFF00, 0xFFF0),
+    range(0x20000, 0x30000),
+]
+BLOCK = 128
+
+
+def source(name, directory):
+    url, digest = FACES[name]
+    path = directory / f'{name}.ttf'
+    if not path.exists():
+        with urllib.request.urlopen(url) as response:
+            path.write_bytes(response.read())
+    if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        sys.exit(f'{path} is not the face this script was written for')
+    # The same input gives the same bytes, so the time is not written.
+    return TTFont(path, recalcTimestamp=False)
+
+
+def cut(font, characters):
+    options = subset.Options()
+    options.flavor = 'woff2'
+    options.hinting = False
+    options.name_IDs = [0, 1]  # The copyright and the family.
+    options.layout_features = ['ccmp', 'kern', 'mark', 'mkmk']
+    # Vertical text and alternate forms are not used on the service's pages.
+    options.drop_tables += ['BASE', 'VORG', 'vhea', 'vmtx']
+    subsetter = subset.Subsetter(options)
+    subsetter.populate(unicodes=characters)
+    subsetter.subset(font)
+    data = io.BytesIO()
+    font.flavor = 'woff2'
+    font.save(data)
+    return data.getvalue()
+
+
+def named(name, data):
+    """The file's name, which changes with its content."""
+    return f'{name}.{hashlib.sha256(data).hexdigest()[:16]}.woff2'
+
+
+def ranges(characters):
+    """The `unicode-range` of the characters."""
+    spans = []
+    for character in sorted(characters):
+        if spans and spans[-1][1] == character - 1:
+            spans[-1][1] = character
+        else:
+            spans.append([character, character])
+    return ','.join(
+        f'U+{a:X}' if a == b else f'U+{a:X}-{b:X}' for a, b in spans
+    )
+
+
+def main(directory):
+    words = json.loads(subprocess.run(
+        ['node', 'scripts/ui-characters.mjs', '--json'],
+        cwd=ROOT, check=True, capture_output=True, text=True,
+    ).stdout)
+    files = {}
+
+    outfit = instancer.instantiateVariableFont(
+        source('outfit', directory), {'wght': (700, 800)},
+    )
+    latin = set(LATIN) & set(outfit.getBestCmap())
+    data = cut(outfit, latin)
+    listed = {
+        'outfit': {'file': named('outfit', data), 'range': ranges(latin)},
+        'main': {},
+    }
+    files[listed['outfit']['file']] = data
+
+    # The two weights hold the same characters.
+    has = {
+        c for c in source(700, directory).getBestCmap()
+        if any(c in part for part in JAPANESE)
+    }
+    assert has <= set(source(800, directory).getBestCmap())
+    for weight, group in ((700, 'labels'), (800, 'headings')):
+        own = (set(KANA) | set(map(ord, words[group]))) & has
+        data = cut(source(weight, directory), own)
+        listed['main'][weight] = {
+            'file': named(f'seed-{weight}', data),
+            'range': ranges(own),
+        }
+        files[listed['main'][weight]['file']] = data
+
+    blocks = {}
+    for character in sorted(has):
+        blocks.setdefault(character // BLOCK * BLOCK, []).append(character)
+    small = {
+        f'{weight}-{first:x}.woff2': cut(source(weight, directory), characters)
+        for weight in (700, 800)
+        for first, characters in blocks.items()
+    }
+    folder = f"seed-{hashlib.sha256(b''.join(small.values())).hexdigest()[:16]}"
+    files |= {f'{folder}/{name}': data for name, data in small.items()}
+    listed['blocks'] = {
+        'folder': folder,
+        'size': BLOCK,
+        'first': [f'{first:x}' for first in blocks],
+    }
+
+    # Everything is made by now, so a failure above leaves the old files alone.
+    for old in OUT.glob('**/*.woff2'):
+        old.unlink()
+    for old in OUT.glob('seed-*/'):
+        old.rmdir()
+    for name, data in files.items():
+        (OUT / name).parent.mkdir(parents=True, exist_ok=True)
+        (OUT / name).write_bytes(data)
+    (ROOT / LISTED).write_text(json.dumps(listed))
+    subprocess.run(
+        ['node_modules/.bin/oxfmt', '--write', LISTED], cwd=ROOT, check=True,
+    )
+    size = sum(map(len, files.values()))
+    print(f'{len(files)} files, {size / 1024 / 1024:.1f} MB')
+
+
+if __name__ == '__main__':
+    if len(sys.argv) > 1:
+        main(Path(sys.argv[1]))
+    else:
+        with tempfile.TemporaryDirectory() as temporary:
+            main(Path(temporary))

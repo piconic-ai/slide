@@ -2,8 +2,8 @@
 """Generate src/site/wordmark.generated.ts: the header wordmark as SVG outlines.
 
 The wordmark is drawn in M PLUS Rounded 1c ExtraBold, as on the cover of the
-introduction slide. Pages cannot load web fonts (their CSP has no font-src), so
-the glyphs are outlined once here instead.
+introduction slide. That face is not among those the pages load
+(src/site/font-faces.ts), so the glyphs are outlined once here instead.
 
 Usage: generate-wordmark.py LATIN.woff2 GREEK.woff2 > src/site/wordmark.generated.ts
 The two files are the latin and greek subsets of M PLUS Rounded 1c at weight 800
