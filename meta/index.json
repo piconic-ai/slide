@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-25T13:52:50.319Z",
+  "generatedAt": "2026-12-25T14:30:28.344Z",
   "components": [
     {
       "name": "button",
@@ -8,6 +8,85 @@
       "category": "input",
       "description": "The button of a `'use client'` part, from the BarefootJS registry and drawn as DESIGN.md says. A page without state takes `./server`, which brings no script.",
       "tags": [],
+      "stateful": false
+    },
+    {
+      "name": "icon",
+      "title": "Icon",
+      "category": "display",
+      "description": "Icon Components SVG icons based on Lucide icon definitions. Each icon component directly returns an SVG element. Based on lucide-static v0.562.0 icon definitions.",
+      "tags": [
+        "aria"
+      ],
+      "stateful": false,
+      "subComponents": [
+        "ChevronDownIcon",
+        "ChevronUpIcon",
+        "ChevronLeftIcon",
+        "ChevronRightIcon",
+        "XIcon",
+        "PlusIcon",
+        "MinusIcon",
+        "SunIcon",
+        "MoonIcon",
+        "MonitorIcon",
+        "CopyIcon",
+        "ClipboardIcon",
+        "ClipboardCheckIcon",
+        "MenuIcon",
+        "ArrowLeftIcon",
+        "ArrowRightIcon",
+        "ArrowUpDownIcon",
+        "EllipsisIcon",
+        "GitHubIcon",
+        "SettingsIcon",
+        "GlobeIcon",
+        "LogOutIcon",
+        "CircleHelpIcon",
+        "SearchIcon",
+        "CircleCheckIcon",
+        "CircleXIcon",
+        "TriangleAlertIcon",
+        "InfoIcon",
+        "CalendarIcon",
+        "GripVerticalIcon",
+        "LoaderCircleIcon",
+        "PanelLeftIcon"
+      ]
+    },
+    {
+      "name": "input",
+      "title": "Input",
+      "category": "input",
+      "description": "Input Component A styled text input component following shadcn/ui design. Accepts all native input attributes via ...props spread.",
+      "tags": [
+        "aria"
+      ],
+      "stateful": false
+    },
+    {
+      "name": "native-select",
+      "title": "Native Select",
+      "category": "display",
+      "description": "NativeSelect Component A styled native HTML select element following shadcn/ui design. Wraps the native <select> in a container with a custom chevron icon.",
+      "tags": [
+        "multi-component",
+        "aria"
+      ],
+      "stateful": false,
+      "subComponents": [
+        "NativeSelectOption",
+        "NativeSelectOptGroup"
+      ]
+    },
+    {
+      "name": "textarea",
+      "title": "Textarea",
+      "category": "input",
+      "description": "Textarea Component A styled multi-line text input component with error state support. Inspired by shadcn/ui with CSS variable theming support.",
+      "tags": [
+        "aria"
+      ],
       "stateful": false
     }
   ]
