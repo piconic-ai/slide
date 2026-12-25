@@ -182,7 +182,7 @@ const ENGLISH = {
   ページ: 'Page',
   全画面: 'Full screen',
   メニュー: 'Menu',
-  付箋のメニュー: 'Sticky note menu',
+  付箋の操作: 'Note actions',
   メモ: 'Memo',
   付箋に自分だけのメモ: 'Write a private memo',
   閉じる: 'Close',
