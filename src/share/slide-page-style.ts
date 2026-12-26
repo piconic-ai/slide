@@ -94,6 +94,11 @@ export const slidePageStyle = html`<style>
   .slide-page > .stage > :is(iframe, .deck-cover) {
     max-height: none;
   }
+  /* The slides in it end at a whole pixel, and what is left of a frame that does
+     not would show its black at the right edge. */
+  .slide-page > .stage > iframe {
+    width: round(up, 100%, 1px);
+  }
   /* Where a slide is that cannot be shown here: as large as a slide. */
   .slide-page > .stage > .source-fallback {
     box-sizing: border-box;
