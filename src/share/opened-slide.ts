@@ -8,17 +8,15 @@ export type OpenedSlide = Readonly<{
   /** The page it is for: another one shows nothing of it. */
   path: string
   title: string
-  picture: OpenedPicture | null
+  /** Its letters; null where only the title is known. */
+  picture: string | null
 }>
 
 /**
  * The picture that the list showed, as it can be drawn before anything else of
- * the page. Its address would have the browser ask the service again, and a file
- * would have to be read first: both leave the place white for a moment.
+ * the page: the letters of opened-picture-write.ts for so many pixels. Its address
+ * would have the browser ask the service again, and a file would have to be read
+ * first: both leave the place white for a moment.
  */
-export type OpenedPicture = Readonly<{
-  width: number
-  height: number
-  /** As opened-picture-write.ts writes them. */
-  letters: string
-}>
+export const PICTURE_WIDTH = 480
+export const PICTURE_HEIGHT = 270

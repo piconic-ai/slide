@@ -40,6 +40,7 @@ function frame(loading: boolean) {
     addEventListener: listen,
     HTMLElement: Section,
     NodeFilter: { SHOW_TEXT: 4 },
+    requestAnimationFrame: () => 0,
     MutationObserver: class {
       observe() {}
       disconnect() {}
