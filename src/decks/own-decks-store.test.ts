@@ -12,6 +12,7 @@ import {
   seedPublic,
 } from '../publication/test-support'
 import { listOwnDecks } from './own-decks-store'
+import { coloursOf } from './slide-colours'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const db = platform.env.DB
@@ -40,6 +41,10 @@ test('Given slides in every state and slides of someone else, When an author’s
     .update(deployments)
     .set({ ready_at: 90, title: 'Next', cover_path: 'next.png' })
     .where(eq(deployments.id, newer))
+  await orm
+    .update(decks)
+    .set({ colours: 'grape' })
+    .where(eq(decks.id, 'public'))
   // Nothing received yet.
   await seedDeck(db, 'empty')
   // Deleted, and another author's: neither is listed.
@@ -59,14 +64,22 @@ test('Given slides in every state and slides of someone else, When an author’s
       // The card shows what readers see, not the newer draft.
       shown: { deploymentId: publicId, title: 'Public', coverPath: null },
       updatedAt: 90,
+      colours: 'grape',
     },
     {
       slug: 'draft',
       isPublic: false,
       shown: { deploymentId: draftReady, title: 'Draft', coverPath: null },
       updatedAt: 50,
+      colours: coloursOf('draft'),
     },
-    { slug: 'empty', isPublic: false, shown: null, updatedAt: 1 },
+    {
+      slug: 'empty',
+      isPublic: false,
+      shown: null,
+      updatedAt: 1,
+      colours: coloursOf('empty'),
+    },
   ])
 })
 

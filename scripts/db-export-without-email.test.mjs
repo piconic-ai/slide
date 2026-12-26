@@ -43,6 +43,15 @@ const script = (...args) =>
 const bare = (...args) =>
   run(process.execPath, [SCRIPT, ...args], dir, withoutStateEnv())
 
+// A copy starts a process for each part it reads: 20 s here, and minutes on a
+// busy machine. The tests that only look at one share it.
+let made
+const makeCopy = async () => {
+  const output = join(dir, 'copy.sql')
+  return { output, result: await script('--output', output) }
+}
+const copy = () => (made ??= makeCopy())
+
 // Text that breaks a careless writer: a quote, a semicolon, a comment, a
 // double quote, a line break, a backslash, and a non-ASCII character.
 const AWKWARD = 'it\'s; -- /* "x" */\r\nline two \\ ありがとう 🙂'
@@ -121,8 +130,7 @@ function rowsOf(sql) {
 
 describe('F43-AC14: the copy without the tables that hold an address', () => {
   it('F43-AC14: Given a local D1 with rows in every kind of table, When it is copied, Then the tables of the declaration are not in the copy, and the others are, with their rows', async () => {
-    const output = join(dir, 'copy.sql')
-    const result = await script('--output', output)
+    const { output, result } = await copy()
     expect(result.code, result.stderr).toBe(0)
     const sql = await readFile(output, 'utf8')
     const rows = rowsOf(sql)
@@ -147,11 +155,10 @@ describe('F43-AC14: the copy without the tables that hold an address', () => {
     expect(rows.login_code_requests).toBe(1)
     expect(Object.keys(rows).length).toBeGreaterThan(30)
     for (const address of ADDRESSES) expect(sql).not.toContain(address)
-  }, 120_000)
+  }, 180_000)
 
   it('F43-AC14: Given a copy, When it is loaded into an empty database, Then every table holds the rows the source holds, and awkward text comes back as it was', async () => {
-    const output = join(dir, 'loaded.sql')
-    const result = await script('--output', output)
+    const { output, result } = await copy()
     expect(result.code, result.stderr).toBe(0)
     const sql = await readFile(output, 'utf8')
     // Loaded with the database's own default: references are checked unless the copy says not to.
@@ -232,11 +239,10 @@ describe('F43-AC14: the copy without the tables that hold an address', () => {
   })
 
   it('F43-AC14: Given a copy, When it is written, Then only its owner can read it', async () => {
-    const output = join(dir, 'private.sql')
-    const result = await script('--output', output)
+    const { output, result } = await copy()
     expect(result.code, result.stderr).toBe(0)
     expect((await stat(output)).mode & 0o077).toBe(0)
-  }, 120_000)
+  }, 180_000)
 
   it('F43-AC14: Given --list, When it is run, Then it prints the tables a copy takes, none of them one that holds an address', async () => {
     const result = await script('--list')

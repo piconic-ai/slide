@@ -17,6 +17,7 @@ const input = (patch: Partial<SlideInfoInput> = {}): SlideInfoInput => ({
     createdAt: 1_700_000_000,
     firstPublishedAt: 1_700_000_100,
     shareUrl: 'https://slide.example/@alice/talk',
+    colours: 'matcha',
   },
   links: [{ kind: 'video', url: 'https://example.com/v', title: null }],
   events: [{ service: 'connpass', name: 'Meetup', ref: '123' }],
@@ -46,6 +47,16 @@ describe('slideInfo', () => {
     expect(slideInfo(input()).schemaVersion).toBe(SLIDE_INFO_SCHEMA_VERSION)
     expect(SLIDE_INFO_SCHEMA_VERSION).toBe(1)
   })
+
+  it.each(['matcha', null] as const)(
+    'F52-AC11: Given a slide whose author chose %j, When its information is made, Then it says so',
+    (colours) => {
+      const { slide } = slideInfo(
+        input({ slide: { ...input().slide, colours } }),
+      )
+      expect(slide.colours).toBe(colours)
+    },
+  )
 
   it('F35-AC12: Given a slide, When its information is made, Then it has the title, URL name, state, publication time, links, events and the files with their SHA-256', () => {
     const info = slideInfo(input())

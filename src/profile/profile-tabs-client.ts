@@ -19,8 +19,24 @@ export async function keepProfileTabInView(
 ) {
   revealProfileTab(row)
   const left = row.scrollLeft
+  let before = left
+  let moved = false
+  const waiting = new AbortController()
+  row.addEventListener(
+    'scroll',
+    () => {
+      // Where the links have grown narrow and the strip stood past its new end,
+      // the browser has moved it back there by itself.
+      const end = row.scrollWidth - row.clientWidth
+      const cut = before > end && row.scrollLeft >= end - 1
+      before = row.scrollLeft
+      if (!cut && row.scrollLeft !== left) moved = true
+    },
+    { passive: true, signal: waiting.signal },
+  )
   await faces()
-  if (row.scrollLeft === left) revealProfileTab(row)
+  waiting.abort()
+  if (!moved) revealProfileTab(row)
 }
 
 /**

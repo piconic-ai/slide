@@ -1,6 +1,6 @@
 import { openTestBrowser } from '../test-open-browser'
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import type { Browser, BrowserContext } from 'playwright'
+import type { Browser, BrowserContext, Page } from 'playwright'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { TEST_ORIGIN, testEnv } from '../publication/test-support'
@@ -143,4 +143,35 @@ test('F36-AC29: Given an article at 1280px, When it is drawn, Then its text keep
   expect(widest).toBeGreaterThan(0)
   expect(widest).toBeLessThanOrEqual(40 * 17 + 1)
   await page.close()
+})
+
+/** The marks a page draws before the lines of its lists, one of each kind. */
+const listMarks = (page: Page, selector: string) =>
+  page.evaluate((selector) => {
+    const lists = [...document.querySelectorAll(`${selector} :is(ol, ul)`)]
+    return [
+      ...new Set(
+        lists.map((list) => {
+          const style = getComputedStyle(list)
+          const room = parseFloat(style.paddingInlineStart) >= 24
+          return `${list.tagName} ${style.listStyleType}${room ? '' : ', cut off'}`
+        }),
+      ),
+    ].sort()
+  }, selector)
+
+test('F36-AC8, F34-AC5: Given the steps of a help article and the privacy policy, When they are drawn, Then the lines of an ordered list have numbers and the lines of the others have dots', async () => {
+  const page = await open('/help/community/create-community', 1280)
+  expect(await listMarks(page, '.help-article')).toContain('OL decimal')
+  await page.goto(`${TEST_ORIGIN}/help/start/sign-up`)
+  expect(await listMarks(page, '.help-article')).toEqual([
+    'OL decimal',
+    'UL disc',
+  ])
+  await page.goto(`${TEST_ORIGIN}/privacy`)
+  expect(await listMarks(page, '.legal-article')).toEqual([
+    'OL decimal',
+    'UL disc',
+  ])
+  await page.context().close()
 })

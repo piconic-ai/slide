@@ -206,6 +206,7 @@ export async function readSlideInfo(
             deck.externalUrl,
           )
         : null,
+      colours: deck.colours,
     },
     links: facts.links,
     events: facts.events,

@@ -96,6 +96,6 @@ test('given a slide whose title holds markup, when the list of slides renders, t
   )
   expect(body).toContain('href="/@owner/talk"')
   expect(withoutClientData(body)).toMatch(
-    /<span class="status-chip status-draft"\s*>作者のみ<\/span\s*>/,
+    /<span class="slide-state"\s*>作者のみ<\/span\s*>/,
   )
 })

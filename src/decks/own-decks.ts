@@ -1,6 +1,8 @@
 import type { FrameRefusal } from '../external-slides/frame-policy'
 import { externalSharePath } from '../external-slides/share-path'
 import { z } from 'zod'
+import { chosenColoursSchema } from './chosen-colours'
+import { coloursOf, type SlideColours } from './slide-colours'
 
 /** One of the author's own slides, as their lists show it. */
 type HostedDeck = Readonly<{
@@ -15,6 +17,7 @@ type HostedDeck = Readonly<{
   }> | null
   /** When it last changed: its newest ready version, or else its creation. */
   updatedAt: number
+  colours: SlideColours
 }>
 
 export type OwnDeck =
@@ -23,6 +26,7 @@ export type OwnDeck =
       slug: string
       isPublic: boolean
       updatedAt: number
+      colours: SlideColours
       shown: null
       external: {
         title: string
@@ -33,6 +37,7 @@ export type OwnDeck =
 
 /** A row of the list query, before it is told apart into an OwnDeck. */
 export const ownDeckRowSchema = z.object({
+  id: z.string(),
   slug: z.string(),
   created_at: z.number(),
   public_deployment_id: z.string().nullable(),
@@ -46,11 +51,13 @@ export const ownDeckRowSchema = z.object({
   frame_refusal: z.enum(['frame-ancestors', 'x-frame-options']).nullable(),
   external_url: z.string().nullable(),
   external_published_at: z.number().nullable(),
+  colours: chosenColoursSchema,
 })
 
 export type OwnDeckRow = z.infer<typeof ownDeckRowSchema>
 
 export const toOwnDeck = (row: OwnDeckRow): OwnDeck => {
+  const colours = row.colours ?? coloursOf(row.external_url ?? row.id)
   if (row.external_url !== null && row.external_title !== null) {
     return {
       slug: row.slug,
@@ -60,6 +67,7 @@ export const toOwnDeck = (row: OwnDeckRow): OwnDeck => {
         row.paused_at === null,
       shown: null,
       updatedAt: row.external_published_at ?? row.created_at,
+      colours,
       external: {
         title: row.external_title,
         frameRefusal: row.frame_refusal,
@@ -82,6 +90,7 @@ export const toOwnDeck = (row: OwnDeckRow): OwnDeck => {
             coverPath: row.shown_cover_path,
           },
     updatedAt: row.newest_ready_at ?? row.created_at,
+    colours,
   }
 }
 

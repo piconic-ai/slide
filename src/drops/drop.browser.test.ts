@@ -1309,7 +1309,7 @@ test.each([
       await page
         .locator('.deck-row')
         .filter({ hasText: 'speakerdeck.com/example/guest' })
-        .locator('.status-draft')
+        .getByText('作者のみ')
         .waitFor()
     } finally {
       await page.context().close()
@@ -1356,7 +1356,7 @@ test('F47-AC1, F47-AC3, F47-AC33, F47-AC34: Given the author’s drop area, When
     const row = page
       .locator('.deck-row')
       .filter({ hasText: 'speakerdeck.com/example/talk' })
-    expect(await row.locator('.status-draft').textContent()).toBe('作者のみ')
+    expect(await row.getByText('作者のみ').count()).toBe(1)
     expect(
       new URL(
         (await row.locator('.deck-row-edit').getAttribute('href')) ?? '',

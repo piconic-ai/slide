@@ -49,7 +49,7 @@ const KNOWN = {
   'src/drops/stash.browser.test.ts': 20,
   'src/embed/embed.browser.test.ts': 9,
   'src/exports/export-download.browser.test.ts': 1,
-  'src/help/help.browser.test.ts': 5,
+  'src/help/help.browser.test.ts': 6,
   'src/links/link-page.browser.test.ts': 14,
   'src/links/list-title-translation.browser.test.ts': 3,
   'src/links/viewer-link-card.browser.test.ts': 1,
@@ -110,6 +110,7 @@ const KNOWN = {
   'src/sticky-notes/external-cover.browser.test.ts': 2,
   'src/sticky-notes/external.browser.test.ts': 1,
   'src/sticky-notes/list-look.browser.test.ts': 2,
+  'src/test-open-browser.browser.test.ts': 2,
   'src/translations/preference.browser.test.ts': 1,
 }
 

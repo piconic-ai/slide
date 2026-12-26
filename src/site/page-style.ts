@@ -3533,7 +3533,7 @@ export const pageStyle = html`<style>
     .deck-row {
       grid-template-columns: 96px minmax(0, 1fr);
     }
-    .deck-row .status-chip {
+    .deck-row .slide-state {
       grid-column: 1;
       justify-self: start;
     }

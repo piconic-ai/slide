@@ -236,9 +236,10 @@ const readyAtOf = sql<number>`COALESCE(${deployments.ready_at}, ${deployments.cr
 
 /**
  * SQLite's own row number: it grows with each version put in, which an ID
- * (random) and a time (whole seconds) do not.
+ * (random) and a time (whole seconds) do not. It decides between versions of
+ * the same second (F02-AC49).
  */
-const putInOrder = sql<number>`deployments.rowid`
+export const putInOrder = sql<number>`deployments.rowid`
 
 export async function readPointedVersion(
   database: D1Database,

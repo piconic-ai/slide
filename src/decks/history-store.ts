@@ -7,6 +7,7 @@ import {
   decks,
   uploadFiles,
 } from '../db/schema'
+import { putInOrder } from '../publication/store'
 import {
   historyEntry,
   MISSING_PATHS_SHOWN,
@@ -62,12 +63,23 @@ export async function listDeckHistory(
             lt(deployments.created_at, input.before.createdAt),
             and(
               eq(deployments.created_at, input.before.createdAt),
-              lt(deployments.id, input.before.id),
+              lt(
+                putInOrder,
+                db
+                  .select({ order: putInOrder })
+                  .from(deployments)
+                  .where(
+                    and(
+                      eq(deployments.id, input.before.id),
+                      eq(deployments.deck_id, input.deckId),
+                    ),
+                  ),
+              ),
             ),
           ),
       ),
     )
-    .orderBy(desc(deployments.created_at), desc(deployments.id))
+    .orderBy(desc(deployments.created_at), desc(putInOrder))
     .limit(HISTORY_PAGE_SIZE)
     .all()
     .then((result) => deploymentRowSchema.array().parse(result))

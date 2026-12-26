@@ -1,4 +1,5 @@
 // The information file of one slide (D-33). Pure: facts in, the JSON value out.
+import type { SlideColours } from '../decks/slide-colours'
 import type { Publication } from '../publication/state'
 import type { ExportRole } from './versions'
 
@@ -27,6 +28,8 @@ export type SlideInfoInput = Readonly<{
     firstPublishedAt: number | null
     /** The slide's share URL, or null before its author has a handle. */
     shareUrl: string | null
+    /** The pair of colours its author chose, or null when they chose none. */
+    colours: SlideColours | null
   }>
   links: readonly Readonly<{
     kind: string
@@ -77,6 +80,7 @@ export function slideInfo(input: SlideInfoInput) {
       createdAt: iso(slide.createdAt),
       firstPublishedAt: isoOrNull(slide.firstPublishedAt),
       shareUrl: slide.shareUrl,
+      colours: slide.colours,
     },
     relatedLinks: input.links.map(({ kind, url, title }) => ({
       kind,

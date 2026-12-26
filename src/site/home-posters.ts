@@ -29,6 +29,8 @@ export type Gathering = GatheringAfter &
       handle: Handle
       slug: DeckSlug
       title: string | null
+      /** What its author chose, if anything. */
+      colours: SlideColours | null
     }> &
       ListedSource)[]
     /** What a community listed from other sites. */
@@ -80,10 +82,11 @@ export const posterOf = ({
         deck.deploymentId === null
           ? null
           : { kind: 'deployment', id: deck.deploymentId },
-      // One on another site keeps its colours whoever lists it (F52-AC4).
-      colours: coloursOf(
-        deck.deploymentId === null ? deck.externalUrl : deck.deckId,
-      ),
+      // Without a choice, one on another site has its colours whoever lists it
+      // (F52-AC4).
+      colours:
+        deck.colours ??
+        coloursOf(deck.deploymentId === null ? deck.externalUrl : deck.deckId),
     })),
     ...talks.map((talk): PosterSlide => ({
       title: talk.title,
