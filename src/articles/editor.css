@@ -64,8 +64,7 @@ textarea.article-input {
 @media (min-width: 1100px) {
   .article-split {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 24px;
+    grid-template-columns: minmax(0, 1fr) calc(50% + 12px);
     align-items: start;
   }
   .article-pane {
@@ -74,7 +73,9 @@ textarea.article-input {
     top: 16px;
     max-height: calc(100dvh - 32px);
     overflow: auto;
-    padding: 0 0 16px;
+    /* The gap between the two is inside this box, which cuts what goes past
+       it: the number of a long list hangs into the gap. */
+    padding: 0 0 16px 24px;
   }
   .article-pane .viewer-article {
     margin-top: 16px;
