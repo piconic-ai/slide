@@ -4,7 +4,6 @@ import { FACE_SHOWN, faceSizes, faceSrcsetOf } from '../src/profile/face-size'
 import {
   createMemo,
   createMutation,
-  createQuery,
   createSignal,
   http,
   onMount,
@@ -18,6 +17,7 @@ import { accountText } from '../src/site/account-text'
 import {
   accountLoginPath,
   mountAccountMenu,
+  readSession,
 } from '../src/site/account-menu-client'
 
 export function AccountMenu(props: { lang: Lang }) {
@@ -28,15 +28,6 @@ export function AccountMenu(props: { lang: Lang }) {
     const current = view()
     return current?.signedIn ? current : null
   })
-  const [, read] = createQuery(
-    () =>
-      http.get<unknown>(
-        routeOf('GET /api/session'),
-        {},
-        { credentials: 'same-origin' },
-      ),
-    { initial: null, ttl: 0 },
-  )
   // Asking for JSON makes the server answer 204 instead of the form's 303.
   const [, endSession] = createMutation(() =>
     http.post<undefined>(routeOf('POST /auth/logout'), new URLSearchParams(), {
@@ -49,7 +40,12 @@ export function AccountMenu(props: { lang: Lang }) {
     setLoginHref(accountLoginPath(location.pathname))
     const stopCovers = mountCoverFallbacks(document)
     const stopMenus = mountDisclosureMenus(document, window)
-    const stopSession = mountAccountMenu(window, read, setView, endSession)
+    const stopSession = mountAccountMenu(
+      window,
+      () => readSession(location.pathname),
+      setView,
+      endSession,
+    )
     dispose = () => {
       stopCovers()
       stopMenus()

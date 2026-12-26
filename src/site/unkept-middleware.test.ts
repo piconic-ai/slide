@@ -27,11 +27,11 @@ const kept = async (path: string, headers: Record<string, string> = {}) => {
   return (await server.fetch(request, env)).headers.get('Cache-Control')
 }
 
-test.each(['/', '/settings', '/my/slides'])(
+test.each(['/', '/link/meet.example/1', '/api/session'])(
   'F53-AC11: Given a signed-in reader, When %s is asked for by a request that no cache may write down, and by others, Then only the answer to the first does not say no-store',
   async (path) => {
     const told = await kept(path)
-    expect(told).toMatch(/\bno-store\b/)
+    expect(told).toMatch(/\bprivate, no-store\b/)
     expect(await kept(path, { 'Cache-Control': 'no-cache' })).toBe(told)
     expect(await kept(path, { 'Cache-Control': 'no-store' })).toBe(
       told?.replace('no-store', 'no-cache'),
@@ -39,7 +39,11 @@ test.each(['/', '/settings', '/my/slides'])(
   },
 )
 
-test('F35-AC27: Given a signed-in reader, When their data, which is no page, is asked for by such a request, Then the answer says no-store as ever', async () => {
-  const path = '/account/export/account.json'
-  expect(await kept(path, { 'Cache-Control': 'no-store' })).toBe('no-store')
-})
+test.each(['/settings', '/my/slides', '/link', '/account/export/account.json'])(
+  'F35-AC27, F53-AC11: Given a signed-in reader, When %s, which is no list of public slides, is asked for by such a request, Then the answer says no-store as ever',
+  async (path) => {
+    const told = await kept(path)
+    expect(told).toMatch(/\bno-store\b/)
+    expect(await kept(path, { 'Cache-Control': 'no-store' })).toBe(told)
+  },
+)

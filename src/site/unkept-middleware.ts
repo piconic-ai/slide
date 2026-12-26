@@ -1,17 +1,22 @@
+import { routeOf } from '@/zero/shared'
 import type { MiddlewareHandler } from 'hono'
+import { mayBeKept } from './kept-lists'
 
 /**
- * No cache writes down the answer to a request that says no-store (RFC 9111,
- * 5.2.1.5), so a page does not say it once more to one. The router asks for the
- * pages of a signed-in reader so (router-client.ts). An answer with no-store to
- * any script of a page has Chrome give the page up, and the reader who comes back
- * from a slide would not find the list as they left it (F53-AC11).
+ * Chrome keeps a page of a signed-in reader only where no script of it got an
+ * answer with no-store. So a list, and the session it asks for, leave that out
+ * for a script that says it in the request: no cache writes down the answer to
+ * such a request, whatever it says itself (RFC 9111, 5.2.1.5). Every other answer
+ * says no-store as ever, and has Chrome give up the page whose script asked.
  */
 export const unkept: MiddlewareHandler = async (c, next) => {
   await next()
-  const { headers } = c.res
-  const said = headers.get('Cache-Control')
-  const isPage = headers.has('X-Service-Stylesheet')
-  if (said && isPage && c.req.header('Cache-Control') === 'no-store')
+  const { path } = c.req
+  const said = c.res.headers.get('Cache-Control')
+  if (
+    said &&
+    c.req.header('Cache-Control') === 'no-store' &&
+    (mayBeKept(path) || path === routeOf('GET /api/session'))
+  )
     c.header('Cache-Control', said.replace('no-store', 'no-cache'))
 }

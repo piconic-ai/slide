@@ -3,6 +3,7 @@ import {
   accountLoginPath,
   accountView,
   mountAccountMenu,
+  readSession,
   SESSION_HINT_KEY,
 } from './account-menu-client'
 
@@ -321,4 +322,39 @@ test('F53-AC11: Given a page that was left before the service told whose it was,
   expect(h.host.location.reload).not.toHaveBeenCalled()
   expect(h.show).toHaveBeenLastCalledWith(member)
   h.dispose()
+})
+
+test('F53-AC11: Given a page that was left before the service had answered, When its session has ended by the time the reader comes back, Then the page is read again, and the older answer changes nothing', async () => {
+  const hint = JSON.stringify(member)
+  const h = header(hint)
+  h.answer({ signedIn: false })
+  shown(h, true)
+  await h.host.slideSession
+  await Promise.resolve()
+  expect(h.host.location.reload).toHaveBeenCalledOnce()
+  const told = h.stored.get(SESSION_HINT_KEY)
+  expect(JSON.parse(told!)).toEqual({ signedIn: false })
+  h.read.resolve(member)
+  await h.read.promise
+  await Promise.resolve()
+  expect(h.stored.get(SESSION_HINT_KEY)).toBe(told)
+  expect(h.show).toHaveBeenLastCalledWith({ signedIn: false })
+  h.dispose()
+})
+
+test('F53-AC11: Given a list of public slides and a page of one reader, When each asks for the session, Then it is a request of its own each time, and only the list says that nothing is to be written down', async () => {
+  const asked = vi.fn(async () => Response.json(member))
+  vi.stubGlobal('fetch', asked)
+  const both = [readSession('/'), readSession('/')]
+  expect(await Promise.all(both)).toEqual([member, member])
+  const unkept = { cache: 'no-store', headers: { 'Cache-Control': 'no-store' } }
+  const session = { credentials: 'same-origin' }
+  expect(asked.mock.calls).toEqual([
+    ['/api/session', { ...session, ...unkept }],
+    ['/api/session', { ...session, ...unkept }],
+  ])
+  await readSession('/settings')
+  expect(asked).toHaveBeenLastCalledWith('/api/session', session)
+  asked.mockResolvedValueOnce(new Response(null, { status: 429 }))
+  await expect(readSession('/')).rejects.toThrow('429')
 })

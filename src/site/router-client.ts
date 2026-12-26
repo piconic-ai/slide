@@ -31,9 +31,10 @@ const hasIslands = (region: Element) =>
   region.querySelector(`[${BF_SCOPE}],[${BF_HOST}]`) !== null
 
 const HINT: typeof SESSION_HINT_KEY = 'slide:session'
-const isSignedIn = () => {
+/** Whether the service told this browser last that nobody is signed in. */
+const isSignedOut = () => {
   try {
-    return JSON.parse(localStorage.getItem(HINT) ?? 'null')?.signedIn === true
+    return JSON.parse(localStorage.getItem(HINT) ?? 'null')?.signedIn === false
   } catch {
     return false
   }
@@ -44,7 +45,7 @@ const isSignedIn = () => {
  * (unkept-middleware.ts).
  */
 const asking = (init?: RequestInit): RequestInit | undefined => {
-  if (!isSignedIn()) return init
+  if (isSignedOut()) return init
   const headers = new Headers(init?.headers)
   headers.set('Cache-Control', 'no-store')
   return { ...init, headers, cache: 'no-store' }

@@ -1,4 +1,5 @@
 import { routeOf } from '@/zero/shared'
+import { mayBeKept } from './kept-lists'
 import type { SessionView } from './session-view'
 
 export const SESSION_HINT_KEY = 'slide:session'
@@ -53,6 +54,21 @@ export function accountLoginPath(path: string) {
     return routeOf('GET /login', { query: { to: path } })
   return routeOf('GET /login')
 }
+/**
+ * Asks the service who is signed in, by a request of its own each time. For a
+ * list it says that nothing is to be written down (unkept-middleware.ts).
+ */
+export async function readSession(path: string): Promise<unknown> {
+  const response = await fetch(routeOf('GET /api/session'), {
+    credentials: 'same-origin',
+    ...(mayBeKept(path) && {
+      cache: 'no-store',
+      headers: { 'Cache-Control': 'no-store' },
+    }),
+  })
+  if (!response.ok) throw new Error(`The session answered ${response.status}`)
+  return response.json()
+}
 const whose = (view: SessionView | null | undefined) =>
   view?.signedIn ? view.login : null
 type Host = Window & { slideSession?: Promise<unknown> }
@@ -94,9 +110,12 @@ export function mountAccountMenu(
     generation++
     host.slideSession = Promise.resolve(null)
   }
-  /** Asks the service whose the page is; null where it does not say. */
+  /**
+   * Asks the service whose the page is; null where it does not say. What it was
+   * asked before does not count any more.
+   */
   function refresh() {
-    const current = generation
+    const current = ++generation
     const answer = read()
       .then((value) =>
         current === generation && !disposed ? accountView(value) : null,
