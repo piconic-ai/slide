@@ -181,7 +181,7 @@ test('Given a handle nobody ever held, When it is opened, Then it is the unavail
   expect((await get('/@nobody')).status).toBe(404)
 })
 
-test('F47-AC10, F47-AC11, F47-AC12, F47-AC13, F47-AC15, F47-AC46: Given a registered document, When its publication changes, Then both reader addresses follow that state', async () => {
+test('F47-AC10, F47-AC11, F47-AC12, F47-AC13, F47-AC15, F47-AC46, F47-AC62: Given a registered document, When its publication changes, Then both reader addresses follow that state, and its page has its author and all three marks', async () => {
   const cookie = await signIn(env, 'alice')
   const act = (action: string, revision: number) =>
     server.fetch(
@@ -227,6 +227,11 @@ test('F47-AC10, F47-AC11, F47-AC12, F47-AC13, F47-AC15, F47-AC46: Given a regist
   expect(body).toContain('http://www.slides.example/keynote/')
   expect(body).toContain('埋め込めません')
   expect(body).not.toContain('<iframe')
+  expect(/<p class="viewer-author">.*?<\/p>/s.exec(body)?.[0]).toContain(
+    'href="/@alice"',
+  )
+  for (const mark of ['sticky-trigger', 'share-menu', 'more-menu'])
+    expect(body).toContain(mark)
   for (const spelling of [
     '/@alice/http://www.slides.example/keynote/',
     '/@Alice/SLIDES.example/keynote/',
