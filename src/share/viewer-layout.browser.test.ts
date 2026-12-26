@@ -313,7 +313,7 @@ test.each([
   30_000,
 )
 
-test('F03-AC225: Given a wide screen, also one that is low for its width, When the viewer opens, Then the logo and the author stand on the left disc, the three marks on the right one, and full screen at the end of the row of pages', async () => {
+test('F03-AC225: Given a wide screen, also one that is low for its width, When the viewer opens, Then the logo and the author stand on the left disc, the three marks on the right one with menus that stay in the window, and full screen at the end of the row of pages', async () => {
   const page = await openViewer('/@owner/talk')
   const s = await box(slide(page))
   const face = await box(author(page).locator('.author-face'))
@@ -371,6 +371,26 @@ test('F03-AC225: Given a wide screen, also one that is low for its width, When t
             `${part} at ${width}x${height}`,
           ).toBeLessThan(disc.radius)
       }
+  }
+  // Where the slides are smallest. An address shows once it could not be copied.
+  for (const [width, height] of [
+    [761, 700],
+    [1100, 490],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    for (const mark of marks(page).slice(1)) {
+      await mark.click()
+      const menu = page.locator('.viewer-actions details[open] .menu-items')
+      await menu.locator('[hidden]').evaluateAll((waiting) => {
+        for (const item of waiting) (item as HTMLElement).hidden = false
+      })
+      const m = await box(menu)
+      expect(m.y, `${mark} at ${width}x${height}`).toBeGreaterThanOrEqual(0)
+      expect(m.x).toBeGreaterThanOrEqual(0)
+      expect(m.y + m.height).toBeLessThanOrEqual(height)
+      await page.keyboard.press('Escape')
+      await expect.poll(() => menu.count()).toBe(0)
+    }
   }
   await close(page)
 }, 30_000)
@@ -505,7 +525,7 @@ test('F03-AC228, F03-AC229: Given an article that begins with code, a table and 
   await close(page)
 }, 30_000)
 
-test('F03-AC224: Given a band over the slides, or an author with a long name in a low window, When the viewer is seen, Then the discs still stand on two corners of the slides', async () => {
+test('F03-AC224, F03-AC230: Given a band over the slides, or an author with a long name in a low window, When the viewer is seen, Then the discs still stand on two corners of the slides, and the name can be read past its disc', async () => {
   const page = await openViewer('/@reader/long-title')
   const onItsCorners = async () => {
     const deck = await box(page.locator('iframe#deck'))
@@ -519,6 +539,16 @@ test('F03-AC224: Given a band over the slides, or an author with a long name in 
   await onItsCorners()
   await page.setViewportSize({ width: 1000, height: 490 })
   await onItsCorners()
+  // What of the name goes on past its disc has the colour of the disc behind it.
+  const [disc] = await discs(page)
+  const said = author(page).locator(
+    '.author-link > span:last-child, :scope > a:not(.author-link)',
+  )
+  expect(
+    await said.evaluateAll((words) =>
+      words.map((word) => getComputedStyle(word).backgroundColor),
+    ),
+  ).toEqual([disc!.colour, disc!.colour])
   // Such a band stands there while a version kept by the browser is read.
   await page.locator('.stage').evaluate((stage) => {
     stage.insertAdjacentHTML('afterbegin', '<p>Kept</p>')
@@ -663,6 +693,10 @@ test('F03-AC136: Given slides with no links, article or citations, When the view
     expect(await emptyParts.count(), `${width}px`).toBe(0)
     expect(await author(page).isVisible(), `${width}px`).toBe(true)
     expect(await pastTheWindow(page), `${width}px`).toBeLessThanOrEqual(0)
+    const above = await page
+      .locator('.slide-lists')
+      .evaluate((lists) => getComputedStyle(lists).marginTop)
+    expect(above, `${width}px`).toBe('0px')
   }
   await close(page)
 }, 30_000)

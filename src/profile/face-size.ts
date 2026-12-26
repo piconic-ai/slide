@@ -33,8 +33,8 @@ export const faceSrcsetOf = (path: string | null | undefined) =>
 export const FACE_SHOWN = {
   /** The author on a slide's card, and on a citation. */
   card: 20,
-  /** The author under the viewer's title. */
-  viewerAuthor: 36,
+  /** The author beside the slides in the viewer, a little smaller on a phone. */
+  viewerAuthor: 64,
   /** The signed-in person's icon in the header. */
   header: 44,
   /** A person in a list: people, blocks, the home carousel, the picker. */

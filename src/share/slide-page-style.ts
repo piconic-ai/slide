@@ -122,9 +122,11 @@ export const slidePageStyle = html`<style>
     background: var(--slide-reader);
   }
 
-  /* The author, on their disc. A name of many lines may go on below it, and
-     does not make the row of the slides higher. */
+  /* The author, on their disc. In a low window a name of many lines goes on
+     below it: that does not make the row of the slides higher, and the words
+     take the colour of the disc with them. */
   .slide-page > .viewer-author {
+    --behind-words: var(--slide-author);
     grid-area: author;
     position: absolute;
     inset: 50px 12px auto var(--page-edge);
@@ -141,6 +143,9 @@ export const slidePageStyle = html`<style>
     gap: 12px;
     color: inherit;
     overflow-wrap: anywhere;
+  }
+  .slide-page > .viewer-author .author-link > span:last-child {
+    background: var(--behind-words);
   }
   .slide-page > .viewer-author .author-face {
     width: 64px;
@@ -165,7 +170,7 @@ export const slidePageStyle = html`<style>
     padding: 0 14px;
     border: var(--line) solid currentColor;
     border-radius: var(--radius-full);
-    background: none;
+    background: var(--behind-words);
     color: inherit;
     font: 700 var(--text-note) / 1.2 var(--font-head);
     text-decoration: none;
@@ -271,6 +276,7 @@ export const slidePageStyle = html`<style>
   /* What a reader does with the slide, on their disc: a mark and its word. Its
      menus lie over the slide, and on a phone it lies over the words' column. */
   .slide-page > .viewer-actions {
+    position: relative;
     z-index: 1;
     grid-area: marks;
     align-self: end;
@@ -318,15 +324,22 @@ export const slidePageStyle = html`<style>
   .slide-page > .viewer-actions [data-has-note] .sticky-fold {
     stroke: var(--slide-reader);
   }
-  /* A menu opens beside its mark, over the slide. */
+  /* A menu opens beside the marks, over the slide, and ends where they end. It is
+     no higher than the slide and most of the header over it, so it stays in the
+     window with every address that could not be copied. */
   .slide-page > .viewer-actions .action-menu {
-    position: relative;
+    position: static;
   }
   .slide-page > .viewer-actions .menu-items {
     inset: auto calc(100% - 6px) 0 auto;
     box-sizing: border-box;
     width: max-content;
     max-width: none;
+    max-height: calc(
+      min((100vw - 2 * var(--beside)) * 9 / 16, 100svh - 196px) + 60px
+    );
+    overflow-y: auto;
+    overscroll-behavior: contain;
     color: var(--foreground);
   }
 
@@ -415,6 +428,8 @@ export const slidePageStyle = html`<style>
 
   .slide-lists {
     grid-area: lists;
+  }
+  .slide-lists:has(> [data-reader-lists]:not(:empty)) {
     margin-top: clamp(40px, 4vw, 64px);
   }
 
@@ -460,6 +475,7 @@ export const slidePageStyle = html`<style>
       border-radius: 30px;
     }
     .slide-page > .viewer-author {
+      --behind-words: none;
       position: static;
       grid-template-columns: auto minmax(0, 1fr) auto;
       align-items: center;
@@ -486,9 +502,13 @@ export const slidePageStyle = html`<style>
       margin: 4px -16px 0 0;
     }
     /* Over the words here, from the mark down, and never past the screen. */
+    .slide-page > .viewer-actions .action-menu {
+      position: relative;
+    }
     .slide-page > .viewer-actions .menu-items {
       inset: 0 calc(100% - 6px) auto auto;
       max-width: calc(100vw - 96px);
+      max-height: none;
     }
     .slide-page > .viewer-actions :is(.sticky-trigger, summary) {
       gap: 3px;

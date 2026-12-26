@@ -12,7 +12,7 @@ const inputs = [
   'src/site/fonts.generated.json',
   'src/communities/{community-card,community-style}.ts',
   'src/maintenance/notice-band-style.ts',
-  'src/share/viewer{,-notice}-style.ts',
+  'src/share/{viewer,viewer-notice,slide-page}-style.ts',
   'src/articles/article-style.ts',
   'src/site/{home-style,poster-style,poster-shape,name-width}.ts',
   'src/decks/slide-colours.ts',

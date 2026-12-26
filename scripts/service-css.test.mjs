@@ -31,3 +31,13 @@ test('a utility used by a server-rendered feature is watched and generated, whil
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('every stylesheet the sheet is built from is watched', async () => {
+  const root = resolve('.')
+  const source = await readFile(resolve('scripts/service-css.mjs'), 'utf8')
+  const loaded = [...source.matchAll(/'\/?(src\/[^'*{]+\.(?:ts|css))'/g)].map(
+    ([, file]) => resolve(root, file),
+  )
+  expect(loaded).toContain(resolve(root, 'src/share/slide-page-style.ts'))
+  expect(serviceCssInputs(root)).toEqual(expect.arrayContaining(loaded))
+})

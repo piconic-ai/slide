@@ -359,12 +359,19 @@ test('F48-AC33: Given a reader in the reading fullscreen of a phone, when the la
 })
 test('F48-AC88/37: Given a wide but short window, when the card appears then it takes the whole screen like the narrow layout', async () => {
   await withViewer(false, async (page) => {
-    await page.setViewportSize({ width: 844, height: 390 })
-    await report(page, 3, 3)
-    await dialog(page).waitFor()
-    expect(
-      await dialog(page).evaluate((el) => getComputedStyle(el).position),
-    ).toBe('fixed')
+    // A phone held sideways, and a window that is short alone.
+    for (const [width, height] of [
+      [1024, 560],
+      [844, 390],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      if (width === 1024) await report(page, 3, 3)
+      await dialog(page).waitFor()
+      expect(
+        await dialog(page).evaluate((el) => getComputedStyle(el).position),
+        `${width}px`,
+      ).toBe('fixed')
+    }
     await dialog(page).locator('.end-close').scrollIntoViewIfNeeded()
     expect(await dialog(page).locator('.end-close').isVisible()).toBe(true)
   })
