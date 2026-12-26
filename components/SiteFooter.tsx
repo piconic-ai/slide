@@ -20,15 +20,15 @@ export function SiteFooter(props: { lang: Lang; url: URL; routed?: boolean }) {
         <a href={routeOf('GET /terms')}>{t.terms}</a>
         <a href={routeOf('GET /privacy')}>{t.privacy}</a>
         <a href={routeOf('GET /contact')}>{t.contact}</a>
-        <a
-          className="github-link"
-          href={REPOSITORY_URL}
-          rel="noopener noreferrer"
-          aria-label={t.repository}
-        >
-          {raw(GITHUB_MARK_SVG)}
-        </a>
       </nav>
+      <a
+        className="github-link"
+        href={REPOSITORY_URL}
+        rel="noopener noreferrer"
+        aria-label={t.repository}
+      >
+        {raw(GITHUB_MARK_SVG)}
+      </a>
       <p
         role="group"
         aria-label={t.language}
