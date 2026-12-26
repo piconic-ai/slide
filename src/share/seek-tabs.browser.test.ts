@@ -53,6 +53,18 @@ beforeAll(async () => {
         now: page,
       })
   }
+  await createStickyNote(env.DB, {
+    id: 'of-the-other',
+    userId: 'other',
+    deck: {
+      deckId: 'handwritten',
+      slug: 'handwritten',
+      title: 'handwritten',
+      authorHandle: 'owner',
+    },
+    input: { page: 20, note: 'Mine', color: 'navy' },
+    now: 1,
+  })
   browser = await openTestBrowser(
     { chromium, firefox, webkit }[process.env.BROWSER ?? 'chromium'] ??
       chromium,
@@ -262,24 +274,16 @@ test.each(['anonymous', 'other'])(
           .poll(() => page.locator('.viewer-page-label').innerText())
           .toBe('3 / 24')
         await pageReady(page)
-        // Who is signed in has their notes read. That has happened by now or
-        // will, so they are read once more, for an answer to wait for.
-        if (identity === 'other') {
-          const read = page.waitForResponse('**/api/sticky-notes/**')
-          await page
-            .locator('.viewer')
-            .evaluate((viewer) =>
-              viewer.dispatchEvent(new Event('sticky-note-saved')),
-            )
-          expect((await read).ok()).toBe(true)
-          await page.evaluate(
-            () => new Promise((resolve) => requestAnimationFrame(resolve)),
-          )
-        }
+        // The notes of who is signed in are there once their own tab is.
+        const tabs = page.locator('.viewer-seek-tab')
+        if (identity === 'other') await tabs.first().waitFor()
         expect(
-          await page
-            .locator('.viewer-seek-tab,.sticky-trigger[data-has-note]')
-            .count(),
+          await tabs.evaluateAll((all) =>
+            all.map((tab) => tab.getAttribute('data-page')),
+          ),
+        ).toEqual(identity === 'other' ? ['20'] : [])
+        expect(
+          await page.locator('.sticky-trigger[data-has-note]').count(),
         ).toBe(0)
       },
     )

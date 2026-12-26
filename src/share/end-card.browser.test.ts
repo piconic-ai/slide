@@ -637,6 +637,7 @@ test('F48-AC43: Given the sticky card opened within a second of the last page, w
 })
 
 test.each([
+  [961, 700],
   [390, 844],
   [320, 568],
 ])(
@@ -659,13 +660,22 @@ test.each([
         expect(box.x).toBeGreaterThanOrEqual(0)
         expect(box.x + box.width).toBeLessThanOrEqual(width)
         expect(box.y).toBeGreaterThanOrEqual(0)
-        expect(box.y + box.height).toBeLessThanOrEqual(height)
+        // The card may stand on the slides, which end above the window's edge.
+        const room = await root.evaluate((element) =>
+          element.matches('.end-card')
+            ? Math.min(innerHeight, element.getBoundingClientRect().bottom)
+            : innerHeight,
+        )
+        expect(box.y + box.height).toBeLessThanOrEqual(room)
         const top = (await card.boundingBox())!.y
         expect(top).toBeGreaterThanOrEqual(0)
-        expect(resting.y - top).toBeCloseTo(
-          Math.max(0, button.y + button.height + box.height + 8 - height),
+        // With 8px free under the menu, unless the card had to be scrolled.
+        const needed = Math.max(
           0,
+          button.y + button.height + box.height + 8 - room,
         )
+        if (room === height) expect(resting.y - top).toBeCloseTo(needed, 0)
+        else expect(resting.y - top).toBeGreaterThan(needed - 9)
         await page.keyboard.press('Escape')
         await menu.waitFor({ state: 'hidden' })
         expect((await card.boundingBox())!.y).toBe(resting.y)

@@ -414,6 +414,13 @@ export const slidePageStyle = html`<style>
     box-sizing: border-box;
     width: 100cqi;
   }
+  /* On a dark disc its words bring their own ground. */
+  .slide-words [data-viewer-translation] .viewer-notice p {
+    padding-right: 8px;
+    border-radius: var(--radius-full);
+    background: var(--slide-reader-ground);
+    color: var(--foreground);
+  }
   .slide-words .viewer-title h1 {
     font-size: var(--text-medium);
     line-height: 1.3;
@@ -545,11 +552,16 @@ export const slidePageStyle = html`<style>
       box-sizing: border-box;
       max-width: 100%;
       min-height: 24px;
-      padding-right: 12px;
-      border-radius: var(--radius-full);
-      background: var(--slide-reader-ground);
-      color: var(--foreground);
       font-size: 13px;
+    }
+    /* On the narrowest phones its longest words need the room of the mark too. */
+    @container (max-width: 300px) {
+      .slide-words [data-viewer-translation] .viewer-notice p {
+        font-size: 12px;
+      }
+      .slide-words [data-viewer-translation] .viewer-notice svg {
+        display: none;
+      }
     }
   }
 </style>`

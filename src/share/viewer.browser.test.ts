@@ -2718,7 +2718,7 @@ test.each([
   ['wide', { width: 1100, height: 900 }],
   ['phone', { width: 390, height: 844 }],
 ])(
-  'F50-AC39 F50-AC42 F03-AC238: Given Japanese slides and an English reader on a %s screen, When the translation is awaited and then shown, Then the line is blank in its place, says it is translating after a while, and nothing above, below or beside it moves',
+  'F50-AC39 F50-AC42 F03-AC230 F03-AC238: Given Japanese slides and an English reader on a %s screen, When the translation is awaited and then shown, Then the line is blank in its place, says it is translating after a while, nothing above, below or beside it moves, and it can be read whole, also over a dark disc',
   async (_screen, viewport) => {
     const slug = `quiet-line-${viewport.width}`
     const heading = `静かな行${viewport.width}`
@@ -2786,6 +2786,30 @@ test.each([
         expect(await rectOf(row)).toEqual(blank)
         expect(await rectOf(original).then((box) => box.height)).toBe(40)
         expect(await parts()).toEqual(before)
+
+        // The narrowest screen of each layout, where the line meets the disc.
+        await page.evaluate(() => {
+          document.body.dataset.colours = 'choco-mint'
+        })
+        await page.setViewportSize({
+          width: viewport.width > 760 ? 761 : 320,
+          height: 640,
+        })
+        const said = row.locator('p')
+        const drawn = await said.evaluate((line) => {
+          const { backgroundColor, color } = getComputedStyle(line)
+          const words = line.querySelector('span')!
+          return {
+            backgroundColor,
+            color,
+            cut: Math.max(0, words.scrollWidth - words.clientWidth),
+          }
+        })
+        expect(drawn).toEqual({
+          backgroundColor: 'rgb(255, 255, 255)',
+          color: 'rgb(0, 0, 0)',
+          cut: 0,
+        })
       },
     )
   },

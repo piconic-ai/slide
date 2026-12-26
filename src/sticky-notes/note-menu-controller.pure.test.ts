@@ -57,6 +57,8 @@ function fixture(lift = true) {
       cardTop: 50,
       gap: 8,
     })),
+    reveal: vi.fn(),
+    settle: vi.fn(),
     onDelete: vi.fn(),
     onColor: vi.fn(),
     onColorPress: vi.fn(),
