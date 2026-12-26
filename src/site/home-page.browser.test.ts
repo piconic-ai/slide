@@ -483,6 +483,86 @@ test('F53-AC11: Given a signed-in reader, When they have the top page show more,
   await context.close()
 }, 60_000)
 
+test('F53-AC5, F53-AC6: Given a gathering on the top page, When the reader goes to its page and back, Then its name goes from where it stood to its place on the other page, and is there at once where motion is reduced', async () => {
+  for (let n = 1; n <= 3; n += 1) await gathering(`会 ${n}`, 2, n * 1000)
+  const { page } = await openPage(browser, env, '/')
+  // The letters of a name, and where each motion of one begins, read while it is
+  // held there.
+  const begun = await page.evaluateHandle(() => {
+    const letters = (name: Element) => {
+      const range = document.createRange()
+      range.selectNodeContents(name.querySelector(':scope > * > span')!)
+      const { left, top, width, height } = range.getBoundingClientRect()
+      return [left, top, width, height]
+    }
+    const begun: { at: number[]; past: number }[] = []
+    const { animate } = Element.prototype
+    Element.prototype.animate = function (...how) {
+      const moving = animate.apply(this, how)
+      if (!this.matches('.poster-name')) return moving
+      moving.pause()
+      const start = { at: letters(this), past: -1 }
+      begun.push(start)
+      // How far the page reaches is known once it is drawn.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const { scrollWidth, clientWidth } = document.documentElement
+          start.past = scrollWidth - clientWidth
+          moving.play()
+        }),
+      )
+      return moving
+    }
+    Object.assign(window, { letters })
+    return begun
+  })
+  // On the right, where the box of so short a name would reach past the window.
+  const onPoster = page.locator('.poster > .poster-name').nth(2)
+  const onItsPage = page.locator('.gathering > .poster-name')
+  const atRest = async (name: Locator) => {
+    await name.waitFor()
+    await page.waitForFunction(
+      () =>
+        !document.documentElement.hasAttribute('data-bf-navigating') &&
+        [...document.querySelectorAll('.poster-name')].every(
+          (one) => one.getAnimations().length === 0,
+        ),
+    )
+    return name.evaluate((element) => {
+      const { letters } = window as unknown as {
+        letters: (name: Element) => number[]
+      }
+      return { at: letters(element), over: getComputedStyle(element).zIndex }
+    })
+  }
+  await onPoster.scrollIntoViewIfNeeded()
+  const first = await atRest(onPoster)
+  await onPoster.locator('a').click()
+  const second = await atRest(onItsPage)
+  await page.goBack()
+  // Back at its place, and nothing of the motion is left.
+  expect(await atRest(onPoster)).toEqual(first)
+  expect(first.over).toBe('auto')
+  expect(second.over).toBe('auto')
+  // Its letters set out as large as they were, from where they were.
+  const starts = await begun.jsonValue()
+  expect(starts).toHaveLength(2)
+  for (const [n, { at }] of [first, second].entries()) {
+    for (const [side, was] of at.entries())
+      expect(Math.abs(starts[n]!.at[side]! - was!)).toBeLessThan(1.5)
+    expect(starts[n]!.past).toBe(0)
+  }
+  expect(second.at[2]).toBeGreaterThan(first.at[2]!)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await onPoster.locator('a').click()
+  expect(await atRest(onItsPage)).toEqual(second)
+  await page.goBack()
+  expect(await atRest(onPoster)).toEqual(first)
+  expect(await begun.jsonValue()).toHaveLength(2)
+  await page.context().close()
+})
+
 test('F44-AC13: Given every slide of the page on the screen, When the reader asks for more and the last one is gone meanwhile, Then the way to more goes away and the focus stays in the list', async () => {
   for (let n = 1; n <= 6; n += 1) await talk(100 + n, `Alone ${n}`)
   const context = await browser.newContext({

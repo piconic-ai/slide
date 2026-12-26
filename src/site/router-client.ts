@@ -5,6 +5,7 @@
 import { startRouter, type RouterOptions } from '@barefootjs/router'
 import { BF_HOST, BF_SCOPE } from '@barefootjs/shared'
 import type { SESSION_HINT_KEY } from './account-menu-client'
+import { moveName, noteName } from './heading-motion-client'
 import { mountOpenSlides } from './open-slide-client'
 import {
   arrive,
@@ -111,6 +112,7 @@ const options: RouterOptions = {
       return loadWhole()
     policies.set(withoutHash(response.url), incoming)
     expectPage()
+    noteName(response.url)
     return response
   },
   shouldIntercept: (link) => {
@@ -144,6 +146,7 @@ const options: RouterOptions = {
   },
   dispose: async (region) => {
     arrive()
+    moveName()
     if (hasIslands(region)) {
       const runtime = await import('@barefootjs/client/runtime')
       runtime.disposeScope(region)
