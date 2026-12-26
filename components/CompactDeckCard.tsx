@@ -1,7 +1,7 @@
 import type { Child } from '../types'
 import { CompactSlideCover } from './CompactSlideCover'
 import { CoverLink } from './CoverLink'
-import { pageShotPath } from '../src/covers/shot'
+import { previewPages } from '../src/covers/shot'
 import { FACE_SHOWN } from '../src/profile/face-size'
 import { FaceImage } from './FaceImage'
 
@@ -20,9 +20,6 @@ export function CompactDeckCard(props: {
 }) {
   const deck = props.deck
   const deployment = props.deck.deploymentId
-  const previewPages = deployment
-    ? [1, 2, 3].map((page) => pageShotPath(deployment, page))
-    : []
   const initial = props.deck.handle.charAt(0).toUpperCase()
   return (
     <li
@@ -36,7 +33,7 @@ export function CompactDeckCard(props: {
           href={deck.href}
           name={deck.name}
           coverUrl={deck.coverUrl}
-          previewPages={previewPages}
+          previewPages={previewPages(deployment)}
         />
       ) : (
         <CoverLink name={deck.name} href={deck.href} image={null} />

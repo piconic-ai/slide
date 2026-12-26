@@ -1,0 +1,51 @@
+import { externalDocumentPath } from '../communities/external-document'
+import type { CoverOf } from '../covers/small-cover-path'
+import type { DeckSlug } from '../decks/deck-id'
+import { coloursOf, type SlideColours } from '../decks/slide-colours'
+import { normalizedUrlOf } from '../links/normalize'
+import type { Handle } from '../share/handle'
+import { listedSlidePath, type ListedSource } from '../share/listed-source'
+
+/** A slide as a poster or a list shows it (DESIGN.md, "ポスター" and "一覧"). */
+export type ShownSlide = Readonly<{
+  title: string
+  href: string
+  /** What its small cover is made from; null for its title alone. */
+  cover: CoverOf | null
+  colours: SlideColours
+}>
+
+/** A slide of an author here, kept here or on another site. */
+export type ShownDeck = Readonly<{
+  deckId: string
+  handle: Handle
+  slug: DeckSlug
+  title: string | null
+  /** What its author chose, if anything. */
+  colours: SlideColours | null
+}> &
+  ListedSource
+
+export const shownDeck = (deck: ShownDeck): ShownSlide => ({
+  title: deck.title ?? deck.slug,
+  href: listedSlidePath(deck),
+  cover:
+    deck.deploymentId === null
+      ? null
+      : { kind: 'deployment', id: deck.deploymentId },
+  // Without a choice, one on another site has its colours whoever lists it
+  // (F52-AC4).
+  colours:
+    deck.colours ??
+    coloursOf(deck.deploymentId === null ? deck.externalUrl : deck.deckId),
+})
+
+/** What a community listed from another site. */
+export type ShownTalk = Readonly<{ id: number; title: string; url: string }>
+
+export const shownTalk = (talk: ShownTalk): ShownSlide => ({
+  title: talk.title,
+  href: externalDocumentPath(talk.url),
+  cover: { kind: 'external-talk', id: talk.id },
+  colours: coloursOf(normalizedUrlOf(talk.url)),
+})
