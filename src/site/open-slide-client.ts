@@ -71,7 +71,9 @@ const PICTURE_WIDTH = 960
 function pictureOf(face: HTMLElement) {
   const shown = [
     ...face.querySelectorAll<HTMLImageElement>('img:not([data-preview-image])'),
-  ].findLast(({ naturalWidth, hidden }) => naturalWidth > 0 && !hidden)
+  ]
+    .reverse()
+    .find(({ naturalWidth, hidden }) => naturalWidth > 0 && !hidden)
   if (!shown) return null
   const picture = document.createElement('canvas')
   const { naturalWidth, naturalHeight } = shown
@@ -251,7 +253,8 @@ export function mountOpenSlides() {
       // By the keyboard, another one while the first is still on its way.
       giveWay()
       if (calm.matches || !link.matches('.slide')) return
-      void open(link)
+      // Whatever a browser cannot draw, the link still leads there (F53-AC7).
+      open(link).catch(() => follow(link))
     }
     event.preventDefault()
     event.stopImmediatePropagation()

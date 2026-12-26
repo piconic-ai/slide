@@ -388,11 +388,11 @@ test.each([
   },
 )
 
-test('F53-AC6: Given a reader who wants less motion, or a press that asks for a window of its own, When a slide is pressed, Then the browser follows the link and nothing is drawn over the list', async () => {
+test('F53-AC6, F53-AC7: Given a reader who wants less motion, a press that asks for a window of its own, or a browser that cannot draw the cover, When a slide is pressed, Then the browser follows the link and nothing is drawn over the list', async () => {
   const page = await list('/', { width: 1280, height: 800 })
   /** Whether the press was left to the browser, and what it drew. */
   const press = (keys: { metaKey?: boolean; ctrlKey?: boolean }) =>
-    page.evaluate((keys) => {
+    page.evaluate(async (keys) => {
       let left: boolean | undefined
       document.addEventListener(
         'click',
@@ -407,29 +407,38 @@ test('F53-AC6: Given a reader who wants less motion, or a press that asks for a 
         .dispatchEvent(
           new MouseEvent('click', { bubbles: true, cancelable: true, ...keys }),
         )
+      // As far as it comes without a frame.
+      await new Promise((resolve) => queueMicrotask(() => resolve(null)))
       return [left, document.querySelectorAll('.opening').length]
     }, keys)
-  /** Asks for less motion or not, once the page has heard of it. */
+  /** Asks for less motion or not, and waits until the page has heard of it. */
   const calm = async (reducedMotion: 'reduce' | 'no-preference') => {
-    const heard = page.evaluate(
-      () =>
-        new Promise<void>((resolve) =>
-          matchMedia('(prefers-reduced-motion: reduce)').addEventListener(
-            'change',
-            () => resolve(),
-            { once: true },
-          ),
+    const heard = await page.evaluateHandle(() => ({
+      change: new Promise<void>((resolve) =>
+        matchMedia('(prefers-reduced-motion: reduce)').addEventListener(
+          'change',
+          () => resolve(),
+          { once: true },
         ),
-    )
+      ),
+    }))
     await page.emulateMedia({ reducedMotion })
-    await heard
+    await heard.evaluate(({ change }) => change)
   }
   expect(await press({ metaKey: true })).toEqual([true, 0])
   expect(await press({ ctrlKey: true })).toEqual([true, 0])
   await calm('reduce')
   expect(await press({})).toEqual([true, 0])
-  // Where neither holds, the same press draws first.
   await calm('no-preference')
+  await page.evaluate(() => {
+    const { getContext } = HTMLCanvasElement.prototype
+    HTMLCanvasElement.prototype.getContext = () => {
+      HTMLCanvasElement.prototype.getContext = getContext
+      throw new Error('An old browser')
+    }
+  })
+  expect(await press({})).toEqual([true, 0])
+  // Where none of it holds, the same press draws first.
   expect(await press({})).toEqual([undefined, 1])
   await page.context().close()
 })
