@@ -166,7 +166,9 @@ async function checkPaint(page: Page, required: number[], slow: boolean) {
     if (texts.length) expect(texts).toEqual([english(n)])
   }
   const loaded = samples.filter((s) => s.at >= changes[s.n]?.[0]?.at)
-  expect(new Set(loaded.map((s) => s.n)).size).toBe(slow ? 6 : 30)
+  // At one page per second the recorder sees them all. At ten, how many it sees
+  // is up to how often the machine draws; those it must see are `required`.
+  if (slow) expect(new Set(loaded.map((s) => s.n)).size).toBe(6)
   expect(loaded.filter((s) => s.obscured || !s.text || !s.height)).toEqual([])
   if (slow)
     expect(loaded.filter((s) => s.n > 4 && s.text !== english(s.n))).toEqual([])
