@@ -10,7 +10,7 @@ function strip(
   scrollWidth: number,
   link: { left: number; width: number } | null,
 ) {
-  const row = {
+  const row = Object.assign(new EventTarget(), {
     clientWidth: width,
     scrollWidth,
     scrollLeft: 35,
@@ -19,7 +19,7 @@ function strip(
       selector === '[aria-current="page"]' && link
         ? { getBoundingClientRect: () => link }
         : null,
-  }
+  })
   revealProfileTab(row as unknown as HTMLElement)
   return row
 }
@@ -50,12 +50,35 @@ test('F21-AC66: Given a strip shown before the faces of the service have come, W
   expect(row.scrollLeft).toBe(35 + 270 + 270 + 290)
 })
 
-test('F21-AC66: Given a reader who moves the strip before the faces have come, When they come, Then the strip stays where the reader left it', async () => {
+test('F21-AC66: Given links that grow narrow and wide again while the faces come, When the browser moves the strip back for it, Then the open tab is brought into view again', async () => {
+  const link = { left: 400, width: 80 }
+  const row = strip(300, 700, link)
+  await keepProfileTabInView(row as unknown as HTMLElement, async () => {
+    // As far as the narrow links let it scroll. Nobody touched it.
+    row.scrollLeft = 500
+    link.left = 340
+  })
+  expect(row.scrollLeft).toBe(500 + 210)
+})
+
+test.each(['wheel', 'pointerdown', 'focusin'])(
+  'F21-AC66: Given a reader who moves the strip (%s) before the faces have come, When they come, Then the strip stays where the reader left it',
+  async (move) => {
+    const row = strip(300, 700, { left: 400, width: 80 })
+    await keepProfileTabInView(row as unknown as HTMLElement, async () => {
+      row.dispatchEvent(new Event(move))
+      row.scrollLeft = 12
+    })
+    expect(row.scrollLeft).toBe(12)
+  },
+)
+
+test('F21-AC66: Given a reader who scrolls the page over the strip, When the faces come, Then the open tab is brought into view again', async () => {
   const row = strip(300, 700, { left: 400, width: 80 })
   await keepProfileTabInView(row as unknown as HTMLElement, async () => {
-    row.scrollLeft = 12
+    row.dispatchEvent(new Event('wheel'))
   })
-  expect(row.scrollLeft).toBe(12)
+  expect(row.scrollLeft).toBe(35 + 270 + 270 + 270)
 })
 
 test.each([
