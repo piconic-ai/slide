@@ -1,4 +1,5 @@
 import { framePageNavigation } from '../share/frame-page-navigation-client'
+import { landOnSlides } from './page-landing-client'
 import { parsePage } from '../share/path'
 
 /** Move the viewer above this article, keeping a fallback for the last choice. */
@@ -22,7 +23,9 @@ export function listenForArticlePages(
         ? event.target.closest<HTMLAnchorElement>('a[data-article-jump]')
         : null
     const page = parsePage(link?.dataset.articleJump ?? '')
-    if (page !== null && navigation.open(page)) event.preventDefault()
+    if (!link || page === null || !navigation.open(page)) return
+    event.preventDefault()
+    landOnSlides(link, frame, page)
   }
   article.addEventListener('click', open)
   return () => {
