@@ -197,18 +197,3 @@ export function pageOfEntry(state: unknown): string | undefined {
  */
 export const entryOfPage = (state: unknown, page: string) =>
   pageOfEntry(state) === page
-
-/** The history state key naming where the page of an entry was scrolled. */
-const PLACE_KEY = 'slidePlace'
-
-/** The entry's state, with the place its page is left at. */
-export const placedEntry = (state: unknown, place: number) => ({
-  ...stateObject(state),
-  [PLACE_KEY]: place,
-})
-
-/** Where the page of an entry was left; the top, where none was told. */
-export function placeOfEntry(state: unknown): number {
-  const place = (stateObject(state) as Record<string, unknown>)[PLACE_KEY]
-  return typeof place === 'number' && place > 0 ? place : 0
-}

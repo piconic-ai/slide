@@ -400,19 +400,39 @@ test('F44-AC13, F44-AC14, F44-AC25, F44-AC39, F44-AC43, F53-AC11: Given six gath
       () => !document.documentElement.hasAttribute('data-bf-navigating'),
     )
   await settled()
-  const { promise, resolve: letGo } = Promise.withResolvers<void>()
-  held = promise
-  await page.goBack()
-  await page.evaluate(async () => {
-    for (let frame = 0; frame < 3; frame += 1)
-      await new Promise(requestAnimationFrame)
-  })
-  letGo()
+  /** Goes back while the top page is slow to come. */
+  const goBack = async () => {
+    const { promise, resolve: letGo } = Promise.withResolvers<void>()
+    held = promise
+    await page.goBack()
+    await page.evaluate(async () => {
+      for (let frame = 0; frame < 3; frame += 1)
+        await new Promise(requestAnimationFrame)
+    })
+    letGo()
+  }
+  await goBack()
   await expect.poll(() => drawn.jsonValue(), POLL).toHaveLength(3)
   await settled()
   // In place at once, with nothing scrolled before the other page is there.
   expect(await drawn.jsonValue()).toEqual([here, 'gathering 0', here])
   expect(await shown()).toEqual(all)
+
+  // The same from another place, once the reader has gone on again.
+  await page.evaluate(() => window.scrollBy(0, -300))
+  await expect.poll(() => drawn.jsonValue(), POLL).toHaveLength(4)
+  const there = (await drawn.jsonValue()).at(-1)!
+  await page.goForward()
+  await expect.poll(() => drawn.jsonValue(), POLL).toHaveLength(5)
+  await settled()
+  await goBack()
+  await expect.poll(() => drawn.jsonValue(), POLL).toHaveLength(6)
+  await settled()
+  expect((await drawn.jsonValue()).slice(3)).toEqual([
+    there,
+    'gathering 0',
+    there,
+  ])
 
   // The gathering is read anew, and runs under a policy that is not enough for
   // the top page, which is then loaded whole.
@@ -424,7 +444,7 @@ test('F44-AC13, F44-AC14, F44-AC25, F44-AC39, F44-AC43, F53-AC11: Given six gath
   await posters(page).first().waitFor()
   // The faces come after it, and may move the page by some lines.
   await expect
-    .poll(async () => Math.abs((await place()) - Number(here.slice(4))), POLL)
+    .poll(async () => Math.abs((await place()) - Number(there.slice(4))), POLL)
     .toBeLessThan(60)
   await page.context().close()
 }, 60_000)

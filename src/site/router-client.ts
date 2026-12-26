@@ -9,8 +9,10 @@ import { mountOpenSlides } from './open-slide-client'
 import {
   arrive,
   expectPage,
+  goBack,
+  goOn,
   isOnScreen,
-  leaveBehind,
+  isReturning,
   readAnew,
   settle,
 } from './page-entries-client'
@@ -79,7 +81,7 @@ const withoutHash = (href: string) => href.split('#')[0] ?? href
  * An entry gone back to is read anew here: followed, it would lose its place.
  */
 const loadWhole = () => {
-  if (isOnScreen()) return new Response(null, { status: 409 })
+  if (!isReturning()) return new Response(null, { status: 409 })
   readAnew()
   return new Promise<Response>(() => {})
 }
@@ -99,7 +101,7 @@ const options: RouterOptions = {
       return loadWhole()
     const incoming = response.headers.get('Content-Security-Policy')
     ofDocument ??= await policyOfDocument()
-    const here = isOnScreen() ? (ofPage ?? ofDocument) : ofDocument
+    const here = isReturning() ? ofDocument : (ofPage ?? ofDocument)
     const hasForm = regionHasForm(await response.clone().text())
     if (
       incoming === null ||
@@ -111,15 +113,18 @@ const options: RouterOptions = {
     expectPage()
     return response
   },
-  shouldIntercept: (link) =>
-    movesInFrame({
+  shouldIntercept: (link) => {
+    const isMove = movesInFrame({
       href: link.href,
       from: location.href,
       router: link.dataset.bfRouter,
       download: link.hasAttribute('download'),
       target: link.getAttribute('target'),
       rel: link.getAttribute('rel'),
-    }),
+    })
+    if (isMove) goOn()
+    return isMove
+  },
   // Nothing is fetched ahead of a click: a page may answer for the one who
   // asks (an author's own slides start a one-time session when read), and
   // a page kept for a few seconds could outlive what it showed.
@@ -154,7 +159,7 @@ const options: RouterOptions = {
 // the event.
 let router: ReturnType<typeof startRouter> | undefined
 window.addEventListener('popstate', (event) => {
-  if (!isOnScreen(event.state)) return leaveBehind()
+  if (!isOnScreen(event.state)) return goBack()
   if (!router) return
   router.stop()
   router = startRouter(options)

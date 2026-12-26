@@ -1,19 +1,13 @@
 // The history entries of the pages that the router moves in: which page stands on
 // which entry, and where each was scrolled. See docs/dev/f03-sharing.md, "同じページの
 // 戻る・進む" and "スクロールの位置".
-import {
-  entryOfPage,
-  markedEntry,
-  pageOfEntry,
-  placedEntry,
-  placeOfEntry,
-} from './router-policy'
+import { entryOfPage, markedEntry, pageOfEntry } from './router-policy'
 
 /**
  * The page on screen leaves its mark on the history entries it stands on.
- * Every page moved in gets a new mark; entries the page adds itself
+ * Every page moved in by a link gets a new mark; entries the page adds itself
  * (vertical reading) carry the state over, and with it the mark. The entries
- * outlive the document: a page that is read anew keeps the mark it finds, which
+ * outlive the document: a page that is read again keeps the mark it finds, which
  * its other entries have too, and a new mark says of which document it is, not to
  * be taken for one that another document left.
  */
@@ -30,54 +24,79 @@ const markPageOnScreen = (mark = `${thisDocument}.${(moves += 1)}`) => {
 }
 markPageOnScreen(pageOfEntry(history.state))
 
-/**
- * Whether the entry of this moment is of the page on screen. It is so while the
- * page of a link is asked for, whose entry comes last. Going back or on, the entry
- * is that of the page asked for already.
- */
+/** Whether an entry is one of the page on screen, which the reader stays on. */
 export const isOnScreen = (state: unknown = history.state) =>
   entryOfPage(state, shown)
 
-/**
- * A page that another is moved in for leaves its place with its entry, and has
- * the browser scroll nothing when the reader comes back to it: the browser would
- * do so at once, while the page they come from is still on screen. While a page is
- * on screen its entry is the browser's to scroll, which does it best when the page
- * is read anew.
- */
-const leave = (place: number) => {
+/** Where the pages of this tab were left, by their marks, the last of them last. */
+const PLACES = 'slide:places'
+const MOST_PLACES = 50
+function readPlaces(): [unknown, unknown][] {
   try {
-    history.replaceState(placedEntry(history.state, place), '')
-    history.scrollRestoration = 'manual'
+    const kept: unknown = JSON.parse(sessionStorage.getItem(PLACES) ?? '[]')
+    return Array.isArray(kept) ? kept.map((one) => [one?.[0], one?.[1]]) : []
   } catch {
-    // A browser may limit how often: the page then comes back at the top.
+    return []
   }
 }
-/** Where pages were when the reader went back or on from them, by their marks. */
-const places = new Map<string | undefined, number>()
-const placeHere = () => {
-  const { state } = history
-  return places.get(pageOfEntry(state)) ?? placeOfEntry(state)
+const places = new Map(readPlaces())
+function keepPlace(place = window.scrollY) {
+  places.delete(shown)
+  places.set(shown, place)
+  try {
+    const last = [...places].slice(-MOST_PLACES)
+    sessionStorage.setItem(PLACES, JSON.stringify(last))
+  } catch {
+    // Kept for as long as the document stays, where nothing else may be.
+  }
 }
-const leaveToBrowser = () => {
+function placeHere() {
+  const place = places.get(pageOfEntry(history.state))
+  return typeof place === 'number' ? place : 0
+}
+
+/**
+ * Once the router has moved a page, going back or on in this document is not the
+ * browser's to scroll: it would do so at once, while the page that the reader
+ * comes from is still on screen. The page that is left together with its document
+ * is the browser's again, which does it best when a page is read anew.
+ */
+const isOurs = () => history.scrollRestoration === 'manual'
+const takeOver = () => {
+  history.scrollRestoration = 'manual'
+}
+if (isOurs()) window.scrollTo(0, placeHere())
+let isReadAnew = false
+window.addEventListener('pagehide', () => {
+  if (!isOurs() || isReadAnew) return
+  keepPlace()
   history.scrollRestoration = 'auto'
+})
+window.addEventListener('pageshow', ({ persisted }) => {
+  if (persisted) takeOver()
+})
+// A phone may drop a page that is out of sight without another word.
+document.addEventListener('visibilitychange', () => {
+  if (isOurs() && document.visibilityState === 'hidden') keepPlace()
+})
+
+/** Whether the page asked for is one gone back or on to, and not that of a link. */
+let returns = false
+export const isReturning = () => returns
+/** The reader follows a link, whose entry comes once its page is there. */
+export const goOn = () => {
+  returns = false
 }
-if (history.scrollRestoration === 'manual') {
-  window.scrollTo(0, placeHere())
-  // Chromium goes to a place of its own right after the load event, if it may.
-  if (document.readyState === 'complete') leaveToBrowser()
-  else
-    window.addEventListener('load', () => setTimeout(leaveToBrowser), {
-      once: true,
-    })
+/** The reader went back or on: the entry is that of the other page already. */
+export const goBack = () => {
+  returns = true
+  keepPlace()
 }
 
-/** The reader went back or on, to another page than the one on screen. */
-export const leaveBehind = () => places.set(shown, window.scrollY)
-
-/** Reads the page of this entry anew, which stands where it was left. */
+/** Reads the page of this entry anew. The browser knows its place no more. */
 export function readAnew() {
-  leave(placeHere())
+  isReadAnew = true
+  takeOver()
   location.reload()
 }
 
@@ -95,12 +114,15 @@ export function expectPage() {
 /** The page is there and not drawn yet: it is to be drawn where it will stand. */
 export function arrive() {
   if (place !== null) return
-  if (isOnScreen()) {
-    leave(left)
-    place = 0
-  } else {
+  if (returns) {
     place = placeHere()
-    markPageOnScreen()
+    markPageOnScreen(pageOfEntry(history.state))
+  } else {
+    // The entry may be one of a heading within the page, which has no mark yet.
+    markPageOnScreen(shown)
+    keepPlace(left)
+    takeOver()
+    place = 0
   }
   window.scrollTo(0, place)
 }
@@ -108,6 +130,5 @@ export function arrive() {
 /** The page has its entry. The router has just scrolled to the top, as always. */
 export function settle() {
   window.scrollTo(0, place ?? 0)
-  leaveToBrowser()
   if (!isOnScreen()) markPageOnScreen()
 }

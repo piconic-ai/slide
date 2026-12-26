@@ -5,8 +5,6 @@ import {
   markedEntry,
   movesInFrame,
   pageOfEntry,
-  placedEntry,
-  placeOfEntry,
   policyCovers,
   regionHasForm,
   type LinkFacts,
@@ -291,15 +289,4 @@ test('Given a state that is empty or not an object, When it is marked, Then it h
     slidePage: 'p1',
     reading: 'vertical',
   })
-})
-
-test('F03-AC54: Given the entry of a page that is left at a place, When the page comes back, Then it finds that place, and the top where none was told', () => {
-  const left = placedEntry(markedEntry(null, 'p1'), 1200)
-  expect(left).toMatchObject({ slidePage: 'p1' })
-  expect(placeOfEntry(left)).toBe(1200)
-  expect(placeOfEntry(placedEntry(left, 0))).toBe(0)
-  for (const state of [null, undefined, {}, 'p1', markedEntry(null, 'p1')])
-    expect(placeOfEntry(state)).toBe(0)
-  for (const slidePlace of ['1200', -4, Number.NaN, null])
-    expect(placeOfEntry({ slidePlace })).toBe(0)
 })
