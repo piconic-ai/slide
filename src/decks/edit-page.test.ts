@@ -67,7 +67,7 @@ beforeEach(() => {
   revision = 0
 })
 
-test('F03-AC156 and F02-AC55: Given a slide with a received version, When its page opens, Then the frames come in the order title, slides, share URL, article, related links, events presented at, downloads, deletion, with no publication or new-version frame', async () => {
+test('F03-AC240 and F02-AC55: Given a slide with a received version, When its page opens, Then the frames come in the order title, slides, share URL, colours, article, related links, events presented at, downloads, deletion, with no publication or new-version frame', async () => {
   await seedDeployment(db, 'talk')
   const body = await page()
   const order = [...body.matchAll(/data-deck-frame="([a-z-]+)"/g)].map(
@@ -77,6 +77,7 @@ test('F03-AC156 and F02-AC55: Given a slide with a received version, When its pa
     'title',
     'slide',
     'share-url',
+    'colours',
     'article',
     'links',
     'placed-pages',
@@ -92,7 +93,13 @@ test('F03-AC157 and F02-AC64: Given a received version, When the page opens in e
   await seedDeployment(db, 'talk')
   for (const body of [await page(), await page('en')]) {
     expect(body).not.toContain('data-deck-frame="preview"')
-    expect(body).not.toMatch(/<img\b[^>]*\sdata-cover(?:[=\s>])/u)
+    // The choices of colours show the cover, and lead nowhere.
+    const choices = frameOf(body, 'colours')
+    expect(choices).toMatch(/<img\b[^>]*\sdata-cover(?:[=\s>])/u)
+    expect(choices).not.toContain('<a')
+    expect(body.replace(choices, '')).not.toMatch(
+      /<img\b[^>]*\sdata-cover(?:[=\s>])/u,
+    )
     const head =
       /<div class="deck-head"[^>]*>(.*?)<\/div>/.exec(body)?.[1] ?? ''
     expect(head).toContain('<h1')

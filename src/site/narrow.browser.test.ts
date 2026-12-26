@@ -269,12 +269,12 @@ test.each([
   20000,
 )
 
-test('F03-AC40, F22-AC45: Given one slide’s page at 1280px and 375px, When it settles, Then the frames stack in one column, the delete label sits just above its field, and nothing runs past the screen', async () => {
+test('F03-AC40, F22-AC45, F52-AC12: Given one slide’s page at 1280px and 375px, When it settles, Then the frames stack in one column, the delete label sits just above its field, and nothing runs past the screen, nor at 320px, where the colours stand in three columns with every name whole', async () => {
   // A slide never published has every frame, the URL's among them.
   const page = await open('/my/slides/draft', 1280, true)
   await atBothWidths(page, async (width) => {
     const boxes = await page.evaluate(() =>
-      ['title', 'slide', 'share-url', 'delete'].map((name) => {
+      ['title', 'slide', 'share-url', 'colours', 'delete'].map((name) => {
         const box = document
           .querySelector(`[data-deck-frame="${name}"]`)
           ?.getBoundingClientRect()
@@ -301,6 +301,23 @@ test('F03-AC40, F22-AC45: Given one slide’s page at 1280px and 375px, When it 
       [...boxes.map((box) => box.top)].sort((a, b) => a - b),
     )
     expect(new Set(boxes.map((box) => box.top)).size).toBe(boxes.length)
+    if (width > 375) return
+    await page.setViewportSize({ width: 320, height: 800 })
+    const pairs = await page.locator('.colour-pair').evaluateAll((all) =>
+      all.map((pair) => {
+        const name = document.createRange()
+        name.selectNodeContents(pair.querySelector('.colour-name')!)
+        return {
+          left: Math.round(pair.getBoundingClientRect().left),
+          lines: name.getClientRects().length,
+        }
+      }),
+    )
+    expect(new Set(pairs.map(({ left }) => left)).size).toBe(3)
+    expect(pairs.map(({ lines }) => lines)).toEqual(Array(12).fill(1))
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(320)
   })
 }, 20000)
 

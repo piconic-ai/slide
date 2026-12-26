@@ -148,6 +148,142 @@ export const posterStyle = html`<style>
   .slide-face > img[hidden] {
     display: none;
   }
+  /* Colours to choose from (components/SlideColourChoice.tsx): the page of the
+     slide made small, with the discs on two corners of the slide and its height
+     as their radius. */
+  .colour-choice > fieldset {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px 16px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .colour-pair {
+    position: relative;
+    margin: 0;
+    cursor: pointer;
+  }
+  /* The mark itself lies unseen over the whole of its choice. */
+  .colour-pair > input {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+  }
+  .colour-pair > span {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 9px;
+  }
+  .colour-page {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 11;
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+    background: var(--card);
+  }
+  .colour-page > .slide-face {
+    position: absolute;
+    z-index: 1;
+    left: 19%;
+    top: 24.64%;
+    width: 62%;
+  }
+  .colour-page::before,
+  .colour-page::after {
+    content: '';
+    position: absolute;
+    width: 69.75%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+  }
+  .colour-page::before {
+    left: -15.88%;
+    top: -26.09%;
+    background: var(--slide-author);
+  }
+  .colour-page::after {
+    left: 46.13%;
+    top: 24.64%;
+    background: var(--slide-reader);
+  }
+  /* The edge of the small page, over its discs. */
+  .colour-pair > span::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    inset: 0 0 auto;
+    aspect-ratio: 16 / 11;
+    border-radius: var(--radius-sm);
+    box-shadow: inset 0 0 0 1.5px var(--border);
+    pointer-events: none;
+  }
+  /* A Japanese name stays whole, and may be a little wider than its page. */
+  .colour-name {
+    padding: 5px 12px;
+    border-radius: var(--radius-full);
+    font: 700 13px / 1.3 var(--font-head);
+    text-align: center;
+    word-break: keep-all;
+    overflow-wrap: normal;
+  }
+  @media (hover: hover) {
+    .colour-pair:hover .colour-name {
+      background: var(--secondary);
+    }
+  }
+  .colour-pair > :checked + span > .colour-name {
+    background: var(--foreground);
+    color: var(--background);
+  }
+  .colour-pair > :checked + span > .colour-page {
+    outline: 3.5px solid var(--foreground);
+    outline-offset: 3px;
+  }
+  .colour-pair > :focus-visible + span > .colour-page {
+    outline: 4px solid var(--ring);
+    outline-offset: 3px;
+  }
+  /* A press saves at once. The button is for a browser without scripts, and
+     comes after a while where the script of this part did not. */
+  .colour-choice > button {
+    margin-top: 20px;
+  }
+  .colour-choice[data-ready] > button {
+    display: none;
+  }
+  @media (scripting: enabled) {
+    .colour-choice > button {
+      animation: colour-button-release 4s step-end;
+    }
+  }
+  @keyframes colour-button-release {
+    from {
+      visibility: hidden;
+      height: 0;
+      min-height: 0;
+      margin-top: 0;
+      padding-block: 0;
+      border-width: 0;
+    }
+  }
+  @media (max-width: 760px) {
+    .colour-choice > fieldset {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px 12px;
+    }
+    .colour-name {
+      padding-inline: 8px;
+      font-size: 12px;
+    }
+  }
   /* The title stands where there is no picture: none was given, or it failed
      and the script hid it (src/site/cover-fallback-client.ts). */
   .slide-title {

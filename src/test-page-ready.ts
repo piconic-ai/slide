@@ -21,7 +21,9 @@ export async function pageReady(page: Page): Promise<void> {
  * Settles once every stylesheet the document links has loaded, so a
  * measurement sees the styled page. After a click or a form submission loads
  * a new document, its elements can be visible before the external stylesheet
- * applies, and a box measured then is the unstyled one (#1105).
+ * applies, and a box measured then is the unstyled one (#1105). A browser
+ * without scripts cannot be asked twice, so there it never settles unless they
+ * have loaded already: wait for `load` instead.
  */
 export async function stylesApplied(page: Page): Promise<void> {
   await page.waitForFunction(() =>

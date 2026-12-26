@@ -64,6 +64,7 @@ const deck = (patch: Partial<DeckPageView> = {}): DeckPageView => ({
   handle: 'owner' as Handle,
   source: 'hosted',
   name: 'Talk',
+  look: { colours: 'matcha', coverUrl: null },
   metadata: {
     description: '',
     notice: null,

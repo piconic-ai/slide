@@ -44,6 +44,7 @@ const KNOWN = {
   'src/communities/external-viewer.browser.test.ts': 11,
   'src/communities/list-title-translation.browser.test.ts': 3,
   'src/covers/shot-frame.browser.test.ts': 6,
+  'src/decks/colours.browser.test.ts': 1,
   'src/decks/edit-page.browser.test.ts': 2,
   'src/drops/drop.browser.test.ts': 32,
   'src/drops/stash.browser.test.ts': 20,

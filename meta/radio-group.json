@@ -1,0 +1,37 @@
+{
+  "name": "radio-group",
+  "title": "Radio Group",
+  "category": "input",
+  "description": "One of a few choices of which one holds, from the BarefootJS registry and drawn as DESIGN.md says. It is the browser's own mark, so the arrow keys go through the group, a form takes it with it, and it works without scripts. The group is a `fieldset` with a `legend`. A page written on the server takes `components/ui/radio-group/server`.",
+  "tags": [],
+  "stateful": false,
+  "props": [
+    {
+      "name": "className",
+      "type": "string",
+      "required": false,
+      "description": "In place of the row of a mark and words that a form shows."
+    },
+    {
+      "name": "children",
+      "type": "Child",
+      "required": false,
+      "description": ""
+    }
+  ],
+  "examples": [],
+  "accessibility": {
+    "ariaAttributes": [],
+    "dataAttributes": []
+  },
+  "dependencies": {
+    "internal": [],
+    "external": []
+  },
+  "related": [
+    "checkbox",
+    "toggle-group",
+    "select"
+  ],
+  "source": "components/ui/radio-group/index.tsx"
+}

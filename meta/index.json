@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-25T21:01:34.267Z",
+  "generatedAt": "2026-12-26T06:13:35.237Z",
   "components": [
     {
       "name": "button",
@@ -35,6 +35,14 @@
       "stateful": false
     },
     {
+      "name": "radio-group",
+      "title": "Radio Group",
+      "category": "input",
+      "description": "One of a few choices of which one holds, from the BarefootJS registry and drawn as DESIGN.md says. It is the browser's own mark, so the arrow keys go through the group, a form takes it with it, and it works without scripts. The group is a `fieldset` with a `legend`. A page written on the server takes `components/ui/radio-group/server`.",
+      "tags": [],
+      "stateful": false
+    },
+    {
       "name": "switch",
       "title": "Switch",
       "category": "input",
@@ -48,7 +56,7 @@
       "name": "toggle",
       "title": "Toggle",
       "category": "input",
-      "description": "A button that stays on until it is pressed again, from the BarefootJS registry and drawn as DESIGN.md says. Whoever uses it holds the state; its name says what pressing it does now.",
+      "description": "A button that stays on until it is pressed again, from the BarefootJS registry and drawn as DESIGN.md says. Whoever uses it holds the state. Its name is the same on and off: the state is read out beside it.",
       "tags": [
         "aria"
       ],

@@ -1,0 +1,94 @@
+import type { Browser } from 'playwright'
+import { afterAll, beforeAll, expect, test } from 'vitest'
+import { applyMigrations } from '../db/test-migrations'
+import { openPage } from '../drops/test-browser'
+import { seedPublic, signIn, testEnv } from '../publication/test-support'
+import { openTestBrowser } from '../test-open-browser'
+import { pageReady, stylesApplied } from '../test-page-ready'
+import { getPlatformProxy } from '../test-platform'
+
+const platform = await getPlatformProxy<Env>({ persist: false })
+const env = testEnv(platform.env)
+let browser: Browser
+let cookie = ''
+beforeAll(async () => {
+  await applyMigrations(env.DB)
+  cookie = await signIn(env)
+  await seedPublic(env.DB, 'talk', 1, 'Talk')
+  browser = await openTestBrowser()
+})
+afterAll(async () => {
+  await browser?.close()
+  await platform.dispose()
+})
+
+test.each([true, false])(
+  'F52-AC2, F52-AC6, F52-AC10: Given the colours of a slide in a browser with scripts: %s, When its author chooses by hand or by the keyboard, Then it is saved, at once or with the button that is there without scripts',
+  async (scripts) => {
+    await env.DB.prepare("UPDATE decks SET colours = 'grape'").run()
+    const saved = () =>
+      env.DB.prepare('SELECT colours FROM decks').first<string>('colours')
+    const context = await browser.newContext({
+      locale: 'en',
+      javaScriptEnabled: scripts,
+    })
+    let start = () => {}
+    const started = new Promise<void>((resolve) => (start = resolve))
+    try {
+      const { page } = await openPage(browser, env, '/my/slides/talk', {
+        context,
+        cookie,
+        followNavigation: true,
+        waitUntil: 'commit',
+        hold: (_method, path) =>
+          path.includes('/SlideColourChoice') ? started : undefined,
+      })
+      const frame = page.locator('#colours')
+      const pair = (name: string) => frame.getByRole('radio', { name })
+      const button = frame.getByRole('button', { name: 'Save' })
+      await stylesApplied(page)
+      if (scripts) {
+        // The script of the choices is on its way, and may never come.
+        await pair('Ramune').click()
+        expect(await button.isVisible()).toBe(false)
+        await frame.evaluate((element) =>
+          element
+            .getAnimations({ subtree: true })
+            .forEach((animation) => animation.finish()),
+        )
+        expect(await button.isVisible()).toBe(true)
+        expect(await saved()).toBe('grape')
+        // What was pressed before it came is saved with it.
+        start()
+        await pageReady(page)
+        await expect.poll(saved).toBe('ramune')
+        await pair('Grape').click()
+        await expect.poll(saved).toBe('grape')
+      }
+      expect(await pair('Grape').isChecked()).toBe(true)
+      await pair('Grape').focus()
+      await page.keyboard.press('ArrowRight')
+      expect(await pair('Strawberry milk').isChecked()).toBe(true)
+      expect(await button.isVisible()).toBe(!scripts)
+      if (!scripts) await button.click()
+      await expect.poll(saved).toBe('strawberry-milk')
+      expect(await pair('Strawberry milk').isChecked()).toBe(true)
+      if (!scripts) return
+
+      // What could not be saved is not left standing, and can be tried again.
+      await page.route('**/colours', (route) => route.abort())
+      await pair('Matcha').click()
+      await frame.getByRole('alert').waitFor()
+      expect(await pair('Strawberry milk').isChecked()).toBe(true)
+      expect(await saved()).toBe('strawberry-milk')
+      await page.unroute('**/colours')
+      await pair('Matcha').click()
+      await expect.poll(saved).toBe('matcha')
+      expect(await pair('Matcha').isChecked()).toBe(true)
+      expect(await frame.getByRole('alert').count()).toBe(0)
+    } finally {
+      start()
+      await context.close()
+    }
+  },
+)
