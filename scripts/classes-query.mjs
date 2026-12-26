@@ -264,7 +264,7 @@ function wordsOfStrings({ path, text }) {
     if (ts.isLiteralExpression(node) || ts.isTemplateLiteralToken(node)) {
       const start = text.lastIndexOf('\n', node.getStart(source)) + 1
       const speaks = /class/i.test(text.slice(start, node.end))
-      for (const word of node.text.split(/[\s.]+/))
+      for (const word of node.text.split(/[^\w-]+/))
         words.set(word, words.get(word) || speaks)
     }
     ts.forEachChild(node, visit)

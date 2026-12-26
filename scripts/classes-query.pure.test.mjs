@@ -344,7 +344,7 @@ describe('text', () => {
             '.empty, .old, .gone, .open, .none-left, .outside, .tall { a: b }',
           ),
         ],
-        [file('public/share.js', "box.classList.add('big', 'open')")],
+        [file('public/share.js', "box.querySelector('.big, .open:not(.x)')")],
       ),
     )
     const [nowhere, named] = text.split('\n\n')
