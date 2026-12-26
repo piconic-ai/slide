@@ -180,10 +180,15 @@
 .legal .legal-table-note {
   margin-block-start: 16px;
 }
-/* The name of a policy stays on one line when the table is a table. */
+/* When the table is a table, the name of a policy stays on one line, and that
+   of a company breaks between its words alone. */
 @media (min-width: 600px) {
   .legal .legal-table td:last-child {
     white-space: nowrap;
+  }
+  .legal .legal-table td:first-child {
+    overflow-wrap: normal;
+    word-break: keep-all;
   }
 }
 .legal .legal-table a {

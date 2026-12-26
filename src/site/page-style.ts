@@ -671,10 +671,12 @@ export const pageStyle = html`<style>
   .site-footer a:hover {
     text-decoration: underline;
   }
-  /* The icon alone: a 44px square to press, no underline on a mark. */
+  /* The icon alone: a 44px square to press, which stands as far from the words
+     and from the edge as what is drawn in it; no underline on a mark. */
   .site-footer a.github-link {
     justify-content: center;
     min-width: 44px;
+    margin-inline: -12px;
   }
   .site-footer a.github-link:hover {
     text-decoration: none;
@@ -684,7 +686,6 @@ export const pageStyle = html`<style>
   }
   @media (max-width: 599px) {
     .site-footer p {
-      flex-basis: 100%;
       margin-left: 0;
     }
   }

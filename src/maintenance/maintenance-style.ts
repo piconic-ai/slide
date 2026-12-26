@@ -16,9 +16,9 @@ export const maintenanceStyle = `
   .site-footer { margin-top: 48px }
   .site-footer, .site-footer nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px }
   .site-footer p { margin: 0 0 0 auto }
-  .site-footer .github-link { min-width: 44px; justify-content: center }
+  .site-footer .github-link { min-width: 44px; margin-inline: -12px; justify-content: center }
   @media (max-width: 760px) { .site-header, .site-footer, main { padding-inline: 18px } }
 `
 
 export const MAINTENANCE_PAGE_POLICY =
-  "default-src 'none'; style-src 'sha256-k6ZbeRlMmHb1nYSuvaKm1BaWEOWRtOs/hyOJKVBQw7U='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  "default-src 'none'; style-src 'sha256-J/mSROSO5Ipyw2WzgoDGAz4W5gosAB5dK32hRYX2x7c='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"

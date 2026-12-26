@@ -108,6 +108,11 @@ test('F03-AC94: Given the footer at 375px and 1280px, When the link is drawn and
     expect(box?.width).toBeGreaterThanOrEqual(44)
     expect(box?.height).toBeGreaterThanOrEqual(44)
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width)
+    // It has no line to itself: words stand before it or after it.
+    const beside = page
+      .locator('.site-footer a:not(.github-link)')
+      .evaluateAll((links) => links.map((a) => a.getBoundingClientRect().y))
+    expect(await beside).toContain(box?.y)
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
