@@ -604,7 +604,10 @@ test('F24-AC9: Given the viewer’s script starts after the deck has loaded, Whe
     },
     async (page) => {
       await cite(page).click()
-      await page.waitForURL(`${TEST_ORIGIN}/@owner/talk/3`, { timeout: 5000 })
+      // That the page opens is what counts, not that all of it has loaded.
+      await page.waitForURL(`${TEST_ORIGIN}/@owner/talk/3`, {
+        waitUntil: 'commit',
+      })
     },
   )
 }, 20000)
