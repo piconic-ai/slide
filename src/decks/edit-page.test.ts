@@ -93,13 +93,7 @@ test('F03-AC157 and F02-AC64: Given a received version, When the page opens in e
   await seedDeployment(db, 'talk')
   for (const body of [await page(), await page('en')]) {
     expect(body).not.toContain('data-deck-frame="preview"')
-    // The choices of colours show the cover, and lead nowhere.
-    const choices = frameOf(body, 'colours')
-    expect(choices).toMatch(/<img\b[^>]*\sdata-cover(?:[=\s>])/u)
-    expect(choices).not.toContain('<a')
-    expect(body.replace(choices, '')).not.toMatch(
-      /<img\b[^>]*\sdata-cover(?:[=\s>])/u,
-    )
+    expect(body).not.toMatch(/<img\b[^>]*\sdata-cover(?:[=\s>])/u)
     const head =
       /<div class="deck-head"[^>]*>(.*?)<\/div>/.exec(body)?.[1] ?? ''
     expect(head).toContain('<h1')

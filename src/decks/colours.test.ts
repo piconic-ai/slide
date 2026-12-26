@@ -9,6 +9,7 @@ import {
   INVITED_ID,
   resetTables,
   seedDeck,
+  seedDeployment,
   seedPublic,
   signIn,
   TEST_ORIGIN,
@@ -87,6 +88,12 @@ async function choices(slug?: string, lang?: string) {
     covers: DomUtils.getElementsByTagName('img', frame).map(
       ({ attribs }) => attribs.src,
     ),
+    titles: DomUtils.getElements(
+      { class: 'slide-title' },
+      frame,
+      true,
+      100,
+    ).map((title) => DomUtils.textContent(title).trim()),
   }
 }
 
@@ -110,6 +117,14 @@ test.each([
     ])
   },
 )
+
+test('F52-AC12: Given a slide that is not public yet, When its page opens, Then its title stands in place of the cover, which nobody is given yet', async () => {
+  await seedDeck(env.DB, 'not-yet')
+  await seedDeployment(env.DB, 'not-yet')
+  const found = await choices('not-yet')
+  expect(found.covers).toEqual([])
+  expect(found.titles).toEqual(Array(12).fill('not-yet'))
+})
 
 test('F52-AC2: Given a public slide, When its author chooses colours, Then they are kept, its page has them chosen, and the shared top page is made anew just once', async () => {
   const before = await readHomeGeneration(env.DB)

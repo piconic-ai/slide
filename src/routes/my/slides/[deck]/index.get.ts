@@ -110,8 +110,9 @@ export default defineHandler({ param: deckPathSchema })(async (
         name,
         look: {
           colours: summary?.colours ?? coloursOf(deck.id),
+          // Only readers of a public slide are given its cover.
           coverUrl:
-            summary?.shown && contentBase
+            summary?.isPublic && summary.shown && contentBase
               ? coverUrl(
                   contentBase,
                   summary.shown.deploymentId,
