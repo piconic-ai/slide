@@ -39,7 +39,7 @@ export const homeContent = (lang: Lang, content: HomeContent) => (
     {content.posters.length > 0 && (
       <div class="posters">
         {content.posters.map((poster, index) => (
-          <Poster poster={poster} first={index === 0} />
+          <Poster poster={poster} place={index === 0 ? 'first' : 'half'} />
         ))}
       </div>
     )}

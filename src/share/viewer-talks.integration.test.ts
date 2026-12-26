@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import type { CitedDeck } from '../citations/store'
 import { deckSlugSchema } from '../decks/deck-id'
+import { coloursOf } from '../decks/slide-colours'
+import { withoutBfMarks } from '../site/test-bf-marks'
 import { handleSchema } from './handle'
 import type { ViewerEvent } from './viewer-events-frame'
 import {
@@ -11,16 +12,17 @@ import {
   NO_TALKS,
   planTalkSections,
   toViewerTalks,
+  type Talk,
   type TalksRead,
 } from './viewer-talks'
 
-const talk = (slug: string, handle = 'owner'): CitedDeck => ({
+const talk = (slug: string, handle = 'owner'): Talk => ({
+  deckId: slug,
   handle: handleSchema.parse(handle),
   slug: deckSlugSchema.parse(slug),
   title: slug,
   deploymentId: `d-${slug}`,
-  coverPath: null,
-  at: 1,
+  colours: null,
 })
 const talks = (prefix: string, count: number) =>
   Array.from({ length: count }, (_, index) => talk(`${prefix}${index}`))
@@ -44,12 +46,12 @@ const event = (inCommunity: ViewerEvent['community']): ViewerEvent => ({
   community: inCommunity,
 })
 const read = (
-  sameEvent: readonly CitedDeck[],
-  otherEvents: readonly CitedDeck[],
+  sameEvent: readonly Talk[],
+  otherEvents: readonly Talk[],
   inCommunity: ViewerEvent['community'] = community,
 ): TalksRead => ({ event: event(inCommunity), sameEvent, otherEvents })
 
-const slugs = (list: readonly CitedDeck[]) => list.map((deck) => deck.slug)
+const slugs = (list: readonly Talk[]) => list.map((deck) => deck.slug)
 const none = new Set<string>()
 
 describe('planTalkSections', () => {
@@ -61,7 +63,7 @@ describe('planTalkSections', () => {
     [5, true],
     [8, true],
   ])(
-    'F24-AC41, F24-AC42: Given %i other talks of the same event in a community, When the sections are planned, Then the event has its own section: %s',
+    'F24-AC55, F24-AC42: Given %i other talks of the same event in a community, When the sections are planned, Then the event has its own section: %s',
     (count, split) => {
       const sections = planTalkSections(
         read(talks('e', count), talks('o', 2)),
@@ -150,51 +152,54 @@ const noCitations = {
 }
 
 describe('the sections', () => {
-  test('F24-AC52: Given both sections, When they are drawn, Then each heading stands with the way to the event or the community', async () => {
-    const view = toViewerTalks(
-      read(talks('e', 4), talks('o', 1)),
-      noCitations,
-      null,
-    )
-    const event = flat(await viewerSameEventFrame(view, 'ja'))
-    const home = flat(await viewerSameCommunityFrame(view, 'ja'))
-    expect(event).toContain(
-      '<h2 id="same-event">Kanagawa.pm #3 のほかの発表</h2><a href="/link/connpass.com/event/410635">イベントを見る</a>',
-    )
-    expect(event).toContain('aria-labelledby="same-event"')
-    expect(home).toContain(
-      '<h2 id="same-community">Kanagawa.pm のほかのイベントの発表</h2><a href="/@kanagawapm">コミュニティを見る</a>',
-    )
-    expect(home).toContain('href="/@owner/o0"')
-  })
-
-  test('F24-AC52: Given a reader in English, When the sections are drawn, Then the headings and the ways read in English', async () => {
-    const view = toViewerTalks(
-      read(talks('e', 4), talks('o', 1)),
-      noCitations,
-      null,
-    )
-    expect(flat(await viewerSameEventFrame(view, 'en'))).toContain(
-      'Other talks at Kanagawa.pm #3</h2><a href="/link/connpass.com/event/410635">View the event</a>',
-    )
-    expect(flat(await viewerSameCommunityFrame(view, 'en'))).toContain(
-      'Talks at other events of Kanagawa.pm</h2><a href="/@kanagawapm">View the community</a>',
-    )
-  })
+  test.each([
+    ['ja', 'Kanagawa.pm #3 のほかの発表', 'Kanagawa.pm のほかのイベントの発表'],
+    [
+      'en',
+      'Other talks at Kanagawa.pm #3',
+      'Talks at other events of Kanagawa.pm',
+    ],
+  ] as const)(
+    'F24-AC54: Given both sections, When they are drawn in %s, Then each is a poster whose name leads to the event or the community, and what its slides are is there to hear',
+    async (lang, sameEvent, sameCommunity) => {
+      const view = toViewerTalks(
+        read(talks('e', 4), talks('o', 1)),
+        noCitations,
+      )
+      const event = withoutBfMarks(flat(await viewerSameEventFrame(view, lang)))
+      const home = withoutBfMarks(
+        flat(await viewerSameCommunityFrame(view, lang)),
+      )
+      expect(event).toContain(
+        `<section class="poster" aria-label="${sameEvent}"`,
+      )
+      expect(event).toMatch(
+        /<h2 class="poster-name"[^>]*><a href="\/link\/connpass\.com\/event\/410635"><span>Kanagawa\.pm #3<\/span><\/a>/,
+      )
+      expect(event.match(/class="slide" href="\/@owner\/e\d"/g)).toHaveLength(4)
+      expect(home).toContain(
+        `<section class="poster" aria-label="${sameCommunity}"`,
+      )
+      expect(home).toMatch(
+        /<h2 class="poster-name"[^>]*><a href="\/@kanagawapm"><span>Kanagawa\.pm<\/span><\/a>/,
+      )
+      expect(home).toContain('href="/@owner/o0"')
+    },
+  )
 
   test.each(['ja', 'en'] as const)(
-    'F24-AC44: Given no talk, When the sections are drawn in %s, Then their places stand empty, with no heading',
+    'F24-AC44: Given no talk, When the sections are drawn in %s, Then their places stand empty, with no name',
     async (lang) => {
       expect(flat(await viewerSameEventFrame(NO_TALKS, lang))).toBe(
-        '<div data-reader-lists="same-event"></div>',
+        '<div class="posters" data-reader-lists="same-event"></div>',
       )
       expect(flat(await viewerSameCommunityFrame(NO_TALKS, lang))).toBe(
-        '<div data-reader-lists="same-community"></div>',
+        '<div class="posters" data-reader-lists="same-community"></div>',
       )
     },
   )
 
-  test('F24-AC51: Given names with markup, When the sections are drawn, Then they are written as text', async () => {
+  test('F24-AC54: Given names with markup, When the sections are drawn, Then they are written as text', async () => {
     const view = toViewerTalks(
       {
         event: {
@@ -205,7 +210,6 @@ describe('the sections', () => {
         otherEvents: talks('o', 1),
       },
       noCitations,
-      null,
     )
     const drawn =
       flat(await viewerSameEventFrame(view, 'ja')) +
@@ -214,9 +218,9 @@ describe('the sections', () => {
     expect(drawn).not.toContain('<b>')
   })
 
-  test('F24-AC46: Given cards on the citations, When the sections are made, Then those slides are not among them', () => {
+  test('F24-AC46, F52-AC3: Given cards on the citations, When the sections are made, Then those slides are not among them, and the others have their covers and colours', () => {
     const view = toViewerTalks(
-      read(talks('e', 1), talks('o', 1)),
+      read([talk('e0'), { ...talk('e1'), colours: 'matcha' }], talks('o', 1)),
       {
         cites: {
           shown: [
@@ -234,9 +238,20 @@ describe('the sections', () => {
         },
         citedBy: { shown: [], more: 0 },
       },
-      new URL('https://content.example'),
     )
-    expect(view.sameCommunity.map((card) => card.href)).toEqual(['/@owner/e0'])
-    expect(view.sameCommunity[0]?.coverUrl).toBe('/covers/d-e0.jpg')
+    expect(view.sameCommunity).toEqual([
+      {
+        title: 'e0',
+        href: '/@owner/e0',
+        cover: { kind: 'deployment', id: 'd-e0' },
+        colours: coloursOf('e0'),
+      },
+      {
+        title: 'e1',
+        href: '/@owner/e1',
+        cover: { kind: 'deployment', id: 'd-e1' },
+        colours: 'matcha',
+      },
+    ])
   })
 })

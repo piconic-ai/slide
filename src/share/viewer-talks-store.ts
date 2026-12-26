@@ -10,6 +10,7 @@ import {
   relatedLinkEvents,
   relatedLinks,
 } from '../db/schema'
+import { chosenColoursSchema } from '../decks/chosen-colours'
 import { deckSlugSchema } from '../decks/deck-id'
 import { notMutedBy } from '../mutes/store'
 import { notHidden } from '../publication/takedown-store'
@@ -25,12 +26,12 @@ import { SECTION_TALKS, type TalksRead } from './viewer-talks'
 const READ_TALKS = SECTION_TALKS * 2
 
 const talkSchema = z.object({
+  deckId: z.string(),
   handle: handleSchema,
   slug: deckSlugSchema,
   title: z.string().nullable(),
   deploymentId: z.string(),
-  coverPath: z.string().nullable(),
-  at: z.number().int(),
+  colours: chosenColoursSchema,
 })
 
 // When a deck was first published; a deck published before the column was
@@ -55,11 +56,12 @@ const listTalks = (
 ) =>
   drizzle(database)
     .selectDistinct({
+      deckId: decks.id,
       handle: accounts.handle,
       slug: decks.slug,
       title: deployments.title,
       deploymentId: deployments.id,
-      coverPath: deployments.cover_path,
+      colours: decks.colours,
       at: publishedAt.as('published_at'),
     })
     .from(relatedLinkEvents)
@@ -118,7 +120,7 @@ export async function readViewerTalks(
       : listTalks(database, {
           deckId,
           viewer,
-          // Of events only (F24-AC41): the events of the community, not the
+          // Of events only (F24-AC55): the events of the community, not the
           // slides its other links bring in (`deckInCommunity`).
           where: and(
             inCommunity(event.community.id, relatedLinkEvents.event_id),

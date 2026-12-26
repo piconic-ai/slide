@@ -1,9 +1,7 @@
-import {
-  toCitationCard,
-  type CitationCard,
-  type SourcedCard,
-} from '../citations/cards'
-import type { CitedDeck } from '../citations/store'
+import type { DeckSlug } from '../decks/deck-id'
+import { coloursOf, type SlideColours } from '../decks/slide-colours'
+import type { PosterSlide } from '../site/home-posters'
+import type { Handle } from './handle'
 import { sharePath } from './path'
 import type { ViewerCitations } from './viewer-citations'
 import type { ViewerEvent } from './viewer-events-frame'
@@ -14,6 +12,17 @@ export const SECTION_TALKS = 8
 /** From this many other talks of the same event on, it has its own section. */
 export const EVENT_SECTION_FROM = 4
 
+/** A public talk, as readers open it. */
+export type Talk = Readonly<{
+  deckId: string
+  handle: Handle
+  slug: DeckSlug
+  title: string | null
+  deploymentId: string
+  /** What its author chose, if anything. */
+  colours: SlideColours | null
+}>
+
 /**
  * The public talks read for the event the sections are decided by (the
  * first one added, D-57), newest first, the slides being viewed left out.
@@ -22,8 +31,8 @@ export const EVENT_SECTION_FROM = 4
  */
 export type TalksRead = Readonly<{
   event: ViewerEvent
-  sameEvent: readonly CitedDeck[]
-  otherEvents: readonly CitedDeck[]
+  sameEvent: readonly Talk[]
+  otherEvents: readonly Talk[]
 }>
 
 /** The two sections under the viewer; an empty one is not drawn. */
@@ -33,7 +42,7 @@ export type TalkSections<T> = Readonly<{
 }>
 
 /**
- * Which talks each section shows (D-56, F24-AC41 to F24-AC46). With four or
+ * Which talks each section shows (D-56, F24-AC42 to F24-AC47, F24-AC55). With four or
  * more other talks of the same event, they have their own section and the
  * community's section holds its other events' talks. With fewer, there is
  * the community's section alone, the same event's talks first. An event in
@@ -45,9 +54,9 @@ export type TalkSections<T> = Readonly<{
 export function planTalkSections(
   read: TalksRead | null,
   shown: ReadonlySet<string>,
-): TalkSections<CitedDeck> {
+): TalkSections<Talk> {
   if (read === null) return { sameEvent: [], sameCommunity: [] }
-  const fresh = (talks: readonly CitedDeck[]) =>
+  const fresh = (talks: readonly Talk[]) =>
     talks
       .filter((talk) => !shown.has(sharePath(talk.handle, talk.slug)))
       .slice(0, SECTION_TALKS)
@@ -64,15 +73,12 @@ export function planTalkSections(
   }
 }
 
-/** The sections of other talks as the viewer draws them. */
-export type ViewerTalks = TalkSections<CitationCard> &
+/** The sections of other talks as the viewer draws them, a poster each. */
+export type ViewerTalks = TalkSections<PosterSlide> &
   Readonly<{
     /** The event the sections are of; null when there is none. */
     event: ViewerEvent | null
   }>
-
-export type SourcedTalks = TalkSections<SourcedCard> &
-  Pick<ViewerTalks, 'event'>
 
 export const NO_TALKS: ViewerTalks = {
   event: null,
@@ -81,28 +87,28 @@ export const NO_TALKS: ViewerTalks = {
 }
 
 /**
- * The sections of other talks, as cards, leaving out the slides the
- * viewer's lists of citations show. Without a content origin the cards show
- * the names alone.
+ * The sections of other talks, as the slides of their posters, leaving out the
+ * slides the viewer's lists of citations show.
  */
 export function toViewerTalks(
   read: TalksRead | null,
   citations: ViewerCitations,
-  contentBase: URL | null,
-): SourcedTalks {
+): ViewerTalks {
   const shown = new Set(
     [...citations.cites.shown, ...citations.citedBy.shown].map(
       (card) => card.href,
     ),
   )
   const sections = planTalkSections(read, shown)
-  const card = (deck: CitedDeck) => ({
-    ...toCitationCard(deck, contentBase),
-    source: deck,
+  const slide = (talk: Talk): PosterSlide => ({
+    title: talk.title ?? talk.slug,
+    href: sharePath(talk.handle, talk.slug),
+    cover: { kind: 'deployment', id: talk.deploymentId },
+    colours: talk.colours ?? coloursOf(talk.deckId),
   })
   return {
     event: read?.event ?? null,
-    sameEvent: sections.sameEvent.map(card),
-    sameCommunity: sections.sameCommunity.map(card),
+    sameEvent: sections.sameEvent.map(slide),
+    sameCommunity: sections.sameCommunity.map(slide),
   }
 }

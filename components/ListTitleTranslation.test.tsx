@@ -94,11 +94,11 @@ function checkList(list: string | null, linkSelector: string | null) {
   }
 }
 
-test('F50-AC161: Given a viewer without a notice, When the island mounts, Then it does not watch the viewer as a list', () => {
+test('F50-AC270: Given a viewer without a notice, When the island mounts, Then it does not watch the viewer as a list', () => {
   checkList('.viewer', null)
 })
 
-test('F50-AC159 F50-AC162: Given a viewer list, When Show original is pressed, Then the first card receives focus and the same viewer and local choice receive the selection', () => {
+test('F50-AC269 F50-AC162: Given a viewer list, When Show original is pressed, Then the first card receives focus and the same viewer and local choice receive the selection', () => {
   checkList('.viewer', '[data-reader-lists] .deck-card a.card-title')
 })
 

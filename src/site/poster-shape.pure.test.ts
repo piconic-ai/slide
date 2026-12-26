@@ -29,34 +29,34 @@ function toldAt(sizes: string, screen: number) {
 }
 
 /** How wide a cover stands on a screen, by the rules of poster-style.ts. */
-function widthAt(screen: number, slides: number, first: boolean) {
+function widthAt(screen: number, slides: number, place: 'first' | 'half') {
   const { wide, middle, half, narrow } = POSTER_SIZES[posterSize(slides)]!
   const each = (room: number, columns: number) =>
     (room - 6 * (columns - 1)) / columns
   if (screen <= 760) return each(screen - 36, narrow)
   const page = Math.min(screen - 60, 1400)
-  if (first) return each(page, screen < 1100 ? middle : wide)
+  if (place === 'first') return each(page, screen < 1100 ? middle : wide)
   const between = Math.min(Math.max(32, screen * 0.044), 64)
   return each((page - between) / 2, half)
 }
 
 test.each([
   // As the first poster, of the width of the page, and as one of half of it.
-  [2, true],
-  [2, false],
-  [3, true],
-  [3, false],
-  [5, true],
-  [5, false],
-  [12, true],
-  [58, true],
-  [58, false],
-])(
-  'F44-AC52: Given %i slides with first=%s, When a cover is wider than 240px on a screen, Then the browser is told how wide, and else to take the small one at any density',
-  (slides, first) => {
-    const sizes = coverSizes(slides, first) ?? '120px'
+  [2, 'first'],
+  [2, 'half'],
+  [3, 'first'],
+  [3, 'half'],
+  [5, 'first'],
+  [5, 'half'],
+  [12, 'first'],
+  [58, 'first'],
+  [58, 'half'],
+] as const)(
+  'F44-AC52: Given %i slides as %s, When a cover is wider than 240px on a screen, Then the browser is told how wide, and else to take the small one at any density',
+  (slides, place) => {
+    const sizes = coverSizes(slides, place) ?? '120px'
     for (let screen = 320; screen <= 2400; screen += 1) {
-      const width = widthAt(screen, slides, first)
+      const width = widthAt(screen, slides, place)
       const told = toldAt(sizes, screen)
       expect(width > 240 ? Math.abs(told - width) < 1 : told === 120).toBe(true)
     }
@@ -65,14 +65,66 @@ test.each([
 
 test('F44-AC53: Given a poster of more than eight slides, When it is drawn, Then no screen shows a cover wide enough to choose another image', () => {
   for (const slides of [9, 15, 16, 30, 31, 58])
-    expect([coverSizes(slides, true), coverSizes(slides, false)]).toEqual([
+    expect([coverSizes(slides, 'first'), coverSizes(slides, 'half')]).toEqual([
       null,
       null,
     ])
-  expect(coverSizes(3, true)).toBe(
+  expect(coverSizes(3, 'first')).toBe(
     '(min-width: 793px) min((100vw - 72px) / 3, 463px), (min-width: 761px) 120px, (min-width: 523px) min((100vw - 42px) / 2, 697px), 120px',
   )
 })
+
+/** What a browser takes from the sizes of a cover in a window, in pixels. */
+function toldIn(sizes: string, width: number, height: number) {
+  const holds = (feature: string) => {
+    const [name, value] = feature.slice(1, -1).split(': ') as [string, string]
+    if (name === 'orientation') return height >= width
+    const side = name.endsWith('width') ? width : height
+    return name.startsWith('min')
+      ? side >= parseInt(value)
+      : side <= parseInt(value)
+  }
+  const rule = sizes
+    .split(/, (?=\(m|\d+px$)/)
+    .map((each) => /^((?:\([a-z-]+: [^)]+\)(?: and )?)*) ?(.+)$/.exec(each)!)
+    .find(([, screen]) => screen!.split(' and ').filter(Boolean).every(holds))!
+  const inPixels = rule[2]!
+    .replace('calc', '')
+    .replace(/([\d.]+)vw/g, (_, n) => `${(n * width) / 100}`)
+    .replace(/([\d.]+)svh/g, (_, n) => `${(n * height) / 100}`)
+    .replaceAll('px', '')
+  const clamp = (least: number, value: number, most: number) =>
+    Math.max(least, Math.min(value, most))
+  return new Function('min', 'clamp', `return ${inPixels}`)(Math.min, clamp)
+}
+
+test.each([
+  [1280, 720, 8, (931.6 - 18) / 4],
+  [1280, 1000, 8, (985.6 - 18) / 4],
+  [800, 700, 8, (520 - 18) / 4],
+  [1920, 1200, 3, (1520 - 12) / 3],
+  [1920, 1200, 1, (1520 - 6) / 2],
+  // From edge to edge: a phone held sideways, and a tablet held upright.
+  [844, 390, 1, (784 - 6) / 2],
+  [820, 1180, 8, (760 - 18) / 4],
+  [390, 844, 1, 120],
+])(
+  'F24-AC55: Given a window of %ix%i and %i slides under a slide, When a cover is drawn, Then the browser is told its width there',
+  (width, height, slides, cover) => {
+    const told = toldIn(coverSizes(slides, 'slide')!, width, height)
+    expect(told).toBeCloseTo(cover, 0)
+  },
+)
+
+test.each([
+  [1, ', (min-width: 523px) min((100vw - 42px) / 2, 697px), 120px'],
+  [8, ' / 4), 120px'],
+])(
+  'F24-AC55: Given %i slides under a slide, When a phone draws a cover, Then the browser is told the same as on the top page',
+  (slides, end) => {
+    expect(coverSizes(slides, 'slide')!.endsWith(end)).toBe(true)
+  },
+)
 
 test('Given the sizes, When they are read in order, Then more slides never stand in fewer columns', () => {
   for (const [n, size] of POSTER_SIZES.slice(1).entries())

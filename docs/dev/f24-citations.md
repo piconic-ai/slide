@@ -113,12 +113,12 @@ viewer は、引用している側とされている側を、それぞれ 4 件�
 
 ## viewer のイベントの行と、ほかの発表の節
 
-第三スコープで足した(F24-AC40〜F24-AC47、F24-AC51、F24-AC52)。イベントへのリンクの先は、リンクのページである(`linkPagePath(event.url)`。[リンクによる集約の実装設計](f45-link-gathering.md))。
+第三スコープで足し、2026-12-26 に、ほかの発表をポスターにした(F24-AC40、F24-AC42〜F24-AC47、F24-AC51、F24-AC54、F24-AC55)。イベントへのリンクの先は、リンクのページである(`linkPagePath(event.url)`。[リンクによる集約の実装設計](f45-link-gathering.md))。
 
 - **イベントの行**: B の `listDeckEvents` が、関連リンクに足した順のイベントと、それぞれのコミュニティ(C の `listEventCommunities` で引く。ロゴの材料を含む)を読む。`src/share/viewer-events-frame.tsx` が題名の下に 1 行ずつ描く。コミュニティの無いイベントは、ロゴとコミュニティ名を出さない。
 - **節の材料**: `src/share/viewer-talks-store.ts` が、最初に足したイベント(D-57)のほかの発表と、そのコミュニティのほかのイベントの発表を、新しい順に 16 本ずつ読む。条件は一覧と同じで、一般公開中の版、非表示・停止・削除でないこと、見る人のミュートとブロック(`notMutedBy`、`notBlockedBy`)、見ているスライドでないこと。ほかのイベントの側からは、同じイベントの発表を除く。
 - **出し分け**: `src/share/viewer-talks.ts` の `planTalkSections` が D-56 を決める純粋な関数である。同じイベントの本数は、引用の一覧との重なりを除く前に数える。引用の一覧(表示中のカード)に出ているスライドは、節から外す(F24-AC46)。各節は 8 本まで。16 本を読むのは、引用の一覧の 8 枚を外しても 8 本が残るようにするため。
-- **描き方**: `src/share/viewer-recommendations-frame.tsx`。カードは引用と同じ `citationCardGrid` を使う。節の置き場所(`data-reader-lists="same-event"`、`"same-community"`)は中身が無くても残し、`ViewerLists` が欄への接近時に引用と一緒に取得し、ミュート後と履歴復元時に再確認する。
+- **描き方**: `src/share/viewer-recommendations-frame.tsx`。2 つの節は、トップと同じポスター(`components/Poster.tsx`)で、名前と表紙だけを出す。引用は、表紙と名前の一覧である(`citationCardGrid`)。節の置き場所(`data-reader-lists="same-event"`、`"same-community"`)は中身が無くても残し、`ViewerLists` が欄への接近時に引用と一緒に取得し、ミュート後と履歴復元時に再確認する。
 
 ## 取り除いたもの
 

@@ -315,7 +315,7 @@ test.each([
   'owner launch',
   'disabled list translation',
 ])(
-  'F50-AC158 F50-AC161: Given %s, When rendering the viewer, Then the lists have neither a translation island nor a hold request',
+  'F50-AC268 F50-AC270: Given %s, When rendering the viewer, Then the lists have neither a translation island nor a hold request',
   async (scenario) => {
     const path = '/@owner/talk'
     const page = await viewerPage(

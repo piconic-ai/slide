@@ -1,8 +1,12 @@
 import { html, raw } from 'hono/html'
+import {
+  BESIDE_SLIDE,
+  EDGE_TO_EDGE,
+  SLIDE_BY_HEIGHT,
+} from '../site/poster-shape'
 
 /** Not a wide screen (DESIGN.md, "並べ方"). */
-const NARROW =
-  '(max-width: 760px), (max-width: 1099px) and (orientation: portrait), (max-height: 480px)'
+const NARROW = ['(max-width: 760px)', ...EDGE_TO_EDGE].join(', ')
 
 /** How many floats stand for the reader's disc beside the words. */
 export const CURVE_STEPS = 12
@@ -53,11 +57,11 @@ export const slidePageStyle = html`<style>
   /* The slide is as wide as leaves 140px or more at each side, and room for the
      header, the row of its pages and the edge of its title in the window. */
   .slide-page {
-    --beside: clamp(140px, 11.5vw, 200px);
+    --beside: ${raw(BESIDE_SLIDE)};
     position: relative;
     display: grid;
     grid-template-columns:
-      minmax(var(--beside), 1fr) minmax(0, calc((100svh - 196px) * 16 / 9))
+      minmax(var(--beside), 1fr) minmax(0, calc(${raw(SLIDE_BY_HEIGHT)}))
       minmax(var(--beside), 1fr);
     grid-template-areas:
       'author slide marks'
@@ -427,9 +431,19 @@ export const slidePageStyle = html`<style>
 
   .slide-lists {
     grid-area: lists;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(44px, 5vw, 76px);
   }
   .slide-lists:has(> :is([data-reader-lists]:not(:empty), .viewer-talks)) {
-    margin-top: clamp(40px, 4vw, 64px);
+    margin-top: clamp(44px, 5vw, 76px);
+  }
+  .slide-lists :is(.citations h2, .viewer-talks-head) {
+    margin-top: 0;
+  }
+  /* Where they are read from takes no row of its own. */
+  .slide-lists > .viewer-lists-anchor {
+    position: absolute;
   }
 
   @media (max-width: 999px) {
@@ -523,6 +537,10 @@ export const slidePageStyle = html`<style>
       --slide: calc(100cqi + 2 * var(--pad));
       --edge: var(--pad);
       --clear: 16px;
+    }
+    /* It would begin a line of its own. */
+    .slide-words .viewer-event-dot {
+      display: none;
     }
     /* The marks are on the disc here, so a page of slides stands below it. */
     .slide-words .article-embed {

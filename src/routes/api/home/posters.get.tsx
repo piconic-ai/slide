@@ -36,7 +36,7 @@ export default defineHandler({
     after,
   })
   const html = posters.map((poster) =>
-    String(<Poster poster={poster} first={false} />),
+    String(<Poster poster={poster} place="half" />),
   )
   return { html: html.join(''), next }
 })

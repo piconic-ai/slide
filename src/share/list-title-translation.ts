@@ -10,7 +10,6 @@ import {
   maxTitleEligibilityIds,
   maxTitleItems,
 } from '../translations/title-limits'
-import type { SourcedTalks } from './viewer-talks'
 import { singleTranslation, viewerTextRequest } from './viewer-text-translation'
 
 /** What holds a list on the top page: a tab's panel, or the one list there is. */
@@ -47,29 +46,17 @@ export type CommunityTitleTranslation = Readonly<{
   titles: ReadonlyMap<string, ListTitle>
 }>
 
-export function viewerCardSources(
-  cards: SourcedCitations,
-  talks: SourcedTalks,
-) {
-  return [
-    ...cards.cites.shown,
-    ...cards.citedBy.shown,
-    ...talks.sameEvent,
-    ...talks.sameCommunity,
-  ].map((card) => card.source)
-}
+export const viewerCardSources = (cards: SourcedCitations) =>
+  [...cards.cites.shown, ...cards.citedBy.shown].map((card) => card.source)
 
-function firstViewerList(cards: SourcedCitations, talks: SourcedTalks) {
+function firstViewerList(cards: SourcedCitations) {
   if (cards.cites.shown.length) return 'cites'
   if (cards.citedBy.shown.length) return 'cited-by'
-  if (talks.sameEvent.length) return 'same-event'
-  if (talks.sameCommunity.length) return 'same-community'
   return null
 }
 
 export function markViewerCards(
   cards: SourcedCitations,
-  talks: SourcedTalks,
   translation: CommunityTitleTranslation | undefined,
   hold: boolean,
 ) {
@@ -78,16 +65,10 @@ export function markViewerCards(
     return { ...card, translation: title && { ...title, hold } }
   }
   return {
-    notice:
-      hold && translation?.titles.size ? firstViewerList(cards, talks) : null,
+    notice: hold && translation?.titles.size ? firstViewerList(cards) : null,
     citations: {
       cites: { ...cards.cites, shown: cards.cites.shown.map(mark) },
       citedBy: { ...cards.citedBy, shown: cards.citedBy.shown.map(mark) },
-    },
-    talks: {
-      event: talks.event,
-      sameEvent: talks.sameEvent.map(mark),
-      sameCommunity: talks.sameCommunity.map(mark),
     },
   }
 }

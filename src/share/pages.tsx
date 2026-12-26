@@ -732,8 +732,8 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
             {viewerLists(view, lang, publicDeck)}
             <div data-reader-lists="cites"></div>
             <div data-reader-lists="cited-by"></div>
-            <div data-reader-lists="same-event"></div>
-            <div data-reader-lists="same-community"></div>
+            <div class="posters" data-reader-lists="same-event"></div>
+            <div class="posters" data-reader-lists="same-community"></div>
           </>
         ),
       })}
