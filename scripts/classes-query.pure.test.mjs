@@ -15,6 +15,7 @@ import {
   topClasses,
   undefinedClasses,
   unusedClasses,
+  unusedText,
   usedClasses,
 } from './classes-query.mjs'
 
@@ -322,6 +323,37 @@ describe('text', () => {
       'src/site/page-style.ts',
     )
     expect(listText(REPORT, [], 'used once')).toBe('used once: none')
+  })
+
+  it('Given an unused class that a part names through a variable, when the unused are shown, then it is told apart from those that nothing names, with the file that speaks of a class first', () => {
+    const text = unusedText(
+      buildReport(
+        [
+          file('src/a/kinds.ts', "const kind = 'none'\nreturn 'empty'"),
+          file(
+            'src/b/Note.tsx',
+            "const className = 'empty'\n<p className={className}/>",
+          ),
+          file('src/c/x.ts', "'is not old-look' // 'gone'"),
+          file('src/c/Row.tsx', '<p className="note">{t.outside}</p>'),
+          file('src/c/Tall.tsx', 'const className = `row\n  tall\n`'),
+        ],
+        [
+          file(
+            's.css',
+            '.empty, .old, .gone, .open, .none-left, .outside, .tall { a: b }',
+          ),
+        ],
+        [file('public/share.js', "box.querySelector('.big, .open:not(.x)')")],
+      ),
+    )
+    const [nowhere, named] = text.split('\n\n')
+    expect(nowhere).toContain('named nowhere (4)')
+    expect(nowhere).toMatch(/^gone .*\n^none-left .*\n^old .*\n^outside /m)
+    expect(named).toContain('(3)')
+    expect(named).toMatch(/^tall\s+1\s+src\/c\/Tall\.tsx$/m)
+    expect(named).toMatch(/^empty\s+2\s+src\/b\/Note\.tsx$/m)
+    expect(named).toMatch(/^open\s+1\s+public\/share\.js$/m)
   })
 
   it('Given raw elements, when listed by tag, then files come most first with the total', () => {

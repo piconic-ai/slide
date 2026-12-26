@@ -263,11 +263,6 @@ export const communityStyle = html`<style>
   .community-cover-preview > .cover-image {
     margin: 0 0 12px;
   }
-  .community-form-buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
   .community-form-page .panel {
     margin-top: 40px;
   }

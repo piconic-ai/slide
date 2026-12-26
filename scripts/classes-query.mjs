@@ -15,7 +15,9 @@
 //   `+` is built at run time and not read. The attribute is read as the
 //   formatter writes it, without spaces around `=`. `classList.add('x')` and
 //   `querySelector('.x')` are not read, so a class only a script touches shows
-//   as unused.
+//   as unused. The unused ones are looked for once more, in any string of the
+//   markup and the scripts (`const className = 'x'`), and told apart: whether
+//   that string is a class is for the reader to see.
 // - A class is defined when a stylesheet source has it in a selector (before a
 //   `{`). Names are lowercase (`a-z`, digits, `-`, `_`). Selectors written by
 //   JavaScript in a style file are not read: in a .ts file only the template
@@ -24,6 +26,7 @@
 // - UnoCSS utilities (`flex`, `gap-2`) are generated, so they show as undefined.
 // - A raw element is a tag `<button`, `<input`, `<textarea`, `<select` or
 //   `<form` in the text. Comment lines and block comments are skipped.
+import ts from 'typescript'
 import { featureOf } from './components-query.mjs'
 
 export const RAW_TAGS = ['button', 'input', 'textarea', 'select', 'form']
@@ -202,12 +205,12 @@ function addUse(classes, name, path) {
 }
 
 /**
- * The report of files { path, text } (markup) and styles { path, text } (the
- * sources of the stylesheet):
+ * The report of files { path, text } (markup), styles { path, text } (the
+ * sources of the stylesheet) and the scripts that are no markup:
  * { classes: Map<name, { uses, files: Map<path, n> }>, defined: Map<name, path[]>,
- *   prefixes: Set<string>, raw: Map<path, { tag: n }>, dynamic }
+ *   prefixes: Set<string>, raw: Map<path, { tag: n }>, dynamic, texts }
  */
-export function buildReport(markup, styles) {
+export function buildReport(markup, styles, scripts = []) {
   const classes = new Map()
   const raw = new Map()
   const prefixes = new Set()
@@ -224,7 +227,10 @@ export function buildReport(markup, styles) {
   for (const { path, text } of styles)
     for (const name of definedClasses(text, path.endsWith('.css')))
       defined.set(name, [...(defined.get(name) ?? []), path])
-  return { classes, defined, prefixes, raw, dynamic }
+  const texts = [...markup, ...scripts].filter(
+    ({ path }) => !styles.some((style) => style.path === path),
+  )
+  return { classes, defined, prefixes, raw, dynamic, texts }
 }
 
 const byName = (a, b) => a.localeCompare(b)
@@ -248,6 +254,40 @@ export function unusedClasses(report) {
   return [...report.defined.keys()]
     .filter((name) => !report.classes.has(name) && !built(name))
     .sort(byName)
+}
+
+/** The words of the strings of a source, and whether the line of one speaks of a class. */
+function wordsOfStrings({ path, text }) {
+  const words = new Map()
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest)
+  const visit = (node) => {
+    if (ts.isLiteralExpression(node) || ts.isTemplateLiteralToken(node)) {
+      const start = text.lastIndexOf('\n', node.getStart(source)) + 1
+      const speaks = /class/i.test(text.slice(start, node.end))
+      for (const word of node.text.split(/[^\w-]+/))
+        words.set(word, words.get(word) || speaks)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  return words
+}
+
+/**
+ * The files where a string holds each of the names as a word, the ones that
+ * speak of a class on that line first: Map<name, path[]>.
+ */
+export function filesNaming(report, names) {
+  const files = report.texts.map((file) => [file.path, wordsOfStrings(file)])
+  return new Map(
+    names.map((name) => [
+      name,
+      files
+        .filter(([, words]) => words.has(name))
+        .sort(([a, x], [b, y]) => y.get(name) - x.get(name) || byName(a, b))
+        .map(([path]) => path),
+    ]),
+  )
 }
 
 /** Used exactly once. */
@@ -346,6 +386,25 @@ export function listText(report, names, title) {
   return [
     `${title} (${names.length}); columns: uses, files, first file`,
     table(rows),
+  ].join('\n')
+}
+
+/** The unused classes: those that no string names, then those that one does, and where. */
+export function unusedText(report) {
+  const names = unusedClasses(report)
+  const named = [...filesNaming(report, names)].flatMap(([name, files]) =>
+    files.length > 0 ? [[name, files.length, files[0]]] : [],
+  )
+  const told = new Set(named.map(([name]) => name))
+  return [
+    listText(
+      report,
+      names.filter((name) => !told.has(name)),
+      'defined, and named nowhere',
+    ),
+    '',
+    `defined, and named by a string that is no class attribute (${named.length}); see there before dropping one; columns: files, first file`,
+    ...(named.length > 0 ? [table(named)] : []),
   ].join('\n')
 }
 

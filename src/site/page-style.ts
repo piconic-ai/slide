@@ -419,9 +419,6 @@ export const pageStyle = html`<style>
     opacity: 1;
     cursor: not-allowed;
   }
-  .reason {
-    color: var(--destructive);
-  }
   .site-header {
     display: flex;
     align-items: center;
@@ -691,12 +688,6 @@ export const pageStyle = html`<style>
       margin-left: 0;
     }
   }
-  .card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 16px;
-  }
   .card-title {
     font-weight: 700;
     font-family: var(--font-head);
@@ -848,13 +839,6 @@ export const pageStyle = html`<style>
   .profile h1,
   .card-meta {
     overflow-wrap: anywhere;
-  }
-  .profile-heading {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    column-gap: 12px;
-    row-gap: 8px;
   }
   .follow-form {
     margin: 0;
@@ -3472,15 +3456,6 @@ export const pageStyle = html`<style>
   .device-row form {
     margin: 0;
   }
-  .settings-identity {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    margin-bottom: 16px;
-  }
-  .settings-identity p {
-    margin: 0;
-  }
   .settings-face {
     position: relative;
     display: grid;
@@ -3515,40 +3490,6 @@ export const pageStyle = html`<style>
       grid-column: 2;
       justify-self: end;
     }
-  }
-  /* A table in a narrow column is stacked at every width. */
-  .stacked-table th {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
-  .stacked-table,
-  .stacked-table tbody,
-  .stacked-table tr,
-  .stacked-table td {
-    display: block;
-    width: auto;
-  }
-  .stacked-table tr {
-    padding: 8px 0 12px;
-    border-bottom: 1px solid var(--border);
-  }
-  .stacked-table td {
-    border: 0;
-    padding: 4px 0;
-  }
-  .stacked-table .cell-label {
-    display: block;
-    color: var(--muted-foreground);
-    font-size: var(--text-note);
-    font-weight: 700;
-    font-family: var(--font-head);
-    line-height: 1.6;
   }
   @media (max-width: 599px) {
     .button-primary,
