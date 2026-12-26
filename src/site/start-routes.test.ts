@@ -53,10 +53,11 @@ test('F03-AC5: Given the built top page, When it is opened, Then nothing on it l
   expect(page).toContain('<noscript><a href="/login">ログイン</a></noscript>')
 })
 
-test('Given a visitor who is not signed in, When the session is asked, Then it says so and is not stored', async () => {
+test('F53-AC11: Given a visitor who is not signed in, When the session is asked, Then it says so, no cache answers it, and the page that asked may be kept', async () => {
   const response = await get('/api/session')
   expect(response.status).toBe(200)
-  expect(response.headers.get('Cache-Control')).toContain('no-store')
+  expect(response.headers.get('Cache-Control')).toBe('private, no-cache')
+  expect(response.headers.get('Vary')).toContain('Cookie')
   expect(await response.json()).toEqual({ signedIn: false })
 })
 

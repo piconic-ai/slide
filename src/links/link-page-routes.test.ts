@@ -147,6 +147,19 @@ test('F45-AC36: Given an event with a public slide, When its /link/ page opens, 
   )
 })
 
+test('F53-AC11: Given a gathering, When its page is read by nobody in particular and by somebody signed in, Then a browser may keep only the page that anybody gets', async () => {
+  await seedPublic(db, 'talk', 100, 'Owner talk')
+  await add('talk', 'https://kanagawapm.connpass.com/event/410635/')
+  const kept = async (headers?: Record<string, string>) => {
+    const response = await open(KANAGAWA, headers)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Vary')).toContain('Cookie')
+    return response.headers.get('Cache-Control')
+  }
+  expect(await kept()).toMatch(/^private, no-cache\b/)
+  expect(await kept({ Cookie: owner })).toMatch(/^private, no-store\b/)
+})
+
 test('F45-AC40: Given an event whose only slide is a draft, and an address no one wrote, When their /link/ pages open, Then both answer 404 with the same guidance', async () => {
   await seedDeck(db, 'draft')
   await seedDeployment(db, 'draft')
