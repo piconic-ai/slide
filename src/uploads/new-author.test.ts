@@ -180,9 +180,11 @@ test('F42-AC32: Given 30 slides of which only the oldest is about to leave, When
   expect((await browserNew()).status).toBe(201)
 })
 
-test('F42-AC31: Given a new author and 80 starts at once, When they all run, Then only 30 slides are made, and the rest are refused as over the limit', async () => {
+test('F42-AC31: Given a new author who may put up 3 slides and 10 starts at once, When they all run, Then only 3 slides are made, and the rest are refused as over the limit', async () => {
+  // As few as show it: the default of 30 is reached one by one above.
+  const three = { ...env, NEW_AUTHOR_LIMITS: { perDay: 3 } } as unknown as Env
   const results = await Promise.all(
-    Array.from({ length: 80 }, () => browserNew()),
+    Array.from({ length: 10 }, () => browserNew(three)),
   )
   // Name every distinct answer, so a failure shows which one was wrong.
   const answers = new Map<string, number>()
@@ -191,10 +193,10 @@ test('F42-AC31: Given a new author and 80 starts at once, When they all run, The
     answers.set(key, (answers.get(key) ?? 0) + 1)
   }
   expect(Object.fromEntries(answers)).toEqual({
-    '201 created': LIMIT,
-    '429 new_author_limit': 80 - LIMIT,
+    '201 created': 3,
+    '429 new_author_limit': 7,
   })
-  expect(await db.$count(decks)).toBe(LIMIT)
+  expect(await db.$count(decks)).toBe(3)
 })
 
 test('F42-AC31: Given 30 slides that other starts at once made after this start began, When it finds the limit reached, Then it is refused as over the limit and not answered busy', async () => {
