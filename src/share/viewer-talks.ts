@@ -1,6 +1,6 @@
 import type { DeckSlug } from '../decks/deck-id'
 import { coloursOf, type SlideColours } from '../decks/slide-colours'
-import type { PosterSlide } from '../site/home-posters'
+import type { ShownSlide } from '../site/shown-slide'
 import type { Handle } from './handle'
 import { sharePath } from './path'
 import type { ViewerCitations } from './viewer-citations'
@@ -74,7 +74,7 @@ export function planTalkSections(
 }
 
 /** The sections of other talks as the viewer draws them, a poster each. */
-export type ViewerTalks = TalkSections<PosterSlide> &
+export type ViewerTalks = TalkSections<ShownSlide> &
   Readonly<{
     /** The event the sections are of; null when there is none. */
     event: ViewerEvent | null
@@ -100,7 +100,7 @@ export function toViewerTalks(
     ),
   )
   const sections = planTalkSections(read, shown)
-  const slide = (talk: Talk): PosterSlide => ({
+  const slide = (talk: Talk): ShownSlide => ({
     title: talk.title ?? talk.slug,
     href: sharePath(talk.handle, talk.slug),
     cover: { kind: 'deployment', id: talk.deploymentId },

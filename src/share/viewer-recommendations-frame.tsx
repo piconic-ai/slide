@@ -2,7 +2,7 @@
 import { Poster } from '@/components/Poster'
 import { communityHref } from '../communities/community'
 import { headingOf } from '../links/link-heading'
-import type { PosterSlide } from '../site/home-posters'
+import type { ShownSlide } from '../site/shown-slide'
 import { messages, type Lang } from '../site/i18n'
 import { nameWidth } from '../site/name-width'
 import { eventHref } from './viewer-events-frame'
@@ -30,7 +30,7 @@ const text = messages({
 const section = (
   name: 'same-event' | 'same-community',
   gathering: Readonly<{ title: string; href: string; label: string }> | null,
-  slides: readonly PosterSlide[],
+  slides: readonly ShownSlide[],
 ) => (
   <div class="posters" data-reader-lists={name}>
     {gathering && slides.length > 0 && (

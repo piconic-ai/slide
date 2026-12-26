@@ -5,6 +5,7 @@ import {
   posterSize,
   widthDigits,
 } from './poster-shape'
+import { toldIn } from './test-image-sizes'
 
 test('F44-AC40: Given a number of slides, When the poster takes its size, Then the last one that a size holds and the first of the next are told apart', () => {
   expect([2, 3, 4, 8, 9, 15, 16, 30, 31, 500].map(posterSize)).toEqual([
@@ -73,30 +74,6 @@ test('F44-AC53: Given a poster of more than eight slides, When it is drawn, Then
     '(min-width: 793px) min((100vw - 72px) / 3, 463px), (min-width: 761px) 120px, (min-width: 523px) min((100vw - 42px) / 2, 697px), 120px',
   )
 })
-
-/** What a browser takes from the sizes of a cover in a window, in pixels. */
-function toldIn(sizes: string, width: number, height: number) {
-  const holds = (feature: string) => {
-    const [name, value] = feature.slice(1, -1).split(': ') as [string, string]
-    if (name === 'orientation') return height >= width
-    const side = name.endsWith('width') ? width : height
-    return name.startsWith('min')
-      ? side >= parseInt(value)
-      : side <= parseInt(value)
-  }
-  const rule = sizes
-    .split(/, (?=\(m|\d+px$)/)
-    .map((each) => /^((?:\([a-z-]+: [^)]+\)(?: and )?)*) ?(.+)$/.exec(each)!)
-    .find(([, screen]) => screen!.split(' and ').filter(Boolean).every(holds))!
-  const inPixels = rule[2]!
-    .replace('calc', '')
-    .replace(/([\d.]+)vw/g, (_, n) => `${(n * width) / 100}`)
-    .replace(/([\d.]+)svh/g, (_, n) => `${(n * height) / 100}`)
-    .replaceAll('px', '')
-  const clamp = (least: number, value: number, most: number) =>
-    Math.max(least, Math.min(value, most))
-  return new Function('min', 'clamp', `return ${inPixels}`)(Math.min, clamp)
-}
 
 test.each([
   [1280, 720, 8, (931.6 - 18) / 4],

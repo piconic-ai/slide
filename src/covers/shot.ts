@@ -45,6 +45,10 @@ export const pageShotPath = (deploymentId: string, page: number) =>
     params: { deployment: deploymentId, file: `${page}.jpg` },
   })
 
+/** The pages a card shows while a mouse moves over it (F44-AC27). */
+export const previewPages = (deploymentId: string) =>
+  [1, 2, 3].map((page) => pageShotPath(deploymentId, page))
+
 /** A deployment's ID. The top page reads the paths of covers too, without zod. */
 const DEPLOYMENT_ID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i

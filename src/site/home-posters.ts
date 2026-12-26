@@ -1,11 +1,11 @@
-import { externalDocumentPath } from '../communities/external-document'
-import type { CoverOf } from '../covers/small-cover-path'
-import { coloursOf, type SlideColours } from '../decks/slide-colours'
-import { normalizedUrlOf } from '../links/normalize'
-import type { DeckSlug } from '../decks/deck-id'
-import type { Handle } from '../share/handle'
-import { listedSlidePath, type ListedSource } from '../share/listed-source'
 import { nameWidth } from './name-width'
+import {
+  shownDeck,
+  shownTalk,
+  type ShownDeck,
+  type ShownSlide,
+  type ShownTalk,
+} from './shown-slide'
 
 /** How many posters the top page shows first, and adds at a time (F44-AC39). */
 export const HOME_POSTERS_FIRST = 5
@@ -24,30 +24,13 @@ export type Gathering = GatheringAfter &
   Readonly<{
     title: string
     href: string
-    decks: readonly (Readonly<{
-      deckId: string
-      handle: Handle
-      slug: DeckSlug
-      title: string | null
-      /** What its author chose, if anything. */
-      colours: SlideColours | null
-    }> &
-      ListedSource)[]
+    decks: readonly ShownDeck[]
     /** What a community listed from other sites. */
-    talks: readonly Readonly<{ id: number; title: string; url: string }>[]
+    talks: readonly ShownTalk[]
   }>
 
 export const byNewest = (a: GatheringAfter, b: GatheringAfter) =>
   b.at - a.at || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
-
-/** A slide as a poster shows it. */
-export type PosterSlide = Readonly<{
-  title: string
-  href: string
-  /** What its small cover is made from; null for its title alone. */
-  cover: CoverOf | null
-  colours: SlideColours
-}>
 
 /** A poster is the name of a gathering and the covers of its slides (F44-AC37). */
 export type Poster = Readonly<{
@@ -55,7 +38,7 @@ export type Poster = Readonly<{
   /** How wide the title is, in ems. */
   width: number
   href: string
-  slides: readonly PosterSlide[]
+  slides: readonly ShownSlide[]
 }>
 
 export type Posters = Readonly<{
@@ -74,25 +57,5 @@ export const posterOf = ({
   title,
   width: nameWidth(title),
   href,
-  slides: [
-    ...decks.map((deck): PosterSlide => ({
-      title: deck.title ?? deck.slug,
-      href: listedSlidePath(deck),
-      cover:
-        deck.deploymentId === null
-          ? null
-          : { kind: 'deployment', id: deck.deploymentId },
-      // Without a choice, one on another site has its colours whoever lists it
-      // (F52-AC4).
-      colours:
-        deck.colours ??
-        coloursOf(deck.deploymentId === null ? deck.externalUrl : deck.deckId),
-    })),
-    ...talks.map((talk): PosterSlide => ({
-      title: talk.title,
-      href: externalDocumentPath(talk.url),
-      cover: { kind: 'external-talk', id: talk.id },
-      colours: coloursOf(normalizedUrlOf(talk.url)),
-    })),
-  ],
+  slides: [...decks.map(shownDeck), ...talks.map(shownTalk)],
 })
