@@ -50,14 +50,16 @@ const withoutHash = (href: string) => href.split('#')[0] ?? href
 /**
  * The page on screen leaves its mark on the history entries it stands on.
  * Every page moved in gets a new mark; entries the page adds itself
- * (vertical reading) carry the state over, and with it the mark. A popstate
- * only moves between the entries of this document, so a count within the
- * document tells its pages apart.
+ * (vertical reading) carry the state over, and with it the mark. The entries
+ * outlive the document: a reader who comes back from elsewhere has the page read
+ * anew, and the one before it still has a mark of the document that was there.
+ * So a mark says of which document it is.
  */
+const thisDocument = Math.random().toString(36).slice(2)
 let moves = 0
 let shown = ''
 const markPageOnScreen = () => {
-  shown = String((moves += 1))
+  shown = `${thisDocument}.${(moves += 1)}`
   try {
     history.replaceState(markedEntry(history.state, shown), '')
   } catch {
