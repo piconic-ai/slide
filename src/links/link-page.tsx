@@ -118,7 +118,7 @@ const overHeading = (view: LinkPageView, lang: Lang) => {
           })
           return (
             <a class="button-secondary" href={href}>
-              <span aria-hidden="true">＋</span>
+              <span aria-hidden="true">+</span>
               {label}
             </a>
           )

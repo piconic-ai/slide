@@ -553,7 +553,7 @@ test('F46-AC1 F45-AC58: Given a gathering in two communities, When their adminis
       [1, 'team'],
       [2, 'other'],
     ].map(([id, name]) => ({
-      text: `＋スライドを足す (${name})`,
+      text: `+スライドを足す (${name})`,
       href: expect.stringContaining(
         `/communities/${id}/external-talks/new?meetingUrl=`,
       ),
