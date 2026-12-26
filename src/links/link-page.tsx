@@ -145,6 +145,10 @@ const overHeading = (view: LinkPageView, lang: Lang) => {
 export function linkPageBody(view: LinkPageView, lang: Lang) {
   const heading = headingOf(view.event)
   const { translation } = view
+  const firstCover = [
+    ...view.talks.map(listedDeck),
+    ...view.externalTalks.map(listedTalk),
+  ].findIndex(({ cover }) => cover !== null)
   return (
     <>
       <div class="gathering">
@@ -159,9 +163,10 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
         )}
         <div data-list-panel="">
           <ul class="slide-list" aria-label={text[lang].talks}>
-            {view.talks.map((talk) => (
+            {view.talks.map((talk, n) => (
               <SlideCard
                 slide={listedDeck(talk)}
+                first={n === firstCover}
                 translation={
                   talk.deploymentId === null
                     ? undefined
@@ -184,8 +189,11 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
                 )}
               </SlideCard>
             ))}
-            {view.externalTalks.map((talk) => (
-              <SlideCard slide={listedTalk(talk)}>
+            {view.externalTalks.map((talk, n) => (
+              <SlideCard
+                slide={listedTalk(talk)}
+                first={view.talks.length + n === firstCover}
+              >
                 {externalTalkMenu(talk, lang, view.path)}
               </SlideCard>
             ))}

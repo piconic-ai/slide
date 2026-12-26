@@ -9,12 +9,14 @@ import {
   communityLinks,
   decks,
   events,
+  externalSlides,
   mutes,
   relatedLinks,
   suspensions,
 } from '../db/schema'
 import { seedTalkLink } from '../communities/test-communities'
 import { applyMigrations } from '../db/test-migrations'
+import { addExternalTalk } from '../communities/external-talk-store'
 import {
   resetCommunities,
   seedCommunity,
@@ -121,6 +123,49 @@ test('F45-AC1: F45-AC14: Given slides of two authors published at different time
     'Mid',
     'Old',
   ])
+})
+
+test('Given a gathering of external slides, of public ones as well, and of one without a cover before them, When its page opens, Then its first cover alone is asked for at once, ahead of the others', async () => {
+  /** How the browser is told to ask for each cover, in order. */
+  const asked = async () =>
+    [...(await flat(KANAGAWA_PAGE)).matchAll(/<img data-cover[^>]*>/g)].map(
+      ([tag]) => tag.match(/(?:loading|fetchpriority)="\w+"/g)?.join(' '),
+    )
+  await seedCommunity(db, {
+    id: 1,
+    handle: 'kanagawapm',
+    links: ['https://kanagawapm.connpass.com/'],
+  })
+  for (const n of [1, 2])
+    await addExternalTalk(db, {
+      communityId: 1,
+      addedBy: OWNER_ID,
+      now: n,
+      meetingUrl: KANAGAWA,
+      url: `https://slides.example/${n}`,
+      title: `Elsewhere ${n}`,
+      presenter: '',
+      playerUrl: null,
+    })
+  const first = 'fetchpriority="high"'
+  const later = 'loading="lazy"'
+  expect(await asked()).toEqual([first, later])
+  for (const deck of ['talk', 'other']) {
+    await seedPublic(db, deck, 100, deck)
+    await add(deck, KANAGAWA)
+  }
+  expect(await asked()).toEqual([first, later, later, later])
+  // One that its author has on another site has no picture yet, and no address.
+  await seedDeck(db, 'away')
+  await seedTalkLink(db, { deckId: 'away', url: KANAGAWA })
+  await orm.insert(externalSlides).values({
+    deck_id: 'away',
+    source_url: 'https://slides.example/away',
+    normalized_url: 'slides.example/away',
+    title: 'Away',
+    published_at: 900,
+  })
+  expect(await asked()).toEqual([later, first, later, later, later])
 })
 
 test('F45-AC14: Given one deck with two links to the same event, When the page opens, Then it is listed once and counted once', async () => {
