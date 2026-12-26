@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import { applyMigrations } from '../db/test-migrations'
+import { readNewestVersion } from '../articles/embed-store'
 import { readNewestUpload } from '../mcp/slides-store'
 import { chooseOwnerView } from '../preview/owner-view'
 import { readOwnerDeck } from '../preview/owner-view-store'
@@ -51,6 +52,14 @@ test('F02-AC49: Given uploads begun in the same second, When an agent asks for t
     ids.push(await seedDeployment(db, 'talk'))
 
   expect((await readNewestUpload(db, 'talk'))?.id).toBe(ids.at(-1))
+})
+
+test('F02-AC49, F26-AC109: Given versions received in the same second, When the preview of an article takes the newest, Then it is the one put in last', async () => {
+  const ids: string[] = []
+  for (let index = 0; index < 24; index++)
+    ids.push(await seedDeployment(db, 'talk'))
+
+  expect((await readNewestVersion(db, 'talk'))?.id).toBe(ids.at(-1))
 })
 
 test('F02-AC49: Given two versions of the same second, When each is read as the one the publication points at, Then the later one carries a greater order than the earlier', async () => {
