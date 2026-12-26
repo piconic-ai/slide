@@ -28,6 +28,7 @@ const row = z
   .object({
     deckId: z.string(),
     avatarUrl: authorFaceColumns.transform(authorAvatarUrl),
+    authorName: z.string().nullable(),
     title: z.string().nullable(),
     slug: deckSlugSchema,
     handle: handleSchema,
@@ -48,6 +49,7 @@ export async function linkedDecks(
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,
       avatarUrl: authorFaceFields,
+      authorName: profiles.name,
       title: listedTitle,
       externalUrl: externalSlides.normalized_url,
       slug: decks.slug,

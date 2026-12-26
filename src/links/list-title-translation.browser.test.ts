@@ -1,11 +1,10 @@
 import { drizzle } from 'drizzle-orm/d1'
 import { DomUtils, parseDocument } from 'htmlparser2'
-import type { Page } from 'playwright'
+import type { Page, Request } from 'playwright'
 import { beforeAll, expect, test } from 'vitest'
 import server from '../app/routes'
 import { addExternalTalk } from '../communities/external-talk-store'
 import { seedCommunity, seedTalkLink } from '../communities/test-communities'
-import { coverShotPath } from '../covers/shot'
 import {
   OWNER_ID,
   seedDeck,
@@ -30,12 +29,14 @@ const failed = { handle: 'owner', slug: 'sky', title: original('冬の星空', 1
 const loaded = original('海辺の生き物', 2)
 const registered = original('森の野鳥', 3)
 const curated = original('春の草花', 4)
-const cards = '.event-talks .deck-grid .deck-card'
-const pixel = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
-  'base64',
-)
-let imagePath: string
+const cards = '.gathering .slide-list > li'
+/** As wide as a small cover: a browser counts the pixels of one by that. */
+const picture =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270"/>'
+/** The version whose cover, of either size, is there to load. */
+let loadedVersion: string
+const covered = (request: Request) =>
+  new URL(request.url()).pathname.includes(loadedVersion)
 
 beforeAll(async () => {
   await seedSlides('start', '123', 1)
@@ -45,7 +46,7 @@ beforeAll(async () => {
     links: ['https://group.connpass.com/'],
   })
   await seedPublic(db, failed.slug, 30, failed.title)
-  imagePath = coverShotPath(await seedPublic(db, 'sea', 20, loaded))
+  loadedVersion = await seedPublic(db, 'sea', 20, loaded)
   await seedDeck(db, 'birds')
   const source = 'https://slides.example/birds'
   await db
@@ -89,14 +90,14 @@ beforeAll(async () => {
 
 function checkOriginals(html: string) {
   const rows = DomUtils.findAll(
-    (el) => el.attribs.class === 'deck-card',
+    (el) => el.attribs.class === 'timeline-card-body',
     parseDocument(html).children,
   )
   expect(rows).toHaveLength(4)
   for (const [i, row] of rows.entries()) {
     const title = [failed.title, loaded, registered, curated][i]
     const link = DomUtils.findOne(
-      (el) => el.attribs.class === 'card-cover compact-slide',
+      (el) => el.attribs.class === 'card-cover compact-slide slide',
       row.children,
     )!
     expect(link.attribs['aria-label']).toBe(title)
@@ -158,8 +159,8 @@ for (const width of [390, 1280]) {
     withReader('start', async (page, model, posts) => {
       await page.setViewportSize({ width, height: 844 })
       await page.route('**/covers/**', (route) =>
-        new URL(route.request().url()).pathname === imagePath
-          ? route.fulfill({ contentType: 'image/png', body: pixel })
+        covered(route.request())
+          ? route.fulfill({ contentType: 'image/svg+xml', body: picture })
           : route.abort(),
       )
       model.open()
@@ -172,7 +173,7 @@ for (const width of [390, 1280]) {
       await page.addInitScript(() => {
         const observer = new MutationObserver(() => {
           const cover = document.querySelector(
-            '.event-talks .deck-card:first-child .deck-cover:has(> img[data-cover][hidden])',
+            '.gathering li:first-child .deck-cover:has(> img[data-cover][hidden])',
           )
           if (!cover) return
           observer.disconnect()
@@ -214,7 +215,7 @@ for (const width of [390, 1280]) {
       expect(await fallback.getAttribute('data-initial-opacity')).toBe('0')
       gate.resolve()
       await button.waitFor()
-      const notice = page.locator('.event-talks [data-viewer-translation]')
+      const notice = page.locator('.gathering [data-viewer-translation]')
       expect(await notice.count()).toBe(1)
       expect(await notice.innerText()).toContain('Auto-translated')
       const pairs = (first: string) =>
@@ -239,8 +240,8 @@ test('F50-AC150: Given two meetings sharing a public deck on the Links tab, When
   withReader('start', async (page, model, posts) => {
     await page.setViewportSize({ width: 1280, height: 1600 })
     await page.route('**/covers/**', (route) =>
-      new URL(route.request().url()).pathname === imagePath
-        ? route.fulfill({ contentType: 'image/png', body: pixel })
+      covered(route.request())
+        ? route.fulfill({ contentType: 'image/svg+xml', body: picture })
         : route.abort(),
     )
     model.open()

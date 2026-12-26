@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { NEW_SLIDE_SIZES } from './slide-list-shape'
+import { LIST_COVER_SIZES, NEW_SLIDE_SIZES } from './slide-list-shape'
 import { toldIn } from './test-image-sizes'
 
 /** How many covers stand in a row, and what is between them (DESIGN.md, "一覧"). */
@@ -13,8 +13,11 @@ function rowIn(width: number, height: number, phone: 1 | 2) {
   return { columns: height >= width ? 2 : 3, gap }
 }
 
-test.each([['the new slides of the top page', NEW_SLIDE_SIZES, 2]] as const)(
-  'F44-AC52: Given %s, When a cover is wider than 240px in a window, Then the browser is told no less than its width, and hardly more',
+test.each([
+  ['a list', LIST_COVER_SIZES, 1],
+  ['the new slides of the top page', NEW_SLIDE_SIZES, 2],
+] as const)(
+  'F45-AC53, F44-AC52: Given %s, When a cover is wider than 240px in a window, Then the browser is told no less than its width, and hardly more',
   (_, sizes, phone) => {
     for (const height of [390, 700, 1000, 1400])
       for (let width = 320; width <= 2400; width += 20) {

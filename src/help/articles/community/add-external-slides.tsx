@@ -17,7 +17,7 @@ export default defineArticle({
       <>
         <ol>
           <li>
-            回の見出しの横で「スライドを足す」を押します。担当するコミュニティの「リンク」タブと回ページの両方にあります。一覧にない回は、タブ末尾の「一覧にない回にスライドを足す」を押します。
+            「スライドを足す」を押します。担当するコミュニティの「リンク」タブでは回の見出しの横に、回のページでは見出しの上にあります。一覧にない回は、タブ末尾の「一覧にない回にスライドを足す」を押します。
           </li>
           <li>
             「回の URL」に、コミュニティの紐づけ用リンクに合う開催ページの URL
@@ -33,7 +33,8 @@ export default defineArticle({
           </li>
         </ol>
         <p>
-          投稿の URL を保存すると、資料の行に「発表者の投稿を見る
+          投稿の URL
+          を保存すると、コミュニティの「リンク」タブの資料の行に「発表者の投稿を見る
           ↗」が表示されます。後から変えるには資料を編集し、新しい投稿の URL
           を入れて保存します。空欄にして保存すると投稿へのリンクを外せます。
         </p>
@@ -87,9 +88,9 @@ export default defineArticle({
         <ol>
           <li>
             Choose “Add a slide” beside a gathering’s heading on your
-            community’s “Links” tab or on the gathering page. For a gathering
-            that is missing from the list, choose “Add a slide to an unlisted
-            gathering” at the bottom of the tab.
+            community’s “Links” tab, or above the heading on the gathering page.
+            For a gathering that is missing from the list, choose “Add a slide
+            to an unlisted gathering” at the bottom of the tab.
           </li>
           <li>
             In “Gathering URL”, enter the event page’s address. It must match
@@ -110,8 +111,9 @@ export default defineArticle({
         </ol>
         <p>
           When you save a post URL, readers can open the presenter’s post from
-          the slide’s row. To change the link later, edit the slide and replace
-          the URL. Clear the field and save to remove the link.
+          the slide’s row on the community’s “Links” tab. To change the link
+          later, edit the slide and replace the URL. Clear the field and save to
+          remove the link.
         </p>
         <h2>Correct or remove a listed slide</h2>
         <p>

@@ -24,13 +24,6 @@ const cases = [
       '<li class="deck-card"><a class="card-cover compact-slide" href="/view/example.com/s" aria-label="Slide"><span class="deck-cover" data-hold-name=""><span class="deck-cover-name" aria-hidden="true">Slide</span><noscript><span class="deck-cover-name" aria-hidden="true">Slide</span></noscript><img data-cover="" src="/covers/external-talk/1" alt="" loading="lazy" referrerpolicy="no-referrer"/></span></a></li>',
   },
   {
-    label: 'an anchor',
-    talk,
-    anchor: 'external-talks',
-    expected:
-      '<li class="deck-card"><a id="external-talks" class="card-cover compact-slide" href="/view/example.com/s" aria-label="Slide"><span class="deck-cover" data-hold-name=""><span class="deck-cover-name" aria-hidden="true">Slide</span><noscript><span class="deck-cover-name" aria-hidden="true">Slide</span></noscript><img data-cover="" src="/covers/external-talk/1" alt="" loading="lazy" referrerpolicy="no-referrer"/></span></a><p class="card-meta">Ada</p></li>',
-  },
-  {
     label: 'an action link',
     talk,
     children: <a href="/x">Edit</a>,
@@ -71,11 +64,9 @@ const cases = [
 
 it.each(cases)(
   'F46-AC45 F46-AC41 F45-AC10: Given $label, when rendered, then the card preserves its HTML',
-  ({ talk, anchor, children, expected }) => {
+  ({ talk, children, expected }) => {
     const actual = String(
-      <ExternalDocumentCard talk={talk} anchor={anchor}>
-        {children}
-      </ExternalDocumentCard>,
+      <ExternalDocumentCard talk={talk}>{children}</ExternalDocumentCard>,
     )
     expect(withoutBfMarks(actual)).toBe(expected)
   },

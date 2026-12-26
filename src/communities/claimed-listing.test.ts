@@ -12,6 +12,7 @@ import {
   TEST_ORIGIN,
 } from '../publication/test-support'
 import { listPosters } from '../site/home-gatherings-store'
+import { gatheringSlides } from '../links/test-gathering-page'
 import { compactCardNames } from '../site/test-compact-cards'
 import { seedCommunity, seedTalkLink } from './test-communities'
 import { addExternalTalk, listManagedMeetingTalks } from './external-talk-store'
@@ -104,8 +105,16 @@ test('F47-AC20, F47-AC22, F47-AC45: Given a gathering, event and community tab l
       at,
     ).toBe(reader === 'admin')
     if (state === 'curated') return
-    expect(html).toContain('class="card-author" href="/@bob"')
-    expect(html).toContain('class="card-author-face"')
+    if (path === '/@organizers')
+      expect(html).toContain('class="card-author" href="/@bob"')
+    else
+      expect(gatheringSlides(html)).toContainEqual(
+        expect.objectContaining({
+          name: 'Author keynote',
+          cover: null,
+          by: { name: 'bob', href: '/@bob' },
+        }),
+      )
     // The same deck is associated with both meetings by URL and related link.
     expect(
       compactCardNames(html).filter((name) => name === 'Author keynote'),

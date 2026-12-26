@@ -7,7 +7,7 @@ import { linkedDecks } from '../../communities/linked-decks-store'
 import { listedSlidePath } from '../../share/listed-source'
 import { readViews } from '../../communities/event-communities-store'
 import type { MeetingTalk } from '../../communities/external-talk-store'
-import { communityCoverOf, communityHref } from '../../communities/community'
+import { communityHref } from '../../communities/community'
 import { homePagePolicy, PAGE_POLICY } from '../../decks/pages'
 import { contentBaseOf } from '../../preview/config'
 import { langOf } from '../../site/lang'
@@ -116,13 +116,8 @@ async function shownPage(
         })),
         addTo,
         community: community
-          ? {
-              ...community,
-              href: communityHref(community.handle),
-              cover: communityCoverOf(community),
-            }
+          ? { ...community, href: communityHref(community.handle) }
           : null,
-        contentBase,
       },
       lang,
     ),

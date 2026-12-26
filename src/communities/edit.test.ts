@@ -7,6 +7,7 @@ import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { communities, events } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
+import { gatheringHead } from '../links/test-gathering-page'
 import { chunkTypes, png, withPngText } from '../profile/test-picture'
 import {
   OWNER_ID,
@@ -525,8 +526,7 @@ describe('no way to rename an event', () => {
     expect((await orm.select().from(events).get())?.name).not.toBe(
       'Kanagawa.pm #3',
     )
-    expect(
-      await flat(await request('/link/connpass.com/event/410635', {}, '')),
-    ).toContain('<h1>Old name</h1>')
+    const shown = await request('/link/connpass.com/event/410635', {}, '')
+    expect(gatheringHead(await shown.text()).heading).toBe('Old name')
   })
 })

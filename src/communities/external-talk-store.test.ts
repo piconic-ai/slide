@@ -15,6 +15,7 @@ import {
 } from '../db/schema'
 import { addEventAliases } from '../feeds/alias-store'
 import { applyMigrations } from '../db/test-migrations'
+import { gatheringSlides } from '../links/test-gathering-page'
 import {
   seedPublic,
   signIn,
@@ -340,8 +341,13 @@ test('F46-AC7 F46-AC8 F46-AC10 F30-AC75: Given 99 talks saved under a Luma ID, W
   expect(
     links.find((link) => link.url === eventKey)?.externalTalks,
   ).toHaveLength(100)
-  expect(html).toContain('/view/slides.example/late/0"')
-  expect(html.match(/src="\/covers\/external-talk\/\d+"/gu)).toHaveLength(100)
+  const listed = gatheringSlides(html).filter(({ cover }) =>
+    cover?.includes('/external-talk/'),
+  )
+  expect(listed).toHaveLength(100)
+  expect(listed.map(({ href }) => href)).toContain(
+    '/view/slides.example/late/0',
+  )
 })
 
 test('F46-AC7 F46-AC8 F46-AC34: Given a web root that redirects to a public event, When adding through either host, Then the event shares its duplicates and capacity and a later separate www event can correct its own listing', async () => {

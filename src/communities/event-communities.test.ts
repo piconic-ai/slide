@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { withoutBfMarks } from '../site/test-bf-marks'
+import { gatheringHead, gatheringSlides } from '../links/test-gathering-page'
 import { blocks, communities, events, relatedLinks } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
@@ -66,73 +67,60 @@ const flat = async (path: string, cookie = '') =>
     ).text()
   ).replace(/\s+/g, ' ')
 
-test('F45-AC17: Given an event in a community, When its page opens, Then it shows the community, linked, and the community’s pattern in its color', async () => {
-  await seedCommunity(db, {
-    id: 77,
-    handle: 'kanagawapm',
-    name: 'Kanagawa.pm',
-    links: ['https://kanagawapm.connpass.com/'],
-  })
-  await orm.update(communities).set({ color: 'green' })
-  const body = await flat(EVENT_PAGE)
-  expect(body).toContain('<a href="/@kanagawapm">Kanagawa.pm</a>')
-  expect(body).toContain('aria-label="Kanagawa.pm のカバー画像"')
-  expect(body).toContain('class="tone-green')
-  expect(body).not.toContain('このグループのコミュニティはまだありません')
-})
+test.each([
+  ['no cover, with its initial for a logo', {}, 'K'],
+  ['a cover and a logo of its own', { cover_at: 1234, logo_at: 4321 }, ''],
+] as const)(
+  'F45-AC55: Given an event in a community with %s, When its page opens, Then its logo and its name, which leads to it, stand over the heading, and no cover',
+  async (_, images, initial) => {
+    await seedCommunity(db, {
+      id: 77,
+      handle: 'kanagawapm',
+      name: 'Kanagawa.pm',
+      links: ['https://kanagawapm.connpass.com/'],
+    })
+    await orm.update(communities).set({ color: 'green', ...images })
+    const body = await flat(EVENT_PAGE)
+    expect(gatheringHead(body)).toMatchObject({
+      heading: 'Kanagawa.pm #3',
+      whose: `${initial}Kanagawa.pm`,
+      community: '/@kanagawapm',
+      ways: [{ text: 'リンク先を見る ↗' }],
+    })
+    const logo = /<(?:span|img) class="community-logo[^>]*>/.exec(body)![0]
+    expect(logo).toContain(
+      initial ? 'tone-green' : 'src="/communities/77/logo?v=4321"',
+    )
+    expect(body.indexOf(logo)).toBeLessThan(body.indexOf('<h1'))
+    expect(body).not.toMatch(/cover-pattern|cover-image|\/cover\?v=/)
+  },
+)
 
-test('F45-AC17: Given an event in a community, When its page opens, Then its head starts with the community’s logo, its initial or the uploaded one, before the linked name', async () => {
-  await seedCommunity(db, {
-    id: 77,
-    handle: 'kanagawapm',
-    name: 'Kanagawa.pm',
-    links: ['https://kanagawapm.connpass.com/'],
+test('F45-AC57: Given an event in no community, When its page opens in either language, Then the way to make one stays and no community shows', async () => {
+  const link = '/communities/new?link=https%3A%2F%2Fkanagawapm.connpass.com%2F'
+  expect(gatheringHead(await flat(EVENT_PAGE))).toMatchObject({
+    whose: 'コミュニティは、まだありません',
+    community: null,
+    ways: [
+      { text: 'コミュニティを作る', href: link },
+      { text: 'リンク先を見る ↗' },
+    ],
   })
-  const head = (body: string) =>
-    /<p class="event-community">(.*?)<\/p>/s.exec(body)?.[1] ?? ''
-  const page = await flat(EVENT_PAGE)
-  const stylesheet =
-    /<link rel="stylesheet" href="([^"]+)" data-service-stylesheet/.exec(
-      page,
-    )?.[1]
-  expect(stylesheet).toBeTruthy()
-  const css = await server.fetch(
-    new Request(new URL(stylesheet!, TEST_ORIGIN)),
-    env,
+  const { whose, ways } = gatheringHead(
+    await (
+      await server.fetch(
+        new Request(TEST_ORIGIN + EVENT_PAGE, {
+          headers: { 'Accept-Language': 'en' },
+        }),
+        env,
+      )
+    ).text(),
   )
-  expect(css.status).toBe(200)
-  expect(css.headers.get('Content-Type')).toContain('text/css')
-  expect(await css.text()).toMatch(
-    /\.community-logo-28\s*\{\s*width:\s*28px;\s*height:\s*28px;/,
-  )
-  const initial = head(page)
-  expect(withoutBfMarks(initial)).toMatch(
-    /class="community-logo community-logo-28 [^"]*"[^>]*aria-hidden="true"\s*>K<\/span\s*>\s*<a href="\/@kanagawapm">Kanagawa\.pm<\/a>/,
-  )
-  await orm.update(communities).set({ logo_at: 4321 })
-  const uploaded = head(await flat(EVENT_PAGE))
-  expect(uploaded).toContain('src="/communities/77/logo?v=4321"')
-  expect(uploaded).toContain('alt=""')
-})
-
-test('F45-AC17: Given a community with an uploaded cover, When its event page opens, Then that cover shows', async () => {
-  await seedCommunity(db, {
-    id: 77,
-    handle: 'kanagawapm',
-    links: ['https://kanagawapm.connpass.com/'],
-  })
-  await orm.update(communities).set({ cover_at: 1234 })
-  const body = await flat(EVENT_PAGE)
-  expect(body).toContain('src="/communities/77/cover?v=1234"')
-  expect(body).not.toContain('class="cover-pattern"')
-})
-
-test('F45-AC27: Given an event in no community, When its page opens, Then the way to make one stays and no community shows', async () => {
-  const body = await flat(EVENT_PAGE)
-  expect(body).toContain('このグループのコミュニティはまだありません')
-  expect(body).toContain(
-    '/communities/new?link=https%3A%2F%2Fkanagawapm.connpass.com%2F',
-  )
+  expect(whose).toBe('No community yet')
+  expect(ways.map(({ text }) => text)).toEqual([
+    'Create a community',
+    'View source ↗',
+  ])
 })
 
 test('F29-AC29: Given a deck’s event in a community, When its editing page opens, Then the row of the link says it is listed on the community’s page', async () => {
@@ -190,14 +178,10 @@ test('F45-AC15: F32-AC22: Given a reader who blocked the author of a talk, When 
   const path = EVENT_PAGE
   const mine = await flat(path, owner)
   expect(mine).not.toContain('Bob talk')
-  expect(
-    withoutBfMarks(mine).match(/<li class="deck-card">/g) ?? [],
-  ).toHaveLength(1)
+  expect(gatheringSlides(mine)).toHaveLength(1)
   const theirs = await flat(path)
   expect(theirs).toContain('Bob talk')
-  expect(
-    withoutBfMarks(theirs).match(/<li class="deck-card">/g) ?? [],
-  ).toHaveLength(2)
+  expect(gatheringSlides(theirs)).toHaveLength(2)
 })
 
 test('Given the group’s address only on a private deck and a public talk without a group, When the event page opens, Then no community shows', async () => {

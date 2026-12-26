@@ -113,7 +113,7 @@ function boundKeys(keys: readonly string[]) {
   )
 }
 
-/** Prefer the first host match, then the first repository match (F30-AC94, F45-AC17, F45-AC45). */
+/** Prefer the first host match, then the first repository match (F30-AC94, F45-AC55, F45-AC45). */
 export async function findLinkCommunity(
   database: D1Database,
   links: LinkKeys,
@@ -131,7 +131,7 @@ export async function findLinkCommunity(
   )
 }
 
-/** Match viewer links by host or repository (F30-AC94, F45-AC17, F45-AC45). */
+/** Match viewer links by host or repository (F30-AC94, F45-AC55, F45-AC45). */
 export async function listLinkCommunities(
   database: D1Database,
   links: LinkKeys,

@@ -240,7 +240,7 @@ test.each([1280, 375])(
     await page.goBack()
     await meeting.getByRole('link', { name: 'ほか 3 本' }).click()
     await page.waitForURL(TEST_ORIGIN + '/link/connpass.com/event/1')
-    expect(await page.locator('.deck-grid > .deck-card').count()).toBe(12)
+    expect(await page.locator('.slide-list > li').count()).toBe(12)
     await page.close()
   },
 )
@@ -250,7 +250,7 @@ const PIXEL = Buffer.from(
   'base64',
 )
 
-test('F46-AC49, F46-AC50: Given external covers, When their image is pending, fails or loads, Then the name shows only without an image', async () => {
+test('F46-AC49, F46-AC52: Given external covers, When their image is pending, fails or loads, Then the name shows only without an image', async () => {
   let asked = 0
   const pending = await open('/@kanagawapm', 1280, true, () => {
     asked++
@@ -267,7 +267,7 @@ test('F46-AC49, F46-AC50: Given external covers, When their image is pending, fa
   expect(await link(pending).locator('.deck-cover-name').isVisible()).toBe(
     false,
   )
-  // F46-AC50: the pale pulsing face stands in, not the black stage.
+  // F46-AC52: the pale pulsing face stands in, not the black stage.
   expect(
     await link(pending)
       .locator('.deck-cover')

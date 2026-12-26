@@ -1524,6 +1524,7 @@ export const pageStyle = html`<style>
       .community-page,
       .followed-communities,
       .home-slides,
+      .gathering,
       .citations-list
     )
     [data-viewer-translation]
@@ -1535,6 +1536,7 @@ export const pageStyle = html`<style>
       .community-page,
       .followed-communities,
       .home-slides,
+      .gathering,
       .citations-list
     )
     [data-viewer-translation]
@@ -2909,14 +2911,6 @@ export const pageStyle = html`<style>
   .link-missing-address {
     overflow-wrap: anywhere;
   }
-  /* The page of the links to one address: its community's cover, or with
-     none its heading, starts 40px below the site header. */
-  .event-page {
-    padding-top: 40px;
-  }
-  .event-head {
-    margin: 0 0 40px;
-  }
   .deck-card > .more-menu {
     width: fit-content;
     margin-inline-start: auto;
@@ -2924,68 +2918,8 @@ export const pageStyle = html`<style>
   .deck-card > .more-menu .menu-items {
     min-width: min(14em, calc(50vw - 24px));
   }
-  .event-heading-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px 16px;
-  }
-  .event-heading-row > a {
-    margin-inline-start: auto;
-  }
-  .event-head h1 {
-    margin: 8px 0 16px;
-    overflow-wrap: anywhere;
-  }
-  .event-community {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    font-size: var(--text-note);
-  }
-  .event-community-prompt {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 16px;
-    max-width: 40em;
-    color: var(--muted-foreground);
-  }
-  .event-talks .link-row-body,
   .community-event .link-row-body {
     overflow-wrap: anywhere;
-  }
-  .event-talks h2 {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
-  }
-  .external-talks-heading {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 16px;
-    margin-bottom: 12px;
-  }
-  .external-talks-heading h2 {
-    margin: 0;
-  }
-  @media (max-width: 599px) {
-    .external-talks-heading {
-      gap: 8px;
-    }
-    .external-talks-heading h2 {
-      gap: 6px;
-    }
-    .external-talks-heading > .button-secondary {
-      min-height: 44px;
-      padding-inline: 12px;
-      font-size: var(--text-note);
-      overflow-wrap: anywhere;
-      max-width: 100%;
-    }
   }
   /* One part of a page, under a black line. */
   .panel {

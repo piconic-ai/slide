@@ -158,7 +158,14 @@ SQL は `src/links/url-rules.ts` の規則を写したものである。`gathere
 
 元のページへのリンク先は `sourceOf` が決める(F45-AC42)。イベントは、connpass なら最初のリンクが書いたグループの URL(`sourceUrlOf`)、ほかは `events.url`。イベントでないリンク(`kind: 'link'`)は、最初のリンクの整えた URL である。リンクには `rel="noopener nofollow ugc"` と、確認の印(`data-link-check`、`aria-haspopup="dialog"`)を JSX で直接付け、本文の末尾に `linkCheckPrompt(lang)`(`src/share/link-check-prompt.tsx`)を置く。確認の画面は、そのページの BarefootJS 部品 `LinkCheckPrompt` が開く(F45-AC30)。
 
-ページの頭は、コミュニティに入っていれば、カバー画像、ロゴ、名前(コミュニティのページへのリンク)を出す。入っていなければ、どれも出さない(F45-AC17)。番号から色を選ぶ既定の模様(`defaultEventCover`、`colorOfNumber`)は消した。本数の見出しは「スライド n 本」である(F45-AC16)。「このグループのコミュニティはまだありません」と「作る」は、これまでどおり出す(F45-AC27)。
+見出しの上の 1 行(`overHeading`。`src/links/link-page.tsx`)は、左に、コミュニティのロゴと名前(コミュニティのページへのリンク)を出す(F45-AC55)。入っていなければ、どちらも出さない。カバー画像は、このページに出さない。右には、「スライドを足す」(管理者とモデレーター。F45-AC58)と「リンク先を見る ↗」(F45-AC56)が並ぶ。作れるコミュニティがまだないときは、左に「コミュニティは、まだありません」、右に「コミュニティを作る」が出る(F45-AC57)。入らないときは、右のものが次の行に、左から並ぶ(CSS の折り返しだけで決まる)。
+
+### 見出しとスライドの並び
+
+- 見出しは、トップのポスターの名前と同じ仕組みで、ページの幅いっぱいになる(F45-AC52)。サーバーが `nameWidth`(`src/site/name-width.ts`)で字の幅を数え、`widthDigits` の属性で CSS(`.poster-name`。`src/site/poster-style.ts`)に渡す。ブラウザーでは測らないので、表示のあとで動かない。
+- スライドは `SlideCard`(`components/SlideCard.tsx`)が、表紙と、話した人の名前と、「⋯」を出す(F45-AC53、F45-AC58)。何を出すかは `listedDeck`、`listedTalk`(`src/site/listed-slide.ts`)が決める。題名、行き先、表紙、色は、トップのポスターと同じ `shownDeck`、`shownTalk`(`src/site/shown-slide.ts`)から取るので、同じスライドは、どちらでも同じ色になる。表紙は、容量を減らした画像(`/covers/small/…`)である。
+- 並べ方と 1 列の枚数は `src/site/slide-list-style.ts` にあり、トップの「あたらしいスライド」と共有する。画像を選ぶための幅(`sizes`)は `src/site/slide-list-shape.ts` にある。
+- 題名の翻訳の案内([自動翻訳](../features/f50-auto-translation.md) の F50-AC147〜F50-AC150)は、見出しとスライドの間の余白に入る。案内があってもなくても、スライドは同じ高さから始まる。
 
 ### 名前を直す経路の撤去(F45-AC20)
 
@@ -248,8 +255,8 @@ Pullfrog のレビューの指摘(#738、#741、#745、#746、#751、#752)を受
 | --- | --- |
 | 見出し | 一般公開中のスライドのリンクのうち、最初に保存された題名。無ければ、ホスト名と集める鍵(「example.com https://example.com/post」) |
 | 元のページへのリンク | 一般公開中のスライドのリンクのうち、最初に保存されたものの `sanitized_url`(`sourceOf` の `kind: 'link'`)。`sanitized_url` が NULL の行なら、集める鍵 |
-| コミュニティの頭 | コミュニティに入っていれば出す(F45-AC17) |
-| 「コミュニティはまだありません」と「作る」 | 出さない(ホスト名の集合を空で返す。F45-AC27 は、イベントの形のリンクだけ) |
+| コミュニティのロゴと名前 | コミュニティに入っていれば出す(F45-AC55) |
+| 「コミュニティは、まだありません」と「コミュニティを作る」 | 出さない(ホスト名の集合を空で返す。F45-AC57 は、イベントの形のリンクだけ) |
 
 ### ページの出ているリンク(`listShownLinks`)
 

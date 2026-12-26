@@ -4,7 +4,6 @@ import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
-import { withoutBfMarks } from '../site/test-bf-marks'
 import {
   blocks,
   communityLinks,
@@ -31,6 +30,7 @@ import {
 } from '../publication/test-support'
 import { eventRefOf } from '../events/event-url'
 import { linkPagePath } from './link-address'
+import { gatheringHead, gatheringSlides } from './test-gathering-page'
 import { listLinks, setLinkKind } from './store'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -125,9 +125,7 @@ test('F45-AC14: Given one deck with two links to the same event, When the page o
   await add('talk', 'https://connpass.com/event/410635/')
   const body = await flat(KANAGAWA_PAGE)
   expect(compactCardNames(body)).toEqual(['Talk'])
-  expect(
-    withoutBfMarks(body).match(/<li class="deck-card">/g) ?? [],
-  ).toHaveLength(1)
+  expect(gatheringSlides(body)).toHaveLength(1)
 })
 
 test('F45-AC14: F45-AC9: Given a draft, a paused and a taken-down slide in an event, When its page of links and its number open, Then both are not found; once one is public, only that one is listed', async () => {
@@ -151,9 +149,7 @@ test('F45-AC14: F45-AC9: Given a draft, a paused and a taken-down slide in an ev
   await add('public', KANAGAWA)
   const body = await flat(KANAGAWA_PAGE)
   expect(compactCardNames(body)).toEqual(['Public'])
-  expect(
-    withoutBfMarks(body).match(/<li class="deck-card">/g) ?? [],
-  ).toHaveLength(1)
+  expect(gatheringSlides(body)).toHaveLength(1)
 })
 
 test('F45-AC14: Given an event with slides of a suspended author and another, When its page opens, Then the suspended author’s is neither listed nor counted; with that author alone, there is no page', async () => {
@@ -170,9 +166,7 @@ test('F45-AC14: Given an event with slides of a suspended author and another, Wh
   })
   const body = await flat(KANAGAWA_PAGE)
   expect(compactCardNames(body)).toEqual(['Owner talk'])
-  expect(
-    withoutBfMarks(body).match(/<li class="deck-card">/g) ?? [],
-  ).toHaveLength(1)
+  expect(gatheringSlides(body)).toHaveLength(1)
   expect((await get('/link/luma.com/alone')).status).toBe(404)
 })
 
@@ -208,7 +202,7 @@ test('F45-AC41: F45-AC9: Given an event with one talk, When the link is removed,
   expect((await get(`/events/${id}`)).status).toBe(404)
 })
 
-test('F45-AC43: F45-AC30: Given an event, When its page opens, Then the source button is rel="noopener nofollow ugc" and asks the reader to check the address', async () => {
+test('F45-AC56: F45-AC30: Given an event, When its page opens, Then the source button is rel="noopener nofollow ugc" and asks the reader to check the address', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   await add('talk', `${KANAGAWA}?utm_source=x#top`)
   const body = await flat(KANAGAWA_PAGE)
@@ -219,7 +213,7 @@ test('F45-AC43: F45-AC30: Given an event, When its page opens, Then the source b
   expect(await flat(KANAGAWA_PAGE, EN)).toContain('>View source ↗</a')
 })
 
-test('F45-AC43: Given an event of another site, When its page opens, Then the source button opens the original address', async () => {
+test('F45-AC56: Given an event of another site, When its page opens, Then the source button opens the original address', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   const added = await server.fetch(
     new Request(`${TEST_ORIGIN}/my/slides/talk/links`, {
@@ -238,7 +232,9 @@ test('F45-AC43: Given an event of another site, When its page opens, Then the so
   )
   expect(added.status).toBe(303)
   const body = await flat('/link/example.com/conf')
-  expect(body).toContain('<h1>example.com https://example.com/conf</h1>')
+  expect(gatheringHead(body).heading).toBe(
+    'example.com https://example.com/conf',
+  )
   expect(sourceOf(body)).toBe('https://example.com/conf')
   expect(body).toContain('>リンク先を見る ↗</a')
 })
@@ -319,16 +315,17 @@ test('F45-AC42: Given three links to one connpass event, When the first saved on
   expect(await page()).toBe(KANAGAWA)
 })
 
-test('F45-AC43: F45-AC17: Given an event of no community, When its page opens, Then the head has its heading, the way to its page and the count of slides, and no cover, community, date or place', async () => {
+test('F45-AC55: F45-AC56: Given an event of no community, When its page opens, Then it has its heading and the way to its own page, and no cover, community, count, date or place', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   await add('talk', 'https://luma.com/abcd1234', 'Hono Night #5')
   const body = await flat(
     `/events/${await eventIdOf('https://luma.com/abcd1234')}`,
   )
-  expect(body).toContain('<h1>Hono Night #5</h1>')
-  expect(body).toContain('>リンク先を見る ↗</a')
-  expect(body).not.toContain('<span class="event-talks-count">')
-  expect(body).not.toContain('class="event-community"')
+  expect(gatheringHead(body)).toMatchObject({
+    heading: 'Hono Night #5',
+    whose: '',
+    ways: [{ text: 'リンク先を見る ↗' }],
+  })
   expect(body).not.toMatch(/class="cover-(pattern|image)"/)
   expect(body).not.toContain('<time datetime="2')
   expect(body).toContain('<title>Hono Night #5')
@@ -338,8 +335,8 @@ test('F45-AC10: Given an event whose links have no title, When its page opens, i
   await seedPublic(db, 'talk', 100, 'Talk')
   await add('talk', KANAGAWA)
   for (const headers of [{}, EN])
-    expect(await flat(KANAGAWA_PAGE, headers)).toContain(
-      '<h1>connpass https://connpass.com/event/410635/</h1>',
+    expect(gatheringHead(await flat(KANAGAWA_PAGE, headers)).heading).toBe(
+      'connpass https://connpass.com/event/410635/',
     )
 })
 
@@ -358,7 +355,7 @@ test('F45-AC10: Given titled links on a draft, then on two public slides, When t
     'the event keeps no name',
   ).toBeNull()
   const body = await flat(KANAGAWA_PAGE)
-  expect(body).toContain('<h1>First title</h1>')
+  expect(gatheringHead(body).heading).toBe('First title')
   expect(body).toContain('<title>First title')
   expect(body).not.toContain('Draft title')
   const [link] = await listLinks(db, 'first')
@@ -369,17 +366,19 @@ test('F45-AC10: Given titled links on a draft, then on two public slides, When t
     }),
     env,
   )
-  expect(await flat(KANAGAWA_PAGE)).toContain('<h1>Second title</h1>')
+  expect(gatheringHead(await flat(KANAGAWA_PAGE)).heading).toBe('Second title')
 })
 
 test('F45-AC11: Given an event with a name kept from before, When its page opens, Then the name is the heading, whatever titles its links have', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   await add('talk', KANAGAWA, 'A title')
   await orm.update(events).set({ name: 'Kanagawa.pm #3 (fixed)' })
-  expect(await flat(KANAGAWA_PAGE)).toContain('<h1>Kanagawa.pm #3 (fixed)</h1>')
+  expect(gatheringHead(await flat(KANAGAWA_PAGE)).heading).toBe(
+    'Kanagawa.pm #3 (fixed)',
+  )
 })
 
-test('F45-AC27: Given events of a connpass group, a Doorkeeper group, connpass with no group and Luma, When their pages open, Then only the grouped ones offer to make the community with the group page filled in', async () => {
+test('F45-AC57: Given events of a connpass group, a Doorkeeper group, connpass with no group and Luma, When their pages open, Then only the grouped ones offer to make the community with the group page filled in', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   const cases = [
     [KANAGAWA, KANAGAWA_KEY, 'https://kanagawapm.connpass.com/'],
@@ -394,14 +393,22 @@ test('F45-AC27: Given events of a connpass group, a Doorkeeper group, connpass w
   for (const [url] of cases) await add('talk', url)
   for (const [, key, group] of cases) {
     const body = await flat(`/events/${await eventIdOf(key)}`)
+    const { whose, ways } = gatheringHead(body)
+    const source = { text: 'リンク先を見る ↗' }
     if (group === null) {
-      expect(body).not.toContain('class="event-community-prompt"')
+      expect({ whose, ways }).toMatchObject({ whose: '', ways: [source] })
       continue
     }
-    expect(body).toContain('このグループのコミュニティはまだありません')
-    expect(body).toContain(
-      `href="/communities/new?link=${encodeURIComponent(group)}">作る</a`,
-    )
+    expect({ whose, ways }).toMatchObject({
+      whose: 'コミュニティは、まだありません',
+      ways: [
+        {
+          text: 'コミュニティを作る',
+          href: `/communities/new?link=${encodeURIComponent(group)}`,
+        },
+        source,
+      ],
+    })
   }
 })
 
@@ -439,23 +446,24 @@ test("F19-AC2: Given a viewer who muted one author of an event, When they open i
   const id = await eventIdOf(KANAGAWA_KEY)
   const asOwner = await flat(`/events/${id}`, { Cookie: owner })
   expect(compactCardNames(asOwner)).toEqual(['Owner talk'])
-  expect(
-    withoutBfMarks(asOwner).match(/<li class="deck-card">/g) ?? [],
-  ).toHaveLength(1)
+  expect(gatheringSlides(asOwner)).toHaveLength(1)
   expect(compactCardNames(await flat(`/events/${id}`))).toEqual([
     'Bob talk',
     'Owner talk',
   ])
 })
 
-test('F45-AC27: Given one connpass number added under two groups, When its page opens, Then it offers no community; with only one group left, it offers that group', async () => {
+test('F45-AC57: Given one connpass number added under two groups, When its page opens, Then it offers no community; with only one group left, it offers that group', async () => {
   await seedPublic(db, 'a', 100, 'A')
   await seedPublic(db, 'b', 200, 'B')
   await add('a', 'https://evil.connpass.com/event/410635/')
   await add('b', KANAGAWA)
   const id = await eventIdOf(KANAGAWA_KEY)
   const both = await flat(`/events/${id}`)
-  expect(both).not.toContain('class="event-community-prompt"')
+  expect(gatheringHead(both)).toMatchObject({
+    whose: '',
+    ways: [{ text: 'リンク先を見る ↗' }],
+  })
   const [link] = await listLinks(db, 'a')
   await server.fetch(
     new Request(`${TEST_ORIGIN}/my/slides/a/links/${link!.id}/delete`, {
@@ -470,14 +478,17 @@ test('F45-AC27: Given one connpass number added under two groups, When its page 
   )
 })
 
-test('F45-AC27: Given a group written only on a draft slide, When the event page opens, Then that group is not offered', async () => {
+test('F45-AC57: Given a group written only on a draft slide, When the event page opens, Then that group is not offered', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   await seedDeck(db, 'draft')
   await seedDeployment(db, 'draft')
   await add('talk', 'https://connpass.com/event/410635/')
   await add('draft', KANAGAWA)
   const body = await flat(`/events/${await eventIdOf(KANAGAWA_KEY)}`)
-  expect(body).not.toContain('class="event-community-prompt"')
+  expect(gatheringHead(body)).toMatchObject({
+    whose: '',
+    ways: [{ text: 'リンク先を見る ↗' }],
+  })
   expect(body).not.toContain('kanagawapm')
 })
 
@@ -495,16 +506,12 @@ test("F32-AC22: F45-AC15: Given a viewer who blocked one author, When they open 
 
   const asOwner = await flat(KANAGAWA_PAGE, { Cookie: owner })
   expect(compactCardNames(asOwner)).toEqual(['Owner talk'])
-  expect(
-    withoutBfMarks(asOwner).match(/<li class="deck-card">/g) ?? [],
-  ).toHaveLength(1)
+  expect(gatheringSlides(asOwner)).toHaveLength(1)
   const alone = await get(SOLO_PAGE, { Cookie: owner })
   expect(alone.status).toBe(200)
   const none = (await alone.text()).replace(/\s+/g, ' ')
   expect(compactCardNames(none)).toEqual([])
-  expect(
-    withoutBfMarks(none).match(/<li class="deck-card">/g) ?? [],
-  ).toHaveLength(0)
+  expect(gatheringSlides(none)).toHaveLength(0)
   // The number of the event leads there for the blocker as for anyone.
   const solo = await eventIdOf('https://connpass.com/event/999')
   const moved = await get(`/events/${solo}`, { Cookie: owner })
@@ -583,15 +590,13 @@ test('F45-AC1: F45-AC2: F45-AC41: Given a link that is no event, When slides of 
     'Bob talk',
     'Owner talk',
   ])
-  expect(
-    withoutBfMarks(body).match(/<li class="deck-card">/g) ?? [],
-  ).toHaveLength(3)
-  expect(body).toContain('<h1>A post</h1>')
+  expect(gatheringSlides(body)).toHaveLength(3)
+  expect(gatheringHead(body).heading).toBe('A post')
   expect(sourceOf(body)).toBe(POST)
   expect(body).toContain(
     'data-link-check="" aria-haspopup="dialog">リンク先を見る ↗</a',
   )
-  expect(body).not.toContain('class="event-community')
+  expect(gatheringHead(body).whose).toBe('')
 
   await orm
     .update(decks)
@@ -608,7 +613,9 @@ test('F45-AC10: F45-AC42: Given a link of two authors with no title, When the fi
   await add('third', `${POST}?a=1#x`, '', bob)
   const page = '/link/example.com/post?a=1'
   const body = await flat(page)
-  expect(body).toContain('<h1>example.com https://example.com/post?a=1</h1>')
+  expect(gatheringHead(body).heading).toBe(
+    'example.com https://example.com/post?a=1',
+  )
   expect(sourceOf(body)).toBe(`${POST}?a=1`)
   await removeLink('talk', owner)
   expect((await get(page)).status).toBe(404)
@@ -658,9 +665,7 @@ test.each([
     expect(linkPagePath(theirs)).toBe(page)
     const body = await flat(page)
     expect(compactCardNames(body)).toEqual(['Bob talk', 'Owner talk'])
-    expect(
-      withoutBfMarks(body).match(/<li class="deck-card">/g) ?? [],
-    ).toHaveLength(2)
+    expect(gatheringSlides(body)).toHaveLength(2)
   },
 )
 
@@ -696,9 +701,7 @@ test('F45-AC14: F45-AC15: Given a link of two authors, When one is suspended, Th
   expect(blocked.status).toBe(200)
   const none = (await blocked.text()).replace(/\s+/g, ' ')
   expect(compactCardNames(none)).toEqual([])
-  expect(
-    withoutBfMarks(none).match(/<li class="deck-card">/g) ?? [],
-  ).toHaveLength(0)
+  expect(gatheringSlides(none)).toHaveLength(0)
   expect(compactCardNames(await flat(POST_PAGE))).toHaveLength(2)
 
   await orm.insert(suspensions).values({
@@ -883,9 +886,7 @@ test('F45-AC38: Given one address added as an event on one public slide and unde
     'More 1',
     'As event',
   ])
-  expect(
-    withoutBfMarks(body).match(/<li class="deck-card">/g) ?? [],
-  ).toHaveLength(8)
+  expect(gatheringSlides(body)).toHaveLength(8)
   // Blocking an author leaves only that author's slides out.
   await orm
     .insert(blocks)
@@ -909,7 +910,7 @@ test('F45-AC38: Given one slide with the address as an event and, written with a
   ])
 })
 
-test('F45-AC4: F45-AC17: F29-AC29: Given a link that is no event on one author’s slide, When a community holds the host it was written with, Then its page shows with the community at its head, the slide’s own pages lead to it, and without the community it is gone again', async () => {
+test('F45-AC4: F45-AC55: F29-AC29: Given a link that is no event on one author’s slide, When a community holds the host it was written with, Then its page shows with the community over its heading, the slide’s own pages lead to it, and without the community it is gone again', async () => {
   await seedPublic(db, 'talk', 100, 'Owner talk')
   await seedPublic(db, 'www', 200, 'Owner www')
   await add('talk', POST, 'A post', owner, 'article')
@@ -928,11 +929,11 @@ test('F45-AC4: F45-AC17: F29-AC29: Given a link that is no event on one author�
   expect(shown.status).toBe(200)
   const body = (await shown.text()).replace(/\s+/g, ' ')
   expect(compactCardNames(body)).toEqual(['Owner talk'])
-  expect(body).toMatch(
-    /<p class="event-community">.*?<a href="\/@example">Example<\/a>/,
-  )
-  expect(body).toContain('aria-label="Example のカバー画像"')
-  expect(body).not.toContain('このグループのコミュニティはまだありません')
+  expect(gatheringHead(body)).toMatchObject({
+    whose: 'EExample',
+    community: '/@example',
+    ways: [{ text: 'リンク先を見る ↗' }],
+  })
   // The row of the link names the community (F29-AC29).
   expect(await manage()).toContain('Example のページに並びます。')
   // A link in a community is a card to its page (F45-AC45).

@@ -53,6 +53,7 @@ import {
   relatedLinkEvents,
   relatedLinks,
 } from '../db/schema'
+import { chosenColoursSchema } from '../decks/chosen-colours'
 import { deckSlugSchema } from '../decks/deck-id'
 import { notHiddenOf } from '../publication/takedown-store'
 import { handleSchema } from '../share/handle'
@@ -161,6 +162,16 @@ const talkSchema = z
   .and(listedSourceSchema)
 export type EventTalk = z.infer<typeof talkSchema>
 
+/** The same as the page of a gathering shows it: whose it is, in its colours. */
+const gatheredTalkSchema = z
+  .object({
+    deckId: z.string(),
+    authorName: z.string().nullable(),
+    colours: chosenColoursSchema,
+  })
+  .and(talkSchema)
+export type GatheredTalk = z.infer<typeof gatheredTalkSchema>
+
 // When a deck was first published; a deck published before the column was
 // added has the time its public version became ready.
 const publishedAt = sql<number>`coalesce(${decks.first_published_at}, ${listedAt})`
@@ -192,6 +203,8 @@ const publicTalks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,
       avatarUrl: authorFaceFields,
+      authorName: profiles.name,
+      colours: decks.colours,
       linkHost: relatedLinkEvents.host,
       linkTitle: relatedLinks.title,
       gatherKey: relatedLinks.gather_key,
@@ -211,9 +224,9 @@ export type LinkPage = Readonly<{
   event: NamedEvent & Readonly<{ id: number | null }>
   /** Where the page leads readers. */
   source: string
-  talks: readonly EventTalk[]
+  talks: readonly GatheredTalk[]
   linkHosts: ReadonlySet<string>
-  /** The community the link is in, which heads the page (F45-AC17). */
+  /** The community the link is in, named over the heading (F45-AC55). */
   community: EventCommunityView | null
 }>
 
@@ -314,7 +327,7 @@ export async function readEventPage(
       event,
       firstLinkHost: links[0]?.linkHost ?? null,
     }),
-    talks: talkSchema.array().parse(decksOnce).sort(newestFirst),
+    talks: gatheredTalkSchema.array().parse(decksOnce).sort(newestFirst),
     linkHosts: new Set(links.map((row) => row.linkHost)),
     community: shownWith.get(eventId) ?? null,
   }
@@ -376,6 +389,8 @@ const gatheredLinks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,
       avatarUrl: authorFaceFields,
+      authorName: profiles.name,
+      colours: decks.colours,
       linkTitle: relatedLinks.title,
       href: relatedLinks.sanitized_url,
       linkHost: relatedLinks.link_host,
@@ -466,8 +481,8 @@ export async function readGatheredPage(
   return {
     event: { id: storedEvent?.id ?? null, ...heading },
     source,
-    talks: talkSchema.array().parse(decksOnce),
-    // Only an event's group is offered a community (F45-AC27).
+    talks: gatheredTalkSchema.array().parse(decksOnce),
+    // Only an event's group is offered a community (F45-AC57).
     linkHosts: new Set(),
     community,
   }
