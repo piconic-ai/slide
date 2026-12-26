@@ -121,12 +121,14 @@ test.each(['/@nobody', '/@owner/missing', '/@owner/%00'])(
   },
 )
 
-test.each(['/@owner/talk', '/@owner/missing'])(
+test.each([
+  // A slide that a page of ours leads to waits for its cover (F53-AC4).
+  ['/@owner/talk', 'Sec-Fetch-Dest, Sec-Fetch-Site, Accept-Language, Cookie'],
+  ['/@owner/missing', 'Sec-Fetch-Dest, Accept-Language, Cookie'],
+])(
   'Given %s, When answered, Then caches keep each language apart, and a deck frame’s request apart from a reader’s',
-  async (path) => {
-    expect((await get(path)).headers.get('Vary')).toBe(
-      'Sec-Fetch-Dest, Accept-Language, Cookie',
-    )
+  async (path, vary) => {
+    expect((await get(path)).headers.get('Vary')).toBe(vary)
   },
 )
 
