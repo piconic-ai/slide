@@ -105,7 +105,7 @@ export function HomeSlides(props: {
     else if (remembered !== query) {
       // Once they are here: what the posters show by then counts.
       remembered = query
-      rememberPress('slides')
+      rememberPress('slides', section)
     }
   })
   // Set on the client only: the request never runs on the server.
@@ -119,7 +119,7 @@ export function HomeSlides(props: {
     if (failed()) load()
     else if (list().next) setAsked(list().next)
     // It only showed the rest of the first ones.
-    else rememberPress('slides')
+    else rememberPress('slides', section)
   }
   return (
     <section

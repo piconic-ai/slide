@@ -24,7 +24,7 @@ export function MorePosters(props: { lang: Lang; next: GatheringAfter }) {
     const last = list.lastElementChild
     try {
       const then = await addPosters(list, after)
-      rememberPress('posters')
+      rememberPress('posters', list)
       keepFocus(
         button,
         () => setNext(then),
