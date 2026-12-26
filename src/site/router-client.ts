@@ -73,8 +73,11 @@ const policyOfDocument = async () => {
 }
 /** A link leads on from the policy of the page last moved in (F44-AC58). */
 let ofPage: string | null | undefined
-/** What the pages asked for said about themselves, until one is moved in. */
-const policies = new Map<string, string>()
+/** What the pages asked for said about themselves, by their addresses. */
+const asked = new Map<
+  string,
+  Readonly<{ policy: string; scripts: readonly string[] }>
+>()
 const withoutHash = (href: string) => href.split('#')[0] ?? href
 
 /**
@@ -86,6 +89,32 @@ const loadWhole = () => {
   readAnew()
   return new Promise<Response>(() => {})
 }
+
+/**
+ * The scripts of the parts that are on their way. The router would have a page
+ * that is on the screen already wait for them before it gets its entry: a reader
+ * who went back at once would leave the page before it as well, and one who went on
+ * would not find it again. So they are waited for once it has its entry, also those
+ * of its parts that the page before had asked for.
+ */
+const coming = new Map<string, Promise<unknown>>()
+/**
+ * Those that did not come. The router takes each for loaded, and asks for it no
+ * more: it is asked for again with the next page that uses it.
+ */
+const lost = new Set<string>()
+const askFor = (path: string) => {
+  coming.set(
+    path,
+    import(path).catch(() => lost.add(path)),
+  )
+}
+/** The scripts of the page on screen. */
+let scripts: readonly string[] = []
+/** Counts the pages that are moved in, and the last that has got its entry. */
+let moves = 0
+let settled = 0
+const OPEN_MENU = 'details[data-menu][open]'
 
 const options: RouterOptions = {
   // A page moved in runs under the policy of the page before it, so a page
@@ -100,17 +129,20 @@ const options: RouterOptions = {
         ?.getAttribute('href') ?? null
     if (response.headers.get('X-Service-Stylesheet') !== stylesheet)
       return loadWhole()
-    const incoming = response.headers.get('Content-Security-Policy')
+    const policy = response.headers.get('Content-Security-Policy')
     ofDocument ??= await policyOfDocument()
     const here = isReturning() ? ofDocument : (ofPage ?? ofDocument)
-    const hasForm = regionHasForm(await response.clone().text())
+    const html = await response.clone().text()
     if (
-      incoming === null ||
+      policy === null ||
       here === null ||
-      !policyCovers(here, incoming, hasForm)
+      !policyCovers(here, policy, regionHasForm(html))
     )
       return loadWhole()
-    policies.set(withoutHash(response.url), incoming)
+    asked.set(withoutHash(response.url), {
+      policy,
+      scripts: html.match(/[^"]+\.js(?=")/g) ?? [],
+    })
     expectPage()
     noteName(response.url)
     return response
@@ -135,9 +167,24 @@ const options: RouterOptions = {
   cacheStaleMs: 0,
   // The client runtime is the one the components were built against; it is
   // loaded only when the page that moved in has components.
+  loadModule: async (script) => askFor(new URL(script).pathname),
   rehydrate: async (region) => {
-    settle()
-    ofPage = policies.get(withoutHash(location.href))
+    const move = moves
+    // Once for all the regions of a page: by the second, the reader may be on
+    // their way back, on the entry of another page.
+    if (settled !== move) {
+      settled = move
+      settle()
+      const page = asked.get(withoutHash(location.href))
+      ofPage = page?.policy
+      scripts = page?.scripts ?? []
+      for (const path of scripts) if (lost.delete(path)) askFor(path)
+    }
+    await Promise.all(
+      [...coming].map(([path, part]) => scripts.includes(path) && part),
+    )
+    // The reader has gone on meanwhile, to a page that starts its own parts.
+    if (move !== moves) return
     if (hasIslands(region)) {
       const runtime = await import('@barefootjs/client/runtime')
       runtime.rehydrateScope(region)
@@ -145,8 +192,12 @@ const options: RouterOptions = {
     slidePage()?.mount(region)
   },
   dispose: async (region) => {
+    moves += 1
     arrive()
     moveName()
+    // The menu that the page was chosen from is in the header, which stays.
+    for (const menu of document.querySelectorAll<HTMLDetailsElement>(OPEN_MENU))
+      menu.open = false
     if (hasIslands(region)) {
       const runtime = await import('@barefootjs/client/runtime')
       runtime.disposeScope(region)
