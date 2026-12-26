@@ -13,6 +13,16 @@ import { POP, POP_MS } from './springs'
 /** The way of the cover, which does not swing. */
 const SET = { duration: 230, easing: 'cubic-bezier(0.2, 0.85, 0.25, 1)' }
 const VEIL_MS = 90
+/** The keys that would move the list under what is over it. */
+const SCROLLING = [
+  ' ',
+  'ArrowDown',
+  'ArrowUp',
+  'End',
+  'Home',
+  'PageDown',
+  'PageUp',
+]
 /**
  * After so long without the page of the slide, a press gives the list back. Only
  * Chromium tells a page that its reader stopped the browser from leaving it.
@@ -51,6 +61,28 @@ function headerCopy() {
   return copy
 }
 
+/** As many pixels as a small cover has. */
+const PICTURE_WIDTH = 960
+
+/**
+ * The picture of a slide as the list has it now, translated where it is so. It is
+ * drawn, as a browser may ask the service again before it shows an address twice.
+ */
+function pictureOf(face: HTMLElement) {
+  const shown = [
+    ...face.querySelectorAll<HTMLImageElement>('img:not([data-preview-image])'),
+  ].findLast(({ naturalWidth, hidden }) => naturalWidth > 0 && !hidden)
+  if (!shown) return null
+  const picture = document.createElement('canvas')
+  const { naturalWidth, naturalHeight } = shown
+  picture.width = PICTURE_WIDTH
+  picture.height = Math.round((PICTURE_WIDTH * naturalHeight) / naturalWidth)
+  picture
+    .getContext('2d')
+    ?.drawImage(shown, 0, 0, picture.width, picture.height)
+  return picture
+}
+
 /** The page of the slide with its cover, or its title where there is none. */
 function draw(link: HTMLAnchorElement): Opening | null {
   const face = link.firstElementChild
@@ -70,17 +102,9 @@ function draw(link: HTMLAnchorElement): Opening | null {
   over.innerHTML = ROOM
   const header = headerCopy()
   if (header) over.insertBefore(header, over.firstChild)
-  over.querySelector('.slide-title')!.textContent =
-    link.getAttribute('aria-label')
-  const cover = face.querySelector<HTMLImageElement>('img[data-cover]')
-  if (cover?.naturalWidth && !cover.hidden) {
-    const image = new Image()
-    // It is here already, and shows from the first frame on.
-    image.decoding = 'sync'
-    image.referrerPolicy = cover.referrerPolicy
-    image.src = cover.currentSrc
-    over.querySelector('.slide-face')!.appendChild(image)
-  }
+  over.querySelector('.slide-title')!.textContent = face.textContent
+  const picture = pictureOf(face)
+  if (picture) over.querySelector('.slide-face')!.appendChild(picture)
   const stage = over.querySelector<HTMLElement>('.stage')!
   return { link, face, over, stage, since: performance.now(), way: 'drawn' }
 }
@@ -235,7 +259,9 @@ export function mountOpenSlides() {
 
   window.addEventListener('click', pressed, true)
   window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') giveUp()
+    if (event.key === 'Escape') return giveUp()
+    if (opening && opening.way !== 'back' && SCROLLING.includes(event.key))
+      event.preventDefault()
   })
   const { navigation } = window as { navigation?: EventTarget }
   navigation?.addEventListener('navigateerror', () => {

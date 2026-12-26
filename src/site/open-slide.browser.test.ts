@@ -1,10 +1,16 @@
 import type { Browser, Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
+import { addExternalTalk } from '../communities/external-talk-store'
 import { seedCommunity, seedTalkLink } from '../communities/test-communities'
 import { drawnCovers } from '../covers/test-drawn-covers'
 import { applyMigrations } from '../db/test-migrations'
 import { openPage } from '../drops/test-browser'
-import { seedPublic, signIn, testEnv } from '../publication/test-support'
+import {
+  OWNER_ID,
+  seedPublic,
+  signIn,
+  testEnv,
+} from '../publication/test-support'
 import { openTestBrowser } from '../test-open-browser'
 import { stylesApplied } from '../test-page-ready'
 import { getPlatformProxy } from '../test-platform'
@@ -36,6 +42,17 @@ beforeAll(async () => {
       title: 'Meetup #1',
     })
   }
+  // On another site, with nobody named.
+  await addExternalTalk(db, {
+    meetingUrl: 'https://meetup.connpass.com/event/2/',
+    url: 'https://slides.example/nobody',
+    title: 'Talk elsewhere',
+    presenter: '',
+    communityId: 1,
+    addedBy: OWNER_ID,
+    playerUrl: null,
+    now: 200,
+  })
   browser = await openTestBrowser()
 }, 60_000)
 afterAll(async () => {
@@ -57,17 +74,18 @@ type Laid = Readonly<{
   logo: Box
 }>
 
-/** The list, with every cover it shows there, on a screen of a size. */
+/** The list, with the first covers there, on a screen of a size. */
 async function list(
   path: string,
   size: Readonly<{ width: number; height: number }>,
   hold?: Promise<void>,
+  covers = 2,
 ) {
   const context = await browser.newContext({ locale: 'ja-JP', viewport: size })
   const { page } = await openPage(browser, env, path, {
     context,
     hold: (_method, path) =>
-      /^\/@[^/]+\/[^/]+$/.test(path) ? hold : undefined,
+      /^\/(@[^/]+|view\/[^/]+)\/[^/]+$/.test(path) ? hold : undefined,
   })
   await stylesApplied(page)
   await expect
@@ -82,17 +100,17 @@ async function list(
           ),
       POLL,
     )
-    .toBeGreaterThan(1)
+    .toBeGreaterThanOrEqual(covers)
   return page
 }
 
 /**
  * Presses the first slide, and tells what is over the list at once and where it
- * all has come to rest. It is asked for before the press: a page that is about to
+ * all comes to rest. It is asked for before the press: a page that is about to
  * leave answers nothing new.
  */
 const pressed = (page: Page) =>
-  page.evaluate(async () => {
+  page.evaluate(() => {
     const box = (element: Element) => {
       const { left, top, width, height } = element.getBoundingClientRect()
       return { left, top, width, height }
@@ -111,12 +129,15 @@ const pressed = (page: Page) =>
         ),
       ),
     }
-    await Promise.all(moves.map((move) => move.finished))
+    // WebKit lets no time pass on a page that it is about to leave.
+    for (const move of moves) move.finish()
     const discs = [...over.querySelectorAll('.opening-disc')]
     return {
       cover,
       start,
-      drawn: stage.querySelector('img')!.naturalWidth,
+      picture: stage.querySelector('canvas')
+        ? getComputedStyle(stage.querySelector('.slide-title')!).visibility
+        : null,
       rest: {
         slide: box(stage),
         discs: discs.map(box),
@@ -159,19 +180,22 @@ const near = (seen: Box, meant: Box, at: string) => {
 }
 
 test.each([
-  ['/', { width: 1280, height: 800 }],
-  ['/', { width: 390, height: 844 }],
+  ['/', { width: 1280, height: 800 }, 2],
+  ['/', { width: 390, height: 844 }, 2],
   // Low for its width: what stands on the discs comes in with them.
-  ['/link/connpass.com/event/1', { width: 1100, height: 600 }],
+  ['/link/connpass.com/event/1', { width: 1100, height: 600 }, 2],
+  // Its title alone, and nobody's name on its page.
+  ['/link/connpass.com/event/2', { width: 390, height: 844 }, 0],
 ])(
   'F53-AC1, F53-AC3, F53-AC4: Given %s in a window of %o and a page of a slide that is late, When the slide is pressed, Then its cover sets out from its place at once and comes to rest within half a second where that page has the slide, between discs of its colours',
-  async (path, size) => {
+  async (path, size, covers) => {
     const late = Promise.withResolvers<void>()
-    const page = await list(path, size, late.promise)
-    const { cover, start, rest, drawn } = await pressed(page)
+    const page = await list(path, size, late.promise, covers)
+    const { cover, start, rest, picture } = await pressed(page)
     near(start.slide, cover, 'at the start')
     expect(start.longest).toBeLessThanOrEqual(500)
-    expect(drawn).toBeGreaterThan(0)
+    // In place of the title.
+    expect(picture).toBe(covers ? 'hidden' : null)
 
     late.resolve()
     await page.locator('main .slide-page').waitFor()
@@ -206,6 +230,34 @@ const away = (page: Page) =>
     ),
   }))
 const nothing = { over: [], covers: [] }
+
+test('F53-AC4: Given a cover that the list shows translated, When its slide is pressed, Then the translated one is what moves', async () => {
+  const page = await list('/', { width: 1280, height: 800 })
+  await stay(page)
+  await page.route('**/translated.svg', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270"><path fill="red" d="M0 0h480v270H0z"/></svg>`,
+    }),
+  )
+  expect(
+    await page.evaluate(async () => {
+      const link = document.querySelector<HTMLElement>('a.slide')!
+      // It lies over the original (src/share/translated-image-client.ts).
+      const layer = new Image()
+      layer.src = '/translated.svg'
+      await layer.decode()
+      link.firstElementChild!.appendChild(layer)
+      link.click()
+      const picture = document.querySelector<HTMLCanvasElement>(
+        '.opening .slide-face > canvas',
+      )!
+      const middle = [picture.width / 2, picture.height / 2] as const
+      return [...picture.getContext('2d')!.getImageData(...middle, 1, 1).data]
+    }),
+  ).toEqual([255, 0, 0, 255])
+  await page.context().close()
+})
 
 test.each([
   [
@@ -324,11 +376,14 @@ test.each([
     )
     const request = await asked
     const given = page.waitForEvent('requestfailed', (it) => it === request)
+    // The list under it does not go with the keys.
+    await page.keyboard.press('PageDown')
     await page.keyboard.press(key)
     await given
     late.resolve()
     await expect.poll(() => new URL(page.url()).pathname, POLL).toBe(path)
     await expect.poll(() => away(page), POLL).toEqual(nothing)
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
     await page.context().close()
   },
 )
@@ -354,12 +409,27 @@ test('F53-AC6: Given a reader who wants less motion, or a press that asks for a 
         )
       return [left, document.querySelectorAll('.opening').length]
     }, keys)
+  /** Asks for less motion or not, once the page has heard of it. */
+  const calm = async (reducedMotion: 'reduce' | 'no-preference') => {
+    const heard = page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          matchMedia('(prefers-reduced-motion: reduce)').addEventListener(
+            'change',
+            () => resolve(),
+            { once: true },
+          ),
+        ),
+    )
+    await page.emulateMedia({ reducedMotion })
+    await heard
+  }
   expect(await press({ metaKey: true })).toEqual([true, 0])
   expect(await press({ ctrlKey: true })).toEqual([true, 0])
-  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await calm('reduce')
   expect(await press({})).toEqual([true, 0])
   // Where neither holds, the same press draws first.
-  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await calm('no-preference')
   expect(await press({})).toEqual([undefined, 1])
   await page.context().close()
 })

@@ -469,6 +469,9 @@ export const slidePageStyle = html`<style>
     }
     .slide-page {
       grid-template-columns: minmax(0, 1fr);
+      /* The author's row, also where nobody is named: every slide stands at the
+         same height, to which its cover moves from a list. */
+      grid-template-rows: minmax(72px, auto);
       grid-template-areas: 'author' 'slide' 'pages' 'words' 'lists';
       padding-inline: var(--pad);
     }
