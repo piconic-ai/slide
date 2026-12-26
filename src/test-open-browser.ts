@@ -1,5 +1,7 @@
 import {
   chromium,
+  firefox,
+  webkit,
   type Browser,
   type BrowserContext,
   type BrowserType,
@@ -26,8 +28,16 @@ function forgetRequestsOnClose(browser: Browser) {
   return browser
 }
 
+/** The engine that `BROWSER` names for this run. */
+function engineOfRun(): BrowserType {
+  const name = process.env.BROWSER ?? 'chromium'
+  const engine = [chromium, firefox, webkit].find((one) => one.name() === name)
+  if (!engine) throw new Error(`Unknown BROWSER: ${name}`)
+  return engine
+}
+
 /** Closing a connected browser releases only this suite's contexts and connection. */
-export async function openTestBrowser(engine: BrowserType = chromium) {
+export async function openTestBrowser(engine: BrowserType = engineOfRun()) {
   return forgetRequestsOnClose(await launchOrConnect(engine))
 }
 

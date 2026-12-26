@@ -102,10 +102,17 @@ async function external(
 /** What stands where, read at once so that nothing moves in between. */
 const measured = (page: Page) =>
   page.evaluate(() => {
+    // Firefox tells the same place with a difference far behind the point.
+    const round = (at: number) => Math.round(at * 100) / 100
     const box = (element: Element | null) => {
       if (!element) return null
       const { left, right, top, bottom } = element.getBoundingClientRect()
-      return { left, right, top, bottom }
+      return {
+        left: round(left),
+        right: round(right),
+        top: round(top),
+        bottom: round(bottom),
+      }
     }
     const name = document.querySelector('h1 > span')!
     const letters = document.createRange()
@@ -166,8 +173,10 @@ function checkName({ page, name, cards }: Seen, height: number, at: string) {
   const room = page.right - page.left
   const least = room < 620 ? 26 : 34
   const most = Math.min(height / 4, 260)
-  expect(name.left, at).toBeGreaterThanOrEqual(page.left - 1)
-  expect(name.right, at).toBeLessThanOrEqual(page.right + 1)
+  // Firefox makes the letters wider than the service counted, by a 500th.
+  const slack = 1 + room / 500
+  expect(name.left, at).toBeGreaterThanOrEqual(page.left - slack)
+  expect(name.right, at).toBeLessThanOrEqual(page.right + slack)
   expect(name.size, at).toBeGreaterThanOrEqual(least)
   if (name.size > least) expect(name.lines, at).toBe(1)
   if (name.size > least && name.size < most - 1)
