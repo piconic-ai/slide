@@ -18,7 +18,7 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
-import { scrolledTo } from '../test-page-ready'
+import { pageReady, scrolledTo } from '../test-page-ready'
 
 // The top page and the router are built by `pnpm build`; CI builds first.
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -525,6 +525,138 @@ test('F03-AC54: Given moves from the terms to the privacy policy and to the cont
     })
   })
 }, 30000)
+
+/** A request that did not end; some browsers say so of one they gave up on too. */
+const isGivenUp = (error: string) => error.startsWith('failed ')
+
+/** Has the files of the parts wait, from now on, until they come or are lost. */
+async function holdParts(page: Page) {
+  const { promise, resolve } = Promise.withResolvers<'come' | 'lost'>()
+  const asked: string[] = []
+  let isOver = false
+  await page.route('**/components/assets/**', async (route) => {
+    if (isOver) return answer(route)
+    asked.push(route.request().url())
+    await ((await promise) === 'lost' ? route.abort() : answer(route))
+  })
+  return {
+    end(how: 'come' | 'lost') {
+      isOver = true
+      resolve(how)
+    },
+    /** When all that were asked for have come and run, and what waited for them. */
+    async run() {
+      await page.evaluate(
+        `Promise.all(${JSON.stringify(asked)}.map((url) => import(url)))`,
+      )
+      await page.evaluate(
+        () =>
+          new Promise((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(done)),
+          ),
+      )
+      return asked.length
+    },
+  }
+}
+
+test('F03-AC54: Given a page on the screen whose parts are still on their way, When the reader goes back at once and the parts come first, Then the page before it is there, where they left it', async () => {
+  await withPage(null, async (page, _context, errors) => {
+    const place = () => page.evaluate(() => window.scrollY)
+    await page.setViewportSize({ width: 1280, height: 420 })
+    await page.goto(`${TEST_ORIGIN}/help`)
+    await page.goto(`${TEST_ORIGIN}/`)
+    await pageReady(page)
+    await page.evaluate(() => window.scrollTo(0, 60))
+    const parts = await holdParts(page)
+    await page.locator('.poster-name a').first().click()
+    await page.locator('.gathering').waitFor()
+    expect(path(page)).toBe('/link/meet.example/1')
+    const top = Promise.withResolvers<void>()
+    await page.route(`${TEST_ORIGIN}/`, async (route) => {
+      await top.promise
+      await answer(route)
+    })
+    await page.goBack()
+    parts.end('come')
+    expect(await parts.run()).toBeGreaterThan(0)
+    top.resolve()
+    await page.locator('.poster-name a').first().waitFor()
+    expect(path(page)).toBe('/')
+    await expect.poll(place, SETTLE).toBe(60)
+    expect(errors.filter((error) => !isGivenUp(error))).toEqual([])
+  })
+}, 30000)
+
+test('F03-AC54: Given a page that comes, When the reader goes back in that very moment, and again as the other is there, Then the page of the address is the one on the screen', async () => {
+  await withPage(null, async (page) => {
+    await page.goto(`${TEST_ORIGIN}/help`)
+    await page.goto(`${TEST_ORIGIN}/`)
+    await pageReady(page)
+    /** Turns back, or on, in the task after the next page has been put there. */
+    const turnAsItComes = (by: -1 | 1) =>
+      page.evaluate((by) => {
+        const main = document.querySelector('main')!
+        new MutationObserver((_, observer) => {
+          observer.disconnect()
+          setTimeout(() => history.go(by))
+        }).observe(main, { childList: true })
+      }, by)
+    const settled = () =>
+      page.evaluate(() => {
+        const isMoving =
+          document.documentElement.hasAttribute('data-bf-navigating')
+        const at = document.querySelector('.gathering') ? 'gathering' : 'top'
+        return `${location.pathname} ${isMoving ? 'moving' : at}`
+      })
+    await turnAsItComes(-1)
+    await page.locator('.poster-name a').first().click()
+    await expect.poll(settled, SETTLE).toBe('/ top')
+    await turnAsItComes(-1)
+    await page.goForward()
+    await expect.poll(settled, SETTLE).toBe('/ top')
+    await page.goForward()
+    await expect.poll(settled, SETTLE).toBe('/link/meet.example/1 gathering')
+    await turnAsItComes(1)
+    await page.goBack()
+    await expect.poll(settled, SETTLE).toBe('/link/meet.example/1 gathering')
+  })
+}, 30000)
+
+test.each([
+  ['are still on their way', 'come'],
+  ['are lost on their way', 'lost'],
+] as const)(
+  'F03-AC54: Given a page chosen from the menu whose parts %s, When the reader goes on and then back, Then that page is there and works, and the menu was closed as it came',
+  async (_, end) => {
+    await withPage(ownerSession, async (page, _context, errors) => {
+      const heading = () => page.locator('main h1').first().textContent()
+      await page.goto(`${TEST_ORIGIN}/`)
+      await waitForHeader(page)
+      const top = await heading()
+      const parts = await holdParts(page)
+      const menu = page.locator('.site-header details[data-menu]')
+      await menu.locator('summary').click()
+      await menu.locator('a[href="/my/slides"]').click()
+      await expect.poll(heading, SETTLE).not.toBe(top)
+      const slides = await heading()
+      expect(path(page)).toBe('/my/slides')
+      expect(await menu.getAttribute('open')).toBeNull()
+      await page.locator('main a[href^="/my/slides/"]').first().click()
+      await expect.poll(heading, SETTLE).not.toBe(slides)
+      parts.end(end)
+      await page.goBack()
+      await expect.poll(heading, SETTLE).toBe(slides)
+      expect(path(page)).toBe('/my/slides')
+      const choose = page.locator('[data-drop-choose]')
+      await expect.poll(() => choose.isEnabled(), SETTLE).toBe(true)
+      const lost = errors.filter((error) => error.includes('/assets/'))
+      expect(lost.length > 0).toBe(end === 'lost')
+      expect(errors.filter((error) => !isGivenUp(error))).toEqual([])
+    })
+  },
+  30000,
+)
 
 test('F03-AC55: Given a visitor who is not signed in, When they press the way in, Then the page is loaded whole, to the sign-in', async () => {
   await withPage(null, async (page) => {
