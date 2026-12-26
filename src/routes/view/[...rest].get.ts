@@ -16,6 +16,7 @@ import {
   externalDocumentPath,
 } from '../../communities/external-document'
 import { readExternalDocument } from '../../communities/external-document-store'
+import { openedSlideScript } from '../../share/opened-slide-page'
 import { servicePage } from '../../site/service-page'
 import { coloursOf } from '../../decks/slide-colours'
 import { externalDocumentBody } from '../../communities/external-document-page'
@@ -165,6 +166,7 @@ export default defineHandler(
         'wide',
         {
           pageClass: 'viewer',
+          head: openedSlideScript,
           colours: coloursOf(normalizedUrlOf(document.registered.url)),
           upload: 'none',
           languageSwitchUrl: new URL(

@@ -1,3 +1,4 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
@@ -45,6 +46,8 @@ export default defineConfig({
       input: {
         router: resolve(HERE, 'src/site/router-client.ts'),
         'picture-client': resolve(HERE, 'src/profile/picture-client.ts'),
+        // Before the page of a slide is drawn (src/share/opened-slide-page.tsx).
+        'opened-slide': resolve(HERE, 'src/share/opened-slide-client.ts'),
       },
       output: {
         entryFileNames: (chunk) =>
@@ -67,6 +70,24 @@ export default defineConfig({
       async handleHotUpdate({ file, server }) {
         if (serviceCssInputs(HERE).includes(file))
           await writeServiceCss(HERE, server)
+      },
+    },
+    // Asked for on every page of a slide, so its name changes with it and a
+    // browser keeps it. The pages read the name from here.
+    {
+      name: 'slide-opened-slide',
+      apply: 'build',
+      writeBundle(_, bundle) {
+        const chunk = Object.values(bundle).find(
+          (file) => file.type === 'chunk' && file.name === 'opened-slide',
+        )
+        if (chunk?.type !== 'chunk' || chunk.imports.length > 0)
+          throw new Error('opened-slide-client.ts loads another file')
+        mkdirSync(resolve(HERE, 'dist'), { recursive: true })
+        writeFileSync(
+          resolve(HERE, 'dist/opened-slide.json'),
+          JSON.stringify({ src: `/components/${chunk.fileName}` }),
+        )
       },
     },
     // The static top page names the hashed client chunks, so it is written

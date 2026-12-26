@@ -97,6 +97,13 @@ export const slidePageStyle = html`<style>
   .slide-page > .stage > :is(iframe, .deck-cover) {
     max-height: none;
   }
+  /* The cover a list was left by, until the slides are there. */
+  .opened-cover {
+    position: absolute;
+    inset: 0;
+    aspect-ratio: auto;
+    pointer-events: none;
+  }
   /* Where a slide is that cannot be shown here: as large as a slide. */
   .slide-page > .stage > .source-fallback {
     box-sizing: border-box;

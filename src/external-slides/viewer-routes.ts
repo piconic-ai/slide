@@ -24,6 +24,7 @@ import { externalCoverHead } from './cover-routes'
 import { externalSharePath } from './share-path'
 import { langOf } from '../site/lang'
 import { SERVICE_NAME } from '../site/service'
+import { openedSlideScript } from '../share/opened-slide-page'
 import { servicePage } from '../site/service-page'
 import type {
   readClaimedDocument,
@@ -202,7 +203,7 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
       // The address tells it apart, as on the posters.
       colours: deckColours({ id: doc.key, colours: doc.colours }),
       upload: 'none',
-      head: html`${view.head ?? ''}${
+      head: html`${openedSlideScript}${view.head ?? ''}${
         doc.description
           ? html`<meta name="description" content="${doc.description}" />
               <meta property="og:description" content="${doc.description}" />`

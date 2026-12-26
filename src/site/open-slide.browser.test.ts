@@ -1,4 +1,4 @@
-import type { Browser, Page } from 'playwright'
+import type { Browser, Locator, Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { addExternalTalk } from '../communities/external-talk-store'
 import { seedCommunity, seedTalkLink } from '../communities/test-communities'
@@ -135,9 +135,10 @@ const pressed = (page: Page) =>
     return {
       cover,
       start,
-      picture: stage.querySelector('canvas')
-        ? getComputedStyle(stage.querySelector('.slide-title')!).visibility
-        : null,
+      shown: [
+        stage.querySelectorAll('canvas').length,
+        stage.querySelector('.slide-title')!.textContent,
+      ],
       rest: {
         slide: box(stage),
         discs: discs.map(box),
@@ -191,11 +192,10 @@ test.each([
   async (path, size, covers) => {
     const late = Promise.withResolvers<void>()
     const page = await list(path, size, late.promise, covers)
-    const { cover, start, rest, picture } = await pressed(page)
+    const { cover, start, rest, shown } = await pressed(page)
     near(start.slide, cover, 'at the start')
     expect(start.longest).toBeLessThanOrEqual(500)
-    // In place of the title.
-    expect(picture).toBe(covers ? 'hidden' : null)
+    expect(shown).toEqual(covers ? [1, ''] : [0, 'Talk elsewhere'])
 
     late.resolve()
     await page.locator('main .slide-page').waitFor()
@@ -216,12 +216,10 @@ const stay = (page: Page) =>
   page.evaluate(() =>
     document.addEventListener('click', (event) => event.preventDefault()),
   )
-/** The titles of what is over the list, and the covers that are away from it. */
+/** How much is over the list, and the titles of the covers that are away from it. */
 const away = (page: Page) =>
   page.evaluate(() => ({
-    over: [...document.querySelectorAll('.opening')].map(
-      (over) => over.querySelector('.slide-title')!.textContent,
-    ),
+    over: document.querySelectorAll('.opening').length,
     covers: [...document.querySelectorAll<HTMLElement>('a.slide')].flatMap(
       (link) =>
         getComputedStyle(link.firstElementChild!).visibility === 'hidden'
@@ -229,7 +227,7 @@ const away = (page: Page) =>
           : [],
     ),
   }))
-const nothing = { over: [], covers: [] }
+const nothing = { over: 0, covers: [] }
 
 test('F53-AC4: Given a cover that the list shows translated, When its slide is pressed, Then the translated one is what moves', async () => {
   const page = await list('/', { width: 1280, height: 800 })
@@ -283,7 +281,7 @@ test.each([
     const card = page.locator('a.slide').nth(1)
     const before = await card.boundingBox()
     await card.press('Enter')
-    expect(await away(page)).toEqual({ over: ['Talk 2'], covers: ['Talk 2'] })
+    expect(await away(page)).toEqual({ over: 1, covers: ['Talk 2'] })
 
     await page.evaluate(happens)
     // Under it the list can be pressed while the slide is on its way.
@@ -315,9 +313,9 @@ test('F53-AC8: Given a slide being opened, When a press falls on it, Enter is he
   await page.mouse.click(640, 400)
   await slides.nth(0).press('Enter')
   expect(await page.locator('.opening[data-first]').count()).toBe(1)
-  expect(await away(page)).toEqual({ over: ['Talk 1'], covers: ['Talk 1'] })
+  expect(await away(page)).toEqual({ over: 1, covers: ['Talk 1'] })
   await slides.nth(2).press('Enter')
-  expect(await away(page)).toEqual({ over: ['Talk 3'], covers: ['Talk 3'] })
+  expect(await away(page)).toEqual({ over: 1, covers: ['Talk 3'] })
   await page.evaluate(() => window.dispatchEvent(new PopStateEvent('popstate')))
   expect(await away(page)).toEqual(nothing)
 
@@ -440,5 +438,100 @@ test('F53-AC6, F53-AC7: Given a reader who wants less motion, a press that asks 
   expect(await press({})).toEqual([true, 0])
   // Where none of it holds, the same press draws first.
   expect(await press({})).toEqual([undefined, 1])
+  await page.context().close()
+})
+
+/** Sooner than a cover goes when nothing says that its slides are there. */
+const SOON = { state: 'detached', timeout: 5_000 } as const
+
+test.each([
+  ['have loaded', '<p>slides</p>', undefined],
+  // Before all of it has loaded, once they can be turned.
+  [
+    'say where they are',
+    `<img src="/late.png"><script>parent.postMessage({ type: 'slide:page', page: 1 }, '*')</script>`,
+    '/late.png',
+  ],
+] as const)(
+  'F53-AC1, F53-AC4: Given a slide opened from a list whose page comes before its slides, When the slides %s, Then the cover of the list stood where the slide is until then, and a page that is read again shows none',
+  async (_, slides, never) => {
+    const page = await list('/link/connpass.com/event/1', {
+      width: 1280,
+      height: 800,
+    })
+    const there = Promise.withResolvers<void>()
+    await page.route(/content\.example/, async (route) => {
+      await (route
+        .request()
+        .url()
+        .endsWith(never ?? '-')
+        ? new Promise(() => {})
+        : there.promise)
+      await route.fulfill({ contentType: 'text/html', body: slides })
+    })
+    /** A picture of 20 by 20 fields, by the colour of each. */
+    const fields = (of: Locator) =>
+      of.evaluate((picture: HTMLImageElement | HTMLCanvasElement) => {
+        const canvas = document.createElement('canvas')
+        ;[canvas.width, canvas.height] = [480, 270]
+        const seen = canvas.getContext('2d')!
+        seen.drawImage(picture, 0, 0, 480, 270)
+        return Array.from({ length: 400 }, (_, n) => {
+          const [x, y] = [(n % 20) * 24 + 12, Math.floor(n / 20) * 13.5 + 7]
+          return [...seen.getImageData(x, y, 1, 1).data]
+        }).flat()
+      })
+    const link = page.locator('a.slide').first()
+    const cover = await fields(link.locator('img[data-cover]'))
+    await link.click()
+    await page.locator('main .slide-page').waitFor()
+    await stylesApplied(page)
+    const shown = page.locator('.stage > .opened-cover')
+    // Its script comes before the first picture of the page is drawn.
+    expect(await page.locator('head > script[blocking="render"]').count()).toBe(
+      1,
+    )
+    const seen = await fields(shown.locator('canvas'))
+    const apart = seen.map((colour, n) => Math.abs(colour - cover[n]!))
+    expect(apart.reduce((sum, one) => sum + one) / apart.length).toBeLessThan(8)
+    const [over, stage] = [
+      await shown.boundingBox(),
+      await page.locator('.stage').boundingBox(),
+    ]
+    expect(over!.width).toBeCloseTo(stage!.width, 0)
+    expect(over!.height).toBeCloseTo(stage!.height, 0)
+
+    there.resolve()
+    await shown.waitFor(SOON)
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await page.locator('main .slide-page').waitFor()
+    expect(await shown.count()).toBe(0)
+    await page.context().close()
+  },
+)
+
+test('F53-AC4: Given a slide opened from a list whose slides loaded before the script that shows their cover, When that script runs, Then the cover does not stay over them', async () => {
+  const page = await list('/link/connpass.com/event/1', {
+    width: 1280,
+    height: 800,
+  })
+  const loaded = Promise.withResolvers<void>()
+  await page.route(/\/opened-slide[^/]*\.js$/, async (route) => {
+    await loaded.promise
+    await route.fallback()
+  })
+  await page.route(/content\.example/, (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<p>slides</p>' }),
+  )
+  await page.locator('a.slide').first().click()
+  await page
+    .frameLocator('iframe#deck')
+    .locator('p')
+    .waitFor({ state: 'attached' })
+  await page.frame({ url: /content\.example/ })!.waitForLoadState('load')
+  loaded.resolve()
+  // It has taken what the list left for it.
+  await page.waitForFunction(() => !sessionStorage.getItem('opened-slide'))
+  await page.locator('.stage > .opened-cover').waitFor(SOON)
   await page.context().close()
 })

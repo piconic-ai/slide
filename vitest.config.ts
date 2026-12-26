@@ -97,8 +97,10 @@ export default mergeConfig(
           // Runs in the browser, in the bundle /components/assets/router.js;
           // src/site/router.browser.test.ts drives it, where v8 cannot see it.
           '**/src/site/router-client.ts',
-          // In the same bundle; src/site/open-slide.browser.test.ts drives it.
+          // In the same bundle, and what it hands over to on the page of a
+          // slide; src/site/open-slide.browser.test.ts drives both.
           '**/src/site/open-slide-client.ts',
+          '**/src/share/opened-slide-client.ts',
         ],
         reporter: ['text-summary', 'json-summary'],
         reportsDirectory: 'coverage',

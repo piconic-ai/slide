@@ -34,7 +34,7 @@ export const openSlideStyle = html`<style>
     transform-origin: 0 0;
   }
   /* The page has no line around the slide. */
-  .opening .slide-face::after {
+  :is(.opening .slide-face, .opened-cover)::after {
     content: none;
   }
 </style>`

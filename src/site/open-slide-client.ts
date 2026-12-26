@@ -1,3 +1,9 @@
+import { lettersOf } from '../share/opened-picture-write'
+import {
+  OPENED_SLIDE,
+  type OpenedPicture,
+  type OpenedSlide,
+} from '../share/opened-slide'
 import { POP, POP_MS } from './springs'
 
 /**
@@ -79,9 +85,12 @@ function pictureOf(face: HTMLElement) {
   const { naturalWidth, naturalHeight } = shown
   picture.width = PICTURE_WIDTH
   picture.height = Math.round((PICTURE_WIDTH * naturalHeight) / naturalWidth)
-  picture
-    .getContext('2d')
-    ?.drawImage(shown, 0, 0, picture.width, picture.height)
+  const brush = picture.getContext('2d')
+  if (!brush) return null
+  // What a picture leaves open shows the ground of the list.
+  brush.fillStyle = getComputedStyle(face).backgroundColor
+  brush.fillRect(0, 0, picture.width, picture.height)
+  brush.drawImage(shown, 0, 0, picture.width, picture.height)
   return picture
 }
 
@@ -104,11 +113,51 @@ function draw(link: HTMLAnchorElement): Opening | null {
   over.innerHTML = ROOM
   const header = headerCopy()
   if (header) over.insertBefore(header, over.firstChild)
-  over.querySelector('.slide-title')!.textContent = face.textContent
+  const stage = over.querySelector<HTMLElement>('.stage')!
+  const since = performance.now()
+  const drawn: Opening = { link, face, over, stage, since, way: 'drawn' }
+  dress(drawn)
+  return drawn
+}
+
+/** Shows the slide as its cover once the list has it, by its title until then. */
+function dress({ face, over }: Opening) {
+  if (over.querySelector('.stage canvas')) return
   const picture = pictureOf(face)
   if (picture) over.querySelector('.slide-face')!.appendChild(picture)
-  const stage = over.querySelector<HTMLElement>('.stage')!
-  return { link, face, over, stage, since: performance.now(), way: 'drawn' }
+  // The letters of a title that nobody sees would be asked for all the same.
+  over.querySelector('.slide-title')!.textContent = picture
+    ? ''
+    : face.textContent
+}
+
+/** A picture for the page of the slide, no larger than it needs. */
+function handedOver(picture: HTMLCanvasElement): OpenedPicture | null {
+  const width = 480
+  const height = Math.round((width * picture.height) / picture.width)
+  const small = document.createElement('canvas')
+  small.width = width
+  small.height = height
+  const brush = small.getContext('2d', { willReadFrequently: true })
+  if (!brush) return null
+  brush.drawImage(picture, 0, 0, width, height)
+  const { data } = brush.getImageData(0, 0, width, height)
+  return { width, height, letters: lettersOf(data) }
+}
+
+/** Has the page of the slide show the same until the slides are there. */
+function handOver({ link, face, over }: Opening) {
+  const picture = over.querySelector<HTMLCanvasElement>('.stage canvas')
+  const opened: OpenedSlide = {
+    path: new URL(link.href).pathname,
+    title: face.textContent,
+    picture: picture && handedOver(picture),
+  }
+  try {
+    sessionStorage.setItem(OPENED_SLIDE, JSON.stringify(opened))
+  } catch {
+    // Without it the page begins as it does for everyone else.
+  }
 }
 
 /** What puts the slide where its cover is in the list; null if that is gone. */
@@ -195,6 +244,7 @@ export function mountOpenSlides() {
     mine.way = 'back'
     // What is under it can be pressed from here on.
     mine.over.inert = true
+    dress(mine)
     // Where it moves to, also when it had not come to rest yet.
     for (const move of mine.over.getAnimations({ subtree: true })) move.cancel()
     const to = calm.matches ? null : atCover(mine)
@@ -237,6 +287,8 @@ export function mountOpenSlides() {
     if (opening !== mine || mine.way === 'back') return
     mine.way = 'followed'
     follow(link)
+    // The browser is asking for the page meanwhile.
+    handOver(mine)
   }
 
   function pressed(event: MouseEvent) {
