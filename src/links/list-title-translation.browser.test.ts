@@ -234,6 +234,22 @@ for (const width of [390, 1280]) {
       expect(await opacity()).toBe('1')
       expect(await image.isVisible()).toBe(true)
       expect(await positions(page)).toEqual(before)
+      // The disc of the first cover looks out behind these words, not over them.
+      await rows.first().locator('a.slide').focus()
+      expect(
+        await notice.evaluate((line) => {
+          const words = line.querySelector('p')!
+          const { left, top, height } = words.getBoundingClientRect()
+          return [
+            Number(getComputedStyle(line).zIndex) >
+              Number(getComputedStyle(document.activeElement!).zIndex),
+            getComputedStyle(words).backgroundColor,
+            words.contains(
+              document.elementFromPoint(left + 4, top + height / 2),
+            ),
+          ]
+        }),
+      ).toEqual([true, 'rgb(255, 255, 255)', true])
       await button.click()
       await expect.poll(() => labels(page)).toEqual(pairs(failed.title))
       expect(await button.count()).toBe(0)

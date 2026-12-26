@@ -77,6 +77,16 @@ export const slideListStyle = html`<style>
     }
   }
 
+  /* The line over a list that says its titles are translated: the disc of the
+     first cover reaches up to it, and goes behind its words. */
+  [data-viewer-translation]:has(+ [data-list-panel] > .slide-list) {
+    position: relative;
+    z-index: 2;
+  }
+  [data-viewer-translation]:has(+ [data-list-panel] > .slide-list) p {
+    background: var(--background);
+  }
+
   /* Under a cover: who spoke, and at the right end what else can be done. It
      stands over the disc that looks out from the corner above it. On a phone the
      menu hangs from this line and is no wider (.action-menu). */
