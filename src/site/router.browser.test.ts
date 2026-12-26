@@ -18,7 +18,7 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
-import { scrolledTo } from '../test-page-ready'
+import { pageReady, scrolledTo } from '../test-page-ready'
 
 // The top page and the router are built by `pnpm build`; CI builds first.
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -561,12 +561,12 @@ async function holdParts(page: Page) {
 }
 
 test('F03-AC54: Given a page on the screen whose parts are still on their way, When the reader goes back at once and the parts come first, Then the page before it is there, where they left it', async () => {
-  await withPage(ownerSession, async (page, _context, errors) => {
+  await withPage(null, async (page, _context, errors) => {
     const place = () => page.evaluate(() => window.scrollY)
     await page.setViewportSize({ width: 1280, height: 420 })
     await page.goto(`${TEST_ORIGIN}/help`)
     await page.goto(`${TEST_ORIGIN}/`)
-    await waitForHeader(page)
+    await pageReady(page)
     await page.evaluate(() => window.scrollTo(0, 60))
     const parts = await holdParts(page)
     await page.locator('.poster-name a').first().click()
@@ -585,6 +585,41 @@ test('F03-AC54: Given a page on the screen whose parts are still on their way, W
     expect(path(page)).toBe('/')
     await expect.poll(place, SETTLE).toBe(60)
     expect(errors.filter((error) => !isGivenUp(error))).toEqual([])
+  })
+}, 30000)
+
+test('F03-AC54: Given a page that comes, When the reader goes back in that very moment, and again as the other is there, Then the page of the address is the one on the screen', async () => {
+  await withPage(null, async (page) => {
+    await page.goto(`${TEST_ORIGIN}/help`)
+    await page.goto(`${TEST_ORIGIN}/`)
+    await pageReady(page)
+    /** Turns back, or on, in the task after the next page has been put there. */
+    const turnAsItComes = (by: -1 | 1) =>
+      page.evaluate((by) => {
+        const main = document.querySelector('main')!
+        new MutationObserver((_, observer) => {
+          observer.disconnect()
+          setTimeout(() => history.go(by))
+        }).observe(main, { childList: true })
+      }, by)
+    const settled = () =>
+      page.evaluate(() => {
+        const isMoving =
+          document.documentElement.hasAttribute('data-bf-navigating')
+        const at = document.querySelector('.gathering') ? 'gathering' : 'top'
+        return `${location.pathname} ${isMoving ? 'moving' : at}`
+      })
+    await turnAsItComes(-1)
+    await page.locator('.poster-name a').first().click()
+    await expect.poll(settled, SETTLE).toBe('/ top')
+    await turnAsItComes(-1)
+    await page.goForward()
+    await expect.poll(settled, SETTLE).toBe('/ top')
+    await page.goForward()
+    await expect.poll(settled, SETTLE).toBe('/link/meet.example/1 gathering')
+    await turnAsItComes(1)
+    await page.goBack()
+    await expect.poll(settled, SETTLE).toBe('/link/meet.example/1 gathering')
   })
 }, 30000)
 

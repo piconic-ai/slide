@@ -95,7 +95,8 @@ const loadWhole = () => {
  * that is on the screen already wait for them before it gets its entry: a reader
  * who went back at once would leave the page before it as well, and one who went on
  * would not find it again. So they are waited for once it has its entry, also those
- * of its parts that the page before had asked for.
+ * of its parts that the page before had asked for. Nothing else is waited for in
+ * between either, not even for a moment, in which the router would not hear them.
  */
 const coming = new Map<string, Promise<unknown>>()
 /**
@@ -115,6 +116,13 @@ let scripts: readonly string[] = []
 let moves = 0
 let settled = 0
 const OPEN_MENU = 'details[data-menu][open]'
+
+/** Ends the parts of a page that is off the screen. */
+async function disposeParts(region: Element) {
+  if (!hasIslands(region)) return
+  const runtime = await import('@barefootjs/client/runtime')
+  runtime.disposeScope(region)
+}
 
 const options: RouterOptions = {
   // A page moved in runs under the policy of the page before it, so a page
@@ -141,7 +149,7 @@ const options: RouterOptions = {
       return loadWhole()
     asked.set(withoutHash(response.url), {
       policy,
-      scripts: html.match(/[^"]+\.js(?=")/g) ?? [],
+      scripts: Array.from(html.matchAll(/"([^"]+\.js)"/g), ([, path]) => path!),
     })
     expectPage()
     noteName(response.url)
@@ -191,17 +199,14 @@ const options: RouterOptions = {
     }
     slidePage()?.mount(region)
   },
-  dispose: async (region) => {
+  dispose: (region) => {
     moves += 1
     arrive()
     moveName()
     // The menu that the page was chosen from is in the header, which stays.
     for (const menu of document.querySelectorAll<HTMLDetailsElement>(OPEN_MENU))
       menu.open = false
-    if (hasIslands(region)) {
-      const runtime = await import('@barefootjs/client/runtime')
-      runtime.disposeScope(region)
-    }
+    void disposeParts(region)
   },
 }
 
