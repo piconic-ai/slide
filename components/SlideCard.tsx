@@ -9,6 +9,8 @@ import { CompactSlideCover } from './CompactSlideCover'
  */
 export function SlideCard(props: {
   slide: ListedSlide
+  /** Whether its cover is the first of the page, which waits for no other. */
+  first?: boolean
   /** To be read in the reader's language, when its author allows it. */
   translation?: Readonly<{ handle: string; slug: string }>
   children?: Child
@@ -31,6 +33,7 @@ export function SlideCard(props: {
           own: slide.ownCover,
           sizes: LIST_COVER_SIZES,
           colours: slide.colours,
+          first: props.first,
         }}
         previewPages={slide.previewPages}
       />

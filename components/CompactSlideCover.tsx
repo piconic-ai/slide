@@ -15,9 +15,15 @@ interface CompactSlideCoverProps {
     own: boolean
     sizes: string
     colours: SlideColours
+    /** The first of its page, which most of a phone's screen waits for. */
+    first?: boolean
   }>
   previewPages?: readonly string[]
 }
+
+/** When a cover is asked for. BarefootJS's types leave `fetchpriority` out. */
+const ONCE_SEEN = { loading: 'lazy' } as const
+const AT_ONCE = { fetchpriority: 'high' }
 
 /** A cover that previews pages on hover and links to the viewer. */
 export function CompactSlideCover(props: CompactSlideCoverProps) {
@@ -94,7 +100,7 @@ export function CompactSlideCover(props: CompactSlideCoverProps) {
           data-own={props.small?.own ? '' : undefined}
           hidden={!sources().src}
           alt=""
-          loading="lazy"
+          {...(props.small?.first ? AT_ONCE : ONCE_SEEN)}
           referrerpolicy="no-referrer"
         />
         <img
