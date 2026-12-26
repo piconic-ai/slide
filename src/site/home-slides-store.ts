@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { z } from 'zod'
 import { notBlockedBy } from '../blocks/store'
 import { accounts, decks, deployments, profiles } from '../db/schema'
+import { chosenColoursSchema } from '../decks/chosen-colours'
 import { deckSlugSchema } from '../decks/deck-id'
 import { notMutedBy } from '../mutes/store'
 import { notHidden } from '../publication/takedown-store'
@@ -20,6 +21,7 @@ const newSlide = z.object({
   publishedAt: z.number().int(),
   deploymentId: z.string(),
   coverPath: z.string().nullable(),
+  colours: chosenColoursSchema,
 })
 export type NewSlide = Readonly<z.infer<typeof newSlide>>
 
@@ -54,6 +56,7 @@ export async function listNewSlides(
       publishedAt: decks.first_published_at,
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,
+      colours: decks.colours,
     })
     .from(decks)
     // Not to be turned around: the slides are walked by the index of their

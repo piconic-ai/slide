@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest'
 import { ownDeckName, toOwnDeck, type OwnDeckRow } from './own-decks'
+import { coloursOf } from './slide-colours'
 
 const row = (changes: Partial<OwnDeckRow> = {}): OwnDeckRow => ({
+  id: 'deck-1',
   slug: 'talk',
   created_at: 10,
   public_deployment_id: null,
@@ -15,6 +17,7 @@ const row = (changes: Partial<OwnDeckRow> = {}): OwnDeckRow => ({
   frame_refusal: null,
   external_title: null,
   external_published_at: null,
+  colours: null,
   ...changes,
 })
 
@@ -60,5 +63,23 @@ test.each([
     )
     expect(ownDeckName(deck)).toBe(name)
     expect(deck.updatedAt).toBe(20)
+  },
+)
+
+const elsewhere = {
+  external_url: 'https://slides.example/talk',
+  external_title: 'Elsewhere',
+}
+test.each([
+  ['here', {}, coloursOf('deck-1')],
+  ['on another site', elsewhere, coloursOf(elsewhere.external_url)],
+])(
+  'F52-AC2, F52-AC3: Given a slide %s, When it is told for the list, Then it has the colours its author chose, or else its own',
+  (_where, changes, own) => {
+    const coloursFor = (colours: OwnDeckRow['colours']) =>
+      toOwnDeck(row({ ...changes, colours })).colours
+    expect(coloursFor(null)).toBe(own)
+    expect(coloursFor('ramune')).toBe('ramune')
+    expect(coloursFor('grape')).toBe('grape')
   },
 )

@@ -20,7 +20,7 @@ export async function listSlideSummaries(
     SELECT
       d.id, d.slug, x.normalized_url AS external_url, x.title AS external_title,
       x.published_at AS external_published_at, d.created_at, d.first_published_at, d.paused_at, d.hidden_at,
-      d.public_deployment_id, d.resume_deployment_id,
+      d.public_deployment_id, d.resume_deployment_id, d.colours,
       p.id AS pointed_id,
       COALESCE(p.ready_at, p.created_at) AS pointed_ready_at,
       p.rowid AS pointed_order,

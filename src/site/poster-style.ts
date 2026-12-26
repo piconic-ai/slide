@@ -90,6 +90,32 @@ export const posterStyle = html`<style>
       transition: scale var(--pop-time) var(--pop);
     }
   }
+  /* The two discs as the mark of a slide, before the words that say who can open
+     it (components/SlideState.tsx). */
+  .slide-state {
+    position: relative;
+    padding-left: calc(1.5em + 9px);
+    font: 700 var(--text-note) / 1.4 var(--font-head);
+    white-space: nowrap;
+  }
+  .slide-state::before,
+  .slide-state::after {
+    content: '';
+    position: absolute;
+    width: 0.8em;
+    height: 0.8em;
+    border-radius: 50%;
+  }
+  .slide-state::before {
+    left: 0;
+    top: 0.125em;
+    background: var(--slide-author, var(--dash));
+  }
+  .slide-state::after {
+    left: 0.7em;
+    top: 0.475em;
+    background: var(--slide-reader, var(--dash));
+  }
   .slide-face {
     position: relative;
     display: block;

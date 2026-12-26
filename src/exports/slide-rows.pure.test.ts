@@ -22,6 +22,7 @@ const row = (patch: Partial<SlideRow> = {}): SlideRow => ({
   latest_order: null,
   latest_title: null,
   has_article: 0,
+  colours: null,
   ...patch,
 })
 

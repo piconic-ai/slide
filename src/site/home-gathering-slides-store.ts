@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { z } from 'zod'
 import { notBlockedBy } from '../blocks/store'
 import { accounts, decks, deployments, externalSlides } from '../db/schema'
+import { chosenColoursSchema } from '../decks/chosen-colours'
 import { deckSlugSchema } from '../decks/deck-id'
 import { notMutedBy } from '../mutes/store'
 import { notHidden } from '../publication/takedown-store'
@@ -42,6 +43,7 @@ const gathered = z
     slug: deckSlugSchema,
     title: z.string().nullable(),
     publishedAt: z.number(),
+    colours: chosenColoursSchema,
   })
   .and(listedSourceSchema)
 export type GatheredDeck = z.infer<typeof gathered>
@@ -72,7 +74,8 @@ export async function gatheringSlides(
     )
     SELECT DISTINCT m.key, ${decks.id} AS deckId, ${accounts.handle} AS handle, ${decks.slug} AS slug,
       ${listedTitle} AS title, ${listedSince} AS publishedAt, ${deployments.id} AS deploymentId,
-      ${deployments.cover_path} AS coverPath, ${externalSlides.normalized_url} AS externalUrl
+      ${deployments.cover_path} AS coverPath, ${externalSlides.normalized_url} AS externalUrl,
+      ${decks.colours} AS colours
     FROM members m JOIN related_links l ON l.id = m.id ${linkedDeck}
     WHERE ${and(isListed, notMutedBy(viewer), notBlockedBy(viewer))}
     ORDER BY publishedAt DESC, slug, deckId`)

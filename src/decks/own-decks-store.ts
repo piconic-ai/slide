@@ -15,7 +15,9 @@ export async function listOwnDecks(
 ): Promise<OwnDeck[]> {
   const rows = await drizzle(database).all(sql`
     SELECT
+      d.id,
       d.slug,
+      d.colours,
       d.created_at,
       d.public_deployment_id,
       d.paused_at,

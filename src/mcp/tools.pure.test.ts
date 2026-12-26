@@ -17,6 +17,7 @@ const deck: OwnDeck = {
   isPublic: true,
   shown: { deploymentId: 'd1', title: '<b>Talk</b> 🙂', coverPath: null },
   updatedAt: 1_700_000_000,
+  colours: 'matcha',
 }
 
 describe('slideLinks', () => {

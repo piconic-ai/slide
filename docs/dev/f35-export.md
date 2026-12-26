@@ -76,7 +76,8 @@ JSON は UTF-8、2 字下げ、末尾に改行。時刻は ISO 8601 の UTC 文�
     "hiddenByOperator": false,
     "createdAt": "2026-11-01T00:00:00.000Z",
     "firstPublishedAt": "2026-11-02T00:00:00.000Z",
-    "shareUrl": "https://slide.community/@kfly8/my-talk"
+    "shareUrl": "https://slide.community/@kfly8/my-talk",
+    "colours": "sakura-mochi"
   },
   "relatedLinks": [{ "kind": "video", "url": "https://example.com/v", "title": null }],
   "events": [{ "service": "connpass", "name": "Meetup", "ref": "410635" }],
@@ -105,6 +106,7 @@ JSON は UTF-8、2 字下げ、末尾に改行。時刻は ISO 8601 の UTC 文�
 | `slide.hiddenByOperator` | 真偽値 | 運営が非表示にしているか(理由は入れない) |
 | `slide.firstPublishedAt` | 時刻か `null` | 最初に公開した日時 |
 | `slide.shareUrl` | 文字列か `null` | 共有 URL。ハンドルがないとき `null` |
+| `slide.colours` | 文字列か `null` | 作者が選んだ色の組の名前(`src/decks/slide-colours.ts`)。選んでいないとき `null` |
 | `relatedLinks[]` | 種類、URL、題名 | 作者が入れたとおりの URL(`related_links.url`) |
 | `events[]` | サービス、名前、番号 | 関連リンクから入っているイベント |
 | `article` | 組か `null` | 記事の状態。公開前の編集があるか |

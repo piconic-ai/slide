@@ -8,6 +8,7 @@ const deck = (over: Partial<OwnDeck> = {}): OwnDeck => ({
   isPublic: true,
   shown: { deploymentId: 'd1', title: 'Good talk', coverPath: null },
   updatedAt: 100,
+  colours: 'matcha',
   ...over,
 })
 
@@ -49,16 +50,16 @@ test('F03-AC36: Given the list in English, When it is drawn, Then the title is Y
 })
 
 test.each([
-  ['ja', true, 'status-public', '公開中'],
-  ['ja', false, 'status-draft', '作者のみ'],
-  ['en', true, 'status-public', 'Public'],
-  ['en', false, 'status-draft', 'Only you'],
+  ['ja', true, ' data-colours="matcha"', '公開中'],
+  ['ja', false, '', '作者のみ'],
+  ['en', true, ' data-colours="matcha"', 'Public'],
+  ['en', false, '', 'Only you'],
 ] as const)(
-  'F03-AC37: Given the %s list and public=%s, When its row is drawn, Then it shows %s with the label %s',
-  (lang, isPublic, state, label) => {
+  'F03-AC37, F52-AC7: Given the %s list and public=%s, When its row is drawn, Then the mark has the colours of the slide only while readers can open it, with %s and the label %s',
+  (lang, isPublic, colours, label) => {
     const row = String(deckListBody([deck({ isPublic })], lang, null, 'owner'))
     expect(withoutClientData(row)).toContain(
-      `<span class="status-chip ${state}">${label}</span>`,
+      `<span class="slide-state"${colours}>${label}</span>`,
     )
   },
 )

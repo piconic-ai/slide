@@ -1,7 +1,9 @@
 // One row per slide of a person, as the list of their slides reads it, and
 // what is made of a row. Pure.
 import { externalSharePath } from '../external-slides/share-path'
+import { chosenColoursSchema } from '../decks/chosen-colours'
 import type { DeckSlug } from '../decks/deck-id'
+import type { SlideColours } from '../decks/slide-colours'
 import type { Handle } from '../share/handle'
 import { sharePath } from '../share/path'
 import { z } from 'zod'
@@ -32,6 +34,7 @@ export const slideRowSchema = z.object({
   latest_order: z.number().int().nullable(),
   latest_title: z.string().nullable(),
   has_article: z.number().int(),
+  colours: chosenColoursSchema,
 })
 export type SlideRow = z.infer<typeof slideRowSchema>
 
@@ -47,6 +50,8 @@ export type SlideSummary = Readonly<{
   firstPublishedAt: number | null
   versions: ExportVersions
   hasArticle: boolean
+  /** The pair its author chose; null when they chose none. */
+  colours: SlideColours | null
 }>
 
 function versionOf(row: SlideRow, name: 'pointed' | 'latest') {
@@ -96,6 +101,7 @@ export function summarizeSlide(row: SlideRow): SlideSummary {
     createdAt: row.created_at,
     firstPublishedAt: row.first_published_at,
     hasArticle: row.has_article > 0,
+    colours: row.colours,
   }
 }
 
