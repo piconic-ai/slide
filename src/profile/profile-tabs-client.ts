@@ -8,14 +8,10 @@ export function revealProfileTab(row: HTMLElement) {
     openBox.left - rowBox.left - (rowBox.width - openBox.width) / 2
 }
 
-/** What a reader does with the strip that can move it. */
-const TOUCHES = ['wheel', 'pointerdown', 'focusin'] as const
-
 /**
  * Bring the active link into view, and once more when the faces of the service
  * have come: the links change width with them. A reader who has moved the strip
- * in the meantime is left where they are. That it has moved is not enough: a
- * browser moves it back itself when the links in it grow narrow.
+ * in the meantime is left where they are.
  */
 export async function keepProfileTabInView(
   row: HTMLElement,
@@ -23,16 +19,24 @@ export async function keepProfileTabInView(
 ) {
   revealProfileTab(row)
   const left = row.scrollLeft
-  let touched = false
+  let width = row.scrollWidth
+  let moved = false
   const waiting = new AbortController()
-  for (const touch of TOUCHES)
-    row.addEventListener(touch, () => (touched = true), {
-      passive: true,
-      signal: waiting.signal,
-    })
+  row.addEventListener(
+    'scroll',
+    () => {
+      // When the links grow narrow, the browser moves the strip back by itself,
+      // to its new end.
+      const end = row.scrollWidth - row.clientWidth
+      const cut = row.scrollWidth !== width && row.scrollLeft >= end - 1
+      width = row.scrollWidth
+      if (!cut && row.scrollLeft !== left) moved = true
+    },
+    { passive: true, signal: waiting.signal },
+  )
   await faces()
   waiting.abort()
-  if (!touched || row.scrollLeft === left) revealProfileTab(row)
+  if (!moved) revealProfileTab(row)
 }
 
 /**
