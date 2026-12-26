@@ -959,7 +959,7 @@ test('Given slides that tell their page, When the reader turns pages, Then the a
   })
 }, 30000)
 
-test('F49-AC4 F49-AC59: Given a phone viewer whose reader turned to page three, When vertical reading opens and either back action closes it, Then the same page stays without being loaded again', async () => {
+test('F49-AC4 F49-AC59: Given a phone viewer whose reader turned to page three, When vertical reading opens and either back action closes it, also after the page was read anew, Then the same page stays without being loaded again', async () => {
   await seedPaged()
   await withContext(
     { viewport: { width: 390, height: 844 }, locale: 'ja-JP' },
@@ -972,17 +972,19 @@ test('F49-AC4 F49-AC59: Given a phone viewer whose reader turned to page three, 
         .toBe('/@owner/paged/3')
       // The router marks the page while it loads another in its place; a
       // whole load would also drop the mark set here on the window.
-      await page.evaluate(() => {
-        const seen = window as { routerMoves?: number }
-        seen.routerMoves = 0
-        new MutationObserver(() => {
-          if (document.documentElement.hasAttribute('data-bf-navigating'))
-            seen.routerMoves = (seen.routerMoves ?? 0) + 1
-        }).observe(document.documentElement, {
-          attributes: true,
-          attributeFilter: ['data-bf-navigating'],
+      const watch = () =>
+        page.evaluate(() => {
+          const seen = window as { routerMoves?: number }
+          seen.routerMoves = 0
+          new MutationObserver(() => {
+            if (document.documentElement.hasAttribute('data-bf-navigating'))
+              seen.routerMoves = (seen.routerMoves ?? 0) + 1
+          }).observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ['data-bf-navigating'],
+          })
         })
-      })
+      await watch()
       const screen = page.locator('.reading-screen')
       const moves = () =>
         page.evaluate(() => (window as { routerMoves?: number }).routerMoves)
@@ -996,6 +998,24 @@ test('F49-AC4 F49-AC59: Given a phone viewer whose reader turned to page three, 
         expect(await moves()).toBe(0)
         expect(new URL(page.url()).pathname).toBe('/@owner/paged/3')
       }
+      await page.getByRole('button', { name: '縦読み' }).click()
+      await screen.waitFor()
+      await page.reload()
+      await watch()
+      await page.goBack()
+      await screen.waitFor({ state: 'hidden' })
+      expect(new URL(page.url()).pathname).toBe('/@owner/paged/3')
+      // Its other entry still belongs to it, whatever address it has by then. It
+      // is changed here as the viewer does when a page is turned: with a move of
+      // the slides themselves, WebKit goes back to their address in this place.
+      await page.evaluate(() =>
+        history.replaceState(history.state, '', '/@owner/paged'),
+      )
+      await page.getByRole('button', { name: '縦読み' }).click()
+      await screen.waitFor()
+      await page.goBack()
+      await screen.waitFor({ state: 'hidden' })
+      expect(await moves()).toBe(0)
     },
   )
 }, 30000)

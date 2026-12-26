@@ -492,14 +492,22 @@ test('F03-AC53: Given a move to a page with no heading, When it has come, Then t
   })
 }, 30000)
 
-test('F03-AC54: Given moves from the terms to the privacy policy and to the contact page, When the reader goes back twice and forward twice, Then each page is shown again, without loading a page whole', async () => {
+test('F03-AC54: Given moves from the terms to the privacy policy and to the contact page, When the reader goes back from a page read anew, or back twice and forward twice, Then each page is shown again, and the moves load no page whole', async () => {
   await withPage(null, async (page) => {
+    const heading = () => page.locator('main h1').first().textContent()
     await page.goto(`${TEST_ORIGIN}/terms`)
+    const terms = await heading()
+    await follow(page, '.site-footer a[href="/privacy"]')
+    // As when a reader comes back from a slide, and the page is read again.
+    await page.reload()
     await mark(page)
+    await page.goBack()
+    await expect.poll(heading, SETTLE).toBe(terms)
+    expect(path(page)).toBe('/terms')
+
     await follow(page, '.site-footer a[href="/privacy"]')
     await follow(page, '.site-footer a[href="/contact"]')
     await expect.poll(() => path(page), SETTLE).toBe('/contact')
-    const heading = () => page.locator('main h1').first().textContent()
     const contact = await heading()
     await page.goBack()
     await expect.poll(() => path(page), SETTLE).toBe('/privacy')

@@ -182,6 +182,12 @@ export const markedEntry = (state: unknown, page: string) => ({
   [PAGE_ENTRY_KEY]: page,
 })
 
+/** The mark of the page that made an entry, where it left one. */
+export function pageOfEntry(state: unknown): string | undefined {
+  const page = (stateObject(state) as Record<string, unknown>)[PAGE_ENTRY_KEY]
+  return typeof page === 'string' ? page : undefined
+}
+
 /**
  * Whether going back or forward to an entry stays on the page on screen,
  * `page`. The router loads a page whenever the address differs from the one
@@ -190,4 +196,4 @@ export const markedEntry = (state: unknown, page: string) => ({
  * address alone cannot tell; the mark the page left on its entries can.
  */
 export const entryOfPage = (state: unknown, page: string) =>
-  (stateObject(state) as Record<string, unknown>)[PAGE_ENTRY_KEY] === page
+  pageOfEntry(state) === page

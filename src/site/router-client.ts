@@ -9,6 +9,7 @@ import {
   entryOfPage,
   markedEntry,
   movesInFrame,
+  pageOfEntry,
   policyCovers,
   regionHasForm,
 } from './router-policy'
@@ -50,21 +51,23 @@ const withoutHash = (href: string) => href.split('#')[0] ?? href
 /**
  * The page on screen leaves its mark on the history entries it stands on.
  * Every page moved in gets a new mark; entries the page adds itself
- * (vertical reading) carry the state over, and with it the mark. A popstate
- * only moves between the entries of this document, so a count within the
- * document tells its pages apart.
+ * (vertical reading) carry the state over, and with it the mark. The entries
+ * outlive the document: a page that is read anew keeps the mark it finds, which
+ * its other entries have too, and a new mark says of which document it is, not to
+ * be taken for one that another document left.
  */
+const thisDocument = Math.random().toString(36).slice(2)
 let moves = 0
 let shown = ''
-const markPageOnScreen = () => {
-  shown = String((moves += 1))
+const markPageOnScreen = (mark = `${thisDocument}.${(moves += 1)}`) => {
+  shown = mark
   try {
     history.replaceState(markedEntry(history.state, shown), '')
   } catch {
     // Unmarked, going back to the entry loads the page again, as before.
   }
 }
-markPageOnScreen()
+markPageOnScreen(pageOfEntry(history.state))
 
 const options: RouterOptions = {
   // A page moved in runs under the policy of the page before it, so a page
