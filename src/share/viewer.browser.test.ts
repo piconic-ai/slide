@@ -2803,12 +2803,14 @@ test.each([
             backgroundColor,
             color,
             cut: Math.max(0, words.scrollWidth - words.clientWidth),
+            marked: line.querySelector('svg')!.getClientRects().length > 0,
           }
         })
         expect(drawn).toEqual({
           backgroundColor: 'rgb(255, 255, 255)',
           color: 'rgb(0, 0, 0)',
           cut: 0,
+          marked: true,
         })
       },
     )

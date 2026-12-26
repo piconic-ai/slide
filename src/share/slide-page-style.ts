@@ -554,13 +554,10 @@ export const slidePageStyle = html`<style>
       min-height: 24px;
       font-size: 13px;
     }
-    /* On the narrowest phones its longest words need the room of the mark too. */
+    /* On the narrowest phones, so that its longest words are not cut. */
     @container (max-width: 300px) {
       .slide-words [data-viewer-translation] .viewer-notice p {
         font-size: 12px;
-      }
-      .slide-words [data-viewer-translation] .viewer-notice svg {
-        display: none;
       }
     }
   }
