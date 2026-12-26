@@ -1,6 +1,7 @@
 import type { Context } from 'hono'
 
-const acceptsJson = (c: Context) =>
+/** Whether a script asked, and not a form without one. */
+export const acceptsJson = (c: Context) =>
   c.req
     .header('Accept')
     ?.split(',')
