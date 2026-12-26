@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { drizzle } from 'drizzle-orm/d1'
 import { accounts, decks, deployments, profiles } from '../db/schema'
 import { personNamedBy } from '../handles/store'
+import { putInOrder } from '../publication/store'
 import { notHidden } from '../publication/takedown-store'
 import { deckSlugSchema } from '../decks/deck-id'
 import { previewImageUrl } from '../share/cover'
@@ -33,7 +34,7 @@ export async function readNewestVersion(
     })
     .from(deployments)
     .where(and(eq(deployments.deck_id, deckId), eq(deployments.state, 'ready')))
-    .orderBy(desc(deployments.ready_at), desc(deployments.created_at))
+    .orderBy(desc(deployments.ready_at), desc(putInOrder))
     .limit(1)
     .get()
   return row ?? null

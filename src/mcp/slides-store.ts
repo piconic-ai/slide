@@ -1,6 +1,7 @@
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { decks, deployments } from '../db/schema'
+import { putInOrder } from '../publication/store'
 import type { NewestUpload } from './tools'
 
 /**
@@ -20,7 +21,7 @@ export async function readNewestUpload(
     })
     .from(deployments)
     .where(eq(deployments.deck_id, deckId))
-    .orderBy(desc(deployments.created_at), desc(deployments.id))
+    .orderBy(desc(deployments.created_at), desc(putInOrder))
     .get()
   return row ?? null
 }

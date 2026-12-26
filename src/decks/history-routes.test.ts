@@ -119,11 +119,11 @@ test('given deployments in several states, when the owner reads history, then so
       expect(entry).not.toHaveProperty(gone)
 })
 
-test('given more deployments than a page with equal start times, when every page is followed, then each appears exactly once', async () => {
+test('F02-AC49: given more deployments than a page with equal start times, when every page is followed, then each appears exactly once, the one put in last first', async () => {
   const session = await signIn()
-  const seeded = new Set<string>()
+  const seeded: string[] = []
   for (let index = 0; index < 52; index++)
-    seeded.add(await seedDeployment('talk', 'ready', now - 5, []))
+    seeded.push(await seedDeployment('talk', 'ready', now - 5, []))
   const seen: string[] = []
   let cursor: string | null = null
   do {
@@ -139,8 +139,27 @@ test('given more deployments than a page with equal start times, when every page
     seen.push(...body.deployments.map(({ deploymentId }) => deploymentId))
     cursor = body.nextCursor
   } while (cursor)
-  expect(seen).toHaveLength(52)
-  expect(new Set(seen)).toEqual(seeded)
+  expect(seen).toEqual(seeded.toReversed())
+})
+
+test('given a cursor that names a version of another author’s slide, when history is read, then it tells no more than one that names none', async () => {
+  const session = await signIn()
+  await seedDeployment('talk', 'ready', now - 5, [])
+  const theirs = await seedDeployment('theirs', 'ready', now - 5, [])
+  await seedDeployment('talk', 'ready', now - 5, [])
+  const earlier = await seedDeployment('talk', 'ready', now - 6, [])
+  for (const id of [theirs, 'no-such-version']) {
+    const response = await request(
+      `/api/slides/talk/deployments?before=${now - 5}.${id}`,
+      session,
+    )
+    const body = (await response.json()) as {
+      deployments: { deploymentId: string }[]
+    }
+    expect(body.deployments.map(({ deploymentId }) => deploymentId)).toEqual([
+      earlier,
+    ])
+  }
 })
 
 test.each(['', '0', '-1', 'x', '12', '12.', '.id', '1.a b'])(
