@@ -448,16 +448,17 @@ test('F26-AC60, F26-AC10: Given a wide window, When text is typed, Then the arti
     ['disc', true],
     ['decimal', true],
   ])
-  // A long number hangs out of the text, and the pane does not cut it.
+  // A long number hangs out of the text. The pane does not cut it, nor does the
+  // outline of the box, which reaches 7px into the gap, touch it.
   const [room, number] = await pane.evaluate((el) => {
     const line = el.querySelector('ol > li')!
     const probe = document.createElement('span')
-    probe.textContent = '2026.'
-    line.append(probe)
+    probe.textContent = '2026.\u00a0'
+    line.appendChild(probe)
     const { width } = probe.getBoundingClientRect()
     probe.remove()
     return [
-      line.getBoundingClientRect().left - el.getBoundingClientRect().left,
+      line.getBoundingClientRect().left - el.getBoundingClientRect().left - 7,
       width,
     ]
   })
