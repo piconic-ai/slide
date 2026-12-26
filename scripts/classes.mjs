@@ -7,7 +7,7 @@
 //   node scripts/classes.mjs --raw [<tag>]    the files that write raw elements, most first; <tag> is button, input, textarea, select or form
 //   node scripts/classes.mjs --top [<n>]      the n most used classes (30 by default)
 //   node scripts/classes.mjs --undefined      used, but defined in no stylesheet source (UnoCSS utilities show here too)
-//   node scripts/classes.mjs --unused         defined, but used by no literal class attribute
+//   node scripts/classes.mjs --unused         defined, but used by no literal class attribute; the ones a string names are listed apart
 //   node scripts/classes.mjs --once           used exactly once
 //
 // Markup is every .ts and .tsx file of src/ and components/ that is not a
@@ -30,7 +30,7 @@ import {
   summaryText,
   topClasses,
   undefinedClasses,
-  unusedClasses,
+  unusedText,
 } from './classes-query.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -51,7 +51,9 @@ export function loadReport() {
   const styles = serviceCssInputs(ROOT)
     .map((path) => relative(ROOT, path))
     .filter((path) => !/\.tsx$/.test(path) && path !== 'uno.config.ts')
-  return buildReport(markup.map(read), styles.map(read))
+  return buildReport(markup.map(read), styles.map(read), [
+    read('public/share.js'),
+  ])
 }
 
 function checkArguments(argv) {
@@ -80,8 +82,7 @@ export function run(argv, loaded) {
   const [first, second] = argv
   if (first === '--undefined')
     return listText(report, undefinedClasses(report), 'used but not defined')
-  if (first === '--unused')
-    return listText(report, unusedClasses(report), 'defined but not used')
+  if (first === '--unused') return unusedText(report)
   if (first === '--once')
     return listText(report, onceClasses(report), 'used once')
   if (first === '--raw') return rawText(report, second)

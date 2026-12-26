@@ -15,7 +15,9 @@
 //   `+` is built at run time and not read. The attribute is read as the
 //   formatter writes it, without spaces around `=`. `classList.add('x')` and
 //   `querySelector('.x')` are not read, so a class only a script touches shows
-//   as unused.
+//   as unused. The unused ones are looked for once more, in any string of the
+//   markup and the scripts (`const className = 'x'`), and told apart: whether
+//   that string is a class is for the reader to see.
 // - A class is defined when a stylesheet source has it in a selector (before a
 //   `{`). Names are lowercase (`a-z`, digits, `-`, `_`). Selectors written by
 //   JavaScript in a style file are not read: in a .ts file only the template
@@ -202,12 +204,12 @@ function addUse(classes, name, path) {
 }
 
 /**
- * The report of files { path, text } (markup) and styles { path, text } (the
- * sources of the stylesheet):
+ * The report of files { path, text } (markup), styles { path, text } (the
+ * sources of the stylesheet) and the scripts that are no markup:
  * { classes: Map<name, { uses, files: Map<path, n> }>, defined: Map<name, path[]>,
- *   prefixes: Set<string>, raw: Map<path, { tag: n }>, dynamic }
+ *   prefixes: Set<string>, raw: Map<path, { tag: n }>, dynamic, texts }
  */
-export function buildReport(markup, styles) {
+export function buildReport(markup, styles, scripts = []) {
   const classes = new Map()
   const raw = new Map()
   const prefixes = new Set()
@@ -224,7 +226,10 @@ export function buildReport(markup, styles) {
   for (const { path, text } of styles)
     for (const name of definedClasses(text, path.endsWith('.css')))
       defined.set(name, [...(defined.get(name) ?? []), path])
-  return { classes, defined, prefixes, raw, dynamic }
+  const texts = [...markup, ...scripts]
+    .filter(({ path }) => !styles.some((style) => style.path === path))
+    .map(({ path, text }) => ({ path, text: withoutComments(text) }))
+  return { classes, defined, prefixes, raw, dynamic, texts }
 }
 
 const byName = (a, b) => a.localeCompare(b)
@@ -248,6 +253,26 @@ export function unusedClasses(report) {
   return [...report.defined.keys()]
     .filter((name) => !report.classes.has(name) && !built(name))
     .sort(byName)
+}
+
+/**
+ * The files where a string holds a name as a whole word, the ones that speak of
+ * a class on that line first.
+ */
+export function filesNaming(report, name) {
+  const word = new RegExp(
+    `^.*["'\`](?:[^"'\`\\n]*[\\s.])?${name}(?![\\w-]).*$`,
+    'gm',
+  )
+  const found = report.texts.flatMap(({ path, text }) => {
+    const lines = text.match(word)
+    return lines
+      ? [{ path, speaks: lines.some((one) => /class/i.test(one)) }]
+      : []
+  })
+  return found
+    .sort((a, b) => b.speaks - a.speaks || byName(a.path, b.path))
+    .map(({ path }) => path)
 }
 
 /** Used exactly once. */
@@ -346,6 +371,26 @@ export function listText(report, names, title) {
   return [
     `${title} (${names.length}); columns: uses, files, first file`,
     table(rows),
+  ].join('\n')
+}
+
+/** The unused classes: those that no string names, then those that one does, and where. */
+export function unusedText(report) {
+  const names = unusedClasses(report)
+  const named = names.flatMap((name) => {
+    const [first, ...more] = filesNaming(report, name)
+    return first ? [[name, more.length + 1, first]] : []
+  })
+  const told = new Set(named.map(([name]) => name))
+  return [
+    listText(
+      report,
+      names.filter((name) => !told.has(name)),
+      'defined, and named nowhere',
+    ),
+    '',
+    `defined, and named by a string that is no class attribute (${named.length}); see there before dropping one; columns: files, first file`,
+    ...(named.length > 0 ? [table(named)] : []),
   ].join('\n')
 }
 

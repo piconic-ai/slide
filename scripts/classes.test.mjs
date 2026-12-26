@@ -89,7 +89,7 @@ describe('node scripts/classes.mjs', { timeout: 60_000 }, () => {
       /^used but not defined \(\d+\)/,
     )
     expect(run(['--unused'], reportOf())).toMatch(
-      /^defined but not used \(\d+\)/,
+      /^defined, and named nowhere \(\d+\)/,
     )
     expect(run(['--once'], reportOf())).toMatch(/^used once \(\d+\)/)
     expect(run(['--top', '3'], reportOf()).split('\n')).toHaveLength(4)
