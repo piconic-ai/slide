@@ -119,6 +119,17 @@
 .help-article ol {
   max-width: 40em;
 }
+/* The reset takes the marks of every list away. These lists are read as text:
+   an article says "steps 1 and 2", the privacy policy "item 6". */
+:is(.help-article, .help-bot, .legal) :is(ul, ol) {
+  padding-inline-start: 1.75em;
+}
+:is(.help-article, .help-bot, .legal) ul {
+  list-style: disc;
+}
+:is(.help-article, .help-bot, .legal) ol {
+  list-style: decimal;
+}
 .help-article .help-lead {
   /* 40em of the body's size, not of this larger type. */
   max-width: min(40em, 640px);
@@ -156,7 +167,6 @@
 .legal ol,
 .legal ul {
   max-width: 40em;
-  padding-inline-start: 1.75em;
 }
 .legal-note {
   box-sizing: border-box;

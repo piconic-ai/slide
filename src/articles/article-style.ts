@@ -43,6 +43,16 @@ export const articleStyle = html`<style>
   .article-text table {
     margin: 1em 0;
   }
+  /* The reset takes the marks of every list away. */
+  .article-text :is(ul, ol) {
+    padding-inline-start: 1.75em;
+  }
+  .article-text ul {
+    list-style: disc;
+  }
+  .article-text ol {
+    list-style: decimal;
+  }
   .article-text blockquote {
     padding: 0 0 0 16px;
     border-left: 3px solid var(--border);

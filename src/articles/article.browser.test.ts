@@ -419,7 +419,7 @@ test('F26-AC83: Given the slide’s page drawn before another tab changed the ar
   })
 })
 
-test('F26-AC60: Given a wide window, When text is typed, Then the article stands on the right as the viewer draws it, updated soon after, and kept in view', async () => {
+test('F26-AC60, F26-AC10: Given a wide window, When text is typed, Then the article stands on the right as the viewer draws it, updated soon after, and kept in view, and its lists have their marks', async () => {
   const { page } = await openEditor()
   const pane = page.locator('[data-article-pane]')
   const input = await box(page).boundingBox()
@@ -433,6 +433,21 @@ test('F26-AC60: Given a wide window, When text is typed, Then the article stands
     .poll(() => pane.locator('h3').textContent(), { timeout: 5_000 })
     .toBe('Live heading')
   expect(await pane.locator('.article-text').count()).toBe(1)
+  await type(page, '\n\n- one\n\n1. first')
+  await expect
+    .poll(() => pane.locator('ol').count(), { timeout: 5_000 })
+    .toBe(1)
+  expect(
+    await pane.locator('.article-text > :is(ul, ol)').evaluateAll((lists) =>
+      lists.map((list) => {
+        const { listStyleType, paddingInlineStart } = getComputedStyle(list)
+        return [listStyleType, parseFloat(paddingInlineStart) >= 24]
+      }),
+    ),
+  ).toEqual([
+    ['disc', true],
+    ['decimal', true],
+  ])
   // A link in the pane leads nowhere: the box is not left.
   await type(page, '\n\n[out](https://example.com/)')
   await expect.poll(() => pane.locator('a').count(), { timeout: 5_000 }).toBe(1)
