@@ -223,7 +223,7 @@ jobs:
           args=()
           pattern=$(node scripts/quarantine-run.mjs exclude "$BROWSER")
           if [ -n "$pattern" ]; then args=(--testNamePattern "$pattern"); fi
-          pnpm exec vitest run src/communities/external-viewer.browser.test.ts src/share/viewer.browser.test.ts src/preview/cross-deck.browser.test.ts src/preview/page-script.browser.test.ts src/profile/picture-auto.browser.test.ts src/share/link-check.browser.test.ts src/offline/frame-support.browser.test.ts src/offline/version-offline.browser.test.ts src/offline/viewer-offline.browser.test.ts \
+          pnpm exec vitest run src/communities/external-viewer.browser.test.ts src/share/viewer.browser.test.ts src/share/end-card.browser.test.ts src/share/delete-viewer.browser.test.ts src/preview/cross-deck.browser.test.ts src/preview/page-script.browser.test.ts src/profile/picture-auto.browser.test.ts src/share/link-check.browser.test.ts src/offline/frame-support.browser.test.ts src/offline/version-offline.browser.test.ts src/offline/viewer-offline.browser.test.ts \
             "${args[@]}"
         env:
           BROWSER: ${{ matrix.browser }}

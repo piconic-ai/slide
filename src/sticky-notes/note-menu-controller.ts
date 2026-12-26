@@ -86,7 +86,9 @@ export function createNoteMenuController<Timer, E extends ColorEvent>(
         if (!deps.open()) return
         stopResize = deps.watchResize(updateLift)
       }
-      deps.items()[0]?.focus({ preventScroll: true })
+      // Where nothing can be chosen yet, the keys still have to reach the menu.
+      const first = deps.items()[0] ?? deps.trigger()
+      first?.focus({ preventScroll: true })
     })
   }
 
