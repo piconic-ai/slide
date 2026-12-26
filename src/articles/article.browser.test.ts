@@ -448,6 +448,20 @@ test('F26-AC60, F26-AC10: Given a wide window, When text is typed, Then the arti
     ['disc', true],
     ['decimal', true],
   ])
+  // A long number hangs out of the text, and the pane does not cut it.
+  const [room, number] = await pane.evaluate((el) => {
+    const line = el.querySelector('ol > li')!
+    const probe = document.createElement('span')
+    probe.textContent = '2026.'
+    line.append(probe)
+    const { width } = probe.getBoundingClientRect()
+    probe.remove()
+    return [
+      line.getBoundingClientRect().left - el.getBoundingClientRect().left,
+      width,
+    ]
+  })
+  expect(room).toBeGreaterThan(number!)
   // A link in the pane leads nowhere: the box is not left.
   await type(page, '\n\n[out](https://example.com/)')
   await expect.poll(() => pane.locator('a').count(), { timeout: 5_000 }).toBe(1)
