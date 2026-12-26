@@ -33,6 +33,15 @@ export function gatheringHead(html: string) {
   }
 }
 
+/** Every word on the page of a gathering, in order. */
+export const gatheringWords = (html: string) => {
+  const page = DomUtils.findOne(
+    hasClass('gathering'),
+    parseDocument(html).children,
+  )
+  return page && wordsOf(page)
+}
+
 /** The slides of the list of a gathering, in order (F45-AC53, F45-AC58). */
 export function gatheringSlides(html: string) {
   const { children } = parseDocument(html)

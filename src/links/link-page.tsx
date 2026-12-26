@@ -75,8 +75,10 @@ export const linkPageTitle = (event: NamedEvent) => headingOf(event)
 /** Whose gathering it is: a community, by its logo and its name (F45-AC55). */
 const communityName = (community: NonNullable<LinkPageView['community']>) => (
   <p>
-    <CommunityLogo {...logoInput(community, 32)} />
-    <a href={community.href}>{community.name}</a>
+    <a href={community.href}>
+      <CommunityLogo {...logoInput(community, 32)} />
+      <span>{community.name}</span>
+    </a>
   </p>
 )
 

@@ -20,19 +20,21 @@ export const linkPageStyle = html`<style>
     margin-bottom: 8px;
   }
   .gathering-line > p {
+    min-width: 0;
+    margin: 0;
+  }
+  .gathering-line > p > a {
     display: flex;
     align-items: center;
     gap: 10px;
-    min-width: 0;
-    margin: 0;
-    font: 700 var(--text-label) / 1.3 var(--font-head);
-  }
-  .gathering-line > p > a {
-    min-width: 0;
-    padding-block: 11px;
+    min-height: 44px;
     color: inherit;
-    overflow-wrap: anywhere;
+    font: 700 var(--text-label) / 1.3 var(--font-head);
     text-decoration: none;
+  }
+  .gathering-line > p > a > span:last-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .gathering-line > .no-community {
     color: var(--muted-foreground);

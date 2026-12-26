@@ -167,6 +167,7 @@ function checkName({ page, name, cards }: Seen, height: number, at: string) {
   const most = Math.min(height / 4, 260)
   expect(name.left, at).toBeGreaterThanOrEqual(page.left - 1)
   expect(name.right, at).toBeLessThanOrEqual(page.right + 1)
+  expect(name.size, at).toBeGreaterThanOrEqual(least)
   if (name.size > least) expect(name.lines, at).toBe(1)
   if (name.size > least && name.size < most - 1)
     expect(name.right, at).toBeGreaterThan(page.left + 0.95 * room)

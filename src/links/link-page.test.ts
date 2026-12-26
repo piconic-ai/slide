@@ -30,7 +30,11 @@ import {
 } from '../publication/test-support'
 import { eventRefOf } from '../events/event-url'
 import { linkPagePath } from './link-address'
-import { gatheringHead, gatheringSlides } from './test-gathering-page'
+import {
+  gatheringHead,
+  gatheringSlides,
+  gatheringWords,
+} from './test-gathering-page'
 import { listLinks, setLinkKind } from './store'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -315,7 +319,7 @@ test('F45-AC42: Given three links to one connpass event, When the first saved on
   expect(await page()).toBe(KANAGAWA)
 })
 
-test('F45-AC55: F45-AC56: Given an event of no community, When its page opens, Then it has its heading and the way to its own page, and no cover, community, count, date or place', async () => {
+test('F45-AC55: F45-AC56: Given an event of no community, When its page opens, Then it has its heading, the way to its own page and its slides, and no word of a community, a count, a date or a place', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   await add('talk', 'https://luma.com/abcd1234', 'Hono Night #5')
   const body = await flat(
@@ -326,8 +330,7 @@ test('F45-AC55: F45-AC56: Given an event of no community, When its page opens, T
     whose: '',
     ways: [{ text: 'リンク先を見る ↗' }],
   })
-  expect(body).not.toMatch(/class="cover-(pattern|image)"/)
-  expect(body).not.toContain('<time datetime="2')
+  expect(gatheringWords(body)).toBe('リンク先を見る ↗Hono Night #5Talkowner')
   expect(body).toContain('<title>Hono Night #5')
 })
 
