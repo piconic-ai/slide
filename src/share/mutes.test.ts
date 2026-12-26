@@ -84,7 +84,7 @@ async function expectRecent(cookie: string, links: string[]) {
   const response = await get('/api/public/slides', cookie)
   expect(response.status).toBe(200)
   expect(response.headers.get('Cache-Control')).toBe(
-    cookie ? 'private, no-store' : 'public, max-age=60',
+    cookie ? 'private, no-cache' : 'public, max-age=60',
   )
   expect(response.headers.get('Vary')).toBe('Cookie')
   expect(await response.json()).toEqual(

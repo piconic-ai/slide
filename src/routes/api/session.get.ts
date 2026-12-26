@@ -19,7 +19,7 @@ const sessionViewSchema = z.discriminatedUnion('signedIn', [
 
 /** Who is signed in, for the header's menu. It names only the visitor. */
 export default defineHandler({ response: sessionViewSchema })(async (c) => {
-  c.header('Cache-Control', 'no-store')
+  c.header('Cache-Control', 'private, no-store')
   const owner = await currentOwner(c)
   if (!owner) return sessionView(null, null, null)
   const [handle, profile, unread] = await Promise.all([

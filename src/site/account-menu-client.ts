@@ -1,4 +1,5 @@
 import { routeOf } from '@/zero/shared'
+import { mayBeKept } from './kept-lists'
 import type { SessionView } from './session-view'
 
 export const SESSION_HINT_KEY = 'slide:session'
@@ -53,6 +54,23 @@ export function accountLoginPath(path: string) {
     return routeOf('GET /login', { query: { to: path } })
   return routeOf('GET /login')
 }
+/**
+ * Asks the service who is signed in, by a request of its own each time. For a
+ * list it says that nothing is to be written down (unkept-middleware.ts).
+ */
+export async function readSession(path: string): Promise<unknown> {
+  const response = await fetch(routeOf('GET /api/session'), {
+    credentials: 'same-origin',
+    ...(mayBeKept(path) && {
+      cache: 'no-store',
+      headers: { 'Cache-Control': 'no-store' },
+    }),
+  })
+  if (!response.ok) throw new Error(`The session answered ${response.status}`)
+  return response.json()
+}
+const whose = (view: SessionView | null | undefined) =>
+  view?.signedIn ? view.login : null
 type Host = Window & { slideSession?: Promise<unknown> }
 export function mountAccountMenu(
   host: Host,
@@ -74,16 +92,30 @@ export function mountAccountMenu(
       host.localStorage.removeItem(SESSION_HINT_KEY)
     } catch {}
   }
-  try {
-    const kept = host.localStorage.getItem(SESSION_HINT_KEY)
-    if (kept) draw(accountView(JSON.parse(kept)))
-  } catch {}
+  /**
+   * The account that a page of the service read last in this browser, null when it
+   * was signed out since, and undefined where the browser tells nothing.
+   */
+  function hinted() {
+    try {
+      const kept = host.localStorage.getItem(SESSION_HINT_KEY)
+      return kept ? accountView(JSON.parse(kept)) : null
+    } catch {
+      return undefined
+    }
+  }
+  const hint = hinted()
+  if (hint) draw(hint)
   function invalidate() {
     generation++
     host.slideSession = Promise.resolve(null)
   }
+  /**
+   * Asks the service whose the page is; null where it does not say. What it was
+   * asked before does not count any more.
+   */
   function refresh() {
-    const current = generation
+    const current = ++generation
     const answer = read()
       .then((value) =>
         current === generation && !disposed ? accountView(value) : null,
@@ -104,8 +136,9 @@ export function mountAccountMenu(
         host.localStorage.setItem(SESSION_HINT_KEY, JSON.stringify(view))
       } catch {}
     })
+    return answer
   }
-  refresh()
+  void refresh()
   async function signOut() {
     if (signingOut) return
     signingOut = true
@@ -118,7 +151,7 @@ export function mountAccountMenu(
       if (!disposed) host.location.reload()
     } catch {
       signingOut = false
-      if (!disposed) refresh()
+      if (!disposed) void refresh()
     }
   }
   function submit(event: SubmitEvent) {
@@ -134,9 +167,24 @@ export function mountAccountMenu(
       void signOut()
     }
   }
+  // A page that the browser kept may be from before the reader signed in or out,
+  // here or, as only the service can tell, from another device. One that was left
+  // before the service told whose it was is taken for the reader's own.
+  async function restored(event: PageTransitionEvent) {
+    if (!event.persisted) return
+    const then = drawn
+    const isOthers = (view: SessionView | null | undefined) =>
+      then !== undefined && whose(view) !== whose(then)
+    const last = hinted()
+    if (last !== undefined && isOthers(last)) return host.location.reload()
+    const now = await refresh()
+    if (now && isOthers(now)) host.location.reload()
+  }
   host.document.addEventListener('submit', submit)
+  host.addEventListener('pageshow', restored)
   return () => {
     disposed = true
     host.document.removeEventListener('submit', submit)
+    host.removeEventListener('pageshow', restored)
   }
 }

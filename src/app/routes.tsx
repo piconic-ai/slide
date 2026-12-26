@@ -26,6 +26,7 @@ import { isHomeAssetPath } from '../site/home-assets'
 import { carrySessionRenewal } from '../auth/renewal-middleware'
 import { noBodyRewrite, noindexPrivate, siteHeaders } from '../site/middleware'
 import { langMiddleware } from '../site/lang'
+import { unkept } from '../site/unkept-middleware'
 import { rateLimit, withinLimit } from '../site/rate-limit-middleware'
 import { RETRY_AFTER_SECONDS } from '../site/rate-limit-policy'
 import { isServerFault, notFound, onError } from '../site/errors'
@@ -58,6 +59,7 @@ app.use('/api/sticky-notes/*', async (c, next) => {
   c.header('Cache-Control', 'private, no-store')
 })
 app.use(
+  unkept,
   carrySessionRenewal,
   siteHeaders,
   noindexPrivate,

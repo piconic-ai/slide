@@ -20,7 +20,8 @@ export default defineHandler({ response: z.array(homeSlideSchema) })(async (
   if (!page)
     throw new HTTPException(400, { res: c.json({ error: 'bad page' }, 400) })
   const owner = await currentOwner(c, { allowSuspended: true })
-  c.header('Cache-Control', owner ? 'private, no-store' : 'public, max-age=60')
+  // Not no-store, for which Chrome would give up the page that asked (F53-AC11).
+  c.header('Cache-Control', owner ? 'private, no-cache' : 'public, max-age=60')
   c.header('Vary', 'Cookie', { append: true })
   const caps = listTranslationCaps(c.env.TRANSLATION_LIMITS)
   const viewer = owner?.userId ?? null

@@ -4,6 +4,7 @@
 // "画面の移り方".
 import { startRouter, type RouterOptions } from '@barefootjs/router'
 import { BF_HOST, BF_SCOPE } from '@barefootjs/shared'
+import type { SESSION_HINT_KEY } from './account-menu-client'
 import { mountOpenSlides } from './open-slide-client'
 import {
   entryOfPage,
@@ -30,6 +31,27 @@ const hasIslands = (region: Element) =>
   region.hasAttribute(BF_HOST) ||
   region.querySelector(`[${BF_SCOPE}],[${BF_HOST}]`) !== null
 
+const HINT: typeof SESSION_HINT_KEY = 'slide:session'
+/** Whether the service told this browser last that nobody is signed in. */
+const isSignedOut = () => {
+  try {
+    return JSON.parse(localStorage.getItem(HINT) ?? 'null')?.signedIn === false
+  } catch {
+    return false
+  }
+}
+/**
+ * The pages of a signed-in reader are for nobody else to find in the browser, so
+ * it is told to write none of them down, and the service is told so too
+ * (unkept-middleware.ts).
+ */
+const asking = (init?: RequestInit): RequestInit | undefined => {
+  if (isSignedOut()) return init
+  const headers = new Headers(init?.headers)
+  headers.set('Cache-Control', 'no-store')
+  return { ...init, headers, cache: 'no-store' }
+}
+
 /**
  * The policy of the page on screen, which a page moved in runs under. It is
  * asked for once, by a request that reads no body, and after that it is the
@@ -38,7 +60,10 @@ const hasIslands = (region: Element) =>
 let here: string | null | undefined
 const policyOfPageOnScreen = async () => {
   try {
-    const response = await window.fetch(location.href, { method: 'HEAD' })
+    const response = await window.fetch(
+      location.href,
+      asking({ method: 'HEAD' }),
+    )
     return response.headers.get('Content-Security-Policy')
   } catch {
     return null
@@ -74,7 +99,7 @@ const options: RouterOptions = {
   // that needs more than that (a form, where the page before allows none) is
   // not moved in: the answer is refused, and the router loads it whole.
   fetch: async (input, init) => {
-    const response = await window.fetch(input, init)
+    const response = await window.fetch(input, asking(init))
     if (!response.ok) return response
     const stylesheet =
       document.head

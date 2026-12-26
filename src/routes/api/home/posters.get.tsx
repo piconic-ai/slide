@@ -13,7 +13,8 @@ import { HOME_POSTERS_STEP } from '../../../site/home-posters'
  * they stand there: a poster has nothing for a script to do. They come without
  * the slides of the people the reader muted or blocked (F44-AC50). Every
  * visitor who is not signed in gets the same, so a shared cache may keep it for
- * a minute.
+ * a minute. A reader's own answer does not say no-store, for which Chrome would
+ * give up the page that asked (F53-AC11).
  */
 export default defineHandler({
   response: z.strictObject({
@@ -28,7 +29,7 @@ export default defineHandler({
     (await currentOwner(c, { allowSuspended: true }))?.userId ?? null
   c.header(
     'Cache-Control',
-    viewer === null ? 'public, max-age=60' : 'private, no-store',
+    viewer === null ? 'public, max-age=60' : 'private, no-cache',
   )
   c.header('Vary', 'Cookie', { append: true })
   const { posters, next } = await listPosters(c.env.DB, viewer, {

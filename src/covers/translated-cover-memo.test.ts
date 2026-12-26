@@ -56,7 +56,7 @@ async function empty(
   delay: string | null = null,
 ) {
   expect(response.status).toBe(status)
-  expect(response.headers.get('Cache-Control')).toBe('no-store')
+  expect(response.headers.get('Cache-Control')).toBe('no-cache')
   expect(response.headers.get('Retry-After')).toBe(delay)
   expect(await response.text()).toBe('')
 }

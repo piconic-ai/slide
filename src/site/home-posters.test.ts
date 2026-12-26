@@ -582,7 +582,7 @@ test('F44-AC39, F44-AC50: Given more gatherings than the top page shows, When th
     .insert(mutes)
     .values({ muter_user_id: OWNER_ID, muted_user_id: BOB, created_at: 5 })
   const mine = await more(first.next!, alice)
-  expect(mine.headers.get('Cache-Control')).toBe('private, no-store')
+  expect(mine.headers.get('Cache-Control')).toBe('private, no-cache')
   expect(await mine.json()).toEqual({ html: '', next: null })
 })
 

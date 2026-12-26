@@ -77,6 +77,11 @@ const RECORDED = {
     to: 'the same origin (session and upload requests)',
     uses: ['fetch'],
   },
+  'src/site/account-menu-client.ts': {
+    runs: 'browser',
+    to: 'the same origin (GET /api/session for the menu of the header, asked anew each time, F53-AC11)',
+    uses: ['fetch'],
+  },
   'src/site/more-posters-client.ts': {
     runs: 'browser',
     to: 'the same origin (GET /api/home/posters for the next posters of the top page, F44-AC39)',
