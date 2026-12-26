@@ -163,6 +163,63 @@ test.each([
   },
 )
 
+/** Six gatherings and seven slides of none; one of the sixth is as new as those. */
+async function moreThanShown() {
+  await addPeople()
+  for (let n = 0; n < 6; n += 1) {
+    await talk(`g${n}-b`, n === 0 ? 2025 : 100 + n, BOB, `g${n}`)
+    await talk(`g${n}-c`, 100 + n, CAROL, `g${n}`)
+  }
+  for (let n = 1; n <= 7; n += 1) await talk(`n${n}`, 2000 + 10 * n)
+}
+const FIRST = ['n7', 'n6', 'n5', 'n4', 'n3']
+
+test.each([
+  ['/?more=p', 6, FIRST],
+  ['/?more=s', 5, [...FIRST, 'g0-b', 'n2', 'n1', 'g0-c']],
+  // A slide of a poster is not added, but stays where it stood before that.
+  ['/?more=ps', 6, [...FIRST, 'n2', 'n1']],
+  ['/?more=sp', 6, [...FIRST, 'g0-b', 'n2', 'n1', 'g0-c']],
+  // There is no more after that.
+  ['/?more=spspsp', 6, [...FIRST, 'g0-b', 'n2', 'n1', 'g0-c']],
+  ['/?more=x', 5, FIRST],
+])(
+  'F53-AC11, F44-AC43: Given %s, the address that "show more" left, When the page is read again, Then it holds what those presses had put there',
+  async (path, gatherings, list) => {
+    await moreThanShown()
+    const { posters, slides } = await open('', path)
+    expect(posters.map(({ heading }) => heading)).toEqual(
+      ['g5', 'g4', 'g3', 'g2', 'g1', 'g0'].slice(0, gatherings),
+    )
+    expect(slides.map((href) => href?.split('/').at(-1))).toEqual(list)
+  },
+)
+
+test('F53-AC11: Given an address that "show more" left, When a visitor and somebody signed in read it, Then a browser may keep only the page that every visitor gets', async () => {
+  await moreThanShown()
+  const cookie = await signIn(env)
+  const kept = async (headers: Record<string, string>) => {
+    const response = await server.fetch(
+      new Request(TEST_ORIGIN + '/?more=ps', { headers }),
+      env,
+    )
+    return response.headers.get('Cache-Control')
+  }
+  expect(await kept({})).toMatch(/^no-cache\b/)
+  expect(await kept({ Cookie: cookie })).toMatch(/^private, no-store\b/)
+})
+
+test('F53-AC11, F44-AC50: Given a reader who muted an author, When the page is read again after "show more", Then the author is in none of what it adds', async () => {
+  await moreThanShown()
+  await orm
+    .insert(mutes)
+    .values({ muter_user_id: OWNER_ID, muted_user_id: BOB, created_at: 1 })
+  const { posters, slides } = await open(await signIn(env), '/?more=s')
+  // One slide is left of each gathering, and stands on no poster then.
+  expect(posters).toEqual([])
+  expect(slides).toEqual([5, 4, 3, 2, 1, 0].map((n) => `/@carol/g${n}-c`))
+})
+
 test('F44-AC38, F44-AC43, F44-AC44: Given a public slide in no gathering of two, When it is published and then joined by another at its gathering, Then it leads the new slides, and moves to the poster', async () => {
   await addPeople()
   await talk('earlier', 100)

@@ -14,14 +14,27 @@ import type { HomeContent, HomeLists } from './home-content'
 import { listPosters } from './home-gatherings-store'
 import { withHomeContent } from './home-initial-page'
 import type { DeckAfter } from './home-more'
+import { parseDeckPage, type ListPage } from './home-more-query'
 import {
   HOME_NEWCOMERS_SHOWN,
   peopleToShow,
   toHomeCommunity,
   toHomePerson,
 } from './home-newcomers'
-import { HOME_POSTERS_FIRST } from './home-posters'
-import { HOME_SLIDES_FIRST, type HomeSlide } from './home-slides'
+import {
+  HOME_POSTERS_FIRST,
+  HOME_POSTERS_STEP,
+  type Posters,
+} from './home-posters'
+import { pressesOf, type HomePress } from './home-presses'
+import {
+  firstSlides,
+  HOME_SLIDES_FIRST,
+  HOME_SLIDES_STEP,
+  receiveSlides,
+  type HomeSlide,
+  type MoreSlides,
+} from './home-slides'
 import { listNewSlides } from './home-slides-store'
 import { timelineEligibility } from './home-title-store'
 import { alternateLinks, type Lang } from './i18n'
@@ -76,6 +89,36 @@ export async function readLists(
   }
 }
 
+/** The list of new slides after one press more: until there is one to show. */
+async function moreSlides(
+  before: MoreSlides,
+  posters: Posters['posters'],
+  first: readonly HomeSlide[],
+  read: (page: ListPage<DeckAfter>) => Promise<readonly HomeSlide[]>,
+): Promise<MoreSlides> {
+  let list = before
+  while (list.next !== null) {
+    const query = list.next
+    const page = parseDeckPage(
+      Object.fromEntries(new URLSearchParams(query)),
+      HOME_SLIDES_STEP + 1,
+    )
+    if (!page) break
+    const standing = new Set(
+      [
+        ...posters.flatMap(({ slides }) => slides),
+        ...first,
+        ...list.added.flatMap(({ slides }) => slides),
+      ].map(({ href }) => href),
+    )
+    list = receiveSlides(list, query, await read(page), (href) =>
+      standing.has(href),
+    )
+    if (list.added.at(-1)?.slides.length) break
+  }
+  return list
+}
+
 /**
  * The same for one reader. Who hides nobody's slides sees what every visitor
  * does, and the shared cache has that.
@@ -90,11 +133,43 @@ async function listsFor(c: Context, lang: Lang, viewer: string | null) {
   return shared ?? readLists(env, lang, viewer)
 }
 
+/**
+ * The lists after some presses of "show more", as the scripts of the page would
+ * have them by the same steps (F53-AC11).
+ */
+async function pressed(
+  env: Env,
+  lang: Lang,
+  viewer: string | null,
+  first: HomeLists,
+  presses: readonly HomePress[],
+): Promise<Pick<HomeContent, 'posters' | 'next' | 'kept'>> {
+  let { posters, next } = first
+  let kept: MoreSlides | null = null
+  const caps = listTranslationCaps(env.TRANSLATION_LIMITS)
+  for (const press of presses) {
+    if (press === 'posters') {
+      if (!next) continue
+      const limit = HOME_POSTERS_STEP
+      const came = await listPosters(env.DB, viewer, { limit, after: next })
+      posters = [...posters, ...came.posters]
+      next = came.next
+      continue
+    }
+    const list: MoreSlides = kept ?? firstSlides(first.slides, first.moreSlides)
+    kept = await moreSlides(list, posters, first.slides, (page) =>
+      newSlideCards(env, { ...page, viewer }, caps, lang),
+    )
+  }
+  return { posters, next, kept }
+}
+
 /** Everything the page shows this reader, from its first HTML on (F44-AC48). */
 async function readContent(
   c: Context,
   lang: Lang,
   viewer: string | null,
+  presses: readonly HomePress[],
 ): Promise<HomeContent> {
   const env = c.env as Env
   const caps = listTranslationCaps(env.TRANSLATION_LIMITS)
@@ -113,6 +188,7 @@ async function readContent(
   ])
   return {
     ...lists,
+    ...(await pressed(env, lang, viewer, lists, presses)),
     people: peopleToShow(others, followed, HOME_NEWCOMERS_SHOWN).map(
       toHomePerson,
     ),
@@ -141,7 +217,7 @@ export async function renderHome<E extends { Bindings: Env }>(
 ) {
   const [{ asset, shell }, content] = await Promise.all([
     readShell(c.env, lang, url),
-    readContent(c, lang, viewer),
+    readContent(c, lang, viewer, pressesOf(url)),
   ])
   const headers = new Headers(asset.headers)
   for (const name of [

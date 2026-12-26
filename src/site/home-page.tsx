@@ -48,6 +48,7 @@ const ONE_OF_EACH: HomeContent = {
     },
   ],
   moreSlides: true,
+  kept: null,
   people: [
     {
       handle: '-',
