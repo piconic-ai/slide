@@ -22,12 +22,25 @@ export const posterSize = (slides: number) =>
   POSTER_SIZES.findIndex(({ most }) => slides <= most)
 
 /**
+ * Where a poster stands: the newest of a page, as wide as the page (F44-AC40),
+ * one of two in a row, or under a slide on its page, as wide as the slide
+ * (F24-AC55).
+ */
+export type PosterPlace = 'first' | 'half' | 'slide'
+
+/** What the page of a slide leaves free on either side of it. */
+export const BESIDE_SLIDE = 'clamp(140px, 11.5vw, 200px)'
+
+/** How wide a slide may be for all of it to stand in the window. */
+export const SLIDE_BY_HEIGHT = '(100svh - 196px) * 16 / 9'
+
+/**
  * How many covers of a poster are read at once, and not only when they come
  * near: a row of the newest, as wide as the page, which every screen shows
  * first (F44-AC49).
  */
-export const coversAtOnce = (slides: number, first: boolean) =>
-  first ? POSTER_SIZES[posterSize(slides)]!.wide : 0
+export const coversAtOnce = (slides: number, place: PosterPlace) =>
+  place === 'first' ? POSTER_SIZES[posterSize(slides)]!.wide : 0
 
 /** What stands between two covers, in pixels. */
 const GAP = 6
@@ -72,11 +85,22 @@ function widthsOf({ from, to, share, less, most, columns }: Row) {
  * is null when no screen shows it wider than the smaller one is for: then there
  * is nothing to choose.
  */
-export function coverSizes(slides: number, first: boolean): string | null {
+export function coverSizes(slides: number, place: PosterPlace): string | null {
   const { wide, middle, half, narrow } = POSTER_SIZES[posterSize(slides)]!
   const page = { share: 100, less: 60, most: 1400 }
+  const phone = { ...page, from: 0, to: 760, less: 36, columns: narrow }
+  if (place === 'slide') {
+    const slide = `min(100vw - 2 * ${BESIDE_SLIDE}, ${SLIDE_BY_HEIGHT})`
+    const told = widthsOf(phone).map(([from, width]) =>
+      from ? `(min-width: ${from}px) ${width}` : width,
+    )
+    return [
+      `(min-width: 761px) calc((${slide} - ${GAP * (wide - 1)}px) / ${wide})`,
+      ...told,
+    ].join(', ')
+  }
   const rows: Row[] = [
-    ...(first
+    ...(place === 'first'
       ? [
           { ...page, from: 1100, to: Infinity, columns: wide },
           { ...page, from: 761, to: 1099, columns: middle },
@@ -93,7 +117,7 @@ export function coverSizes(slides: number, first: boolean): string | null {
             columns: half,
           },
         ]),
-    { ...page, from: 0, to: 760, less: 36, columns: narrow },
+    phone,
   ]
   const widths = rows
     .flatMap(widthsOf)

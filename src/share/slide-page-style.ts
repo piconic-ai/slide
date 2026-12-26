@@ -1,4 +1,5 @@
 import { html, raw } from 'hono/html'
+import { BESIDE_SLIDE, SLIDE_BY_HEIGHT } from '../site/poster-shape'
 
 /** Not a wide screen (DESIGN.md, "並べ方"). */
 const NARROW =
@@ -53,11 +54,11 @@ export const slidePageStyle = html`<style>
   /* The slide is as wide as leaves 140px or more at each side, and room for the
      header, the row of its pages and the edge of its title in the window. */
   .slide-page {
-    --beside: clamp(140px, 11.5vw, 200px);
+    --beside: ${raw(BESIDE_SLIDE)};
     position: relative;
     display: grid;
     grid-template-columns:
-      minmax(var(--beside), 1fr) minmax(0, calc((100svh - 196px) * 16 / 9))
+      minmax(var(--beside), 1fr) minmax(0, calc(${raw(SLIDE_BY_HEIGHT)}))
       minmax(var(--beside), 1fr);
     grid-template-areas:
       'author slide marks'

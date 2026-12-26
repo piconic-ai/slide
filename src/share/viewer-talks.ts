@@ -1,6 +1,5 @@
-import { deckColours } from '../decks/chosen-colours'
 import type { DeckSlug } from '../decks/deck-id'
-import type { SlideColours } from '../decks/slide-colours'
+import { coloursOf, type SlideColours } from '../decks/slide-colours'
 import type { PosterSlide } from '../site/home-posters'
 import type { Handle } from './handle'
 import { sharePath } from './path'
@@ -105,7 +104,7 @@ export function toViewerTalks(
     title: talk.title ?? talk.slug,
     href: sharePath(talk.handle, talk.slug),
     cover: { kind: 'deployment', id: talk.deploymentId },
-    colours: deckColours({ id: talk.deckId, colours: talk.colours }),
+    colours: talk.colours ?? coloursOf(talk.deckId),
   })
   return {
     event: read?.event ?? null,

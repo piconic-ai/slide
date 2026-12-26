@@ -41,7 +41,7 @@ const section = (
           href: gathering.href,
           slides,
         }}
-        first={true}
+        place="slide"
         label={gathering.label}
       />
     )}
