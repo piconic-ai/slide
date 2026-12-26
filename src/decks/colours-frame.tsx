@@ -26,7 +26,7 @@ export type ColoursView = Readonly<{
   coverUrl: string | null
 }>
 
-/** The part of a slide's page where its author chooses its colours (F52-AC12). */
+/** The part of a slide's page where its author chooses its colours (F52-AC13). */
 export const coloursFrame = (view: ColoursView, lang: Lang) => {
   const t = text[lang]
   const names = slideColourNames[lang]

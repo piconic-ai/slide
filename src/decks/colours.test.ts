@@ -101,7 +101,7 @@ test.each([
   ['ja', 'スライドの色', ['レモンソーダ', 'さくらもち', 'ブルーベリー']],
   ['en', 'Slide colors', ['Lemon soda', 'Sakura mochi', 'Blueberry']],
 ] as const)(
-  'F52-AC6, F52-AC12: Given a slide whose author chose nothing, When its page opens in %s, Then every pair is there by name around the cover of the slide, and the one it has is chosen',
+  'F52-AC6, F52-AC13: Given a slide whose author chose nothing, When its page opens in %s, Then every pair is there by name around the cover of the slide, and the one it has is chosen',
   async (lang, legend, [first, second, last]) => {
     const found = await choices('talk', lang)
     expect(found.legend).toBe(legend)
@@ -118,7 +118,7 @@ test.each([
   },
 )
 
-test('F52-AC12: Given a slide that is not public yet, When its page opens, Then its title stands in place of the cover, which nobody is given yet', async () => {
+test('F52-AC13: Given a slide that is not public yet, When its page opens, Then its title stands in place of the cover, which nobody is given yet', async () => {
   await seedDeck(env.DB, 'not-yet')
   await seedDeployment(env.DB, 'not-yet')
   const found = await choices('not-yet')

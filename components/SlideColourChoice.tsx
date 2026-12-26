@@ -37,7 +37,7 @@ async function send(action: string, colours: SlideColours) {
 
 /**
  * The colours of a slide to choose from, each shown as the page of this very
- * slide made small (F52-AC12). A choice holds at once, and goes back
+ * slide made small (F52-AC13). A choice holds at once, and goes back
  * when it could not be saved. Without this script the form has a button.
  */
 export function SlideColourChoice(props: SlideColourChoiceProps) {

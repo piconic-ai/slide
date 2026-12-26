@@ -269,7 +269,7 @@ test.each([
   20000,
 )
 
-test('F03-AC40, F22-AC45, F52-AC12: Given one slide’s page at 1280px and 375px, When it settles, Then the frames stack in one column, the delete label sits just above its field, and nothing runs past the screen, nor at 320px, where the colours stand in three columns with every name whole', async () => {
+test('F03-AC40, F22-AC45, F52-AC13: Given one slide’s page at 1280px and 375px, When it settles, Then the frames stack in one column, the delete label sits just above its field, and nothing runs past the screen, nor at 320px, where the colours stand in three columns with every name whole', async () => {
   // A slide never published has every frame, the URL's among them.
   const page = await open('/my/slides/draft', 1280, true)
   await atBothWidths(page, async (width) => {
