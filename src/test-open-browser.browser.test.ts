@@ -25,7 +25,9 @@ test.each(['page', 'context', 'browser'] as const)(
     const asked = Promise.withResolvers<void>()
     const gone = Promise.withResolvers<void>()
     const answered = Promise.withResolvers<void>()
-    await page.route('**/*', async () => {
+    // What a context answers is forgotten with the context.
+    const routed = closing === 'context' ? context : page
+    await routed.route('**/*', async () => {
       asked.resolve()
       await gone.promise
       answered.resolve()
