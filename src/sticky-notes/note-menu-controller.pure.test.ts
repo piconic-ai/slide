@@ -246,6 +246,17 @@ test('Given no enabled items or trigger, when opening and closing, then focus is
   expect(deps.open()).toBe(false)
 })
 
+test('F48-AC76: Given colours that cannot be chosen yet, when the menu opens, then its button has the focus, so that Escape closes the menu alone', () => {
+  const { menu, deps, choices, trigger, show } = fixture()
+  choices.length = 0
+  show()
+  expect(trigger.focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true })
+  const escape = event('Escape', trigger)
+  menu.key(escape)
+  expect(deps.open()).toBe(false)
+  expect(escape.stopPropagation).toHaveBeenCalledOnce()
+})
+
 test('Given an open menu, when deleting, then it closes without focusing its trigger', () => {
   const { menu, deps, trigger, show } = fixture()
   show()

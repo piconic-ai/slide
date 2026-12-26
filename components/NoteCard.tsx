@@ -114,6 +114,10 @@ export function NoteCard(props: NoteCardProps) {
             ref={(element: HTMLElement) => {
               anchor = element
             }}
+            // A press leaves the focus where it is. Safari gives it to the card
+            // around the menu instead of to what was pressed, and the menu would
+            // close before the click that chooses.
+            onMouseDown={(event: MouseEvent) => event.preventDefault()}
             onKeyDown={(event: KeyboardEvent) => menu.key(event)}
             onFocusOut={(event: FocusEvent) => menu.focusOut(event)}
           >
