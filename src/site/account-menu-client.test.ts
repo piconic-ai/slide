@@ -240,13 +240,13 @@ const shown = (h: ReturnType<typeof header>, persisted: boolean) =>
   h.host.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }))
 
 test.each([
-  ['signed in', undefined, member],
+  ['signed in', { signedIn: false }, member],
   ['signed out', member, undefined],
   ['signed in as somebody else', member, { ...member, login: 'ren' }],
 ])(
   'F53-AC11: Given a page that the browser kept, When its reader comes back and has %s since, Then the page is read again at once',
   (_, then, now) => {
-    const h = header(then && JSON.stringify(then))
+    const h = header(JSON.stringify(then))
     if (now) h.stored.set(SESSION_HINT_KEY, JSON.stringify(now))
     else h.stored.delete(SESSION_HINT_KEY)
     shown(h, false)
@@ -311,3 +311,14 @@ test.each([
     h.dispose()
   },
 )
+
+test('F53-AC11: Given a page that was left before the service told whose it was, When its reader comes back, Then the page stays and tells it', async () => {
+  const h = header()
+  h.answer(member)
+  shown(h, true)
+  await h.host.slideSession
+  await Promise.resolve()
+  expect(h.host.location.reload).not.toHaveBeenCalled()
+  expect(h.show).toHaveBeenLastCalledWith(member)
+  h.dispose()
+})

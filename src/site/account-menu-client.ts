@@ -149,15 +149,17 @@ export function mountAccountMenu(
     }
   }
   // A page that the browser kept may be from before the reader signed in or out,
-  // here or, as only the service can tell, from another device.
+  // here or, as only the service can tell, from another device. One that was left
+  // before the service told whose it was is taken for the reader's own.
   async function restored(event: PageTransitionEvent) {
     if (!event.persisted) return
-    const then = whose(drawn)
+    const then = drawn
+    const isOthers = (view: SessionView | null | undefined) =>
+      then !== undefined && whose(view) !== whose(then)
     const last = hinted()
-    if (last !== undefined && whose(last) !== then)
-      return host.location.reload()
+    if (last !== undefined && isOthers(last)) return host.location.reload()
     const now = await refresh()
-    if (now && whose(now) !== then) host.location.reload()
+    if (now && isOthers(now)) host.location.reload()
   }
   host.document.addEventListener('submit', submit)
   host.addEventListener('pageshow', restored)
