@@ -4,6 +4,7 @@ import {
   isWholePagePath,
   markedEntry,
   movesInFrame,
+  pageOfEntry,
   policyCovers,
   regionHasForm,
   type LinkFacts,
@@ -272,6 +273,13 @@ test('Given an entry of another page, an unmarked entry or a state that is not a
     'p1',
   ])
     expect(entryOfPage(state, 'p1')).toBe(false)
+})
+
+test('F03-AC54: Given an entry that a page marked, When the page is read anew there, Then it finds its own mark, and none where nothing was marked', () => {
+  const state = { ...markedEntry(null, 'p1'), reading: 'vertical' }
+  expect(pageOfEntry(state)).toBe('p1')
+  for (const other of [null, undefined, {}, 'p1', { slidePage: 1 }])
+    expect(pageOfEntry(other)).toBeUndefined()
 })
 
 test('Given a state that is empty or not an object, When it is marked, Then it holds only the mark; a mark already there is replaced', () => {

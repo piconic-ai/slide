@@ -1004,8 +1004,18 @@ test('F49-AC4 F49-AC59: Given a phone viewer whose reader turned to page three, 
       await watch()
       await page.goBack()
       await screen.waitFor({ state: 'hidden' })
-      expect(await moves()).toBe(0)
       expect(new URL(page.url()).pathname).toBe('/@owner/paged/3')
+      // Its other entry still belongs to it, whatever address it has by then. It
+      // is changed here as the viewer does when a page is turned: with a move of
+      // the slides themselves, WebKit goes back to their address in this place.
+      await page.evaluate(() =>
+        history.replaceState(history.state, '', '/@owner/paged'),
+      )
+      await page.getByRole('button', { name: '縦読み' }).click()
+      await screen.waitFor()
+      await page.goBack()
+      await screen.waitFor({ state: 'hidden' })
+      expect(await moves()).toBe(0)
     },
   )
 }, 30000)
