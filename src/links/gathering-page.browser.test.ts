@@ -122,6 +122,7 @@ const measured = (page: Page) =>
         top: box(name)!.top,
       },
       whose: box(document.querySelector('.gathering-line > p')),
+      logo: box(document.querySelector('.gathering-line .community-logo')),
       ways: [...document.querySelectorAll('.gathering-ways > a')].map((way) =>
         box(way)!,
       ),
@@ -222,6 +223,9 @@ test('F45-AC52, F45-AC53, F45-AC55, F45-AC56, F45-AC57, F45-AC58: Given a gather
         expect(seen.overflow, at).toBeLessThanOrEqual(0)
         expect(seen.cards.filter(({ menu }) => menu).length, at).toBe(menus)
         checkLine(seen, width > 760, at)
+        expect(seen.logo ? seen.logo.right - seen.logo.left : null, at).toBe(
+          url === MEETUP ? 32 : null,
+        )
         checkName(seen, height, at)
         checkCards(seen, columns, at)
       }

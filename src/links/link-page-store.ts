@@ -24,8 +24,6 @@ import {
   isNull,
   sql,
 } from 'drizzle-orm'
-import { authorFaceFields } from '../profile/author-face-store'
-import { authorAvatarUrl, authorFaceColumns } from '../profile/face'
 import { drizzle } from 'drizzle-orm/d1'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { z } from 'zod'
@@ -42,7 +40,6 @@ import {
 import {
   accounts,
   profiles,
-  profilePictures,
   communityLinks,
   decks,
   deployments,
@@ -150,27 +147,19 @@ export const firstGatheredTitleFor = (key: SQL) => sql<string | null>`(
     AND ${visibleTitle}
   ORDER BY l.created_at, l.rowid LIMIT 1)`
 
-/** A public slide given as a talk of an event. */
+/** A public slide of a gathering: whose it is, and in which colours. */
 const talkSchema = z
   .object({
+    deckId: z.string(),
     handle: handleSchema,
     slug: deckSlugSchema,
     title: z.string().nullable(),
-    publishedAt: z.number().int(),
-    avatarUrl: authorFaceColumns.transform(authorAvatarUrl),
-  })
-  .and(listedSourceSchema)
-export type EventTalk = z.infer<typeof talkSchema>
-
-/** The same as the page of a gathering shows it: whose it is, in its colours. */
-const gatheredTalkSchema = z
-  .object({
-    deckId: z.string(),
     authorName: z.string().nullable(),
+    publishedAt: z.number().int(),
     colours: chosenColoursSchema,
   })
-  .and(talkSchema)
-export type GatheredTalk = z.infer<typeof gatheredTalkSchema>
+  .and(listedSourceSchema)
+export type GatheredTalk = z.infer<typeof talkSchema>
 
 // When a deck was first published; a deck published before the column was
 // added has the time its public version became ready.
@@ -202,7 +191,6 @@ const publicTalks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
       publishedAt: publishedAt.as('published_at'),
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,
-      avatarUrl: authorFaceFields,
       authorName: profiles.name,
       colours: decks.colours,
       linkHost: relatedLinkEvents.host,
@@ -216,7 +204,6 @@ const publicTalks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
     .leftJoin(externalSlides, publishedExternalSource)
     .innerJoin(accounts, listedAuthor)
     .leftJoin(profiles, eq(profiles.user_id, accounts.user_id))
-    .leftJoin(profilePictures, eq(profilePictures.user_id, accounts.user_id))
 
 /** What the page of the links to one address is made of. */
 export type LinkPage = Readonly<{
@@ -327,7 +314,7 @@ export async function readEventPage(
       event,
       firstLinkHost: links[0]?.linkHost ?? null,
     }),
-    talks: gatheredTalkSchema.array().parse(decksOnce).sort(newestFirst),
+    talks: talkSchema.array().parse(decksOnce).sort(newestFirst),
     linkHosts: new Set(links.map((row) => row.linkHost)),
     community: shownWith.get(eventId) ?? null,
   }
@@ -388,7 +375,6 @@ const gatheredLinks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
       publishedAt: publishedAt.as('published_at'),
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,
-      avatarUrl: authorFaceFields,
       authorName: profiles.name,
       colours: decks.colours,
       linkTitle: relatedLinks.title,
@@ -403,7 +389,6 @@ const gatheredLinks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
     .leftJoin(externalSlides, publishedExternalSource)
     .innerJoin(accounts, listedAuthor)
     .leftJoin(profiles, eq(profiles.user_id, accounts.user_id))
-    .leftJoin(profilePictures, eq(profilePictures.user_id, accounts.user_id))
 
 const gatheredBy = (keys: readonly string[]) =>
   and(
@@ -481,7 +466,7 @@ export async function readGatheredPage(
   return {
     event: { id: storedEvent?.id ?? null, ...heading },
     source,
-    talks: gatheredTalkSchema.array().parse(decksOnce),
+    talks: talkSchema.array().parse(decksOnce),
     // Only an event's group is offered a community (F45-AC57).
     linkHosts: new Set(),
     community,

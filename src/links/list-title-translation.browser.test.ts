@@ -208,6 +208,15 @@ for (const width of [390, 1280]) {
           .map((request) => request.postDataJSON())
       await expect.poll(batches).toEqual([{ target: 'en', items: [failed] }])
       const before = await positions(page)
+      // The line of the notice stands in the space under the name.
+      expect(
+        await page.evaluate(() => {
+          const [name, list] = ['h1', '.slide-list'].map((part) =>
+            document.querySelector(part)!.getBoundingClientRect(),
+          )
+          return list!.top - name!.bottom
+        }),
+      ).toBeCloseTo(width === 390 ? 46 : 0.038 * width, 0)
       const button = page.getByRole('button', { name: 'Show original' })
       expect(await button.count()).toBe(0)
       const opacity = () =>

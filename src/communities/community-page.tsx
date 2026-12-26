@@ -16,11 +16,10 @@ import { websiteLabel } from '../profile/profile-lines'
 import { coverUrl } from '../share/cover'
 import { dayFormats } from '../share/dates'
 import type { Handle } from '../share/handle'
-import type { EventTalk } from '../links/link-page-store'
 import { profilePath, sharePath } from '../share/path'
 import { CoverArt } from '@/components/CoverArt'
 import { CompactDeckCard } from '@/components/CompactDeckCard'
-import { compactDeckOf } from '../site/compact-deck-page'
+import { compactDeckOf, type CompactDeck } from '../site/compact-deck-page'
 import { DeckCard } from '@/components/DeckCard'
 import { ListTitleTranslation } from '@/components/ListTitleTranslation'
 import type { CommunityTitleTranslation } from '../share/list-title-translation'
@@ -214,7 +213,7 @@ const talkCard = (
 }
 
 type ShownMeeting = Omit<CommunityLink, 'externalTalks' | 'talks'> & {
-  talks: readonly (EventTalk & {
+  talks: readonly (CompactDeck & {
     removeLink?: { id: number; communityId: number }
   })[]
   addTo: {

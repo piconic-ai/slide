@@ -309,7 +309,7 @@ Pullfrog のレビューの指摘(#738、#741、#745、#746、#751、#752)を受
 
 ### リンクのページ
 
-`readGatheredPage` は、一般公開中のスライドのリンク(見る人を当てない)の `link_host` の集合と `repo_url` の集合を `findLinkCommunity` に渡す。そのホスト名のどれか、またはそのリポジトリのどれかを持つコミュニティのうち(ホスト名で当たるものを先にする)、紐づけ用リンクを最初に足したものが返り、あれば `pageShown` の `inCommunity` が true になる。1 人のスライドだけでも、ページが出る(F45-AC4)。ページの頭には、そのコミュニティが出る(F45-AC17)。`LinkPage` に `community` を足し、イベントのページも、`readEventPage` が `listEventCommunities` で引いたものを同じ項目で返す。
+`readGatheredPage` は、一般公開中のスライドのリンク(見る人を当てない)の `link_host` の集合と `repo_url` の集合を `findLinkCommunity` に渡す。そのホスト名のどれか、またはそのリポジトリのどれかを持つコミュニティのうち(ホスト名で当たるものを先にする)、紐づけ用リンクを最初に足したものが返り、あれば `pageShown` の `inCommunity` が true になる。1 人のスライドだけでも、ページが出る(F45-AC4)。見出しの上の行に、そのコミュニティが出る(F45-AC55)。`LinkPage` に `community` を足し、イベントのページも、`readEventPage` が `listEventCommunities` で引いたものを同じ項目で返す。
 
 `listShownLinks` は、イベントでないリンクの問い合わせ(`gather_key` ごとの集計)に、「その鍵の一般公開中のスライドのリンクのどれかの `link_host` を、コミュニティが持つか」を足した。問い合わせの数は変わらない。1 本の管理の文にコミュニティの名前を出すことは、下の「1 本の管理の文と枠のコミュニティ名」に書いた。
 
