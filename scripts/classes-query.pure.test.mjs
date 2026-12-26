@@ -334,16 +334,24 @@ describe('text', () => {
             'src/b/Note.tsx',
             "const className = 'empty'\n<p className={className}/>",
           ),
-          file('src/c/x.ts', "'is not old-look'\n// 'gone'"),
+          file('src/c/x.ts', "'is not old-look' // 'gone'"),
+          file('src/c/Row.tsx', '<p className="note">{t.outside}</p>'),
+          file('src/c/Tall.tsx', 'const className = `row\n  tall\n`'),
         ],
-        [file('s.css', '.empty, .old, .gone, .open, .none-left { a: b }')],
+        [
+          file(
+            's.css',
+            '.empty, .old, .gone, .open, .none-left, .outside, .tall { a: b }',
+          ),
+        ],
         [file('public/share.js', "box.classList.add('big', 'open')")],
       ),
     )
     const [nowhere, named] = text.split('\n\n')
-    expect(nowhere).toContain('named nowhere (3)')
-    expect(nowhere).toMatch(/^gone .*\n^none-left .*\n^old /m)
-    expect(named).toContain('(2)')
+    expect(nowhere).toContain('named nowhere (4)')
+    expect(nowhere).toMatch(/^gone .*\n^none-left .*\n^old .*\n^outside /m)
+    expect(named).toContain('(3)')
+    expect(named).toMatch(/^tall\s+1\s+src\/c\/Tall\.tsx$/m)
     expect(named).toMatch(/^empty\s+2\s+src\/b\/Note\.tsx$/m)
     expect(named).toMatch(/^open\s+1\s+public\/share\.js$/m)
   })

@@ -26,6 +26,7 @@
 // - UnoCSS utilities (`flex`, `gap-2`) are generated, so they show as undefined.
 // - A raw element is a tag `<button`, `<input`, `<textarea`, `<select` or
 //   `<form` in the text. Comment lines and block comments are skipped.
+import ts from 'typescript'
 import { featureOf } from './components-query.mjs'
 
 export const RAW_TAGS = ['button', 'input', 'textarea', 'select', 'form']
@@ -226,9 +227,9 @@ export function buildReport(markup, styles, scripts = []) {
   for (const { path, text } of styles)
     for (const name of definedClasses(text, path.endsWith('.css')))
       defined.set(name, [...(defined.get(name) ?? []), path])
-  const texts = [...markup, ...scripts]
-    .filter(({ path }) => !styles.some((style) => style.path === path))
-    .map(({ path, text }) => ({ path, text: withoutComments(text) }))
+  const texts = [...markup, ...scripts].filter(
+    ({ path }) => !styles.some((style) => style.path === path),
+  )
   return { classes, defined, prefixes, raw, dynamic, texts }
 }
 
@@ -255,24 +256,38 @@ export function unusedClasses(report) {
     .sort(byName)
 }
 
+/** The words of the strings of a source, and whether the line of one speaks of a class. */
+function wordsOfStrings({ path, text }) {
+  const words = new Map()
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest)
+  const visit = (node) => {
+    if (ts.isLiteralExpression(node) || ts.isTemplateLiteralToken(node)) {
+      const start = text.lastIndexOf('\n', node.getStart(source)) + 1
+      const speaks = /class/i.test(text.slice(start, node.end))
+      for (const word of node.text.split(/[\s.]+/))
+        words.set(word, words.get(word) || speaks)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  return words
+}
+
 /**
- * The files where a string holds a name as a whole word, the ones that speak of
- * a class on that line first.
+ * The files where a string holds each of the names as a word, the ones that
+ * speak of a class on that line first: Map<name, path[]>.
  */
-export function filesNaming(report, name) {
-  const word = new RegExp(
-    `^.*["'\`](?:[^"'\`\\n]*[\\s.])?${name}(?![\\w-]).*$`,
-    'gm',
+export function filesNaming(report, names) {
+  const files = report.texts.map((file) => [file.path, wordsOfStrings(file)])
+  return new Map(
+    names.map((name) => [
+      name,
+      files
+        .filter(([, words]) => words.has(name))
+        .sort(([a, x], [b, y]) => y.get(name) - x.get(name) || byName(a, b))
+        .map(([path]) => path),
+    ]),
   )
-  const found = report.texts.flatMap(({ path, text }) => {
-    const lines = text.match(word)
-    return lines
-      ? [{ path, speaks: lines.some((one) => /class/i.test(one)) }]
-      : []
-  })
-  return found
-    .sort((a, b) => b.speaks - a.speaks || byName(a.path, b.path))
-    .map(({ path }) => path)
 }
 
 /** Used exactly once. */
@@ -377,10 +392,9 @@ export function listText(report, names, title) {
 /** The unused classes: those that no string names, then those that one does, and where. */
 export function unusedText(report) {
   const names = unusedClasses(report)
-  const named = names.flatMap((name) => {
-    const [first, ...more] = filesNaming(report, name)
-    return first ? [[name, more.length + 1, first]] : []
-  })
+  const named = [...filesNaming(report, names)].flatMap(([name, files]) =>
+    files.length > 0 ? [[name, files.length, files[0]]] : [],
+  )
   const told = new Set(named.map(([name]) => name))
   return [
     listText(
