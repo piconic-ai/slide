@@ -14,7 +14,9 @@ import {
   NOT_ASKED,
   receiveSlides,
   type HomeSlide,
+  type MoreSlides,
 } from '../src/site/home-slides'
+import { rememberPress } from '../src/site/home-presses-client'
 import { homeText } from '../src/site/home-text'
 import type { Lang } from '../src/site/i18n'
 import { keepFocus } from '../src/site/more-focus-client'
@@ -35,12 +37,16 @@ export function HomeSlides(props: {
   first: readonly HomeSlide[]
   /** Whether others stand after those. */
   more: boolean
+  /** What had come after those before the page was read again (F53-AC11). */
+  kept?: MoreSlides
   translationCaps?: ReceiveCaps
 }) {
   const t = homeText[props.lang]
-  const [open, setOpen] = createSignal(false)
+  const [open, setOpen] = createSignal(props.kept !== undefined)
   const [asked, setAsked] = createSignal<string | null>(null)
-  const [list, setList] = createSignal(firstSlides(props.first, props.more))
+  const [list, setList] = createSignal(
+    props.kept ?? firstSlides(props.first, props.more),
+  )
   const [answer, load] = createQuery<HomeSlide[]>(
     () =>
       http.get<HomeSlide[]>(
@@ -58,6 +64,8 @@ export function HomeSlides(props: {
   let button: HTMLElement | undefined
   /** How many cards stood on the screen before the last press. */
   let stood = 0
+  /** The last request that the address tells of: it may be answered twice. */
+  let remembered: string | null = null
   const cards = () => [
     ...(section?.querySelectorAll<HTMLElement>('.slide-list > li') ?? []),
   ]
@@ -94,6 +102,11 @@ export function HomeSlides(props: {
     // All of them stand on posters: go on until there is one to show.
     if (next.next !== null && !next.added.at(-1)?.slides.length)
       setAsked(next.next)
+    else if (remembered !== query) {
+      // Once they are here: what the posters show by then counts.
+      remembered = query
+      rememberPress('slides')
+    }
   })
   // Set on the client only: the request never runs on the server.
   const [failed, setFailed] = createSignal(false)
@@ -104,7 +117,9 @@ export function HomeSlides(props: {
     stood = cards().filter((card) => card.getClientRects().length > 0).length
     change(() => setOpen(true))
     if (failed()) load()
-    else setAsked(list().next)
+    else if (list().next) setAsked(list().next)
+    // It only showed the rest of the first ones.
+    else rememberPress('slides')
   }
   return (
     <section

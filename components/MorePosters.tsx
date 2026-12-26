@@ -2,6 +2,7 @@
 
 import { createSignal } from '@barefootjs/client'
 import type { GatheringAfter } from '../src/site/home-posters'
+import { rememberPress } from '../src/site/home-presses-client'
 import { homeText } from '../src/site/home-text'
 import type { Lang } from '../src/site/i18n'
 import { keepFocus } from '../src/site/more-focus-client'
@@ -23,6 +24,7 @@ export function MorePosters(props: { lang: Lang; next: GatheringAfter }) {
     const last = list.lastElementChild
     try {
       const then = await addPosters(list, after)
+      rememberPress('posters')
       keepFocus(
         button,
         () => setNext(then),
