@@ -29,7 +29,7 @@ export default defineArticle({
             <a href="/my/communities">コミュニティの管理</a>
             の「コミュニティを作る」から、
             <a href="/communities/new">コミュニティを作る</a>
-            のページを開きます。イベントのリンクのページの「このグループのコミュニティはまだありません」の「作る」からも進めます。そのときは、紐づけ用リンクが入った状態で開きます。
+            のページを開きます。イベントのリンクのページに「コミュニティは、まだありません」と出ているときは、同じ行の「コミュニティを作る」からも進めます。そのときは、紐づけ用リンクが入った状態で開きます。
           </li>
           <li>
             ハンドル、名前({n.communityNameChars}{' '}
@@ -64,9 +64,9 @@ export default defineArticle({
           <li>
             Open <a href="/communities/new">Create a community</a> from{' '}
             <a href="/my/communities">Your communities</a> in the account menu.
-            You can also press “Create” under “This group has no community yet”
-            on the page of an event’s link, which opens it with the link filled
-            in.
+            Where the page of an event’s link says “No community yet”, you can
+            also press “Create a community” on the same line, which opens it
+            with the link filled in.
           </li>
           <li>
             Enter a handle, a name (up to {n.communityNameChars} characters) and

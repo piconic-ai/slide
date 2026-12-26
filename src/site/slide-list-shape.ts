@@ -11,6 +11,13 @@ const WIDE = [
   '(min-width: 761px) and (orientation: landscape) and (min-height: 481px) calc((100vw - 140px) / 3)',
 ]
 
+/** A list: two covers in a row on any other screen, and one on a phone. */
+export const LIST_COVER_SIZES = [
+  ...WIDE,
+  '(min-width: 601px) calc((100vw - 76px) / 2)',
+  'calc(100vw - 36px)',
+].join(', ')
+
 /**
  * The new slides of the top page: two in a row on a phone too, where a cover is
  * no wider than the smaller image is for, which it then takes at any density

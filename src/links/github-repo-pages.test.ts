@@ -15,6 +15,7 @@ import {
 } from '../publication/test-support'
 import { withoutBfMarks } from '../site/test-bf-marks'
 import { linkPagePath } from './link-address'
+import { gatheringHead } from './test-gathering-page'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const db = platform.env.DB
@@ -75,12 +76,13 @@ test('F30-AC94: Given a repository held by no community, When the viewer opens, 
   ])
 })
 
-test('F30-AC94: F45-AC4: F45-AC17: Given a held repository on one author’s slide, When its link page opens, Then its head links to the community', async () => {
+test('F30-AC94: F45-AC4: F45-AC55: Given a held repository on one author’s slide, When its link page opens, Then the line over its heading links to the community', async () => {
   await add()
   await hold()
-  expect(await html(linkPagePath(repo))).toMatch(
-    /<p class="event-community">[^]*?<a href="\/@readers">Readers<\/a>/,
-  )
+  expect(gatheringHead(await html(linkPagePath(repo)))).toMatchObject({
+    whose: 'RReaders',
+    community: '/@readers',
+  })
 })
 
 test('F30-AC90: Given an issue on a held repository, When the viewer opens, Then there is no community card or link page', async () => {

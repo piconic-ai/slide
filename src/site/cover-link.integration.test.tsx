@@ -25,17 +25,6 @@ const cases = [
       '<a class="card-cover compact-slide" href="/x" aria-label="Slide"><span class="deck-cover"><span class="deck-cover-name" aria-hidden="true">Slide</span></span></a>',
   },
   {
-    label: 'an id',
-    props: {
-      name: 'Slide',
-      href: '/x',
-      image: null,
-      id: 'talk',
-    },
-    expected:
-      '<a id="talk" class="card-cover compact-slide" href="/x" aria-label="Slide"><span class="deck-cover"><span class="deck-cover-name" aria-hidden="true">Slide</span></span></a>',
-  },
-  {
     label: 'a name requiring escaping',
     props: {
       name: 'A & <B> "C"',

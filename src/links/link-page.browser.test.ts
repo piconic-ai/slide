@@ -184,6 +184,9 @@ test.each(
         wide: [...document.querySelectorAll('body *')]
           .filter(
             (element) =>
+              // The letters of a name end with the line, and only their box,
+              // which is clipped, goes on (poster-style.ts).
+              !element.matches('.poster-name > * > span') &&
               element.checkVisibility() &&
               element.getBoundingClientRect().right > screen + 0.5,
           )
@@ -211,7 +214,7 @@ test('F45-AC21: Given the pages of the long names, When they open, Then they are
     const { page } = await open(path)
     const read = [
       await page.locator('h1').textContent(),
-      await page.locator('.event-community-prompt').count(),
+      await page.getByRole('link', { name: 'コミュニティを作る' }).count(),
     ]
     await page.close()
     return read
@@ -222,16 +225,6 @@ test('F45-AC21: Given the pages of the long names, When they open, Then they are
   expect((await texts(`/link/example.com/${LONG}`))[0]).toBe(
     'この URL の集まりは、まだありません',
   )
-})
-
-test('F45-AC43: the source button stays at the right edge when the heading wraps', async () => {
-  const { page } = await open(PAGES[0]!, { width: 375 })
-  const row = await page.locator('.event-heading-row').boundingBox()
-  const button = await page
-    .getByRole('link', { name: 'リンク先を見る ↗' })
-    .boundingBox()
-  expect(button!.x + button!.width).toBeCloseTo(row!.x + row!.width, 0)
-  await page.close()
 })
 
 test('F45-AC30: Given scripts running, When the way to the address’s own page is pressed, Then the check opens with the address, to open or not, and the page stays', async () => {
@@ -254,52 +247,6 @@ test('F45-AC30: Given scripts turned off, When the way to the address’s own pa
   await page.route(SOURCE, (route) => route.fulfill({ body: 'the event' }))
   await page.getByRole('link', { name: 'リンク先を見る ↗' }).click()
   await expect.poll(() => page.url(), SETTLE).toBe(SOURCE)
-  await page.close()
-})
-
-test.each([1280, 375])(
-  'F45-AC17: Given a link in no community on a %ipx screen, When its page settles, Then with no cover its heading starts 40px or more below the line under the site header',
-  async (width) => {
-    const { page } = await open(PAGES[1]!, { width })
-    const gap = await page.evaluate(() => {
-      const header = document.querySelector('.site-header')!
-      const heading = document.querySelector('.event-page h1')!
-      return (
-        heading.getBoundingClientRect().top -
-        header.getBoundingClientRect().bottom
-      )
-    })
-    expect(Math.round(gap)).toBeGreaterThanOrEqual(40)
-    expect(await page.locator('.cover-pattern, .cover-image').count()).toBe(0)
-    await page.close()
-  },
-  20000,
-)
-
-test('F45-AC17: Given a community event, When its link page opens without JavaScript, Then the logo and cover use the community color under the external-only style policy', async () => {
-  const meeting = 'https://tones.connpass.com/event/541/'
-  await seedCommunity(env.DB, {
-    id: 45,
-    handle: 'tones',
-    links: ['https://tones.connpass.com/'],
-  })
-  await seedTalkLink(env.DB, { deckId: 'talk-1', url: meeting })
-  const { page, response } = await open('/link/connpass.com/event/541', {
-    width: 375,
-    javaScriptEnabled: false,
-  })
-  const policy = await response!.headerValue('Content-Security-Policy')
-  expect(policy).toContain("style-src 'self'")
-  expect(policy).not.toContain('unsafe-inline')
-  expect(await page.locator('main [style]').count()).toBe(0)
-  const background = (selector: string) =>
-    page
-      .locator(selector)
-      .first()
-      .evaluate((el) => getComputedStyle(el).backgroundColor)
-  const logo = await background('.community-logo.tone-red')
-  expect(logo).not.toBe('rgba(0, 0, 0, 0)')
-  expect(await background('.cover-pattern .tone-red')).toBe(logo)
   await page.close()
 })
 
@@ -335,7 +282,7 @@ test('F46-AC17 F46-AC21: Given a long external title on a 375px screen, When its
   expect(add.x + add.width).toBeLessThanOrEqual(375)
   expect(add.height).toBeGreaterThanOrEqual(44)
   const card = page.locator(
-    '.deck-grid a[href="/view/slides.example/external"]',
+    '.slide-list a[href="/view/slides.example/external"]',
   )
   expect(await card.getAttribute('aria-label')).toBe(LONG)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(

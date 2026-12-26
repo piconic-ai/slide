@@ -1,5 +1,5 @@
 import { localDeckIdentity } from './linked-deck-url'
-import type { EventTalk } from '../links/link-page-store'
+import type { CompactDeck } from '../site/compact-deck-page'
 import { normalizedUrlOf } from '../links/normalize'
 import { listedSlidePath } from '../share/listed-source'
 import type { MeetingTalk } from './external-talk-store'
@@ -16,9 +16,9 @@ export function uniqueRelatedDocuments({
   sourceKey,
   publicOrigin,
 }: {
-  native: readonly EventTalk[]
+  native: readonly CompactDeck[]
   rowsShown: readonly RelatedListing[]
-  linked: ReadonlyMap<string, EventTalk>
+  linked: ReadonlyMap<string, CompactDeck>
   sourceKey: string
   publicOrigin: string
 }) {

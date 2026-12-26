@@ -1,0 +1,50 @@
+import { LIST_COVER_SIZES } from '../src/site/slide-list-shape'
+import type { ListedSlide } from '../src/site/listed-slide'
+import type { Child } from '../types'
+import { CompactSlideCover } from './CompactSlideCover'
+
+/**
+ * A slide in a list (DESIGN.md, "一覧"): its cover, and under it who spoke. At
+ * the right end of that line stands what else can be done with it, if anything.
+ */
+export function SlideCard(props: {
+  slide: ListedSlide
+  /** To be read in the reader's language, when its author allows it. */
+  translation?: Readonly<{ handle: string; slug: string }>
+  children?: Child
+}) {
+  const slide = props.slide
+  const by = props.slide.by
+  return (
+    <li
+      className="timeline-card-body"
+      data-translation-handle={props.translation?.handle}
+      data-translation-slug={props.translation?.slug}
+      data-translation-hold={props.translation ? '' : undefined}
+    >
+      <CompactSlideCover
+        href={slide.href}
+        name={slide.title}
+        coverUrl={null}
+        small={{
+          cover: slide.cover,
+          own: slide.ownCover,
+          sizes: LIST_COVER_SIZES,
+          colours: slide.colours,
+        }}
+        previewPages={slide.previewPages}
+      />
+      <div className="slide-line">
+        {by &&
+          (by.href === null ? (
+            <span className="slide-by">{by.name}</span>
+          ) : (
+            <a className="slide-by" href={by.href}>
+              {by.name}
+            </a>
+          ))}
+        {props.children}
+      </div>
+    </li>
+  )
+}

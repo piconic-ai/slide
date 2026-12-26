@@ -377,7 +377,7 @@ describe('groupPageOf', () => {
     [{ service: 'web', host: 'kanagawapm.connpass.com' }, null],
     [{ service: 'web', host: 'example.com' }, null],
   ] as const)(
-    'F45-AC27: Given an event %o, When its group page is read, Then it is %s',
+    'F45-AC57: Given an event %o, When its group page is read, Then it is %s',
     (event, page) => {
       expect(groupPageOf(event)).toBe(page)
     },
@@ -395,7 +395,7 @@ describe('groupPageOfHosts', () => {
     [['connpass.com'], null],
     [[], null],
   ])(
-    'F45-AC27: Given links of a connpass event written with %j, When its group is read, Then it is %s',
+    'F45-AC57: Given links of a connpass event written with %j, When its group is read, Then it is %s',
     (hosts, page) => {
       expect(groupPageOfHosts('connpass', hosts)).toBe(page)
     },

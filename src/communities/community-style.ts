@@ -28,6 +28,11 @@ export const communityStyle = html`<style>
     height: 48px;
     font-size: 22px;
   }
+  .community-logo-32 {
+    width: 32px;
+    height: 32px;
+    font-size: 17px;
+  }
   .community-logo-28 {
     width: 28px;
     height: 28px;

@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { withoutBfMarks } from '../site/test-bf-marks'
+import { gatheringHead, gatheringSlides } from '../links/test-gathering-page'
 import {
   decks,
   externalTalks,
@@ -445,6 +446,12 @@ test('F46-AC2: Given a visitor or a non-admin, When opening either entry, the fo
   expect(await db.select().from(externalTalks)).toHaveLength(0)
 })
 
+/** The slides of the page of a gathering that a community listed. */
+const externalCovers = (html: string) =>
+  gatheringSlides(html).filter(({ cover }) =>
+    cover?.includes('/external-talk/'),
+  )
+
 test('F46-AC1 F46-AC10: Given a gathered page and a separate event at its oldest link, When adding the same slide from each page, Then each row belongs to the page where the administrator started', async () => {
   const written = 'https://www.group.example/conf'
   await db.insert(communityLinks).values({
@@ -500,7 +507,7 @@ test('F46-AC1 F46-AC10: Given a gathered page and a separate event at its oldest
       await get('/link/' + key.slice('https://'.length), '')
     ).text()
     expect(html).toContain('Title for ' + key)
-    expect(html.match(/src="\/covers\/external-talk\/\d+"/gu)).toHaveLength(1)
+    expect(externalCovers(html)).toHaveLength(1)
   }
   await database.exec(
     "UPDATE decks SET public_deployment_id=NULL WHERE id='event'",
@@ -527,7 +534,7 @@ test('F46-AC3 F46-AC18: Given a matching gathering with no slides, When its admi
   }
 })
 
-test('F46-AC1: Given a gathering in two communities, When their administrator opens the gathering, Then both add forms are named and linked', async () => {
+test('F46-AC1 F45-AC58: Given a gathering in two communities, When their administrator opens the gathering, Then both add forms are named and linked, left of the way to the source', async () => {
   await seedCommunity(database, {
     id: 2,
     handle: 'other',
@@ -541,19 +548,18 @@ test('F46-AC1: Given a gathering in two communities, When their administrator op
     url: 'https://other.connpass.com/event/123/',
   })
   const html = await (await get('/link/connpass.com/event/123')).text()
-  const heading = html.match(
-    /<header class="external-talks-heading">[\s\S]*?<\/header>/u,
-  )?.[0]
-  expect(heading).toBeDefined()
-  for (const [id, name] of [
-    [1, 'team'],
-    [2, 'other'],
-  ]) {
-    expect(html).toContain(
-      '/communities/' + id + '/external-talks/new?meetingUrl=',
-    )
-    expect(heading).toContain('スライドを足す (' + name + ')')
-  }
+  expect(gatheringHead(html).ways).toMatchObject([
+    ...[
+      [1, 'team'],
+      [2, 'other'],
+    ].map(([id, name]) => ({
+      text: `+スライドを足す (${name})`,
+      href: expect.stringContaining(
+        `/communities/${id}/external-talks/new?meetingUrl=`,
+      ),
+    })),
+    { text: 'リンク先を見る ↗' },
+  ])
 })
 
 test('F46-AC3: Given a Luma calendar and no hosted slides, When the meeting is in its feed, Then the administrator can add a talk', async () => {
@@ -615,7 +621,7 @@ test('F46-AC7 F46-AC8: Given a duplicate URL or a full gathering, When submitted
   ).toContain('100 本')
 })
 
-test('F46-AC10 F46-AC11 F46-AC18: Given hosted and external slides, When a reader opens the page, Then one grid shows hosted then external covers in saved order without fetching', async () => {
+test('F46-AC10 F46-AC11 F46-AC18 F45-AC53 F45-AC58: Given hosted and external slides, When a reader opens the page, Then one list shows hosted then external covers in saved order with who spoke, the external ones alone with more actions, without fetching', async () => {
   await seedPublic(database, 'hosted', 100, 'Hosted slide')
   await seedTalkLink(database, { deckId: 'hosted', url: meetingUrl })
   expect(
@@ -637,21 +643,30 @@ test('F46-AC10 F46-AC11 F46-AC18: Given hosted and external slides, When a reade
       const html = await (
         await get('/link/connpass.com/event/123', cookie)
       ).text()
-      const rows = withoutBfMarks(
-        html.split('class="deck-grid"')[1].split('</ul>')[0],
-      )
-      expect(
-        withoutBfMarks(rows).match(/<li class="deck-card">/g),
-      ).toHaveLength(4)
-      expect(rows).toMatch(
-        /Hosted slide[\s\S]+Earlier[\s\S]+First[\s\S]+Second/u,
-      )
-      expect(rows).toContain('href="/view/slides.example/First"')
-      expect(rows).toContain('&lt;Presenter&gt;')
-      expect(rows).toContain('/avatars/722500?v=g')
-      expect(rows).not.toContain('data-external-player=')
-      expect(rows.match(/src="\/covers\/external-talk\/\d+"/gu)).toHaveLength(3)
-      expect(rows).toContain('referrerpolicy="no-referrer"')
+      const external = (title: string) => ({
+        name: title,
+        href: '/view/slides.example/' + title,
+        cover: expect.stringMatching(
+          /^\/covers\/small\/480\/external-talk\/\d+$/u,
+        ),
+        by: { name: '<Presenter>', href: null },
+        menu: expect.arrayContaining([
+          expect.objectContaining({ text: '通報する' }),
+        ]),
+      })
+      expect(gatheringSlides(html)).toMatchObject([
+        {
+          name: 'Hosted slide',
+          href: '/@owner/hosted',
+          cover: expect.stringMatching(/^\/covers\/small\/480\/[^/]+\.webp$/u),
+          by: { name: 'owner', href: '/@owner' },
+          menu: null,
+        },
+        external('Earlier'),
+        external('First'),
+        external('Second'),
+      ])
+      expect(html).toContain('referrerpolicy="no-referrer"')
     }
     expect(fetch).not.toHaveBeenCalled()
   } finally {
@@ -720,7 +735,7 @@ test.each(['unlink', 'delete'])(
       const html = await (await get(page, cookie)).text()
       expect(html).toContain('Hosted slide')
       expect(html).toContain('Other external slide')
-      expect(html.match(/src="\/covers\/external-talk\/\d+"/gu)).toHaveLength(1)
+      expect(externalCovers(html)).toHaveLength(1)
       expect(html).not.toContain('&lt;Talk&gt;')
     }
   },
@@ -761,12 +776,8 @@ test('F45-AC39 F45-AC40 F45-AC41 F45-AC42 F46-AC1 F46-AC11 F46-AC20: Given an ex
     expect(res.status).toBe(200)
     const html = withoutBfMarks((await res.text()).replace(/\s+/gu, ' '))
     expect(html).toContain('href="' + source + '" rel="noopener nofollow ugc"')
-    expect(
-      withoutBfMarks(html).match(/<li class="deck-card">/g) ?? [],
-    ).toHaveLength(hosted + external)
-    expect(
-      html.match(/src="\/covers\/external-talk\/\d+"/gu) ?? [],
-    ).toHaveLength(external)
+    expect(gatheringSlides(html)).toHaveLength(hosted + external)
+    expect(externalCovers(html)).toHaveLength(external)
     return html
   }
   expect(await open(meetingUrl, 0, 2)).toContain('href="/@team"')
@@ -1114,7 +1125,7 @@ test.each([
       response.status === 301
         ? await (await get(response.headers.get('location')!, '')).text()
         : await response.text()
-    const heading = page.match(/<h1>([^<]+)<\/h1>/u)?.[1]
+    const { heading } = gatheringHead(page)
     expect(heading).toBe(
       unpublished ? 'group.example ' + url : 'Conference event',
     )
@@ -1289,15 +1300,13 @@ test('F46-AC32 F46-AC33 F46-AC46: Given four listed slides, When using either li
   expect(preview).not.toContain('https://slides.example/Four')
   expect(preview).toContain(`href="${gathering}">ほか 1 本`)
   const all = await (await get(gathering)).text()
-  for (const [html, source, size] of [
-    [all, gathering, 4],
-    [preview, '/@team', 3],
+  for (const [html, source, size, item, covers] of [
+    [all, gathering, 4, '<li class="timeline-card-body"', '/covers/small/480'],
+    [preview, '/@team', 3, '<li class="deck-card">', '/covers'],
   ] as const) {
-    const items = withoutBfMarks(html).split('<li class="deck-card">').slice(1)
+    const items = withoutBfMarks(html).split(item).slice(1)
     expect(items).toHaveLength(size)
-    expect(html.match(/src="\/covers\/external-talk\/\d+"/gu)).toHaveLength(
-      size,
-    )
+    expect(html.split(`src="${covers}/external-talk/`)).toHaveLength(size + 1)
     const markup = items.find((part) =>
       part.includes('href="/view/slides.example/Two"'),
     )!

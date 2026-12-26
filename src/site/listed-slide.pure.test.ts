@@ -1,0 +1,86 @@
+import { expect, test } from 'vitest'
+import { deckSlugSchema } from '../decks/deck-id'
+import { coloursOf } from '../decks/slide-colours'
+import { handleSchema } from '../share/handle'
+import { listedDeck, listedTalk } from './listed-slide'
+
+const deck = {
+  deckId: 'd1',
+  handle: handleSchema.parse('mio'),
+  slug: deckSlugSchema.parse('vinyl'),
+  title: 'レコードの針音',
+  colours: null,
+  authorName: 'みお',
+}
+const hosted = { ...deck, deploymentId: 'v1', coverPath: null }
+
+test('F45-AC53: Given a slide of here, When a list shows it, Then it has its cover, its first pages and who spoke, whose name leads to their page', () => {
+  expect(listedDeck(hosted)).toEqual({
+    title: 'レコードの針音',
+    href: '/@mio/vinyl',
+    cover: { kind: 'deployment', id: 'v1' },
+    colours: coloursOf('d1'),
+    by: { name: 'みお', href: '/@mio' },
+    ownCover: false,
+    previewPages: ['/covers/v1/1.jpg', '/covers/v1/2.jpg', '/covers/v1/3.jpg'],
+  })
+})
+
+test.each([
+  ['no name', { authorName: null }, { by: { name: 'mio', href: '/@mio' } }],
+  ['an empty name', { authorName: '' }, { by: { name: 'mio', href: '/@mio' } }],
+  ['no title', { title: null }, { title: 'vinyl' }],
+  ['a cover of its own', { coverPath: 'og.png' }, { ownCover: true }],
+  ['colours of its own', { colours: 'mikan' }, { colours: 'mikan' }],
+] as const)(
+  'F45-AC53, F52-AC3: Given a slide with %s, When a list shows it, Then what stands for it is there',
+  (_, over, shown) => {
+    expect(listedDeck({ ...hosted, ...over })).toMatchObject(shown)
+  },
+)
+
+test('F45-AC53, F52-AC4: Given a slide its author keeps on another site, When a list shows it, Then it has its title alone, no pages to look at, and the colours any list gives it', () => {
+  const externalUrl = 'https://slides.example/talk'
+  const slide = listedDeck({
+    ...deck,
+    deploymentId: null,
+    coverPath: null,
+    externalUrl,
+  })
+  expect(slide).toMatchObject({
+    href: '/@mio/slides.example/talk',
+    cover: null,
+    previewPages: [],
+  })
+  const listed = listedTalk({
+    id: 7,
+    title: 'x',
+    url: externalUrl,
+    presenter: '',
+  })
+  expect(slide.colours).toBe(listed.colours)
+})
+
+test.each([
+  ['somebody', 'いずみ', { name: 'いずみ', href: null }],
+  ['nobody', '', null],
+])(
+  'F45-AC53, F46-AC47: Given a slide a community listed that names %s, When a list shows it, Then the name leads nowhere, and is left out when there is none',
+  (_, presenter, by) => {
+    expect(
+      listedTalk({
+        id: 7,
+        title: '俳句',
+        url: 'https://slides.example/haiku',
+        presenter,
+      }),
+    ).toMatchObject({
+      title: '俳句',
+      href: '/view/slides.example/haiku',
+      cover: { kind: 'external-talk', id: 7 },
+      by,
+      ownCover: false,
+      previewPages: [],
+    })
+  },
+)

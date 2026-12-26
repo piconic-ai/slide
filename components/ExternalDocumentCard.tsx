@@ -5,7 +5,6 @@ import { CoverLink } from './CoverLink'
 
 export function ExternalDocumentCard(props: {
   talk: Readonly<{ id: number; title: string; presenter: string; url: string }>
-  anchor?: string
   children?: Child
 }) {
   return (
@@ -17,7 +16,6 @@ export function ExternalDocumentCard(props: {
           params: { id: String(props.talk.id) },
         })}
         holdName
-        id={props.anchor}
       />
       {props.talk.presenter && (
         <p className="card-meta">{props.talk.presenter}</p>

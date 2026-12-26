@@ -24,8 +24,6 @@ import {
   isNull,
   sql,
 } from 'drizzle-orm'
-import { authorFaceFields } from '../profile/author-face-store'
-import { authorAvatarUrl, authorFaceColumns } from '../profile/face'
 import { drizzle } from 'drizzle-orm/d1'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { z } from 'zod'
@@ -42,7 +40,6 @@ import {
 import {
   accounts,
   profiles,
-  profilePictures,
   communityLinks,
   decks,
   deployments,
@@ -53,6 +50,7 @@ import {
   relatedLinkEvents,
   relatedLinks,
 } from '../db/schema'
+import { chosenColoursSchema } from '../decks/chosen-colours'
 import { deckSlugSchema } from '../decks/deck-id'
 import { notHiddenOf } from '../publication/takedown-store'
 import { handleSchema } from '../share/handle'
@@ -149,17 +147,19 @@ export const firstGatheredTitleFor = (key: SQL) => sql<string | null>`(
     AND ${visibleTitle}
   ORDER BY l.created_at, l.rowid LIMIT 1)`
 
-/** A public slide given as a talk of an event. */
+/** A public slide of a gathering: whose it is, and in which colours. */
 const talkSchema = z
   .object({
+    deckId: z.string(),
     handle: handleSchema,
     slug: deckSlugSchema,
     title: z.string().nullable(),
+    authorName: z.string().nullable(),
     publishedAt: z.number().int(),
-    avatarUrl: authorFaceColumns.transform(authorAvatarUrl),
+    colours: chosenColoursSchema,
   })
   .and(listedSourceSchema)
-export type EventTalk = z.infer<typeof talkSchema>
+export type GatheredTalk = z.infer<typeof talkSchema>
 
 // When a deck was first published; a deck published before the column was
 // added has the time its public version became ready.
@@ -191,7 +191,8 @@ const publicTalks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
       publishedAt: publishedAt.as('published_at'),
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,
-      avatarUrl: authorFaceFields,
+      authorName: profiles.name,
+      colours: decks.colours,
       linkHost: relatedLinkEvents.host,
       linkTitle: relatedLinks.title,
       gatherKey: relatedLinks.gather_key,
@@ -203,7 +204,6 @@ const publicTalks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
     .leftJoin(externalSlides, publishedExternalSource)
     .innerJoin(accounts, listedAuthor)
     .leftJoin(profiles, eq(profiles.user_id, accounts.user_id))
-    .leftJoin(profilePictures, eq(profilePictures.user_id, accounts.user_id))
 
 /** What the page of the links to one address is made of. */
 export type LinkPage = Readonly<{
@@ -211,9 +211,9 @@ export type LinkPage = Readonly<{
   event: NamedEvent & Readonly<{ id: number | null }>
   /** Where the page leads readers. */
   source: string
-  talks: readonly EventTalk[]
+  talks: readonly GatheredTalk[]
   linkHosts: ReadonlySet<string>
-  /** The community the link is in, which heads the page (F45-AC17). */
+  /** The community the link is in, named over the heading (F45-AC55). */
   community: EventCommunityView | null
 }>
 
@@ -375,7 +375,8 @@ const gatheredLinks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
       publishedAt: publishedAt.as('published_at'),
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,
-      avatarUrl: authorFaceFields,
+      authorName: profiles.name,
+      colours: decks.colours,
       linkTitle: relatedLinks.title,
       href: relatedLinks.sanitized_url,
       linkHost: relatedLinks.link_host,
@@ -388,7 +389,6 @@ const gatheredLinks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
     .leftJoin(externalSlides, publishedExternalSource)
     .innerJoin(accounts, listedAuthor)
     .leftJoin(profiles, eq(profiles.user_id, accounts.user_id))
-    .leftJoin(profilePictures, eq(profilePictures.user_id, accounts.user_id))
 
 const gatheredBy = (keys: readonly string[]) =>
   and(
@@ -467,7 +467,7 @@ export async function readGatheredPage(
     event: { id: storedEvent?.id ?? null, ...heading },
     source,
     talks: talkSchema.array().parse(decksOnce),
-    // Only an event's group is offered a community (F45-AC27).
+    // Only an event's group is offered a community (F45-AC57).
     linkHosts: new Set(),
     community,
   }

@@ -88,7 +88,7 @@ async function open(
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url())
     if (url.origin !== TEST_ORIGIN) return route.abort()
-    if (cover && url.pathname.startsWith('/covers/external-talk/'))
+    if (cover && /^\/covers\/.*external-talk\//.test(url.pathname))
       return cover(route)
     const { origin: _origin, ...headers } = await route.request().allHeaders()
     headers.cookie = cookie
@@ -240,88 +240,105 @@ test.each([1280, 375])(
     await page.goBack()
     await meeting.getByRole('link', { name: 'ほか 3 本' }).click()
     await page.waitForURL(TEST_ORIGIN + '/link/connpass.com/event/1')
-    expect(await page.locator('.deck-grid > .deck-card').count()).toBe(12)
+    expect(await page.locator('.slide-list > li').count()).toBe(12)
     await page.close()
   },
 )
 
-const PIXEL = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==',
-  'base64',
-)
+const PICTURE =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270"/>'
 
-test('F46-AC49, F46-AC50: Given external covers, When their image is pending, fails or loads, Then the name shows only without an image', async () => {
-  let asked = 0
-  const pending = await open('/@kanagawapm', 1280, true, () => {
-    asked++
-  })
-  const link = (page: Page) =>
-    page.getByRole('link', { name: 'External mixed 1', exact: true })
-  await link(pending).scrollIntoViewIfNeeded()
-  await expect.poll(() => asked).toBeGreaterThan(0)
-  expect(
-    await pending
-      .locator('a[href^="/view/"] > .deck-cover[data-hold-name]')
-      .count(),
-  ).toBe(3)
-  expect(await link(pending).locator('.deck-cover-name').isVisible()).toBe(
-    false,
-  )
-  // F46-AC50: the pale pulsing face stands in, not the black stage.
-  expect(
-    await link(pending)
-      .locator('.deck-cover')
-      .evaluate((el) => ({
-        background: getComputedStyle(el).backgroundColor,
-        pulse: getComputedStyle(el, '::before').animationName,
-      })),
-  ).toEqual({ background: 'rgb(235, 235, 235)', pulse: 'cover-pulse' })
-  await pending.close()
-
-  // Without script a failed image cannot be seen, so the name is repeated in noscript.
-  const noScript = await open('/@kanagawapm', 1280, false, (route) =>
-    route.fulfill({ status: 404, body: '' }),
-  )
-  expect(
-    await link(noScript).locator('.deck-cover-name').last().isVisible(),
-  ).toBe(true)
-  await noScript.close()
-
-  const failed = await open('/@kanagawapm', 1280, true, (route) =>
-    route.fulfill({ status: 404, body: '' }),
-  )
-  await link(failed).scrollIntoViewIfNeeded()
-  await expect
-    .poll(() => link(failed).locator('.deck-cover-name').isVisible())
-    .toBe(true)
-  await failed.close()
-
-  const loaded = await open('/@kanagawapm', 1280, true, (route) =>
-    route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL }),
-  )
-  await link(loaded).scrollIntoViewIfNeeded()
-  await expect
-    .poll(() =>
-      link(loaded)
-        .locator('img')
-        .evaluate((image: HTMLImageElement) => image.naturalWidth),
+test.each([
+  ['/@kanagawapm', 3, 'rgb(235, 235, 235)', 'rgb(0, 0, 0)'],
+  // In a list of the new look the face is white all the time (F45-AC53).
+  ['/link/connpass.com/event/1', 4, 'rgb(255, 255, 255)', 'rgb(255, 255, 255)'],
+] as const)(
+  'F46-AC49, F46-AC52: Given external covers on %s, When their image is pending, fails or loads, Then the name shows only without an image',
+  async (path, listed, waiting, face) => {
+    let asked = 0
+    const pending = await open(path, 1280, true, () => {
+      asked++
+    })
+    const link = (page: Page) =>
+      page.getByRole('link', { name: 'External mixed 1', exact: true })
+    await link(pending).scrollIntoViewIfNeeded()
+    await expect.poll(() => asked).toBeGreaterThan(0)
+    expect(
+      await pending
+        .locator('a[href^="/view/"] > .deck-cover[data-hold-name]')
+        .count(),
+    ).toBe(listed)
+    expect(await link(pending).locator('.deck-cover-name').isVisible()).toBe(
+      false,
     )
-    .toBe(1)
-  expect(await link(loaded).locator('.deck-cover-name').isVisible()).toBe(false)
-  // F03-AC219: a loaded cover is marked, so the pulse stops behind a transparent image.
-  await expect
-    .poll(() =>
-      link(loaded)
+    // F46-AC52: a pulsing face stands in, not the black stage.
+    expect(
+      await link(pending)
         .locator('.deck-cover')
         .evaluate((el) => ({
-          loaded: el.hasAttribute('data-loaded'),
           background: getComputedStyle(el).backgroundColor,
-          before: getComputedStyle(el, '::before').display,
+          pulse: getComputedStyle(el, '::before').animationName,
         })),
+    ).toEqual({ background: waiting, pulse: 'cover-pulse' })
+    await pending.close()
+
+    // Without script a failed image cannot be seen, so the name is repeated in noscript.
+    const noScript = await open(path, 1280, false, (route) =>
+      route.fulfill({ status: 404, body: '' }),
     )
-    .toEqual({ loaded: true, background: 'rgb(0, 0, 0)', before: 'none' })
-  await loaded.close()
-}, 30000)
+    expect(
+      await link(noScript).locator('.deck-cover-name').last().isVisible(),
+    ).toBe(true)
+    await noScript.close()
+
+    const failed = await open(path, 1280, true, (route) =>
+      route.fulfill({ status: 404, body: '' }),
+    )
+    await link(failed).scrollIntoViewIfNeeded()
+    await expect
+      .poll(() => link(failed).locator('.deck-cover-name').isVisible())
+      .toBe(true)
+    expect(
+      await link(failed)
+        .locator('.deck-cover')
+        .evaluate((el) => getComputedStyle(el).backgroundColor),
+    ).toBe(face)
+    await failed.close()
+
+    const loaded = await open(path, 1280, true, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'image/svg+xml',
+        body: PICTURE,
+      }),
+    )
+    await link(loaded).scrollIntoViewIfNeeded()
+    await expect
+      .poll(() =>
+        link(loaded)
+          .locator('img[data-cover]')
+          .evaluate((image: HTMLImageElement) => image.naturalWidth),
+      )
+      .toBeGreaterThan(0)
+    expect(await link(loaded).locator('.deck-cover-name').isVisible()).toBe(
+      false,
+    )
+    // F03-AC219: a loaded cover is marked, so the pulse stops behind a transparent image.
+    await expect
+      .poll(() =>
+        link(loaded)
+          .locator('.deck-cover')
+          .evaluate((el) => ({
+            loaded: el.hasAttribute('data-loaded'),
+            background: getComputedStyle(el).backgroundColor,
+            before: getComputedStyle(el, '::before').display,
+          })),
+      )
+      .toEqual({ loaded: true, background: face, before: 'none' })
+    await loaded.close()
+  },
+  30000,
+)
 
 test.each([
   [1280, 16],

@@ -2,6 +2,7 @@ import { DomUtils, parseDocument } from 'htmlparser2'
 import { counting } from '../cost/test-counting'
 import { setTranslationAllowed } from '../translations/author-setting-store'
 import { withoutBfMarks } from '../site/test-bf-marks'
+import { gatheringSlides } from '../links/test-gathering-page'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
@@ -417,10 +418,10 @@ describe("a community's page", () => {
       .slice(0, one.indexOf('community-event-more'))
       .match(/class="deck-card"/g)?.length
     const page = await flat(await open(path!))
-    expect(page.match(/class="deck-card"/g)).toHaveLength(shown! + Number(left))
+    expect(gatheringSlides(page)).toHaveLength(shown! + Number(left))
   })
 
-  test('F30-AC68: F45-AC4: F45-AC17: F32-AC22: Given links that are no event in a community, When the links tab opens, Then each is listed like an event, one author alone too, its heading leads to a page headed by the community, and a link left with no slide by a block is not listed', async () => {
+  test('F30-AC68: F45-AC4: F45-AC55: F32-AC22: Given links that are no event in a community, When the links tab opens, Then each is listed like an event, one author alone too, its heading leads to a page headed by the community, and a link left with no slide by a block is not listed', async () => {
     await seedEvents()
     await seedCommunity(db, {
       id: 6,
@@ -459,7 +460,7 @@ describe("a community's page", () => {
       )
       expect(body).toMatch(/class="deck-grid" aria-label="The post のスライド"/)
     }
-    // The page the heading leads to is headed by the community (F45-AC17).
+    // The page the heading leads to names the community (F45-AC55).
     const page = await open('/link/example.com/post')
     expect(page.status).toBe(200)
     expect(await flat(page)).toContain('href="/@example"')
@@ -572,7 +573,7 @@ describe("a community's page", () => {
       expect(notices).toHaveLength(1)
       const list = DomUtils.nextElementSibling(notices[0])!
       const cards = DomUtils.findAll(
-        (el) => el.attribs.class === 'deck-card',
+        (el) => 'data-translation-slug' in el.attribs,
         list.children,
       )
       expect(cards).toHaveLength(expected.length)
@@ -584,7 +585,7 @@ describe("a community's page", () => {
           'data-translation-hold': '',
         })
         const link = DomUtils.findOne(
-          (el) => el.attribs.class === 'card-cover compact-slide',
+          (el) => /^card-cover compact-slide\b/.test(el.attribs.class ?? ''),
           card.children,
         )!
         expect(link.attribs['aria-label']).toBe(title)

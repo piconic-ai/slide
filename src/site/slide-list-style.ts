@@ -1,8 +1,9 @@
 import { html } from 'hono/html'
 
 /**
- * A list of slides (DESIGN.md, "一覧"): components/HomeSlideCard.tsx draws what
- * these name. A slide itself is in poster-style.ts.
+ * A list of slides (DESIGN.md, "一覧"): components/SlideCard.tsx draws what these
+ * name, and components/HomeSlideCard.tsx on the top page. A slide itself is in
+ * poster-style.ts.
  */
 export const slideListStyle = html`<style>
   /*
@@ -74,5 +75,45 @@ export const slideListStyle = html`<style>
       grid-template-columns: minmax(0, 1fr);
       gap: 40px;
     }
+  }
+
+  /* The line over a list that says its titles are translated: the disc of the
+     first cover reaches up to it, and goes behind its words. */
+  [data-viewer-translation]:has(+ [data-list-panel] > .slide-list) {
+    position: relative;
+    z-index: 2;
+  }
+  [data-viewer-translation]:has(+ [data-list-panel] > .slide-list) p {
+    background: var(--background);
+  }
+
+  /* Under a cover: who spoke, and at the right end what else can be done. It
+     stands over the disc that looks out from the corner above it. On a phone the
+     menu hangs from this line and is no wider (.action-menu). */
+  .slide-line {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: start;
+    min-height: 44px;
+  }
+  .slide-line > .slide-by {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  /* Three dots alone, that end near the edge of the cover. */
+  .slide-line > .more-menu {
+    margin: 0 -9px 0 auto;
+  }
+  .slide-line > .more-menu > summary > span {
+    width: auto;
+    height: auto;
+    background: none;
+    font-size: 28px;
+  }
+  /* On a phone too it opens under its button, at the right end. */
+  .slide-line > .more-menu > .menu-items {
+    right: 0;
+    left: auto;
   }
 </style>`

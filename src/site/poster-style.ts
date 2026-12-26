@@ -346,12 +346,13 @@ export const posterStyle = html`<style>
     container-type: inline-size;
   }
   /*
+   * The name of a poster leads to its page, whose heading is the same name.
    * As wide as the covers under it, by the width of the name in ems. Set the
    * smallest it may be, it goes on in a second line. Any larger, the line runs on
    * far past the link, so that no face standing in for one that is not here yet,
    * however wide, breaks it and moves the covers.
    */
-  .poster-name > a {
+  .poster-name > * {
     --least: 34px;
     --most: min(25svh, 260px);
     --ems: calc(
@@ -372,16 +373,16 @@ export const posterStyle = html`<style>
     text-rendering: geometricPrecision;
     text-decoration: none;
   }
-  .poster-name > a > span {
+  .poster-name > * > span {
     margin-right: calc(1000 * (var(--least) - var(--size)));
   }
   @container (max-width: 619px) {
-    .poster-name > a {
+    .poster-name > * {
       --least: 26px;
     }
   }
   @media (min-width: 761px) {
-    .poster:not(:first-child) > .poster-name > a {
+    .poster:not(:first-child) > .poster-name > * {
       --most: 110px;
     }
   }

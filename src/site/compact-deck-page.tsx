@@ -1,9 +1,20 @@
 import { coverUrl } from '../share/cover'
-import { listedSlidePath } from '../share/listed-source'
+import type { DeckSlug } from '../decks/deck-id'
+import type { Handle } from '../share/handle'
+import { listedSlidePath, type ListedSource } from '../share/listed-source'
 import { profilePath } from '../share/path'
-import type { EventTalk } from '../links/link-page-store'
 
-export const compactDeckOf = (talk: EventTalk, contentBase: URL | null) => ({
+/** A slide of an author here, as a compact card shows it. */
+export type CompactDeck = Readonly<{
+  handle: Handle
+  slug: DeckSlug
+  title: string | null
+  publishedAt: number
+  avatarUrl: string
+}> &
+  ListedSource
+
+export const compactDeckOf = (talk: CompactDeck, contentBase: URL | null) => ({
   name: talk.title ?? talk.slug,
   href: listedSlidePath(talk),
   handle: talk.handle,

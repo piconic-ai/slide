@@ -7,11 +7,9 @@ export function CoverLink(props: {
   href: string
   image: string | null
   holdName?: boolean
-  id?: string
 }) {
   return (
     <a
-      id={props.id}
       className="card-cover compact-slide"
       href={props.href}
       aria-label={props.name}
