@@ -183,7 +183,7 @@ export const deckPageBody = (view: DeckPageView, lang: Lang) => (
                 {view.source.published ? text[lang].pause : text[lang].publish}
               </PageButton>
             </form>
-            {/* Its own address, where the author alone sees it until it is public (F47-AC49). */}
+            {/* Its own address, where the author alone sees it until it is public (F47-AC61). */}
             {view.shareUrl && (
               <a class="button-secondary" href={view.shareUrl}>
                 {view.source.published ? text[lang].open : text[lang].preview}

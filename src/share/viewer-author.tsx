@@ -11,6 +11,16 @@ export type ViewerAuthorView = Readonly<{
   avatarUrl: string | null
 }>
 
+/** What the viewer shows of an author, whose profile may be missing. */
+export const viewerAuthorOf = (
+  handle: string,
+  profile: Readonly<{ name: string | null; avatarUrl: string | null }> | null,
+): ViewerAuthorView => ({
+  handle,
+  name: profile?.name ?? null,
+  avatarUrl: profile?.avatarUrl ?? null,
+})
+
 /**
  * The author: their picture, or their initial where they have none, their name
  * as a link to their profile, and what a reader does with them, which is to
@@ -30,3 +40,16 @@ export const viewerAuthor = (view: ViewerAuthorView, control: Child) => (
     {control}
   </p>
 )
+
+/** Somebody whose slides are listed here, by the name they are listed with. */
+export const viewerPresenter = (name: string) =>
+  name && (
+    <p class="viewer-author">
+      <span class="author-link">
+        <span class="author-face" aria-hidden="true">
+          {[...name][0]}
+        </span>
+        <span>{name}</span>
+      </span>
+    </p>
+  )

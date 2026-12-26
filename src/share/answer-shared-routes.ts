@@ -83,7 +83,8 @@ import {
 import { isFollowing, listPeople } from '../follows/store'
 import { hasMuted } from '../mutes/store'
 import { blockedBetween, hasBlocked } from '../blocks/store'
-import { readProfile, type StoredProfile } from '../profile/store'
+import { readProfile } from '../profile/store'
+import { viewerAuthorOf } from './viewer-author'
 import {
   countProfileFollows,
   listProfileCommunities,
@@ -401,12 +402,6 @@ async function deckControls(
 const withChosenLang = (path: string, chosen: string | undefined) =>
   chosen ? `${path}?${LANG_PARAM}=${chosen}` : path
 
-/** What the viewer shows of a deck's author, whose profile may be missing. */
-const authorShown = (profile: StoredProfile | null) => ({
-  name: profile?.name ?? null,
-  avatarUrl: profile?.avatarUrl ?? null,
-})
-
 const now = () => Math.floor(Date.now() / 1000)
 
 type DeckPath = Extract<SharePath, { kind: 'deck' | 'page' }>
@@ -501,9 +496,6 @@ async function showOwnerPreview<E extends { Bindings: Env }>(
         deploymentId: view.deploymentId,
         revision: deck.state.revision,
       },
-      editPath: routeOf('GET /my/slides/:deck', {
-        params: { deck: path.slug },
-      }),
     } satisfies PreviewNotice,
   }
 }
@@ -713,7 +705,7 @@ async function routeAuthorDocument<E extends { Bindings: Env }>(
 
 /**
  * A slide readers cannot open: its author sees it with the band above
- * (F47-AC49); anyone else gets what an unpublished uploaded slide gives
+ * (F47-AC61); anyone else gets what an unpublished uploaded slide gives
  * (F47-AC46).
  */
 async function routeOwnUnpublished<E extends { Bindings: Env }>(
@@ -832,7 +824,7 @@ export async function answerShare(c: Context<ShareEnv>) {
           viewer === shared.ownerUserId
             ? routeOf('GET /my/slides/:deck', { params: { deck: path.slug } })
             : null,
-        author: authorShown(author),
+        author: viewerAuthorOf(path.handle, author),
         listsVersion: shared.id,
         listCaps: listTranslationCaps(c.env.TRANSLATION_LIMITS),
         links,

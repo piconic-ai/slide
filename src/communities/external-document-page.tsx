@@ -11,6 +11,14 @@ import { DeckCover } from '@/components/DeckCover'
 import type { EventCommunityView } from './community'
 import { communityCard, viewerLinkPage } from '../share/viewer-links-frame'
 import { ViewerShareMenu } from '@/components/ViewerShareMenu'
+import { MoreMenu } from '@/components/MoreMenu'
+import { slidePageFrame } from '../share/slide-page-frame'
+import { viewerEditLink } from '../share/viewer-actions'
+import {
+  viewerAuthor,
+  viewerPresenter,
+  type ViewerAuthorView,
+} from '../share/viewer-author'
 import type { Child } from 'hono/jsx'
 import type { Lang } from '../site/i18n'
 import { linkCheckPrompt } from '../share/link-check-prompt'
@@ -22,7 +30,8 @@ type DocumentView = {
   sticky?: { signedIn: boolean; slide: string }
   description?: string | null
   title: string
-  presenter: string
+  /** Who made the slides: an account here, or the name they are listed with. */
+  author: ViewerAuthorView | Readonly<{ presenter: string }>
   source: string
   player: { kind: 'native' | 'external'; url: string } | null
   editPath?: string
@@ -75,16 +84,13 @@ const fallbackText = {
 function disputeMenu(path: string | undefined, lang: Lang) {
   if (!path) return null
   return (
-    <details data-menu="">
-      <summary aria-label={lang === 'ja' ? 'その他の操作' : 'More actions'}>
-        ⋯
-      </summary>
+    <MoreMenu lang={lang}>
       <a href={path}>
         {lang === 'ja'
           ? 'この資料の作者として異議を申し立てる'
           : 'Dispute authorship of this document'}
       </a>
-    </details>
+    </MoreMenu>
   )
 }
 
@@ -117,6 +123,10 @@ function documentStage(view: DocumentView, lang: Lang) {
   )
 }
 
+/** The name a note of these slides is kept with. */
+const presenterOf = ({ author }: DocumentView) =>
+  'presenter' in author ? author.presenter : '@' + author.handle
+
 function stickyControls(view: DocumentView, lang: Lang) {
   if (!view.sticky) return null
   const { slide, signedIn } = view.sticky
@@ -135,7 +145,7 @@ function stickyControls(view: DocumentView, lang: Lang) {
         {loginPrompt('sticky', slide, lang)}
       </>
     )
-  const key = externalNoteKey(view.source, view.title, view.presenter).url
+  const key = externalNoteKey(view.source, view.title, presenterOf(view)).url
   const endpoint = routeOf('GET /api/sticky-notes/external')
   return (
     <ViewerStickyNote
@@ -149,96 +159,112 @@ function stickyControls(view: DocumentView, lang: Lang) {
   )
 }
 
+/** What a reader does with the document. An unpublished one has none of it. */
+function documentMarks(view: DocumentView, lang: Lang) {
+  if (!view.sticky && !view.shareUrl) return null
+  return (
+    <div
+      class="viewer-actions"
+      role="group"
+      aria-label={lang === 'ja' ? '操作' : 'Actions'}
+    >
+      {stickyControls(view, lang)}
+      {/* Slides readers cannot open have nothing to share (F02-AC21). */}
+      {view.shareUrl && (
+        <ViewerShareMenu
+          __instanceId="ViewerShareMenu_external"
+          title={view.title}
+          url={view.shareUrl}
+          embedCode={null}
+          lang={lang}
+        />
+      )}
+      {disputeMenu(view.disputePath, lang)}
+    </div>
+  )
+}
+
+/** The links of the document: to other sites, and to pages of links here. */
+const linksOf = (view: DocumentView, lang: Lang) => [
+  ...(view.links ?? []).map((link) =>
+    link.community && link.pagePath ? (
+      communityCard(link.community, link.pagePath, link.label)
+    ) : (
+      <li>
+        {outbound(link.href, link.label)}
+        {viewerLinkPage(link.pagePath, lang)}
+      </li>
+    ),
+  ),
+  ...view.meetings.map((link) =>
+    link.community ? (
+      communityCard(link.community, link.href, link.label)
+    ) : (
+      <li>
+        <a class="related-link" href={link.href}>
+          {link.label}
+        </a>
+      </li>
+    ),
+  ),
+  ...view.posts.map((post) => {
+    const postId = xPostId(post)
+    return (
+      <li>
+        {postId !== null && <XPostFrame postId={postId} lang={lang} />}
+        {outbound(post, lang === 'ja' ? '発表者の投稿' : 'Presenter’s post')}
+      </li>
+    )
+  }),
+  ...(view.player
+    ? [<li>{outbound(view.source, originalLabel(lang))}</li>]
+    : []),
+]
+
+function documentLinks(view: DocumentView, lang: Lang) {
+  const links = linksOf(view, lang)
+  return (
+    links.length > 0 && (
+      <section class="related-links">
+        <h2>{lang === 'ja' ? '関連リンク' : 'Related links'}</h2>
+        <ul>{links}</ul>
+      </section>
+    )
+  )
+}
+
 export function externalDocumentBody(view: DocumentView, lang: Lang) {
+  const { author } = view
   return (
     <>
       {view.previewBand}
-      <div class="viewer-layout" data-side="true">
-        <div class="stage">{documentStage(view, lang)}</div>
-        <div class="viewer-head">
-          <div class="viewer-title">
-            <h1>{view.title}</h1>
-          </div>
-          {(view.sticky || view.shareUrl || view.editPath) && (
-            <div class="viewer-actions">
-              {stickyControls(view, lang)}
-              {view.editPath && (
-                <a class="button-secondary" href={view.editPath}>
-                  {lang === 'ja' ? '編集する' : 'Edit'}
-                </a>
-              )}
-              {/* Slides readers cannot open have nothing to share (F02-AC21). */}
-              {view.shareUrl && (
-                <ViewerShareMenu
-                  __instanceId="ViewerShareMenu_external"
-                  title={view.title}
-                  url={view.shareUrl}
-                  embedCode={null}
-                  lang={lang}
-                />
-              )}
-              {disputeMenu(view.disputePath, lang)}
+      {slidePageFrame({
+        author:
+          'presenter' in author
+            ? viewerPresenter(author.presenter)
+            : viewerAuthor(author, viewerEditLink(view.editPath ?? null, lang)),
+        stage: <div class="stage">{documentStage(view, lang)}</div>,
+        marks: documentMarks(view, lang),
+        words: (
+          <>
+            <div class="viewer-title">
+              <h1>{view.title}</h1>
             </div>
-          )}
-        </div>
-        <aside class="viewer-side">
-          {view.description && (
-            <p class="viewer-description">{view.description}</p>
-          )}
-          {view.presenter && <p class="viewer-author">{view.presenter}</p>}
-          <section class="related-links">
-            <h2>{lang === 'ja' ? '関連リンク' : 'Related links'}</h2>
-            <ul>
-              {view.links?.map((link) =>
-                link.community && link.pagePath ? (
-                  communityCard(link.community, link.pagePath, link.label)
-                ) : (
-                  <li>
-                    {outbound(link.href, link.label)}
-                    {viewerLinkPage(link.pagePath, lang)}
-                  </li>
-                ),
-              )}
-              {view.meetings.map((link) =>
-                link.community ? (
-                  communityCard(link.community, link.href, link.label)
-                ) : (
-                  <li>
-                    <a class="related-link" href={link.href}>
-                      {link.label}
-                    </a>
-                  </li>
-                ),
-              )}
-              {view.posts.map((post) => {
-                const postId = xPostId(post)
-                return (
-                  <li>
-                    {postId !== null && (
-                      <XPostFrame postId={postId} lang={lang} />
-                    )}
-                    {outbound(
-                      post,
-                      lang === 'ja' ? '発表者の投稿' : 'Presenter’s post',
-                    )}
-                  </li>
-                )
-              })}
-              {view.player && (
-                <li>{outbound(view.source, originalLabel(lang))}</li>
-              )}
-            </ul>
-          </section>
-          {view.posts.some((post) => xPostId(post)) && (
-            <ViewerPostFrames __instanceId="ViewerPostFrames_external" />
-          )}
-        </aside>
-        {view.article}
-      </div>
+            {view.description && (
+              <p class="viewer-description">{view.description}</p>
+            )}
+            {documentLinks(view, lang)}
+            {view.posts.some((post) => xPostId(post)) && (
+              <ViewerPostFrames __instanceId="ViewerPostFrames_external" />
+            )}
+            {view.article}
+          </>
+        ),
+        lists: view.related,
+      })}
       {view.sticky?.signedIn && (
         <NoteUndoToast __instanceId="NoteUndoToast_external" lang={lang} />
       )}
-      {view.related}
       {linkCheckPrompt(lang)}
     </>
   )

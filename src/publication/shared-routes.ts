@@ -139,7 +139,7 @@ export async function externalFormResult(
 /**
  * Where an external slide's form goes back to: the deck page, which says
  * what came of it, or the author's own viewer when its band published the
- * slide (F47-AC49). Null when the slide is gone.
+ * slide (F47-AC61). Null when the slide is gone.
  */
 export async function externalFormDestination(
   database: D1Database,

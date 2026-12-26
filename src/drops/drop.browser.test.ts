@@ -1424,7 +1424,7 @@ test('F47-AC4, F47-AC50, F47-AC51, F47-AC57: Given another author registered the
   }
 })
 
-test('F47-AC9, F47-AC10, F47-AC36, F47-AC51, F47-AC46, F47-AC49: Given a Docswell URL, When the author registers, previews at its address, publishes and stops it, Then the author sees it with the band and an anonymous reader sees its player only during publication', async () => {
+test('F47-AC9, F47-AC10, F47-AC36, F47-AC51, F47-AC46, F47-AC61, F03-AC235: Given a Docswell URL, When the author registers, previews at its address, publishes and stops it, Then the author sees it with the band and an anonymous reader sees its player only during publication', async () => {
   const source = 'https://www.docswell.com/s/alice/ABC123-keynote'
   const canonical = '/@alice/docswell.com/s/alice/ABC123-keynote'
   const { page } = await openPage(browser, env, '/my/slides', {
@@ -1480,7 +1480,10 @@ test('F47-AC9, F47-AC10, F47-AC36, F47-AC51, F47-AC46, F47-AC49: Given a Docswel
       await band.getByRole('button', { name: '公開する', exact: true }).count(),
     ).toBe(1)
     const authorUrl = page.url()
-    await band.getByRole('link', { name: '編集に戻る' }).click()
+    const edit = page
+      .locator('.viewer-author')
+      .getByRole('link', { name: '編集する' })
+    await edit.click()
     await page.waitForURL(editing, SETTLE)
     expect((await server.fetch(new Request(authorUrl), env)).status).not.toBe(
       200,
@@ -1518,22 +1521,19 @@ test('F47-AC9, F47-AC10, F47-AC36, F47-AC51, F47-AC46, F47-AC49: Given a Docswel
       expect(
         await reader.page.locator('.stage iframe').getAttribute('src'),
       ).toBe('https://www.docswell.com/slide/ABC123/embed')
-      expect(await reader.page.locator('.viewer-author').textContent()).toBe(
-        '@alice',
-      )
       expect(
         await reader.page
-          .locator('.viewer-actions')
-          .getByRole('link', { name: '編集する' })
-          .count(),
+          .locator('.viewer-author a[href="/@alice"] > span')
+          .last()
+          .textContent(),
+      ).toBe('@alice')
+      expect(
+        await reader.page.getByRole('link', { name: '編集する' }).count(),
       ).toBe(0)
       await page.goto(TEST_ORIGIN + canonical)
-      await page
-        .locator('.viewer-actions')
-        .getByRole('link', { name: '編集する' })
-        .click()
+      await edit.click()
       await page.waitForURL(editing, SETTLE)
-      await reader.page.getByLabel('その他の操作').click()
+      await reader.page.getByLabel('そのほかの操作').click()
       const contest = reader.page.getByRole('link', {
         name: 'この資料の作者として異議を申し立てる',
       })
@@ -1598,7 +1598,7 @@ test('F47-AC16, F47-AC18: Given a published external slide, When its author adds
     const reader = await openPage(browser, env, canonical)
     try {
       await reader.page
-        .locator('.viewer-layout > .viewer-article')
+        .locator('.slide-words > .viewer-article')
         .getByText('この発表で紹介した実装を解説します。')
         .waitFor()
       await reader.page

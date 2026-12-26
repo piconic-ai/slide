@@ -661,7 +661,7 @@ test('F22-AC34: Given a slide just put, When someone not signed in or another au
 
 /** The band above the slides only their author sees, as the page has it. */
 const bandOf = (page: string) =>
-  /<div class="viewer-notice" role="status" data-author-band="">[\s\S]*?<\/form><\/div><\/div>/.exec(
+  /<div class="viewer-notice" role="status" data-author-band="">[\s\S]*?<\/form><\/div>/.exec(
     page,
   )?.[0] ?? null
 

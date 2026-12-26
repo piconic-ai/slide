@@ -337,7 +337,6 @@ test.each([
           scenario === 'deck preview'
             ? {
                 kind: 'draft',
-                editPath: '/my/slides/talk',
                 publish: {
                   source: 'hosted',
                   action: '/my/slides/talk/publish',

@@ -9,6 +9,9 @@ import { documentPlayer } from '../communities/external-document-player-routes'
 import { homePagePolicy } from '../decks/pages'
 import { publicationAction } from '../publication/panel'
 import { authorBand } from '../share/pages'
+import { viewerAuthorOf } from '../share/viewer-author'
+import { readProfile } from '../profile/store'
+import { deckColours } from '../decks/chosen-colours'
 import { listDeckEvents } from '../events/store'
 import { linkLabelOf } from '../links/link'
 import {
@@ -37,7 +40,7 @@ type Unpublished = NonNullable<
 >
 
 /**
- * The author's own draft or paused slide at its address (F47-AC49): the
+ * The author's own draft or paused slide at its address (F47-AC61): the
  * viewer readers get, with the band an uploaded slide's author sees above
  * it. It is private: it offers nothing to share (F02-AC21), names no card
  * for a shared link and reads
@@ -76,7 +79,6 @@ export async function showOwnUnpublishedDocument<E extends { Bindings: Env }>(
           action: publicationAction(encodeURIComponent(doc.slug)),
           revision: doc.revision,
         },
-        editPath,
       },
       lang,
     ),
@@ -150,7 +152,8 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
   },
 ) {
   const lang = langOf(c)
-  const [links, events, playerUrl] = await Promise.all([
+  const [author, links, events, playerUrl] = await Promise.all([
+    readProfile(c.env.DB, doc.owner),
     listViewerLinks(c.env.DB, doc.id),
     listDeckEvents(c.env.DB, doc.id),
     (doc.visible || view.ownerSlidePreview) && !doc.refusal
@@ -168,7 +171,7 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
       description: doc.description,
       editPath: view.editPath,
       disputePath: view.disputePath,
-      presenter: '@' + doc.handle,
+      author: viewerAuthorOf(doc.handle, author),
       source: doc.source,
       refused: !!doc.refusal,
       player,
@@ -196,6 +199,8 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
   return c.html(
     await servicePage(c, doc.title, body, 'wide', {
       pageClass: 'viewer',
+      // The address tells it apart, as on the posters.
+      colours: deckColours({ id: doc.key, colours: doc.colours }),
       upload: 'none',
       head: html`${view.head ?? ''}${
         doc.description

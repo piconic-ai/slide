@@ -4,6 +4,7 @@ import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { accounts, citations, handles } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
+import { coloursOf } from '../decks/slide-colours'
 import { HANDLE_HOLD_SECONDS } from '../handles/hold'
 import { renameHandle, takeHandle } from '../handles/store'
 import {
@@ -295,7 +296,7 @@ test.each([
   ['hidden', 404, 404],
   ['suspended', 404, 404],
 ] as const)(
-  'F47-AC13, F47-AC46, F47-AC47, F47-AC49: Given a %s external slide no community lists, When anonymous, owner and blocked readers open both addresses, Then its publication controls access, and its author alone opens a draft or stopped one at its address',
+  'F47-AC13, F47-AC46, F47-AC47, F47-AC61: Given a %s external slide no community lists, When anonymous, owner and blocked readers open both addresses, Then its publication controls access, and its author alone opens a draft or stopped one at its address',
   async (state, expected, forAuthor) => {
     const key = 'https://docswell.com/s/test/ABC123-slide'
     const owner = await signIn(env, 'alice')
@@ -434,7 +435,7 @@ const openAs = (cookie: string, path: string, lang = 'ja') =>
 
 /** The band above the slides only their author sees, as the page has it. */
 const bandOf = (page: string) =>
-  /<div class="viewer-notice" role="status" data-author-band="">[\s\S]*?<\/form><\/div><\/div>/.exec(
+  /<div class="viewer-notice" role="status" data-author-band="">[\s\S]*?<\/form><\/div>/.exec(
     page,
   )?.[0] ?? null
 
@@ -481,13 +482,13 @@ test.each([
     'Publish again',
   ],
 ] as const)(
-  'F47-AC49: Given a %s external slide that refuses frames, When its author opens its address in either language, Then the viewer has the band of an uploaded slide above the source link',
+  'F47-AC61, F03-AC235: Given a %s external slide that refuses frames, When its author opens its address in either language, Then the viewer has the band of an uploaded slide above the source link, and “edit” with their name',
   async (state, ja, jaButton, en, enButton) => {
     const cookie = await signIn(env, 'alice')
     await seedClosed(state)
-    for (const [lang, message, button, back, refused] of [
-      ['ja', ja, jaButton, '編集に戻る', 'この資料は埋め込めません。'],
-      ['en', en, enButton, 'Back to editing', 'cannot be embedded'],
+    for (const [lang, message, button, edit, refused] of [
+      ['ja', ja, jaButton, '編集する', 'この資料は埋め込めません。'],
+      ['en', en, enButton, 'Edit', 'cannot be embedded'],
     ] as const) {
       const response = await openAs(cookie, closedPath, lang)
       expect(response.status).toBe(200)
@@ -497,11 +498,10 @@ test.each([
         "form-action 'self'",
       )
       const page = await response.text()
+      const its = coloursOf(closedKey)
+      expect(page).toContain(`<body data-colours="${its}">`)
       const band = bandOf(page)
       expect(band).toContain(`<p>${message}</p>`)
-      expect(band).toContain(
-        `<a class="button-secondary" href="/my/slides/external-closed">${back}</a>`,
-      )
       expect(band).toContain(button)
       expect(bandForm(band ?? '')).toEqual({
         action: '/my/slides/external-closed/publication',
@@ -515,8 +515,12 @@ test.each([
         page.indexOf('class="stage"'),
       )
       // As on an uploaded slide readers cannot open: editing, nothing to share.
-      expect(page).toContain(
-        `<a class="button-secondary" href="/my/slides/external-closed">${lang === 'ja' ? '編集する' : 'Edit'}</a>`,
+      const author = /<p class="viewer-author">.*?<\/p>/s.exec(page)?.[0]
+      expect(author).toContain('href="/@alice"')
+      expect(author).toMatch(
+        new RegExp(
+          `<a class="viewer-edit" href="/my/slides/external-closed"\\s*>${edit}</a`,
+        ),
       )
       expect(page).not.toContain('share-menu')
       expect(page).toContain(refused)
@@ -526,7 +530,7 @@ test.each([
   },
 )
 
-test('F47-AC49: Given the band of a draft external slide, When its author presses publish, Then they come back to the same address, readers can open it and the band is gone', async () => {
+test('F47-AC61: Given the band of a draft external slide, When its author presses publish, Then they come back to the same address, readers can open it and the band is gone', async () => {
   const cookie = await signIn(env, 'alice')
   await seedClosed('draft')
   const { action, fields } = bandForm(
@@ -538,13 +542,12 @@ test('F47-AC49: Given the band of a draft external slide, When its author presse
   expect((await openAs('', closedPath)).status).toBe(200)
   const after = await (await openAs(cookie, closedPath)).text()
   expect(bandOf(after)).toBeNull()
-  expect(after).not.toContain('編集に戻る')
   // A second press of the same band finds it public and comes back too.
   const again = await post(cookie, action, fields)
   expect(again.headers.get('Location')).toBe(closedPath)
 })
 
-test('F47-AC49: Given a band whose revision is old, When its author presses publish, Then nothing is published and the editing page explains', async () => {
+test('F47-AC61: Given a band whose revision is old, When its author presses publish, Then nothing is published and the editing page explains', async () => {
   const cookie = await signIn(env, 'alice')
   await seedClosed('paused')
   const done = await post(cookie, '/my/slides/external-closed/publication', {
@@ -558,7 +561,7 @@ test('F47-AC49: Given a band whose revision is old, When its author presses publ
   expect((await openAs('', closedPath)).status).toBe(404)
 })
 
-test('F47-AC49: Given a draft external slide, When its author opens it by another spelling, Then it moves to its address', async () => {
+test('F47-AC61: Given a draft external slide, When its author opens it by another spelling, Then it moves to its address', async () => {
   const cookie = await signIn(env, 'alice')
   await seedClosed('draft')
   const moved = await openAs(cookie, '/@alice/www.slides.example/closed')
@@ -566,7 +569,7 @@ test('F47-AC49: Given a draft external slide, When its author opens it by anothe
   expect(moved.headers.get('location')).toBe(closedPath)
 })
 
-test('F47-AC49: Given a draft external slide, When its author opens the editing page, Then its preview link opens its own address, and the separate preview page is gone', async () => {
+test('F47-AC61: Given a draft external slide, When its author opens the editing page, Then its preview link opens its own address, and the separate preview page is gone', async () => {
   const cookie = await signIn(env, 'alice')
   await seedClosed('draft')
   const page = await (await openAs(cookie, '/my/slides/external-closed')).text()
@@ -580,7 +583,7 @@ test('F47-AC49: Given a draft external slide, When its author opens the editing 
 })
 
 test.each(['hidden', 'suspended', 'deleted'] as const)(
-  'F47-AC49: Given a draft external slide that is %s, When its author opens its address, Then it is closed to them too',
+  'F47-AC61: Given a draft external slide that is %s, When its author opens its address, Then it is closed to them too',
   async (state) => {
     const cookie = await signIn(env, 'alice')
     await seedClosed('draft')
@@ -595,7 +598,7 @@ test.each(['hidden', 'suspended', 'deleted'] as const)(
   },
 )
 
-test('F47-AC49: Given another author registered the same document as a draft, When alice opens it under her handle, Then she is not shown theirs', async () => {
+test('F47-AC61: Given another author registered the same document as a draft, When alice opens it under her handle, Then she is not shown theirs', async () => {
   const cookie = await signIn(env, 'alice')
   await signIn(env, 'bob', { id: 'bob-id' })
   await seedDeck(database, 'bob-doc', 'bob-id', 'bob-doc')
