@@ -10,6 +10,7 @@ import {
 } from '../publication/test-support'
 import { createStickyNote } from '../sticky-notes/store'
 import { openTestBrowser } from '../test-open-browser'
+import { pageReady } from '../test-page-ready'
 import { handwritten, serve, store } from './test-page-nav-browser'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -260,7 +261,21 @@ test.each(['anonymous', 'other'])(
         await expect
           .poll(() => page.locator('.viewer-page-label').innerText())
           .toBe('3 / 24')
-        await page.waitForLoadState('networkidle')
+        await pageReady(page)
+        // Who is signed in has their notes read. That has happened by now or
+        // will, so they are read once more, for an answer to wait for.
+        if (identity === 'other') {
+          const read = page.waitForResponse('**/api/sticky-notes/**')
+          await page
+            .locator('.viewer')
+            .evaluate((viewer) =>
+              viewer.dispatchEvent(new Event('sticky-note-saved')),
+            )
+          expect((await read).ok()).toBe(true)
+          await page.evaluate(
+            () => new Promise((resolve) => requestAnimationFrame(resolve)),
+          )
+        }
         expect(
           await page
             .locator('.viewer-seek-tab,.sticky-trigger[data-has-note]')
