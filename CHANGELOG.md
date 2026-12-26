@@ -1,5 +1,57 @@
 # Changelog
 
+## [v0.4.52](https://github.com/piconic-ai/slide/compare/v0.4.51...v0.4.52) - 2026-12-26
+
+- feat(scripts): ページの生の要素と専用クラスを数える道具 scripts/classes.mjs by @kfly8 in https://github.com/piconic-ai/slide/pull/1564
+- ci: Pullfrog のレビューを GPT Astra に変える by @kfly8 in https://github.com/piconic-ai/slide/pull/1566
+- docs: 2026-12-25 に決めた新しい見た目を、仕様と設計に書き、画面のモックを足す by @kfly8 in https://github.com/piconic-ai/slide/pull/1567
+- docs: 画面のモックを、リポジトリから PR Artifact に移す by @kfly8 in https://github.com/piconic-ai/slide/pull/1581
+- feat: 新しい書体を、自分のサーバーから配る by @kfly8 in https://github.com/piconic-ai/slide/pull/1582
+- 新しい見た目の書体・色・大きさを、全部の画面に入れる by @kfly8 in https://github.com/piconic-ai/slide/pull/1583
+- どの画面も、ロゴの左端にそろえて始める by @kfly8 in https://github.com/piconic-ai/slide/pull/1584
+- 名前に使う漢字の書体を、よく使う順に分け直す by @kfly8 in https://github.com/piconic-ai/slide/pull/1585
+- ボタンを、registry から取り込んだ部品にそろえる(サーバーで書く画面) by @kfly8 in https://github.com/piconic-ai/slide/pull/1586
+- ボタンを、registry から取り込んだ部品にそろえる(操作のある部品) by @kfly8 in https://github.com/piconic-ai/slide/pull/1587
+- 入力欄を、registry から取り込んだ部品にそろえる by @kfly8 in https://github.com/piconic-ai/slide/pull/1588
+- 入力欄を、項目の名前・誤り・補足と一緒に置く部品にそろえる by @kfly8 in https://github.com/piconic-ai/slide/pull/1589
+- トップのポスターの表紙を、容量を減らして出すと決める by @kfly8 in https://github.com/piconic-ai/slide/pull/1593
+- 設定の「入・切」をスイッチにし、えらぶ部品の見た目をそろえる by @kfly8 in https://github.com/piconic-ai/slide/pull/1590
+- アップロードの画面 /upload を作る(新しい見た目 2 回目の 1) by @kfly8 in https://github.com/piconic-ai/slide/pull/1595
+- ヘッダーに「アップロード」を足す(新しい見た目 2 回目の 2) by @kfly8 in https://github.com/piconic-ai/slide/pull/1597
+- トップの画面のどこにでもファイルを置けるようにし、いつも見える枠を外す(新しい見た目 2 回目の 3) by @kfly8 in https://github.com/piconic-ai/slide/pull/1598
+- 一覧の表紙を、縮めた画像で返す経路を作る(新しい見た目 2 回目) by @kfly8 in https://github.com/piconic-ai/slide/pull/1599
+- 外部のスライドの表紙も、縮めた画像で返す(新しい見た目 2 回目) by @kfly8 in https://github.com/piconic-ai/slide/pull/1600
+- トップのポスターに出す集まりと、全員のスライドを読み出す(新しい見た目 2 回目) by @kfly8 in https://github.com/piconic-ai/slide/pull/1601
+- 集まり・人・コミュニティが変わったら、使い回しているトップの HTML を作り直す(新しい見た目 2 回目) by @kfly8 in https://github.com/piconic-ai/slide/pull/1603
+- スライドに色の組を付け、集まりのポスターを描く部品を作る by @kfly8 in https://github.com/piconic-ai/slide/pull/1604
+- トップの「あたらしいスライド」「あたらしい顔ぶれ」「コミュニティ」の部品を作る(新しい見た目 2 回目) by @kfly8 in https://github.com/piconic-ai/slide/pull/1605
+- トップを、集まりのポスターから始める(新しい見た目 2 回目) by @kfly8 in https://github.com/piconic-ai/slide/pull/1606
+- ログイン中の人のトップにも、公開中のスライドを cache から出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1607
+- 古いトップのタブ・タイムライン・カルーセルと、その API を消す by @kfly8 in https://github.com/piconic-ai/slide/pull/1608
+- 埋め込みの、下端の行のない形(t=compact)をやめる by @kfly8 in https://github.com/piconic-ai/slide/pull/1610
+- 読者に送る JavaScript から、サーバー用のライブラリを外す(トップ 128 → 87 KB) by @kfly8 in https://github.com/piconic-ai/slide/pull/1609
+- 作者が選んだスライドの色を持ち、トップ、管理の一覧、書き出しに出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1611
+- 閉じたページへの答えの途中のエラーで、CI を落とさない by @kfly8 in https://github.com/piconic-ai/slide/pull/1614
+- ヘルプ、規約、記事の箇条書きに、番号と点を出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1616
+- 混んだ CI で落ちる 2 つのテストを直す(速い縦読み、データベースの写し) by @kfly8 in https://github.com/piconic-ai/slide/pull/1619
+- プロフィールの開いているタブを、書体が届いたあとも見える所に置く by @kfly8 in https://github.com/piconic-ai/slide/pull/1618
+- 同じ秒に受け取った版を、置いた順に読む by @kfly8 in https://github.com/piconic-ai/slide/pull/1617
+- スライドのページの残りの置き場所と、色の選び方を、仕様に書く by @kfly8 in https://github.com/piconic-ai/slide/pull/1613
+- 新しいロゴを、ヘッダー、タブ、ホーム画面のアイコン、共有画像に入れる by @kfly8 in https://github.com/piconic-ai/slide/pull/1621
+- 作者が、スライドの色を、自分の表紙で見比べて選べるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1620
+- Safari で、付箋の「⋯」から色を選べるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1630
+- スライドのページを、話した人と読む人の丸の間に置く by @kfly8 in https://github.com/piconic-ai/slide/pull/1622
+- ほかのサイトのスライドのページも、2 つの丸の間に置く by @kfly8 in https://github.com/piconic-ai/slide/pull/1627
+- 一覧とスライドの行き来の作り方を、試作で決める by @kfly8 in https://github.com/piconic-ai/slide/pull/1632
+- 同じイベントとコミュニティのほかの発表を、ポスターにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1628
+- 集まりのページの、残りの置き場所を決める by @kfly8 in https://github.com/piconic-ai/slide/pull/1631
+- 新しい見た目の一覧を、トップの外でも使えるように分ける by @kfly8 in https://github.com/piconic-ai/slide/pull/1633
+- 集まりのページを、新しい形にする by @kfly8 in https://github.com/piconic-ai/slide/pull/1634
+- スライドの右端に出る、1px の黒い線をなくす by @kfly8 in https://github.com/piconic-ai/slide/pull/1637
+- 一覧のスライドを、表紙が大きくなって開く動きにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1635
+- スライドが届くまで、枠の上に一覧の表紙を置く by @kfly8 in https://github.com/piconic-ai/slide/pull/1636
+- スライドから 2 回戻っても、画面が替わるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1640
+
 ## [v0.4.51](https://github.com/piconic-ai/slide/compare/v0.4.50...v0.4.51) - 2026-12-21
 
 - ブラウザーテストの宣言の数を、ファイルごとに記録する by @kfly8 in https://github.com/piconic-ai/slide/pull/1522
