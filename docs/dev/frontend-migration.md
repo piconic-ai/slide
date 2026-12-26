@@ -9,7 +9,7 @@
 | 入口・実装 | 基準時点の動作 | 移行で変えること |
 | --- | --- | --- |
 | `src/site/shell.ts`、`src/decks/pages.ts`、`src/app/renderer-page.tsx` | Hono HTML の枠と JSX の枠が併存。共通スクリプト、CSP、CSS の読み込み経路も違う | Hono JSX の共通枠から BarefootJS の生成物と UnoCSS を配信 |
-| `src/site/router-entry.ts` | BarefootJS Router が本文領域を交換し、CSP が合わない遷移は文書全体を読み込む | 既存 Router を維持し、部品の初期化・破棄を一元化 |
+| `src/site/router-client.ts` | BarefootJS Router が本文領域を交換し、CSP が合わない遷移は文書全体を読み込む | 既存 Router を維持し、部品の初期化・破棄を一元化 |
 | `components/AccountPicker.tsx`、`src/site/account-picker-page.tsx`、`src/routes/communities/[id]/moderators/` | 選択は signal、検索は直接 fetch、任命はフォーム POST と 303。埋め込み側に専用 CSS | **最初の縦切り**。同じ操作を JSX・UnoCSS・query・mutation で提供 |
 | `src/share/answer-shared-routes.ts`、`src/share/viewer-parts-store.ts`、`src/articles/viewer-article.ts` | 公開 viewer は記事・引用・同じ回の資料などを合成。引用カードと他の発表の重複排除には依存関係がある | 本文は SSR。引用と重複排除に必要な後続欄を読者の近くで取得 |
 | `scripts/home-ssg.mjs`、`src/routes/index.get.ts`、`src/routes/api/public/slides.get.ts`、`components/HomeTabs.tsx`・`HomeTimeline.tsx` | 言語別 SSG の枠と後読み。/ は利用者マーク、保守表示、CSP、言語、ETag を扱う。現行の匿名一覧 API は短い public キャッシュ | トップを例外とし、先頭最大2件を SSR。匿名 HTML を共有、ログイン中は閲覧者用に合成 |

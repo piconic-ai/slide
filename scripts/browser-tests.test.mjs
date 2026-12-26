@@ -106,6 +106,7 @@ const KNOWN = {
   'src/site/home-page.browser.test.ts': 8,
   'src/site/login-prompt.browser.test.ts': 12,
   'src/site/narrow.browser.test.ts': 27,
+  'src/site/open-slide.browser.test.ts': 6,
   'src/site/router.browser.test.ts': 24,
   'src/site/style-src.browser.test.ts': 10,
   'src/sticky-notes/delete.browser.test.ts': 1,

@@ -43,7 +43,7 @@ export default defineConfig({
       // frame. It is built here, with the components, so it shares their
       // runtime; PageScripts names it by a path that does not change.
       input: {
-        router: resolve(HERE, 'src/site/router-entry.ts'),
+        router: resolve(HERE, 'src/site/router-client.ts'),
         'picture-client': resolve(HERE, 'src/profile/picture-client.ts'),
       },
       output: {

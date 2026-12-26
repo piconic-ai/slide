@@ -112,7 +112,7 @@ const RECORDED = {
     to: 'the same origin (the translation of the page on screen and of the pages after it, F50)',
     uses: ['fetch'],
   },
-  'src/site/router-entry.ts': {
+  'src/site/router-client.ts': {
     runs: 'browser',
     to: 'the same origin (page navigation)',
     uses: ['fetch'],

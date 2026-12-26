@@ -1,5 +1,6 @@
 import { raw } from 'hono/html'
 import type { SlideColours } from '../decks/slide-colours'
+import { POP, POP_MS } from './springs'
 
 /**
  * The stage behind a slide and the letters on it, for what the service
@@ -155,11 +156,8 @@ export const designTokensCss = `:root {
 
   /* Motion — an answer to a press. What pops swings a little past its place
      and is at rest within --pop-time. */
-  --pop: linear(
-    0, 0.0462, 0.157, 0.3, 0.45, 0.591, 0.716, 0.819, 0.9, 0.959, 1, 1.03,
-    1.04, 1.05, 1.05, 1.04, 1.03, 1.03, 1.02, 1.02, 1.01, 1.01, 1, 1, 1
-  );
-  --pop-time: 0.34s;
+  --pop: linear(${POP.join(', ')});
+  --pop-time: ${POP_MS / 1000}s;
 }
 
 @media (max-width: 760px) {

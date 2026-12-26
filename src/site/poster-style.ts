@@ -148,7 +148,7 @@ export const posterStyle = html`<style>
       outline-offset: -1px;
     }
   }
-  .slide-face > img {
+  .slide-face > :is(img, canvas) {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -313,7 +313,7 @@ export const posterStyle = html`<style>
     word-break: auto-phrase;
   }
   @media (scripting: enabled) {
-    .slide-face:has(> img:not([hidden])) > .slide-title {
+    .slide-face:has(> :is(img:not([hidden]), canvas)) > .slide-title {
       visibility: hidden;
     }
   }

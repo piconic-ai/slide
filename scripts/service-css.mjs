@@ -14,7 +14,7 @@ const inputs = [
   'src/maintenance/notice-band-style.ts',
   'src/share/{viewer,viewer-notice,slide-page}-style.ts',
   'src/articles/article-style.ts',
-  'src/site/{home-style,poster-style,poster-shape,name-width,slide-list-style}.ts',
+  'src/site/{home-style,open-slide-style,poster-style,poster-shape,name-width,slide-list-style,springs}.ts',
   'src/links/link-page-style.ts',
   'src/decks/slide-colours.ts',
   'src/articles/editor.css',
@@ -51,6 +51,7 @@ export async function writeServiceCss(root, server) {
     { slideListStyle },
     { homeStyle },
     { linkPageStyle },
+    { openSlideStyle },
     { viewerStyle },
     { slidePageStyle },
     { articleStyle },
@@ -68,6 +69,7 @@ export async function writeServiceCss(root, server) {
     server.ssrLoadModule('/src/site/slide-list-style.ts'),
     server.ssrLoadModule('/src/site/home-style.ts'),
     server.ssrLoadModule('/src/links/link-page-style.ts'),
+    server.ssrLoadModule('/src/site/open-slide-style.ts'),
     server.ssrLoadModule('/src/share/viewer-style.ts'),
     server.ssrLoadModule('/src/share/slide-page-style.ts'),
     server.ssrLoadModule('/src/articles/article-style.ts'),
@@ -102,6 +104,7 @@ export async function writeServiceCss(root, server) {
     cssText(await viewerStyle),
     cssText(await articleStyle),
     cssText(await slidePageStyle),
+    cssText(await openSlideStyle),
     editor,
     login,
     communityManagement,
@@ -128,7 +131,7 @@ export async function writeServiceCss(root, server) {
   )
   await Promise.all([
     // A page left open takes the next one whole when the name of this sheet
-    // has changed (src/site/router-entry.ts). So this one names the other, or
+    // has changed (src/site/router-client.ts). So this one names the other, or
     // the old page would go on asking for files that are gone.
     writeHashedSheet(root, 'app', 'service-css', `${compact.code}/*${names}*/`),
     writeHashedSheet(root, 'embed', 'embed-css', embedCss),

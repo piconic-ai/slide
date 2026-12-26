@@ -4,6 +4,7 @@
 // "画面の移り方".
 import { startRouter, type RouterOptions } from '@barefootjs/router'
 import { BF_HOST, BF_SCOPE } from '@barefootjs/shared'
+import { mountOpenSlides } from './open-slide-client'
 import {
   entryOfPage,
   markedEntry,
@@ -137,3 +138,5 @@ window.addEventListener('popstate', (event) => {
   router = startRouter(options)
 })
 router = startRouter(options)
+
+mountOpenSlides()

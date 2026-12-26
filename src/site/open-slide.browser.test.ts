@@ -1,0 +1,444 @@
+import type { Browser, Page } from 'playwright'
+import { afterAll, beforeAll, expect, test } from 'vitest'
+import { addExternalTalk } from '../communities/external-talk-store'
+import { seedCommunity, seedTalkLink } from '../communities/test-communities'
+import { drawnCovers } from '../covers/test-drawn-covers'
+import { applyMigrations } from '../db/test-migrations'
+import { openPage } from '../drops/test-browser'
+import {
+  OWNER_ID,
+  seedPublic,
+  signIn,
+  testEnv,
+} from '../publication/test-support'
+import { openTestBrowser } from '../test-open-browser'
+import { stylesApplied } from '../test-page-ready'
+import { getPlatformProxy } from '../test-platform'
+
+// The pages are from `pnpm build`; CI builds before testing.
+const platform = await getPlatformProxy<Env>({ persist: false })
+const db = platform.env.DB
+const env = {
+  ...testEnv(platform.env),
+  CONTENT_ORIGIN: 'https://content.example',
+  BROWSER: await drawnCovers(platform.env.IMAGES),
+} as unknown as Env
+const POLL = { timeout: 10_000 }
+
+let browser: Browser
+beforeAll(async () => {
+  await applyMigrations(db)
+  await signIn(env)
+  await seedCommunity(db, {
+    id: 1,
+    handle: 'meetup',
+    links: ['https://meetup.connpass.com/'],
+  })
+  for (const n of [1, 2, 3]) {
+    await seedPublic(db, `talk-${n}`, 100 - n, `Talk ${n}`)
+    await seedTalkLink(db, {
+      deckId: `talk-${n}`,
+      url: 'https://meetup.connpass.com/event/1/',
+      title: 'Meetup #1',
+    })
+  }
+  // On another site, with nobody named.
+  await addExternalTalk(db, {
+    meetingUrl: 'https://meetup.connpass.com/event/2/',
+    url: 'https://slides.example/nobody',
+    title: 'Talk elsewhere',
+    presenter: '',
+    communityId: 1,
+    addedBy: OWNER_ID,
+    playerUrl: null,
+    now: 200,
+  })
+  browser = await openTestBrowser()
+}, 60_000)
+afterAll(async () => {
+  await browser?.close()
+  await platform.dispose()
+}, 60_000)
+
+type Box = Readonly<{
+  left: number
+  top: number
+  width: number
+  height: number
+}>
+/** Where the slide, its two discs and the logo stand, and the colours of the discs. */
+type Laid = Readonly<{
+  slide: Box
+  discs: readonly Box[]
+  colours: readonly string[]
+  logo: Box
+}>
+
+/** The list, with the first covers there, on a screen of a size. */
+async function list(
+  path: string,
+  size: Readonly<{ width: number; height: number }>,
+  hold?: Promise<void>,
+  covers = 2,
+) {
+  const context = await browser.newContext({ locale: 'ja-JP', viewport: size })
+  const { page } = await openPage(browser, env, path, {
+    context,
+    hold: (_method, path) =>
+      /^\/(@[^/]+|view\/[^/]+)\/[^/]+$/.test(path) ? hold : undefined,
+  })
+  await stylesApplied(page)
+  await expect
+    .poll(
+      () =>
+        page
+          .locator('a.slide img[data-cover]')
+          .evaluateAll(
+            (covers) =>
+              covers.filter((cover) => (cover as HTMLImageElement).naturalWidth)
+                .length,
+          ),
+      POLL,
+    )
+    .toBeGreaterThanOrEqual(covers)
+  return page
+}
+
+/**
+ * Presses the first slide, and tells what is over the list at once and where it
+ * all comes to rest. It is asked for before the press: a page that is about to
+ * leave answers nothing new.
+ */
+const pressed = (page: Page) =>
+  page.evaluate(() => {
+    const box = (element: Element) => {
+      const { left, top, width, height } = element.getBoundingClientRect()
+      return { left, top, width, height }
+    }
+    const link = document.querySelector<HTMLAnchorElement>('a.slide')!
+    const cover = box(link.firstElementChild!)
+    link.click()
+    const over = document.querySelector<HTMLElement>('.opening')!
+    const moves = over.getAnimations({ subtree: true })
+    const stage = over.querySelector('.stage')!
+    const start = {
+      slide: box(stage),
+      longest: Math.max(
+        ...moves.map((move) =>
+          Number(move.effect!.getComputedTiming().endTime),
+        ),
+      ),
+    }
+    // WebKit lets no time pass on a page that it is about to leave.
+    for (const move of moves) move.finish()
+    const discs = [...over.querySelectorAll('.opening-disc')]
+    return {
+      cover,
+      start,
+      picture: stage.querySelector('canvas')
+        ? getComputedStyle(stage.querySelector('.slide-title')!).visibility
+        : null,
+      rest: {
+        slide: box(stage),
+        discs: discs.map(box),
+        colours: discs.map((disc) => getComputedStyle(disc).backgroundColor),
+        logo: box(over.querySelector('.site-header .logo')!),
+      } satisfies Laid,
+    }
+  })
+
+/** The same of the page of the slide itself, whose discs are drawn by its styles. */
+const laid = (page: Page): Promise<Laid> =>
+  page.evaluate(() => {
+    const box = (element: Element) => {
+      const { left, top, width, height } = element.getBoundingClientRect()
+      return { left, top, width, height }
+    }
+    const room = document.querySelector('.slide-discs')!
+    const discs = ['::before', '::after'].map((disc) =>
+      getComputedStyle(room, disc),
+    )
+    return {
+      slide: box(document.querySelector('.slide-page > .stage')!),
+      colours: discs.map((style) => style.backgroundColor),
+      discs: discs.map((style) => {
+        const { left, top } = box(room)
+        return {
+          left: left + Number.parseFloat(style.left),
+          top: top + Number.parseFloat(style.top),
+          width: Number.parseFloat(style.width),
+          height: Number.parseFloat(style.height),
+        }
+      }),
+      logo: box(document.querySelector('.site-header .logo')!),
+    }
+  })
+
+const near = (seen: Box, meant: Box, at: string) => {
+  for (const side of ['left', 'top', 'width', 'height'] as const)
+    expect(Math.abs(seen[side] - meant[side]), `${at}: ${side}`).toBeLessThan(1)
+}
+
+test.each([
+  ['/', { width: 1280, height: 800 }, 2],
+  ['/', { width: 390, height: 844 }, 2],
+  // Low for its width: what stands on the discs comes in with them.
+  ['/link/connpass.com/event/1', { width: 1100, height: 600 }, 2],
+  // Its title alone, and nobody's name on its page.
+  ['/link/connpass.com/event/2', { width: 390, height: 844 }, 0],
+])(
+  'F53-AC1, F53-AC3, F53-AC4: Given %s in a window of %o and a page of a slide that is late, When the slide is pressed, Then its cover sets out from its place at once and comes to rest within half a second where that page has the slide, between discs of its colours',
+  async (path, size, covers) => {
+    const late = Promise.withResolvers<void>()
+    const page = await list(path, size, late.promise, covers)
+    const { cover, start, rest, picture } = await pressed(page)
+    near(start.slide, cover, 'at the start')
+    expect(start.longest).toBeLessThanOrEqual(500)
+    // In place of the title.
+    expect(picture).toBe(covers ? 'hidden' : null)
+
+    late.resolve()
+    await page.locator('main .slide-page').waitFor()
+    await stylesApplied(page)
+    const there = await laid(page)
+    near(rest.slide, there.slide, 'the slide')
+    near(rest.logo, there.logo, 'the logo')
+    expect(rest.discs).toHaveLength(2)
+    for (const [n, disc] of rest.discs.entries())
+      near(disc, there.discs[n]!, `disc ${n}`)
+    expect(rest.colours).toEqual(there.colours)
+    await page.context().close()
+  },
+)
+
+/** Lets no press leave the page, so that it can be looked at in its own time. */
+const stay = (page: Page) =>
+  page.evaluate(() =>
+    document.addEventListener('click', (event) => event.preventDefault()),
+  )
+/** The titles of what is over the list, and the covers that are away from it. */
+const away = (page: Page) =>
+  page.evaluate(() => ({
+    over: [...document.querySelectorAll('.opening')].map(
+      (over) => over.querySelector('.slide-title')!.textContent,
+    ),
+    covers: [...document.querySelectorAll<HTMLElement>('a.slide')].flatMap(
+      (link) =>
+        getComputedStyle(link.firstElementChild!).visibility === 'hidden'
+          ? [link.getAttribute('aria-label')]
+          : [],
+    ),
+  }))
+const nothing = { over: [], covers: [] }
+
+test('F53-AC4: Given a cover that the list shows translated, When its slide is pressed, Then the translated one is what moves', async () => {
+  const page = await list('/', { width: 1280, height: 800 })
+  await stay(page)
+  await page.route('**/translated.svg', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270"><path fill="red" d="M0 0h480v270H0z"/></svg>`,
+    }),
+  )
+  expect(
+    await page.evaluate(async () => {
+      const link = document.querySelector<HTMLElement>('a.slide')!
+      // It lies over the original (src/share/translated-image-client.ts).
+      const layer = new Image()
+      layer.src = '/translated.svg'
+      await layer.decode()
+      link.firstElementChild!.appendChild(layer)
+      link.click()
+      const picture = document.querySelector<HTMLCanvasElement>(
+        '.opening .slide-face > canvas',
+      )!
+      const middle = [picture.width / 2, picture.height / 2] as const
+      return [...picture.getContext('2d')!.getImageData(...middle, 1, 1).data]
+    }),
+  ).toEqual([255, 0, 0, 255])
+  await page.context().close()
+})
+
+test.each([
+  [
+    'comes back to the list as the browser kept it',
+    () =>
+      window.dispatchEvent(
+        new PageTransitionEvent('pageshow', { persisted: true }),
+      ),
+  ],
+  [
+    'stops the browser from leaving',
+    () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })),
+  ],
+] as const)(
+  'F53-AC8, F53-AC11: Given a slide that was opened from a list scrolled down, When the reader %s, Then the slide goes back to its cover, and the list is where and as it was',
+  async (_, happens) => {
+    const page = await list('/link/connpass.com/event/1', {
+      width: 390,
+      height: 500,
+    })
+    await stay(page)
+    await page.evaluate(() => window.scrollTo(0, 300))
+    const card = page.locator('a.slide').nth(1)
+    const before = await card.boundingBox()
+    await card.press('Enter')
+    expect(await away(page)).toEqual({ over: ['Talk 2'], covers: ['Talk 2'] })
+
+    await page.evaluate(happens)
+    // Under it the list can be pressed while the slide is on its way.
+    expect(
+      await page.locator('.opening').evaluate((over) => {
+        const slide = over.querySelector('.stage')!
+        const ends = slide.getAnimations()[0]!.effect as KeyframeEffect
+        return [
+          (over as HTMLElement).inert,
+          ends.getKeyframes().at(-1)!.transform,
+        ]
+      }),
+    ).toEqual([true, expect.stringMatching(/^translate\(.+\) scale\(.+\)$/)])
+    await expect.poll(() => away(page), POLL).toEqual(nothing)
+    expect(await card.boundingBox()).toEqual(before)
+    expect(await page.evaluate(() => window.scrollY)).toBe(300)
+    await page.context().close()
+  },
+)
+
+test('F53-AC8: Given a slide being opened, When a press falls on it, Enter is held down, another slide is opened by the keyboard, or the list gives way to another page, Then it goes on as it began, one slide at a time is over the list, and nothing of them stays', async () => {
+  const page = await list('/', { width: 1280, height: 800 })
+  await stay(page)
+  const slides = page.locator('a.slide')
+  await slides.nth(0).press('Enter')
+  await page
+    .locator('.opening')
+    .evaluate((over) => ((over as HTMLElement).dataset.first = ''))
+  await page.mouse.click(640, 400)
+  await slides.nth(0).press('Enter')
+  expect(await page.locator('.opening[data-first]').count()).toBe(1)
+  expect(await away(page)).toEqual({ over: ['Talk 1'], covers: ['Talk 1'] })
+  await slides.nth(2).press('Enter')
+  expect(await away(page)).toEqual({ over: ['Talk 3'], covers: ['Talk 3'] })
+  await page.evaluate(() => window.dispatchEvent(new PopStateEvent('popstate')))
+  expect(await away(page)).toEqual(nothing)
+
+  // Taken back before the browser has heard of it.
+  const followed = await page.evaluate(async () => {
+    let presses = 0
+    document.addEventListener('click', () => (presses += 1))
+    document.querySelector<HTMLElement>('a.slide')!.click()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    const moves = document
+      .querySelector('.opening')!
+      .getAnimations({ subtree: true })
+    await Promise.all(moves.map(({ finished }) => finished))
+    return presses
+  })
+  expect(followed).toBe(0)
+  await expect.poll(() => away(page), POLL).toEqual(nothing)
+  await page.context().close()
+})
+
+test.each([
+  ['presses Escape', 'Escape', () => {}, '/'],
+  [
+    'presses where the slide will be, after a while',
+    'a',
+    () =>
+      window.addEventListener('keydown', () => {
+        const later = performance.now() + 60_000
+        performance.now = () => later
+        document.querySelector<HTMLElement>('.opening .stage')!.click()
+      }),
+    '/',
+  ],
+  [
+    'goes to another page',
+    'a',
+    () =>
+      window.addEventListener('keydown', () =>
+        document
+          .querySelector<HTMLElement>('a[href="/link/connpass.com/event/1"]')!
+          .click(),
+      ),
+    '/link/connpass.com/event/1',
+  ],
+] as const)(
+  'F53-AC8: Given a slide that was pressed and whose page is late, When the reader %s, Then that page does not come any more, and nothing of it stays',
+  async (_, key, does, path) => {
+    const late = Promise.withResolvers<void>()
+    const page = await list('/', { width: 1280, height: 800 }, late.promise)
+    const slide = /\/@[^/]+\/talk-1$/
+    // A page that is about to leave takes nothing but keys.
+    await page.evaluate(does)
+    const asked = page.waitForRequest(slide)
+    await page.evaluate(() =>
+      document.querySelector<HTMLElement>('a.slide')!.click(),
+    )
+    const request = await asked
+    const given = page.waitForEvent('requestfailed', (it) => it === request)
+    // The list under it does not go with the keys.
+    await page.keyboard.press('PageDown')
+    await page.keyboard.press(key)
+    await given
+    late.resolve()
+    await expect.poll(() => new URL(page.url()).pathname, POLL).toBe(path)
+    await expect.poll(() => away(page), POLL).toEqual(nothing)
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    await page.context().close()
+  },
+)
+
+test('F53-AC6, F53-AC7: Given a reader who wants less motion, a press that asks for a window of its own, or a browser that cannot draw the cover, When a slide is pressed, Then the browser follows the link and nothing is drawn over the list', async () => {
+  const page = await list('/', { width: 1280, height: 800 })
+  /** Whether the press was left to the browser, and what it drew. */
+  const press = (keys: { metaKey?: boolean; ctrlKey?: boolean }) =>
+    page.evaluate(async (keys) => {
+      let left: boolean | undefined
+      document.addEventListener(
+        'click',
+        (event) => {
+          left = !event.defaultPrevented
+          event.preventDefault()
+        },
+        { once: true },
+      )
+      document
+        .querySelector('a.slide')!
+        .dispatchEvent(
+          new MouseEvent('click', { bubbles: true, cancelable: true, ...keys }),
+        )
+      // As far as it comes without a frame.
+      await new Promise((resolve) => queueMicrotask(() => resolve(null)))
+      return [left, document.querySelectorAll('.opening').length]
+    }, keys)
+  /** Asks for less motion or not, and waits until the page has heard of it. */
+  const calm = async (reducedMotion: 'reduce' | 'no-preference') => {
+    const heard = await page.evaluateHandle(() => ({
+      change: new Promise<void>((resolve) =>
+        matchMedia('(prefers-reduced-motion: reduce)').addEventListener(
+          'change',
+          () => resolve(),
+          { once: true },
+        ),
+      ),
+    }))
+    await page.emulateMedia({ reducedMotion })
+    await heard.evaluate(({ change }) => change)
+  }
+  expect(await press({ metaKey: true })).toEqual([true, 0])
+  expect(await press({ ctrlKey: true })).toEqual([true, 0])
+  await calm('reduce')
+  expect(await press({})).toEqual([true, 0])
+  await calm('no-preference')
+  await page.evaluate(() => {
+    const { getContext } = HTMLCanvasElement.prototype
+    HTMLCanvasElement.prototype.getContext = () => {
+      HTMLCanvasElement.prototype.getContext = getContext
+      throw new Error('An old browser')
+    }
+  })
+  expect(await press({})).toEqual([true, 0])
+  // Where none of it holds, the same press draws first.
+  expect(await press({})).toEqual([undefined, 1])
+  await page.context().close()
+})

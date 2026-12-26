@@ -7,6 +7,7 @@ import {
   seedCommunity,
   seedTalkLink,
 } from '../communities/test-communities'
+import { drawnCovers } from '../covers/test-drawn-covers'
 import {
   accounts,
   communityFollows,
@@ -32,28 +33,12 @@ import { POSTER_SIZES, posterSize } from './poster-shape'
 const platform = await getPlatformProxy<Env>({ persist: false })
 const db = platform.env.DB
 const orm = drizzle(db)
-/** A picture that the service can make small, in place of a drawn slide. */
-const picture = await platform.env.IMAGES.input(
-  new Blob([
-    `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720">${Array.from(
-      { length: 400 },
-      (_, n) =>
-        `<rect x="${(n % 20) * 64}" y="${Math.floor(n / 20) * 36}" width="64" height="36" fill="hsl(${n * 47} 80% 60%)"/>`,
-    ).join('')}</svg>`,
-  ]).stream(),
-).output({ format: 'image/jpeg' })
-const cover = await picture.response().arrayBuffer()
 /** Set while no slide can be drawn, and so no cover is there. */
 let noCovers = false
 const env = {
   ...testEnv(platform.env),
   CONTENT_ORIGIN: 'https://content.example',
-  BROWSER: {
-    shoot: async () =>
-      noCovers
-        ? new Response('{}', { status: 500 })
-        : new Response(cover, { headers: { 'Content-Type': 'image/jpeg' } }),
-  },
+  BROWSER: await drawnCovers(platform.env.IMAGES, () => noCovers),
 } as unknown as Env
 const BOB = '2'
 const CAROL = '3'

@@ -27,13 +27,16 @@ const curveSteps = () =>
  * screen may make a stacking context or hold what is fixed: those cover the whole
  * window from where they stand. So the discs go behind everything (z-index -1),
  * and no part here has a z-index, a transform or a container above such a frame.
+ *
+ * `.opening` is this page before it is here, drawn over a list while a cover of
+ * it moves to where the slide will be (src/site/open-slide-client.ts).
  */
 export const slidePageStyle = html`<style>
   .page.viewer:has(> .slide-page) {
     position: relative;
     padding-top: 16px;
   }
-  main:has(.slide-page) {
+  :is(main, .opening-room):has(.slide-page) {
     max-width: none;
     padding-inline: 0;
     overflow-x: clip;
@@ -41,16 +44,16 @@ export const slidePageStyle = html`<style>
   /* In a window that is low for its width the slide is small, and its discs do
      not reach the sides. What stands on them then comes in with them, the logo
      too: no farther out than 1.15 of the slide's height less 200px. */
-  body:has(.slide-page) {
+  :is(body:has(> main .slide-page), .opening) {
     --page-edge: max(var(--pad), calc(50vw - 2.04 * (100svh - 196px) + 200px));
   }
   /* The author's disc goes on under the header. */
-  body:has(.slide-page) > .site-header {
+  :is(body:has(> main .slide-page), .opening) > .site-header {
     padding-inline: var(--page-edge);
     background: none;
     color: var(--slide-author-ink);
   }
-  body:has(.slide-page) > .site-header > .account {
+  :is(body:has(> main .slide-page), .opening) > .site-header > .account {
     color: var(--foreground);
   }
 
@@ -116,7 +119,8 @@ export const slidePageStyle = html`<style>
     pointer-events: none;
   }
   .slide-discs::before,
-  .slide-discs::after {
+  .slide-discs::after,
+  .opening-disc {
     content: '';
     position: absolute;
     z-index: -1;
@@ -124,12 +128,14 @@ export const slidePageStyle = html`<style>
     aspect-ratio: 1;
     border-radius: 50%;
   }
-  .slide-discs::before {
+  .slide-discs::before,
+  .opening-disc:nth-child(1) {
     left: -56.25%;
     top: -100%;
     background: var(--slide-author);
   }
-  .slide-discs::after {
+  .slide-discs::after,
+  .opening-disc:nth-child(2) {
     left: 43.75%;
     top: 0;
     background: var(--slide-reader);
@@ -461,11 +467,14 @@ export const slidePageStyle = html`<style>
     }
   }
   @media ${raw(NARROW)} {
-    body:has(.slide-page) {
+    :is(body:has(> main .slide-page), .opening) {
       --page-edge: var(--pad);
     }
     .slide-page {
       grid-template-columns: minmax(0, 1fr);
+      /* The author's row, also where nobody is named: every slide stands at the
+         same height, to which its cover moves from a list. */
+      grid-template-rows: minmax(72px, auto);
       grid-template-areas: 'author' 'slide' 'pages' 'words' 'lists';
       padding-inline: var(--pad);
     }
@@ -475,7 +484,7 @@ export const slidePageStyle = html`<style>
     }
     /* On a dark disc the header and the author's row bring their own ground: what
        is written there goes on past the disc. */
-    body:has(.slide-page) > .site-header {
+    :is(body:has(> main .slide-page), .opening) > .site-header {
       background: var(--slide-author-ground);
       color: var(--foreground);
     }

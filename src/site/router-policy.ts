@@ -3,7 +3,7 @@
  * pages replaces the page inside the frame; every other move is the
  * browser's own, a whole page load.
  *
- * Pure: the entry (`router-entry.ts`) reads a link and passes what it found,
+ * Pure: the entry (`router-client.ts`) reads a link and passes what it found,
  * so the decision is tested without a browser.
  */
 

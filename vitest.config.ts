@@ -96,7 +96,9 @@ export default mergeConfig(
           '**/scripts/local-migrate.mjs',
           // Runs in the browser, in the bundle /components/assets/router.js;
           // src/site/router.browser.test.ts drives it, where v8 cannot see it.
-          '**/src/site/router-entry.ts',
+          '**/src/site/router-client.ts',
+          // In the same bundle; src/site/open-slide.browser.test.ts drives it.
+          '**/src/site/open-slide-client.ts',
         ],
         reporter: ['text-summary', 'json-summary'],
         reportsDirectory: 'coverage',
