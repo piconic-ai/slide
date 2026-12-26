@@ -33,6 +33,7 @@ const KNOWN = {
   'src/articles/article-long-translation.browser.test.ts': 1,
   'src/articles/article-translation.browser.test.ts': 11,
   'src/articles/article.browser.test.ts': 32,
+  'src/articles/page-landing.browser.test.ts': 2,
   'src/articles/viewer.browser.test.ts': 3,
   'src/auth/login-layout.browser.test.ts': 1,
   'src/auth/signup-consent.browser.test.ts': 3,

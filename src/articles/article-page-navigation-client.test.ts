@@ -1,7 +1,10 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { listenForArticlePages } from './article-page-navigation-client'
+import { landOnSlides } from './page-landing-client'
 
+vi.mock('./page-landing-client', () => ({ landOnSlides: vi.fn() }))
 afterEach(() => {
+  vi.mocked(landOnSlides).mockClear()
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -63,7 +66,13 @@ test('only the last reply from the displayed version clears its fallback', () =>
   for (const key of ['metaKey', 'ctrlKey', 'altKey', 'shiftKey'])
     expect(e.click('3', { [key]: true })).toBe(false)
   expect(e.click('3', { button: 1 })).toBe(false)
+  expect(landOnSlides).not.toHaveBeenCalled()
   expect(e.click('3')).toBe(true)
+  expect(landOnSlides).toHaveBeenCalledExactlyOnceWith(
+    expect.anything(),
+    e.frame,
+    3,
+  )
   expect(e.click('5')).toBe(true)
   expect(e.source.postMessage).toHaveBeenLastCalledWith(
     { type: 'slide:open', page: 5, id: 2 },

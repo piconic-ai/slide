@@ -5,7 +5,7 @@ import {
   PICTURE_WIDTH,
   type OpenedSlide,
 } from '../share/opened-slide'
-import { POP, POP_MS } from './springs'
+import { POP, POP_MS, SET } from './springs'
 
 /**
  * A press on a slide of a list moves its cover to where the slide will be, on a
@@ -17,8 +17,6 @@ import { POP, POP_MS } from './springs'
  * Safari goes on with while it leaves a page.
  */
 
-/** The way of the cover, which does not swing. */
-const SET = { duration: 230, easing: 'cubic-bezier(0.2, 0.85, 0.25, 1)' }
 const VEIL_MS = 90
 /** The keys that would move the list under what is over it. */
 const SCROLLING = [
