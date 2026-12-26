@@ -40,6 +40,29 @@ export const slideColours: Readonly<
   blueberry: ['#4b5b88', '#d2d8e8'],
 }
 
+const channel = (value: number) =>
+  value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+
+/** How bright a colour is to the eye, from 0 to 1 (WCAG). */
+const brightness = (hex: string) =>
+  [1, 3, 5]
+    .map((at) => channel(parseInt(hex.slice(at, at + 2), 16) / 255))
+    .reduce((sum, light, n) => sum + light * [0.2126, 0.7152, 0.0722][n]!, 0)
+
+/** The contrast of two colours, from 1 to 21 (WCAG). */
+export function contrastOf(one: string, other: string) {
+  const [dark, light] = [brightness(one), brightness(other)].sort(
+    (a, b) => a - b,
+  )
+  return (light! + 0.05) / (dark! + 0.05)
+}
+
+/** Black or white, whichever is read better on a disc (F03-AC230). */
+export const inkOn = (colour: string) =>
+  contrastOf('#ffffff', colour) > contrastOf('#000000', colour)
+    ? stageColors.inverseInk
+    : stageColors.stage
+
 /**
  * What headings, names and buttons are set in; see DESIGN.md, "書体". Latin
  * letters take the first face and Japanese the second (src/site/font-faces.ts).

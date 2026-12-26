@@ -1,12 +1,22 @@
 import { html, raw } from 'hono/html'
 import { SLIDE_COLOURS } from '../decks/slide-colours'
-import { slideColours } from './design-tokens'
+import { inkOn, slideColours, stageColors } from './design-tokens'
 import { NAME_SPACING } from './name-width'
 import { POSTER_SIZES } from './poster-shape'
 
+/**
+ * One of the discs, what is written on it, and the ground for black words that
+ * begin on it and go on beside it: none, unless the disc is dark.
+ */
+const disc = (whose: 'author' | 'reader', colour: string) => {
+  const ink = inkOn(colour)
+  const ground = ink === stageColors.stage ? 'transparent' : 'var(--background)'
+  return `--slide-${whose}:${colour};--slide-${whose}-ink:${ink};--slide-${whose}-ground:${ground}`
+}
+
 const colours = SLIDE_COLOURS.map((name) => {
   const [author, reader] = slideColours[name]
-  return `[data-colours='${name}']{--slide-author:${author};--slide-reader:${reader}}`
+  return `[data-colours='${name}']{${disc('author', author)};${disc('reader', reader)}}`
 }).join('')
 
 const sizes = POSTER_SIZES.map(
