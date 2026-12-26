@@ -66,7 +66,7 @@ export default defineArticle({
         <h2>公開する</h2>
         <p>
           編集画面の「作者用プレビュー」を押すと、共有 URL
-          でスライドが開きます。公開するまでは、あなただけに見えます。スライドの上の帯の「公開する」で公開し、「編集に戻る」で編集画面に戻れます。編集画面の「公開する」でも公開できます。共有
+          でスライドが開きます。公開するまでは、あなただけに見えます。上の帯の「公開する」で公開し、あなたの名前のそばの「編集する」で編集画面に進めます。編集画面の「公開する」でも公開できます。共有
           URL を読者に渡せます。
         </p>
         <p>
@@ -160,10 +160,10 @@ export default defineArticle({
         </p>
         <h2>Publish after checking the preview</h2>
         <p>
-          Choose “Publish” on the edit page, or on the band above the slides at
-          the share URL, to let readers open it. “Back to editing” on that band
-          returns to the edit page. For externally hosted slides, the original
-          site controls who can open the source.
+          Choose “Publish” on the edit page, or on the band at the top of the
+          share URL, to let readers open it. “Edit” by your name there leads to
+          the edit page. For externally hosted slides, the original site
+          controls who can open the source.
         </p>
 
         <p>

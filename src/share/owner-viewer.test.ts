@@ -511,7 +511,7 @@ function noticeFields(page: string) {
   }
 }
 
-test('F02-AC20: Given a draft, When its author opens the viewer, Then the notice and the button to publish are above the slides', async () => {
+test('F02-AC70: Given a draft, When its author opens the viewer, Then the notice and the button to publish are above the slides', async () => {
   await seedDeck(db, 'talk')
   await seedDeployment(db, 'talk')
   const page = await (await view('/@owner/talk', owner)).text()
@@ -542,7 +542,7 @@ test('F02-AC22: Given the notice of a draft, When its button is pressed, Then re
   expect(after).toContain('share-menu')
 })
 
-test('F02-AC37: Given a paused deck, When its author opens the viewer, Then the notice says it is paused and offers to publish again', async () => {
+test('F02-AC71: Given a paused deck, When its author opens the viewer, Then the notice says it is paused and offers to publish again', async () => {
   await seedPublic(db, 'talk', 1, 'Talk')
   await applyAuthorCommand(db, {
     deckId: 'talk',
@@ -573,7 +573,7 @@ test('F02-AC39: Given the notice of a paused deck, When its button is pressed, T
   expect((await view('/@owner/talk')).status).toBe(200)
 })
 
-test('F02-AC45: Given a new version, When its author opens it, Then the notice says it is not public and offers to publish it', async () => {
+test('F02-AC72: Given a new version, When its author opens it, Then the notice says it is not public and offers to publish it', async () => {
   await seedPublic(db, 'talk', 1, 'Talk')
   const fresh = await seedDeployment(db, 'talk')
   const page = await (await view(`/@owner/talk?v=${fresh}`, owner)).text()
@@ -696,28 +696,31 @@ test.each([
     },
   ],
 ] as const)(
-  'F02-AC69: Given %s, When its author opens the viewer in either language, Then the band offers the way back to the slide’s editing page',
+  'F03-AC235: Given %s, When its author opens the viewer in either language, Then “edit” leads to the slide’s editing page, and the band has no second way there',
   async (_state, given) => {
     const path = await given()
     for (const [lang, label] of [
-      ['ja', '編集に戻る'],
-      ['en', 'Back to editing'],
+      ['ja', '編集する'],
+      ['en', 'Edit'],
     ] as const) {
-      const band = bandOf(
-        await (await view(path + 'lang=' + lang, owner)).text(),
+      const page = await (await view(path + 'lang=' + lang, owner)).text()
+      expect(page).toMatch(
+        new RegExp(
+          `<a class="viewer-edit" href="/my/slides/talk"\\s*>${label}</a`,
+          'u',
+        ),
       )
-      expect(band).toContain(
-        `<a class="button-secondary" href="/my/slides/talk">${label}</a>`,
-      )
+      const band = bandOf(page)
+      expect(band).toContain('<button')
+      expect(band).not.toContain('/my/slides/talk"')
     }
   },
 )
 
-test('F02-AC69: Given a public deck, When its author opens the viewer, Then no band is there, nor a way back in it', async () => {
+test('F03-AC236: Given a public deck, When its author opens the viewer, Then no band is there', async () => {
   await seedPublic(db, 'talk', 1, 'Talk')
   const page = await (await view('/@owner/talk', owner)).text()
   expect(bandOf(page)).toBeNull()
-  expect(page).not.toContain('編集に戻る')
 })
 
 test('F48-AC68: Given a signed-in reader, when the viewer renders, then the note panel carries the slide title that its copy text names', async () => {
@@ -737,7 +740,7 @@ test('F48-AC68: Given a signed-in reader, when the viewer renders, then the note
   })
 })
 
-test('F48-AC1/AC16: Given a private preview and then a public deck, when opened by each reader, then sticky actions follow visibility and sign-in', async () => {
+test('F48-AC89/AC16: Given a private preview and then a public deck, when opened by each reader, then sticky actions follow visibility and sign-in', async () => {
   await seedDeck(db, 'draft')
   await seedDeployment(db, 'draft')
   const preview = await view('/@owner/draft', owner)

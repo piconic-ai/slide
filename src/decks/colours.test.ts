@@ -126,7 +126,7 @@ test('F52-AC13: Given a slide that is not public yet, When its page opens, Then 
   expect(found.titles).toEqual(Array(12).fill('not-yet'))
 })
 
-test('F52-AC2: Given a public slide, When its author chooses colours, Then they are kept, its page has them chosen, and the shared top page is made anew just once', async () => {
+test('F52-AC2: Given a public slide, When its author chooses colours, Then they are kept, its page has them for anyone, the editing page has them chosen, and the shared top page is made anew just once', async () => {
   const before = await readHomeGeneration(env.DB)
   const response = await send('grape')
   expect(response.status).toBe(200)
@@ -134,6 +134,11 @@ test('F52-AC2: Given a public slide, When its author chooses colours, Then they 
   expect(response.headers.get('Cache-Control')).toContain('no-store')
   expect(await kept()).toBe('grape')
   expect((await choices()).made).toEqual(['grape'])
+  const seen = await server.fetch(
+    new Request(`${TEST_ORIGIN}/@alice/talk`),
+    env,
+  )
+  expect(await seen.text()).toContain('<body data-colours="grape">')
   const after = await readHomeGeneration(env.DB)
   expect(parseInt(after!, 10)).toBe(parseInt(before!, 10) + 1)
   await send('grape')

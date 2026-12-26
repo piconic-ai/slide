@@ -102,7 +102,7 @@ test.each([
   ['mobile', 390],
   ['desktop', 1280],
 ] as const)(
-  'F48-AC69: dialog delete, undo and expiry at %s width',
+  'F48-AC91: dialog delete, undo and expiry at %s width',
   async (slug, width) => {
     await withPage(slug, width, async (page) => {
       const trigger = page.locator('.sticky-trigger')
@@ -135,7 +135,7 @@ test.each([
     })
   },
 )
-test('F48-AC69: pagehide commits a pending dialog deletion', async () => {
+test('F48-AC91: pagehide commits a pending dialog deletion', async () => {
   await withPage('leave', 1280, async (page) => {
     await page.locator('.viewer-seek-tab').click()
     await remove(page.locator('.sticky-dialog'))

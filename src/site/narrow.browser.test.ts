@@ -532,7 +532,7 @@ test.each([1280, 375])(
 )
 
 test.each([1280, 375])(
-  'F49-AC1 F49-AC2 F03-AC218: Given the viewer on a %ipx screen, When the reader uses the viewer actions, Then each menu opens alone, says so, stays on the screen, and closes on a press outside or Escape',
+  'F03-AC225, F03-AC237, F49-AC2: Given the viewer on a %ipx screen, When the reader uses the viewer actions, Then each menu opens alone, says so, stays on the screen, and closes on a press outside or Escape',
   async (width) => {
     const page = await open('/@owner/talk', width, false)
     const actions = page.locator('.viewer-actions')
@@ -544,12 +544,12 @@ test.each([1280, 375])(
       width === 375 ? '.viewer-vertical-trigger' : '.viewer-fullscreen-trigger'
     const hidden =
       width === 375 ? '.viewer-fullscreen-trigger' : '.viewer-vertical-trigger'
-    await actions.locator(visible).waitFor()
-    expect(await actions.locator(hidden + ':visible').count()).toBe(0)
-    const order = await actions
+    const screens = page.locator('.viewer-screens')
+    await screens.locator(visible).waitFor()
+    expect(await screens.locator(hidden + ':visible').count()).toBe(0)
+    const order = await page
       .locator(
-        visible +
-          ':visible, .share-menu > summary:visible, .more-menu > summary:visible',
+        '.viewer-screens > button:visible, .viewer-screens .viewer-reading > button:visible, .viewer-actions :is(.sticky-trigger, summary):visible',
       )
       .evaluateAll((elements) =>
         elements.map(
@@ -558,6 +558,7 @@ test.each([1280, 375])(
       )
     expect(order).toEqual([
       width === 375 ? '縦読み' : '全画面',
+      '付箋',
       '共有',
       'そのほかの操作',
     ])
@@ -599,7 +600,9 @@ test.each([1280, 375])(
     // A press outside closes it.
     await share.locator('summary').click()
     await expect.poll(() => expanded(share)).toBe('true')
-    await page.locator('.viewer-title h1').click()
+    await page
+      .locator('.site-header')
+      .click({ position: { x: width / 2, y: 4 } })
     await expect.poll(() => expanded(share)).toBe('false')
     expect(await share.locator('.menu-items').isVisible()).toBe(false)
 

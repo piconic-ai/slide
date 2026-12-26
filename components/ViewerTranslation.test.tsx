@@ -35,7 +35,7 @@ function render(
 }
 
 test.each(['ja', 'en'] as const)(
-  'F50-AC37: Given the viewer in %s, When the part is rendered before hydration, Then the notice and the button carry the texts given, inside a region that is read out',
+  'F50-AC266: Given the viewer in %s, When the part is rendered before hydration, Then the notice and the button carry the texts given, inside a region that is read out',
   (target) => {
     const markup = render(target)
     const region = markup.match(
@@ -54,7 +54,7 @@ test.each(['ja', 'en'] as const)(
   },
 )
 
-test('F50-AC37: Given the part, When rendered, Then the line starts with a decorative translate icon', () => {
+test('F50-AC266: Given the part, When rendered, Then the line starts with a decorative translate icon', () => {
   expect(render('en')).toMatch(
     /<p\b[^>]*>\s*<svg\b(?=[^>]*\baria-hidden="true")[^>]*>[\s\S]*?<\/svg>\s*<span\b/,
   )

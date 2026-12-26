@@ -8,16 +8,13 @@ export function observeViewerLists(
   load: () => Promise<{ html: string }>,
 ) {
   const page = anchor.closest('.viewer')
-  const layout = anchor.closest<HTMLElement>('.viewer-layout')
-  if (!page || !layout) return
-  const hasSide = layout.dataset.side === 'true'
+  if (!page) return
   const places = names.map((name) =>
     page.querySelector<HTMLElement>('[data-reader-lists="' + name + '"]'),
   )
   if (places.some((place) => !place)) return
   const clear = () => {
     for (const place of places) place?.replaceChildren()
-    layout.dataset.side = String(hasSide)
   }
   const read = () =>
     visibility.read(load, (fresh) => {
@@ -31,9 +28,6 @@ export function observeViewerLists(
       lists.forEach((list, i) => {
         if (list) places[i]?.replaceChildren(...Array.from(list.childNodes))
       })
-      layout.dataset.side = String(
-        hasSide || places.slice(0, 2).some((place) => place?.firstElementChild),
-      )
     })
   const observer = new IntersectionObserver(
     ([entry]) => {

@@ -238,7 +238,7 @@ for (const width of [390, 1280]) {
   )
 }
 
-test('F50-AC107 F50-AC108 F03-AC137: Given a translated link and a page image, When pressing each, Then both still navigate to the original destinations', () =>
+test('F50-AC107 F50-AC108 F03-AC229: Given a translated link and a page image, When pressing each, Then both still navigate to the original destinations', () =>
   reader(390, async (page, gate) => {
     await page.goto(url('sky'))
     const link = page.locator('.article-text a:has(strong)')

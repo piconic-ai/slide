@@ -24,6 +24,8 @@ interface Dependencies<Timer, E extends ColorEvent> {
   onMenuLift?: (px: number) => void
   menuVisible(): boolean
   bounds(): Parameters<typeof menuLift>[0] | undefined
+  reveal(): void
+  settle(): void
   onColor(event: E, color: StickyColor): void
   onColorPress(event: E): void
   onDelete(): void
@@ -45,6 +47,7 @@ export function createNoteMenuController<Timer, E extends ColorEvent>(
     stopResize?.()
     stopResize = undefined
     deps.onMenuLift?.(0)
+    deps.settle()
     deps.setOpen(false)
     disconnect?.()
     disconnect = undefined
@@ -61,6 +64,7 @@ export function createNoteMenuController<Timer, E extends ColorEvent>(
     deps.onMenuLift(0)
     const bounds = deps.bounds()
     if (bounds) deps.onMenuLift(menuLift(bounds))
+    deps.reveal()
   }
 
   function holdFocus(event: Press) {

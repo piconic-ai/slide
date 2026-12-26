@@ -80,7 +80,7 @@ test('Given the viewer, When it is drawn, Then the events stand under the title 
     page,
     '<h1>Alice’s keynote</h1>',
     marker('viewer-events'),
-    'data-viewer-side',
+    'data-reader-lists="cites"',
     'data-reader-lists="same-event"',
     'data-reader-lists="same-community"',
     '</main>',

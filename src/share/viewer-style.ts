@@ -290,6 +290,9 @@ export const viewerStyle = html`<style>
   .stage > iframe:fullscreen {
     max-height: none;
   }
+  .stage > iframe[data-focused-first] {
+    outline: none;
+  }
   /*
    * Where the browser has no Fullscreen API for an iframe (iPhone Safari),
    * the deck fills the window instead, with a button of its own to leave.
@@ -500,8 +503,7 @@ export const viewerStyle = html`<style>
     display: none;
   }
   .viewer-vertical-trigger::before,
-  .viewer-fullscreen-trigger::before,
-  .sticky-trigger::before {
+  .viewer-fullscreen-trigger::before {
     content: '';
     width: 20px;
     height: 20px;
@@ -510,8 +512,26 @@ export const viewerStyle = html`<style>
   .viewer-fullscreen-trigger::before {
     mask: url('/fullscreen.svg') center / contain no-repeat;
   }
-  .sticky-trigger::before {
-    mask: url('/sticky-note.svg') center / contain no-repeat;
+  /* Only on the pages of slides on other sites: a round button, with its word
+     read out and not shown. */
+  .viewer-layout[data-side] :is(.sticky-mark, .share-mark) {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linejoin: round;
+  }
+  .viewer-layout[data-side] .share-mark {
+    display: none;
+  }
+  .viewer-layout[data-side] .sticky-trigger > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .sticky-dialog:has(.note-menu:not([hidden])) {
     overflow: visible;
@@ -915,7 +935,7 @@ export const viewerStyle = html`<style>
    * article. On a screen 760px wide or narrower the stack takes the side's
    * parts one by one and puts the article before the citations.
    */
-  .viewer-layout {
+  .viewer-layout[data-side] {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
@@ -932,22 +952,19 @@ export const viewerStyle = html`<style>
   .viewer-side {
     display: contents;
   }
-  .viewer-layout > .stage {
+  .viewer-layout[data-side] > .stage {
     grid-area: slide;
-  }
-  .viewer-nav {
-    grid-area: nav;
   }
   .viewer-page-controls {
     display: flex;
     align-items: center;
-    height: 40px;
+    height: 48px;
   }
   .viewer-page-controls > button {
     display: grid;
     place-items: center;
-    flex: 0 0 40px;
-    height: 40px;
+    flex: 0 0 44px;
+    height: 44px;
     padding: 0;
     border: 0;
     background: transparent;
@@ -955,22 +972,26 @@ export const viewerStyle = html`<style>
     cursor: pointer;
   }
   .viewer-page-controls svg {
-    width: 18px;
-    height: 18px;
+    width: 24px;
+    height: 24px;
     fill: none;
     stroke: currentColor;
-    stroke-width: 2;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
+  /* The line goes the radius of the thumb, 9px, past the track at each end, and
+     leaves the same 10px to what stands beside it. */
   .viewer-seek-space {
     position: relative;
     flex: 1;
     min-width: 0;
-    margin-inline: 8px 12px;
+    margin-inline: 19px;
   }
   .viewer-seek {
     display: flex;
     align-items: center;
-    height: 40px;
+    height: 44px;
     cursor: pointer;
     touch-action: none;
   }
@@ -1016,10 +1037,11 @@ export const viewerStyle = html`<style>
        starts at the thumb's edge and a tab at either end does not hang off
        the line's middle. The pointer still maps the track alone. */
     flex: none;
-    width: calc(100% + 10px);
-    margin-inline: -5px;
-    height: 2px;
-    background: var(--dash);
+    width: calc(100% + 18px);
+    margin-inline: -9px;
+    height: 3px;
+    /* 30% black: over the disc of a reader it stays apart from what is read. */
+    background: color-mix(in srgb, var(--foreground) 30%, transparent);
   }
   .viewer-seek[hidden] {
     display: none;
@@ -1027,8 +1049,8 @@ export const viewerStyle = html`<style>
   .viewer-seek-fill {
     display: block;
     position: relative;
-    /* Starts 5px before the track: its end is at --seek of the track. */
-    width: calc(5px + var(--seek, 0) * (100% - 10px));
+    /* Starts 9px before the track: its end is at --seek of the track. */
+    width: calc(9px + var(--seek, 0) * (100% - 18px));
     height: 100%;
     background: var(--foreground);
   }
@@ -1038,23 +1060,22 @@ export const viewerStyle = html`<style>
     right: 0;
     top: 50%;
     transform: translate(50%, -50%);
-    width: 10px;
-    height: 10px;
+    width: 18px;
+    height: 18px;
     border-radius: 50%;
     background: var(--foreground);
   }
   .viewer-page-label {
     min-width: calc(var(--label-chars, 0) * 1ch);
     text-align: right;
-    color: var(--muted-foreground);
-    font-size: var(--text-note);
+    font: 700 var(--text-note) / 1 var(--font-head);
     font-variant-numeric: tabular-nums;
   }
   @media (max-width: 760px) {
-    .viewer-actions[data-reading] .viewer-vertical-trigger:not([hidden]) {
+    .viewer-screens .viewer-vertical-trigger:not([hidden]) {
       display: inline-grid;
     }
-    .viewer-actions[data-reading] .viewer-fullscreen-trigger {
+    .viewer-screens .viewer-fullscreen-trigger {
       display: none;
     }
     .viewer-page-label {
@@ -1096,16 +1117,16 @@ export const viewerStyle = html`<style>
    * empty, so the title starts at the same left edge on every slide.
    */
   @media (min-width: 761px) {
-    main:has(.viewer-layout) {
+    main:has(.viewer-layout[data-side]) {
       max-width: 1600px;
       margin-inline: auto;
       padding-inline: 0;
     }
-    main:has(.viewer-layout) .viewer-notice,
-    main:has(.viewer-layout) .viewer-talks {
+    main:has(.viewer-layout[data-side]) .viewer-notice,
+    main:has(.viewer-layout[data-side]) .viewer-talks {
       margin-inline: var(--pad);
     }
-    .viewer-layout {
+    .viewer-layout[data-side] {
       padding-inline: var(--pad);
       column-gap: 32px;
     }
@@ -1114,14 +1135,11 @@ export const viewerStyle = html`<style>
      * height cap takes those 24px back, so the title row stays where it was
      * on the first screen.
      */
-    .viewer-layout > .stage {
+    .viewer-layout[data-side] > .stage {
       margin: 0 calc(-1 * var(--pad));
     }
-    main:has(.viewer-layout) [data-viewer-translation] .viewer-notice {
-      margin-inline: 0;
-    }
-    .viewer-layout .stage > iframe:not(:fullscreen),
-    .viewer-layout .stage > .deck-cover {
+    .viewer-layout[data-side] .stage > iframe:not(:fullscreen),
+    .viewer-layout[data-side] .stage > .deck-cover {
       max-height: calc(100vh - 254px);
       max-height: calc(100dvh - 254px);
     }
@@ -1229,10 +1247,12 @@ export const viewerStyle = html`<style>
     inset: 0;
     z-index: 5;
     display: flex;
-    flex-direction: row-reverse;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 28px;
+    /* A long memo makes it higher than the slides: then from its top on. */
+    justify-content: safe center;
+    gap: 14px;
     padding: 16px;
     overflow: auto;
     box-sizing: border-box;
@@ -1267,7 +1287,7 @@ export const viewerStyle = html`<style>
     overflow: hidden;
   }
   .end-note {
-    width: min(880px, 75%);
+    width: min(880px, calc(100% - 28px));
     margin-bottom: calc(2 * var(--note-lift, 0px));
     pointer-events: none;
   }
@@ -1281,14 +1301,9 @@ export const viewerStyle = html`<style>
     align-items: center;
     gap: 10px;
   }
-  .end-actions {
-    flex-direction: column;
-    align-items: flex-start;
-  }
   .end-share-label {
-    font-size: var(--text-note);
-    font-weight: 700;
-    font-family: var(--font-head);
+    margin-left: 18px;
+    font: 700 var(--text-note) / 1 var(--font-head);
   }
   .sticky-close,
   .end-card a,
@@ -1307,7 +1322,8 @@ export const viewerStyle = html`<style>
     border-radius: var(--radius-full);
   }
   .end-follow a {
-    padding: 0 14px;
+    padding: 0 18px;
+    font: 700 var(--text-note) / 1 var(--font-head);
     white-space: nowrap;
   }
   .end-follow .author-face {
@@ -1337,11 +1353,10 @@ export const viewerStyle = html`<style>
       opacity: 0;
     }
   }
-  /* A short window cannot hold the side-by-side card in the stage's height. */
-  /* Below 601px tall the stage cannot hold the card and its close button
-     (about 330px with the end card's padding, against 100dvh - 254px, which
-     leaves about 17px at 601px), so the card takes the whole screen. */
-  @media (max-width: 760px), (max-height: 600px) {
+  /* The card, its buttons and its close button are 356px high. The slides are
+     383px in a window 961px wide and 405px in one 601px high; in a smaller one
+     the card takes the whole screen (F48-AC88). */
+  @media (max-width: 960px), (max-height: 600px) {
     /* Like the end card, the note sits near the bottom of the screen, where a
        thumb reaches the memo: the dialog keeps the end card's bottom padding,
        so both cards land at the same place. */

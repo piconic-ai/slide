@@ -10,6 +10,7 @@ import { SiteFooter } from '@/components/SiteFooter'
 import { serviceHeader } from './service-header'
 import type { Lang } from './i18n'
 import { langOf } from './lang'
+import type { SlideColours } from '../decks/slide-colours'
 import { SERVICE_NAME } from './service'
 import type { PageWidth } from './shell'
 import { NameFaces } from './name-faces'
@@ -30,6 +31,8 @@ export async function servicePage(
     /** Whether the header leads to /upload (F03-AC220). */
     upload?: 'shown' | 'none'
     pageClass?: string
+    /** Of the slide the page is about, for its header as well. */
+    colours?: SlideColours
     languageSwitchUrl?: URL
     fullNavigation?: boolean
   } = {},
@@ -56,7 +59,7 @@ export async function servicePage(
             <PageScripts />
           )}
         </head>
-        <body>
+        <body data-colours={options.colours}>
           {await serviceHeader(lang, options.account, options.upload)}
           <main bf-region={options.fullNavigation ? undefined : 'page'}>
             <div

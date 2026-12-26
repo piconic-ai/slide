@@ -62,7 +62,9 @@ async function observeEmbeds(page: Page) {
   const before = await captions.allTextContents()
   expect(before[0]).toBe('Page 3 · press to move the slides to it')
   expect(before[1]).toContain('別の資料')
-  return async (text: string) => {
+  // The original has no line above the words, so they stand higher beside the
+  // disc of the reader, and the box is cut to the room there.
+  return async (text: string, lineFolded = false) => {
     await expect.poll(() => heading.allTextContents()).toEqual([text])
     expect(
       await box.evaluate(
@@ -70,7 +72,9 @@ async function observeEmbeds(page: Page) {
         frame,
       ),
     ).toBe(true)
-    expect(await size()).toEqual(initial)
+    const { width, height } = await size()
+    expect(width / height).toBeCloseTo(16 / 9, 2)
+    if (!lineFolded) expect(width).toBe(initial.width)
     const link = box.getByRole('link', { name: 'Move the slides to page 3' })
     expect(await link.getAttribute('href')).toBe('/@owner/talk/3')
     expect(await link.getAttribute('data-article-jump')).toBe('3')
@@ -120,7 +124,7 @@ test('F50-AC206 F50-AC209 F50-AC213 F50-AC215 F50-AC217 F50-AC235: Given a publi
       .locator('[data-viewer-translation]')
       .getByRole('button', { name: 'Show original' })
       .click()
-    await check(japanese)
+    await check(japanese, true)
     await openReading(page, 3)
     await page.getByRole('button', { name: 'Automatic translation' }).click()
     await page.locator('.reading-back').click()

@@ -10,6 +10,7 @@ import {
 } from '../publication/test-support'
 import { createStickyNote } from '../sticky-notes/store'
 import { openTestBrowser } from '../test-open-browser'
+import { pageReady } from '../test-page-ready'
 import { handwritten, serve, store } from './test-page-nav-browser'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -52,6 +53,18 @@ beforeAll(async () => {
         now: page,
       })
   }
+  await createStickyNote(env.DB, {
+    id: 'of-the-other',
+    userId: 'other',
+    deck: {
+      deckId: 'handwritten',
+      slug: 'handwritten',
+      title: 'handwritten',
+      authorHandle: 'owner',
+    },
+    input: { page: 20, note: 'Mine', color: 'navy' },
+    now: 1,
+  })
   browser = await openTestBrowser(
     { chromium, firefox, webkit }[process.env.BROWSER ?? 'chromium'] ??
       chromium,
@@ -94,13 +107,11 @@ async function expectMemo(page: Page, n: number, color: string) {
 async function painted(page: Page) {
   const button = page.locator('.sticky-trigger[data-has-note]')
   await button.waitFor()
-  const foreground = await page
-    .locator('.viewer-page-controls > button')
-    .first()
-    .evaluate((el) => getComputedStyle(el).color)
   expect(
-    await button.evaluate((el) => getComputedStyle(el).backgroundColor),
-  ).toBe(foreground)
+    await button
+      .locator('.sticky-sheet')
+      .evaluate((el) => getComputedStyle(el).fill),
+  ).toBe(await button.evaluate((el) => getComputedStyle(el).color))
 }
 
 test.each(['ja', 'en'] as const)(
@@ -115,9 +126,9 @@ test.each(['ja', 'en'] as const)(
       if (!track || !line) throw new Error('Missing seek track')
       // The line reaches past the track by the thumb's radius at each end, so
       // a tab or the thumb at either end stands on the line, not on its tip.
-      expect(Math.abs(line.x - (track.x - 5))).toBeLessThan(0.5)
+      expect(Math.abs(line.x - (track.x - 9))).toBeLessThan(0.5)
       expect(
-        Math.abs(line.x + line.width - (track.x + track.width + 5)),
+        Math.abs(line.x + line.width - (track.x + track.width + 9)),
       ).toBeLessThan(0.5)
       for (const n of [3, 12, 18]) {
         const tab = page.getByRole('button', {
@@ -230,7 +241,7 @@ test('F48-AC63: adjacent notes regroup on resize and open the first saved page',
 })
 
 test.each(['uncounted', 'unmarked'])(
-  'F48-AC65: unknown total shows only the current note on the trigger (%s)',
+  'F48-AC90: unknown total shows only the current note on the trigger (%s)',
   async (slug) => {
     await withPage(slug, 'ja', reader, async (page) => {
       await page.locator('.viewer[data-sticky-pages]').waitFor()
@@ -262,11 +273,17 @@ test.each(['anonymous', 'other'])(
         await expect
           .poll(() => page.locator('.viewer-page-label').innerText())
           .toBe('3 / 24')
-        await page.waitForLoadState('networkidle')
+        await pageReady(page)
+        // The notes of who is signed in are there once their own tab is.
+        const tabs = page.locator('.viewer-seek-tab')
+        if (identity === 'other') await tabs.first().waitFor()
         expect(
-          await page
-            .locator('.viewer-seek-tab,.sticky-trigger[data-has-note]')
-            .count(),
+          await tabs.evaluateAll((all) =>
+            all.map((tab) => tab.getAttribute('data-page')),
+          ),
+        ).toEqual(identity === 'other' ? ['20'] : [])
+        expect(
+          await page.locator('.sticky-trigger[data-has-note]').count(),
         ).toBe(0)
       },
     )

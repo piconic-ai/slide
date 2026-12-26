@@ -1,5 +1,5 @@
 import { routeOf } from '@/zero/shared'
-import type { Browser, BrowserContext, Page, Route } from 'playwright'
+import type { Browser, BrowserContext, Locator, Page, Route } from 'playwright'
 import { expect } from 'vitest'
 import server from '../app/routes'
 import { landingOf } from '../auth/landing'

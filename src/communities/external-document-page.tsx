@@ -1,6 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import { routeOf } from '@/zero/shared'
 import { NoteUndoToast } from '@/components/NoteUndoToast'
+import { StickyMark } from '@/components/StickyMark'
 import { ViewerStickyNote } from '@/components/ViewerStickyNote'
 import { stickyLoginHref } from '../sticky-notes/viewer-note'
 import { stickyText } from '../sticky-notes/viewer-text'
@@ -124,11 +125,13 @@ function stickyControls(view: DocumentView, lang: Lang) {
       <>
         <a
           class="button-secondary sticky-trigger"
-          aria-label={stickyText[lang].label}
           aria-haspopup="dialog"
           data-login-prompt="sticky"
           href={stickyLoginHref(slide)}
-        />
+        >
+          <StickyMark />
+          <span>{stickyText[lang].label}</span>
+        </a>
         {loginPrompt('sticky', slide, lang)}
       </>
     )

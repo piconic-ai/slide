@@ -27,6 +27,8 @@ import { sharePath } from '../share/path'
 import { readHandle, readSharedDeployment } from '../share/store'
 import { readViewerParts } from '../share/viewer-parts-store'
 import { alternateLinks } from '../site/i18n'
+import { readColours } from '../decks/colours-store'
+import { coloursOf } from '../decks/slide-colours'
 import { langOf } from '../site/lang'
 
 type Deck = Readonly<{ id: string; slug: string }>
@@ -143,7 +145,7 @@ export async function showViewerPreview(
     slug,
   )
   const parsed = parseArticle(body)
-  const [embeds, parts] = await Promise.all([
+  const [embeds, colours, parts] = await Promise.all([
     resolveEmbeds(c.env.DB, {
       pages: embeddedPages(parsed, c.env.PUBLIC_ORIGIN),
       own: {
@@ -154,6 +156,7 @@ export async function showViewerPreview(
       },
       contentBase: base,
     }),
+    readColours(c.env.DB, deck.id),
     version
       ? readViewerParts(c.env.DB, {
           deckId: deck.id,
@@ -182,6 +185,7 @@ export async function showViewerPreview(
         slug,
         title: version?.title ?? null,
         description: version?.description ?? null,
+        colours: colours ?? coloursOf(deck.id),
         imageUrl: imageOf(version ?? null, base, c.env.PUBLIC_ORIGIN),
         shareUrl: new URL(sharePath(handle.data, slug), c.env.PUBLIC_ORIGIN)
           .href,

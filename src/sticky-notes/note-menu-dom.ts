@@ -1,4 +1,8 @@
+/** What stays free under the open menu. */
+const MENU_GAP = 8
+
 export function createNoteMenuDom(anchor: () => HTMLElement | undefined) {
+  let before: number | undefined
   const menuElement = () => anchor()?.querySelector<HTMLElement>('.note-menu')
   function trigger() {
     return anchor()?.querySelector('button')
@@ -52,8 +56,26 @@ export function createNoteMenuDom(anchor: () => HTMLElement | undefined) {
         viewportHeight: Math.min(bottom, frame?.bottom ?? bottom),
         cardTop:
           card.getBoundingClientRect().top - Math.max(top, frame?.top ?? top),
-        gap: 8,
+        gap: MENU_GAP,
       }
+    },
+    /** Scrolls a card that could not rise far enough to the end of its menu. */
+    reveal() {
+      const frame = anchor()?.closest('.end-card')
+      const element = menuElement()
+      if (!frame || !element) return
+      before ??= frame.scrollTop
+      const past =
+        element.getBoundingClientRect().bottom +
+        MENU_GAP -
+        frame.getBoundingClientRect().bottom
+      if (past > 0) frame.scrollTop += past
+    },
+    /** Puts that card back to where it was before the menu opened. */
+    settle() {
+      const frame = anchor()?.closest('.end-card')
+      if (frame && before !== undefined) frame.scrollTop = before
+      before = undefined
     },
     writeClipboard: (text: string) => navigator.clipboard.writeText(text),
     schedule: (callback: () => void, delay: number) =>

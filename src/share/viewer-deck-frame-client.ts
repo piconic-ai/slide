@@ -76,7 +76,16 @@ export function watchViewerDeck(frame: HTMLIFrameElement) {
   window.addEventListener('pagehide', leave, options)
   // The frame may already have loaded by the time this component mounts.
   if (frameLocation(frame) === 'service') restore()
-  if (!document.activeElement || document.activeElement === document.body)
+  if (!document.activeElement || document.activeElement === document.body) {
     frame.focus()
+    // The keys turn the pages from the start, but nobody went to the slides, so
+    // no outline marks them until somebody comes back to them.
+    frame.setAttribute('data-focused-first', '')
+    frame.addEventListener(
+      'blur',
+      () => frame.removeAttribute('data-focused-first'),
+      { ...options, once: true },
+    )
+  }
   return () => listeners.abort()
 }

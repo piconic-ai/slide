@@ -3,7 +3,12 @@ import * as readingComponent from '@/components/ViewerReading'
 import { postPrefixes, postUrl } from './share-links'
 import { withoutBfMarks } from '../site/test-bf-marks'
 import type { Lang } from '../site/i18n'
-import { viewerActions, type ViewerActionsView } from './viewer-actions'
+import {
+  viewerActions,
+  viewerEditLink,
+  viewerScreens,
+  type ViewerActionsView,
+} from './viewer-actions'
 
 const SHARE = 'https://slide.example/@owner/talk'
 const view = (over: Partial<ViewerActionsView> = {}): ViewerActionsView => ({
@@ -14,7 +19,6 @@ const view = (over: Partial<ViewerActionsView> = {}): ViewerActionsView => ({
   shareUrl: SHARE,
   embedCode: null,
   controls: 'none',
-  editPath: null,
   ...over,
 })
 
@@ -151,8 +155,12 @@ test('F03-AC17: Given slides that are not public, When the share menu is drawn, 
   expect(shareMenu({ embedCode: code }, 'en')).toContain('Copy embed code')
 })
 
+/** The end of the row of pages, then the marks on the reader's disc. */
 const actionsOf = (over: Partial<ViewerActionsView> = {}, lang: Lang = 'ja') =>
-  String(viewerActions(view(over), lang, null)).replace(/<!--[\s\S]*?-->/gu, '')
+  [viewerScreens(view(over), lang), viewerActions(view(over), lang, null)]
+    .map((part) => String(part ?? ''))
+    .join('')
+    .replace(/<!--[\s\S]*?-->/gu, '')
 
 test.each([
   ['ja', '原文を表示'],
@@ -181,32 +189,28 @@ test('the same public share controls render the same hydration ID on successive 
   expect(positioned(actionsOf())).toBe(positioned(first))
 })
 
-test('F03-AC29: Given the author’s own page for the slides, When the actions are drawn, Then “edit” leads them, before full screen and share', () => {
-  const actions = actionsOf({ editPath: '/my/slides/talk' })
-  const edit = actions.indexOf('>編集する</a')
-  expect(edit).toBeGreaterThan(-1)
-  expect(edit).toBeLessThan(actions.indexOf('data-viewer-fullscreen'))
-  expect(edit).toBeLessThan(actions.indexOf('共有</summary>'))
-})
-
-test('F03-AC30: Given the author’s page for the slides, When “edit” is drawn, Then it is a link to that page, in either language', () => {
-  expect(actionsOf({ editPath: '/my/slides/talk' })).toMatch(
-    /<a class="button-secondary" href="\/my\/slides\/talk"\s*>編集する<\/a/,
+test('F03-AC235, F03-AC30: Given the author’s page for the slides, When “edit” is drawn, Then it is a link to that page, in either language, and nothing without one', () => {
+  expect(String(viewerEditLink('/my/slides/talk', 'ja'))).toMatch(
+    /^<a class="viewer-edit" href="\/my\/slides\/talk"\s*>編集する<\/a\s*>$/,
   )
-  expect(actionsOf({ editPath: '/my/slides/talk' }, 'en')).toMatch(
+  expect(String(viewerEditLink('/my/slides/talk', 'en'))).toMatch(
     /href="\/my\/slides\/talk"\s*>Edit<\/a/,
   )
+  expect(viewerEditLink(null, 'ja')).toBeNull()
 })
 
 test.each(['none', 'can-follow', 'following', 'muted'] as const)(
-  'F03-AC31 F03-AC32 F03-AC218: Given no page of the author’s (%s), When the actions are drawn, Then there is no “edit” and the actions are full screen, share and the rest',
+  'F03-AC31, F03-AC32, F03-AC225: Given a viewer whose author is “%s” to the reader, When the actions are drawn, Then full screen stands with the pages, and the marks are share and the rest',
   (controls) => {
-    const actions = actionsOf({ controls, editPath: null })
-    expect(actions).not.toContain('編集する')
+    const screens = String(viewerScreens(view({ controls }), 'ja'))
     expect(
-      actions.match(/<button\b[^>]*data-viewer-fullscreen="deck"/g),
+      screens.match(/<button\b[^>]*data-viewer-fullscreen="deck"/g),
     ).toHaveLength(1)
-    expect(actions.match(/<summary\b/g)).toHaveLength(2)
+    const marks = String(viewerActions(view({ controls }), 'ja', null))
+    expect(marks).not.toContain('data-viewer-fullscreen')
+    expect(marks).not.toContain('編集する')
+    expect(marks.match(/<summary\b/g)).toHaveLength(2)
+    expect(marks.indexOf('share-menu')).toBeLessThan(marks.indexOf('more-menu'))
   },
 )
 
@@ -216,7 +220,7 @@ test.each([
 ] as const)(
   'F49-AC8 F49-AC10: Given the %s viewer, When actions render, Then the full screen button has a localized name and no text',
   (lang, label) => {
-    const html = withoutBfMarks(String(viewerActions(view(), lang, null)))
+    const html = withoutBfMarks(actionsOf({}, lang))
     const button = tagWith(html, 'data-viewer-fullscreen="deck"')
     expect(valueOf(button, 'aria-label')).toBe(label)
     expect(html.slice(html.indexOf(button) + button.length)).toMatch(
@@ -225,12 +229,10 @@ test.each([
   },
 )
 
-test('F49-AC1 F49-AC9 F49-AC11: Given the author viewer, When rendered, Then the named icon follows full screen and precedes both menus', () => {
-  const html = withoutBfMarks(actionsOf({ editPath: '/my/slides/talk' }))
-  expect(html).toContain('data-reading=""')
+test('F03-AC237, F49-AC9, F49-AC11: Given the viewer, When rendered, Then vertical reading is a named icon beside full screen, before the marks', () => {
+  const html = withoutBfMarks(actionsOf())
   expect(html).toMatch(/<button[^>]*aria-label="縦読み"[^>]*>\s*<\/button>/)
   const order = [
-    '>編集する</a',
     'data-viewer-fullscreen',
     'viewer-vertical-trigger',
     'action-menu share-menu',
@@ -239,11 +241,11 @@ test('F49-AC1 F49-AC9 F49-AC11: Given the author viewer, When rendered, Then the
   expect(order[0]).toBeGreaterThanOrEqual(0)
   expect(order).toEqual([...order].sort((a, b) => a - b))
 })
+
 test('F49-AC41: Given an author preview, When rendered, Then vertical reading is offered without sharing or reporting', () => {
   const html = withoutBfMarks(actionsOf({ preview: true }))
   expect(html).toContain('data-viewer-fullscreen')
   expect(html).toContain('viewer-vertical-trigger')
-  expect(html).toContain('data-reading=""')
   expect(html).not.toContain('share-menu')
   expect(html).not.toContain('/reports/new')
 })
@@ -285,7 +287,7 @@ test.each(['ja', 'en'] as const)(
   'F49-AC52 F49-AC53 F49-AC54 F49-AC55 F49-AC56 F49-AC57 F49-AC58: Given the %s mobile viewer, When actions render, Then fullscreen receives localized menu and paging labels',
   (lang) => {
     const reading = vi.spyOn(readingComponent, 'ViewerReading')
-    const html = withoutBfMarks(String(viewerActions(view(), lang, null)))
+    const html = withoutBfMarks(actionsOf({}, lang))
     const props = reading.mock.calls[0]?.[0]
     reading.mockRestore()
     expect(props).toMatchObject({

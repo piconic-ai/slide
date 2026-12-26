@@ -1424,7 +1424,7 @@ test('F47-AC4, F47-AC50, F47-AC51, F47-AC57: Given another author registered the
   }
 })
 
-test('F47-AC9, F47-AC10, F47-AC36, F47-AC51, F47-AC46, F47-AC49, F02-AC69: Given a Docswell URL, When the author registers, previews at its address, publishes and stops it, Then the author sees it with the band and an anonymous reader sees its player only during publication', async () => {
+test('F47-AC9, F47-AC10, F47-AC36, F47-AC51, F47-AC46, F47-AC49: Given a Docswell URL, When the author registers, previews at its address, publishes and stops it, Then the author sees it with the band and an anonymous reader sees its player only during publication', async () => {
   const source = 'https://www.docswell.com/s/alice/ABC123-keynote'
   const canonical = '/@alice/docswell.com/s/alice/ABC123-keynote'
   const { page } = await openPage(browser, env, '/my/slides', {

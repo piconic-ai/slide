@@ -70,12 +70,12 @@ test('F26-AC78: Given a published article, When a signed-out reader opens the vi
   expect(section).toContain('<h3>話したこと</h3>')
   expect(section).toContain('<p>本文です。</p>')
   expect(section).not.toContain('下書き')
-  // Under the slides and the author's side, which holds the description.
+  // Under the slides, last in the column that begins with the title.
   expect(page.indexOf('data-viewer-article')).toBeGreaterThan(
     page.indexOf('<iframe'),
   )
   expect(page.indexOf('data-viewer-article')).toBeGreaterThan(
-    page.indexOf('class="viewer-side"'),
+    page.indexOf('class="viewer-title"'),
   )
 })
 

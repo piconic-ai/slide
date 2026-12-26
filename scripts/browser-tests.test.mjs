@@ -90,7 +90,7 @@ const KNOWN = {
   'src/share/translated-image-queue.browser.test.ts': 1,
   'src/share/translated-image.browser.test.ts': 1,
   'src/share/viewer-description-translation.browser.test.ts': 3,
-  'src/share/viewer-layout.browser.test.ts': 19,
+  'src/share/viewer-layout.browser.test.ts': 16,
   'src/share/viewer-list-title-translation.browser.test.ts': 4,
   'src/share/viewer-text-only-original.browser.test.ts': 2,
   'src/share/viewer-text-only-resume.browser.test.ts': 1,

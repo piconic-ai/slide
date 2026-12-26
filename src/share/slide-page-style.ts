@@ -1,0 +1,564 @@
+import { html, raw } from 'hono/html'
+
+/** Not a wide screen (DESIGN.md, "並べ方"). */
+const NARROW =
+  '(max-width: 760px), (max-width: 1099px) and (orientation: portrait), (max-height: 480px)'
+
+/** How many floats stand for the reader's disc beside the words. */
+export const CURVE_STEPS = 12
+
+/** How deep each begins, and how wide the disc is there, in parts of its radius. */
+const curveSteps = () =>
+  Array.from({ length: CURVE_STEPS }, (_, step) => {
+    const depth = step / CURVE_STEPS
+    const chord = Math.sqrt(1 - depth ** 2)
+    return `.slide-curve > :nth-child(${step + 1}) { --depth: ${depth.toFixed(4)}; --chord: ${chord.toFixed(4)}; }`
+  }).join('\n  ')
+
+/**
+ * The page of a slide (F03-AC224 to F03-AC239): src/share/pages.tsx has its
+ * parts in the order they are read, and here they are laid out.
+ *
+ * Nothing on the way to the frames of the slides, the last-page card and full
+ * screen may make a stacking context or hold what is fixed: those cover the whole
+ * window from where they stand. So the discs go behind everything (z-index -1),
+ * and no part here has a z-index, a transform or a container above such a frame.
+ */
+export const slidePageStyle = html`<style>
+  .page.viewer:has(> .slide-page) {
+    position: relative;
+    padding-top: 16px;
+  }
+  main:has(.slide-page) {
+    max-width: none;
+    padding-inline: 0;
+    overflow-x: clip;
+  }
+  /* In a window that is low for its width the slide is small, and its discs do
+     not reach the sides. What stands on them then comes in with them, the logo
+     too: no farther out than 1.15 of the slide's height less 200px. */
+  body:has(.slide-page) {
+    --page-edge: max(var(--pad), calc(50vw - 2.04 * (100svh - 196px) + 200px));
+  }
+  /* The author's disc goes on under the header. */
+  body:has(.slide-page) > .site-header {
+    padding-inline: var(--page-edge);
+    background: none;
+    color: var(--slide-author-ink);
+  }
+  body:has(.slide-page) > .site-header > .account {
+    color: var(--foreground);
+  }
+
+  /* The slide is as wide as leaves 140px or more at each side, and room for the
+     header, the row of its pages and the edge of its title in the window. */
+  .slide-page {
+    --beside: clamp(140px, 11.5vw, 200px);
+    position: relative;
+    display: grid;
+    grid-template-columns:
+      minmax(var(--beside), 1fr) minmax(0, calc((100svh - 196px) * 16 / 9))
+      minmax(var(--beside), 1fr);
+    grid-template-areas:
+      'author slide marks'
+      '. pages .'
+      '. words .'
+      '. lists .';
+  }
+  .slide-page > * {
+    min-width: 0;
+  }
+  .slide-page > .stage {
+    grid-area: slide;
+    position: relative;
+  }
+  /*
+   * Chromium sends a press straight to the frame of the slides if nothing lay
+   * over the frame in the last picture it drew. That picture is old right after a
+   * scroll, or once a menu has opened over the slide, and the slides would get what
+   * was meant for the page. This line on their lower edge makes it ask the page
+   * what is under the pointer, each time.
+   */
+  .slide-page > .stage::before {
+    content: '';
+    position: absolute;
+    /* Above the frame also while it fades between two languages. */
+    z-index: 1;
+    inset: auto 0 0;
+    height: 1px;
+  }
+  .slide-page > .stage > :is(iframe, .deck-cover) {
+    max-height: none;
+  }
+
+  /* Each disc has its centre on a corner of the slide and its height as radius:
+     9/16 of its width. */
+  .slide-discs {
+    grid-area: slide;
+    position: relative;
+    /* Just the slides, which the band of a kept version pushes down. */
+    align-self: end;
+    aspect-ratio: 16 / 9;
+    /* It lies over the slide, and only looks. */
+    pointer-events: none;
+  }
+  .slide-discs::before,
+  .slide-discs::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    width: 112.5%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+  }
+  .slide-discs::before {
+    left: -56.25%;
+    top: -100%;
+    background: var(--slide-author);
+  }
+  .slide-discs::after {
+    left: 43.75%;
+    top: 0;
+    background: var(--slide-reader);
+  }
+
+  /* The author, on their disc. In a low window a name of many lines goes on
+     below it: that does not make the row of the slides higher, and the words
+     take the colour of the disc with them. */
+  .slide-page > .viewer-author {
+    --behind-words: var(--slide-author);
+    grid-area: author;
+    position: absolute;
+    inset: 50px 12px auto var(--page-edge);
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: 12px;
+    margin: 0;
+    color: var(--slide-author-ink);
+  }
+  .slide-page > .viewer-author .author-link {
+    display: grid;
+    justify-items: start;
+    gap: 12px;
+    color: inherit;
+    overflow-wrap: anywhere;
+  }
+  .slide-page > .viewer-author .author-link > span:last-child {
+    background: var(--behind-words);
+  }
+  .slide-page > .viewer-author .author-face {
+    width: 64px;
+    height: 64px;
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 28px;
+    font-weight: 800;
+  }
+  .slide-page > .viewer-author a.viewer-edit,
+  .slide-page
+    > .viewer-author
+    a:is(
+      [data-viewer-relation='follow'],
+      [data-follow-handle],
+      [data-login-prompt='follow']
+    ) {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 0 14px;
+    border: var(--line) solid currentColor;
+    border-radius: var(--radius-full);
+    background: var(--behind-words);
+    color: inherit;
+    font: 700 var(--text-note) / 1.2 var(--font-head);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .slide-page > .viewer-author a[data-following='true'] {
+    border-color: var(--foreground);
+    background: var(--on);
+    color: var(--foreground);
+  }
+  @media (hover: hover) {
+    .slide-page > .viewer-author a.viewer-edit:hover,
+    .slide-page
+      > .viewer-author
+      a:is(
+        [data-viewer-relation='follow'],
+        [data-follow-handle],
+        [data-login-prompt='follow']
+      ):not([data-following='true']):hover {
+      background: var(--foreground);
+      color: var(--background);
+    }
+  }
+
+  /* What only the author is told, about the page as a whole (F03-AC236): a band
+     that stays, in the row of the header, where it moves nothing. It keeps 16px
+     from the logo and the account. Where its longest sentence, 570px with the
+     button, has room for that on both sides alike, it is in the middle. */
+  .page.viewer:has(> .slide-page) > .viewer-notice:not(.viewer-notice-quiet) {
+    position: absolute;
+    top: -30px;
+    right: calc(
+      var(--page-edge) +
+        clamp(120px, 100% - 2 * var(--page-edge) - 255px - 570px, 255px)
+    );
+    left: calc(var(--page-edge) + 255px);
+    translate: 0 -50%;
+    flex-wrap: nowrap;
+    gap: 16px;
+    box-sizing: border-box;
+    width: fit-content;
+    min-height: 54px;
+    margin: 0 auto;
+    padding: 5px 5px 5px 22px;
+    border: 0;
+    border-radius: var(--radius-full);
+    background: var(--foreground);
+    color: var(--background);
+    font: 700 var(--text-note) / 1.4 var(--font-head);
+  }
+  /* Why the author's own version does not show: over the slides that are not
+     there, so it may push them down. */
+  .page.viewer:has(> .slide-page) > .viewer-notice-quiet {
+    margin: 0 var(--page-edge) 16px;
+    background: var(--background);
+  }
+  .page.viewer:has(> .slide-page) > .viewer-notice p {
+    margin: 0;
+    text-wrap: balance;
+    word-break: auto-phrase;
+  }
+  .page.viewer:has(> .slide-page) > .viewer-notice button {
+    min-height: 44px;
+    padding: 0 18px;
+    border: 0;
+    background: var(--background);
+    color: var(--foreground);
+    font-size: var(--text-note);
+    white-space: nowrap;
+  }
+  /* To publish is one of the few things in yellow (DESIGN.md). */
+  .page.viewer:has(> .slide-page) > [data-author-band] button {
+    background: var(--on);
+  }
+
+  /* The row of pages, as wide as the slide. It goes on over the reader's disc, so
+     on a dark one it brings its own ground. */
+  .slide-page > .viewer-nav {
+    grid-area: pages;
+    display: flex;
+    align-items: center;
+    margin-top: 4px;
+    border-radius: var(--radius-full);
+    background: var(--slide-reader-ground);
+  }
+  .slide-page > .viewer-nav > .viewer-page-controls {
+    flex: 1;
+    min-width: 0;
+  }
+  .viewer-screens {
+    display: flex;
+    flex: none;
+  }
+  .viewer-screens :is(.viewer-fullscreen-trigger, .viewer-vertical-trigger) {
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--foreground);
+  }
+
+  /* What a reader does with the slide, on their disc: a mark and its word. Its
+     menus lie over the slide, and on a phone it lies over the words' column. */
+  .slide-page > .viewer-actions {
+    position: relative;
+    z-index: 1;
+    grid-area: marks;
+    align-self: end;
+    justify-self: center;
+    margin-right: calc(var(--page-edge) - var(--pad));
+    flex-flow: column nowrap;
+    gap: 0;
+    color: var(--slide-reader-ink);
+  }
+  .slide-page > .viewer-actions :is(.sticky-trigger, summary) {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    width: 76px;
+    min-height: 66px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: inherit;
+    font: 700 13px / 1 var(--font-head);
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .slide-page > .viewer-actions .more-menu > summary > span {
+    width: auto;
+    height: auto;
+    background: none;
+    font-size: 28px;
+  }
+  .slide-page > .viewer-actions :is(.sticky-mark, .share-mark) {
+    width: 28px;
+    height: 28px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .slide-page > .viewer-actions [data-has-note] .sticky-sheet {
+    fill: currentColor;
+  }
+  .slide-page > .viewer-actions [data-has-note] .sticky-fold {
+    stroke: var(--slide-reader);
+  }
+  /* A menu opens beside the marks, over the slide, and ends where they end. It is
+     no higher than the slide and most of the header over it, so it stays in the
+     window with every address that could not be copied. */
+  .slide-page > .viewer-actions .action-menu {
+    position: static;
+  }
+  .slide-page > .viewer-actions .menu-items {
+    inset: auto calc(100% - 6px) 0 auto;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: none;
+    max-height: calc(
+      min((100vw - 2 * var(--beside)) * 9 / 16, 100svh - 196px) + 60px
+    );
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    color: var(--foreground);
+  }
+
+  /*
+   * The words run along the reader's disc and never over it. They begin below the
+   * row of pages, so the disc's centre is that much above them, at the slide's
+   * right edge.
+   */
+  .slide-words {
+    --slide: 100cqi;
+    --edge: 0px;
+    --below: 66px;
+    --clear: 30px;
+    grid-area: words;
+    container-type: inline-size;
+    margin-top: 14px;
+  }
+  /*
+   * The disc, for the words, is a stack of floats: each is as wide as the disc
+   * is at its top. Lines follow the circle itself. What cannot be cut to a
+   * circle (an image, a table, a row of links) gets the width that is free
+   * beside it, and goes further down when that is under 240px.
+   */
+  .slide-curve {
+    height: var(--below);
+    margin-top: calc(-1 * var(--below));
+    pointer-events: none;
+  }
+  .slide-curve > i {
+    --radius: calc(var(--slide) * 9 / 16 + var(--clear));
+    float: right;
+    clear: right;
+    width: calc(var(--radius) * var(--chord) - var(--edge));
+    height: calc(var(--radius) / ${raw(String(CURVE_STEPS))});
+    shape-outside: circle(
+      var(--radius) at calc(100% + var(--edge))
+        calc(-1 * var(--radius) * var(--depth))
+    );
+  }
+  ${raw(curveSteps())} .slide-words > :not(.slide-curve) {
+    max-width: 720px;
+  }
+  .slide-words :is(pre, table, hr, .viewer-event, .related-links > ul) {
+    min-width: min(100%, 240px);
+  }
+  /*
+   * A page of slides lies over the disc, as the slide above does, always as wide
+   * as the column. For the floats it has no width, or it would be cut to the
+   * room beside them. Its caption keeps to that room.
+   */
+  .slide-words .article-embed {
+    --column: min(100cqi, 720px);
+    display: flow-root;
+    width: 0;
+    max-width: none;
+  }
+  .slide-words .article-embed > * {
+    width: var(--column);
+  }
+  .slide-words .article-embed > .article-embed-caption {
+    max-width: 40cqi;
+  }
+  /*
+   * The line of the translation stands over the disc where the disc is that
+   * wide. For the floats it has no width: they would push it down.
+   */
+  .slide-words > [data-viewer-translation] {
+    width: 0;
+    margin: -14px 0 14px;
+  }
+  .slide-words [data-viewer-translation] .viewer-notice {
+    box-sizing: border-box;
+    width: 100cqi;
+  }
+  /* On a dark disc its words bring their own ground. */
+  .slide-words [data-viewer-translation] .viewer-notice p {
+    padding-right: 8px;
+    border-radius: var(--radius-full);
+    background: var(--slide-reader-ground);
+    color: var(--foreground);
+  }
+  .slide-words .viewer-title h1 {
+    font-size: var(--text-medium);
+    line-height: 1.3;
+  }
+  .slide-words .viewer-description {
+    max-width: 720px;
+    margin-top: 12px;
+  }
+  .slide-words .article-text {
+    max-width: none;
+  }
+
+  .slide-lists {
+    grid-area: lists;
+  }
+  .slide-lists:has(> [data-reader-lists]:not(:empty)) {
+    margin-top: clamp(40px, 4vw, 64px);
+  }
+
+  @media (max-width: 999px) {
+    .page.viewer:has(> .slide-page) > .viewer-notice:not(.viewer-notice-quiet) {
+      gap: 12px;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+    .page.viewer:has(> .slide-page) > .viewer-notice button {
+      padding: 0 14px;
+      font-size: 13px;
+    }
+  }
+  @media ${raw(NARROW)} {
+    body:has(.slide-page) {
+      --page-edge: var(--pad);
+    }
+    .slide-page {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: 'author' 'slide' 'pages' 'words' 'lists';
+      padding-inline: var(--pad);
+    }
+    .slide-page > :is(.slide-discs, .stage) {
+      margin-inline: calc(-1 * var(--pad));
+    }
+    /* On a dark disc the header and the author's row bring their own ground: what
+       is written there goes on past the disc. */
+    body:has(.slide-page) > .site-header {
+      background: var(--slide-author-ground);
+      color: var(--foreground);
+    }
+    .page.viewer:has(> .slide-page) {
+      padding-top: 8px;
+    }
+    .page.viewer:has(> .slide-page) > .viewer-notice:not(.viewer-notice-quiet) {
+      position: static;
+      translate: none;
+      justify-content: space-between;
+      font-size: var(--text-note);
+      width: auto;
+      margin: 0 var(--pad) 12px;
+      border-radius: 30px;
+    }
+    .slide-page > .viewer-author {
+      --behind-words: none;
+      position: static;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      margin: 0 0 20px;
+      border-radius: var(--radius-full);
+      background: var(--slide-author-ground);
+      color: var(--foreground);
+    }
+    .slide-page > .viewer-author .author-link {
+      grid-column: 1 / 3;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+    }
+    .slide-page > .viewer-author .author-face {
+      width: 52px;
+      height: 52px;
+      font-size: 24px;
+    }
+    /* Beside the words, close enough together to stay on the disc. */
+    .slide-page > .viewer-actions {
+      grid-area: words;
+      align-self: start;
+      justify-self: end;
+      margin: 4px -16px 0 0;
+    }
+    /* Over the words here, from the mark down, and never past the screen. */
+    .slide-page > .viewer-actions .action-menu {
+      position: relative;
+    }
+    .slide-page > .viewer-actions .menu-items {
+      inset: 0 calc(100% - 6px) auto auto;
+      max-width: calc(100vw - 96px);
+      max-height: none;
+    }
+    .slide-page > .viewer-actions :is(.sticky-trigger, summary) {
+      gap: 3px;
+      width: 68px;
+      min-height: 44px;
+      font-size: 12px;
+    }
+    .slide-page > .viewer-actions :is(.sticky-mark, .share-mark) {
+      width: 24px;
+      height: 24px;
+    }
+    .slide-words {
+      --slide: calc(100cqi + 2 * var(--pad));
+      --edge: var(--pad);
+      --clear: 16px;
+    }
+    /* The marks are on the disc here, so a page of slides stands below it. */
+    .slide-words .article-embed {
+      width: 100%;
+    }
+    .slide-words .article-embed > .article-embed-caption {
+      max-width: none;
+    }
+    /* Left of the marks, with the button under the words. The button keeps
+       its place while it is not there, so nothing below it moves. */
+    .slide-words [data-viewer-translation] .viewer-notice {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0;
+      width: calc(100cqi - 60px);
+      min-height: 64px;
+    }
+    .slide-words [data-viewer-translation] .viewer-notice p {
+      box-sizing: border-box;
+      max-width: 100%;
+      min-height: 24px;
+      font-size: 13px;
+    }
+    /* On the narrowest phones, so that its longest words are not cut. */
+    @container (max-width: 300px) {
+      .slide-words [data-viewer-translation] .viewer-notice p {
+        font-size: 12px;
+      }
+    }
+  }
+</style>`

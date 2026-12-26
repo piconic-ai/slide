@@ -2,6 +2,7 @@
 import type { Child } from 'hono/jsx'
 import type { ViewerAuthorState } from '../follows/pages'
 import { MoreMenu } from '@/components/MoreMenu'
+import { StickyMark } from '@/components/StickyMark'
 import { ViewerFullscreen } from '@/components/ViewerFullscreen'
 import { ViewerReading } from '@/components/ViewerReading'
 import { ViewerStickyNote } from '@/components/ViewerStickyNote'
@@ -79,8 +80,6 @@ export type ViewerActionsView = Readonly<{
   previewLaunch?: import('./reading-launch-client').ReadingPreviewLaunch
   /** Slides not yet public have no sharing or reporting. */
   preview?: boolean
-  /** The author's own page for these slides; null for everyone else. */
-  editPath: string | null
 }>
 
 export function viewerMuteLabels(handle: string, lang: Lang) {
@@ -147,29 +146,23 @@ const viewerMoreMenu = (view: ViewerActionsView, lang: Lang, mute: Child) => (
   </MoreMenu>
 )
 
+/** The way to the editing page, for the author alone (F03-AC235). */
+export const viewerEditLink = (editPath: string | null, lang: Lang) =>
+  editPath && (
+    <a class="viewer-edit" href={editPath}>
+      {text[lang].edit}
+    </a>
+  )
+
 /**
- * The viewer's actions, right of the title: editing for the author alone,
- * then full screen, share, and the rest. Full screen stays hidden where the
- * browser cannot do it.
+ * How else to look at the slides, at the end of the row of pages: full screen,
+ * or on a phone one page under another. The one that shows is chosen in CSS, and
+ * full screen stays hidden where the browser cannot do it.
  */
-export const viewerActions = (
-  view: ViewerActionsView,
-  lang: Lang,
-  mute: Child,
-) => {
+export const viewerScreens = (view: ViewerActionsView, lang: Lang) => {
   const t = text[lang]
   return (
-    <div
-      class="viewer-actions"
-      data-reading=""
-      role="group"
-      aria-label={t.actions}
-    >
-      {view.editPath && (
-        <a class="button-secondary" href={view.editPath}>
-          {t.edit}
-        </a>
-      )}
+    <div class="viewer-screens">
       <ViewerFullscreen
         __instanceId="ViewerFullscreen_viewer"
         label={t.fullscreen}
@@ -193,39 +186,53 @@ export const viewerActions = (
         backLabel={t.readingBack}
         title={view.title}
       />
-      {!view.preview && (
-        <>
-          {view.stickySlug &&
-            (view.controls === 'signed-out' ? (
-              <a
-                class="button-secondary sticky-trigger"
-                aria-label={stickyText[lang].label}
-                aria-haspopup="dialog"
-                data-slide-return=""
-                data-login-prompt="sticky"
-                href={stickyLoginHref(view.slide)}
-              />
-            ) : (
-              <ViewerStickyNote
-                title={view.title}
-                __instanceId="ViewerStickyNote_viewer"
-                lang={lang}
-                slide={view.slide}
-                endpoint={routeOf('GET /api/sticky-notes/:handle/:slug', {
-                  params: { handle: view.handle, slug: view.stickySlug },
-                })}
-              />
-            ))}
-          <ViewerShareMenu
-            __instanceId="ViewerShareMenu_viewer"
+    </div>
+  )
+}
+
+/**
+ * What a reader does with the slides, on their disc: a note on the page, share,
+ * and the rest. Slides that are not public yet have none of it.
+ */
+export const viewerActions = (
+  view: ViewerActionsView,
+  lang: Lang,
+  mute: Child,
+) => {
+  if (view.preview) return null
+  return (
+    <div class="viewer-actions" role="group" aria-label={text[lang].actions}>
+      {view.stickySlug &&
+        (view.controls === 'signed-out' ? (
+          <a
+            class="button-secondary sticky-trigger"
+            aria-haspopup="dialog"
+            data-slide-return=""
+            data-login-prompt="sticky"
+            href={stickyLoginHref(view.slide)}
+          >
+            <StickyMark />
+            <span>{stickyText[lang].label}</span>
+          </a>
+        ) : (
+          <ViewerStickyNote
             title={view.title}
-            url={view.shareUrl}
-            embedCode={view.embedCode}
+            __instanceId="ViewerStickyNote_viewer"
             lang={lang}
+            slide={view.slide}
+            endpoint={routeOf('GET /api/sticky-notes/:handle/:slug', {
+              params: { handle: view.handle, slug: view.stickySlug },
+            })}
           />
-          {viewerMoreMenu(view, lang, mute)}
-        </>
-      )}
+        ))}
+      <ViewerShareMenu
+        __instanceId="ViewerShareMenu_viewer"
+        title={view.title}
+        url={view.shareUrl}
+        embedCode={view.embedCode}
+        lang={lang}
+      />
+      {viewerMoreMenu(view, lang, mute)}
     </div>
   )
 }

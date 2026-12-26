@@ -117,35 +117,50 @@ test('F48-AC22/33/38: Given an unknown total or a brief final page visit, when t
     expect(await dialog(page).isVisible()).toBe(false)
   })
 })
-test.each([761, 760, 390, 320])(
-  'F48-AC33/72/37: Given a single page and width %i, when the card appears then it fits the viewport and the close control can be reached',
-  async (width) => {
+test.each([
+  [1280, 601],
+  [961, 700],
+  [960, 700],
+  [390, 320],
+  [320, 320],
+])(
+  'F48-AC33/88/37: Given a single page and a window of %ix%i, when the card appears then all of it stands on the slides, or where they are too small on the whole screen, and the close control can be reached',
+  async (width, height) => {
     await withViewer(false, async (page) => {
-      await page.setViewportSize({ width, height: width === 761 ? 800 : 320 })
+      await page.setViewportSize({ width, height })
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await report(page, 1, 1)
       await dialog(page).waitFor()
+      const onSlides = width > 960
       const layout = await dialog(page).evaluate((el) => ({
         position: getComputedStyle(el).position,
         direction: getComputedStyle(el).flexDirection,
         overflow: el.scrollWidth - el.clientWidth,
       }))
       expect(layout).toEqual({
-        position: width <= 760 ? 'fixed' : 'absolute',
-        direction: width <= 760 ? 'column' : 'row-reverse',
+        position: onSlides ? 'absolute' : 'fixed',
+        direction: 'column',
         overflow: 0,
       })
       expect(
         await dialog(page).evaluate((el) => getComputedStyle(el).animationName),
       ).toBe('none')
-      if (width <= 760) {
-        // The close control is reachable inside the viewport, scrolling the
-        // card if it does not fit.
-        await dialog(page).locator('.end-close').scrollIntoViewIfNeeded()
-        const close = (await dialog(page).locator('.end-close').boundingBox())!
-        expect(close.y + close.height).toBeLessThanOrEqual(320)
+      const close = dialog(page).locator('.end-close')
+      if (onSlides) {
+        const stage = (await page.locator('.stage').boundingBox())!
+        const first = (await dialog(page)
+          .locator('.end-actions')
+          .boundingBox())!
+        const last = (await close.boundingBox())!
+        expect(first.y).toBeGreaterThanOrEqual(stage.y)
+        expect(last.y + last.height).toBeLessThanOrEqual(stage.y + stage.height)
+      } else {
+        // Scrolling the card if it does not fit.
+        await close.scrollIntoViewIfNeeded()
+        const last = (await close.boundingBox())!
+        expect(last.y + last.height).toBeLessThanOrEqual(height)
       }
-      await dialog(page).locator('.end-close').click()
+      await close.click()
       expect(await dialog(page).isVisible()).toBe(false)
     })
   },
@@ -342,14 +357,21 @@ test('F48-AC33: Given a reader in the reading fullscreen of a phone, when the la
     await expectCardClosed()
   })
 })
-test('F48-AC72/37: Given a wide but short window, when the card appears then it takes the whole screen like the narrow layout', async () => {
+test('F48-AC88/37: Given a wide but short window, when the card appears then it takes the whole screen like the narrow layout', async () => {
   await withViewer(false, async (page) => {
-    await page.setViewportSize({ width: 844, height: 390 })
-    await report(page, 3, 3)
-    await dialog(page).waitFor()
-    expect(
-      await dialog(page).evaluate((el) => getComputedStyle(el).position),
-    ).toBe('fixed')
+    // A phone held sideways, and a window that is short alone.
+    for (const [width, height] of [
+      [1024, 560],
+      [844, 390],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      if (width === 1024) await report(page, 3, 3)
+      await dialog(page).waitFor()
+      expect(
+        await dialog(page).evaluate((el) => getComputedStyle(el).position),
+        `${width}px`,
+      ).toBe('fixed')
+    }
     await dialog(page).locator('.end-close').scrollIntoViewIfNeeded()
     expect(await dialog(page).locator('.end-close').isVisible()).toBe(true)
   })
@@ -544,7 +566,7 @@ test.each([1280, 390])(
       })
       const fromEnd = await measure('.end-card .note-card', '.end-close')
       const endAt = (await page.locator('.end-card .note-card').boundingBox())!
-      // F48-AC72: no ruled lines; the card is as wide as the list's note (880px
+      // F48-AC88: no ruled lines; the card is as wide as the list's note (880px
       // at most) and its memo uses the card's width (less padding and border),
       // not the page textarea's 28em cap, so its scrollbar is at the right edge.
       const look = await page
@@ -615,6 +637,7 @@ test('F48-AC43: Given the sticky card opened within a second of the last page, w
 })
 
 test.each([
+  [961, 700],
   [390, 844],
   [320, 568],
 ])(
@@ -637,13 +660,22 @@ test.each([
         expect(box.x).toBeGreaterThanOrEqual(0)
         expect(box.x + box.width).toBeLessThanOrEqual(width)
         expect(box.y).toBeGreaterThanOrEqual(0)
-        expect(box.y + box.height).toBeLessThanOrEqual(height)
+        // The card may stand on the slides, which end above the window's edge.
+        const room = await root.evaluate((element) =>
+          element.matches('.end-card')
+            ? Math.min(innerHeight, element.getBoundingClientRect().bottom)
+            : innerHeight,
+        )
+        expect(box.y + box.height).toBeLessThanOrEqual(room)
         const top = (await card.boundingBox())!.y
         expect(top).toBeGreaterThanOrEqual(0)
-        expect(resting.y - top).toBeCloseTo(
-          Math.max(0, button.y + button.height + box.height + 8 - height),
+        // With 8px free under the menu, unless the card had to be scrolled.
+        const needed = Math.max(
           0,
+          button.y + button.height + box.height + 8 - room,
         )
+        if (room === height) expect(resting.y - top).toBeCloseTo(needed, 0)
+        else expect(resting.y - top).toBeGreaterThan(needed - 9)
         await page.keyboard.press('Escape')
         await menu.waitFor({ state: 'hidden' })
         expect((await card.boundingBox())!.y).toBe(resting.y)
