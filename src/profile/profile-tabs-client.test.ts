@@ -1,84 +1,132 @@
-import { expect, test, vi } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import {
   keepProfileTabInView,
   revealProfileTab,
   revealReachedTab,
 } from './profile-tabs-client'
 
-function strip(
-  width: number,
-  scrollWidth: number,
-  link: { left: number; width: number } | null,
-) {
-  const row = Object.assign(new EventTarget(), {
-    clientWidth: width,
-    scrollWidth,
-    scrollLeft: 35,
-    getBoundingClientRect: vi.fn(() => ({ left: 20, width })),
-    querySelector: (selector: string) =>
-      selector === '[aria-current="page"]' && link
-        ? { getBoundingClientRect: () => link }
-        : null,
-  })
-  revealProfileTab(row as unknown as HTMLElement)
-  return row
+type Open = { at: number; width: number }
+
+/**
+ * A strip, scrolled to 35, whose links are `scrollWidth` wide together. The
+ * open one stands `at` from the beginning of them.
+ */
+class Strip extends EventTarget {
+  #left = 35
+  readonly getBoundingClientRect = vi.fn(() => ({
+    left: 20,
+    width: this.clientWidth,
+  }))
+  constructor(
+    readonly clientWidth: number,
+    public scrollWidth: number,
+    readonly open: Open | null,
+  ) {
+    super()
+  }
+  get scrollLeft() {
+    return this.#left
+  }
+  set scrollLeft(to: number) {
+    const end = this.scrollWidth - this.clientWidth
+    this.#left = Math.max(0, Math.min(to, end))
+  }
+  querySelector(selector: string) {
+    const { open } = this
+    if (selector !== '[aria-current="page"]' || !open) return null
+    const left = 20 + open.at - this.#left
+    return { getBoundingClientRect: () => ({ left, width: open.width }) }
+  }
+  /** The links change width, and the browser keeps the strip on them. */
+  grow(to: number, at: number) {
+    this.scrollWidth = to
+    this.open!.at = at
+    this.scrollLeft = this.#left
+  }
+  /** Somebody or something moves the strip, and the browser says so. */
+  move(to: number) {
+    this.scrollLeft = to
+    this.dispatchEvent(new Event('scroll'))
+  }
 }
+const strip = (width: number, scrollWidth: number, open: Open | null) =>
+  new Strip(width, scrollWidth, open)
+const element = (row: Strip) => row as unknown as HTMLElement
 
 test.each([
-  [320, 320, { left: 30, width: 80 }],
+  [320, 320, { at: 45, width: 80 }],
   [320, 600, null],
 ] as const)(
   'Given a %ipx strip with %ipx of links and no off-screen selection, then mounting leaves the existing scroll position alone',
-  (width, scrollWidth, link) => {
-    const row = strip(width, scrollWidth, link)
+  (width, scrollWidth, open) => {
+    const row = strip(width, scrollWidth, open && { ...open })
+    revealProfileTab(element(row))
     expect(row.scrollLeft).toBe(35)
     expect(row.getBoundingClientRect).not.toHaveBeenCalled()
   },
 )
-test('Given a partially scrolled strip, when the chosen tab is to its right or left, then its centre moves to the middle of the strip', () => {
-  expect(strip(300, 700, { left: 400, width: 80 }).scrollLeft).toBe(305)
-  expect(strip(300, 700, { left: 100, width: 80 }).scrollLeft).toBe(5)
-})
 
-test('F21-AC66: Given a strip shown before the faces of the service have come, When they come and the links grow wider, Then the open tab is brought into view again', async () => {
-  const link = { left: 400, width: 80 }
-  const row = strip(300, 700, link)
-  await keepProfileTabInView(row as unknown as HTMLElement, async () => {
-    link.left = 420
-  })
-  // Twice by the first width (270), then by the wider one (290).
-  expect(row.scrollLeft).toBe(35 + 270 + 270 + 290)
-})
+test.each([
+  ['to its right', 415, 305],
+  ['to its left', 115, 5],
+  ['at the end of the links', 620, 400],
+])(
+  'Given a partially scrolled strip, when the chosen tab is %s, then its centre moves to the middle of the strip, or as near as it goes',
+  (_, at, left) => {
+    const row = strip(300, 700, { at, width: 80 })
+    revealProfileTab(element(row))
+    expect(row.scrollLeft).toBe(left)
+  },
+)
 
-test('F21-AC66: Given links that grow narrow and wide again while the faces come, When the browser moves the strip back for it, Then the open tab is brought into view again', async () => {
-  const link = { left: 400, width: 80 }
-  const row = strip(300, 700, link)
-  await keepProfileTabInView(row as unknown as HTMLElement, async () => {
-    // As far as the narrow links let it scroll.
-    Object.assign(row, { scrollWidth: 500, scrollLeft: 200 })
-    row.dispatchEvent(new Event('scroll'))
-    row.scrollWidth = 760
-    link.left = 640
-  })
-  expect(row.scrollLeft).toBe(200 + 510)
-})
+describe('F21-AC66: Given a strip shown before the faces of the service have come', () => {
+  /** The last of six tabs is open, so the strip stands at its end (400). */
+  const opened = () => strip(300, 700, { at: 620, width: 80 })
 
-test('F21-AC66: Given a reader who moves the strip before the faces have come, When they come, Then the strip stays where the reader left it', async () => {
-  const row = strip(300, 700, { left: 400, width: 80 })
-  await keepProfileTabInView(row as unknown as HTMLElement, async () => {
-    row.scrollLeft = 12
-    row.dispatchEvent(new Event('scroll'))
+  test('When they come and the links grow wider, Then the open tab is brought into view again', async () => {
+    const row = opened()
+    await keepProfileTabInView(element(row), async () => row.grow(760, 680))
+    expect(row.scrollLeft).toBe(460)
   })
-  expect(row.scrollLeft).toBe(12)
-})
 
-test('F21-AC66: Given a reader who moves the strip after the links changed width, When the faces come, Then the strip stays where the reader left it', async () => {
-  const row = strip(300, 700, { left: 400, width: 80 })
-  await keepProfileTabInView(row as unknown as HTMLElement, async () => {
-    Object.assign(row, { scrollWidth: 760, scrollLeft: 12 })
-    row.dispatchEvent(new Event('scroll'))
+  test('When the links grow narrow and wide again meanwhile, and the browser moves the strip back for it, Then the open tab is brought into view again', async () => {
+    const row = opened()
+    await keepProfileTabInView(element(row), async () => {
+      row.grow(500, 420)
+      row.dispatchEvent(new Event('scroll'))
+      expect(row.scrollLeft).toBe(200)
+      row.grow(760, 680)
+    })
+    expect(row.scrollLeft).toBe(460)
   })
-  expect(row.scrollLeft).toBe(12)
+
+  test.each([
+    ['before the links changed width', (row: Strip) => row, 12],
+    [
+      'after the links changed width',
+      (row: Strip) => {
+        row.grow(760, 680)
+        return row
+      },
+      12,
+    ],
+  ])(
+    'When the reader has moved the strip %s, Then it stays where the reader left it',
+    async (_, change, to) => {
+      const row = opened()
+      await keepProfileTabInView(element(row), async () => change(row).move(to))
+      expect(row.scrollLeft).toBe(to)
+    },
+  )
+
+  test('When the first tab is open and the reader has moved the strip to its end at once, Then it stays there', async () => {
+    const row = strip(300, 620, { at: 0, width: 80 })
+    await keepProfileTabInView(element(row), async () => {
+      row.grow(660, 0)
+      row.move(1000)
+    })
+    expect(row.scrollLeft).toBe(360)
+  })
 })
 
 test.each([
