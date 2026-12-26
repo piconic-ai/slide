@@ -208,13 +208,13 @@ test('F50-AC194 F50-AC195 F50-AC200: Given a portrait reader, When translations 
         // The visible frames join the main stream. Only a new current page
         // can start a second stream while that batch is still open.
         for (const n of [3, 1, 2]) await deliver(n)
-        // Pages below the screen go in the order in which their texts came.
+        // The page on the screen leads. Those below it go in the order in which
+        // their texts came.
         const vertical = () =>
-          streams(posts.requests.slice(start)).map((r) =>
-            batch(r)
-              .map((p) => p.page)
-              .sort((a: number, b: number) => a - b),
-          )
+          streams(posts.requests.slice(start)).map((r) => {
+            const [onScreen, ...below] = batch(r).map((p) => p.page)
+            return [onScreen, ...below.sort((a: number, b: number) => a - b)]
+          })
         await expect.poll(vertical).toEqual([[4, 5, 6]])
         for (const n of [4, 6, 5]) await deliver(n)
         await advance(page, 1)
