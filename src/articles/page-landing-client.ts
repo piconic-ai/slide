@@ -1,5 +1,4 @@
-import type { PAGE_MESSAGE } from '../pages/script'
-import { parsePage } from '../share/path'
+import { pageOfSlidePath } from '../share/page-nav'
 import type { SET } from '../site/springs'
 
 // From what another script reads too this takes types alone, or the build would
@@ -8,7 +7,6 @@ const WAY: typeof SET = {
   duration: 230,
   easing: 'cubic-bezier(0.2, 0.85, 0.25, 1)',
 }
-const PAGE: typeof PAGE_MESSAGE = 'slide:page'
 /** Slides that do not say that they are on the page are shown after so long. */
 const LONGEST_MS = 1500
 
@@ -57,14 +55,15 @@ export function landOnSlides(
   end = rest
   // The slides draw the page after they say that they are on it.
   const landed = () => requestAnimationFrame(() => requestAnimationFrame(rest))
-  // The address follows the slides, and has no number on their first page.
-  let isThere = parsePage(location.pathname.split('/')[3] ?? '1') === page
-  window.addEventListener(
-    'message',
-    ({ source, data }) => {
-      if (source !== frame.contentWindow || data?.type !== PAGE) return
+  // What the slides last said, which is nothing until they have come.
+  const viewer = frame.closest<HTMLElement>('.viewer')
+  const isOnPage = () => pageOfSlidePath(viewer?.dataset.currentSlide) === page
+  let isThere = isOnPage()
+  viewer?.addEventListener(
+    'viewer-page-changed',
+    () => {
       const wasThere = isThere
-      isThere = data.page === page
+      isThere = isOnPage()
       // The reader has gone on from it, and is not to see it any more.
       if (wasThere && !isThere) rest()
       else if (isThere && moving.playState === 'finished') landed()

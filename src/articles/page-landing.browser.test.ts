@@ -69,12 +69,16 @@ afterAll(async () => {
 }, 60_000)
 
 /** The page of the slides, with page three of the article on the screen. */
-async function opened(width: number, hold?: Promise<void>) {
+async function opened(
+  width: number,
+  hold?: Promise<void>,
+  path = '/@owner/talk',
+) {
   const context = await browser.newContext({
     locale: 'ja-JP',
     viewport: { width, height: 800 },
   })
-  const { page } = await openPage(browser, env, '/@owner/talk', {
+  const { page } = await openPage(browser, env, path, {
     context,
     contentHost: 'content.example',
     waitUntil: 'commit',
@@ -216,8 +220,16 @@ test('F53-AC6, F53-AC8, F53-AC10: Given reduced motion, another page pressed at 
   await page.context().close()
 
   // They never come: let go at the end, they would ask a service that is closing.
-  const early = await opened(1280, new Promise(() => {}))
+  // The address has their page, and nothing says that they show it.
+  const never = new Promise<void>(() => {})
+  const early = await opened(1280, never, '/@owner/talk/3')
   await pressed(early)
+  await early.evaluate(async () => {
+    const three = document.querySelector('[data-article-frame-page="3"]')!
+    await Promise.all(three.getAnimations().map((way) => way.finished))
+    for (let frame = 0; frame < 4; frame += 1)
+      await new Promise(requestAnimationFrame)
+  })
   expect(await away(early)).toEqual(['3'])
   await expect.poll(() => away(early), POLL).toEqual([])
   await early.context().close()
