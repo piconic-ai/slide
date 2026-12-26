@@ -19,7 +19,11 @@ const sessionViewSchema = z.discriminatedUnion('signedIn', [
 
 /** Who is signed in, for the header's menu. It names only the visitor. */
 export default defineHandler({ response: sessionViewSchema })(async (c) => {
-  c.header('Cache-Control', 'no-store')
+  // Every page asks this, and Chrome keeps no signed-in page to go back to that
+  // got an answer with no-store (F53-AC11). The header keeps as much of it in the
+  // browser itself (SESSION_HINT_KEY).
+  c.header('Cache-Control', 'private, no-cache')
+  c.header('Vary', 'Cookie', { append: true })
   const owner = await currentOwner(c)
   if (!owner) return sessionView(null, null, null)
   const [handle, profile, unread] = await Promise.all([

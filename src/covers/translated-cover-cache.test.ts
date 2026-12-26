@@ -66,7 +66,7 @@ async function fixture() {
 
 async function missing(response: Response) {
   expect(response.status).toBe(404)
-  expect(response.headers.get('Cache-Control')).toBe('no-store')
+  expect(response.headers.get('Cache-Control')).toBe('no-cache')
   expect(await response.text()).toBe('')
 }
 

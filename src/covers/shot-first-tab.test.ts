@@ -181,7 +181,7 @@ test.each(['original', 'English'])(
     expect(await response.text()).toBe('')
     expect(response.headers.has('Location')).toBe(false)
     expect(response.headers.get('Cache-Control')).toBe(
-      kind === 'English' ? 'no-store' : 'public, max-age=60',
+      kind === 'English' ? 'no-cache' : 'public, max-age=60',
     )
     expect(response.headers.get('Retry-After')).toBe(
       kind === 'English' ? '60' : null,

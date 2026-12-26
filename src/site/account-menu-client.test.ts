@@ -53,6 +53,9 @@ test('accepts stored sessions before handles and pictures, and validates optiona
 function header(hint?: string) {
   const stored = new Map<string, string>(hint ? [[SESSION_HINT_KEY, hint]] : [])
   const read = Promise.withResolvers<unknown>()
+  /** What the service says from the second question on. */
+  const later: unknown[] = []
+  let asked = 0
   const end = vi.fn<() => Promise<unknown>>()
   class Form {
     constructor(readonly action: string) {}
@@ -76,7 +79,12 @@ function header(hint?: string) {
   const show = vi.fn()
   const dispose = mountAccountMenu(
     host as unknown as Window,
-    () => read.promise,
+    async () => {
+      asked += 1
+      if (asked === 1 || !later.length) return read.promise
+      if (later[0] instanceof Error) throw later[0]
+      return later[0]
+    },
     show,
     end,
   )
@@ -86,7 +94,8 @@ function header(hint?: string) {
     host.document.dispatchEvent(submit)
     return submit.defaultPrevented
   }
-  return { stored, read, end, host, show, dispose, submit, event }
+  const answer = (view: unknown) => later.splice(0, 1, view)
+  return { stored, read, answer, end, host, show, dispose, submit, event }
 }
 test('draws a stored hint immediately, shares the current session with uploads and keeps an unchanged open menu', async () => {
   const h = header(JSON.stringify(member))
@@ -223,5 +232,93 @@ test('Given a network failure during logout, When the author retries, Then the a
   expect(h.end).toHaveBeenCalledTimes(2)
   expect(h.show).toHaveBeenCalledExactlyOnceWith(member)
   expect(h.stored.get(SESSION_HINT_KEY)).toBe(hint)
+  h.dispose()
+})
+
+/** The browser shows a page that it kept, or one for the first time. */
+const shown = (h: ReturnType<typeof header>, persisted: boolean) =>
+  h.host.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }))
+
+test.each([
+  ['signed in', { signedIn: false }, member],
+  ['signed out', member, undefined],
+  ['signed in as somebody else', member, { ...member, login: 'ren' }],
+])(
+  'F53-AC11: Given a page that the browser kept, When its reader comes back and has %s since, Then the page is read again at once',
+  (_, then, now) => {
+    const h = header(JSON.stringify(then))
+    if (now) h.stored.set(SESSION_HINT_KEY, JSON.stringify(now))
+    else h.stored.delete(SESSION_HINT_KEY)
+    shown(h, false)
+    expect(h.host.location.reload).not.toHaveBeenCalled()
+    shown(h, true)
+    expect(h.host.location.reload).toHaveBeenCalledOnce()
+    h.dispose()
+    shown(h, true)
+    expect(h.host.location.reload).toHaveBeenCalledOnce()
+  },
+)
+
+test.each([
+  ['the same account', member, { ...member, unread: 9 }, false],
+  ['nobody still', { signedIn: false }, { signedIn: false }, false],
+  ['a session ended elsewhere', member, { signedIn: false }, true],
+])(
+  'F53-AC11: Given a page that the browser kept and a service that tells of %s, When its reader comes back, Then the page is read again only if it is not theirs any more',
+  async (_, then, now, again) => {
+    const h = header(JSON.stringify(then))
+    h.read.resolve(then)
+    await h.host.slideSession
+    h.answer(now)
+    shown(h, true)
+    await h.host.slideSession
+    await Promise.resolve()
+    expect(h.host.location.reload).toHaveBeenCalledTimes(again ? 1 : 0)
+    h.dispose()
+  },
+)
+
+test('F53-AC11: Given a page that the browser kept and a service that does not answer, When its reader comes back, Then the page stays as it is', async () => {
+  const h = header(JSON.stringify(member))
+  h.answer(new Error('offline'))
+  shown(h, true)
+  await h.host.slideSession
+  await Promise.resolve()
+  expect(h.host.location.reload).not.toHaveBeenCalled()
+  h.dispose()
+})
+
+test.each([
+  ['the same account', member, 0],
+  ['a session ended elsewhere', { signedIn: false }, 1],
+])(
+  'F53-AC11: Given a browser that lets the service keep nothing and a service that tells of %s, When the reader comes back to a page that the browser kept, Then the service alone decides whether it is read again',
+  async (_, now, times) => {
+    const h = header()
+    Object.defineProperty(h.host, 'localStorage', {
+      get: () => {
+        throw new Error('denied')
+      },
+    })
+    h.read.resolve(member)
+    await h.host.slideSession
+    h.answer(now)
+    shown(h, true)
+    expect(h.host.location.reload).not.toHaveBeenCalled()
+    await h.host.slideSession
+    await Promise.resolve()
+    expect(h.host.location.reload).toHaveBeenCalledTimes(times)
+    h.dispose()
+  },
+)
+
+test('F53-AC11: Given a page that was left before the service told whose it was, When its reader comes back, Then the page stays and tells it', async () => {
+  const h = header()
+  h.answer(member)
+  shown(h, true)
+  await h.host.slideSession
+  await Promise.resolve()
+  expect(h.host.location.reload).not.toHaveBeenCalled()
+  expect(h.show).toHaveBeenLastCalledWith(member)
   h.dispose()
 })

@@ -172,7 +172,7 @@ const cited = (source = response, target = original) =>
 async function bellCount(cookie = alice) {
   const result = await get('/api/session', cookie)
   expect(result.status).toBe(200)
-  expect(result.headers.get('Cache-Control')).toContain('no-store')
+  expect(result.headers.get('Cache-Control')).toContain('no-cache')
   return ((await result.json()) as { unread?: number }).unread
 }
 
