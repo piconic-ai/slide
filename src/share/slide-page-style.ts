@@ -75,6 +75,9 @@ export const slidePageStyle = html`<style>
   .slide-page > .stage {
     grid-area: slide;
     position: relative;
+    /* The slides end at a whole pixel. In a frame that does not, its black would
+       show at the right edge. */
+    width: round(up, 100%, 1px);
   }
   /*
    * Chromium sends a press straight to the frame of the slides if nothing lay
@@ -467,6 +470,7 @@ export const slidePageStyle = html`<style>
       padding-inline: var(--pad);
     }
     .slide-page > :is(.slide-discs, .stage) {
+      width: auto;
       margin-inline: calc(-1 * var(--pad));
     }
     /* On a dark disc the header and the author's row bring their own ground: what

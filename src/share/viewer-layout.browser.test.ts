@@ -284,6 +284,8 @@ const near = (one: number, other: number) =>
 test.each([
   [1280, 800],
   [1920, 1080],
+  // The slides are not a whole number of pixels wide.
+  [1214, 713],
 ])(
   'F03-AC224, F03-AC227: Given a screen of %ix%i, When the viewer opens, Then the slides stand in the middle, whole, between the two discs of their colours, with the row of pages under them',
   async (width, height) => {
@@ -292,6 +294,11 @@ test.each([
     expect(s.x).toBeGreaterThanOrEqual(140)
     near(s.x, width - s.x - s.width)
     expect(s.width / s.height).toBeCloseTo(16 / 9, 2)
+    // What the slides leave of their frame is black, and what is past the stage
+    // is cut off.
+    const frame = await box(page.locator('.stage > iframe'))
+    expect(frame.width).toBeCloseTo(Math.round(frame.width), 2)
+    expect(s.width).toBeCloseTo(frame.width, 2)
     const row = await box(pageRow(page))
     expect(row.y).toBeGreaterThanOrEqual(s.y + s.height)
     expect(row.y + row.height).toBeLessThanOrEqual(height)
