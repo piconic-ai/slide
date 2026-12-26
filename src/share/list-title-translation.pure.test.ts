@@ -17,7 +17,7 @@ const caps = { maxSentences: 2, maxSentenceChars: 4, maxTotalChars: 6 }
 const item = { handle: 'alice', slug: 'intro', title: '入門' }
 const deck = { ...item, deploymentId: 'live' }
 
-test('F50-AC156: Given a repeated deployment ID and a null title, When collecting candidates, Then the ID appears once and the null title is skipped', () => {
+test('F50-AC267: Given a repeated deployment ID and a null title, When collecting candidates, Then the ID appears once and the null title is skipped', () => {
   const cards = Array.from({ length: 22 }, (_, i) => ({
     ...deck,
     slug: 'talk' + i,
@@ -33,7 +33,7 @@ test('F50-AC156: Given a repeated deployment ID and a null title, When collectin
 })
 
 test.each([true, false])(
-  'F50-AC156, F50-AC157, F50-AC161: Given hold=%s and distinct cards in four sections, When marking allowed titles, Then each card stays in its section without its source',
+  'F50-AC267, F50-AC157, F50-AC270: Given hold=%s and distinct cards on both sides, When marking allowed titles, Then each card stays on its side without its source',
   (hold) => {
     const card = (slug: string) => ({
       name: slug,
@@ -57,18 +57,11 @@ test.each([true, false])(
     })
     const cards = {
       cites: { shown: [sourced('out')], more: 2 },
-      citedBy: { shown: [sourced('in')], more: 1 },
+      citedBy: { shown: [sourced('in'), sourced('near')], more: 1 },
     }
-    const talks = {
-      event: null,
-      sameEvent: [sourced('here')],
-      sameCommunity: [sourced('near')],
-    }
-    const sources = viewerCardSources(cards, talks)
-    expect(sources.map((source) => source.slug)).toEqual([
+    expect(viewerCardSources(cards).map((source) => source.slug)).toEqual([
       'out',
       'in',
-      'here',
       'near',
     ])
     const out = { handle: 'alice', slug: 'out', title: 'out' }
@@ -77,31 +70,27 @@ test.each([true, false])(
       ['id-out', out],
       ['id-near', near],
     ])
-    expect(markViewerCards(cards, talks, { caps, titles }, hold)).toStrictEqual(
-      {
-        notice: hold ? 'cites' : null,
-        citations: {
-          cites: {
-            shown: [{ ...card('out'), translation: { ...out, hold } }],
-            more: 2,
-          },
-          citedBy: {
-            shown: [{ ...card('in'), translation: undefined }],
-            more: 1,
-          },
+    expect(markViewerCards(cards, { caps, titles }, hold)).toStrictEqual({
+      notice: hold ? 'cites' : null,
+      citations: {
+        cites: {
+          shown: [{ ...card('out'), translation: { ...out, hold } }],
+          more: 2,
         },
-        talks: {
-          event: null,
-          sameEvent: [{ ...card('here'), translation: undefined }],
-          sameCommunity: [{ ...card('near'), translation: { ...near, hold } }],
+        citedBy: {
+          shown: [
+            { ...card('in'), translation: undefined },
+            { ...card('near'), translation: { ...near, hold } },
+          ],
+          more: 1,
         },
       },
-    )
+    })
   },
 )
 
-test.each(['cites', 'cited-by', 'same-event', 'same-community'])(
-  'F50-AC161: Given %s is the first nonempty list and only the last card is allowed, When held, Then the first list reserves the notice',
+test.each(['cites', 'cited-by'])(
+  'F50-AC270: Given %s is the first nonempty side and only the last card is allowed, When held, Then the first side reserves the notice',
   (first) => {
     const card = {
       name: '入門',
@@ -119,24 +108,14 @@ test.each(['cites', 'cited-by', 'same-event', 'same-community'])(
         at: 1,
       },
     }
-    const section = (name: string) =>
-      first === name
-        ? [{ ...card, source: { ...card.source, deploymentId: 'other' } }]
-        : []
+    const other = { ...card, source: { ...card.source, deploymentId: 'other' } }
     const cards = {
-      cites: { shown: section('cites'), more: 0 },
-      citedBy: { shown: section('cited-by'), more: 0 },
-    }
-    const talks = {
-      event: null,
-      sameEvent: section('same-event'),
-      sameCommunity: [card],
+      cites: { shown: first === 'cites' ? [other] : [], more: 0 },
+      citedBy: { shown: [other, card], more: 0 },
     }
     const titles = new Map([['live', item]])
-    expect(markViewerCards(cards, talks, { caps, titles }, true).notice).toBe(
-      first,
-    )
-    expect(markViewerCards(cards, talks, undefined, true).notice).toBeNull()
+    expect(markViewerCards(cards, { caps, titles }, true).notice).toBe(first)
+    expect(markViewerCards(cards, undefined, true).notice).toBeNull()
   },
 )
 

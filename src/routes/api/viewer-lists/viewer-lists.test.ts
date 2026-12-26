@@ -90,12 +90,13 @@ const viewer = async (cookie = '') => {
 
 /** The decks a section links, in order; null when the section is not drawn. */
 function section(page: string, name: 'same-event' | 'same-community') {
-  const start = page.indexOf(`<div data-reader-lists="${name}">`)
+  const place = `<div class="posters" data-reader-lists="${name}">`
+  const start = page.indexOf(place)
   expect(start).toBeGreaterThan(0)
   const rest = page.slice(start)
-  if (rest.startsWith(`<div data-reader-lists="${name}"></div>`)) return null
+  if (rest.startsWith(`${place}</div>`)) return null
   const body = rest.slice(0, rest.indexOf('</section>'))
-  return [...body.matchAll(/class="card-title" href="([^"]+)"/g)].map(
+  return [...body.matchAll(/class="slide" href="([^"]+)"/g)].map(
     (match) => match[1],
   )
 }
@@ -144,13 +145,14 @@ async function fragments(mode: 'on' | 'off' | 'hold' = 'on', preview = false) {
   }
 }
 
-test('F50-AC161: Given only a later talk is allowed, When hold is requested, Then only the first nonempty heading reserves a row until permission is withdrawn', async () => {
+test('F50-AC270: Given only a later card is allowed, When hold is requested, Then only the first nonempty heading reserves a row until permission is withdrawn', async () => {
   await seedPublic(db, 'stopped', 200, 'Stopped')
   await saveCitations(db, talkDeployment, [
     { handle: 'owner', slug: 'stopped', page: 0 },
   ])
   await setTranslationAllowed(db, OWNER_ID, false, 1)
-  await talkOf(EVENT, 'allowed', 300, INVITED_ID)
+  const allowed = await seedPublic(db, 'allowed', 300, 'allowed', INVITED_ID)
+  await saveCitations(db, allowed, [{ handle: 'owner', slug: 'talk', page: 0 }])
   expect((await fragments()).html).not.toContain('data-viewer-translation')
   const { html } = await fragments('hold')
   expect(html.match(/data-translation-hold/g)).toHaveLength(1)
@@ -164,7 +166,7 @@ test('F50-AC161: Given only a later talk is allowed, When hold is requested, The
   )
 })
 
-test('F50-AC156, F50-AC157: Given four lists and a mutual citation, When fetched, Then one extra read marks only allowed cards and keeps original names', async () => {
+test('F50-AC267, F50-AC157: Given four lists and a mutual citation, When fetched, Then one extra read marks only allowed cards and keeps original names', async () => {
   await withCommunity()
   const id = await seedPublic(db, 'reply', 200, 'Reply & notes', INVITED_ID)
   await saveCitations(db, talkDeployment, [
@@ -195,10 +197,6 @@ test('F50-AC156, F50-AC157: Given four lists and a mutual citation, When fetched
   expect(cards.map((card) => card.attribs['data-translation-slug'])).toEqual([
     'reply',
     'reply',
-    undefined,
-    'second',
-    'first',
-    'other',
   ])
   for (const card of cards) {
     const slug = card.attribs['data-translation-slug']
@@ -216,7 +214,7 @@ test('F50-AC156, F50-AC157: Given four lists and a mutual citation, When fetched
   expect((await fragments()).html).not.toContain('data-translation-')
 })
 
-test('F50-AC156, F50-AC158: Given a mutual citation in both events and nine other talks, When the four lists are fetched, Then only distinct visible versions are checked', async () => {
+test('F50-AC267, F50-AC268: Given a mutual citation in both events and nine other talks, When the four lists are fetched, Then only the distinct versions of the citations are checked: a poster shows no title to translate', async () => {
   await withCommunity()
   const shared = await seedPublic(db, 'shared', 500, 'Shared talk')
   await saveCitations(db, talkDeployment, [
@@ -225,35 +223,40 @@ test('F50-AC156, F50-AC158: Given a mutual citation in both events and nine othe
   await saveCitations(db, shared, [{ handle: 'owner', slug: 'talk', page: 0 }])
   await seedTalkLink(db, { deckId: 'shared', url: EVENT })
   await seedTalkLink(db, { deckId: 'shared', url: OTHER_EVENT })
-  const eventIds: string[] = []
   for (let i = 1; i <= 9; i++) {
     const slug = 'event-' + i
-    eventIds.push(await seedPublic(db, slug, 400 - i, 'Event talk ' + i))
+    await seedPublic(db, slug, 400 - i, 'Event talk ' + i)
     await seedTalkLink(db, { deckId: slug, url: EVENT })
   }
-  const other = await seedPublic(db, 'other', 200, 'Other talk')
+  await seedPublic(db, 'other', 200, 'Other talk')
   await seedTalkLink(db, { deckId: 'other', url: OTHER_EVENT })
 
   const off = await fragments('off')
   const { html, usage, log } = await fragments()
   expect(usage.d1Queries).toBe(off.usage.d1Queries + 1)
   expect(html.match(/data-translation-slug="shared"/g)).toHaveLength(2)
-  expect(html).toContain('data-translation-slug="event-8"')
+  expect(html).toContain('/@owner/event-8')
   expect(html).not.toContain('/@owner/event-9')
-  const ids = [shared, ...eventIds.slice(0, 8), other]
-  expect(log.flatMap(({ params }) => params)).toContain(JSON.stringify(ids))
+  expect(html).not.toContain('data-translation-slug="event-')
+  expect(log.flatMap(({ params }) => params)).toContain(
+    JSON.stringify([shared]),
+  )
 })
 
-test('F50-AC158: Given an owner preview, When the lists include a translatable talk, Then no permission check or mark is added', async () => {
-  await talkOf(EVENT, 'public', 200)
+test('F50-AC268: Given an owner preview, When a citation in it could be translated, Then no permission check or mark is added', async () => {
+  await seedPublic(db, 'cited', 200, 'Cited talk', INVITED_ID)
+  await saveCitations(db, talkDeployment, [
+    { handle: 'bob', slug: 'cited', page: 0 },
+  ])
+  expect((await fragments()).html).toContain('data-translation-slug="cited"')
   const off = await fragments('off', true)
   const { html, usage } = await fragments('on', true)
-  expect(html).toContain('/@owner/public')
+  expect(html).toContain('/@bob/cited')
   expect(html).not.toContain('data-translation-')
   expect(usage.d1Queries).toBe(off.usage.d1Queries)
 })
 
-test('F50-AC158: Given an external talk, an F47 registration without a public version and no eligible visible titles, When the four lists are fetched, Then neither external item appears and no permission check or mark is added', async () => {
+test('F50-AC268: Given an external talk, an F47 registration without a public version and no eligible visible titles, When the four lists are fetched, Then neither external item appears and no permission check or mark is added', async () => {
   await withCommunity()
   expect(
     await addExternalTalk(db, {
@@ -295,7 +298,7 @@ test('F50-AC158: Given an external talk, an F47 registration without a public ve
   expect(usage.d1Queries).toBe(off.usage.d1Queries)
 })
 
-test('F24-AC41: Given four other talks of the same event, When the viewer opens, Then both the event’s section and the community’s section stand', async () => {
+test('F24-AC55: Given four other talks of the same event, When the viewer opens, Then both the event’s section and the community’s section stand', async () => {
   await withCommunity()
   for (const [index, deck] of ['e1', 'e2', 'e3', 'e4'].entries())
     await talkOf(EVENT, deck, 200 + index)
@@ -303,10 +306,8 @@ test('F24-AC41: Given four other talks of the same event, When the viewer opens,
   const page = await viewer()
   expect(section(page, 'same-event')).toEqual(decksOf('e4', 'e3', 'e2', 'e1'))
   expect(section(page, 'same-community')).toEqual(decksOf('o1'))
-  expect(page).toContain('<h2 id="same-event">Kanagawa.pm #3 のほかの発表</h2>')
-  expect(page).toContain(
-    '<h2 id="same-community">Kanagawa.pm のほかのイベントの発表</h2>',
-  )
+  expect(page).toContain('aria-label="Kanagawa.pm #3 のほかの発表"')
+  expect(page).toContain('aria-label="Kanagawa.pm のほかのイベントの発表"')
 })
 
 test('F24-AC42: Given three other talks of the same event, When the viewer opens, Then only the community’s section stands, the same event’s talks first', async () => {
@@ -317,7 +318,7 @@ test('F24-AC42: Given three other talks of the same event, When the viewer opens
   await talkOf(OTHER_EVENT, 'o1', 900)
   const page = await viewer()
   expect(section(page, 'same-event')).toBeNull()
-  expect(page).not.toContain('のほかの発表</h2>')
+  expect(page).not.toContain('Kanagawa.pm #3 のほかの発表')
   expect(section(page, 'same-community')).toEqual(
     decksOf('e3', 'e2', 'e1', 'o1'),
   )
@@ -405,18 +406,4 @@ test('F24-AC47: Given slides in two events, When the viewer opens, Then the even
   const page = await viewer()
   expect(section(page, 'same-event')).toEqual(decksOf('first'))
   expect(page).toContain('Kanagawa.pm #3 のほかの発表')
-})
-
-test('F24-AC52: Given both sections, When the viewer opens, Then “イベントを見る” and “コミュニティを見る” stand beside their headings', async () => {
-  await withCommunity()
-  for (const [index, deck] of ['e1', 'e2', 'e3', 'e4'].entries())
-    await talkOf(EVENT, deck, 200 + index)
-  await talkOf(OTHER_EVENT, 'o1', 300)
-  const page = await viewer()
-  expect(page).toMatch(
-    /<h2 id="same-event">[^<]+<\/h2><a href="\/link\/connpass\.com\/event\/\d+">イベントを見る<\/a>/,
-  )
-  expect(page).toContain(
-    '<h2 id="same-community">Kanagawa.pm のほかのイベントの発表</h2><a href="/@kanagawapm">コミュニティを見る</a>',
-  )
 })

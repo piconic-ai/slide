@@ -17,13 +17,15 @@ export function Poster(props: {
   poster: Gathered
   /** Whether it is the newest, which is as wide as the page (F44-AC40). */
   first: boolean
+  /** What its slides are, where the name alone does not say it. */
+  label?: string
 }) {
   const poster = props.poster
   const slides = poster.slides
   const sizes = coverSizes(slides.length, props.first)
   const atOnce = coversAtOnce(slides.length, props.first)
   return (
-    <section className="poster">
+    <section className="poster" aria-label={props.label}>
       <h2 className="poster-name" {...widthDigits(poster.width)}>
         <a href={poster.href}>
           <span>{poster.title}</span>

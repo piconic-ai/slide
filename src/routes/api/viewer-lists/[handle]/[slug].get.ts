@@ -79,25 +79,17 @@ export default defineHandler({
   ])
   const base = contentBaseOf(c.env)
   const cards = toViewerCitations(citations, base, citations.counts)
-  const talks = toViewerTalks(recommendations, cards, base)
+  const talks = toViewerTalks(recommendations, cards)
   const lang = langOf(c)
   const translation = preview
     ? undefined
-    : await communityTitleTranslation(
-        c.env,
-        viewerCardSources(cards, talks),
-        lang,
-      )
+    : await communityTitleTranslation(c.env, viewerCardSources(cards), lang)
   const hold = c.req.query('hold') === '1'
-  const marked = markViewerCards(cards, talks, translation, hold)
+  const marked = markViewerCards(cards, translation, hold)
   const fragments = await Promise.all([
     viewerCitations(marked.citations, lang, marked.notice),
-    viewerSameEventFrame(marked.talks, lang, marked.notice === 'same-event'),
-    viewerSameCommunityFrame(
-      marked.talks,
-      lang,
-      marked.notice === 'same-community',
-    ),
+    viewerSameEventFrame(talks, lang),
+    viewerSameCommunityFrame(talks, lang),
   ])
   return { html: fragments.join('') }
 })

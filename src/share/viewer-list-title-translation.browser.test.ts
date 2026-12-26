@@ -5,7 +5,6 @@ import type { Page } from 'playwright'
 import { beforeAll, expect, test } from 'vitest'
 import server from '../app/routes'
 import { saveCitations } from '../citations/store'
-import { seedCommunity, seedTalkLink } from '../communities/test-communities'
 import { accounts, citations, deployments } from '../db/schema'
 import { OWNER_ID, seedPublic, TEST_ORIGIN } from '../publication/test-support'
 import { stylesApplied } from '../test-page-ready'
@@ -24,11 +23,10 @@ const { db, seedSlides, withReader } = await readingTranslationTests(
   process.env.BROWSER,
 )
 const orm = drizzle(db)
-const event = 'https://kanagawapm.connpass.com/event/1/'
 const cards = '[data-reader-lists] .deck-card'
 const notice = '[data-reader-lists] [data-viewer-translation]'
 const reply = { handle: 'owner', slug: 'reply', page: 0 }
-const titles = ['Reply', 'Reply', 'Stopped', 'Sky', 'Sea', 'Forest']
+const titles = ['Reply', 'Reply', 'Stopped', 'Sky', 'Sea']
 const translated = titles.map((t) => (t === 'Stopped' ? t : '訳 ' + t))
 let version: string
 
@@ -44,23 +42,11 @@ beforeAll(async () => {
     .insert(accounts)
     .values({ user_id: '2', handle: 'bob', created_at: 1 })
   await setTranslationAllowed(db, '2', false, 1)
-  await seedCommunity(db, {
-    id: 7,
-    handle: 'kanagawapm',
-    links: ['https://kanagawapm.connpass.com/'],
-  })
-  await seedTalkLink(db, { deckId: 'talk', url: event })
   for (const [i, title] of titles.slice(1).entries()) {
     const deckId = title.toLowerCase()
     const owner = title === 'Stopped' ? '2' : OWNER_ID
     const id = await seedPublic(db, deckId, 20 - i, title, owner)
-    if (title === 'Reply')
-      await saveCitations(db, id, [{ handle: 'owner', slug: 'talk', page: 0 }])
-    await seedTalkLink(db, {
-      deckId,
-      owner,
-      url: title === 'Forest' ? event.replace('/1/', '/2/') : event,
-    })
+    await saveCitations(db, id, [{ handle: 'owner', slug: 'talk', page: 0 }])
   }
 })
 
@@ -107,7 +93,7 @@ async function pauseHolds(page: Page) {
   })
 }
 
-test('F50-AC161: Given a delayed notice module, When the cards appear before hydration, Then the same reserved row shows the notice without moving the cards', async () => {
+test('F50-AC270: Given a delayed notice module, When the cards appear before hydration, Then the same reserved row shows the notice without moving the cards', async () => {
   await seedSlides('delayed', '日本語の資料', 1)
   const id = await seedPublic(db, 'stars', 70, original('星図', 7))
   await saveCitations(db, id, [{ handle: 'owner', slug: 'delayed', page: 0 }])
@@ -152,7 +138,7 @@ test('F50-AC161: Given a delayed notice module, When the cards appear before hyd
 })
 
 for (const width of [390, 1280]) {
-  test(`F50-AC159 F50-AC160 F50-AC161 F50-AC162: Given Japanese slides and four lists at ${width}px, When the lists load, refresh and return to original, Then each read uses one POST and one stable notice without enabling reading translation`, () =>
+  test(`F50-AC269 F50-AC160 F50-AC270 F50-AC162: Given Japanese slides with citations on both sides at ${width}px, When the lists load, refresh and return to original, Then each read uses one POST and one stable notice without enabling reading translation`, () =>
     withReader('start', async (page, model, posts) => {
       await saveCitations(db, version, [reply])
       // Keep all four groups in range so the batch never depends on scrolling.
@@ -184,7 +170,7 @@ for (const width of [390, 1280]) {
       await page.goto(TEST_ORIGIN + '/@owner/talk?lang=ja')
       await stylesApplied(page)
       const { html } = await (await response).json()
-      expect(html.match(/data-translation-hold/g)).toHaveLength(5)
+      expect(html.match(/data-translation-hold/g)).toHaveLength(4)
       expect(html).not.toContain('訳 ')
       expect(html).toContain('Reply')
       await page.locator(notice).waitFor({ state: 'attached' })
@@ -205,7 +191,7 @@ for (const width of [390, 1280]) {
         await names.evaluateAll((nodes) =>
           nodes.map((node) => getComputedStyle(node).opacity),
         ),
-      ).toEqual(Array(10).fill('0'))
+      ).toEqual(Array(8).fill('0'))
       await page.clock.resume()
       const before = await positions(page)
       gates[0].resolve()
@@ -255,7 +241,7 @@ for (const width of [390, 1280]) {
     }))
 }
 
-test('F50-AC136 F50-AC138 F50-AC161: Given eight citations in a short window, When the page scrolls to the last card, Then both titles are held before the request and translated together', async () => {
+test('F50-AC136 F50-AC138 F50-AC270: Given eight citations in a short window, When the page scrolls to the last card, Then both titles are held before the request and translated together', async () => {
   await seedSlides('eight', '123', 1)
   const [deck] = await orm
     .select({ id: deployments.id })

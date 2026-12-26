@@ -109,7 +109,7 @@ async function expectRecommendations(
   for (const name of READER_LISTS) {
     const list =
       new RegExp(
-        `<div data-reader-lists="${name}">([\\s\\S]*?)</div>\\s*(?:<div data-reader-lists|</main>)`,
+        `<div data-reader-lists="${name}">([\\s\\S]*?)</div>\\s*(?:<div (?:class="posters" )?data-reader-lists|</main>)`,
       ).exec(page)?.[1] ?? ''
     const cards = [
       ...withoutBfMarks(list).matchAll(

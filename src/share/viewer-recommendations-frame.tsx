@@ -1,9 +1,10 @@
 /** @jsxImportSource hono/jsx */
-import { citationCardGrid, type CitationCard } from '../citations/cards'
+import { Poster } from '@/components/Poster'
 import { communityHref } from '../communities/community'
 import { headingOf } from '../links/link-heading'
+import type { PosterSlide } from '../site/home-posters'
 import { messages, type Lang } from '../site/i18n'
-import { viewerListNotice } from './viewer-citations'
+import { nameWidth } from '../site/name-width'
 import { eventHref } from './viewer-events-frame'
 import type { ViewerTalks } from './viewer-talks'
 
@@ -11,41 +12,38 @@ const text = messages({
   ja: {
     sameEvent: (event: string) => `${event} のほかの発表`,
     sameCommunity: (community: string) => `${community} のほかのイベントの発表`,
-    viewEvent: 'イベントを見る',
-    viewCommunity: 'コミュニティを見る',
   },
   en: {
     sameEvent: (event: string) => `Other talks at ${event}`,
     sameCommunity: (community: string) =>
       `Talks at other events of ${community}`,
-    viewEvent: 'View the event',
-    viewCommunity: 'View the community',
   },
 })
 
 /**
- * One section: its heading with the way to the whole (F24-AC52), then the
- * cards. With no card it holds nothing at all, heading included
- * (F24-AC44). Its place stays, so /share.js can put a fresh one there
- * after a reader mutes or releases an author, as it does the citations.
+ * One section: a poster, as the top page has them (F24-AC54). Its name is the
+ * way to the whole, and what the slides under it are is said only to those who
+ * hear the page. With no slide it holds nothing at all, the name included
+ * (F24-AC44). Its place stays, so /share.js can put a fresh one there after a
+ * reader mutes or releases an author, as it does the citations.
  */
 const section = (
   name: 'same-event' | 'same-community',
-  head: Readonly<{ heading: string; href: string; label: string }> | null,
-  cards: readonly CitationCard[],
-  lang: Lang,
-  reserve: boolean,
+  gathering: Readonly<{ title: string; href: string; label: string }> | null,
+  slides: readonly PosterSlide[],
 ) => (
-  <div data-reader-lists={name}>
-    {head && cards.length > 0 && (
-      <section class="viewer-talks">
-        <div class="viewer-talks-head">
-          <h2 id={name}>{head.heading}</h2>
-          <a href={head.href}>{head.label}</a>
-        </div>
-        {reserve && viewerListNotice()}
-        {citationCardGrid(cards, lang, name, 4)}
-      </section>
+  <div class="posters" data-reader-lists={name}>
+    {gathering && slides.length > 0 && (
+      <Poster
+        poster={{
+          title: gathering.title,
+          width: nameWidth(gathering.title),
+          href: gathering.href,
+          slides,
+        }}
+        first={true}
+        label={gathering.label}
+      />
     )}
   </div>
 )
@@ -55,22 +53,20 @@ const section = (
  * same event (D-56 decides whether this section stands).
  */
 export const viewerSameEventFrame = (
-  talks: ViewerTalks,
+  { event, sameEvent }: ViewerTalks,
   lang: Lang,
-  reserve = false,
 ) => {
-  const { event } = talks
-  const t = text[lang]
+  const title = event && headingOf(event)
   return section(
     'same-event',
-    event && {
-      heading: t.sameEvent(headingOf(event)),
-      href: eventHref(event),
-      label: t.viewEvent,
-    },
-    talks.sameEvent,
-    lang,
-    reserve,
+    event && title
+      ? {
+          title,
+          href: eventHref(event),
+          label: text[lang].sameEvent(title),
+        }
+      : null,
+    sameEvent,
   )
 }
 
@@ -80,21 +76,17 @@ export const viewerSameEventFrame = (
  * a section of its own, the event's talks first.
  */
 export const viewerSameCommunityFrame = (
-  talks: ViewerTalks,
+  { event, sameCommunity }: ViewerTalks,
   lang: Lang,
-  reserve = false,
 ) => {
-  const community = talks.event?.community ?? null
-  const t = text[lang]
+  const community = event?.community ?? null
   return section(
     'same-community',
     community && {
-      heading: t.sameCommunity(community.name),
+      title: community.name,
       href: communityHref(community.handle),
-      label: t.viewCommunity,
+      label: text[lang].sameCommunity(community.name),
     },
-    talks.sameCommunity,
-    lang,
-    reserve,
+    sameCommunity,
   )
 }

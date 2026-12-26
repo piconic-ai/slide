@@ -189,7 +189,7 @@ function viewerList(tops: number[], original = false) {
   return { ...view, state, stop, notice, first }
 }
 
-test('F50-AC161: Given one distant viewer card, When its identity changes before approach, Then the empty notice is removed without a request', () => {
+test('F50-AC270: Given one distant viewer card, When its identity changes before approach, Then the empty notice is removed without a request', () => {
   const view = viewerList([2000])
   view.notice.remove.mockClear()
   view.cards[0].dataset.translationSlug = 'changed'
@@ -201,7 +201,7 @@ test('F50-AC161: Given one distant viewer card, When its identity changes before
   view.stop()
 })
 
-test('F50-AC159 F50-AC160: Given duplicate viewer titles, When identical fragments replace translated and pending cards, Then neither cached nor late text crosses the replacement', async () => {
+test('F50-AC269 F50-AC160: Given duplicate viewer titles, When identical fragments replace translated and pending cards, Then neither cached nor late text crosses the replacement', async () => {
   const view = viewerList([])
   const pending = cardAt(2000, 0)
   view.cards.push(cardAt(20, 0), cardAt(40, 0), pending)
@@ -235,7 +235,7 @@ test('F50-AC159 F50-AC160: Given duplicate viewer titles, When identical fragmen
   view.stop()
 })
 
-test('F50-AC159 F50-AC161: Given original at initial sync, When a viewer fragment arrives, Then the titles are immediately readable and only automatic mode posts them', async () => {
+test('F50-AC269 F50-AC270: Given original at initial sync, When a viewer fragment arrives, Then the titles are immediately readable and only automatic mode posts them', async () => {
   const view = viewerList([20], true)
   view.cards.push(cardAt(40, 1))
   view.removed()

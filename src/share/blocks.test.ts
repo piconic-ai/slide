@@ -98,7 +98,7 @@ async function readerList(cookie: string, name: 'cites' | 'cited-by') {
   const page = await followViewerLists(initial, (url) => get(url, cookie))
   const list =
     new RegExp(
-      `<div data-reader-lists="${name}">([\\s\\S]*?)</div>\\s*(?:<div data-reader-lists|</main>)`,
+      `<div data-reader-lists="${name}">([\\s\\S]*?)</div>\\s*(?:<div (?:class="posters" )?data-reader-lists|</main>)`,
     ).exec(page)?.[1] ?? ''
   return {
     cards: [

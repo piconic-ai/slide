@@ -427,9 +427,19 @@ export const slidePageStyle = html`<style>
 
   .slide-lists {
     grid-area: lists;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(44px, 5vw, 76px);
   }
   .slide-lists:has(> :is([data-reader-lists]:not(:empty), .viewer-talks)) {
-    margin-top: clamp(40px, 4vw, 64px);
+    margin-top: clamp(44px, 5vw, 76px);
+  }
+  .slide-lists :is(.citations h2, .viewer-talks-head) {
+    margin-top: 0;
+  }
+  /* Where they are read from takes no row of its own. */
+  .slide-lists > .viewer-lists-anchor {
+    position: absolute;
   }
 
   @media (max-width: 999px) {
@@ -523,6 +533,10 @@ export const slidePageStyle = html`<style>
       --slide: calc(100cqi + 2 * var(--pad));
       --edge: var(--pad);
       --clear: 16px;
+    }
+    /* It would begin a line of its own. */
+    .slide-words .viewer-event-dot {
+      display: none;
     }
     /* The marks are on the disc here, so a page of slides stands below it. */
     .slide-words .article-embed {
