@@ -67,7 +67,7 @@ beforeEach(() => {
   revision = 0
 })
 
-test('F03-AC156 and F02-AC55: Given a slide with a received version, When its page opens, Then the frames come in the order title, slides, share URL, article, related links, events presented at, downloads, deletion, with no publication or new-version frame', async () => {
+test('F03-AC240 and F02-AC55: Given a slide with a received version, When its page opens, Then the frames come in the order title, slides, share URL, colours, article, related links, events presented at, downloads, deletion, with no publication or new-version frame', async () => {
   await seedDeployment(db, 'talk')
   const body = await page()
   const order = [...body.matchAll(/data-deck-frame="([a-z-]+)"/g)].map(
@@ -77,6 +77,7 @@ test('F03-AC156 and F02-AC55: Given a slide with a received version, When its pa
     'title',
     'slide',
     'share-url',
+    'colours',
     'article',
     'links',
     'placed-pages',

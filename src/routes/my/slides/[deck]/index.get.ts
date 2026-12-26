@@ -10,6 +10,8 @@ import { defineHandler } from '@/zero/server'
 import { currentOwner } from '../../../../auth/owner-middleware'
 import { deckPageBody, deckPageTitle } from '../../../../decks/deck-page'
 import { externalUrlOf } from '../../../../decks/own-decks'
+import { coloursOf } from '../../../../decks/slide-colours'
+import { coverUrl } from '../../../../share/cover'
 import { deletionConfirmationOf } from '../../../../decks/deletion-confirmation'
 import { listOwnDecks } from '../../../../decks/own-decks-store'
 import {
@@ -106,6 +108,18 @@ export default defineHandler({ param: deckPathSchema })(async (
       {
         slug: deck.slug,
         name,
+        look: {
+          colours: summary?.colours ?? coloursOf(deck.id),
+          // Only readers of a public slide are given its cover.
+          coverUrl:
+            summary?.isPublic && summary.shown && contentBase
+              ? coverUrl(
+                  contentBase,
+                  summary.shown.deploymentId,
+                  summary.shown.coverPath,
+                )
+              : null,
+        },
         metadata: metadataViewOf(
           metadata,
           name,

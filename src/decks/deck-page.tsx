@@ -25,6 +25,7 @@ import { deletionFrame } from './deletion-frame'
 import { metadataFrame, type MetadataView } from './metadata-frame'
 import { downloadFrame } from './download-frame'
 import type { DownloadLink } from '../site/download-links'
+import { coloursFrame, type ColoursView } from './colours-frame'
 import { slideFrame } from './slide-frame'
 import { shareUrlFrame } from './share-url-frame'
 import type { SlugNotice } from './slug-name'
@@ -77,6 +78,8 @@ export type DeckPageView = Readonly<{
   source: 'hosted' | { kind: 'external'; published: boolean; url: string }
   metadata: MetadataView
   name: string
+  /** Its colours, and the cover they are shown around. */
+  look: Pick<ColoursView, 'colours' | 'coverUrl'>
   shareUrl: string | null
   /** What the deletion field asks the author to type. */
   deletionConfirm: string
@@ -108,6 +111,7 @@ export type DeckPageView = Readonly<{
  * - the slides: their versions with where publication stands, and the drop
  *   zone for a new version;
  * - before publication only, the way to change the end of the URL;
+ * - the colours of the slide's page;
  * - the article, the related links and the pages they list the slide on;
  * - downloads, when there are any;
  * - deletion.
@@ -197,6 +201,7 @@ export const deckPageBody = (view: DeckPageView, lang: Lang) => (
       },
       lang,
     )}
+    {coloursFrame({ slug: view.slug, title: view.name, ...view.look }, lang)}
     {articleFrame(view.slug, view.article, lang)}
     {linksFrame(
       {

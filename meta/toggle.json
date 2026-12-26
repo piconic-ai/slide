@@ -2,7 +2,7 @@
   "name": "toggle",
   "title": "Toggle",
   "category": "input",
-  "description": "A button that stays on until it is pressed again, from the BarefootJS registry and drawn as DESIGN.md says. Whoever uses it holds the state; its name says what pressing it does now.",
+  "description": "A button that stays on until it is pressed again, from the BarefootJS registry and drawn as DESIGN.md says. Whoever uses it holds the state. Its name is the same on and off: the state is read out beside it.",
   "tags": [
     "aria"
   ],
