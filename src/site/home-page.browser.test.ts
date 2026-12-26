@@ -495,20 +495,29 @@ test('F53-AC5, F53-AC6: Given a gathering on the top page, When the reader goes 
       const { left, top, width, height } = range.getBoundingClientRect()
       return [left, top, width, height]
     }
-    const begun: number[][] = []
+    const begun: { at: number[]; past: number }[] = []
     const { animate } = Element.prototype
     Element.prototype.animate = function (...how) {
       const moving = animate.apply(this, how)
       if (!this.matches('.poster-name')) return moving
       moving.pause()
-      begun.push(letters(this))
-      moving.play()
+      const start = { at: letters(this), past: -1 }
+      begun.push(start)
+      // How far the page reaches is known once it is drawn.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const { scrollWidth, clientWidth } = document.documentElement
+          start.past = scrollWidth - clientWidth
+          moving.play()
+        }),
+      )
       return moving
     }
     Object.assign(window, { letters })
     return begun
   })
-  const onPoster = page.locator('.poster > .poster-name').nth(1)
+  // On the right, where the box of so short a name would reach past the window.
+  const onPoster = page.locator('.poster > .poster-name').nth(2)
   const onItsPage = page.locator('.gathering > .poster-name')
   const atRest = async (name: Locator) => {
     await name.waitFor()
@@ -538,9 +547,11 @@ test('F53-AC5, F53-AC6: Given a gathering on the top page, When the reader goes 
   // Its letters set out as large as they were, from where they were.
   const starts = await begun.jsonValue()
   expect(starts).toHaveLength(2)
-  for (const [n, { at }] of [first, second].entries())
+  for (const [n, { at }] of [first, second].entries()) {
     for (const [side, was] of at.entries())
-      expect(Math.abs(starts[n]![side]! - was!)).toBeLessThan(1.5)
+      expect(Math.abs(starts[n]!.at[side]! - was!)).toBeLessThan(1.5)
+    expect(starts[n]!.past).toBe(0)
+  }
   expect(second.at[2]).toBeGreaterThan(first.at[2]!)
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
