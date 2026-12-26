@@ -338,6 +338,13 @@ test('F03-AC225: Given a wide screen, also one that is low for its width, When t
   const full = await box(page.getByRole('button', { name: '全画面' }))
   near(full.x + full.width, row.x + row.width)
   near(row.x + row.width, s.x + s.width)
+  // A mark is never filled, also under the pointer.
+  await page.getByRole('button', { name: '全画面' }).hover()
+  expect(
+    await page
+      .getByRole('button', { name: '全画面' })
+      .evaluate((mark) => getComputedStyle(mark).backgroundColor),
+  ).toBe('rgba(0, 0, 0, 0)')
   // What is written on a disc may be white, so all of it has to be there.
   const written = [
     [

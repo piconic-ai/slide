@@ -90,6 +90,12 @@ export const slidePageStyle = html`<style>
   .slide-page > .stage > :is(iframe, .deck-cover) {
     max-height: none;
   }
+  /* Where a slide is that cannot be shown here: as large as a slide. */
+  .slide-page > .stage > .source-fallback {
+    box-sizing: border-box;
+    aspect-ratio: 16 / 9;
+    min-height: 0;
+  }
 
   /* Each disc has its centre on a corner of the slide and its height as radius:
      9/16 of its width. */
@@ -142,6 +148,8 @@ export const slidePageStyle = html`<style>
     justify-items: start;
     gap: 12px;
     color: inherit;
+    font: 700 var(--text-label) / 1.4 var(--font-head);
+    text-decoration: none;
     overflow-wrap: anywhere;
   }
   .slide-page > .viewer-author .author-link > span:last-child {
@@ -150,10 +158,7 @@ export const slidePageStyle = html`<style>
   .slide-page > .viewer-author .author-face {
     width: 64px;
     height: 64px;
-    background: var(--background);
-    color: var(--foreground);
     font-size: 28px;
-    font-weight: 800;
   }
   .slide-page > .viewer-author a.viewer-edit,
   .slide-page
@@ -264,14 +269,6 @@ export const slidePageStyle = html`<style>
     display: flex;
     flex: none;
   }
-  .viewer-screens :is(.viewer-fullscreen-trigger, .viewer-vertical-trigger) {
-    width: 44px;
-    min-height: 44px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--foreground);
-  }
 
   /* What a reader does with the slide, on their disc: a mark and its word. Its
      menus lie over the slide, and on a phone it lies over the words' column. */
@@ -281,9 +278,8 @@ export const slidePageStyle = html`<style>
     grid-area: marks;
     align-self: end;
     justify-self: center;
+    display: grid;
     margin-right: calc(var(--page-edge) - var(--pad));
-    flex-flow: column nowrap;
-    gap: 0;
     color: var(--slide-reader-ink);
   }
   .slide-page > .viewer-actions :is(.sticky-trigger, summary) {
@@ -357,6 +353,10 @@ export const slidePageStyle = html`<style>
     container-type: inline-size;
     margin-top: 14px;
   }
+  /* A slide on another site turns its own pages: the words begin under it. */
+  .slide-page:not(:has(> .viewer-nav)) > .slide-words {
+    --below: 14px;
+  }
   /*
    * The disc, for the words, is a stack of floats: each is as wide as the disc
    * is at its top. Lines follow the circle itself. What cannot be cut to a
@@ -421,14 +421,6 @@ export const slidePageStyle = html`<style>
     background: var(--slide-reader-ground);
     color: var(--foreground);
   }
-  .slide-words .viewer-title h1 {
-    font-size: var(--text-medium);
-    line-height: 1.3;
-  }
-  .slide-words .viewer-description {
-    max-width: 720px;
-    margin-top: 12px;
-  }
   .slide-words .article-text {
     max-width: none;
   }
@@ -436,7 +428,7 @@ export const slidePageStyle = html`<style>
   .slide-lists {
     grid-area: lists;
   }
-  .slide-lists:has(> [data-reader-lists]:not(:empty)) {
+  .slide-lists:has(> :is([data-reader-lists]:not(:empty), .viewer-talks)) {
     margin-top: clamp(40px, 4vw, 64px);
   }
 

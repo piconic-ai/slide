@@ -23,6 +23,7 @@ function documentQuery(database: D1Database) {
       >`CASE WHEN ${decks.manual_description} IS NULL THEN ${externalSlides.original_description} ELSE nullif(${decks.manual_description}, '') END`,
       source: externalSlides.source_url,
       key: externalSlides.normalized_url,
+      colours: decks.colours,
       refusal: externalSlides.frame_refusal,
       coverImage: externalSlides.cover_image_url,
       coverExpires: externalSlides.cover_expires_at,
@@ -91,7 +92,7 @@ export async function ownDocumentForPreview(
 
 /**
  * The author's own slide that readers cannot open now, a draft or paused, at
- * its address (F47-AC49); null for anyone else, and when an operator hid it
+ * its address (F47-AC61); null for anyone else, and when an operator hid it
  * or suspended its author.
  */
 export async function readOwnUnpublishedDocument(

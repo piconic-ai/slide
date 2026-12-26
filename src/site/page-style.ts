@@ -1997,6 +1997,24 @@ export const pageStyle = html`<style>
   .action-menu .menu-items [hidden] {
     display: none;
   }
+  /* On a phone a menu hangs from what its button stands in, from the left edge
+     and no wider, so that it stays on the screen; a long item wraps. */
+  @media (max-width: 599px) {
+    .action-menu {
+      position: static;
+    }
+    .action-menu .menu-items {
+      top: calc(100% + 4px);
+      right: auto;
+      left: 0;
+      box-sizing: border-box;
+      max-width: 100%;
+    }
+    .action-menu .menu-items a,
+    .action-menu .menu-items button {
+      white-space: normal;
+    }
+  }
   .notes-list {
     max-width: 880px;
     margin: 20px 0 40px;

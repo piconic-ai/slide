@@ -84,7 +84,7 @@ async function openControl(trigger: Locator, opened: Locator, key?: string) {
     .toBe(true)
 }
 
-test('F48-AC14/15/24/49/52/53/55/56/57: Given a signed-in reader on an external slide, when they stick a note then the icon is filled and the note can be edited, deleted and restored', async () => {
+test('F48-AC14/15/24/49/52/53/55/56/57/92: Given a signed-in reader on an external slide, when they stick a note then the icon is filled and the note can be edited, deleted and restored', async () => {
   const page = await browser.newPage({ locale: 'ja-JP' })
   page.setDefaultTimeout(10_000)
   try {

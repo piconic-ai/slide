@@ -5,7 +5,7 @@ test('external documents mount one undo toast for signed-in readers', () => {
   const view = {
     title: 'Slides',
     player: null,
-    presenter: '',
+    author: { presenter: '' },
     source: 'https://example.org/talk',
     meetings: [],
     posts: [],

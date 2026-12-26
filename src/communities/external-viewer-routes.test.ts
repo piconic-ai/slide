@@ -13,6 +13,7 @@ import {
   testEnv,
 } from '../publication/test-support'
 import * as discovery from './external-oembed-client'
+import { coloursOf } from '../decks/slide-colours'
 import { addExternalTalk } from './external-talk-store'
 import { seedCommunity } from './test-communities'
 
@@ -158,7 +159,7 @@ test('F46-AC14: Given a Speaker Deck listing without a player, When opened, Then
   }
 })
 
-test('F50-AC3 F50-AC4: Given an external talk and translation switched on, When its viewer is opened in Japanese and in English, Then the page holds no translation notice and no way back to an original language', async () => {
+test('F47-AC62, F50-AC3, F50-AC4, F52-AC4: Given an external talk and translation switched on, When its viewer is opened in Japanese and in English, Then the page has the colours of its address, the presenter’s name without a link and no marks but the note, no translation notice and no way back to an original language', async () => {
   const bindings = {
     ...env,
     TRANSLATION_LIMITS: {
@@ -181,7 +182,7 @@ test('F50-AC3 F50-AC4: Given an external talk and translation switched on, When 
     meetingUrl: 'https://events.openwebconf.org/2026',
     url: 'https://talks.openwebconf.org/external-keynote',
     title: 'External keynote',
-    presenter: '',
+    presenter: 'Hanako Yamada',
     playerUrl: null,
   })
   if (talk.kind !== 'added') throw new Error('Could not list fixture')
@@ -203,6 +204,14 @@ test('F50-AC3 F50-AC4: Given an external talk and translation switched on, When 
     const html = await response.text()
     expect(html).toContain(`<html lang="${lang}"`)
     expect(html).toContain('External keynote')
+    const its = coloursOf('https://talks.openwebconf.org/external-keynote')
+    expect(html).toContain(`<body data-colours="${its}">`)
+    const presenter = /<p class="viewer-author">.*?<\/p>/s.exec(html)?.[0]
+    expect(presenter).toContain('<span>Hanako Yamada</span>')
+    expect(presenter).not.toContain('<a')
+    expect(html).toContain('sticky-trigger')
+    expect(html).not.toContain('share-menu')
+    expect(html).not.toContain('class="action-menu more-menu"')
     for (const marker of [
       'data-viewer-translation',
       '英語から自動翻訳',

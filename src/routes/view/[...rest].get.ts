@@ -17,6 +17,7 @@ import {
 } from '../../communities/external-document'
 import { readExternalDocument } from '../../communities/external-document-store'
 import { servicePage } from '../../site/service-page'
+import { coloursOf } from '../../decks/slide-colours'
 import { externalDocumentBody } from '../../communities/external-document-page'
 import { externalHttpUrl } from '../../communities/external-talk-input'
 import { documentPlayer } from '../../communities/external-document-player-routes'
@@ -147,7 +148,7 @@ export default defineHandler(
               slide: url.pathname + url.search,
             },
             title: first.title,
-            presenter: first.presenter,
+            author: { presenter: first.presenter },
             source: document.registered.url,
             player,
             meetings: meetingLinks,
@@ -164,6 +165,7 @@ export default defineHandler(
         'wide',
         {
           pageClass: 'viewer',
+          colours: coloursOf(normalizedUrlOf(document.registered.url)),
           upload: 'none',
           languageSwitchUrl: new URL(
             routeOf('GET /view', { query: { to: url.pathname + url.search } }),

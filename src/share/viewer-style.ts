@@ -154,12 +154,6 @@ export const viewerStyle = html`<style>
   ${raw(viewerNoticeCss)} .viewer-notice form {
     margin: 0;
   }
-  .viewer-notice-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-  }
   .viewer-notice-quiet {
     border-width: 1px;
     border-color: var(--border);
@@ -331,23 +325,10 @@ export const viewerStyle = html`<style>
   .fullscreen-exit[hidden] {
     display: none;
   }
-  /* The title and author on the left, the three actions on the right. */
-  .viewer-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px 16px;
-    margin-top: 16px;
-  }
-  .viewer-title {
-    flex: 1 1 320px;
-    min-width: 0;
-  }
   .viewer-title h1 {
     margin: 0;
-    font-size: var(--text-small);
-    line-height: 1.4;
+    font-size: var(--text-medium);
+    line-height: 1.3;
   }
   /*
    * The events under the title, one line each: the community's logo, the
@@ -398,37 +379,23 @@ export const viewerStyle = html`<style>
     height: 48px;
     font-size: 22px;
   }
-  .viewer-author {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-    margin: 8px 0 0;
-  }
-  .viewer-author .author-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    text-decoration: none;
-    font: 700 var(--text-label) / 1.4 var(--font-head);
-  }
   .end-follow .author-face,
   .viewer-author .author-face {
     position: relative;
     display: grid;
     place-items: center;
     flex: none;
-    width: 36px;
-    height: 36px;
     overflow: hidden;
     border-radius: var(--radius-full);
     background: var(--secondary);
-    font-size: var(--text-note);
-    font-weight: 700;
-    font-family: var(--font-head);
-    line-height: 1.2;
+    color: var(--foreground);
+    font: 700 var(--text-note) / 1.2 var(--font-head);
     text-transform: uppercase;
+  }
+  /* On a disc, whose colour a grey would sink into. */
+  .viewer-author .author-face {
+    background: var(--background);
+    font-weight: 800;
   }
   .end-follow .author-face img,
   .viewer-author .author-face img {
@@ -437,39 +404,6 @@ export const viewerStyle = html`<style>
     width: 100%;
     height: 100%;
     object-fit: cover;
-  }
-  /* A secondary pill. Following is the quieter form. */
-  .viewer-author a:is([data-viewer-relation='follow'], [data-follow-handle]),
-  .viewer-author a[data-login-prompt='follow'] {
-    display: inline-flex;
-    align-items: center;
-    box-sizing: border-box;
-    min-height: 44px;
-    padding: 8px 18px;
-    border: var(--line) solid var(--input);
-    border-radius: var(--radius-full);
-    background: var(--background);
-    color: var(--foreground);
-    font: 700 var(--text-note) / 1.2 var(--font-head);
-    text-decoration: none;
-  }
-  .viewer-author
-    a:is(
-      [data-viewer-relation='follow'],
-      [data-follow-handle]
-    )[data-following='true'] {
-    background: var(--on);
-  }
-  @media (hover: hover) {
-    .viewer-author
-      a:is(
-        [data-viewer-relation='follow'],
-        [data-follow-handle],
-        [data-login-prompt='follow']
-      ):not([data-following='true']):hover {
-      background: var(--primary);
-      color: var(--primary-foreground);
-    }
   }
   .viewer-author
     a:is([data-viewer-relation='follow'], [data-follow-handle])[hidden] {
@@ -480,27 +414,23 @@ export const viewerStyle = html`<style>
     opacity: 0.6;
   }
   .viewer-description {
-    max-width: 40em;
-    margin: 16px 0 0;
+    margin: 12px 0 0;
     white-space: pre-line;
   }
   .viewer-vertical-trigger,
-  .viewer-fullscreen-trigger,
-  .sticky-trigger {
+  .viewer-fullscreen-trigger {
     display: inline-grid;
     place-items: center;
     width: 44px;
-    height: 44px;
+    min-height: 44px;
     padding: 0;
+    border: 0;
     border-radius: var(--radius-full);
   }
-  .sticky-trigger[data-has-note],
-  .sticky-trigger[data-has-note]:hover {
-    background: var(--foreground);
-    color: var(--background);
-  }
-  .sticky-trigger[hidden] {
-    display: none;
+  /* Also under the pointer, where a button of its kind is filled. */
+  .viewer-screens :is(.viewer-vertical-trigger, .viewer-fullscreen-trigger) {
+    background: none;
+    color: var(--foreground);
   }
   .viewer-vertical-trigger::before,
   .viewer-fullscreen-trigger::before {
@@ -511,27 +441,6 @@ export const viewerStyle = html`<style>
   }
   .viewer-fullscreen-trigger::before {
     mask: url('/fullscreen.svg') center / contain no-repeat;
-  }
-  /* Only on the pages of slides on other sites: a round button, with its word
-     read out and not shown. */
-  .viewer-layout[data-side] :is(.sticky-mark, .share-mark) {
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2.4;
-    stroke-linejoin: round;
-  }
-  .viewer-layout[data-side] .share-mark {
-    display: none;
-  }
-  .viewer-layout[data-side] .sticky-trigger > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
   .sticky-dialog:has(.note-menu:not([hidden])) {
     overflow: visible;
@@ -590,12 +499,6 @@ export const viewerStyle = html`<style>
     flex-direction: column;
   }
   /* The actions wrap onto a row of their own on a narrow screen. */
-  .viewer-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-  }
   .viewer-reading {
     display: contents;
   }
@@ -891,7 +794,6 @@ export const viewerStyle = html`<style>
   }
   .viewer-lists-anchor {
     display: block;
-    grid-area: cites;
     width: 1px;
     height: 1px;
     pointer-events: none;
@@ -928,32 +830,6 @@ export const viewerStyle = html`<style>
     margin: 16px 0 0;
     color: var(--muted-foreground);
     font-size: var(--text-note);
-  }
-  /*
-   * Where the parts go. The markup has one order: slide, title and actions,
-   * the side (author, description, related links, citations), then the
-   * article. On a screen 760px wide or narrower the stack takes the side's
-   * parts one by one and puts the article before the citations.
-   */
-  .viewer-layout[data-side] {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      'slide'
-      'nav'
-      'title'
-      'author'
-      'desc'
-      'links'
-      'article'
-      'cites'
-      'citedby';
-  }
-  .viewer-side {
-    display: contents;
-  }
-  .viewer-layout[data-side] > .stage {
-    grid-area: slide;
   }
   .viewer-page-controls {
     display: flex;
@@ -1082,157 +958,7 @@ export const viewerStyle = html`<style>
       font-size: 13px;
     }
   }
-  .viewer-layout > .viewer-head {
-    grid-area: title;
-  }
-  .viewer-side > .viewer-author {
-    grid-area: author;
-  }
-  .viewer-side > .viewer-description {
-    grid-area: desc;
-  }
-  .viewer-side > .related-links {
-    grid-area: links;
-  }
-  .viewer-side > [data-reader-lists='cites'] {
-    grid-area: cites;
-  }
-  .viewer-side > [data-reader-lists='cited-by'] {
-    grid-area: citedby;
-  }
-  .viewer-layout > .viewer-article {
-    grid-area: article;
-  }
-  /* A grid item is not a block: keep the long words inside the column. */
-  .viewer-layout > *,
-  .viewer-side > * {
-    min-width: 0;
-  }
-  /*
-   * Wider than 760px: the wide layout, at most 1600px across and centered.
-   * The slides span that width with square corners; under them the title
-   * and the article stand on the left, and the side (author, description,
-   * related links, citations) stays in view on the right. With nothing for
-   * the side but the author (data-side="false"), the right column stays
-   * empty, so the title starts at the same left edge on every slide.
-   */
-  @media (min-width: 761px) {
-    main:has(.viewer-layout[data-side]) {
-      max-width: 1600px;
-      margin-inline: auto;
-      padding-inline: 0;
-    }
-    main:has(.viewer-layout[data-side]) .viewer-notice,
-    main:has(.viewer-layout[data-side]) .viewer-talks {
-      margin-inline: var(--pad);
-    }
-    .viewer-layout[data-side] {
-      padding-inline: var(--pad);
-      column-gap: 32px;
-    }
-    /*
-     * The page's top padding keeps the slides off the header's rule. The
-     * height cap takes those 24px back, so the title row stays where it was
-     * on the first screen.
-     */
-    .viewer-layout[data-side] > .stage {
-      margin: 0 calc(-1 * var(--pad));
-    }
-    .viewer-layout[data-side] .stage > iframe:not(:fullscreen),
-    .viewer-layout[data-side] .stage > .deck-cover {
-      max-height: calc(100vh - 254px);
-      max-height: calc(100dvh - 254px);
-    }
-    .viewer-layout[data-side='true'] {
-      grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
-      grid-template-rows: auto auto auto 1fr;
-      grid-template-areas:
-        'slide slide'
-        'nav nav'
-        'title side'
-        'article side';
-    }
-    .viewer-layout[data-side='true'] .viewer-side {
-      display: block;
-      grid-area: side;
-      align-self: start;
-      position: sticky;
-      top: 16px;
-      margin-top: 16px;
-      max-height: calc(100vh - 32px);
-      max-height: calc(100dvh - 32px);
-      overflow-y: auto;
-    }
-    .viewer-layout[data-side='true'] > .viewer-article {
-      margin-top: 8px;
-    }
-    .viewer-layout[data-side='true'] .viewer-side > .viewer-author {
-      margin-top: 0;
-    }
-    .viewer-layout .viewer-side > .related-links {
-      margin-top: 24px;
-    }
-    .viewer-layout .viewer-side .citations h2 {
-      margin-top: 32px;
-    }
-    /* Beside the article, the side holds one card across, as wide as the column. */
-    .viewer-layout .viewer-side .deck-grid-4 {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 16px;
-    }
-    /*
-     * No side: the same left column, with the author under the title. The
-     * title row spans both columns, so the actions sit at the right edge.
-     */
-    .viewer-layout[data-side='false'] .viewer-lists-anchor {
-      grid-area: author;
-      align-self: end;
-    }
-    .viewer-layout[data-side='false'] {
-      grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
-      grid-template-areas:
-        'slide slide'
-        'nav nav'
-        'title title'
-        'author .'
-        'article .';
-    }
-  }
   @media (max-width: 599px) {
-    .page.viewer {
-      padding-top: 0;
-    }
-    /* With no top padding, the notice would touch the header. */
-    .viewer-notice {
-      margin-top: 16px;
-    }
-    /* The stage runs edge to edge. */
-    .stage {
-      margin: 0 calc(-1 * var(--pad));
-    }
-    /*
-     * The actions sit in a row of their own, from the left edge. A menu
-     * hangs from that row, not from its button, so it stays on the screen.
-     */
-    .viewer-actions {
-      position: relative;
-      flex-basis: 100%;
-    }
-    .action-menu {
-      position: static;
-    }
-    .action-menu .menu-items {
-      top: calc(100% + 4px);
-      right: auto;
-      left: 0;
-      box-sizing: border-box;
-      max-width: 100%;
-    }
-    /* A long item wraps instead of widening the menu past the screen. */
-    .action-menu .menu-items a,
-    .action-menu .menu-items button {
-      white-space: normal;
-    }
     .action-menu .mute-item {
       white-space: normal;
     }
