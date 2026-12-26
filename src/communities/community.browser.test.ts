@@ -79,6 +79,9 @@ async function open(
   width: number,
   javaScriptEnabled = true,
   cover?: (route: Route) => Promise<void> | void,
+  until: 'domcontentloaded' | 'load' | 'networkidle' = cover
+    ? 'load'
+    : 'networkidle',
 ): Promise<Page> {
   const page = await browser.newPage({
     javaScriptEnabled,
@@ -104,9 +107,7 @@ async function open(
       body: Buffer.from(await response.arrayBuffer()),
     })
   })
-  await page.goto(`${TEST_ORIGIN}${path}`)
-  // A cover request that never answers keeps the network busy.
-  await page.waitForLoadState(cover ? 'domcontentloaded' : 'networkidle')
+  await page.goto(`${TEST_ORIGIN}${path}`, { waitUntil: until })
   return page
 }
 
@@ -256,9 +257,10 @@ test.each([
   'F46-AC49, F46-AC52: Given external covers on %s, When their image is pending, fails or loads, Then the name shows only without an image',
   async (path, listed, waiting, face) => {
     let asked = 0
-    const pending = await open(path, 1280, true, () => {
-      asked++
-    })
+    // While no cover is answered, the page may never be loaded: now and then
+    // Chromium waits for one, though it is asked for late.
+    const wait = () => void asked++
+    const pending = await open(path, 1280, true, wait, 'domcontentloaded')
     const link = (page: Page) =>
       page.getByRole('link', { name: 'External mixed 1', exact: true })
     await link(pending).scrollIntoViewIfNeeded()
