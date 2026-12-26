@@ -4,6 +4,7 @@ import { OWNER_COOKIE } from '../auth/config'
 import { currentOwner } from '../auth/owner-middleware'
 import { canShareHome } from '../site/home-cache'
 import { sharedHomeResponse } from '../site/home-cache-routes'
+import { pressesOf, withoutPresses } from '../site/home-presses'
 import { renderHome } from '../site/home-render-routes'
 import { isMaintenance } from '../maintenance/switch'
 import { langOf } from '../site/lang'
@@ -12,11 +13,16 @@ import { defineHandler, HomeEnv } from '../site/home-shared-routes'
 export default defineHandler(async (c) => {
   const lang = langOf(c)
   const url = new URL(c.req.url)
+  // After "show more" the page is still the same for every visitor (F53-AC11),
+  // but what they share is the page before it.
   const eligible =
     !c.get('noticeShown') &&
     !isMaintenance(c.env.MAINTENANCE) &&
-    canShareHome(c.req.raw, c.env.PUBLIC_ORIGIN)
-  if (eligible) {
+    canShareHome(
+      new Request(withoutPresses(url), c.req.raw),
+      c.env.PUBLIC_ORIGIN,
+    )
+  if (eligible && pressesOf(url).length === 0) {
     const cached = await sharedHomeResponse(c, lang)
     if (cached) return cached
   }
