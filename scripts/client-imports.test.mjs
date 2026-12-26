@@ -86,7 +86,7 @@ test('Given all that is built for the browser, when what it loads is followed, t
     expect.arrayContaining([
       'src/drops/browser.ts',
       'src/offline/sw-client.ts',
-      'src/site/router-entry.ts',
+      'src/site/router-client.ts',
     ]),
   )
   expect([...components, ...entries].flatMap(waysOut)).toEqual([])
