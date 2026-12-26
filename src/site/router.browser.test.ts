@@ -1060,12 +1060,16 @@ test.each([
   // It shows the picture of a slide on another site.
   ['/link/meet.example/1', false],
 ])(
-  'F44-AC58: Given the page %s, When the reader moves to the top page and back, Then the page is loaded whole (%s) unless it may show the images of any site as well, and the move away reuses a compatible stylesheet',
+  'F44-AC58: Given the page %s, When the reader moves within it, to the top page and back, Then the page is loaded whole (%s) unless it may show the images of any site as well, and the move away reuses a compatible stylesheet',
   async (from, whole) => {
     await withPage(ownerSession, async (page) => {
       await page.goto(`${TEST_ORIGIN}${from}`)
       await waitForHeader(page)
       await mark(page)
+      // A place within the page has an entry that no page has marked.
+      await page.evaluate(() => {
+        location.hash = 'somewhere'
+      })
       await follow(page, 'a.brand')
       await expect.poll(() => path(page), SETTLE).toBe('/')
       await waitForHeader(page)

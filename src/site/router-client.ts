@@ -7,13 +7,16 @@ import { BF_HOST, BF_SCOPE } from '@barefootjs/shared'
 import type { SESSION_HINT_KEY } from './account-menu-client'
 import { mountOpenSlides } from './open-slide-client'
 import {
-  entryOfPage,
-  markedEntry,
-  movesInFrame,
-  pageOfEntry,
-  policyCovers,
-  regionHasForm,
-} from './router-policy'
+  arrive,
+  expectPage,
+  goBack,
+  goOn,
+  isOnScreen,
+  isReturning,
+  readAnew,
+  settle,
+} from './page-entries-client'
+import { movesInFrame, policyCovers, regionHasForm } from './router-policy'
 
 /**
  * What /share.js offers to the scripts that bind to the page's own markup:
@@ -53,46 +56,35 @@ const asking = (init?: RequestInit): RequestInit | undefined => {
 }
 
 /**
- * The policy of the page on screen, which a page moved in runs under. It is
- * asked for once, by a request that reads no body, and after that it is the
- * policy of the page last moved in. Null where it is not known.
+ * The policy this document was loaded with. Every page moved in runs under it, and
+ * a reader who goes back or on finds any page there that it covers. It is asked
+ * for once, by a request that reads no body. Null where it is not known.
  */
-let here: string | null | undefined
-const policyOfPageOnScreen = async () => {
+const loaded = location.href
+let ofDocument: string | null | undefined
+const policyOfDocument = async () => {
   try {
-    const response = await window.fetch(
-      location.href,
-      asking({ method: 'HEAD' }),
-    )
+    const response = await window.fetch(loaded, asking({ method: 'HEAD' }))
     return response.headers.get('Content-Security-Policy')
   } catch {
     return null
   }
 }
+/** A link leads on from the policy of the page last moved in (F44-AC58). */
+let ofPage: string | null | undefined
 /** What the pages asked for said about themselves, until one is moved in. */
 const policies = new Map<string, string>()
 const withoutHash = (href: string) => href.split('#')[0] ?? href
 
 /**
- * The page on screen leaves its mark on the history entries it stands on.
- * Every page moved in gets a new mark; entries the page adds itself
- * (vertical reading) carry the state over, and with it the mark. The entries
- * outlive the document: a page that is read anew keeps the mark it finds, which
- * its other entries have too, and a new mark says of which document it is, not to
- * be taken for one that another document left.
+ * Answers for a page that is not to be moved in. The router follows a link to it.
+ * An entry gone back to is read anew here: followed, it would lose its place.
  */
-const thisDocument = Math.random().toString(36).slice(2)
-let moves = 0
-let shown = ''
-const markPageOnScreen = (mark = `${thisDocument}.${(moves += 1)}`) => {
-  shown = mark
-  try {
-    history.replaceState(markedEntry(history.state, shown), '')
-  } catch {
-    // Unmarked, going back to the entry loads the page again, as before.
-  }
+const loadWhole = () => {
+  if (!isReturning()) return new Response(null, { status: 409 })
+  readAnew()
+  return new Promise<Response>(() => {})
 }
-markPageOnScreen(pageOfEntry(history.state))
 
 const options: RouterOptions = {
   // A page moved in runs under the policy of the page before it, so a page
@@ -106,28 +98,33 @@ const options: RouterOptions = {
         .querySelector('link[data-service-stylesheet]')
         ?.getAttribute('href') ?? null
     if (response.headers.get('X-Service-Stylesheet') !== stylesheet)
-      return new Response(null, { status: 409 })
+      return loadWhole()
     const incoming = response.headers.get('Content-Security-Policy')
-    here ??= await policyOfPageOnScreen()
+    ofDocument ??= await policyOfDocument()
+    const here = isReturning() ? ofDocument : (ofPage ?? ofDocument)
     const hasForm = regionHasForm(await response.clone().text())
     if (
       incoming === null ||
       here === null ||
       !policyCovers(here, incoming, hasForm)
     )
-      return new Response(null, { status: 409 })
+      return loadWhole()
     policies.set(withoutHash(response.url), incoming)
+    expectPage()
     return response
   },
-  shouldIntercept: (link) =>
-    movesInFrame({
+  shouldIntercept: (link) => {
+    const isMove = movesInFrame({
       href: link.href,
       from: location.href,
       router: link.dataset.bfRouter,
       download: link.hasAttribute('download'),
       target: link.getAttribute('target'),
       rel: link.getAttribute('rel'),
-    }),
+    })
+    if (isMove) goOn()
+    return isMove
+  },
   // Nothing is fetched ahead of a click: a page may answer for the one who
   // asks (an author's own slides start a one-time session when read), and
   // a page kept for a few seconds could outlive what it showed.
@@ -137,8 +134,8 @@ const options: RouterOptions = {
   // The client runtime is the one the components were built against; it is
   // loaded only when the page that moved in has components.
   rehydrate: async (region) => {
-    markPageOnScreen()
-    here = policies.get(withoutHash(location.href)) ?? null
+    settle()
+    ofPage = policies.get(withoutHash(location.href))
     if (hasIslands(region)) {
       const runtime = await import('@barefootjs/client/runtime')
       runtime.rehydrateScope(region)
@@ -146,6 +143,7 @@ const options: RouterOptions = {
     slidePage()?.mount(region)
   },
   dispose: async (region) => {
+    arrive()
     if (hasIslands(region)) {
       const runtime = await import('@barefootjs/client/runtime')
       runtime.disposeScope(region)
@@ -161,7 +159,8 @@ const options: RouterOptions = {
 // the event.
 let router: ReturnType<typeof startRouter> | undefined
 window.addEventListener('popstate', (event) => {
-  if (!router || !entryOfPage(event.state, shown)) return
+  if (!isOnScreen(event.state)) return goBack()
+  if (!router) return
   router.stop()
   router = startRouter(options)
 })

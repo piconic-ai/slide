@@ -320,8 +320,10 @@ test('F44-AC13, F44-AC14, F44-AC25, F44-AC39, F44-AC43, F53-AC11: Given six gath
   }
   for (let n = 1; n <= 8; n += 1) await talk(100 + n, `Alone ${n}`)
   let down = true
+  let held: Promise<void> | undefined
   const { page } = await openPage(browser, env, '/', {
     down: (_method, path) => down && path.startsWith('/api/'),
+    hold: (_method, path) => (path === '/' ? held : undefined),
   })
   const list = page.locator('.home-slides')
   const cards = list.locator('a.slide')
@@ -367,19 +369,83 @@ test('F44-AC13, F44-AC14, F44-AC25, F44-AC39, F44-AC43, F53-AC11: Given six gath
   expect(await shown()).toEqual(all)
   const last = page.locator('.home-slides a.slide').last()
   await last.scrollIntoViewIfNeeded()
-  const left = await page.evaluate(() => window.scrollY)
+  const place = () => page.evaluate(() => window.scrollY)
+  const left = await place()
   await last.click()
   await page.locator('main .slide-page').waitFor()
   await page.goBack()
   await posters(page).first().waitFor()
   expect(await shown()).toEqual(all)
-  await expect.poll(() => page.evaluate(() => window.scrollY), POLL).toBe(left)
+  await expect.poll(place, POLL).toBe(left)
   // By the router, which reads the page of a gathering in place of this one.
-  await page.locator('.poster-name a').last().click()
+  const name = page.locator('.poster-name a').last()
+  await name.scrollIntoViewIfNeeded()
+  const drawn = await page.evaluateHandle(() => {
+    const places: string[] = []
+    const look = () => {
+      const page = document.querySelector('.gathering') ? 'gathering' : 'top'
+      const now = `${page} ${Math.round(window.scrollY)}`
+      if (places.at(-1) !== now) places.push(now)
+      requestAnimationFrame(look)
+    }
+    look()
+    return places
+  })
+  const [here = ''] = await drawn.jsonValue()
+  expect(here).not.toBe('top 0')
+  await name.click()
+  await expect.poll(() => drawn.jsonValue(), POLL).toHaveLength(2)
+  const settled = () =>
+    page.waitForFunction(
+      () => !document.documentElement.hasAttribute('data-bf-navigating'),
+    )
+  await settled()
+  /** Goes back while the top page is slow to come. */
+  const goBack = async () => {
+    const { promise, resolve: letGo } = Promise.withResolvers<void>()
+    held = promise
+    await page.goBack()
+    await page.evaluate(async () => {
+      for (let frame = 0; frame < 3; frame += 1)
+        await new Promise(requestAnimationFrame)
+    })
+    letGo()
+  }
+  await goBack()
+  await expect.poll(() => drawn.jsonValue(), POLL).toHaveLength(3)
+  await settled()
+  // In place at once, with nothing scrolled before the other page is there.
+  expect(await drawn.jsonValue()).toEqual([here, 'gathering 0', here])
+  expect(await shown()).toEqual(all)
+
+  // The same from another place, once the reader has gone on again.
+  await page.evaluate(() => window.scrollBy(0, -300))
+  await expect.poll(() => drawn.jsonValue(), POLL).toHaveLength(4)
+  const there = (await drawn.jsonValue()).at(-1)!
+  await page.goForward()
+  await expect.poll(() => drawn.jsonValue(), POLL).toHaveLength(5)
+  await settled()
+  await goBack()
+  await expect.poll(() => drawn.jsonValue(), POLL).toHaveLength(6)
+  await settled()
+  expect((await drawn.jsonValue()).slice(3)).toEqual([
+    there,
+    'gathering 0',
+    there,
+  ])
+
+  // The gathering is read anew, and runs under a policy that is not enough for
+  // the top page, which is then loaded whole.
+  await page.goForward()
   await page.locator('.gathering').waitFor()
+  await settled()
+  await page.reload()
   await page.goBack()
   await posters(page).first().waitFor()
-  expect(await shown()).toEqual(all)
+  // The faces come after it, and may move the page by some lines.
+  await expect
+    .poll(async () => Math.abs((await place()) - Number(there.slice(4))), POLL)
+    .toBeLessThan(60)
   await page.context().close()
 }, 60_000)
 
