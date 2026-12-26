@@ -202,6 +202,7 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
       // The address tells it apart, as on the posters.
       colours: deckColours({ id: doc.key, colours: doc.colours }),
       upload: 'none',
+      opened: 'slide',
       head: html`${view.head ?? ''}${
         doc.description
           ? html`<meta name="description" content="${doc.description}" />

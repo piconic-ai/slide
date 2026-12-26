@@ -752,6 +752,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
       pageClass: 'viewer',
       colours: view.colours,
       upload: 'none',
+      opened: 'slide',
       head: viewerHead(name, deckUrl, view),
     },
   )

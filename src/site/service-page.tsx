@@ -7,6 +7,7 @@ import type { Context } from 'hono'
 import { html } from 'hono/html'
 import { href as stylesheet } from '../../dist/service-css.json'
 import { SiteFooter } from '@/components/SiteFooter'
+import { openedSlideScript } from '../share/opened-slide-page'
 import { serviceHeader } from './service-header'
 import type { Lang } from './i18n'
 import { langOf } from './lang'
@@ -33,6 +34,8 @@ export async function servicePage(
     pageClass?: string
     /** Of the slide the page is about, for its header as well. */
     colours?: SlideColours
+    /** Whether a list may lead here by the cover of a slide (F53-AC4). */
+    opened?: 'slide'
     languageSwitchUrl?: URL
     fullNavigation?: boolean
   } = {},
@@ -40,12 +43,18 @@ export async function servicePage(
   context.header('X-Service-Stylesheet', stylesheet)
   const lang = langOf(context)
   const url = options.languageSwitchUrl ?? new URL(context.req.url)
+  if (options.opened) context.header('Vary', 'Sec-Fetch-Site', { append: true })
+  const opened =
+    options.opened !== undefined &&
+    context.req.header('Sec-Fetch-Site') === 'same-origin'
   const document = (
     <RequestContext.Provider value={context}>
       <html lang={lang}>
         <head>
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
+          {/* Ahead of the stylesheet, which it would wait for. */}
+          {opened && openedSlideScript(true)}
           <title lang={options.titleLang}>
             {title} - {SERVICE_NAME}
           </title>
@@ -56,7 +65,7 @@ export async function servicePage(
           {options.fullNavigation ? (
             <script src="/share.js" defer></script>
           ) : (
-            <PageScripts />
+            <PageScripts opened={opened} />
           )}
         </head>
         <body data-colours={options.colours}>

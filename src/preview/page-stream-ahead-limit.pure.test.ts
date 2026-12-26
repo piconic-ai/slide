@@ -32,6 +32,7 @@ test('F50-AC198: Given a two-page deck with a readable third root, When page one
       },
     },
     NodeFilter: { SHOW_TEXT: 4 },
+    requestAnimationFrame: () => 0,
     MutationObserver: class {
       observe() {}
     },

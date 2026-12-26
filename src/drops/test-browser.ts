@@ -48,6 +48,21 @@ async function fulfillWorkerResponse(
   })
 }
 
+/** What the browser sends with a request, as the Worker is to read it. */
+async function headersFor(request: ReturnType<Route['request']>) {
+  const headers = await request.allHeaders()
+  // Miniflare's asset proxy refuses an Origin outside its own hostnames,
+  // which module scripts send; the service itself reads it on a POST.
+  if (['GET', 'HEAD'].includes(request.method())) delete headers.origin
+  else headers.origin = TEST_ORIGIN
+  // Chromium adds where a page is asked for from, but tells no test.
+  if (request.isNavigationRequest() && !request.frame().parentFrame()) {
+    const ours = request.frame().url().startsWith(TEST_ORIGIN)
+    headers['sec-fetch-site'] ??= ours ? 'same-origin' : 'none'
+  }
+  return headers
+}
+
 /**
  * A page of the service with its requests answered by the Worker, for tests
  * of the drop zone. The session cookie is HttpOnly and host-bound, so it is
@@ -120,11 +135,7 @@ export async function openPage(
       exchanges.push({ method, path: url.pathname, status: 503 })
       return route.fulfill({ status: 503, body: '' })
     }
-    const headers = await request.allHeaders()
-    // Miniflare's asset proxy refuses an Origin outside its own hostnames,
-    // which module scripts send; the service itself reads it on a POST.
-    if (method === 'GET' || method === 'HEAD') delete headers.origin
-    else headers.origin = TEST_ORIGIN
+    const headers = await headersFor(request)
     const cookie = signedInAs ?? options.cookie
     if (cookie && !content) headers.cookie = cookie
     const response = await server.fetch(

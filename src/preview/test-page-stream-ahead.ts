@@ -59,6 +59,7 @@ export function frame(peitho = false) {
     addEventListener: listen,
     HTMLElement: Root,
     NodeFilter: { SHOW_TEXT: 4 },
+    requestAnimationFrame: () => 0,
     MutationObserver: class {
       observe() {}
       disconnect() {}

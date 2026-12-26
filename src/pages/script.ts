@@ -34,6 +34,11 @@ export const READING_MESSAGE = 'slide:reading'
 export const OPENED_MESSAGE = 'slide:opened'
 /** The viewer's question, for a viewer that started listening late. */
 export const PAGE_REQUEST = 'slide:page-request'
+/**
+ * The slides have drawn something, and need no cover any more (F53-AC4). They say
+ * their page long before that: this script runs ahead of all of theirs.
+ */
+export const SHOWN_MESSAGE = 'slide:shown'
 /** The viewer asks for the signature of the visible page. */
 export const SIGN_REQUEST = 'slide:sign-request'
 /** The slides return the signature with the request id. */
@@ -226,6 +231,21 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   const announce = () => {
     if (!viewed) return
     if (storedAt > 0) parent.postMessage({ type: ${JSON.stringify(OFFLINE_MESSAGE.stored)}, at: storedAt }, ${JSON.stringify(viewerOrigin)})
+  }
+  let shown = false
+  const drawn = () => {
+    if (shown || !viewed) return
+    shown = true
+    parent.postMessage({ type: ${JSON.stringify(SHOWN_MESSAGE)} }, ${JSON.stringify(viewerOrigin)})
+  }
+  if (window.PerformanceObserver?.supportedEntryTypes?.includes('paint')) {
+    new PerformanceObserver((list) => {
+      if (list.getEntriesByName('first-contentful-paint').length) drawn()
+    }).observe({ type: 'paint', buffered: true })
+  } else {
+    // An older WebKit does not tell. What is there in one frame is drawn by the next.
+    const look = () => requestAnimationFrame(document.body?.firstElementChild || document.readyState === 'complete' ? drawn : look)
+    look()
   }
   let readingMode = 'off'
   // Hash the full value so changes in the middle of long data URLs affect

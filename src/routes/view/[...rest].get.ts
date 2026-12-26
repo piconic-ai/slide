@@ -165,6 +165,7 @@ export default defineHandler(
         'wide',
         {
           pageClass: 'viewer',
+          opened: 'slide',
           colours: coloursOf(normalizedUrlOf(document.registered.url)),
           upload: 'none',
           languageSwitchUrl: new URL(
