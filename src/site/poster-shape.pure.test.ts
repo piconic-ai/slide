@@ -74,27 +74,45 @@ test('F44-AC53: Given a poster of more than eight slides, When it is drawn, Then
   )
 })
 
+/** What a browser takes from the sizes of a cover in a window, in pixels. */
+function toldIn(sizes: string, width: number, height: number) {
+  const holds = (feature: string) => {
+    const [name, value] = feature.slice(1, -1).split(': ') as [string, string]
+    if (name === 'orientation') return height >= width
+    const side = name.endsWith('width') ? width : height
+    return name.startsWith('min')
+      ? side >= parseInt(value)
+      : side <= parseInt(value)
+  }
+  const rule = sizes
+    .split(/, (?=\(m|\d+px$)/)
+    .map((each) => /^((?:\([a-z-]+: [^)]+\)(?: and )?)*) ?(.+)$/.exec(each)!)
+    .find(([, screen]) => screen!.split(' and ').filter(Boolean).every(holds))!
+  const inPixels = rule[2]!
+    .replace('calc', '')
+    .replace(/([\d.]+)vw/g, (_, n) => `${(n * width) / 100}`)
+    .replace(/([\d.]+)svh/g, (_, n) => `${(n * height) / 100}`)
+    .replaceAll('px', '')
+  const clamp = (least: number, value: number, most: number) =>
+    Math.max(least, Math.min(value, most))
+  return new Function('min', 'clamp', `return ${inPixels}`)(Math.min, clamp)
+}
+
 test.each([
   [1280, 720, 8, (931.6 - 18) / 4],
   [1280, 1000, 8, (985.6 - 18) / 4],
   [800, 700, 8, (520 - 18) / 4],
   [1920, 1200, 3, (1520 - 12) / 3],
   [1920, 1200, 1, (1520 - 6) / 2],
+  // From edge to edge: a phone held sideways, and a tablet held upright.
+  [844, 390, 1, (784 - 6) / 2],
+  [820, 1180, 8, (760 - 18) / 4],
+  [390, 844, 1, 120],
 ])(
-  'F24-AC55: Given a window of %ix%i and %i slides under a slide, When a cover is drawn, Then the browser is told its width in the column of the slide',
+  'F24-AC55: Given a window of %ix%i and %i slides under a slide, When a cover is drawn, Then the browser is told its width there',
   (width, height, slides, cover) => {
-    const told = /^\(min-width: 761px\) calc(\(.+?\) \/ \d\))/.exec(
-      coverSizes(slides, 'slide')!,
-    )![1]
-    const inPixels = told!
-      .replace(/([\d.]+)vw/g, (_, n) => `${(n * width) / 100}`)
-      .replace(/([\d.]+)svh/g, (_, n) => `${(n * height) / 100}`)
-      .replaceAll('px', '')
-    const clamp = (least: number, value: number, most: number) =>
-      Math.max(least, Math.min(value, most))
-    expect(
-      new Function('min', 'clamp', `return ${inPixels}`)(Math.min, clamp),
-    ).toBeCloseTo(cover, 0)
+    const told = toldIn(coverSizes(slides, 'slide')!, width, height)
+    expect(told).toBeCloseTo(cover, 0)
   },
 )
 

@@ -1,9 +1,12 @@
 import { html, raw } from 'hono/html'
-import { BESIDE_SLIDE, SLIDE_BY_HEIGHT } from '../site/poster-shape'
+import {
+  BESIDE_SLIDE,
+  EDGE_TO_EDGE,
+  SLIDE_BY_HEIGHT,
+} from '../site/poster-shape'
 
 /** Not a wide screen (DESIGN.md, "並べ方"). */
-const NARROW =
-  '(max-width: 760px), (max-width: 1099px) and (orientation: portrait), (max-height: 480px)'
+const NARROW = ['(max-width: 760px)', ...EDGE_TO_EDGE].join(', ')
 
 /** How many floats stand for the reader's disc beside the words. */
 export const CURVE_STEPS = 12

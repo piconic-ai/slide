@@ -35,6 +35,15 @@ export const BESIDE_SLIDE = 'clamp(140px, 11.5vw, 200px)'
 export const SLIDE_BY_HEIGHT = '(100svh - 196px) * 16 / 9'
 
 /**
+ * The screens over 760px on which the page of a slide is laid out as on a phone,
+ * from edge to edge: a phone held sideways, and a tablet held upright.
+ */
+export const EDGE_TO_EDGE = [
+  '(max-height: 480px)',
+  '(max-width: 1099px) and (orientation: portrait)',
+] as const
+
+/**
  * How many covers of a poster are read at once, and not only when they come
  * near: a row of the newest, as wide as the page, which every screen shows
  * first (F44-AC49).
@@ -94,8 +103,13 @@ export function coverSizes(slides: number, place: PosterPlace): string | null {
     const told = widthsOf(phone).map(([from, width]) =>
       from ? `(min-width: ${from}px) ${width}` : width,
     )
+    const gaps = GAP * (wide - 1)
     return [
-      `(min-width: 761px) calc((${slide} - ${GAP * (wide - 1)}px) / ${wide})`,
+      ...EDGE_TO_EDGE.map(
+        (screen) =>
+          `(min-width: 761px) and ${screen} calc((100vw - ${page.less + gaps}px) / ${wide})`,
+      ),
+      `(min-width: 761px) calc((${slide} - ${gaps}px) / ${wide})`,
       ...told,
     ].join(', ')
   }
