@@ -1,4 +1,5 @@
 import type { Locator, Page } from 'playwright'
+import { expect } from 'vitest'
 
 /**
  * Settles once the components of the page now shown have started, so they
@@ -21,16 +22,24 @@ export async function pageReady(page: Page): Promise<void> {
  * Settles once every stylesheet the document links has loaded, so a
  * measurement sees the styled page. After a click or a form submission loads
  * a new document, its elements can be visible before the external stylesheet
- * applies, and a box measured then is the unstyled one (#1105). A browser
- * without scripts cannot be asked twice, so there it never settles unless they
- * have loaded already: wait for `load` instead.
+ * applies, and a box measured then is the unstyled one (#1105). The page is
+ * asked from here again and again, as it cannot wait by itself in a browser
+ * without scripts, where `waitForFunction` looks only once.
  */
 export async function stylesApplied(page: Page): Promise<void> {
-  await page.waitForFunction(() =>
-    [
-      ...document.querySelectorAll<HTMLLinkElement>('link[rel~="stylesheet"]'),
-    ].every((link) => link.sheet !== null),
-  )
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() =>
+          [
+            ...document.querySelectorAll<HTMLLinkElement>(
+              'link[rel~="stylesheet"]',
+            ),
+          ].every((link) => link.sheet !== null),
+        ),
+      { timeout: 20_000 },
+    )
+    .toBe(true)
 }
 
 /**
