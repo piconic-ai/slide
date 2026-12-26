@@ -76,13 +76,16 @@ export function mountAccountMenu(
       host.localStorage.removeItem(SESSION_HINT_KEY)
     } catch {}
   }
-  /** The account that a page of the service read last in this browser. */
+  /**
+   * The account that a page of the service read last in this browser, null when it
+   * was signed out since, and undefined where the browser tells nothing.
+   */
   function hinted() {
     try {
       const kept = host.localStorage.getItem(SESSION_HINT_KEY)
       return kept ? accountView(JSON.parse(kept)) : null
     } catch {
-      return null
+      return undefined
     }
   }
   const hint = hinted()
@@ -150,7 +153,9 @@ export function mountAccountMenu(
   async function restored(event: PageTransitionEvent) {
     if (!event.persisted) return
     const then = whose(drawn)
-    if (whose(hinted()) !== then) return host.location.reload()
+    const last = hinted()
+    if (last !== undefined && whose(last) !== then)
+      return host.location.reload()
     const now = await refresh()
     if (now && whose(now) !== then) host.location.reload()
   }

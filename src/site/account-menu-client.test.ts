@@ -287,3 +287,27 @@ test('F53-AC11: Given a page that the browser kept and a service that does not a
   expect(h.host.location.reload).not.toHaveBeenCalled()
   h.dispose()
 })
+
+test.each([
+  ['the same account', member, 0],
+  ['a session ended elsewhere', { signedIn: false }, 1],
+])(
+  'F53-AC11: Given a browser that lets the service keep nothing and a service that tells of %s, When the reader comes back to a page that the browser kept, Then the service alone decides whether it is read again',
+  async (_, now, times) => {
+    const h = header()
+    Object.defineProperty(h.host, 'localStorage', {
+      get: () => {
+        throw new Error('denied')
+      },
+    })
+    h.read.resolve(member)
+    await h.host.slideSession
+    h.answer(now)
+    shown(h, true)
+    expect(h.host.location.reload).not.toHaveBeenCalled()
+    await h.host.slideSession
+    await Promise.resolve()
+    expect(h.host.location.reload).toHaveBeenCalledTimes(times)
+    h.dispose()
+  },
+)

@@ -155,7 +155,7 @@ describe('the titles of the new slides', () => {
         { name: 'fallback', translationAllowed: false },
       ])
       expect(ja.headers.get('Cache-Control')).toBe(
-        signedIn ? 'private, no-store' : 'public, max-age=60',
+        signedIn ? 'private, no-cache' : 'public, max-age=60',
       )
       expect(ja.headers.get('Vary')).not.toContain('Accept-Language')
     }

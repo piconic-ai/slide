@@ -51,6 +51,17 @@ type Capture =
   | { kind: 'revoked' }
   | { kind: 'finished'; result: TranslatedShotResult }
 
+/**
+ * The scripts of a list ask for translated covers. Where there is no image the
+ * reader hears no-cache, as Chrome would give up the list for a no-store
+ * (F53-AC11), which only the cache behind this is told.
+ */
+function forReader(answer: Response) {
+  if (answer.headers.get('Cache-Control') === 'no-store')
+    answer.headers.set('Cache-Control', 'no-cache')
+  return answer
+}
+
 function translatedMissing(eligibility: 'not-found' | 'denied' = 'not-found') {
   const { reader } = translatedImageShotResponse({ eligibility }, Date.now())
   return new Response(null, reader)
@@ -145,12 +156,16 @@ export async function answerTranslatedCoverPath(
   // Parse the raw pathname so escaped spellings never reach the lookup.
   const path = new URL(c.req.url).pathname
   const parsed = parseTranslatedImageShotPath(path)
-  if (parsed?.target.kind !== 'cover') return translatedMissing()
+  if (parsed?.target.kind !== 'cover') return forReader(translatedMissing())
   const { deploymentId } = parsed.target
   return answerTranslatedCover(c, { deploymentId, language: parsed.language })
 }
 
-export async function answerTranslatedCover(
+export const answerTranslatedCover = async (
+  ...asked: Parameters<typeof translatedCover>
+): Promise<Response> => forReader(await translatedCover(...asked))
+
+async function translatedCover(
   c: CoverContext,
   asked: Readonly<{ deploymentId: string; language: Lang }>,
   versionOf?: Version,
