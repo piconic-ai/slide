@@ -311,7 +311,7 @@ test.each([
   },
 )
 
-test('F44-AC13, F44-AC14, F44-AC25, F44-AC39, F44-AC43: Given six gatherings and more slides than are shown, When the reader comes to the end and then asks for more, once in vain, Then the rest come only when asked for, after the others, and a slide of a poster is not added to the list', async () => {
+test('F44-AC13, F44-AC14, F44-AC25, F44-AC39, F44-AC43, F53-AC11: Given six gatherings and more slides than are shown, When the reader comes to the end and then asks for more, once in vain, Then the rest come only when asked for, after the others, a slide of a poster is not added to the list, and all of it is there again when the page is read again', async () => {
   for (let n = 1; n <= 4; n += 1) await gathering(`会 ${n}`, 2, n * 1000)
   // The two oldest gatherings, each with a slide of its own time and a new one.
   for (const [n, name] of ['fifth', 'sixth'].entries()) {
@@ -359,6 +359,27 @@ test('F44-AC13, F44-AC14, F44-AC25, F44-AC39, F44-AC43: Given six gatherings and
     .toEqual([...first, 'Alone 4', 'Alone 3', 'Alone 2', 'Alone 1'])
   expect(await more(page).count()).toBe(0)
   expect(await focused(page)).toBe('Alone 4')
+
+  // The browser keeps no page here, so each of these reads it again.
+  const all = [await names(cards), 6]
+  const shown = async () => [await names(cards), await posters(page).count()]
+  await page.reload()
+  expect(await shown()).toEqual(all)
+  const last = page.locator('.home-slides a.slide').last()
+  await last.scrollIntoViewIfNeeded()
+  const left = await page.evaluate(() => window.scrollY)
+  await last.click()
+  await page.locator('main .slide-page').waitFor()
+  await page.goBack()
+  await posters(page).first().waitFor()
+  expect(await shown()).toEqual(all)
+  await expect.poll(() => page.evaluate(() => window.scrollY), POLL).toBe(left)
+  // By the router, which reads the page of a gathering in place of this one.
+  await page.locator('.poster-name a').last().click()
+  await page.locator('.gathering').waitFor()
+  await page.goBack()
+  await posters(page).first().waitFor()
+  expect(await shown()).toEqual(all)
   await page.context().close()
 }, 60_000)
 

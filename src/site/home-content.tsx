@@ -8,7 +8,7 @@ import { TranslatedImages } from '@/components/TranslatedImages'
 import type { ReceiveCaps } from '../translations/receive-caps'
 import type { HomeCommunity, HomePerson } from './home-newcomers'
 import type { Posters } from './home-posters'
-import type { HomeSlide } from './home-slides'
+import type { HomeSlide, MoreSlides } from './home-slides'
 import type { Lang } from './i18n'
 
 /** The slides of the top page: the same for everyone who hides nobody's. */
@@ -22,6 +22,8 @@ export type HomeLists = Posters &
 /** What the top page holds from its first HTML on (F44-AC48). */
 export type HomeContent = HomeLists &
   Readonly<{
+    /** The new slides past the first ones, where a reader had asked for them. */
+    kept: MoreSlides | null
     people: readonly HomePerson[]
     communities: readonly HomeCommunity[]
     signedIn: boolean
@@ -50,6 +52,7 @@ export const homeContent = (lang: Lang, content: HomeContent) => (
           lang={lang}
           first={content.slides}
           more={content.moreSlides}
+          kept={content.kept ?? undefined}
           translationCaps={content.translationCaps}
         />
         {content.translatedImages && (
