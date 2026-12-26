@@ -102,7 +102,6 @@ export const slidePageStyle = html`<style>
     position: absolute;
     inset: 0;
     aspect-ratio: auto;
-    pointer-events: none;
   }
   /* Where a slide is that cannot be shown here: as large as a slide. */
   .slide-page > .stage > .source-fallback {

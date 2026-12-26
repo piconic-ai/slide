@@ -598,9 +598,11 @@ test('F53-AC4: Given a cover from another origin, which a page can show but not 
   })
   await page.locator('main .slide-page').waitFor()
   await stylesApplied(page)
-  expect(await page.locator('.stage > .opened-cover').textContent()).toBe(
-    'Talk 1',
-  )
+  const cover = page.locator('.stage > .opened-cover')
+  expect(await cover.textContent()).toBe('Talk 1')
   expect(opened).toBe(1)
+  // Its slides never come: a press shows the frame as it is.
+  await cover.click()
+  await cover.waitFor(SOON)
   await page.context().close()
 })

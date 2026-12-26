@@ -244,7 +244,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     }).observe({ type: 'paint', buffered: true })
   } else {
     // An older WebKit does not tell. What is there in one frame is drawn by the next.
-    const look = () => requestAnimationFrame(document.body?.firstChild || document.readyState === 'complete' ? drawn : look)
+    const look = () => requestAnimationFrame(document.body?.firstElementChild || document.readyState === 'complete' ? drawn : look)
     look()
   }
   let readingMode = 'off'

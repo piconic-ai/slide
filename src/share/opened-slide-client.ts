@@ -86,6 +86,8 @@ function stand(cover: HTMLElement, frame: HTMLIFrameElement) {
     { signal },
   )
   frame.addEventListener('load', there, { signal })
+  // A press is not for something that cannot be seen: it shows what is there.
+  cover.addEventListener('click', there, { signal })
   setTimeout(there, LONGEST_MS[frame.id === 'deck' ? 'slides' : 'player'])
 }
 
