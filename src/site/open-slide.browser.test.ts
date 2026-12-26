@@ -517,14 +517,28 @@ test('F53-AC1, F53-AC4: Given a slide opened from a list whose slides say their 
         return [...seen.getImageData(x, y, 1, 1).data]
       }).flat()
     })
+  await page.addInitScript(() => {
+    const reading = new MutationObserver(() => {
+      if (!document.querySelector('.stage > iframe')) return
+      reading.disconnect()
+      requestAnimationFrame(() =>
+        Object.assign(window, {
+          covered: !!document.querySelector('.stage > .opened-cover'),
+        }),
+      )
+    })
+    reading.observe(document, { childList: true, subtree: true })
+  })
   const link = page.locator('a.slide').first()
   const cover = await fields(link.locator('img[data-cover]'))
   await link.click()
   await page.locator('main .slide-page').waitFor()
   await stylesApplied(page)
   const shown = page.locator('.stage > .opened-cover')
-  // Its script comes before the first picture of the page is drawn.
-  expect(await page.locator('head > script[blocking="render"]').count()).toBe(1)
+  // It was there from the first picture that could show the frame.
+  expect(
+    await page.evaluate(() => (window as { covered?: boolean }).covered),
+  ).toBe(true)
   await expect.poll(() => toldPage(page), POLL).toBe(true)
   const seen = await fields(shown.locator('canvas'))
   const apart = seen.map((colour, n) => Math.abs(colour - cover[n]!))
@@ -556,38 +570,6 @@ test('F53-AC1, F53-AC4: Given a slide opened from a list whose slides say their 
   }
   await page.context().close()
 })
-
-test.each([
-  ['slides', slidesWith('', '<h1>Slides</h1><script src="/more.js"></script>')],
-  ['a page without that of the service', '<h1>Slides</h1>'],
-])(
-  'F53-AC4: Given a slide opened from a list whose frame has %s drawn before the script that shows their cover, When that script runs, Then the cover does not stay over them',
-  async (_, slides) => {
-    const page = await list('/link/connpass.com/event/1', {
-      width: 1280,
-      height: 800,
-    })
-    const drawn = Promise.withResolvers<void>()
-    await page.route(/\/opened-slide[^/]*\.js$/, async (route) => {
-      await drawn.promise
-      await route.fallback()
-    })
-    await page.route(DECK, async (route) => {
-      if (route.request().url().endsWith('/more.js')) return
-      await route.fulfill({ contentType: 'text/html', body: slides })
-    })
-    await page.locator('a.slide').first().click()
-    await page
-      .frameLocator('iframe#deck')
-      .locator('h1')
-      .waitFor({ state: 'attached' })
-    drawn.resolve()
-    // It has taken what the list left for it.
-    await expect.poll(() => handed(page), POLL).toBeNull()
-    await page.locator('.stage > .opened-cover').waitFor(SOON)
-    await page.context().close()
-  },
-)
 
 test('F53-AC4: Given a cover from another origin, which a page can show but not read, When its slide is pressed, Then the link is followed once, and the title stands where the slides are not there yet', async () => {
   const page = await list('/link/connpass.com/event/1', {

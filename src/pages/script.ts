@@ -228,19 +228,15 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       return result
     }
   }
-  let shown = false
-  const tellShown = () => {
-    if (viewed && shown) parent.postMessage({ type: ${JSON.stringify(SHOWN_MESSAGE)} }, ${JSON.stringify(viewerOrigin)})
-  }
   const announce = () => {
     if (!viewed) return
-    tellShown()
     if (storedAt > 0) parent.postMessage({ type: ${JSON.stringify(OFFLINE_MESSAGE.stored)}, at: storedAt }, ${JSON.stringify(viewerOrigin)})
   }
+  let shown = false
   const drawn = () => {
-    if (shown) return
+    if (shown || !viewed) return
     shown = true
-    tellShown()
+    parent.postMessage({ type: ${JSON.stringify(SHOWN_MESSAGE)} }, ${JSON.stringify(viewerOrigin)})
   }
   if (window.PerformanceObserver?.supportedEntryTypes?.includes('paint')) {
     new PerformanceObserver((list) => {
@@ -248,7 +244,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
     }).observe({ type: 'paint', buffered: true })
   } else {
     // An older WebKit does not tell. What is there in one frame is drawn by the next.
-    const look = () => requestAnimationFrame(document.body?.firstElementChild ? drawn : look)
+    const look = () => requestAnimationFrame(document.body?.firstChild || document.readyState === 'complete' ? drawn : look)
     look()
   }
   let readingMode = 'off'

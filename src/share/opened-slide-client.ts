@@ -1,5 +1,5 @@
 import { pixelsOf } from './opened-picture-read'
-import type { PAGE_REQUEST, SHOWN_MESSAGE } from '../pages/script'
+import type { SHOWN_MESSAGE } from '../pages/script'
 import type {
   OPENED_SLIDE,
   OpenedSlide,
@@ -9,14 +9,13 @@ import type {
 
 /**
  * Shows the cover a list was left by where the slides are not there yet, which
- * is black otherwise (F53-AC4). It runs before the page is drawn first, so it is
- * a script of its own and as small as it can be. From what another script reads
- * too it takes types alone, or the build would have it load another file.
+ * is black otherwise (F53-AC4). The page waits for it (opened-slide-page.tsx), so
+ * it is a script of its own and as small as it can be. From what another script
+ * reads too it takes types alone, or the build would have it load another file.
  */
 const KEY: typeof OPENED_SLIDE = 'opened-slide'
 const WIDTH: typeof PICTURE_WIDTH = 480
 const HEIGHT: typeof PICTURE_HEIGHT = 270
-const ASK: typeof PAGE_REQUEST = 'slide:page-request'
 const SHOWN: typeof SHOWN_MESSAGE = 'slide:shown'
 
 /**
@@ -69,11 +68,8 @@ function coverHere() {
   }
 }
 
-const cover = coverHere()
-const frame = document.querySelector<HTMLIFrameElement>(
-  '.slide-page > .stage > iframe',
-)
-if (frame && cover) {
+/** Lays the cover over the frame until something of the slides is drawn. */
+function stand(cover: HTMLElement, frame: HTMLIFrameElement) {
   frame.parentNode!.insertBefore(cover, frame.nextSibling)
   const listening = new AbortController()
   const { signal } = listening
@@ -82,8 +78,6 @@ if (frame && cover) {
     // What the frame has now is drawn with the next picture.
     requestAnimationFrame(() => requestAnimationFrame(() => cover.remove()))
   }
-  // Slides of ours tell once something of them is drawn. They may have done so
-  // before this ran, and are asked for it.
   addEventListener(
     'message',
     ({ source, data }) => {
@@ -91,9 +85,22 @@ if (frame && cover) {
     },
     { signal },
   )
-  frame.contentWindow?.postMessage({ type: ASK }, '*')
   frame.addEventListener('load', there, { signal })
-  // A player may have loaded before this ran. The page does so after it.
-  addEventListener('load', there, { signal })
   setTimeout(there, LONGEST_MS[frame.id === 'deck' ? 'slides' : 'player'])
+}
+
+const cover = coverHere()
+if (cover && document.readyState === 'loading') {
+  // The page is read on from here. The frame gets its cover as it comes, before
+  // the browser draws either.
+  const reading = new MutationObserver(() => {
+    const frame = document.querySelector<HTMLIFrameElement>(
+      '.slide-page > .stage > iframe',
+    )
+    if (!frame) return
+    reading.disconnect()
+    stand(cover, frame)
+  })
+  reading.observe(document, { childList: true, subtree: true })
+  document.addEventListener('DOMContentLoaded', () => reading.disconnect())
 }

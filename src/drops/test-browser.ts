@@ -125,6 +125,14 @@ export async function openPage(
     // which module scripts send; the service itself reads it on a POST.
     if (method === 'GET' || method === 'HEAD') delete headers.origin
     else headers.origin = TEST_ORIGIN
+    // Chromium adds where a page is asked for from, but tells no test.
+    if (request.isNavigationRequest() && !request.frame().parentFrame())
+      headers['sec-fetch-site'] ??= request
+        .frame()
+        .url()
+        .startsWith(TEST_ORIGIN)
+        ? 'same-origin'
+        : 'none'
     const cookie = signedInAs ?? options.cookie
     if (cookie && !content) headers.cookie = cookie
     const response = await server.fetch(

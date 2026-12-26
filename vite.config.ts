@@ -77,6 +77,11 @@ export default defineConfig({
     {
       name: 'slide-opened-slide',
       apply: 'build',
+      // It is no module, for the page to wait for it, and has no scope of its own.
+      renderChunk: (code, chunk) =>
+        chunk.name === 'opened-slide'
+          ? { code: `(()=>{${code}})()`, map: null }
+          : null,
       writeBundle(_, bundle) {
         const chunk = Object.values(bundle).find(
           (file) => file.type === 'chunk' && file.name === 'opened-slide',

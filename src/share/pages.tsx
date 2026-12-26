@@ -26,7 +26,6 @@ import {
   signedOutMuteLink,
 } from './viewer-actions'
 import { viewerAuthor } from './viewer-author'
-import { openedSlideScript } from './opened-slide-page'
 import { slidePageFrame } from './slide-page-frame'
 import type { ViewerArticle } from '../articles/viewer-article'
 import { viewerArticleFrame } from './viewer-article-frame'
@@ -280,7 +279,6 @@ const viewerHead = (
   }>,
 ) => (
   <>
-    {openedSlideScript}
     <link rel="canonical" href={view.shareUrl} />
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content={SERVICE_NAME} />
@@ -754,6 +752,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
       pageClass: 'viewer',
       colours: view.colours,
       upload: 'none',
+      opened: 'slide',
       head: viewerHead(name, deckUrl, view),
     },
   )
