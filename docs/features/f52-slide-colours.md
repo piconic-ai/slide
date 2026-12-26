@@ -1,6 +1,6 @@
 # F52 スライドの色を選ぶ
 
-状態は実装中です(スライドのページの丸は、[#1577](https://github.com/piconic-ai/slide/issues/1577) で作る)。2026-12-25 に、依頼者が、新しい見た目の相談([#1563](https://github.com/piconic-ai/slide/issues/1563))で決めた。実装する段階は [ストーリーマップ](../story-mapping.canvas) で確認できます。
+状態は、2026-12-26 に `main` に入ったところです(実機での確認が、[#1602](https://github.com/piconic-ai/slide/issues/1602) に残る。公開前にも表紙で選べるようにすることは、[#1623](https://github.com/piconic-ai/slide/issues/1623) に分けた)。2026-12-25 に、依頼者が、新しい見た目の相談([#1563](https://github.com/piconic-ai/slide/issues/1563))で決めた。実装する段階は [ストーリーマップ](../story-mapping.canvas) で確認できます。
 
 ## 利用場面
 
