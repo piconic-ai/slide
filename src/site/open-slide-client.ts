@@ -19,14 +19,16 @@ const VEIL_MS = 90
  */
 const PATIENCE_MS = 3000
 
-type Opening = Readonly<{
-  link: HTMLAnchorElement
+type Opening = {
+  readonly link: HTMLAnchorElement
   /** The cover in the list, which is away meanwhile. */
-  face: HTMLElement
-  over: HTMLElement
-  stage: HTMLElement
-  since: number
-}>
+  readonly face: HTMLElement
+  readonly over: HTMLElement
+  readonly stage: HTMLElement
+  readonly since: number
+  /** Before the browser follows the link, while it does, or on the way back. */
+  way: 'drawn' | 'followed' | 'back'
+}
 
 /** The parts of the page of a slide that say where the slide and the discs are. */
 const ROOM = `<div class="opening-veil"></div>
@@ -40,9 +42,11 @@ function headerCopy() {
   const copy = document.querySelector('.site-header')?.cloneNode(true)
   if (!(copy instanceof HTMLElement)) return null
   copy.querySelector('.to-upload')?.remove()
+  // Without its menu open, and with nothing that a script would look for.
   for (const element of [copy, ...copy.querySelectorAll('*')])
     for (const name of element.getAttributeNames())
-      if (name === 'id' || name.startsWith('bf')) element.removeAttribute(name)
+      if (name === 'id' || name === 'open' || name.startsWith('bf'))
+        element.removeAttribute(name)
   copy.inert = true
   return copy
 }
@@ -54,6 +58,14 @@ function draw(link: HTMLAnchorElement): Opening | null {
   const over = document.createElement('div')
   over.className = 'opening'
   over.setAttribute('aria-hidden', 'true')
+  // The page of a slide is higher than most windows. Where scrollbars take room
+  // and a short list has none, that page is narrower than the list.
+  if (document.documentElement.clientWidth === innerWidth)
+    over.style.overflowY = 'scroll'
+  // The list stays where the reader left it.
+  over.addEventListener('wheel', (event) => event.preventDefault(), {
+    passive: false,
+  })
   over.dataset.colours = link.dataset.colours
   over.innerHTML = ROOM
   const header = headerCopy()
@@ -65,11 +77,12 @@ function draw(link: HTMLAnchorElement): Opening | null {
     const image = new Image()
     // It is here already, and shows from the first frame on.
     image.decoding = 'sync'
+    image.referrerPolicy = cover.referrerPolicy
     image.src = cover.currentSrc
     over.querySelector('.slide-face')!.appendChild(image)
   }
   const stage = over.querySelector<HTMLElement>('.stage')!
-  return { link, face, over, stage, since: performance.now() }
+  return { link, face, over, stage, since: performance.now(), way: 'drawn' }
 }
 
 /** What puts the slide where its cover is in the list; null if that is gone. */
@@ -144,18 +157,35 @@ export function mountOpenSlides() {
     opening = null
   }
 
+  /** Keeps the browser from going there after all, also when its page comes. */
+  function halt() {
+    if (opening?.way === 'followed') window.stop()
+  }
+
   /** The list as it was, with the slide going back to its cover. */
   async function giveBack() {
     const mine = opening
-    if (!mine || mine.over.inert) return
+    if (!mine || mine.way === 'back') return
+    mine.way = 'back'
+    // What is under it can be pressed from here on.
+    mine.over.inert = true
     // Where it moves to, also when it had not come to rest yet.
     for (const move of mine.over.getAnimations({ subtree: true })) move.cancel()
     const to = calm.matches ? null : atCover(mine)
-    if (to === null) return drop()
-    // What is under it can be pressed from here on.
-    mine.over.inert = true
-    await play(mine, back(to))
+    if (to !== null) await play(mine, back(to))
     if (opening === mine) drop()
+  }
+
+  /** The reader wants the list after all. */
+  function giveUp() {
+    halt()
+    void giveBack()
+  }
+
+  /** The reader wants something else. */
+  function giveWay() {
+    halt()
+    drop()
   }
 
   /** What the press asked for, by the browser itself. */
@@ -178,37 +208,43 @@ export function mountOpenSlides() {
       await nextFrame()
       await nextFrame()
     }
-    if (opening === mine) follow(link)
+    if (opening !== mine || mine.way === 'back') return
+    mine.way = 'followed'
+    follow(link)
   }
 
   function pressed(event: MouseEvent) {
     const target = event.target as Element | null
     if (opening?.over.contains(target)) {
-      if (performance.now() - opening.since > PATIENCE_MS) void giveBack()
+      if (performance.now() - opening.since > PATIENCE_MS) giveUp()
       return
     }
     const link = target?.closest<HTMLAnchorElement>('a[href]')
-    if (!link || link === passing) return
-    // By the keyboard, another one while the first is still on its way.
-    drop()
-    if (calm.matches || !link.matches('.slide') || !follows(event, link)) return
+    if (!link || link === passing || !follows(event, link)) return
+    // As Enter does when it is held down.
+    const again = link === opening?.link && opening.way !== 'back'
+    if (!again) {
+      // By the keyboard, another one while the first is still on its way.
+      giveWay()
+      if (calm.matches || !link.matches('.slide')) return
+      void open(link)
+    }
     event.preventDefault()
     event.stopImmediatePropagation()
-    void open(link)
   }
 
   window.addEventListener('click', pressed, true)
-  // The browser does not leave after all.
   window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') void giveBack()
+    if (event.key === 'Escape') giveUp()
   })
   const { navigation } = window as { navigation?: EventTarget }
   navigation?.addEventListener('navigateerror', () => {
     // Unless it only leaves for another slide than it was about to.
     if (!passing) void giveBack()
   })
-  // Another page takes the place of the list.
-  window.addEventListener('popstate', drop)
+  // Another page takes the place of the list. Heard before the router, which
+  // asks for that page.
+  window.addEventListener('popstate', giveWay, true)
   // The reader is back, and the browser kept the page as they left it.
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) void giveBack()

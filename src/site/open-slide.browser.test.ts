@@ -49,8 +49,13 @@ type Box = Readonly<{
   width: number
   height: number
 }>
-/** Where the slide, its two discs and the logo stand, and whose colours it has. */
-type Laid = Readonly<{ slide: Box; discs: readonly Box[]; logo: Box }>
+/** Where the slide, its two discs and the logo stand, and the colours of the discs. */
+type Laid = Readonly<{
+  slide: Box
+  discs: readonly Box[]
+  colours: readonly string[]
+  logo: Box
+}>
 
 /** The list, with every cover it shows there, on a screen of a size. */
 async function list(
@@ -107,14 +112,15 @@ const pressed = (page: Page) =>
       ),
     }
     await Promise.all(moves.map((move) => move.finished))
+    const discs = [...over.querySelectorAll('.opening-disc')]
     return {
       cover,
       start,
-      colours: [link.dataset.colours, over.dataset.colours],
-      drawn: over.querySelector('img')!.naturalWidth,
+      drawn: stage.querySelector('img')!.naturalWidth,
       rest: {
         slide: box(stage),
-        discs: [...over.querySelectorAll('.opening-disc')].map(box),
+        discs: discs.map(box),
+        colours: discs.map((disc) => getComputedStyle(disc).backgroundColor),
         logo: box(over.querySelector('.site-header .logo')!),
       } satisfies Laid,
     }
@@ -128,10 +134,13 @@ const laid = (page: Page): Promise<Laid> =>
       return { left, top, width, height }
     }
     const room = document.querySelector('.slide-discs')!
+    const discs = ['::before', '::after'].map((disc) =>
+      getComputedStyle(room, disc),
+    )
     return {
       slide: box(document.querySelector('.slide-page > .stage')!),
-      discs: ['::before', '::after'].map((disc) => {
-        const style = getComputedStyle(room, disc)
+      colours: discs.map((style) => style.backgroundColor),
+      discs: discs.map((style) => {
         const { left, top } = box(room)
         return {
           left: left + Number.parseFloat(style.left),
@@ -159,10 +168,9 @@ test.each([
   async (path, size) => {
     const late = Promise.withResolvers<void>()
     const page = await list(path, size, late.promise)
-    const { cover, start, rest, colours, drawn } = await pressed(page)
+    const { cover, start, rest, drawn } = await pressed(page)
     near(start.slide, cover, 'at the start')
     expect(start.longest).toBeLessThanOrEqual(500)
-    expect(colours[1]).toBe(colours[0])
     expect(drawn).toBeGreaterThan(0)
 
     late.resolve()
@@ -171,8 +179,10 @@ test.each([
     const there = await laid(page)
     near(rest.slide, there.slide, 'the slide')
     near(rest.logo, there.logo, 'the logo')
+    expect(rest.discs).toHaveLength(2)
     for (const [n, disc] of rest.discs.entries())
       near(disc, there.discs[n]!, `disc ${n}`)
+    expect(rest.colours).toEqual(there.colours)
     await page.context().close()
   },
 )
@@ -242,19 +252,86 @@ test.each([
   },
 )
 
-test('F53-AC8: Given a slide being opened, When a press falls on it, another slide is opened by the keyboard, or the list gives way to another page, Then the press opens nothing, one slide at a time is over the list, and nothing of them stays', async () => {
+test('F53-AC8: Given a slide being opened, When a press falls on it, Enter is held down, another slide is opened by the keyboard, or the list gives way to another page, Then it goes on as it began, one slide at a time is over the list, and nothing of them stays', async () => {
   const page = await list('/', { width: 1280, height: 800 })
   await stay(page)
   const slides = page.locator('a.slide')
   await slides.nth(0).press('Enter')
+  await page
+    .locator('.opening')
+    .evaluate((over) => ((over as HTMLElement).dataset.first = ''))
   await page.mouse.click(640, 400)
+  await slides.nth(0).press('Enter')
+  expect(await page.locator('.opening[data-first]').count()).toBe(1)
   expect(await away(page)).toEqual({ over: ['Talk 1'], covers: ['Talk 1'] })
   await slides.nth(2).press('Enter')
   expect(await away(page)).toEqual({ over: ['Talk 3'], covers: ['Talk 3'] })
   await page.evaluate(() => window.dispatchEvent(new PopStateEvent('popstate')))
   expect(await away(page)).toEqual(nothing)
+
+  // Taken back before the browser has heard of it.
+  const followed = await page.evaluate(async () => {
+    let presses = 0
+    document.addEventListener('click', () => (presses += 1))
+    document.querySelector<HTMLElement>('a.slide')!.click()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    const moves = document
+      .querySelector('.opening')!
+      .getAnimations({ subtree: true })
+    await Promise.all(moves.map(({ finished }) => finished))
+    return presses
+  })
+  expect(followed).toBe(0)
+  await expect.poll(() => away(page), POLL).toEqual(nothing)
   await page.context().close()
 })
+
+test.each([
+  ['presses Escape', 'Escape', () => {}, '/'],
+  [
+    'presses where the slide will be, after a while',
+    'a',
+    () =>
+      window.addEventListener('keydown', () => {
+        const later = performance.now() + 60_000
+        performance.now = () => later
+        document.querySelector<HTMLElement>('.opening .stage')!.click()
+      }),
+    '/',
+  ],
+  [
+    'goes to another page',
+    'a',
+    () =>
+      window.addEventListener('keydown', () =>
+        document
+          .querySelector<HTMLElement>('a[href="/link/connpass.com/event/1"]')!
+          .click(),
+      ),
+    '/link/connpass.com/event/1',
+  ],
+] as const)(
+  'F53-AC8: Given a slide that was pressed and whose page is late, When the reader %s, Then that page does not come any more, and nothing of it stays',
+  async (_, key, does, path) => {
+    const late = Promise.withResolvers<void>()
+    const page = await list('/', { width: 1280, height: 800 }, late.promise)
+    const slide = /\/@[^/]+\/talk-1$/
+    // A page that is about to leave takes nothing but keys.
+    await page.evaluate(does)
+    const asked = page.waitForRequest(slide)
+    await page.evaluate(() =>
+      document.querySelector<HTMLElement>('a.slide')!.click(),
+    )
+    const request = await asked
+    const given = page.waitForEvent('requestfailed', (it) => it === request)
+    await page.keyboard.press(key)
+    await given
+    late.resolve()
+    await expect.poll(() => new URL(page.url()).pathname, POLL).toBe(path)
+    await expect.poll(() => away(page), POLL).toEqual(nothing)
+    await page.context().close()
+  },
+)
 
 test('F53-AC6: Given a reader who wants less motion, or a press that asks for a window of its own, When a slide is pressed, Then the browser follows the link and nothing is drawn over the list', async () => {
   const page = await list('/', { width: 1280, height: 800 })
@@ -281,5 +358,8 @@ test('F53-AC6: Given a reader who wants less motion, or a press that asks for a 
   expect(await press({ ctrlKey: true })).toEqual([true, 0])
   await page.emulateMedia({ reducedMotion: 'reduce' })
   expect(await press({})).toEqual([true, 0])
+  // Where neither holds, the same press draws first.
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  expect(await press({})).toEqual([undefined, 1])
   await page.context().close()
 })
