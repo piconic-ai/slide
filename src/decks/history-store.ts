@@ -68,7 +68,12 @@ export async function listDeckHistory(
                 db
                   .select({ order: putInOrder })
                   .from(deployments)
-                  .where(eq(deployments.id, input.before.id)),
+                  .where(
+                    and(
+                      eq(deployments.id, input.before.id),
+                      eq(deployments.deck_id, input.deckId),
+                    ),
+                  ),
               ),
             ),
           ),

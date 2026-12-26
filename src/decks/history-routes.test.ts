@@ -142,6 +142,26 @@ test('F02-AC49: given more deployments than a page with equal start times, when 
   expect(seen).toEqual(seeded.toReversed())
 })
 
+test('given a cursor that names a version of another author’s slide, when history is read, then it tells no more than one that names none', async () => {
+  const session = await signIn()
+  await seedDeployment('talk', 'ready', now - 5, [])
+  const theirs = await seedDeployment('theirs', 'ready', now - 5, [])
+  await seedDeployment('talk', 'ready', now - 5, [])
+  const earlier = await seedDeployment('talk', 'ready', now - 6, [])
+  for (const id of [theirs, 'no-such-version']) {
+    const response = await request(
+      `/api/slides/talk/deployments?before=${now - 5}.${id}`,
+      session,
+    )
+    const body = (await response.json()) as {
+      deployments: { deploymentId: string }[]
+    }
+    expect(body.deployments.map(({ deploymentId }) => deploymentId)).toEqual([
+      earlier,
+    ])
+  }
+})
+
 test.each(['', '0', '-1', 'x', '12', '12.', '.id', '1.a b'])(
   'given the cursor %j, when history is read, then it is rejected',
   async (cursor) => {
