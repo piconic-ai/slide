@@ -1,3 +1,4 @@
+import { deckColours } from '../decks/chosen-colours'
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { pageContext } from '../site/test-page-context'
@@ -323,6 +324,7 @@ test.each([
         handle: 'owner',
         slug: 'talk',
         title: 'Talk',
+        colours: 'mikan',
         description: null,
         imageUrl: TEST_ORIGIN + '/cover',
         shareUrl: TEST_ORIGIN + path,
@@ -393,7 +395,7 @@ test('Given the same published version, when the reader opens its viewer twice, 
   expect(await listsAnchor()).toBe(await listsAnchor())
 })
 
-test('F03-AC218: Given a public deck, When its viewer is opened, Then under the slides come the title and the actions, the author, the description and the places for citations, in that order', async () => {
+test('F03-AC225, F03-AC226, F03-AC228, F03-AC231: Given a public deck, When its viewer is opened, Then its author, the slides, the row of pages, the marks, the title, the description and the places for citations come in that order, in the colours of the slides, which are not chosen here', async () => {
   const id = await seedDeployment(db, 'talk')
   await act({ action: 'publish', deploymentId: id })
   await db
@@ -404,33 +406,42 @@ test('F03-AC218: Given a public deck, When its viewer is opened, Then under the 
   const page = await (await view('/@owner/talk')).text()
 
   const order = [
-    '<iframe',
-    '<h1>Good talk</h1>',
-    'class="viewer-actions"',
     'class="viewer-author"',
+    '<iframe',
+    'class="viewer-nav"',
+    'class="viewer-actions"',
+    '<h1>Good talk</h1>',
     'class="viewer-description"',
     'data-reader-lists="cites"',
     'data-reader-lists="cited-by"',
   ].map((part) => page.indexOf(part))
   expect(order.every((at) => at > -1)).toBe(true)
   expect(order).toEqual([...order].sort((a, b) => a - b))
-  // Exactly three actions: full screen, share, and the rest.
-  const actions = page.slice(order[2], order[3])
+  // Full screen ends the row of pages.
   expect(
-    actions.match(/<button\b[^>]*data-viewer-fullscreen="deck"/g),
+    page
+      .slice(order[2], order[3])
+      .match(/<button\b[^>]*data-viewer-fullscreen="deck"/g),
   ).toHaveLength(1)
+  // Three marks: a note, share, and the rest.
+  const actions = page.slice(order[3], order[4])
+  expect(actions).toContain('data-login-prompt="sticky"')
   expect(actions.match(/<summary\b/g)).toHaveLength(2)
-  expect(actions.replace(/<!--[\s\S]*?-->/gu, '')).toMatch(
-    /<summary class="button-primary"[^>]*>共有<\/summary>/,
+  expect(actions).toMatch(
+    /<summary class="button-primary share-trigger"[^>]*>[\s\S]*?>共有(?:<!--[^>]*-->)?<\/span\s*>\s*<\/summary>/,
   )
   expect(actions).toContain('aria-label="そのほかの操作"')
   expect(actions).toContain('href="/reports/new?slide=%2F%40owner%2Ftalk"')
+  expect(page).toContain(
+    `data-colours="${deckColours({ id: 'talk', colours: null })}"`,
+  )
+  expect(page).not.toContain('スライドの色')
   // The header is the one every page shares.
   expect(page).toContain('<header class="site-header"')
   expect(page).not.toContain('class="langs"')
 })
 
-test('F03-AC218: Given a reader signed in as someone else, When the viewer is opened, Then the “more” menu leads to reporting and to muting the author', async () => {
+test('F03-AC225: Given a reader signed in as someone else, When the viewer is opened, Then the “more” menu leads to reporting and to muting the author', async () => {
   const id = await seedDeployment(db, 'talk')
   await act({ action: 'publish', deploymentId: id })
   const invited = withInvited(env)
@@ -478,20 +489,18 @@ const viewerAs = async (
   return response.text()
 }
 
-test('F03-AC29 F03-AC30: Given the author opens the viewer of their own public slides, When it is drawn, Then “edit” leads the actions and opens the slides’ editing page', async () => {
+test('F03-AC235, F03-AC30: Given the author opens the viewer of their own public slides, When it is drawn, Then “edit” stands with their name, where a reader follows, and opens the slides’ editing page', async () => {
   await act({
     action: 'publish',
     deploymentId: await seedDeployment(db, 'talk'),
   })
   const page = await viewerAs(owner)
-  const actions =
-    /class="viewer-actions"[\s\S]*?class="viewer-side"/.exec(page)?.[0] ?? ''
-  expect(actions).toMatch(
-    /<a class="button-secondary" href="\/my\/slides\/talk"\s*>編集する<\/a/,
+  const author = /<p class="viewer-author">[\s\S]*?<\/p>/.exec(page)?.[0] ?? ''
+  expect(author).toMatch(
+    /<a class="viewer-edit" href="\/my\/slides\/talk"\s*>編集する<\/a/,
   )
-  expect(actions.indexOf('編集する')).toBeLessThan(
-    actions.indexOf('data-viewer-fullscreen'),
-  )
+  expect(author).not.toContain('フォロー')
+  expect(page.match(/編集する/gu)).toHaveLength(1)
 })
 
 test('F03-AC31: Given another author signed in, When they open the viewer, Then there is no “edit”', async () => {

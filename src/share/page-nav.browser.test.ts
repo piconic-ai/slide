@@ -126,7 +126,7 @@ test.each([
     first: 'alpha',
   },
 ] as const)(
-  'F03-AC211, F03-AC212: Given a $slug deck, when the reader uses the row below the slide, then its localized buttons turn the deck in both directions',
+  'F03-AC245, F03-AC246: Given a $slug deck, when the reader uses the row below the slide, then its localized buttons turn the deck in both directions',
   async ({ slug, total, lang, shown, first, second }) => {
     await withViewer(slug, lang, async (page) => {
       await expectPage(page, slug, 1, total)
@@ -141,8 +141,10 @@ test.each([
       })
       const bounds = await box(row)
       const stage = await box(page.locator('.stage'))
-      expect(Math.abs(bounds.y - stage.y - stage.height)).toBeLessThan(1)
-      expect(bounds.height).toBe(40)
+      const gap = bounds.y - stage.y - stage.height
+      expect(gap).toBeGreaterThan(-1)
+      expect(gap).toBeLessThan(5)
+      expect(bounds.height).toBe(48)
       const items = await Promise.all(
         [
           previous,
@@ -156,7 +158,7 @@ test.each([
         Math.abs(label.x + label.width - bounds.x - bounds.width),
       ).toBeLessThan(1)
       for (const item of items.slice(0, 2))
-        expect(item).toMatchObject({ width: 40, height: 40 })
+        expect(item).toMatchObject({ width: 44, height: 44 })
       for (const [i, item] of items.entries()) {
         expect(item.y).toBeGreaterThanOrEqual(bounds.y)
         expect(item.y + item.height).toBeLessThanOrEqual(
@@ -179,7 +181,7 @@ test.each([
   },
 )
 
-test('F03-AC213: Given five pages, when the reader uses keys, clicks the line or drags the thumb, then the slider and viewer report the destination', async () => {
+test('F03-AC247: Given five pages, when the reader uses keys, clicks the line or drags the thumb, then the slider and viewer report the destination', async () => {
   await withViewer('revealjs', 'en', async (page) => {
     const slider = page.getByRole('slider')
     await slider.waitFor()
@@ -218,7 +220,7 @@ test('F03-AC213: Given five pages, when the reader uses keys, clicks the line or
   })
 })
 
-test('F03-AC214, F03-AC212: Given page 12 of 24, when the viewport narrows to 390px, then the label shrinks and the row fits with full-height buttons', async () => {
+test('F03-AC248, F03-AC246: Given page 12 of 24, when the viewport narrows to 390px, then the label shrinks and the row fits with full-height buttons', async () => {
   await withViewer('handwritten/12', 'ja', async (page) => {
     await expectPage(page, 'handwritten', 12, 24)
     const label = page.locator('.viewer-page-label')
@@ -237,11 +239,11 @@ test('F03-AC214, F03-AC212: Given page 12 of 24, when the viewport narrows to 39
     ).toBeLessThanOrEqual(390)
     const buttons = await row.getByRole('button').all()
     expect(buttons).toHaveLength(2)
-    for (const button of buttons) expect((await box(button)).height).toBe(40)
+    for (const button of buttons) expect((await box(button)).height).toBe(44)
   })
 })
 
-test('F03-AC213: Given the slider focused on page 1, When the reader presses a browser shortcut with a modifier, Then the slider leaves it to the browser', async () => {
+test('F03-AC247: Given the slider focused on page 1, When the reader presses a browser shortcut with a modifier, Then the slider leaves it to the browser', async () => {
   await withViewer('revealjs', 'en', async (page) => {
     const slider = page.getByRole('slider')
     await slider.waitFor()
@@ -279,7 +281,7 @@ test('F03-AC213: Given the slider focused on page 1, When the reader presses a b
   })
 })
 
-test('F03-AC214: Given page 9 of 24, When the page turns to 10, Then the bar keeps its length although the label gains a digit', async () => {
+test('F03-AC248: Given page 9 of 24, When the page turns to 10, Then the bar keeps its length although the label gains a digit', async () => {
   await withViewer('handwritten/9', 'ja', async (page) => {
     await expectPage(page, 'handwritten', 9, 24)
     const slider = page.getByRole('slider')
@@ -291,7 +293,7 @@ test('F03-AC214: Given page 9 of 24, When the page turns to 10, Then the bar kee
   })
 })
 
-test('F03-AC215: Given a deck without a total, when only the page or neither value is known, then the right edge holds just the known number and no slider occupies the row', async () => {
+test('F03-AC249: Given a deck without a total, when only the page or neither value is known, then the right edge holds just the known number and no slider occupies the row', async () => {
   await withViewer('handwritten/12', 'ja', async (page) => {
     const label = page.locator('.viewer-page-label')
     await expectPage(page, 'handwritten', 12, 24)

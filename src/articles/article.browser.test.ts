@@ -25,6 +25,7 @@ import {
 } from '../publication/test-support'
 import { keepArticle } from './store'
 import { stylesApplied } from '../test-page-ready'
+import { pastTheWindow } from '../test-past-the-window'
 
 // Typing, waiting for saves and two tabs take longer than the default 5 seconds.
 vi.setConfig({ testTimeout: 60_000 })
@@ -239,16 +240,16 @@ async function openPreview(width: number) {
   return page
 }
 
-test('F26-AC106, F26-AC36, F26-AC42: Given a wide window, When the author previews, Then the page is the viewer with the band above', async () => {
+test('F26-AC106, F26-AC36, F26-AC126: Given a wide window, When the author previews, Then the page is the viewer with the band above', async () => {
   const page = await openPreview(1280)
   const at = async (selector: string) =>
     (await page.locator(selector).first().boundingBox())!
   const stage = await at('.viewer-layout > .stage')
   const article = await at('.viewer-article')
-  const side = await at('[data-viewer-side]')
   expect(stage.width).toBeGreaterThan(article.width)
-  expect(side.x).toBeGreaterThan(article.x + article.width - 1)
-  expect((await at('[data-article-preview]')).y).toBeLessThan(stage.y)
+  expect(article.y).toBeGreaterThan(stage.y + stage.height)
+  const band = await at('[data-article-preview]')
+  expect(band.y + band.height).toBeLessThanOrEqual(stage.y)
   const back = await page
     .getByRole('button', { name: '編集に戻る' })
     .boundingBox()
@@ -282,7 +283,7 @@ async function withLayout(page: Page, error: unknown) {
       return {
         article: box('.viewer-article'),
         description: box('.viewer-description'),
-        side: box('.viewer-side'),
+        words: box('.slide-words'),
         layout: box('.viewer-layout'),
         main: box('main'),
         body: box('body'),
@@ -311,7 +312,7 @@ async function withLayout(page: Page, error: unknown) {
   return error
 }
 
-test('F26-AC42: Given a narrow window, When the author previews, Then the parts stand in one column and nothing runs off the side', async () => {
+test('F26-AC126: Given a narrow window, When the author previews, Then the parts stand in one column and nothing runs off the side', async () => {
   const page = await openPreview(375)
   try {
     const at = async (selector: string) =>
@@ -320,11 +321,7 @@ test('F26-AC42: Given a narrow window, When the author previews, Then the parts 
     const description = await at('.viewer-description')
     expect(Math.abs(description.x - article.x)).toBeLessThan(2)
     expect(description.y).toBeLessThan(article.y)
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true)
+    expect(await pastTheWindow(page)).toBeLessThanOrEqual(0)
   } catch (error) {
     throw await withLayout(page, error)
   }

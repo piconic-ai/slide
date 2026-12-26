@@ -16,7 +16,7 @@ test.each([
   ['/@alice/talk/9999', 9999],
   ['/@alice/talk/10000', null],
 ] as const)(
-  'F48-AC1/AC13: Given report %s, when starting a note, then its page is %s',
+  'F48-AC89/AC13: Given report %s, when starting a note, then its page is %s',
   (path, page) => {
     expect(reportedPage(path)).toBe(page)
   },

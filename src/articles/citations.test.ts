@@ -78,7 +78,7 @@ async function listsFor(path: string, cookie: string) {
 async function citedBy(path = '/@owner/talk', cookie = '') {
   const page = await listsFor(path, cookie)
   const part =
-    /<div data-reader-lists="cited-by">([\s\S]*?)<\/div>\s*(?:<div data-reader-lists|(?:<\/div>\s*)?<\/main>)/.exec(
+    /<div data-reader-lists="cited-by">([\s\S]*?)<\/div>\s*(?:<div (?:class="posters" )?data-reader-lists|(?:<\/div>\s*)?<\/main>)/.exec(
       page,
     )?.[1] ?? ''
   return [...part.matchAll(/<a class="card-title" href="([^"]+)"/g)].map(

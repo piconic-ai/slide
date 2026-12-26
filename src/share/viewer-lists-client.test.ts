@@ -18,7 +18,7 @@ function section() {
   }
 }
 // Use controlled DOM boundaries for races. viewer-layout.browser.test.ts reads real response HTML.
-function setup(hasSide = false, missing?: 'page' | 'layout' | 'slot') {
+function setup(missing?: 'page' | 'slot') {
   const slots = Array.from({ length: 4 }, section)
   const names = ['cites', 'cited-by', 'same-event', 'same-community']
   const index = (selector: string) =>
@@ -29,17 +29,10 @@ function setup(hasSide = false, missing?: 'page' | 'layout' | 'slot') {
         ? null
         : slots[index(selector)],
   })
-  const layout = { dataset: { side: String(hasSide) } }
   const anchor = {
     isConnected: true,
     closest: (selector: string) =>
-      selector === '.viewer'
-        ? missing === 'page'
-          ? null
-          : page
-        : missing === 'layout'
-          ? null
-          : layout,
+      selector === '.viewer' && missing !== 'page' ? page : null,
   }
   const win = new EventTarget()
   vi.stubGlobal('window', win)
@@ -83,7 +76,6 @@ function setup(hasSide = false, missing?: 'page' | 'layout' | 'slot') {
   return {
     anchor,
     page,
-    layout,
     slots,
     load,
     stop,
@@ -97,7 +89,7 @@ function setup(hasSide = false, missing?: 'page' | 'layout' | 'slot') {
   }
 }
 
-test('Given the reader approaches the four placeholders, then one response fills every slot and recalculates whether citations use the sidebar', async () => {
+test('Given the reader approaches the four placeholders, then one response fills every slot, and again after a change', async () => {
   const v = setup()
   expect(v.observe).toHaveBeenCalledExactlyOnceWith(v.anchor)
   expect(v.load).not.toHaveBeenCalled()
@@ -114,7 +106,6 @@ test('Given the reader approaches the four placeholders, then one response fills
     'talk',
     'group',
   ])
-  expect(v.layout.dataset.side).toBe('true')
   v.changed()
   expect(v.slots.every((slot) => !slot.firstElementChild)).toBe(true)
   await Promise.resolve()
@@ -124,12 +115,11 @@ test('Given the reader approaches the four placeholders, then one response fills
     'later',
     'other',
   ])
-  expect(v.layout.dataset.side).toBe('false')
   v.stop?.()
 })
 
 test('Given a pending request at pagehide, when the page comes back from history, then only the restored response updates the screen', async () => {
-  const v = setup(true)
+  const v = setup()
   const first = Promise.withResolvers<{ html: string }>()
   v.load
     .mockReturnValueOnce(first.promise)
@@ -149,7 +139,6 @@ test('Given a pending request at pagehide, when the page comes back from history
     'new',
     undefined,
   ])
-  expect(v.layout.dataset.side).toBe('true')
   v.stop?.()
   expect(v.disconnect).toHaveBeenCalledOnce()
   v.changed()
@@ -157,10 +146,10 @@ test('Given a pending request at pagehide, when the page comes back from history
   expect(v.load).toHaveBeenCalledTimes(2)
 })
 
-test.each(['page', 'layout', 'slot'] as const)(
+test.each(['page', 'slot'] as const)(
   'Given no %s for this anchor, when the component mounts, then it never loads a partial list',
   (missing) => {
-    const v = setup(false, missing)
+    const v = setup(missing)
     expect(v.stop).toBeUndefined()
     expect(v.observe).not.toHaveBeenCalled()
   },

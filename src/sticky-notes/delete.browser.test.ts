@@ -53,7 +53,7 @@ function notes(page: Page, slug: string) {
 }
 
 test.each(['undo', 'expiry', 'leave'])(
-  'F48-AC69: deleting from the list then %s',
+  'F48-AC91: deleting from the list then %s',
   async (slug) => {
     const context = await browser.newContext({
       viewport: { width: 390, height: 800 },

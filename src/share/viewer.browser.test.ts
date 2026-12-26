@@ -1063,7 +1063,7 @@ test.each([
   ['a desktop browser', {}],
   ['a phone-sized browser', { viewport: { width: 390, height: 844 } }],
 ])(
-  'F17-AC16: Given %s, When the reader opens the menu beside the title, Then “report” appears inside the page, leads to the report page for this deck, and opens the sign-in prompt in place',
+  'F17-AC16: Given %s, When the reader opens the menu of the slides, Then “report” appears inside the page, leads to the report page for this deck, and opens the sign-in prompt in place',
   async (_, options) => {
     await withContext(options, async (context) => {
       // A visitor: engines differ in whether they keep the owner's cookie.
@@ -1076,12 +1076,6 @@ test.each([
 
       await page.locator('details.more-menu > summary').click()
       await expect.poll(() => report.isVisible()).toBe(true)
-      // The title and the author under it start at the same edge.
-      const left = (selector: string) =>
-        page
-          .locator(selector)
-          .evaluate((element) => element.getBoundingClientRect().left)
-      expect(await left('.viewer-author')).toBe(await left('.viewer-title h1'))
       const box = await report.boundingBox()
       const width = page.viewportSize()?.width ?? 0
       expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true)
@@ -1511,6 +1505,8 @@ test('F24-AC8, F19-AC2: Given a viewer listing decks on both sides of its citati
         name: '@curator のミュートを解除',
       })
       await release.waitFor()
+      // The lists are read again when they are near.
+      await page.locator('.viewer-lists-anchor').scrollIntoViewIfNeeded()
 
       // The muted author's deck leaves both sides; the next one moves up.
       await expect
@@ -2578,7 +2574,7 @@ async function translationReader(
   return { run, environment }
 }
 
-test('F50-AC7 F50-AC37 F50-AC38 F50-AC24: Given public Japanese slides and an English reader, When they read a page and then ask for the original language, Then the page shows the translation as text under a notice in English, and afterwards every page stays in Japanese', async () => {
+test('F50-AC7 F50-AC266 F50-AC38 F50-AC24: Given public Japanese slides and an English reader, When they read a page and then ask for the original language, Then the page shows the translation as text under a notice in English, and afterwards every page stays in Japanese', async () => {
   const { run, environment } = await translationReader('translated')
   await withContext({ serving: { environment } }, async (context) => {
     await context.clearCookies()
@@ -2719,7 +2715,7 @@ test.each([
   ['wide', { width: 1100, height: 900 }],
   ['phone', { width: 390, height: 844 }],
 ])(
-  'F50-AC39 F50-AC42: Given Japanese slides and an English reader on a %s screen, When the translation is awaited and then shown, Then the line is blank in its place, says it is translating after a while, and nothing above or below it moves',
+  'F50-AC39 F50-AC42 F03-AC238: Given Japanese slides and an English reader on a %s screen, When the translation is awaited and then shown, Then the line is blank in its place, says it is translating after a while, and nothing above, below or beside it moves',
   async (_screen, viewport) => {
     const slug = `quiet-line-${viewport.width}`
     const heading = `静かな行${viewport.width}`
@@ -2752,15 +2748,22 @@ test.each([
         expect(await row.isVisible()).toBe(false)
         const blank = await rectOf(row)
         expect(blank.height).toBeGreaterThanOrEqual(44)
-        const before = { deck: await rectOf(deck), title: await rectOf(title) }
+        const parts = async () => ({
+          deck: await rectOf(deck),
+          title: await rectOf(title),
+          marks: await rectOf(page.locator('.viewer-actions')),
+        })
+        const before = await parts()
+        // Between the row of pages and the title, and left of the marks.
+        const bar = await rectOf(page.locator('[data-viewer-page-nav]'))
+        expect(blank.y).toBeGreaterThanOrEqual(bar.y + bar.height)
+        expect(blank.y + blank.height).toBeLessThanOrEqual(before.title.y)
+        expect(blank.x + blank.width).toBeLessThanOrEqual(before.marks.x)
 
         await row.getByText('Translating…', { exact: true }).waitFor()
         expect(await row.locator('button').isHidden()).toBe(true)
         expect(await rectOf(row)).toEqual(blank)
-        expect({
-          deck: await rectOf(deck),
-          title: await rectOf(title),
-        }).toEqual(before)
+        expect(await parts()).toEqual(before)
 
         model.open()
         const first = page
@@ -2779,14 +2782,7 @@ test.each([
           .waitFor({ state: 'visible' })
         expect(await rectOf(row)).toEqual(blank)
         expect(await rectOf(original).then((box) => box.height)).toBe(40)
-        expect({
-          deck: await rectOf(deck),
-          title: await rectOf(title),
-        }).toEqual(before)
-        // The line sits under the seek bar and above the title.
-        const bar = await rectOf(page.locator('[data-viewer-page-nav]'))
-        expect(blank.y).toBeGreaterThanOrEqual(bar.y)
-        expect(blank.y + blank.height).toBeLessThanOrEqual(before.title.y)
+        expect(await parts()).toEqual(before)
       },
     )
   },

@@ -164,7 +164,7 @@ test("F50-AC7: Given the service translated, When its answer arrives, Then the t
   expect(v.onShown).not.toHaveBeenCalled()
 })
 
-test('F50-AC37: Given the frame says the translation is on screen, When the message arrives, Then the notice is told to show', () => {
+test('F50-AC266: Given the frame says the translation is on screen, When the message arrives, Then the notice is told to show', () => {
   const v = view()
   v.page()
   v.shown()
@@ -498,7 +498,7 @@ test('F50-AC90: Given the reader opened the vertical screen while the service wa
   )
 })
 
-test('F50-AC37: Given a translated page, When the slides tell the same page again, Then the notice stays', () => {
+test('F50-AC266: Given a translated page, When the slides tell the same page again, Then the notice stays', () => {
   const v = view()
   v.page()
   v.shown()

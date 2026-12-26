@@ -2,6 +2,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { decks } from '../db/schema'
 import { nextHomeGeneration } from '../site/home-generation-store'
+import { deckColours } from './chosen-colours'
 import type { SlideColours } from './slide-colours'
 
 /**
@@ -31,3 +32,13 @@ export async function chooseColours(
 }
 
 type Choice = Readonly<{ deckId: string; owner: string; colours: SlideColours }>
+
+/** The pair a deck has now; null when there is no such deck. */
+export async function readColours(database: D1Database, deckId: string) {
+  const row = await drizzle(database)
+    .select({ id: decks.id, colours: decks.colours })
+    .from(decks)
+    .where(eq(decks.id, deckId))
+    .get()
+  return row ? deckColours(row) : null
+}

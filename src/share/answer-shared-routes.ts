@@ -489,6 +489,7 @@ async function showOwnerPreview<E extends { Bindings: Env }>(
     deckId: deck.deckId,
     launch: { action: launchAddress(origin, langOf(c), page), token },
     card,
+    colours: deck.colours,
     versionId: view.deploymentId,
     notice: {
       kind: view.kind,
@@ -529,6 +530,7 @@ async function versionShown<E extends { Bindings: Env }>(
         ownerUserId: viewer ?? '',
         // The author's own preview is never translated, so this is not read.
         translationAllowed: true,
+        colours: owned.colours,
         ...owned.card,
       }
     : firstRead === undefined
@@ -810,6 +812,7 @@ export async function answerShare(c: Context<ShareEnv>) {
         slug: path.slug,
         title: shared.title,
         description: shared.description,
+        colours: shared.colours,
         imageUrl: new URL(
           previewImageUrl(base, shared, pageTaken(preview, page)),
           c.env.PUBLIC_ORIGIN,

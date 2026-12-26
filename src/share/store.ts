@@ -25,6 +25,8 @@ import {
   suspensions,
   translationOptOuts,
 } from '../db/schema'
+import { deckColours } from '../decks/chosen-colours'
+import type { SlideColours } from '../decks/slide-colours'
 import { handleSchema, type Handle } from './handle'
 import { notHidden } from '../publication/takedown-store'
 
@@ -46,11 +48,13 @@ export async function readSharedDeployment(
   title: string | null
   description: string | null
   coverPath: string | null
+  colours: SlideColours
 } | null> {
   const row = await drizzle(database)
     .select({
       id: deployments.id,
       deckId: decks.id,
+      colours: decks.colours,
       ownerUserId: decks.owner_user_id,
       stoppedTranslation: translationOptOuts.user_id,
       title: deployments.title,
@@ -75,6 +79,7 @@ export async function readSharedDeployment(
     ...shared,
     deckId: deckIdSchema.parse(row.deckId),
     translationAllowed: stoppedTranslation === null,
+    colours: deckColours({ id: row.deckId, colours: row.colours }),
   }
 }
 

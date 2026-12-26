@@ -33,6 +33,8 @@ function viewer(
     contentWindow: target,
     focus: vi.fn(),
     hasAttribute: (key: string) => key === 'src' && Boolean(src),
+    setAttribute: vi.fn(),
+    removeAttribute: vi.fn(),
   })
   const stop = watchViewerDeck(frame as unknown as HTMLIFrameElement)
   const message = (overrides = {}) =>
@@ -65,6 +67,17 @@ test('Given two frames and a reader who focused another control, only the displa
   v.message()
   expect(v.assign).toHaveBeenCalledOnce()
   expect(v.replace).toHaveBeenCalledOnce()
+})
+
+test('Given nobody has gone to a control, When the viewer opens, Then the slides have the focus with no outline until it leaves them', () => {
+  const v = viewer()
+  expect(v.frame.focus).toHaveBeenCalledOnce()
+  expect(v.frame.setAttribute).toHaveBeenCalledWith('data-focused-first', '')
+  expect(v.frame.removeAttribute).not.toHaveBeenCalled()
+  v.frame.dispatchEvent(new Event('blur'))
+  expect(v.frame.removeAttribute).toHaveBeenCalledWith('data-focused-first')
+  const other = viewer(true, undefined, true)
+  expect(other.frame.setAttribute).not.toHaveBeenCalled()
 })
 
 test('Given the iframe loads after mount, leaving or disposing the viewer prevents the old frame from navigating it', () => {

@@ -12,7 +12,7 @@ test.each(['ja', 'en'] as const)(
       expect.stringContaining('aria-label="' + copy.previousLabel + '"'),
       expect.stringContaining('aria-label="' + copy.nextLabel + '"'),
     ])
-    // F03-AC215: the slider is there for hydration but stays hidden until a total is known.
+    // F03-AC249: the slider is there for hydration but stays hidden until a total is known.
     expect(markup).toMatch(
       /<div class="viewer-seek" role="slider"[^>]*\bhidden=""/,
     )

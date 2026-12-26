@@ -481,7 +481,7 @@ test.each([
     'Publish again',
   ],
 ] as const)(
-  'F47-AC49, F02-AC69: Given a %s external slide that refuses frames, When its author opens its address in either language, Then the viewer has the band of an uploaded slide above the source link',
+  'F47-AC49: Given a %s external slide that refuses frames, When its author opens its address in either language, Then the viewer has the band of an uploaded slide above the source link',
   async (state, ja, jaButton, en, enButton) => {
     const cookie = await signIn(env, 'alice')
     await seedClosed(state)

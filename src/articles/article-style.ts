@@ -5,7 +5,8 @@ import {
   readingScale,
 } from '../share/reading-geometry'
 
-const embedMaxWidth = 420
+/** As wide as the words (DESIGN.md: 文章の列は 720px まで). */
+const embedMaxWidth = 720
 
 /**
  * How an article reads: in the viewer under the slides, and in the editing
@@ -95,7 +96,7 @@ export const articleStyle = html`<style>
   .article-text th {
     background: var(--secondary);
   }
-  /* A page of slides shown in the article: 16:9, up to 420px wide. */
+  /* A page of slides shown in the article: 16:9, as wide as the words. */
   .article-embed {
     max-width: ${embedMaxWidth}px;
     margin: 1em 0;
@@ -120,7 +121,7 @@ export const articleStyle = html`<style>
     width: ${READING_FRAME_WIDTH}px;
     height: ${READING_FRAME_HEIGHT}px;
     transform-origin: 0 0;
-    /* Until measured, fit the widest box (420 / 1280). */
+    /* Until measured, fit the widest box. */
     transform: scale(
       var(--article-frame-scale, ${readingScale(embedMaxWidth)})
     );

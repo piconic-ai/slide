@@ -76,16 +76,15 @@ const rows = async () => ({
   launches: await orm.select().from(previewLaunches),
 })
 
-test('F26-AC106: Given a text in the box, When the author presses preview, Then the page is the viewer drawn by the same parts: the slides, the title, the article and the side column', async () => {
+test('F26-AC106: Given a text in the box, When the author presses preview, Then the page is the viewer drawn by the same parts: the slides, the title and the article', async () => {
   const page = await preview('# Heading\n\nHello')
   for (const part of [
-    'class="viewer-layout"',
+    'class="viewer-layout slide-page"',
     'class="stage"',
     '<iframe',
     'id="deck"',
     '<h1>Talk</h1>',
     'data-viewer-article',
-    'data-viewer-side',
   ])
     expect(page).toContain(part)
   expect(page).not.toContain('class="end-card"')
@@ -131,7 +130,7 @@ test('F26-AC36: Given the preview in each language, When it is drawn, Then the b
   expect(ja).toContain('プレビューです。まだ保存していません。')
   expect(ja).toContain('編集に戻る')
   expect(ja.indexOf('data-article-preview')).toBeLessThan(
-    ja.indexOf('class="viewer-layout"'),
+    ja.indexOf('class="viewer-layout slide-page"'),
   )
   const en = await preview('x', 'en')
   expect(en).toContain('This is a preview. It is not saved yet.')
@@ -399,7 +398,7 @@ test('F26-AC108: Given the policy of the preview, When it is answered, Then it f
   expect(response.headers.get('x-robots-tag')).toBe('noindex')
 })
 
-test('F26-AC106: Given the readers’ viewer and the preview of the same slides, When both are drawn, Then both are made of the same layout, stage, head and side column, and the same style', async () => {
+test('F26-AC106: Given the readers’ viewer and the preview of the same slides, When both are drawn, Then both are made of the same layout, stage, words and article, and the same style', async () => {
   await keepArticle(db, {
     deckId: 'talk',
     body: 'words',
@@ -414,7 +413,7 @@ test('F26-AC106: Given the readers’ viewer and the preview of the same slides,
   for (const name of [
     'viewer-layout',
     'stage',
-    'viewer-head',
+    'slide-words',
     'viewer-article',
   ])
     for (const page of [readers, shown]) expect(page).toContain(name)

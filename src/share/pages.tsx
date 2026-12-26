@@ -19,10 +19,14 @@ import { DeckCover } from '@/components/DeckCover'
 import { oembedUrl } from '../embed/oembed'
 import {
   viewerActions,
+  viewerEditLink,
+  viewerScreens,
+  type ViewerActionsView,
   viewerMuteLabels,
   signedOutMuteLink,
 } from './viewer-actions'
 import { viewerAuthor } from './viewer-author'
+import { CURVE_STEPS } from './slide-page-style'
 import type { ViewerArticle } from '../articles/viewer-article'
 import { viewerArticleFrame } from './viewer-article-frame'
 import { relatedFrameSources, xPostId } from './x-post'
@@ -34,6 +38,7 @@ import type { ViewerLink } from './viewer-parts-store'
 import { viewerEventsFrame, type ViewerEvent } from './viewer-events-frame'
 import { ViewerAuthorToggle } from '@/components/ViewerAuthorToggle'
 import { ListTitleTranslation } from '@/components/ListTitleTranslation'
+import type { SlideColours } from '../decks/slide-colours'
 import type { ReceiveCaps } from '../translations/receive-caps'
 import { ViewerLists } from '@/components/ViewerLists'
 import { ViewerPageNav } from '@/components/ViewerPageNav'
@@ -43,7 +48,6 @@ import { ViewerDeckFrame } from '@/components/ViewerDeckFrame'
 import { PublicationSubmit } from '@/components/PublicationSubmit'
 import { OwnerPreview } from '@/components/OwnerPreview'
 import { linkCheckPrompt } from './link-check-prompt'
-import { hasSideColumn } from './viewer-side'
 import { ViewerOffline } from '@/components/ViewerOffline'
 import { offlineShell, storedBandSlot } from '../offline/shell-pages'
 import { VIEWER_ATTRIBUTE } from '../offline/limits'
@@ -186,8 +190,8 @@ export type PreviewNotice = Readonly<{
       }
     | { source: 'external'; action: string; revision: number }
   >
-  /** The slide's editing page (F02-AC69). */
-  editPath: string
+  /** The slide's editing page, where nothing else on the page leads to it. */
+  editPath: string | null
 }>
 
 const publishFields = (publish: PreviewNotice['publish']) =>
@@ -203,7 +207,8 @@ const publishFields = (publish: PreviewNotice['publish']) =>
 /**
  * The band above slides only their author sees, wherever the slides live
  * (F47-AC49): what state they are in, the button that publishes them and
- * comes back here, and the way back to the editing page (F02-AC69).
+ * comes back here, and above slides on another site the way back to the
+ * editing page.
  */
 export function authorBand(notice: PreviewNotice, lang: Lang) {
   const t = text[lang]
@@ -222,9 +227,11 @@ export function authorBand(notice: PreviewNotice, lang: Lang) {
     <div class="viewer-notice" role="status" data-author-band="">
       <p>{message}</p>
       <div class="viewer-notice-actions">
-        <a class="button-secondary" href={notice.editPath}>
-          {t.backToEditing}
-        </a>
+        {notice.editPath && (
+          <a class="button-secondary" href={notice.editPath}>
+            {t.backToEditing}
+          </a>
+        )}
         <form method="post" action={publish.action}>
           {publishFields(publish)}
           <input
@@ -313,6 +320,8 @@ type ViewerPageData = {
   slug: string
   title: string | null
   description: string | null
+  /** The two colours of the slide: its author's disc and its reader's. */
+  colours: SlideColours
   /** The cover, or the page the URL names, for services that preview it. */
   imageUrl: string
   shareUrl: string
@@ -534,11 +543,11 @@ function stickyFeedback(
   )
 }
 
+/** The row of pages right under the slides. */
 function pageNavRow(
   view: ViewerPageData,
-  name: string,
+  actions: ViewerActionsView,
   lang: Lang,
-  publicDeck: boolean,
 ) {
   if (view.coverFace) return ''
   return (
@@ -548,48 +557,38 @@ function pageNavRow(
         lang={lang}
         {...pageNavText[lang]}
       />
-      {view.translation ? (
-        <ViewerTranslation
-          __instanceId="ViewerTranslation_viewer"
-          endpoint={view.translation.endpoint}
-          stream={view.translation.stream || undefined}
-          target={lang}
-          maxSentences={view.translation.caps.maxSentences}
-          maxSentenceChars={view.translation.caps.maxSentenceChars}
-          maxTotalChars={view.translation.caps.maxTotalChars}
-          notice={text[lang].translationNotice}
-          pending={text[lang].translationPending}
-          expected={holdMark(view.translation, name, lang) === ''}
-          candidates={noticeCandidates(view, lang, publicDeck)}
-          original={text[lang].translationOriginal}
-        />
-      ) : (
-        ''
-      )}
+      {viewerScreens(actions, lang)}
     </div>
   )
 }
 
-/**
- * The trusted viewer of a public deck. The deck runs in a cross-origin
- * iframe sandboxed without top navigation, popups, downloads, or forms.
- * Under it, in order: the title with the events the slides were presented
- * at, and the actions, the author with the way to follow them, the description, the related links, the article, and the
- * citations (in the markup the citations come before the article; see below).
- * Last, under the whole layout, the other talks of the same event and of the
- * same community.
- *
- * What is under the slides sits in one element, `.viewer-layout`. On a
- * screen wider than 760px CSS makes it the wide layout: the slides across
- * the page, and under them the title and the article on the left and, only
- * when there is something for it (`data-side`), the author, description,
- * related links and citations in a column on the right that stays in view.
- * On a narrow screen it is one column. The markup has one order and CSS
- * places the parts. The author, description, related links and citations
- * share `.viewer-side` so that they can stay in view beside the article; the
- * narrow layout lays them out as if it were not there, and shows the article
- * before the citations.
- */
+/** The line that says the slides are translated, above their title. */
+function translationLine(
+  view: ViewerPageData,
+  name: string,
+  lang: Lang,
+  publicDeck: boolean,
+) {
+  if (view.coverFace || !view.translation) return ''
+  const { endpoint, stream, caps } = view.translation
+  return (
+    <ViewerTranslation
+      __instanceId="ViewerTranslation_viewer"
+      endpoint={endpoint}
+      stream={stream || undefined}
+      target={lang}
+      maxSentences={caps.maxSentences}
+      maxSentenceChars={caps.maxSentenceChars}
+      maxTotalChars={caps.maxTotalChars}
+      notice={text[lang].translationNotice}
+      pending={text[lang].translationPending}
+      expected={holdMark(view.translation, name, lang) === ''}
+      candidates={noticeCandidates(view, lang, publicDeck)}
+      original={text[lang].translationOriginal}
+    />
+  )
+}
+
 /**
  * What each vertical-reading frame of an author-only version needs to open
  * itself: the route that issues its launch token, the version, and the
@@ -614,7 +613,9 @@ function previewNotices(
 ) {
   return (
     <>
-      {view.preview ? authorBand(view.preview, lang) : ''}
+      {view.preview
+        ? authorBand({ ...view.preview, editPath: null }, lang)
+        : ''}
       {view.articlePreview ? articlePreviewBand(view.articlePreview, lang) : ''}
       {view.launch ? (
         <OwnerPreview
@@ -652,6 +653,19 @@ function viewerLists(view: ViewerPageData, lang: Lang, publicDeck: boolean) {
   )
 }
 
+/**
+ * The trusted viewer of a public deck. The deck runs in a cross-origin
+ * iframe sandboxed without top navigation, popups, downloads, or forms.
+ *
+ * The page is the slide between two discs (F03-AC224 to F03-AC239): its author on
+ * the one at the upper left, what its reader does with it on the one at the
+ * lower right, and the row of its pages right under it. Under those stand the
+ * words in one column: the title with the events the slides were presented at,
+ * the description, the related links and the article. Last come the slides that
+ * cite it and that it cites, and the other talks of the same event and
+ * community. The markup has this order, and CSS lays it out for a wide screen
+ * and for a narrow one (src/share/slide-page-style.ts).
+ */
 export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
   const name = view.title ?? view.slug
   const holdTitle = holdsTitle(view, lang)
@@ -663,61 +677,62 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
   const { launch } = view
   const previewLaunch = previewLaunchOf(view)
   const publicDeck = !view.preview && !view.articlePreview && launch === null
-  const side = hasSideColumn({
-    description: view.description,
-    links: view.links.length,
-    citations: 0,
-  })
+  const actions: ViewerActionsView = {
+    handle,
+    title: name,
+    translation: view.translation
+      ? {
+          label: text[lang].translationLabel,
+          notice: text[lang].translationNotice,
+        }
+      : undefined,
+    translationExpected:
+      !view.translation?.stream &&
+      holdMark(view.translation, name, lang) === '',
+    slide,
+    shareUrl: deckUrl,
+    // Every viewer is of public slides, which may be embedded.
+    embedCode: embedCodeOf(deckUrl, name),
+    controls,
+    stickySlug: publicDeck ? view.slug : undefined,
+    preview: launch !== null,
+    previewLaunch,
+  }
   return servicePage(
     context,
     `${name} - @${handle}`,
     <>
       {previewNotices(view, lang, previewLaunch)}
-      <div class="viewer-layout" data-side={String(side)}>
+      <div class="viewer-layout slide-page">
+        <div class="slide-discs" aria-hidden="true"></div>
+        {viewerAuthor(
+          { ...view.author, handle },
+          viewerEditLink(editPath, lang) ||
+            relationshipControl('follow', controls, handle, slide, lang),
+        )}
         {viewerStage(
           view,
           name,
           lang,
           endCard(publicDeck, view, name, deckUrl, slide, lang),
         )}
-        {pageNavRow(view, name, lang, publicDeck)}
-        <div class="viewer-head">
+        {pageNavRow(view, actions, lang)}
+        {viewerActions(
+          actions,
+          lang,
+          relationshipControl('mute', controls, handle, slide, lang),
+        )}
+        <div class="slide-words">
+          <div class="slide-curve" aria-hidden="true">
+            {Array.from({ length: CURVE_STEPS }, () => (
+              <i></i>
+            ))}
+          </div>
+          {translationLine(view, name, lang, publicDeck)}
           <div class="viewer-title">
             <h1 data-translation-hold={holdTitle ? '' : undefined}>{name}</h1>
             {viewerEventsFrame(view.events, lang)}
           </div>
-          {viewerActions(
-            {
-              handle,
-              title: name,
-              translation: view.translation
-                ? {
-                    label: text[lang].translationLabel,
-                    notice: text[lang].translationNotice,
-                  }
-                : undefined,
-              translationExpected:
-                !view.translation?.stream &&
-                holdMark(view.translation, name, lang) === '',
-              slide,
-              shareUrl: deckUrl,
-              // Every viewer is of public slides, which may be embedded.
-              embedCode: embedCodeOf(deckUrl, name),
-              controls,
-              stickySlug: publicDeck ? view.slug : undefined,
-              preview: launch !== null,
-              previewLaunch,
-              editPath,
-            },
-            lang,
-            relationshipControl('mute', controls, handle, slide, lang),
-          )}
-        </div>
-        <div class="viewer-side" data-viewer-side="">
-          {viewerAuthor(
-            { ...view.author, handle },
-            relationshipControl('follow', controls, handle, slide, lang),
-          )}
           {view.description ? (
             <p
               class="viewer-description"
@@ -732,11 +747,15 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
           {view.links.some((link) => xPostId(link.href)) && (
             <ViewerPostFrames __instanceId="ViewerPostFrames_viewer" />
           )}
+          {viewerArticleFrame(view, lang, publicDeck)}
+        </div>
+        <div class="slide-lists">
           {viewerLists(view, lang, publicDeck)}
           <div data-reader-lists="cites"></div>
           <div data-reader-lists="cited-by"></div>
+          <div data-reader-lists="same-event"></div>
+          <div data-reader-lists="same-community"></div>
         </div>
-        {viewerArticleFrame(view, lang, publicDeck)}
       </div>
       {stickyFeedback(publicDeck, controls, slide, lang)}
       {controls === 'signed-out' && loginPrompt('follow', slide, lang)}
@@ -746,13 +765,12 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
           {loginPrompt('report', slide, lang)}
         </>
       )}
-      <div data-reader-lists="same-event"></div>
-      <div data-reader-lists="same-community"></div>
       {view.links.length > 0 || view.article ? linkCheckPrompt(lang) : ''}
     </>,
     'wide',
     {
       pageClass: 'viewer',
+      colours: view.colours,
       upload: 'none',
       head: viewerHead(name, deckUrl, view),
     },

@@ -119,7 +119,7 @@ const RECORDED = {
   },
   'src/sticky-notes/delete-client.ts': {
     runs: 'browser',
-    to: 'the same origin (deleting the reader’s own note, F48-AC69)',
+    to: 'the same origin (deleting the reader’s own note, F48-AC91)',
     uses: ['fetch'],
   },
   'src/sticky-notes/end-card-client.ts': {
@@ -129,7 +129,7 @@ const RECORDED = {
   },
   'src/sticky-notes/external-note-marker-client.ts': {
     runs: 'browser',
-    to: 'the same origin (the reader’s notes on an external slide, F48-AC65)',
+    to: 'the same origin (the reader’s notes on an external slide, F48-AC90)',
     uses: ['fetch'],
   },
   'src/sticky-notes/viewer-pages-client.ts': {

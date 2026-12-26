@@ -215,9 +215,7 @@ for (const width of [390, 1280]) {
       await expect
         .poll(() => page.locator(cards + ' img[data-cover][hidden]').count())
         .toBe(titles.length)
-      const main = page.locator(
-        '[data-viewer-page-nav] [data-viewer-translation]',
-      )
+      const main = page.locator('.slide-words > [data-viewer-translation]')
       expect(await main.isVisible()).toBe(false)
 
       await orm.delete(citations).where(eq(citations.deployment_id, version))
@@ -257,34 +255,33 @@ for (const width of [390, 1280]) {
     }))
 }
 
-test('F50-AC136 F50-AC138 F50-AC161: Given eight citations in a short viewer, When only the side column scrolls to the last card, Then both titles are held before the request and translated together', async () => {
-  await seedSlides('sidebar', '123', 1)
+test('F50-AC136 F50-AC138 F50-AC161: Given eight citations in a short window, When the page scrolls to the last card, Then both titles are held before the request and translated together', async () => {
+  await seedSlides('eight', '123', 1)
   const [deck] = await orm
     .select({ id: deployments.id })
     .from(deployments)
-    .where(eq(deployments.deck_id, 'sidebar'))
+    .where(eq(deployments.deck_id, 'eight'))
   const cites = []
   for (let n = 1; n <= 8; n++) {
     const slug = 'card-' + n
     const id = await seedPublic(db, slug, 100 + n, original('星空', n))
     if (n <= 4) cites.push({ handle: 'owner', slug, page: 0 })
     else
-      await saveCitations(db, id, [
-        { handle: 'owner', slug: 'sidebar', page: 0 },
-      ])
+      await saveCitations(db, id, [{ handle: 'owner', slug: 'eight', page: 0 }])
   }
   await saveCitations(db, deck.id, cites)
 
   await withReader('start', async (page, model, posts) => {
-    await page.setViewportSize({ width: 1280, height: 700 })
+    await page.setViewportSize({ width: 390, height: 300 })
     await pauseHolds(page)
-    await page.goto(TEST_ORIGIN + '/@owner/sidebar?lang=en')
+    await page.goto(TEST_ORIGIN + '/@owner/eight?lang=en')
     await stylesApplied(page)
-    await page.locator('.viewer-lists-anchor').scrollIntoViewIfNeeded()
-    const side = page.locator('.viewer-layout[data-side="true"] .viewer-side')
-    const rows = side.locator('.deck-card')
+    // The clock stands still, so nothing that waits for a frame would end.
+    await page
+      .locator('.viewer-lists-anchor')
+      .evaluate((anchor) => anchor.scrollIntoView())
+    const rows = page.locator('.slide-lists .deck-card')
     await expect.poll(() => rows.count()).toBe(8)
-    await side.scrollIntoViewIfNeeded()
     await page.clock.runFor(1)
     const last = rows.last()
     expect(
@@ -303,9 +300,7 @@ test('F50-AC136 F50-AC138 F50-AC161: Given eight citations in a short viewer, Wh
     await expect.poll(() => requested().length).toBeGreaterThan(0)
     expect(requested()).not.toContain(slug)
 
-    const y = await page.evaluate(() => scrollY)
     const firstVisible = await last.evaluate((card) => {
-      const side = card.closest<HTMLElement>('.viewer-side')!
       return new Promise<string[]>((resolve) => {
         const observer = new IntersectionObserver(([entry]) => {
           if (!entry.isIntersecting) return
@@ -318,7 +313,7 @@ test('F50-AC136 F50-AC138 F50-AC161: Given eight citations in a short viewer, Wh
           )
         })
         observer.observe(card)
-        side.scrollTop = side.scrollHeight
+        window.scrollTo(0, document.documentElement.scrollHeight)
       })
     })
     expect(firstVisible).toEqual(['0', '0'])
@@ -331,7 +326,6 @@ test('F50-AC136 F50-AC138 F50-AC161: Given eight citations in a short viewer, Wh
     expect(requested()).not.toContain(slug)
     await page.clock.runFor(1)
     await expect.poll(requested).toContain(slug)
-    expect(await page.evaluate(() => scrollY)).toBe(y)
     expect(await opacity()).toEqual(['0', '0'])
     model.open()
     const title = english(Number(slug!.slice(5)))

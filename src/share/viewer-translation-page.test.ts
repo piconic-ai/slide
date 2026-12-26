@@ -62,7 +62,7 @@ function translationPart(page: string) {
   return part
 }
 
-test("F50-AC37: Given public slides and translation switched on, When a reader opens them in English, Then the page holds the translation part with the endpoint of the slides, the reader's language and the caps, and its texts are in English", async () => {
+test("F50-AC266: Given public slides and translation switched on, When a reader opens them in English, Then the page holds the translation part with the endpoint of the slides, the reader's language and the caps, and its texts are in English", async () => {
   const page = await view('/@owner/talk?lang=en')
   const part = translationPart(page)
   expect(JSON.parse(part.attribs['bf-p'])).toMatchObject({
@@ -78,7 +78,7 @@ test("F50-AC37: Given public slides and translation switched on, When a reader o
   )
 })
 
-test('F50-AC37: Given the same slides, When a reader opens them in Japanese, Then the texts are 英語から自動翻訳 and 原文を表示', async () => {
+test('F50-AC266: Given the same slides, When a reader opens them in Japanese, Then the texts are 英語から自動翻訳 and 原文を表示', async () => {
   const part = translationPart(await view('/@owner/talk?lang=ja'))
   expect(JSON.parse(part.attribs['bf-p'])).toMatchObject({ target: 'ja' })
   const text = DomUtils.textContent(part)
@@ -106,7 +106,7 @@ test('F50-AC72: Given public slides and translation switched on, When their embe
   )
 })
 
-test('F50-AC37: Given the translation part, When the page is read, Then it sits in the navigation row under the seek bar, after the frame of the slides and before the title', async () => {
+test('F50-AC266: Given the translation part, When the page is read, Then it stands under the row of pages, after the frame of the slides and before the title', async () => {
   const page = await view('/@owner/talk')
   const nav = page.indexOf('data-viewer-page-nav')
   const part = page.indexOf('data-viewer-translation')

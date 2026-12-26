@@ -84,7 +84,7 @@ it('ignores older responses and stops fetching or publishing after disposal', as
   expect(fetchNotes).toHaveBeenCalledTimes(4)
 })
 
-it('F48-AC65: paints the reported page on navigation and note changes even without a total', async () => {
+it('F48-AC90: paints the reported page on navigation and note changes even without a total', async () => {
   const { viewer } = view()
   const paint = vi.fn()
   viewer.dataset.currentSlide = '/@alice/talk/3'

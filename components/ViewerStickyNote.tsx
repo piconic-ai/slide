@@ -1,5 +1,6 @@
 'use client'
 
+import { StickyMark } from './StickyMark'
 import { Button } from './ui/button'
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import { answerSettled } from '../src/sticky-notes/sticky-settle'
@@ -212,10 +213,12 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         variant="outline"
         className="sticky-trigger"
         data-has-note={pageHasNote() ? '' : undefined}
-        aria-label={t.label}
         aria-haspopup="dialog"
         onClick={() => controller.open()}
-      />
+      >
+        <StickyMark />
+        <span>{t.label}</span>
+      </Button>
       <dialog
         className="sticky-dialog"
         data-color={selectedColor()}

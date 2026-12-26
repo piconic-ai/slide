@@ -1,6 +1,8 @@
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { decks, deployments } from '../db/schema'
+import { deckColours } from '../decks/chosen-colours'
+import type { SlideColours } from '../decks/slide-colours'
 import { publicationFields, putInOrder } from '../publication/store'
 import {
   parseDeckPublication,
@@ -17,6 +19,7 @@ export type OwnerDeck = Readonly<{
   state: DeckPublication
   /** Received versions, the newest first. */
   versions: readonly ReadyVersion[]
+  colours: SlideColours
 }>
 
 /**
@@ -35,7 +38,7 @@ export async function readOwnerDeck(
 ): Promise<OwnerDeck | null> {
   const db = drizzle(database)
   const deck = await db
-    .select({ id: decks.id, ...publicationFields })
+    .select({ id: decks.id, colours: decks.colours, ...publicationFields })
     .from(decks)
     .where(
       and(
@@ -67,6 +70,7 @@ export async function readOwnerDeck(
     deckId: deck.id,
     state: parseDeckPublication(deck),
     versions: asked ? [...listed, asked] : listed,
+    colours: deckColours(deck),
   }
 }
 
