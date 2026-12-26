@@ -110,6 +110,7 @@ const KNOWN = {
   'src/sticky-notes/external-cover.browser.test.ts': 2,
   'src/sticky-notes/external.browser.test.ts': 1,
   'src/sticky-notes/list-look.browser.test.ts': 2,
+  'src/test-open-browser.browser.test.ts': 2,
   'src/translations/preference.browser.test.ts': 1,
 }
 
