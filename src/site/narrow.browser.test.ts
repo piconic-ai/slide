@@ -229,7 +229,7 @@ test.each([
   ['signed-in', '/settings', true],
   ['signed-out', '/communities', false],
 ] as const)(
-  'F03-AC180, F03-AC220: Given the %s header on a 320px screen, When it settles, Then the wordmark shrinks to the width left, the way to upload is only its mark and keeps its name, the account area keeps its size on one line, and nothing runs past the screen',
+  'F03-AC241, F03-AC220: Given the %s header on a 320px screen, When it settles, Then the logo is its mark alone, the way to upload is only its mark and keeps its name, the account area keeps its size on one line, and nothing runs past the screen',
   async (_state, path, signedIn) => {
     const page = await settled(path, 320, signedIn)
     try {
@@ -247,7 +247,7 @@ test.each([
       })
       expect(measured.scrollWidth).toBe(320)
       expect(Math.ceil(measured.account?.right ?? 0)).toBeLessThanOrEqual(320)
-      // The wordmark ends before the way to upload, and that before the
+      // The logo ends before the way to upload, and that before the
       // account area.
       const upload = await page
         .getByRole('link', { name: 'アップロード', exact: true })
@@ -262,6 +262,31 @@ test.each([
       // One line of the way in, so the header keeps its height.
       expect(measured.header).toBeLessThanOrEqual(69)
       if (!signedIn) expect(measured.signInHeight).toBeLessThanOrEqual(44)
+      // The mark is as large as ever, and the name behind it is cut off.
+      const brand = page.getByRole('link', {
+        name: 'slide.community',
+        exact: true,
+      })
+      const logo = brand.locator('.logo')
+      expect((await brand.boundingBox())?.width).toBe(44)
+      expect((await logo.boundingBox())?.height).toBeGreaterThan(29)
+      // The viewer has no way to upload, so there is room for the name.
+      if (!signedIn) {
+        const viewer = await settled('/@owner/talk', 320, false)
+        const name = await viewer.locator('.brand .logo').boundingBox()
+        await viewer.close()
+        expect(name?.width).toBeGreaterThanOrEqual(160)
+        expect(name?.width).toBeLessThan(199)
+      }
+      // From 360px on the name is there, 160px wide or more with its mark, and
+      // clear of the way to upload.
+      await page.setViewportSize({ width: 360, height: 700 })
+      const whole = (await logo.boundingBox())!
+      expect(whole.width).toBeGreaterThanOrEqual(160)
+      expect((await brand.boundingBox())?.width).toBe(whole.width)
+      expect(
+        (await page.locator('.to-upload').boundingBox())!.x,
+      ).toBeGreaterThanOrEqual(whole.x + whole.width + 10)
     } finally {
       await page.close()
     }

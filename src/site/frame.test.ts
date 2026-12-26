@@ -70,6 +70,13 @@ test.each(PAGES)(
         el.attribs.rel?.split(/\s+/).includes('stylesheet'),
       children,
     )
+    // The mark, for a tab and for the home screen of a phone (F03-AC221).
+    expect(
+      DomUtils.findAll(
+        (el) => el.name === 'link' && /icon/.test(el.attribs.rel ?? ''),
+        children,
+      ).map((el) => el.attribs.href),
+    ).toEqual(['/favicon.ico', '/favicon.svg', '/apple-touch-icon.png'])
     expect(response.headers.get('X-Service-Stylesheet')).toBe(stylesheet)
     expect(sheets.map((el) => el.attribs.href)).toEqual([
       names,

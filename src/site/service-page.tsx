@@ -14,6 +14,7 @@ import { SERVICE_NAME } from './service'
 import type { PageWidth } from './shell'
 import { NameFaces } from './name-faces'
 import { PageScripts } from './page-scripts'
+import { SiteIcons } from './site-icons'
 
 type PageContent = JSXNode | HtmlEscapedString | Promise<HtmlEscapedString>
 
@@ -45,6 +46,7 @@ export async function servicePage(
           <title lang={options.titleLang}>
             {title} - {SERVICE_NAME}
           </title>
+          <SiteIcons />
           <NameFaces />
           <link rel="stylesheet" href={stylesheet} data-service-stylesheet="" />
           {await options.head}

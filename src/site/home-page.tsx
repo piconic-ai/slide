@@ -19,6 +19,7 @@ import { loginPrompt } from './login-prompt'
 import { LANGS, type Lang } from './i18n'
 import { NameFaces } from './name-faces'
 import { PageScripts } from './page-scripts'
+import { SiteIcons } from './site-icons'
 import { SERVICE_NAME } from './service'
 
 // Only the path matters: the switcher links back to the top page.
@@ -73,6 +74,15 @@ const homePage = (lang: Lang) => (
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{SERVICE_NAME}</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={SERVICE_NAME} />
+    <meta property="og:url" content={`https://${SERVICE_NAME}/`} />
+    <meta
+      property="og:image"
+      content={`https://${SERVICE_NAME}/share-image.png`}
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <SiteIcons />
     <NameFaces />
     <link rel="stylesheet" href={stylesheet} data-service-stylesheet="" />
     <PageScripts />
