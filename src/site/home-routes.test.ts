@@ -52,6 +52,23 @@ test('Given the built top page, When it is requested, Then the initial HTML is s
     expect(page).not.toContain(gone)
 })
 
+test('F03-AC242: Given the top page, When its address is shared, Then it is named after the service and shown by the picture of the logo', async () => {
+  const page = await (await get()).text()
+  const said = (property: string) =>
+    page.match(`<meta property="${property}" content="([^"]*)"`)?.[1]
+  expect(said('og:title')).toBe('slide.community')
+  expect(said('og:url')).toBe('https://slide.community/')
+  const picture = new URL(said('og:image') ?? '')
+  expect(picture.origin).toBe('https://slide.community')
+  const response = await server.fetch(
+    new Request(TEST_ORIGIN + picture.pathname),
+    env,
+  )
+  expect(response.headers.get('Content-Type')).toBe('image/png')
+  const head = new DataView(await response.arrayBuffer())
+  expect([head.getUint32(16), head.getUint32(20)]).toEqual([1200, 630])
+})
+
 test('F44-AC48: Given a top page with nothing on it yet, When it is opened, Then nothing stands in for what will be there, and it loads the script of every part that can', async () => {
   const page = await (await get()).text()
   expect(page).not.toMatch(/<section|class="[^"]*(slide|poster|newcomer|words)/)

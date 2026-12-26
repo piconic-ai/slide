@@ -90,7 +90,7 @@ test.each([
   ['src/test-platform.ts', false],
   ['src/profile/test-picture.ts', false],
   ['src/app/route-table.gen.ts', false],
-  ['src/site/wordmark.generated.ts', false],
+  ['src/site/fonts.generated.ts', false],
   ['src/help/articles/sharing/page-url.tsx', true],
   ['src/operator/pages.ts', false],
   ['src/mcp/tools.ts', false],

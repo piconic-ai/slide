@@ -119,25 +119,30 @@ test('F03-AC222: Given a font file, whose name changes with its content, When a 
   expect(gone.headers.get('Cache-Control')).not.toContain('immutable')
 })
 
-test('Given the management host, When a browser asks for /favicon.ico, Then the service icon answers as SVG, including HEAD', async () => {
-  // Given the service icon in Static Assets
-  const svg = await readFile('public/favicon.svg', 'utf8')
-  // When a browser asks for the conventional path
-  const response = await get(`${TEST_ORIGIN}/favicon.ico`)
-  // Then the SVG answers under its own type
-  expect(response.status).toBe(200)
-  expect(response.headers.get('Content-Type')).toContain('image/svg+xml')
-  expect(await response.text()).toBe(svg)
-  const head = await get(`${TEST_ORIGIN}/favicon.ico`, { method: 'HEAD' })
-  expect(head.status).toBe(200)
-  // And a revalidation with its ETag answers 304
-  const etag = response.headers.get('ETag') ?? ''
-  expect(etag).not.toBe('')
-  const revalidated = await get(`${TEST_ORIGIN}/favicon.ico`, {
-    headers: { 'If-None-Match': etag },
-  })
-  expect(revalidated.status).toBe(304)
-})
+test.each([
+  ['/favicon.svg', 'image/svg+xml', '<svg'],
+  // The head of an ICO with three pictures in it.
+  [
+    '/favicon.ico',
+    /^image\/(?:x-icon|vnd\.microsoft\.icon)$/,
+    '\0\0\x01\0\x03',
+  ],
+  ['/apple-touch-icon.png', 'image/png', '\x89PNG'],
+  ['/share-image.png', 'image/png', '\x89PNG'],
+])(
+  'F03-AC221: Given the management host, When %s is asked for, Then the picture answers under its own type, and a revalidation answers 304',
+  async (path, type, start) => {
+    const response = await get(`${TEST_ORIGIN}${path}`)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Content-Type')).toMatch(type)
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    expect(String.fromCharCode(...bytes.slice(0, start.length))).toBe(start)
+    const revalidated = await get(`${TEST_ORIGIN}${path}`, {
+      headers: { 'If-None-Match': response.headers.get('ETag') ?? '' },
+    })
+    expect(revalidated.status).toBe(304)
+  },
+)
 
 test('Given a deck without /favicon.ico, When its origin is asked for one, Then the service icon is not served there', async () => {
   // Given a published deck that has no icon of its own

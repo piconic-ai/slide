@@ -126,10 +126,6 @@ async function managementFetch(
     !pathname.startsWith('/_legal/') &&
     (request.method === 'GET' || request.method === 'HEAD')
   ) {
-    // Browsers ask for /favicon.ico on pages without an icon link; the
-    // service's icon is an SVG, sent under its own type.
-    if (pathname === '/favicon.ico')
-      request = new Request(new URL('/favicon.svg', request.url), request)
     // A failing lookup falls through, so the app's error handling answers.
     const asset = await env.ASSETS.fetch(request).catch(() => null)
     // During a hold an Assets outage must not mask the Worker's 503 or its retry headers.

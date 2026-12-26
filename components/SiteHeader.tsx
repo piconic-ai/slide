@@ -4,7 +4,7 @@ import type { Child } from '../types'
 import type { Lang } from '../src/site/i18n'
 import { accountText } from '../src/site/account-text'
 import { SERVICE_NAME } from '../src/site/service'
-import { WORDMARK_SVG } from '../src/site/wordmark.generated'
+import { LOGO_SVG } from '../src/site/logo'
 
 import { SIGN_IN_PATH } from '../src/site/header'
 import { UPLOAD_MARK } from '../src/site/upload-mark'
@@ -18,13 +18,14 @@ export function SiteHeader(props: {
   children?: Child
 }) {
   const t = accountText[props.lang]
-  const wordmark = raw(WORDMARK_SVG)
-  const brand = SERVICE_NAME + ' α'
+  const logo = raw(LOGO_SVG)
   return (
     <header className="site-header">
-      <a className="brand" href={routeOf('GET /')} aria-label={brand}>
-        {wordmark}
-      </a>
+      <div className="brand-room">
+        <a className="brand" href={routeOf('GET /')} aria-label={SERVICE_NAME}>
+          {logo}
+        </a>
+      </div>
       {props.account !== 'none' && props.upload !== 'none' && (
         <a className="button-primary to-upload" href={routeOf('GET /upload')}>
           <svg viewBox="0 0 28 28" aria-hidden="true">
