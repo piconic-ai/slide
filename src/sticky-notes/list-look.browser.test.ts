@@ -329,24 +329,36 @@ test('F48-AC28 F48-AC93: Given notes on slides that are gone, and one on a slide
       expect(crossed).toEqual(gone.map(() => [false, false, false, false]))
     }
 
-    // On the narrowest screen the day has a line of its own, which stays.
+    // On the narrowest screen the line under a cover is full. How the note is saved
+    // takes the place of the page and the day, and only the title gives way.
     const open = page.locator('.note-entry:has([href^="/@owner/long"])')
-    const still = [
-      open.locator('.note-of'),
-      open.locator('.note-of > strong'),
-      page.locator('.note-entry').last(),
-    ]
-    const places = () =>
-      Promise.all(
-        still.map((place) =>
-          place.evaluate((el) => {
-            const { x, y, width, height } = el.getBoundingClientRect()
-            return { x, y: y + scrollY, width, height }
-          }),
-        ),
+    const line = () =>
+      open.evaluate((entry) => {
+        const box = (part: Element) => {
+          const { left, right, top } = part.getBoundingClientRect()
+          return { left, right, top: top + scrollY }
+        }
+        return {
+          title: box(entry.querySelector('.note-of > strong')!),
+          rest: [
+            ...entry.querySelectorAll(
+              '.note-of > :not(strong), [role=status], .note-count, .note-actions-trigger',
+            ),
+          ]
+            .map(box)
+            .filter(({ left, right }) => right > left)
+            .sort((a, b) => a.left - b.left),
+          next: box([...document.querySelectorAll('.note-entry')].at(-1)!).top,
+        }
+      })
+    const inOrder = ({ title, rest }: Awaited<ReturnType<typeof line>>) =>
+      [title, ...rest].every(
+        ({ left, right }, n, all) =>
+          right > left && (n === 0 || all[n - 1].right <= left),
       )
-    const before = await places()
-    expect(before[0].height).toBeGreaterThan(before[1].height * 1.5)
+    const before = await line()
+    expect(before.rest).toHaveLength(3)
+    expect(inOrder(before)).toBe(true)
     await open.locator('button.note-paper').click()
     await expect.poll(() => open.locator('textarea').isVisible()).toBe(true)
     await open.locator('textarea').fill('あ'.repeat(280))
@@ -354,7 +366,14 @@ test('F48-AC28 F48-AC93: Given notes on slides that are gone, and one on a slide
       .poll(() => open.getByRole('status').innerText())
       .toBe('保存しました')
     expect(await open.locator('.note-count').innerText()).toBe('280/300')
-    expect(await places()).toEqual(before)
+    const after = await line()
+    expect(after.rest).toHaveLength(3)
+    expect(inOrder(after)).toBe(true)
+    expect([after.title.left, after.title.top, after.next]).toEqual([
+      before.title.left,
+      before.title.top,
+      before.next,
+    ])
   } finally {
     await context.close()
   }
