@@ -10,7 +10,11 @@ function note(host: Window, key: string) {
   try {
     host.localStorage.setItem(key, crypto.randomUUID())
   } catch {
-    // Every kept page is read anew where the service can leave nothing.
+    // Every kept page is read anew where the service can leave nothing. So what was
+    // left before goes too, where there is no room for the next.
+    try {
+      host.localStorage.removeItem(key)
+    } catch {}
   }
 }
 /** Has the pages that the browser kept until now read anew (F53-AC14). */
@@ -24,8 +28,13 @@ const isOfPeople = (path: string) =>
 /** What was changed last that a page shows; null where the browser does not tell. */
 export function lastChange(host: Window, path = host.location.pathname) {
   try {
-    const keys = isOfPeople(path) ? [WROTE, FOLLOWED] : [WROTE]
-    return keys.map((key) => host.localStorage.getItem(key)).join()
+    const marks = (isOfPeople(path) ? [WROTE, FOLLOWED] : [WROTE]).map(
+      (key) => {
+        if (host.localStorage.getItem(key) === null) note(host, key)
+        return host.localStorage.getItem(key)
+      },
+    )
+    return marks.includes(null) ? null : marks.join()
   } catch {
     return null
   }

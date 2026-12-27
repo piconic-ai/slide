@@ -18,6 +18,9 @@ class Form {
 beforeEach(() => vi.stubGlobal('HTMLFormElement', Form))
 afterEach(() => vi.unstubAllGlobals())
 
+/** The storages that have no room left. */
+const full = new WeakSet<Map<string, string>>()
+
 /** A document, with what the browser tells it when it is left and shown again. */
 function open(stored = new Map<string, string>(), pathname = '/') {
   const style = { visibility: '' }
@@ -29,7 +32,11 @@ function open(stored = new Map<string, string>(), pathname = '/') {
     location: { pathname },
     localStorage: {
       getItem: (key: string) => stored.get(key) ?? null,
-      setItem: (key: string, value: string) => stored.set(key, value),
+      setItem(key: string, value: string) {
+        if (full.has(stored)) throw new Error('QuotaExceededError')
+        stored.set(key, value)
+      },
+      removeItem: (key: string) => stored.delete(key),
     },
   })
   const readAnew = vi.fn<() => void>()
@@ -159,3 +166,21 @@ test('F53-AC14: Given a browser that lets the service leave nothing, When the re
   list.comeBack()
   expect(list.readAnew).toHaveBeenCalledOnce()
 })
+
+test.each([
+  ['since the list was opened', false],
+  ['from the beginning', true],
+])(
+  'F53-AC14: Given a browser whose storage has no room left %s, When the reader comes back after changing something, Then the list is read anew',
+  (_, isFullAtFirst) => {
+    const stored = new Map<string, string>()
+    if (isFullAtFirst) full.add(stored)
+    const list = open(stored)
+    list.leave()
+    full.add(stored)
+    noteWrite(open(stored).window)
+    list.comeBack()
+    expect(list.style.visibility).toBe('hidden')
+    expect(list.readAnew).toHaveBeenCalledOnce()
+  },
+)

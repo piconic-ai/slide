@@ -328,6 +328,26 @@ test('F53-AC13: Given a page whose service did not answer, and which was drawn f
   h.dispose()
 })
 
+test('F53-AC13: Given a browser that was told that nobody is signed in, When its reader signs in and the service does not answer the page after that, Then the page is read again as they come back to it', async () => {
+  const login = header(JSON.stringify({ signedIn: false }))
+  expect(login.submit('/login/code')).toBe(false)
+  login.read.resolve({ signedIn: false })
+  await login.read.promise
+  await login.host.slideSession
+  expect(login.stored.has(SESSION_HINT_KEY)).toBe(false)
+  login.dispose()
+
+  const list = header(login.stored.get(SESSION_HINT_KEY))
+  list.read.reject(new Error('offline'))
+  await list.host.slideSession
+  // They sign out on another page, and come back.
+  list.stored.set(SESSION_HINT_KEY, JSON.stringify({ signedIn: false }))
+  shown(list, true)
+  expect(list.host.document.documentElement.style.visibility).toBe('hidden')
+  expect(list.host.location.reload).toHaveBeenCalledOnce()
+  list.dispose()
+})
+
 test('F53-AC13: Given a page that was left before the service told whose it was, When its reader comes back, Then the page is read again', () => {
   const h = header()
   shown(h, true)

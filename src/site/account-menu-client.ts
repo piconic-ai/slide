@@ -161,7 +161,11 @@ export function mountAccountMenu(
     const form = event.target
     if (!(form instanceof HTMLFormElement)) return
     const action = form.getAttribute('action')
-    if (action === routeOf('POST /account/delete')) {
+    // Another reader comes out of these forms, or none: what was told is over.
+    if (
+      action === routeOf('POST /account/delete') ||
+      action === routeOf('POST /login/code')
+    ) {
       invalidate()
       forget()
     }
