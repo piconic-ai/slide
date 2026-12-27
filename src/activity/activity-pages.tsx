@@ -25,24 +25,23 @@ export function activityLogin(lang: Lang) {
   )
 }
 
-/** Of somebody who did nothing yet: what this page is for, and a way to begin (F54-AC16). */
-function nothingYet(lang: Lang) {
+/** What this page is for, and a way to begin (F54-AC16). */
+function beginning(lang: Lang) {
   const t = activityText[lang]
   return (
-    <>
-      <h1>{t.title}</h1>
-      <EmptyState>
-        <p>{t.empty}</p>
-        <a class="button-secondary" href={routeOf('GET /')}>
-          {t.browse}
-        </a>
-      </EmptyState>
-    </>
+    <EmptyState>
+      <p>{t.empty}</p>
+      <a class="button-secondary" href={routeOf('GET /')}>
+        {t.browse}
+      </a>
+    </EmptyState>
   )
 }
 
-/** Where nothing is left of what one did (F54-AC11). */
+/** What is said where nothing is left of what was asked for (F54-AC11). */
 function noneOfThem({ kind, words }: ActivityQuery, lang: Lang) {
+  // One did nothing, or took the last of it away.
+  if (kind === 'all' && !words) return beginning(lang)
   const t = activityText[lang]
   return (
     <p class="activity-none">
@@ -65,7 +64,13 @@ export function activityBody(
   }>,
   lang: Lang,
 ) {
-  if (isEmpty) return nothingYet(lang)
+  if (isEmpty)
+    return (
+      <>
+        <h1>{activityText[lang].title}</h1>
+        {beginning(lang)}
+      </>
+    )
   return (
     <div class="activity">
       <ActivityHead lang={lang} query={query} />
