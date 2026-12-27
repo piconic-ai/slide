@@ -266,7 +266,7 @@ test('F48-AC96 F48-AC78: the preview menu can reopen the editor by keyboard and 
   }
 })
 
-test('F48-AC28 F48-AC93: Given notes on slides that are gone, and one on a slide that is not, When they are read at any width, Then no memo is cut without “…”, those that cannot be opened are whole, and nothing lies over the words around them', async () => {
+test('F48-AC28 F48-AC93: Given notes on slides that are gone, and one on a slide that is not, When they are read at any width, Then no memo is cut without “…”, those that cannot be opened are whole, nothing lies over the words around them, and writing one moves nothing', async () => {
   const short = '前半部分に書いたことはここまでで、後半の内容は重要です。'
   const gone = [short, '1\n2\n3\n4\n5\n6\n7', 'あ'.repeat(300)]
   const seed = (id: string, deckId: string, note: string, now: number) =>
@@ -282,7 +282,8 @@ test('F48-AC28 F48-AC93: Given notes on slides that are gone, and one on a slide
       input: { note, page: 12, color: 'red' },
       now,
     })
-  await seed('list-look-short', 'demo', short, 200)
+  await seedPublic(env.DB, 'long', 1, 'A title longer than the line it is on')
+  await seed('list-look-short', 'long', short, 200)
   for (const [i, note] of gone.entries())
     await seed('list-look-gone-' + i, 'gone-' + i, note, 300 + i)
   const context = await browser.newContext()
@@ -327,6 +328,33 @@ test('F48-AC28 F48-AC93: Given notes on slides that are gone, and one on a slide
         )
       expect(crossed).toEqual(gone.map(() => [false, false, false, false]))
     }
+
+    // On the narrowest screen the day has a line of its own, which stays.
+    const open = page.locator('.note-entry:has([href^="/@owner/long"])')
+    const still = [
+      open.locator('.note-of'),
+      open.locator('.note-of > strong'),
+      page.locator('.note-entry').last(),
+    ]
+    const places = () =>
+      Promise.all(
+        still.map((place) =>
+          place.evaluate((el) => {
+            const { x, y, width, height } = el.getBoundingClientRect()
+            return { x, y: y + scrollY, width, height }
+          }),
+        ),
+      )
+    const before = await places()
+    expect(before[0].height).toBeGreaterThan(before[1].height * 1.5)
+    await open.locator('button.note-paper').click()
+    await expect.poll(() => open.locator('textarea').isVisible()).toBe(true)
+    await open.locator('textarea').fill('あ'.repeat(280))
+    await expect
+      .poll(() => open.getByRole('status').innerText())
+      .toBe('保存しました')
+    expect(await open.locator('.note-count').innerText()).toBe('280/300')
+    expect(await places()).toEqual(before)
   } finally {
     await context.close()
   }
