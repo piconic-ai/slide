@@ -151,6 +151,121 @@ export const slideNotesStyle = html`<style>
     scrollbar-width: none;
   }
 
+  /* The sheet that one writes on, over the button that sticks it, in line with the
+     notes (F48-AC107). They give way to it. */
+  .slide-page[data-writing] .papers {
+    max-height: max(0px, 100svh - 360px - var(--from) - var(--covered, 0px));
+  }
+  .note-sheet {
+    --fold: 24px;
+    --gap: clamp(18px, 2vw, 26px);
+    --wide: min(262px, var(--notes) - 2.2 * var(--gap));
+    position: fixed;
+    right: calc(var(--notes) - var(--gap) - var(--wide));
+    bottom: calc(112px + var(--floor));
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    width: var(--wide);
+    height: 150px;
+    transform-origin: 100% 100%;
+    animation: note-sheet 0.16s ease-out;
+  }
+  .note-sheet[hidden] {
+    display: none;
+  }
+  @keyframes note-sheet {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.94);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .note-sheet {
+      animation: none;
+    }
+  }
+  /* The caret shows the focus. */
+  .note-sheet textarea,
+  .note-sheet textarea:focus {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    min-height: 0;
+    padding: 15px 44px 0 18px;
+    border: 0;
+    border-radius: 0;
+    outline: none;
+    background: none;
+    color: inherit;
+    font: 700 18px / 1.55 var(--font-head);
+    resize: none;
+  }
+  .note-sheet > .note-sheet-close {
+    position: absolute;
+    top: 2px;
+    right: 0;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+  }
+  .note-sheet-close > svg,
+  .sticky-trigger > :is(.stick-mark, .keep-mark) {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .note-sheet-row {
+    display: flex;
+    gap: 10px;
+    margin: 0;
+    padding: 0 30px 9px 18px;
+    color: var(--muted-foreground);
+    font: 700 13px / 1.4 var(--font-head);
+  }
+  .note-sheet-row > :empty {
+    display: none;
+  }
+  .note-sheet-row > [role='alert'] {
+    color: var(--destructive);
+  }
+  .note-sheet-row > :last-child {
+    margin-left: auto;
+  }
+  /* What the button does now: bring a sheet out, stick it, or keep what it says. */
+  .sticky-trigger > :is(.stick-mark, .keep-mark) {
+    width: 28px;
+    height: 28px;
+  }
+  .sticky-trigger:not([data-sheet='new']) > .stick-mark,
+  .sticky-trigger:not([data-sheet='edit']) > .keep-mark,
+  .sticky-trigger:is([data-sheet='new'], [data-sheet='edit']) > .sticky-mark {
+    display: none;
+  }
+  .viewer-note .sticky-trigger:disabled {
+    background: var(--primary);
+    color: rgb(255 255 255 / 45%);
+    cursor: default;
+  }
+  /* Tells the script where the lower edge is that fixed parts stand on. */
+  .note-floor {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 1px;
+    height: 0;
+  }
+
   /* The card of the last page stands within the slides from here on
      (src/share/viewer-style.ts). Beside notes they are lower than the card where the
      window is not much wider, so its memo gives way. */
@@ -223,6 +338,55 @@ export const slideNotesStyle = html`<style>
     }
     .papers .button-icon {
       top: 1px;
+    }
+    /* The sheet and its button stand beside each other, over the keyboard, and the
+       slides at the upper edge: there has to be a page to move them over. What they
+       stand on is of the colour of the disc, whatever is written there, and goes on
+       under the bars that Safari lays over the page. */
+    .sticky-control {
+      --sheet: 82px;
+    }
+    /* Two lines of the memo, and the row under them. */
+    .sticky-control:has(.note-sheet-row > :not(:empty)) {
+      --sheet: 92px;
+    }
+    .slide-page[data-writing] .sticky-control::before {
+      content: '';
+      position: fixed;
+      inset: auto 0 -200px;
+      z-index: -1;
+      height: calc(222px + var(--sheet) + var(--floor));
+      background: var(--slide-reader);
+    }
+    .slide-page[data-writing] > .viewer-note {
+      position: fixed;
+      inset: auto calc(12px + env(safe-area-inset-right))
+        calc(21px + var(--floor)) auto;
+      margin: 0;
+    }
+    .slide-page[data-writing] .sticky-trigger {
+      width: 62px;
+      height: 62px;
+    }
+    .slide-page[data-writing] .papers {
+      max-height: none;
+    }
+    .note-sheet {
+      --fold: 20px;
+      right: calc(84px + env(safe-area-inset-right));
+      bottom: calc(11px + var(--floor));
+      width: min(100vw - 96px, 420px);
+      height: var(--sheet);
+    }
+    .note-sheet textarea,
+    .note-sheet textarea:focus {
+      padding: 12px 42px 0 16px;
+    }
+    .note-sheet-row {
+      padding: 0 28px 6px 16px;
+    }
+    body:has(.slide-page[data-writing]) > main {
+      min-height: 200svh;
     }
   }
 </style>`

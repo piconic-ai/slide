@@ -376,7 +376,7 @@ const loaded = {
   marked: false,
   createdAt: 1,
 } as const
-const beside = { id: 'old', page: 2, restore: () => {} }
+const beside = { id: 'old', page: 2 }
 
 test('F48-AC119: Given the card open on a note, When that is deleted from its menu beside the slides, Then the card goes empty, has it again when it comes back, and else what is written next is a new note', async () => {
   const { store, card, deps, advance } = fixture()
@@ -436,7 +436,7 @@ test('opening and then typing on a pending page wait for DELETE before load and 
   const { card, store, commit, deps, advance } = fixture()
   const first = Promise.withResolvers<DeleteResult>()
   commit.mockReturnValueOnce(first.promise)
-  store.remove({ id: 'old', page: 2, restore: vi.fn() })
+  store.remove({ id: 'old', page: 2 })
   await advance(1000)
   expect(commit).toHaveBeenCalledOnce()
   expect(deps.load).not.toHaveBeenCalled()

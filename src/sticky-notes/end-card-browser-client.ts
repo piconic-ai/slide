@@ -58,7 +58,8 @@ export function bindEndCard(
       document.documentElement.classList.contains('reading-fullscreen') ||
       viewer?.querySelector('[data-pseudo-fullscreen]') != null,
     settled: () => (viewer ? requestSettled(viewer) : Promise.resolve()),
-    dialogOpen: () => document.querySelector('dialog[open]') != null,
+    dialogOpen: () =>
+      document.querySelector('dialog[open], .slide-page[data-writing]') != null,
     listen(refresh, escape, path) {
       viewer = root()?.closest<HTMLElement>('.viewer') ?? null
       const link = root()?.querySelector<HTMLAnchorElement>('.end-follow a')
@@ -69,6 +70,7 @@ export function bindEndCard(
           (value) => setFollowing(value.state !== 'can-follow'),
         )
       viewer?.addEventListener('viewer-page-changed', refresh)
+      viewer?.addEventListener('viewer-writing-changed', refresh)
       document.addEventListener('keydown', escape)
       document.addEventListener('fullscreenchange', refresh)
       // A dialog's close does not bubble; capture it to arm a deferred card.
@@ -86,6 +88,7 @@ export function bindEndCard(
         })
       return () => {
         viewer?.removeEventListener('viewer-page-changed', refresh)
+        viewer?.removeEventListener('viewer-writing-changed', refresh)
         document.removeEventListener('keydown', escape)
         document.removeEventListener('fullscreenchange', refresh)
         document.removeEventListener('close', refresh, true)

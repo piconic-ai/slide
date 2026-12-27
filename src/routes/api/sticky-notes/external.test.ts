@@ -111,7 +111,7 @@ async function holdsNote(path: string) {
   }
 }
 
-test('F48-AC105 F48-AC113 F48-AC14 F48-AC15 F48-AC28 F48-AC93 Given a listed source, when claimed, withdrawn, removed and listed again, then both entrances retain the same private notes', async () => {
+test('F48-AC105 F48-AC137 F48-AC14 F48-AC15 F48-AC28 F48-AC93 Given a listed source, when claimed, withdrawn, removed and listed again, then both entrances retain the same private notes', async () => {
   const listingId = await listTalk()
   await controls(view)
   await controls('/view/www.SLIDES.example.org/talk/')

@@ -27,8 +27,7 @@ test.each(['pagehide', 'visibilitychange'])(
     expect(
       (await import('./undo-store')).pendingDeletes(deleteStickyNote),
     ).toBe(store)
-    for (const id of ['a', 'b'])
-      store.remove({ id, page: null, restore: vi.fn() })
+    for (const id of ['a', 'b']) store.remove({ id, page: null })
     doc.dispatchEvent(new Event('visibilitychange'))
     expect(fetch).not.toHaveBeenCalled()
     doc.visibilityState = 'hidden'
@@ -46,21 +45,21 @@ test.each(['pagehide', 'visibilitychange'])(
 test('Given a failed timed delete, subscribers observe restoration, failure and expiry', async () => {
   const { store, fetch } = page()
   fetch.mockRejectedValueOnce(new Error('offline'))
-  const restore = vi.fn()
   const update = vi.fn()
   const unsubscribe = store.subscribe(update)
-  store.remove({ id: 'a', page: 1, restore })
+  store.remove({ id: 'a', page: 1 })
+  expect(store.isRemoved('a')).toBe(true)
   await vi.advanceTimersByTimeAsync(4999)
   expect(fetch).not.toHaveBeenCalled()
   await vi.advanceTimersByTimeAsync(1)
-  expect(restore).toHaveBeenCalledOnce()
+  expect(store.isRemoved('a')).toBe(false)
   expect(store.failed()).toBe(true)
   update.mockClear()
   await vi.advanceTimersByTimeAsync(4000)
   expect(update).toHaveBeenCalledOnce()
   expect(store.failed()).toBe(false)
   unsubscribe()
-  store.remove({ id: 'b', page: null, restore })
+  store.remove({ id: 'b', page: null })
   expect(update).toHaveBeenCalledOnce()
 })
 
@@ -86,16 +85,15 @@ test('Given two pending notes in fullscreen, when undoing the newest then failin
     id,
     failed,
   )
-  const restore = vi.fn()
-  store.remove({ id: 'a', page: null, restore })
+  store.remove({ id: 'a', page: null })
   toast.connect()
-  store.remove({ id: 'b', page: null, restore })
+  store.remove({ id: 'b', page: null })
   expect(id).toHaveBeenLastCalledWith('b')
   expect(element.popover).toBe('manual')
   expect(element.showPopover).toHaveBeenCalledOnce()
   toast.undo('b')
   expect(id).toHaveBeenLastCalledWith('a')
-  expect(restore).toHaveBeenCalledOnce()
+  expect(store.isRemoved('b')).toBe(false)
   Object.assign(doc, { fullscreenElement: null })
   doc.dispatchEvent(new Event('fullscreenchange'))
   expect(shown).toBe(false)
@@ -107,7 +105,7 @@ test('Given two pending notes in fullscreen, when undoing the newest then failin
   doc.dispatchEvent(new Event('fullscreenchange'))
   expect(shown).toBe(true)
   await vi.advanceTimersByTimeAsync(2000)
-  store.remove({ id: 'c', page: null, restore })
+  store.remove({ id: 'c', page: null })
   await store.commitNow('c')
   await vi.advanceTimersByTimeAsync(3999)
   expect(failed).toHaveBeenLastCalledWith(true)
@@ -115,7 +113,7 @@ test('Given two pending notes in fullscreen, when undoing the newest then failin
   expect(failed).toHaveBeenLastCalledWith(false)
   expect(shown).toBe(false)
   toast.disconnect()
-  store.remove({ id: 'd', page: null, restore })
+  store.remove({ id: 'd', page: null })
   doc.dispatchEvent(new Event('fullscreenchange'))
   expect(shown).toBe(false)
   expect(id).toHaveBeenLastCalledWith('')
@@ -131,7 +129,7 @@ test('Given no browser, when connecting and cleaning up a toast, then it never a
 
 test('F54-AC14: Given a note that was deleted a moment ago, When another page of the document shows it, Then it is away there too, comes back with “Undo”, and once deleted stays away', async () => {
   const { store } = page()
-  const entry = { id: 'a', page: null, restore: vi.fn() }
+  const entry = { id: 'a', page: null }
   store.remove(entry)
   const show = vi.fn()
   const unwatch = watchRemoval(store, 'a', show)

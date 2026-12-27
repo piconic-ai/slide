@@ -67,3 +67,7 @@ export function readViewerNotes(
 export function noteOnPage(notes: ViewerNote[], page: number | null) {
   return notes.find((note) => note.page === page) ?? null
 }
+
+/** The order of the notes beside the slides: by page, and then as they were stuck. */
+export const byPage = (one: ViewerNote, other: ViewerNote) =>
+  (one.page ?? 0) - (other.page ?? 0) || one.createdAt - other.createdAt

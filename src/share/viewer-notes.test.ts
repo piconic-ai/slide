@@ -58,7 +58,7 @@ const view = (path: string, cookie = '') =>
     env,
   )
 
-test('F48-AC113, F48-AC8: Given a reader with notes on public slides, When they, another reader and a guest open them, Then only the page of the first makes room for notes and holds them in the order of the pages, and nothing may write it down', async () => {
+test('F48-AC137, F48-AC8: Given a reader with notes on public slides, When they, another reader and a guest open them, Then only the page of the first makes room for notes and holds them in the order of the pages, and nothing may write it down', async () => {
   const own = await view('/@owner/talk/2', reader)
   expect(own.headers.get('Cache-Control')).toContain('private, no-store')
   const page = await own.text()
@@ -81,7 +81,7 @@ test('F48-AC113, F48-AC8: Given a reader with notes on public slides, When they,
   }
 })
 
-test('F48-AC113: Given an author with a note on their public slides, When they look at a version that nobody else can see, Then no notes are there', async () => {
+test('F48-AC137: Given an author with a note on their public slides, When they look at a version that nobody else can see, Then no notes are there', async () => {
   await createStickyNote(db, {
     id: 'own',
     userId: OWNER_ID,

@@ -44,7 +44,7 @@ const draw = (
 const notes = (...given: Parameters<typeof draw>) => String(draw(...given))
 const items = (html: string) => html.match(/<li[^>]*>.*?<\/li>/gs) ?? []
 
-test('F48-AC112, F48-AC113, F48-AC114: Given notes on three pages, When the slides open on one of them, Then all are there, that one is in view, and the others lead to their pages', () => {
+test('F48-AC112, F48-AC137, F48-AC114: Given notes on three pages, When the slides open on one of them, Then all are there, that one is in view, and the others lead to their pages', () => {
   const [two, three, four] = items(notes([noteOn(2), noteOn(3), noteOn(4)]))
   expect(three).toMatch(/<li[^>]*data-here="page"/)
   expect(three).toMatch(/<a[^>]*hidden/)
@@ -83,7 +83,7 @@ test('F48-AC103, F48-AC120: Given a marked note, and one without a memo, When th
   expect(none).toContain('A note without a memo')
 })
 
-test('F48-AC113: Given a reader without notes, When the page is drawn, Then the place is there for the first one, and is not seen', () => {
+test('F48-AC137: Given a reader without notes, When the page is drawn, Then the place is there for the first one, and is not seen', () => {
   expect(notes([])).toMatch(/<ul[^>]*hidden/)
   expect(notes([noteOn(1)])).not.toMatch(/<ul[^>]*hidden/)
 })
@@ -111,6 +111,7 @@ test('F48-AC112, F48-AC114: Given the place for the notes, When the page starts,
       notes: expect.any(Function),
       view: expect.any(Function),
       card: expect.any(Function),
+      writing: expect.any(Function),
       said: expect.any(Function),
     },
   )

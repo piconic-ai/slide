@@ -36,6 +36,8 @@ export function connectNotes(
     view: (view: InView) => void
     /** Whether the card of the last page lies over the slides. */
     card: (isOpen: boolean) => void
+    /** Whether one writes on the sheet. */
+    writing: (isWriting: boolean) => void
     /** What the note with the ID says of itself; null for none. */
     said: (said: { id: string; what: NoteSaid } | null) => void
   },
@@ -54,19 +56,33 @@ export function connectNotes(
     deletes,
     show: show.notes,
   })
+  const edit = (note: ViewerNote) =>
+    viewer.dispatchEvent(new CustomEvent('sticky-note-edit', { detail: note }))
+  // A page holds one note until the storage takes more (#1670): where there is one,
+  // that is what one writes on.
+  const start = (event: Event) => {
+    const { page } = (event as CustomEvent<{ page: number | null }>).detail
+    const there = watched.on(page)
+    if (!there) return
+    event.preventDefault()
+    edit(there)
+  }
+  viewer.addEventListener('sticky-note-new', start)
+  const readWriting = () =>
+    show.writing(
+      list.closest('.slide-page')?.hasAttribute('data-writing') ?? false,
+    )
+  viewer.addEventListener('viewer-writing-changed', readWriting)
   let total: number | null = null
   let saying: number | undefined
   const { act, leave } = createNoteActions({
     find: watched.find,
     showMark: watched.mark,
     settleMark: watched.settleMark,
-    edit: ({ page }) =>
-      viewer.dispatchEvent(
-        new CustomEvent('sticky-note-edit', { detail: { page } }),
-      ),
+    edit,
     remove({ id, page }) {
       // Whatever shows it hears of it, and of its coming back.
-      deletes.remove({ id, page, restore: () => {} })
+      deletes.remove({ id, page })
       // Its button had the focus, and went with it.
       viewer.querySelector<HTMLElement>('.sticky-trigger')?.focus()
     },
@@ -86,6 +102,8 @@ export function connectNotes(
   const stops = [
     () => observer.disconnect(),
     () => viewer.removeEventListener('viewer-end-card-changed', readCard),
+    () => viewer.removeEventListener('sticky-note-new', start),
+    () => viewer.removeEventListener('viewer-writing-changed', readWriting),
     () => window.removeEventListener('pagehide', leave),
     () => window.clearTimeout(saying),
     watched.dispose,

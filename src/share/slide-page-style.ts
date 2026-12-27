@@ -420,14 +420,16 @@ export const slidePageStyle = html`<style>
   }
 
   /* The note of the reader: a round button on the lower right of the window, which
-     is on their disc, wherever the slides are (F48-AC135). Under the menus. */
+     is on their disc, wherever the slides are (F48-AC135). Under the menus, and over
+     the keyboard while one writes (makeRoomForKeys). */
   .slide-page > .viewer-note {
+    --floor: max(env(safe-area-inset-bottom), var(--covered, 0px));
     position: fixed;
     right: calc(28px + env(safe-area-inset-right));
-    bottom: calc(26px + env(safe-area-inset-bottom));
+    bottom: calc(26px + var(--floor));
     z-index: 2;
   }
-  .viewer-note[data-away]:not(:has(dialog[open])),
+  .slide-page:not([data-writing]) > .viewer-note[data-away],
   html:is(.reading-open, .reading-fullscreen) .viewer-note,
   .slide-page:has(> .stage > iframe[data-pseudo-fullscreen]) > .viewer-note {
     visibility: hidden;
@@ -682,7 +684,7 @@ export const slidePageStyle = html`<style>
     }
     .slide-page > .viewer-note {
       right: calc(16px + env(safe-area-inset-right));
-      bottom: calc(16px + env(safe-area-inset-bottom));
+      bottom: calc(16px + var(--floor));
     }
     .viewer-note .sticky-trigger {
       width: 66px;

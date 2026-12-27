@@ -256,7 +256,6 @@ export const viewerNote = (view: ViewerActionsView, lang: Lang) =>
         </a>
       ) : (
         <ViewerStickyNote
-          title={view.title}
           __instanceId="ViewerStickyNote_viewer"
           lang={lang}
           slide={view.slide}

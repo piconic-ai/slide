@@ -1,10 +1,5 @@
 import { expect, test } from 'vitest'
-import {
-  buildCopyText,
-  dialogCopyText,
-  endCardCopyText,
-  type CopySource,
-} from './copy-text'
+import { buildCopyText, endCardCopyText, type CopySource } from './copy-text'
 
 const source: CopySource = {
   lang: 'ja',
@@ -64,16 +59,4 @@ test('Given an end card, when copied, then its draft cites the last page and sha
   expect(endCardCopyText(source, 'draft', 5, url)).toBe(
     'draft\n— Slides 5 ページ ' + url,
   )
-})
-
-test('Given a viewer dialog, when copied, then its reported page path or external address supplies the URL', () => {
-  const origin = 'https://slides.test'
-  const path = '/@alice/talk/3'
-  expect(dialogCopyText(source, 'draft', 3, path, origin)).toBe(
-    'draft\n— Slides 3 ページ ' + origin + path,
-  )
-  const externalKey = 'https://external.test/talk'
-  expect(
-    dialogCopyText({ ...source, externalKey }, 'draft', null, path, origin),
-  ).toBe('draft\n— Slides ' + externalKey)
 })

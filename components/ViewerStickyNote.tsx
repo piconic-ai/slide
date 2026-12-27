@@ -1,256 +1,267 @@
 'use client'
 
-import { StickyMark } from './StickyMark'
-import { Button } from './ui/button'
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
-import { answerSettled } from '../src/sticky-notes/sticky-settle'
-import { dialogCopyText } from '../src/sticky-notes/copy-text'
 import type { Lang } from '../src/site/i18n'
+import { deleteStickyNote } from '../src/sticky-notes/delete-client'
+import { noteCount, noteLength } from '../src/sticky-notes/note-rules'
 import {
-  DEFAULT_STICKY_COLOR,
-  type StickyColor,
-  noteLength,
-} from '../src/sticky-notes/note-rules'
+  comesBackToWrite,
+  givesUp,
+  makeRoomForKeys,
+  saveSheet,
+  sends,
+  tellWriting,
+} from '../src/sticky-notes/note-sheet-client'
+import {
+  canKeep,
+  createNoteSheet,
+  type Sheet,
+  type SheetError,
+} from '../src/sticky-notes/note-sheet-controller'
+import { pendingDeletes } from '../src/sticky-notes/undo-store'
+import type { ViewerNote } from '../src/sticky-notes/viewer-list'
 import {
   addressPage,
   reportedPage,
   stickyLoginHref,
 } from '../src/sticky-notes/viewer-note'
+import { handOffToEndCard } from '../src/sticky-notes/end-card-press'
 import { stickyText } from '../src/sticky-notes/viewer-text'
-import { setNoteMenuLift } from '../src/sticky-notes/note-menu-dom'
-import { pendingDeletes } from '../src/sticky-notes/undo-store'
-import { deleteStickyNote } from '../src/sticky-notes/delete-client'
-import { NoteCard } from './NoteCard'
+import { StickyMark } from './StickyMark'
+import { Button } from './ui/button'
+import { Textarea } from './ui/textarea'
 
-import {
-  createBackdropPress,
-  createNotePlacement,
-  createStickyDialog,
-  focusUnlessMoved,
-  handOffToEndCard,
-  putPlacement,
-} from '../src/sticky-notes/viewer-note-controller'
-import {
-  loadCardMemo,
-  writeCardMemo,
-} from '../src/sticky-notes/end-card-client'
+const isButton = (target: EventTarget | null) =>
+  target instanceof Element && target.closest('button') !== null
 
-interface ViewerStickyNoteProps {
-  externalKey?: string
-  endpoint: string
-  title: string
-  slide: string
+/**
+ * The round button at the lower right of the slides, and the sheet that it brings
+ * out (F48-AC107). While one writes, the same button sticks the sheet.
+ */
+export function ViewerStickyNote(props: {
   lang: Lang
-}
-
-export function ViewerStickyNote(props: ViewerStickyNoteProps) {
+  /** The share path that the page was opened with. */
+  slide: string
+  endpoint: string
+  externalKey?: string
+}) {
   const t = stickyText[props.lang]
-  const [selectedColor, setSelectedColor] =
-    createSignal<StickyColor>(DEFAULT_STICKY_COLOR)
-  const [page, setPage] = createSignal<number | null>(null)
-  const [message, setMessage] = createSignal('')
-  const [saved, setSaved] = createSignal(false)
+  const [sheet, setSheet] = createSignal<Sheet>({ kind: 'away' })
+  const [inView, setInView] = createSignal<number | null>(null)
   const [length, setLength] = createSignal(0)
-  const [ready, setReady] = createSignal(false)
-  const [hasNote, setHasNote] = createSignal(false)
-  let stopAnswering: (() => void) | undefined
-  let root: HTMLElement | undefined
-  const dialog = () => root!.querySelector('dialog')!
-  const memo = () => dialog().querySelector('textarea')!
-  const viewer = () => root?.closest<HTMLElement>('.viewer')
-  let notePath = props.slide
-  function copyText() {
-    // Read each prop by name: the compiler serializes only the props a
-    // component reads, so passing `props` whole left `title` out of the
-    // browser's copy (the copy then failed on `title.trim()`).
-    return dialogCopyText(
-      { lang: props.lang, title: props.title, externalKey: props.externalKey },
-      memo().value,
-      page(),
-      notePath,
-      location.origin,
-    )
+  const [isReady, setReady] = createSignal(false)
+  const [isSaving, setSaving] = createSignal(false)
+  const [error, setError] = createSignal<SheetError | null>(null)
+  const [isOffered, setOffered] = createSignal(false)
+  const [said, setSaid] = createSignal('')
+  let place: HTMLElement | undefined
+  let settled: (() => void) | undefined
+  const viewer = () => place?.closest<HTMLElement>('.viewer')
+  const memo = () => place!.querySelector('textarea')!
+  const measure = () => {
+    setLength(noteLength(memo().value))
+    setReady(canKeep(memo().value))
   }
-  function refresh() {
-    if (!dialog().open && !props.externalKey) {
-      notePath = viewer()?.dataset.currentSlide ?? location.pathname
-      setPage(
-        reportedPage(viewer()?.dataset.currentSlide) ??
-          addressPage(location.pathname),
-      )
-    }
+  const pageNow = () =>
+    props.externalKey
+      ? null
+      : (reportedPage(viewer()?.dataset.currentSlide) ??
+        addressPage(location.pathname))
+  const readPage = () => setInView(pageNow())
+  const showSheet = (next: Sheet) => {
+    const wasAway = sheet().kind === 'away'
+    setSheet(next)
+    setSaid('')
+    if (!place || wasAway === (next.kind === 'away')) return
+    tellWriting(place, wasAway)
+    settled?.()
+    settled = wasAway ? makeRoomForKeys(place) : undefined
   }
-  // The same breakpoints as the end card: below them the card stays centered
-  // in the window, as the end card fills the screen there.
-  const wide = () =>
-    !matchMedia('(max-width: 760px), (max-height: 600px)').matches
-  const place = createNotePlacement({
-    isOpen: () => dialog().open,
-    wide,
-    stage: () => viewer()?.querySelector('.stage')?.getBoundingClientRect(),
-    card: () => dialog().getBoundingClientRect(),
-    view: () => ({ width: innerWidth, height: innerHeight }),
-    put: (at) => putPlacement(dialog(), at),
-  })
-  // A press on the backdrop reaches the dialog itself, outside its box.
-  const backdrop = createBackdropPress(
-    (event: MouseEvent) => event.target === dialog(),
-    () => dialog().close(),
-  )
-  const controller = createStickyDialog<number>({
-    deletes: () => pendingDeletes(deleteStickyNote),
-    close: () => dialog().close(),
-    // The card has the note of the page in view. One that was stuck to a page which
-    // the slides no longer have stands beside it as well.
-    handOff: (given) =>
-      (given === undefined ||
-        given === reportedPage(viewer()?.dataset.currentSlide)) &&
-      handOffToEndCard(viewer()),
-    page(given) {
-      refresh()
-      if (given !== undefined) setPage(given)
-      return page()
+  const controller = createNoteSheet<number>({
+    show: showSheet,
+    showSaving: setSaving,
+    showError: setError,
+    showOffer: setOffered,
+    memo: {
+      get: () => memo().value,
+      set(text) {
+        memo().value = text
+        // One goes on after what is there.
+        memo().setSelectionRange(text.length, text.length)
+        measure()
+      },
+      focus: () => memo().focus({ preventScroll: true }),
     },
-    load: (current) => loadCardMemo(props.endpoint, current, props.externalKey),
-    write: (action) =>
-      writeCardMemo(props.endpoint, action, fetch, props.externalKey),
-    schedule: (callback, delay) => window.setTimeout(callback, delay),
-    cancel: (timer) => window.clearTimeout(timer),
-    isOpen: () => dialog().open,
-    showModal() {
-      dialog().showModal()
-      place()
-    },
-    setReady,
-    setHasNote,
-    setMemo: (text) => {
-      memo().value = text
-      setLength(noteLength(text))
-    },
-    setColor: setSelectedColor,
-    setSaved,
-    setMessage: (key) => setMessage(key ? t[key] : ''),
-    focusTrigger: () => root?.querySelector('button')?.focus(),
-    focusMemo: () => memo().focus(),
-    focusMemoUnlessMoved: () =>
-      queueMicrotask(() =>
-        focusUnlessMoved(dialog(), document.activeElement, memo()),
-      ),
-    saved: (current) =>
-      root?.dispatchEvent(
-        new CustomEvent('sticky-note-saved', {
-          bubbles: true,
-          detail: { page: current },
+    focusButton: () =>
+      place!.querySelector('button')!.focus({ preventScroll: true }),
+    page: pageNow,
+    isTaken: (page) =>
+      handOffToEndCard(viewer()) ||
+      viewer()?.dispatchEvent(
+        new CustomEvent('sticky-note-new', {
+          cancelable: true,
+          detail: { page },
         }),
+      ) === false,
+    async save(open, text) {
+      // One note a page: what is being deleted there would take the new one along.
+      const deletes = pendingDeletes(deleteStickyNote)
+      const going = deletes.pendingOnPage(open.page)
+      if (open.kind === 'new' && going) await deletes.commitNow(going.id)
+      return saveSheet(
+        { endpoint: props.endpoint, externalKey: props.externalKey },
+        open,
+        text,
+      )
+    },
+    saved(note) {
+      setSaid(t.savedShort)
+      viewer()?.dispatchEvent(
+        new CustomEvent('sticky-note-saved', { detail: { note } }),
+      )
+    },
+    login: () =>
+      location.assign(
+        stickyLoginHref(viewer()?.dataset.currentSlide ?? props.slide),
       ),
-    login,
+    schedule: (run, delay) => window.setTimeout(run, delay),
+    cancel: (timer) => window.clearTimeout(timer),
   })
-  function login() {
-    location.assign(
-      stickyLoginHref(viewer()?.dataset.currentSlide ?? props.slide),
-    )
+  const title = () => {
+    const now = sheet()
+    if (now.kind === 'edit') return t.editing
+    return t.title(now.kind === 'new' ? now.page : inView())
   }
-  function keyDown(event: KeyboardEvent) {
-    // Escape while composing cancels the conversion, not the note.
-    if (event.key === 'Escape' && event.isComposing) event.preventDefault()
+  const failure = () => {
+    const now = error()
+    return now ? t[now] : ''
   }
-  const edit = (event: Event) =>
-    controller.open((event as CustomEvent<{ page: number | null }>).detail.page)
-  onMount(() => {
-    dialog().addEventListener('close', controller.closed)
-    addEventListener('resize', place)
-    // The page behind a modal dialog can still scroll and move the slide.
-    addEventListener('scroll', place, { passive: true })
-    const deck = viewer()
-    if (deck) stopAnswering = answerSettled(deck, controller.settled)
+  /** Where it will be stuck, once the slides are turned to another page (F48-AC109). */
+  const elsewhere = () => {
+    const now = sheet()
+    if (now.kind === 'away' || now.page === null) return ''
+    return now.page === inView() ? '' : t.page(now.page)
+  }
+  const sheetKey = (event: KeyboardEvent) => {
+    if (!sends(event)) return
+    event.preventDefault()
+    void controller.press()
+  }
+  const pageKey = (event: KeyboardEvent) => {
+    if (sheet().kind !== 'away' && givesUp(event)) controller.close()
+  }
+  const edit = (event: Event) => {
+    const note = (event as CustomEvent<ViewerNote>).detail
+    // The card of the last page, while it is out, has the note of the page in view.
+    if (note.page === pageNow() && handOffToEndCard(viewer())) return
+    controller.edit(note)
+  }
+  // The buttons beside the memo leave it the focus, and so the keyboard of a phone:
+  // one turns the page and writes on.
+  const stay = (event: Event) => {
+    if (sheet().kind !== 'away' && isButton(event.target))
+      event.preventDefault()
+  }
+  const mount = (element: HTMLElement) => {
+    place = element
+    viewer()?.addEventListener('mousedown', stay)
+    viewer()?.addEventListener('viewer-page-changed', readPage)
     // From the menu of a note beside the slides.
-    deck?.addEventListener('sticky-note-edit', edit)
-    // The page the dialog is for follows the page the slide reports.
-    if (!props.externalKey)
-      deck?.addEventListener('viewer-page-changed', refresh)
-    const url = new URL(location.href)
-    if (
-      props.externalKey
-        ? url.hash === '#sticky=new'
-        : url.searchParams.get('sticky') === 'new'
-    ) {
-      if (props.externalKey) url.hash = ''
-      else url.searchParams.delete('sticky')
-      history.replaceState(history.state, '', url)
-      void controller.open()
-    }
+    viewer()?.addEventListener('sticky-note-edit', edit)
+    document.addEventListener('keydown', pageKey)
+    readPage()
+  }
+  onMount(() => {
+    // Once the page has settled: the memo of a sheet that is not out takes no focus.
+    if (comesBackToWrite(props.externalKey !== undefined))
+      queueMicrotask(() => void controller.press())
   })
   onCleanup(() => {
-    controller.cancel()
-    root
-      ?.querySelector('dialog')
-      ?.removeEventListener('close', controller.closed)
-    viewer()?.removeEventListener('viewer-page-changed', refresh)
+    controller.dispose()
+    settled?.()
+    viewer()?.removeEventListener('mousedown', stay)
+    viewer()?.removeEventListener('viewer-page-changed', readPage)
     viewer()?.removeEventListener('sticky-note-edit', edit)
-    stopAnswering?.()
-    removeEventListener('resize', place)
-    removeEventListener('scroll', place)
+    document.removeEventListener('keydown', pageKey)
   })
   return (
-    <div
-      className="sticky-control"
-      ref={(element: HTMLElement) => {
-        root = element
-      }}
-    >
+    <div className="sticky-control" ref={mount}>
       <Button
         type="button"
         variant="outline"
         className="sticky-trigger"
-        aria-haspopup="dialog"
-        onClick={() => controller.open()}
+        data-sheet={sheet().kind}
+        disabled={sheet().kind !== 'away' && !isReady()}
+        aria-busy={isSaving() ? 'true' : undefined}
+        onClick={() => controller.press()}
       >
         <StickyMark />
-        <span>{t.label}</span>
-      </Button>
-      <dialog
-        className="sticky-dialog"
-        data-color={selectedColor()}
-        aria-labelledby="sticky-title"
-        onKeyDown={keyDown}
-        onPointerDown={backdrop.down}
-        onPointerUp={backdrop.up}
-        onClick={backdrop.click}
-      >
-        <span id="sticky-title" className="visually-hidden">
-          {t.title(page())}
+        <svg className="stick-mark" viewBox="0 0 28 28" aria-hidden="true">
+          <path d="M14 22V7M7.5 13 14 6.5l6.5 6.5" />
+        </svg>
+        <svg className="keep-mark" viewBox="0 0 28 28" aria-hidden="true">
+          <path d="M5.5 14.5l5.5 5.5L22.5 8" />
+        </svg>
+        <span>
+          {sheet().kind === 'away'
+            ? t.label
+            : sheet().kind === 'new'
+              ? t.stick
+              : t.keep}
         </span>
-        <NoteCard
-          onDelete={controller.remove}
-          onMenuLift={(px: number) =>
-            setNoteMenuLift(root?.querySelector('dialog'), px)
-          }
-          name="color"
-          color={selectedColor()}
-          disabled={!ready()}
-          memoLabel={t.memoLabel}
+      </Button>
+      <div
+        className="paper note-sheet"
+        role="dialog"
+        aria-label={title()}
+        hidden={sheet().kind === 'away'}
+        onKeyDown={sheetKey}
+      >
+        <Textarea
+          aria-label={t.memoLabel}
           placeholder={t.placeholder}
-          hasNote={hasNote()}
-          menuLabels={t}
-          copyText={copyText}
-          palette={t.palette}
-          colorNames={t.colors}
-          memoLength={length()}
-          status={saved() ? t.savedShort : ''}
-          error={message()}
-          closeLabel={t.close}
-          closeClass="sticky-close"
-          onMemoInput={() => {
-            setLength(noteLength(memo().value))
-            controller.edit(memo().value, selectedColor())
-          }}
-          onMemoBlur={controller.flush}
-          onColor={(_: Event, color: StickyColor) =>
-            controller.edit(memo().value, color)
-          }
-          onClose={() => dialog().close()}
+          readonly={isSaving()}
+          onInput={measure}
         />
-      </dialog>
+        <Button
+          type="button"
+          variant="outline"
+          className="note-sheet-close"
+          aria-label={t.close}
+          onClick={() => controller.close()}
+        >
+          <svg viewBox="0 0 28 28" aria-hidden="true">
+            <path d="M7 7l14 14M21 7 7 21" />
+          </svg>
+        </Button>
+        <p className="note-sheet-row">
+          <span>{elsewhere()}</span>
+          <span role="alert">{failure()}</span>
+          <span
+            className={noteCount(length()).full ? 'note-count-full' : undefined}
+          >
+            {noteCount(length()).text}
+          </span>
+        </p>
+      </div>
+      <i className="note-floor" aria-hidden="true" />
+      <span className="visually-hidden" role="status">
+        {said()}
+      </span>
+      <div
+        className="note-undo-toast of-draft"
+        role="status"
+        hidden={!isOffered()}
+      >
+        <span>{isOffered() ? t.draftGone : ''}</span>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => controller.undo()}
+        >
+          {t.undo}
+        </Button>
+      </div>
     </div>
   )
 }

@@ -723,17 +723,14 @@ test('F03-AC236: Given a public deck, When its author opens the viewer, Then no 
   expect(bandOf(page)).toBeNull()
 })
 
-test('F48-AC68: Given a signed-in reader, when the viewer renders, then the note panel carries the slide title that its copy text names', async () => {
+test('F48-AC118: Given a signed-in reader, When the viewer renders, Then the notes carry the title of the slides that a copy names', async () => {
   await seedPublic(db, 'talk', 2, 'Talk')
   const readers = withInvited(env)
   const reader = await signIn(readers, 'invited', { id: INVITED_ID })
   const html = await (await view('/@owner/talk', reader, readers)).text()
-  const attribute = /bf-s="ViewerStickyNote_viewer"[^>]*?bf-p="([^"]*)"/.exec(
-    html,
-  )
+  const attribute = /bf-s="ViewerNotes_[^"]*"[^>]*?bf-p="([^"]*)"/.exec(html)
   expect(attribute).not.toBeNull()
-  // The client builds "— Talk 3 ページ URL" from these props; a missing title
-  // made "テキストをコピー" fail in the browser with "コピーできませんでした".
+  // The client builds "— Talk 3 ページ URL" from these props.
   expect(JSON.parse(attribute![1].replaceAll('&quot;', '"'))).toMatchObject({
     title: 'Talk',
     lang: 'ja',
@@ -755,7 +752,7 @@ test('F48-AC89/AC16: Given a private preview and then a public deck, when opened
   expect(signedIn).toContain('class="end-card"')
   expect(signedIn).toMatch(/<button[^>]*sticky-trigger/)
   expect(signedIn).not.toContain('class="viewer-sticky-notes"')
-  expect(signedIn).toMatch(/<dialog[^>]*sticky-dialog/)
+  expect(signedIn).toMatch(/class="[^"]*note-sheet"/)
   const signedOut = await (await view('/@owner/talk/3')).text()
   expect(signedOut).toContain('class="end-card"')
   expect(signedOut).toContain('data-login-prompt="sticky"')
@@ -771,5 +768,5 @@ test('F48-AC89/AC16: Given a private preview and then a public deck, when opened
     '/login?to=%2F%40owner%2Ftalk%2F3%3Fsticky%3Dnew',
   )
   expect(signedOut).not.toContain('class="viewer-sticky-notes"')
-  expect(signedOut).not.toMatch(/<dialog[^>]*sticky-dialog/)
+  expect(signedOut).not.toContain('note-sheet')
 })

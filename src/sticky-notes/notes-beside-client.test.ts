@@ -105,6 +105,7 @@ function connect(
   const stop = vi.fn()
   vi.mocked(watchViewerNotes).mockReturnValue({
     find: () => note,
+    on: (page) => (page === note.page ? note : undefined),
     mark: vi.fn(),
     settleMark: vi.fn(),
     dispose: () => stop('notes'),
@@ -122,10 +123,19 @@ function connect(
       selector === '.sticky-trigger' ? button : hasFrame ? {} : null,
     hasAttribute: () => isOpen,
   })
-  const show = { notes: vi.fn(), view: vi.fn(), card: vi.fn(), said: vi.fn() }
+  const show = {
+    notes: vi.fn(),
+    view: vi.fn(),
+    card: vi.fn(),
+    writing: vi.fn(),
+    said: vi.fn(),
+  }
   const deletes = { subscribe: vi.fn(), isRemoved: vi.fn(), remove: vi.fn() }
+  let isWriting = false
+  const slidePage = { hasAttribute: () => isWriting }
   const list = {
-    closest: () => viewer,
+    closest: (selector: string) =>
+      selector === '.viewer' ? viewer : slidePage,
     querySelectorAll: () => [{ offsetTop: 300, offsetHeight: 60 }],
     scrollTop: 0,
     clientHeight: 200,
@@ -167,8 +177,13 @@ function connect(
     isOpen = next
     viewer.dispatchEvent(new Event('viewer-end-card-changed'))
   }
+  const write = (next: boolean) => {
+    isWriting = next
+    viewer.dispatchEvent(new Event('viewer-writing-changed'))
+  }
   return {
     connection,
+    write,
     viewer,
     button,
     deletes,
@@ -218,7 +233,13 @@ test.each([
 
 test('Given notes that stand on no page of slides, When they are connected, Then nothing is watched', () => {
   const list = { closest: () => null } as unknown as HTMLElement
-  const show = { notes: vi.fn(), view: vi.fn(), card: vi.fn(), said: vi.fn() }
+  const show = {
+    notes: vi.fn(),
+    view: vi.fn(),
+    card: vi.fn(),
+    writing: vi.fn(),
+    said: vi.fn(),
+  }
   const deletes = { subscribe: vi.fn(), isRemoved: vi.fn(), remove: vi.fn() }
   const notes = {
     lang: 'en',
@@ -239,6 +260,36 @@ test('F48-AC114: Given a page that gets another size, When its notes stand elsew
     top: 172,
     behavior: 'auto',
   })
+})
+
+test('F48-AC137: Given the sheet, When it comes out and goes away, Then the notes hear of it, until the page ends', () => {
+  const { connection, show, write } = connect('/@owner/talk')
+  write(true)
+  write(false)
+  connection.dispose()
+  write(true)
+  expect(show.writing.mock.calls).toEqual([[true], [false]])
+})
+
+test('F48-AC107: Given a page that has a note, while the storage takes no more, When a new one is begun there, Then that one is to be edited, and on another page there is nothing in the way', () => {
+  const { connection, viewer } = connect('/@owner/talk')
+  const asked = vi.fn()
+  viewer.addEventListener('sticky-note-edit', (event) =>
+    asked((event as CustomEvent).detail),
+  )
+  const begin = (page: number | null) =>
+    viewer.dispatchEvent(
+      new CustomEvent('sticky-note-new', {
+        cancelable: true,
+        detail: { page },
+      }),
+    )
+  expect(begin(9)).toBe(false)
+  expect(asked).toHaveBeenCalledExactlyOnceWith(note)
+  expect(begin(8)).toBe(true)
+  connection.dispose()
+  expect(begin(9)).toBe(true)
+  expect(asked).toHaveBeenCalledOnce()
 })
 
 test('F48-AC136: Given the card of the last page, When it opens and closes, Then the notes hear of it, until the page ends', () => {
@@ -290,10 +341,8 @@ test('F48-AC116, F48-AC119: Given a note, When it is to be edited, and when it i
     asked((event as CustomEvent).detail),
   )
   connection.act('edit', 'a')
-  expect(asked).toHaveBeenCalledExactlyOnceWith({ page: 9 })
+  expect(asked).toHaveBeenCalledExactlyOnceWith(note)
   connection.act('remove', 'a')
-  expect(deletes.remove).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ id: 'a', page: 9 }),
-  )
+  expect(deletes.remove).toHaveBeenCalledExactlyOnceWith({ id: 'a', page: 9 })
   expect(button.focus).toHaveBeenCalledOnce()
 })

@@ -27,34 +27,3 @@ export function createMemoBody(
 export function viewerNotesUrl(endpoint: string, key?: string) {
   return key ? endpoint + '?key=' + encodeURIComponent(key) : endpoint
 }
-
-interface Box {
-  left: number
-  top: number
-  width: number
-  height: number
-}
-
-const clamp = (value: number, min: number, max: number) =>
-  Math.min(Math.max(value, min), Math.max(min, max))
-
-/** Where the note sits over the middle of the slide, kept inside the window. */
-export function centerOver(
-  stage: Box,
-  note: { width: number; height: number },
-  view: { width: number; height: number },
-  margin = 16,
-) {
-  return {
-    left: clamp(
-      stage.left + (stage.width - note.width) / 2,
-      margin,
-      view.width - note.width - margin,
-    ),
-    top: clamp(
-      stage.top + (stage.height - note.height) / 2,
-      margin,
-      view.height - note.height - margin,
-    ),
-  }
-}

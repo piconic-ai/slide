@@ -203,7 +203,7 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
   function remove() {
     const { page, saved } = card.state
     if (!ready || !saved) return
-    deps.deletes().remove({ id: saved.id, page, restore: () => {} })
+    deps.deletes().remove({ id: saved.id, page })
   }
   function hide() {
     if (!open()) return

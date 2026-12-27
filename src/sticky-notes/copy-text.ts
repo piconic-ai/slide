@@ -39,20 +39,3 @@ export function endCardCopyText(
     url,
   })
 }
-
-export function dialogCopyText(
-  props: SlideLabel & { externalKey?: string },
-  memo: string,
-  page: number | null,
-  path: string,
-  origin: string,
-) {
-  const url = new URL(props.externalKey ?? path, origin).href
-  return buildCopyText({
-    lang: props.lang,
-    title: props.title,
-    memo,
-    page,
-    url,
-  })
-}

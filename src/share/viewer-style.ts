@@ -434,62 +434,6 @@ export const viewerStyle = html`<style>
   .viewer-fullscreen-trigger::before {
     mask: url('/fullscreen.svg') center / contain no-repeat;
   }
-  .sticky-dialog:has(.note-menu:not([hidden])) {
-    overflow: visible;
-  }
-  .sticky-dialog {
-    box-sizing: border-box;
-    margin: auto;
-    width: min(880px, calc(100% - 32px));
-    max-width: none;
-    max-height: calc(100dvh - 32px);
-    padding: 0;
-    border: 0;
-    background: transparent;
-    align-items: center;
-    gap: 16px;
-    color: var(--card-foreground);
-  }
-  /* Like the end card: the slide darkens and blurs behind the note. */
-  .sticky-dialog::backdrop {
-    background: color-mix(in srgb, var(--primary) 55%, transparent);
-    -webkit-backdrop-filter: blur(4px);
-    backdrop-filter: blur(4px);
-  }
-  .viewer:has(.sticky-dialog[open]) iframe#deck {
-    filter: blur(4px);
-  }
-  /* On a wide screen the note sits over the middle of the slide. */
-  .sticky-dialog[data-placed] {
-    margin: 0;
-    inset: auto;
-    left: var(--sticky-left);
-    top: calc(var(--sticky-top) - var(--note-lift, 0px));
-  }
-  /* There, like the end card, only the slide's frame darkens and blurs; the
-     rest of the page stays as it is behind a clear backdrop. */
-  .sticky-dialog[data-placed]::backdrop {
-    background: transparent;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  .viewer:has(.sticky-dialog[data-placed][open]) .stage {
-    position: relative;
-    overflow: clip;
-  }
-  .viewer:has(.sticky-dialog[data-placed][open]) .stage::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: 5;
-    background: color-mix(in srgb, var(--primary) 55%, transparent);
-    -webkit-backdrop-filter: blur(4px);
-    backdrop-filter: blur(4px);
-  }
-  .sticky-dialog[open] {
-    display: flex;
-    flex-direction: column;
-  }
   /* The actions wrap onto a row of their own on a narrow screen. */
   .viewer-reading {
     display: contents;
@@ -988,9 +932,7 @@ export const viewerStyle = html`<style>
   @supports not (
     (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
   ) {
-    .end-card,
-    .sticky-dialog::backdrop,
-    .viewer:has(.sticky-dialog[data-placed][open]) .stage::after {
+    .end-card {
       background: color-mix(in srgb, var(--primary) 95%, transparent);
     }
   }
@@ -1023,7 +965,6 @@ export const viewerStyle = html`<style>
     margin-left: 18px;
     font: 700 var(--text-note) / 1 var(--font-head);
   }
-  .sticky-close,
   .end-card a,
   .end-close {
     text-decoration: none;
@@ -1075,15 +1016,6 @@ export const viewerStyle = html`<style>
      383px in a window 961px wide and 405px in one 601px high; in a smaller one
      the card takes the whole screen (F48-AC88). */
   @media (max-width: 960px), (max-height: 600px) {
-    /* Like the end card, the note sits near the bottom of the screen, where a
-       thumb reaches the memo: the dialog keeps the end card's bottom padding,
-       so both cards land at the same place. */
-    .sticky-dialog:not([data-placed]) {
-      margin-top: auto;
-      margin-bottom: calc(
-        max(28px, env(safe-area-inset-bottom)) + var(--note-lift, 0px)
-      );
-    }
     .end-card {
       position: fixed;
       z-index: 50;
@@ -1093,9 +1025,8 @@ export const viewerStyle = html`<style>
       padding: 16px 16px
         calc(max(28px, env(safe-area-inset-bottom)) + var(--note-lift, 0px));
     }
-    /* A short but wide window also lands here: keep the same 880px column as
-       the sticky dialog and the list's note rather than stretch the card across
-       the screen. */
+    /* A short but wide window also lands here: keep a column rather than stretch
+       the card across the screen. */
     .end-actions {
       margin-top: auto;
       width: min(880px, 100%);

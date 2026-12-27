@@ -29,6 +29,11 @@ export const stickyText = messages({
     loadError: '付箋を読み込めませんでした。',
     changeError: '変更を保存できませんでした。',
     label: '付箋',
+    stick: '貼る',
+    keep: '保存',
+    editing: '付箋を編集する',
+    page: (page: number) => page + ' ページ',
+    draftGone: '書きかけの付箋を消しました',
     title: (page: number | null) =>
       page === null ? 'このスライドに付箋を貼る' : page + ' ページに付箋を貼る',
     placeholder: '付箋に自分だけのメモ',
@@ -68,6 +73,11 @@ export const stickyText = messages({
     loadError: 'Could not load notes.',
     changeError: 'Could not save the change.',
     label: 'Note',
+    stick: 'Stick',
+    keep: 'Save',
+    editing: 'Edit the note',
+    page: (page: number) => 'Page ' + page,
+    draftGone: 'Draft note discarded',
     title: (page: number | null) =>
       page === null
         ? 'Stick a note on these slides'

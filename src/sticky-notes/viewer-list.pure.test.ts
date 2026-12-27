@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { stickyText } from './viewer-text'
 import {
+  byPage,
   noteOnPage,
   readViewerNotes,
   viewerNoteOf,
@@ -38,7 +39,7 @@ test('F48-AC14 Given external notes, when read for the viewer, then they have no
   ).toThrow()
 })
 
-test('F48-AC105, F48-AC113: Given the notes that the service has, When a page is made with them, Then it is given what it shows, and no page for slides of another site', () => {
+test('F48-AC105, F48-AC137: Given the notes that the service has, When a page is made with them, Then it is given what it shows, and no page for slides of another site', () => {
   const { page, ...fields } = base
   const view = { ...fields, updatedAt: 20 }
   expect(viewerNoteOf({ ...view, kind: 'deck', page })).toEqual(base)
@@ -73,3 +74,17 @@ test.each([
     expect(stickyText[lang].tabs([3, 4, 5])).toBe(three)
   },
 )
+
+test('F48-AC112: Given notes on several pages, When they are put in order, Then they stand by page, those without one first, and then as they were stuck', () => {
+  const on = (page: number | null, createdAt: number) => ({
+    ...base,
+    id: `${page} at ${createdAt}`,
+    page,
+    createdAt,
+  })
+  expect(
+    [on(3, 5), on(2, 9), on(3, 4), on(null, 8)]
+      .sort(byPage)
+      .map(({ id }) => id),
+  ).toEqual(['null at 8', '2 at 9', '3 at 4', '3 at 5'])
+})
