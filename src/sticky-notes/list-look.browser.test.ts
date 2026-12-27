@@ -55,6 +55,17 @@ afterAll(async () => {
   await platform.dispose()
 })
 
+/** Gives the page another width, and waits until it has answered to it. */
+async function widen(page: Page, width: number) {
+  await page.setViewportSize({ width, height: 900 })
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  )
+}
+
 /** Every cell of the flow as it is seen: line by line, and in a line from the left. */
 const cells = (page: Page) =>
   page.locator('.note-flow').evaluate((flow) =>
@@ -102,7 +113,7 @@ test('F48-AC93 F48-AC94 F48-AC96: Given slides with several notes, one, a long o
       [390, 3],
       [320, 2],
     ] as const) {
-      await page.setViewportSize({ width, height: 900 })
+      await widen(page, width)
       const all = await cells(page)
       expect(all.map(({ says }) => says)).toEqual(order)
       const [cover, long] = all
@@ -174,7 +185,7 @@ test('F48-AC93 F48-AC94 F48-AC96: Given slides with several notes, one, a long o
   }
 })
 
-test('F48-AC98 F48-AC94 F48-AC61: Given notes at both ends of a row, When one is written and colored in place, Then it lies over the others within the list, none of them moves, it stays open until it is saved, and then takes the room of what was written', async () => {
+test('F48-AC100 F48-AC94 F48-AC61: Given notes at both ends of a row, When one is written and colored in place, Then it lies over the others within the list, it stays open until it is saved, none of them moves then or later, and the note takes the room of what was written once the list is opened again', async () => {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
   })
@@ -198,7 +209,7 @@ test('F48-AC98 F48-AC94 F48-AC61: Given notes at both ends of a row, When one is
       // Its five lines are what makes its row so high.
       [1280, 'long-1', CUT],
     ] as const) {
-      await page.setViewportSize({ width, height: 900 })
+      await widen(page, width)
       const before = await cells(page)
       expect(before.map(({ says }) => says)).toContain(words)
       const cell = Math.min(...before.map(({ width }) => width))
@@ -225,7 +236,7 @@ test('F48-AC98 F48-AC94 F48-AC61: Given notes at both ends of a row, When one is
 
     // The menu of the first note of a row stays on the screen too.
     for (const width of [390, 320]) {
-      await page.setViewportSize({ width, height: 900 })
+      await widen(page, width)
       for (const id of ['long-0', 'several-0', 'several-1', 'several-2']) {
         const entry = noteOf(id)
         await entry.locator('.note-actions-trigger').click()
@@ -236,7 +247,7 @@ test('F48-AC98 F48-AC94 F48-AC61: Given notes at both ends of a row, When one is
       }
     }
 
-    await page.setViewportSize({ width: 1280, height: 900 })
+    await widen(page, 1280)
     const still = await cells(page)
     const entry = noteOf('several-3')
     const field = entry.locator('textarea')
@@ -290,7 +301,7 @@ test('F48-AC98 F48-AC94 F48-AC61: Given notes at both ends of a row, When one is
     await expect.poll(() => other.locator('textarea').isVisible()).toBe(true)
     expect(await field.isVisible()).toBe(true)
     // On a phone both are as wide as the list, and the one written now is on top.
-    await page.setViewportSize({ width: 390, height: 900 })
+    await widen(page, 390)
     const depth = (note: typeof entry) =>
       note.evaluate((el) => Number(getComputedStyle(el).zIndex))
     expect(await depth(other)).toBeGreaterThan(await depth(entry))
@@ -309,11 +320,11 @@ test('F48-AC98 F48-AC94 F48-AC61: Given notes at both ends of a row, When one is
     )
     expect(under).toBe(0)
     await page.keyboard.press('Escape')
-    await page.setViewportSize({ width: 1280, height: 900 })
+    await widen(page, 1280)
     // While what was written is on its way, the other is opened again. Saved, the
-    // first takes the room of two, and so pushes the other to the end of the row,
-    // which from there lies over the note before it.
-    const mended = 'Fourth, mended:\n  longer than one cell can hold.'
+    // first closes to the size it had, whatever is in it by now, and what does not
+    // fit is cut.
+    const mended = Array.from({ length: 9 }, (_, i) => 'Line ' + i).join('\n')
     const answered = Promise.withResolvers<void>()
     await page.route('**/api/sticky-notes/**', async (route) => {
       await answered.promise
@@ -325,13 +336,26 @@ test('F48-AC98 F48-AC94 F48-AC61: Given notes at both ends of a row, When one is
     expect(await field.isVisible()).toBe(true)
     answered.resolve()
     await expect.poll(() => field.isVisible()).toBe(false)
-    const flow = await boundsOf('.note-flow')
-    const card = await boundsOf('.note-card:has(textarea:not([hidden]))')
-    expect(Math.abs(card.right - flow.right)).toBeLessThan(2)
     await page.mouse.click(2, 890)
     await expect.poll(() => other.locator('textarea').isVisible()).toBe(false)
-    const written = (await cells(page)).find(({ says }) => says === mended)!
-    expect(written.width).toBeGreaterThan(still[0]!.width * 2)
+    const said = (all: typeof still) =>
+      all.map((cell) =>
+        cell.says === mended ? { ...cell, says: 'Fourth' } : cell,
+      )
+    expect(said(await cells(page))).toEqual(still)
+    const [shown, whole] = await entry
+      .locator('.note-memo > span')
+      .evaluate((memo) => [memo.clientHeight, memo.scrollHeight])
+    expect(whole).toBeGreaterThan(shown!)
+    // Opened again, or as wide as another screen, the list gives it two places.
+    const cell = still[0]!.width
+    const wide = async () =>
+      (await cells(page)).find(({ says }) => says === mended)!.width > cell * 2
+    await widen(page, 1279)
+    await expect.poll(wide).toBe(true)
+    await widen(page, 1280)
+    await page.reload()
+    expect(await wide()).toBe(true)
   } finally {
     await context.close()
   }
