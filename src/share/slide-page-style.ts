@@ -601,6 +601,20 @@ export const slidePageStyle = html`<style>
     .slide-page > .viewer-author a.viewer-edit {
       flex: none;
     }
+    /* A short name keeps to one line, so that the slides stand where their cover
+       from a list has come to (F53-AC4). */
+    @media (max-width: 374px) {
+      .slide-page > .viewer-author {
+        gap: 6px;
+      }
+      .slide-page > .viewer-author .author-link {
+        gap: 8px;
+      }
+      .slide-page > .viewer-author a.viewer-edit {
+        padding: 0 8px;
+        font-size: 13px;
+      }
+    }
     /* At the end of the author's row. Their words are read out alone. */
     .slide-page .viewer-actions {
       flex: none;

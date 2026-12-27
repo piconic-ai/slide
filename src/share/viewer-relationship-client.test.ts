@@ -134,9 +134,25 @@ test('F53-AC14: Given the reader follows an author, when they mute and unmute, t
   expect(v.follow.visible().state).toBe('muted')
   await v.mute.press()
   expect(v.post.mock.lastCall?.[0]).toBe('/mutes/bob/release')
-  expect(v.follow.visible().state).toBe('following')
+  expect(v.follow.visible()).toMatchObject({
+    state: 'following',
+    followsYou: false,
+  })
   expect(v.refresh).toHaveBeenCalledTimes(2)
   expect(setItem).toHaveBeenCalledTimes(2)
+})
+
+test('F21-AC72: Given a muted author who follows the reader, when the reader unmutes them, then the follow control knows that it is to follow back', async () => {
+  const v = viewer('muted')
+  expect(v.follow.visible().followsYou).toBeUndefined()
+  v.post.mockResolvedValue(
+    Response.json({ muted: false, following: false, followsYou: true }),
+  )
+  await v.mute.press()
+  expect(v.follow.visible()).toMatchObject({
+    state: 'can-follow',
+    followsYou: true,
+  })
 })
 
 test.each([

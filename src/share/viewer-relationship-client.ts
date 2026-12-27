@@ -6,6 +6,8 @@ export type RelationshipView = {
   state: Relationship
   slide: string
   pending: RelationshipAction | null
+  /** Whether the author follows the reader, once a release of a mute has told. */
+  followsYou?: boolean
 }
 
 /** The path a request to follow, mute, or release goes to. */
@@ -45,6 +47,12 @@ function storedState(
   if (wanted) return data.following ? null : 'muted'
   return data.following ? 'following' : 'can-follow'
 }
+
+const saysFollowsYou = (data: unknown) =>
+  typeof data === 'object' &&
+  data !== null &&
+  'followsYou' in data &&
+  data.followsYou === true
 
 function session(viewer: HTMLElement, initial: RelationshipView) {
   let view = { ...initial, slide: viewer.dataset.currentSlide ?? initial.slide }
@@ -88,6 +96,7 @@ function session(viewer: HTMLElement, initial: RelationshipView) {
     if (action === 'mute') noteWrite(window)
     else noteFollow(window)
     let state: Relationship | null = null
+    let followsYou: boolean | undefined
     try {
       // Only a non-redirected 200 may confirm a change. See frontend-migration.md.
       const response = await window.fetch(path, {
@@ -98,8 +107,11 @@ function session(viewer: HTMLElement, initial: RelationshipView) {
         body: form,
         signal: request.signal,
       })
-      if (response.status === 200)
-        state = storedState(action, wanted, await response.json())
+      if (response.status === 200) {
+        const data = await response.json()
+        state = storedState(action, wanted, data)
+        if (action === 'mute' && !wanted) followsYou = saysFollowsYou(data)
+      }
     } catch {}
     if (active !== request) return
     if (!viewer.isConnected || !viewer.contains(link)) {
@@ -112,7 +124,11 @@ function session(viewer: HTMLElement, initial: RelationshipView) {
       return
     }
     active = null
-    update({ state, pending: null })
+    update({
+      state,
+      pending: null,
+      ...(followsYou !== undefined && { followsYou }),
+    })
     if (action === 'mute')
       viewer.dispatchEvent(new Event('viewer-lists-changed'))
   }

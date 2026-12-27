@@ -504,7 +504,8 @@ function followControl(
       state={controls}
       handle={handle}
       slide={slide}
-      {...viewerFollowLabels(handle, Boolean(followsYou), lang)}
+      followsYou={Boolean(followsYou)}
+      {...viewerFollowLabels(handle, lang)}
     />
   )
 }

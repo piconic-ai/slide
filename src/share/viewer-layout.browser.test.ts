@@ -742,8 +742,24 @@ test.skipIf(engineName === 'webkit')(
     const who = await box(author(page))
     expect(narrow.y).toBeGreaterThanOrEqual(header.y + header.height)
     expect(narrow.y + narrow.height).toBeLessThanOrEqual(who.y)
+    // Slides that are not public yet have nothing to share beside it.
     near((await box(edit)).x + (await box(edit)).width, who.x + who.width)
     expect(await pastTheWindow(page)).toBeLessThanOrEqual(0)
+    // On the narrowest phone too a short name keeps to one line, and the slides
+    // stand where their cover from a list comes to (F53-AC4).
+    const [own, visited] = [
+      await openViewer('/@owner/bare', { signedIn: true, width: 320 }),
+      await openViewer('/@owner/bare', { width: 320 }),
+    ]
+    for (const one of [own, visited])
+      await author(one)
+        .locator('.author-link > span:last-child')
+        .evaluate((name) => {
+          name.textContent = '山田太郎'
+        })
+    expect(await author(own).locator('.viewer-edit').count()).toBe(1)
+    expect(await box(slide(own))).toEqual(await box(slide(visited)))
+    for (const one of [own, visited]) await close(one)
     await close(page)
   },
   30_000,
