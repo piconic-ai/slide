@@ -5,20 +5,14 @@ import { FollowsYouBadge } from '@/components/FollowsYouBadge'
 import { followsYouLabel } from '../follows/pages'
 import { FaceImage } from '@/components/FaceImage'
 import { messages, type Lang } from '../site/i18n'
+import { nameWidth } from '../site/name-width'
+import { widthDigits } from '../site/poster-shape'
 import { websiteLabel } from './profile-lines'
 import type { StoredProfile } from './store'
 
 const text = messages({
-  ja: {
-    location: '場所',
-    website: 'Web サイト',
-    links: 'SNS',
-  },
-  en: {
-    location: 'Location',
-    website: 'Website',
-    links: 'Social',
-  },
+  ja: { location: '場所: ' },
+  en: { location: 'Location: ' },
 })
 
 /** A link the author wrote, to a place outside the service. */
@@ -28,7 +22,11 @@ const outsideLink = (address: string) => (
   </a>
 )
 
-/** An author's public identity. Their initial stays beneath a missing picture. */
+/**
+ * An author as their page begins (F21-AC70): their face, their name as large as the
+ * room beside it, and in one line under it where else they are found. The initial
+ * stays beneath a missing picture.
+ */
 export function profileCard(
   handle: string,
   profile: StoredProfile | null,
@@ -36,46 +34,42 @@ export function profileCard(
   action: Child = null,
   followsYou = false,
 ) {
-  const t = text[lang]
-  const name = profile?.name ?? `@${handle}`
-  const hasFacts =
-    profile && (profile.location || profile.website || profile.links.length > 0)
+  const name = profile?.name || `@${handle}`
+  const links = profile
+    ? [profile.website, ...profile.links].filter((link) => link !== null)
+    : []
   return (
     <div class="profile-head">
       <span class="portrait portrait-initial" aria-hidden="true">
-        {initialOf(profile?.name ?? handle)}
+        {initialOf(profile?.name || handle)}
         {profile?.avatarUrl && (
           <FaceImage src={profile.avatarUrl} className="portrait-image" />
         )}
       </span>
-      <div class="profile-body">
-        <h1>{name}</h1>
-        <p class="card-meta">
-          @{handle}
-          {followsYou && <FollowsYouBadge label={followsYouLabel(lang)} />}
-        </p>
+      <h1 class="poster-name profile-name" {...widthDigits(nameWidth(name))}>
+        <span>
+          <span>{name}</span>
+        </span>
+      </h1>
+      <div class="profile-about">
         {profile?.bio && <p class="profile-bio">{profile.bio}</p>}
-        {hasFacts && (
-          <ul class="facts">
-            {profile.location && (
-              <li>
-                <span class="fact-name">{t.location}</span> {profile.location}
-              </li>
-            )}
-            {profile.website && (
-              <li>
-                <span class="fact-name">{t.website}</span>{' '}
-                {outsideLink(profile.website)}
-              </li>
-            )}
-            {profile.links.length > 0 && (
-              <li>
-                <span class="fact-name">{t.links}</span>{' '}
-                {profile.links.map(outsideLink)}
-              </li>
-            )}
-          </ul>
-        )}
+        <ul class="facts">
+          {profile?.name && <li>@{handle}</li>}
+          {profile?.location && (
+            <li>
+              <span class="visually-hidden">{text[lang].location}</span>
+              {profile.location}
+            </li>
+          )}
+          {links.map((link) => (
+            <li>{outsideLink(link)}</li>
+          ))}
+          {followsYou && (
+            <li>
+              <FollowsYouBadge label={followsYouLabel(lang)} />
+            </li>
+          )}
+        </ul>
       </div>
       {action && <div class="profile-action">{action}</div>}
     </div>

@@ -1,3 +1,4 @@
+import { gatheringSlides } from '../links/test-gathering-page'
 import { withoutBfMarks } from './test-bf-marks'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
@@ -46,9 +47,11 @@ const covers = (page: string) =>
   ].map(([, name, src]) => ({ name, src }))
 
 test('F03-AC43: Given a public deck that names no image, When its author’s profile opens, Then its card carries the deck’s name and the service’s image of its first slide', async () => {
-  expect(covers(await html('/@owner'))).toEqual([
-    { name: 'Talk', src: `/covers/${talk}.jpg` },
+  const page = await html('/@owner')
+  expect(gatheringSlides(page)).toMatchObject([
+    { name: 'Talk', cover: `/covers/small/480/${talk}.webp` },
   ])
+  expect(withoutBfMarks(page)).toMatch(/class="deck-cover-name"[^>]*>Talk</)
 })
 
 test('F03-AC44: Given a public deck that names no image, When the author opens the slide list, Then its card carries the deck’s name and the service’s image of its first slide', async () => {

@@ -165,9 +165,13 @@ test('F32-AC7, F24-AC50: Given Alice blocked Bob, When she opens her cited list,
   expect(await citedList(alice)).toEqual({ rows: carolTalks, count: 5 })
 })
 
-/** The cited count on the card of Alice's main deck, on her profile. */
+/** How many cite Alice's main deck, as told on its card under the deck of Carol's that it cites. */
 async function cardCount(cookie: string) {
-  const page = withoutBfMarks(await (await get('/@alice', cookie)).text())
+  const [path] = carolTalks
+  const initial = await (await get(path!, cookie)).text()
+  const page = withoutBfMarks(
+    await followViewerLists(initial, (url) => get(url, cookie)),
+  )
   const card = /href="\/@alice\/main"[\s\S]*?<\/li>/.exec(page)?.[0]
   return Number(
     /class="card-cited">\s*引用された (\d+) 件/.exec(card ?? '')?.[1],

@@ -1017,18 +1017,61 @@ export const pageStyle = html`<style>
     color: var(--destructive);
     background: var(--background);
   }
+  /* Who it is, as large as the page allows (F21-AC70): the face, and beside it the
+     name in one line (poster-style.ts). What else there is to say is under that. */
+  .profile > .profile-head {
+    --face: clamp(84px, 14.8vw, 190px);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px clamp(16px, 2.7vw, 34px);
+    margin: 14px 0 0;
+  }
   .profile .portrait {
     position: relative;
-    display: block;
-    width: 96px;
-    height: 96px;
+    grid-row: span 2;
+    width: var(--face);
+    height: var(--face);
     overflow: hidden;
     border-radius: var(--radius-full);
     background: var(--secondary);
   }
-  .profile .portrait {
-    flex: none;
+  .profile .profile-name > * {
+    --least: 26px;
+    --most: min(20svh, 150px);
+  }
+  .profile-about {
+    grid-column: 2;
+    align-self: start;
+    min-width: 0;
+  }
+  .profile > .profile-head > .profile-action {
+    grid-area: 1 / 3 / span 2;
     margin: 0;
+  }
+  @media (max-width: 760px) {
+    .profile > .profile-head {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    .profile .portrait {
+      grid-row: 1;
+    }
+    .profile .profile-name {
+      align-self: center;
+    }
+    .profile .profile-name > * {
+      --most: 64px;
+    }
+    .profile-about,
+    .profile > .profile-head > .profile-action {
+      grid-area: auto / 1 / auto / -1;
+    }
+    /* The buttons stand at the left, so the ⋯ menu opens rightward and stays on
+       the screen. */
+    .profile-menu .menu-items {
+      right: auto;
+      left: 0;
+    }
   }
   /* The picture covers the initial, which stays if it cannot be read. */
   .profile .portrait-image {
@@ -1057,8 +1100,10 @@ export const pageStyle = html`<style>
     align-self: center;
     margin-left: auto;
   }
-  /* Follow, then the ⋯ menu; a refused follow keeps its note under it. */
+  /* Follow, then the ⋯ menu, which hangs from these on a phone; a refused follow
+     keeps its note under it. */
   .profile-buttons {
+    position: relative;
     display: flex;
     align-items: flex-start;
     gap: 8px;
@@ -1085,47 +1130,34 @@ export const pageStyle = html`<style>
       align-self: flex-start;
       margin-left: 0;
     }
-    /* The buttons move to the left, so the ⋯ menu opens rightward and
-       stays on the screen. */
-    .profile-menu .menu-items {
-      right: auto;
-      left: 0;
-    }
   }
   .profile .portrait-initial {
     display: grid;
     place-items: center;
-    color: var(--muted-foreground);
-    font-size: 40px;
-    font-weight: 800;
-    font-family: var(--font-head);
-    line-height: 1;
+    font: 800 calc(0.42 * var(--face)) / 1 var(--font-head);
   }
   .profile .profile-bio {
-    margin: 8px 0 0;
+    margin: 0;
     max-width: 60ch;
     overflow-wrap: anywhere;
     /* The author's own line breaks stay. */
     white-space: pre-line;
   }
+  /* Where else they are, one after the other, each line as tall as a press. */
   .profile .facts {
-    list-style: none;
-    margin: 12px 0;
-    padding: 0;
     display: flex;
     flex-wrap: wrap;
-    /* Rows 44px apart, so the touch areas of the links on them do not overlap. */
-    gap: 26px 20px;
+    gap: 0 22px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .profile .facts > li {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 0;
     overflow-wrap: anywhere;
-  }
-  /* Links in one row keep a space between them. */
-  .profile .facts li a + a {
-    margin-left: 14px;
-  }
-  .profile .fact-name {
-    color: var(--muted-foreground);
-    font-size: var(--text-note);
-    margin-right: 4px;
   }
   .card-meta,
   .empty {
@@ -1142,7 +1174,7 @@ export const pageStyle = html`<style>
     display: flex;
     flex-wrap: nowrap;
     gap: 0 24px;
-    margin: 32px 0 24px;
+    margin: 24px 0 36px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: thin;

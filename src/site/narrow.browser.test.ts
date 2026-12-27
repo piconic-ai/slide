@@ -199,7 +199,9 @@ test.each(PAGES)(
           (element) =>
             element.checkVisibility() &&
             element.getBoundingClientRect().right > 375.5 &&
-            !element.parentElement?.closest('.profile-tabs, .newcomers'),
+            !element.parentElement?.closest('.profile-tabs, .newcomers') &&
+            // The line of a large name runs on unseen, so that it never breaks.
+            !element.matches('.poster-name > * > span'),
         )
         .map((element) =>
           `${element.tagName.toLowerCase()}.${element.className}`.slice(0, 60),
@@ -1124,7 +1126,7 @@ test.each([375, 1280])(
       expect(stylesheet).toMatch(/\/components\/assets\/app\.[a-f\d]+\.css$/)
       const initial = page.locator('.portrait-initial')
       await expect.poll(() => initial.innerText()).toMatch(/\S/)
-      await page.route('**/covers/*.jpg', (route) =>
+      await page.route('**/covers/**', (route) =>
         route.fulfill({ status: 404, body: '' }),
       )
       await page.reload()
@@ -1169,7 +1171,7 @@ test.each([375, 1280])(
         if (path !== '/@owner')
           expect(await page.locator('.people').isVisible()).toBe(true)
       }
-      expect(await page.locator('.published .deck-card').count()).toBe(6)
+      expect(await page.locator('.published .slide-list > li').count()).toBe(6)
     } finally {
       await page.close()
     }

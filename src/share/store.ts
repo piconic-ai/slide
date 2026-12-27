@@ -25,7 +25,7 @@ import {
   suspensions,
   translationOptOuts,
 } from '../db/schema'
-import { deckColours } from '../decks/chosen-colours'
+import { chosenColoursSchema, deckColours } from '../decks/chosen-colours'
 import type { SlideColours } from '../decks/slide-colours'
 import { handleSchema, type Handle } from './handle'
 import { notHidden } from '../publication/takedown-store'
@@ -137,10 +137,11 @@ export async function findVisibleAuthor(database: D1Database, input: unknown) {
 
 const profileDeckRow = z
   .object({
+    deckId: z.string(),
     handle: handleSchema,
     slug: deckSlugSchema,
     title: z.string().nullable(),
-    readyAt: z.number(),
+    colours: chosenColoursSchema,
   })
   .and(listedSourceSchema)
 
@@ -153,10 +154,11 @@ export async function listProfileDecks(
 ): Promise<ProfileDeck[]> {
   const rows = await drizzle(database)
     .select({
+      deckId: decks.id,
+      colours: decks.colours,
       handle: accounts.handle,
       slug: decks.slug,
       title: listedTitle,
-      readyAt: listedAt,
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,
       externalUrl: externalSlides.normalized_url,
@@ -169,7 +171,12 @@ export async function listProfileDecks(
     .leftJoin(deployments, readyListedVersion)
     .leftJoin(externalSlides, publishedExternalSource)
     .where(and(eq(accounts.handle, handle), hasListedSource))
-    .orderBy(desc(listedAt), decks.slug)
+    .orderBy(
+      // By when each was first public, as at a gathering: one that was mended
+      // since keeps its place.
+      desc(sql`coalesce(${decks.first_published_at}, ${listedAt})`),
+      decks.slug,
+    )
     .limit(limit)
   return profileDeckRow.array().parse(rows)
 }

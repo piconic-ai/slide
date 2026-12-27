@@ -1,3 +1,4 @@
+import { gatheringSlides } from '../links/test-gathering-page'
 import { withoutBfMarks } from '../site/test-bf-marks'
 import { followViewerLists } from './viewer-lists-test-support'
 import { eq } from 'drizzle-orm'
@@ -166,7 +167,9 @@ test('F19-AC3: Given Alice muted Bob, When she opens his share URL and profile d
   expect(await deck.text()).toContain('property="og:title" content="bob-talk"')
   const profile = await get('/@bob', alice)
   expect(profile.status).toBe(200)
-  expect(await profile.text()).toContain(`class="card-title" href="${bobTalk}"`)
+  expect(
+    gatheringSlides(await profile.text()).map(({ href }) => href),
+  ).toContain(bobTalk)
 })
 
 test.each(['Carol', 'an anonymous reader'])(

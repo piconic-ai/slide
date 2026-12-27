@@ -81,7 +81,7 @@ const KNOWN = {
   'src/share/end-card.browser.test.ts': 18,
   'src/share/image-language.browser.test.ts': 1,
   'src/share/link-check.browser.test.ts': 12,
-  'src/share/list-title-translation.browser.test.ts': 5,
+  'src/share/list-title-translation.browser.test.ts': 3,
   'src/share/page-nav.browser.test.ts': 6,
   'src/share/reading-stream.browser.test.ts': 2,
   'src/share/reading-title-translation.browser.test.ts': 4,

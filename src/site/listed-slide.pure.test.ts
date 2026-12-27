@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { deckSlugSchema } from '../decks/deck-id'
 import { coloursOf } from '../decks/slide-colours'
 import { handleSchema } from '../share/handle'
-import { listedDeck, listedTalk } from './listed-slide'
+import { listedDeck, listedTalk, presentedDeck } from './listed-slide'
 
 const deck = {
   deckId: 'd1',
@@ -20,15 +20,19 @@ test('F45-AC53: Given a slide of here, When a list shows it, Then it has its cov
     href: '/@mio/vinyl',
     cover: { kind: 'deployment', id: 'v1' },
     colours: coloursOf('d1'),
-    by: { name: 'みお', href: '/@mio' },
+    under: { name: 'みお', href: '/@mio' },
     ownCover: false,
     previewPages: ['/covers/v1/1.jpg', '/covers/v1/2.jpg', '/covers/v1/3.jpg'],
   })
 })
 
 test.each([
-  ['no name', { authorName: null }, { by: { name: 'mio', href: '/@mio' } }],
-  ['an empty name', { authorName: '' }, { by: { name: 'mio', href: '/@mio' } }],
+  ['no name', { authorName: null }, { under: { name: 'mio', href: '/@mio' } }],
+  [
+    'an empty name',
+    { authorName: '' },
+    { under: { name: 'mio', href: '/@mio' } },
+  ],
   ['no title', { title: null }, { title: 'vinyl' }],
   ['a cover of its own', { coverPath: 'og.png' }, { ownCover: true }],
   ['colours of its own', { colours: 'mikan' }, { colours: 'mikan' }],
@@ -66,7 +70,7 @@ test.each([
   ['nobody', '', null],
 ])(
   'F45-AC53, F46-AC47: Given a slide a community listed that names %s, When a list shows it, Then the name leads nowhere, and is left out when there is none',
-  (_, presenter, by) => {
+  (_, presenter, under) => {
     expect(
       listedTalk({
         id: 7,
@@ -78,9 +82,21 @@ test.each([
       title: '俳句',
       href: '/view/slides.example/haiku',
       cover: { kind: 'external-talk', id: 7 },
-      by,
+      under,
       ownCover: false,
       previewPages: [],
     })
   },
 )
+
+test('F21-AC71: Given a slide on the page of its author, When it was presented at a gathering, Then that is named under it, and nothing is otherwise', () => {
+  const at = {
+    url: 'https://connpass.com/event/12/',
+    name: 'しもきた LT ナイト #12',
+  }
+  expect(presentedDeck(hosted, at)).toEqual({
+    ...listedDeck(hosted),
+    under: { name: at.name, href: '/link/connpass.com/event/12' },
+  })
+  expect(presentedDeck(hosted, undefined).under).toBeNull()
+})

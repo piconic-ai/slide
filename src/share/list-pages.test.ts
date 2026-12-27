@@ -1,4 +1,3 @@
-import { withoutBfMarks } from '../site/test-bf-marks'
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
@@ -23,7 +22,9 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
+import { seedTalkLink } from '../communities/test-communities'
 import { coloursOf } from '../decks/slide-colours'
+import { gatheringSlides } from '../links/test-gathering-page'
 import type { HomeSlide } from '../site/home-slides'
 import { setTranslationAllowed } from '../translations/author-setting-store'
 
@@ -73,9 +74,7 @@ async function seedHidden() {
 }
 
 const cardLinks = (page: string) =>
-  [...page.matchAll(/<a class="card-title" href="([^"]+)"/g)].map(
-    (match) => match[1],
-  )
+  gatheringSlides(page).map(({ href }) => href)
 
 const recentDecks = async () => {
   const response = await view('/api/public/slides')
@@ -157,39 +156,89 @@ test('Given no public decks, When the recent decks are requested, Then the list 
   expect((await recentDecks()).decks).toEqual([])
 })
 
-test("Given decks of two authors, When an author's profile is opened, Then only that author's public decks are listed", async () => {
-  await seedPublic(db, 'old', 100, 'Old talk')
+test('F21-AC71: Given slides of two authors, When the profile of one is opened, Then theirs that are public stand there as covers, the one last made public first', async () => {
+  // It was mended after the newer one was published, and keeps its place.
+  await seedPublic(db, 'old', 300, 'Old talk')
+  await orm
+    .update(decks)
+    .set({ first_published_at: 100 })
+    .where(eq(decks.id, 'old'))
   await seedPublic(db, 'theirs', 150, 'Theirs', OTHER_ID)
-  await seedPublic(db, 'new', 200, 'New talk')
+  const version = await seedPublic(db, 'new', 200, 'New talk')
   await seedHidden()
   const response = await view('/@owner')
   expect(response.status).toBe(200)
   const page = await response.text()
-  expect(page).toContain('<h1>@owner</h1>')
-  expect(page).not.toMatch(/class="[^"]*color-block/)
-  expect(page).not.toContain('color-block-purple')
-  expect(page).toContain('class="deck-card"')
-  expect(cardLinks(page)).toEqual(['/@owner/new', '/@owner/old'])
-  const cards = DomUtils.findAll(
-    (el) => el.name === 'li' && el.attribs.class === 'deck-card',
-    parseDocument(page).children,
-  )
-  expect(
-    cards.map(
-      (row) => DomUtils.getElementsByTagName('time', row)[0]?.attribs.datetime,
-    ),
-  ).toEqual([200, 100].map((epoch) => new Date(epoch * 1000).toISOString()))
-  // Covers load from the service shot path under the top-page img policy.
-  expect(withoutBfMarks(page)).toMatch(
-    /class="deck-cover">\s*<span class="deck-cover-name"[^>]*>[^<]+<\/span>\s*<img\s+data-cover(?:="")?\s+src="\/covers\/[0-9a-f-]{36}\.jpg"/,
-  )
-  expect(response.headers.get('Content-Security-Policy')?.split('; ')).toEqual(
-    expect.arrayContaining(["img-src 'self' https://*.content.example"]),
-  )
+  expect(gatheringSlides(page)).toEqual([
+    {
+      name: 'New talk',
+      href: '/@owner/new',
+      colours: coloursOf('new'),
+      cover: `/covers/small/480/${version}.webp`,
+      by: null,
+      menu: null,
+    },
+    expect.objectContaining({ name: 'Old talk', href: '/@owner/old' }),
+  ])
   expect(response.headers.get('X-Robots-Tag')).toBeNull()
   expect(cardLinks(await (await view('/@other')).text())).toEqual([
     '/@other/theirs',
   ])
+})
+
+test('F21-AC71: Given slides linked to gatherings, When the profile is opened, Then under each stands the first one that has a name, which leads to its page, and nothing else', async () => {
+  const connpass = (n: number) => `https://shimokita.connpass.com/event/${n}/`
+  const article = 'https://example.com/article'
+  for (const [slug, at] of [
+    ['two', 5],
+    ['later', 4],
+    ['unnamed', 3],
+    ['article', 2],
+    ['alone', 1],
+  ] as const)
+    await seedPublic(db, slug, at, slug)
+  await seedDeck(db, 'elsewhere')
+  await orm.insert(externalSlides).values({
+    deck_id: 'elsewhere',
+    source_url: 'https://example.org/slides',
+    normalized_url: 'https://example.org/slides',
+    title: 'Elsewhere',
+    published_at: 1,
+  })
+  const links: readonly (readonly [string, string, string?])[] = [
+    ['two', connpass(12), 'しもきた LT ナイト #12'],
+    ['two', connpass(11), 'しもきた LT ナイト #11'],
+    ['later', connpass(10)],
+    ['later', connpass(11)],
+    ['unnamed', connpass(10)],
+    ['elsewhere', connpass(12)],
+  ]
+  for (const [deckId, url, title] of links)
+    await seedTalkLink(db, { deckId, url, title })
+  await seedTalkLink(db, {
+    deckId: 'article',
+    url: article,
+    kind: 'article',
+    title: '記事',
+  })
+  const page = await (await view('/@owner')).text()
+  const at = (n: number) => ({
+    name: `しもきた LT ナイト #${n}`,
+    href: `/link/connpass.com/event/${n}`,
+  })
+  expect(gatheringSlides(page).map(({ name, by }) => [name, by])).toEqual([
+    ['two', at(12)],
+    ['later', at(11)],
+    ['unnamed', null],
+    ['article', null],
+    ['alone', null],
+    ['Elsewhere', at(12)],
+  ])
+  const list = DomUtils.findOne(
+    ({ attribs }) => attribs.class === 'slide-list',
+    parseDocument(page).children,
+  )!
+  expect(DomUtils.getElementsByTagName('time', list)).toEqual([])
 })
 
 const limits = {
@@ -203,6 +252,9 @@ const limits = {
   maxSentenceChars: 12,
   maxTotalChars: 100,
 }
+
+const isCard = (el: { attribs: Record<string, string> }) =>
+  el.attribs.class === 'timeline-card-body'
 
 async function japaneseProfile(setting: unknown) {
   const response = await server.fetch(
@@ -227,15 +279,15 @@ test('F50-AC134 F50-AC135: Given mixed sources and titles, When the profile is s
     published_at: 1,
   })
   const page = await japaneseProfile(limits)
-  const cards = DomUtils.findAll((el) => el.attribs.class === 'deck-card', page)
+  const cards = DomUtils.findAll(isCard, page)
   expect(cards).toHaveLength(names.length + 1)
   for (const [i, card] of cards.entries()) {
     const title = [...names, 'External'][i] ?? 'fallback'
-    const copies = DomUtils.findAll(
-      (el) => ['deck-cover-name', 'deck-name'].includes(el.attribs.class),
-      card.children,
-    )
-    expect(copies.map((el) => DomUtils.textContent(el))).toEqual([title, title])
+    const link = DomUtils.getElementsByTagName('a', card)[0]!
+    expect([
+      DomUtils.textContent(link).trim(),
+      link.attribs['aria-label'],
+    ]).toEqual([title.trim(), title])
     const marks = Object.entries(card.attribs).filter(([key]) =>
       key.startsWith('data-translation-'),
     )
@@ -254,8 +306,8 @@ test('F50-AC134 F50-AC135: Given mixed sources and titles, When the profile is s
     page,
   )
   expect(notices).toHaveLength(1)
-  expect(DomUtils.nextElementSibling(notices[0])?.attribs.class).toBe(
-    'deck-grid',
+  expect(DomUtils.nextElementSibling(notices[0])?.attribs).toHaveProperty(
+    'data-list-panel',
   )
 })
 
@@ -269,9 +321,7 @@ test.each(['missing', 'invalid', 'stopped', 'same language'])(
       const setting =
         reason === 'missing' ? undefined : reason === 'invalid' ? {} : limits
       const page = await japaneseProfile(setting)
-      expect(
-        DomUtils.findAll((el) => el.attribs.class === 'deck-card', page),
-      ).toHaveLength(1)
+      expect(DomUtils.findAll(isCard, page)).toHaveLength(1)
       expect(
         DomUtils.findAll(
           (el) =>
@@ -289,14 +339,15 @@ test.each(['missing', 'invalid', 'stopped', 'same language'])(
   },
 )
 
-test('Given a public deck that names its cover, When the profile is opened, Then the card loads that file from the deployment origin', async () => {
+test('F21-AC71: Given a slide that names a cover of its own, When the profile is opened, Then its small copy is shown, and said to be a picture and not a page', async () => {
   const id = await seedPublic(db, 'talk', 100, 'Talk')
   await orm
     .update(deployments)
     .set({ cover_path: 'cover.png' })
     .where(eq(deployments.id, id))
   const page = await (await view('/@owner')).text()
-  expect(page).toContain(`src="https://d-${id}.content.example/cover.png"`)
+  expect(gatheringSlides(page)[0]?.cover).toBe(`/covers/small/480/${id}.webp`)
+  expect(page).toContain('data-own=""')
 })
 
 test('F21-AC23: Given the author is signed in, When they open their own profile, Then it shows what a reader sees, without the way to manage slides', async () => {
@@ -306,8 +357,8 @@ test('F21-AC23: Given the author is signed in, When they open their own profile,
   for (const manage of ['スライドを管理する', 'href="/my/slides"'])
     expect(ownPage).not.toContain(manage)
   // Nothing but the follow form, which a reader has and the author does not.
-  expect(cardLinks(ownPage)).toEqual(cardLinks(readerPage))
-  expect(ownPage).toContain('class="deck-card"')
+  expect(cardLinks(ownPage)).toEqual(['/@owner/talk'])
+  expect(cardLinks(readerPage)).toEqual(['/@owner/talk'])
 })
 
 test('F21-AC23: Given an author without public decks who is signed in, When they open their own profile, Then the empty list has no way to manage slides', async () => {

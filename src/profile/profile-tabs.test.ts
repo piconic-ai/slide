@@ -22,8 +22,7 @@ const flat = (value: unknown) =>
 const slidesView: ProfileView = {
   kind: 'slides',
   decks: [],
-  contentBase: null,
-  citedBy: new Map(),
+  presentedAt: new Map(),
 }
 
 /** The tabs a page shows: where each goes, its name and its count. */
