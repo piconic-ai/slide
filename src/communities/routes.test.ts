@@ -348,7 +348,7 @@ describe("a community's page", () => {
     ].map((part) => page.indexOf(part))
     expect(order).not.toContain(-1)
     expect(order).toEqual([...order].sort((a, b) => a - b))
-    expect(page).not.toMatch(/<img[^>]*class="cover-image"|cover-pattern/)
+    expect(page).not.toMatch(/<img[^>]*class="cover-image"/)
     const head = page.slice(0, page.indexOf('class="profile-tabs"'))
     expect(head).not.toMatch(/class="count"/)
     // Its maker follows it from the start (F31-AC17).
@@ -706,17 +706,6 @@ describe("a community's page", () => {
     expect(await flat(await open('/@kanagawapm/slides', owner))).not.toContain(
       'Two',
     )
-  })
-
-  test('F30-AC22: Given communities made through the form, When their colors are read, Then each is one of the five', async () => {
-    for (let i = 0; i < 6; i++)
-      await make(`c${i}`, [`https://c${i}.connpass.com/`])
-    const colors = (await orm.select().from(communities)).map(
-      (row) => row.color,
-    )
-    expect(colors).toHaveLength(6)
-    for (const color of colors)
-      expect(['red', 'orange', 'yellow', 'green', 'navy']).toContain(color)
   })
 
   test('Given a path under a community that is not one of its pages, When it opens, Then it is not found', async () => {

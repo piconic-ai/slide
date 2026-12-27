@@ -15,7 +15,7 @@ import {
 import { NOTIFICATION_KINDS } from '../notifications/notification'
 import { EVENT_SERVICES } from '../events/event-url'
 import { COMMUNITY_LINK_KINDS } from '../communities/link-rules'
-import { COMMUNITY_COLORS } from '../site/cover-pattern'
+import { STICKY_COLORS } from '../sticky-notes/note-rules'
 import { FEED_FAILURES } from '../feeds/feed-answer'
 
 /** A singleton advanced by the triggers in migration 0080. */
@@ -201,7 +201,7 @@ export const stickyNotes = sqliteTable(
     /** Counted from 1; null when the note names no page. */
     page: integer(),
     note: text().notNull(),
-    color: text({ enum: COMMUNITY_COLORS }).notNull(),
+    color: text({ enum: STICKY_COLORS }).notNull(),
     slide_title: text().notNull(),
     author_handle: text().notNull(),
     slide_slug: text(),
@@ -971,11 +971,14 @@ export const mcpGrants = sqliteTable(
 export const communities = sqliteTable(
   'communities',
   {
-    /** Picked at random before the handle is taken; the cover's seed. */
+    /** Picked at random before the handle is taken. */
     id: integer().primaryKey(),
     name: text().notNull(),
     description: text().notNull().default(''),
-    color: text({ enum: COMMUNITY_COLORS }).notNull(),
+    /** No longer read. It is dropped in a later release, and must be written until then. */
+    color: text()
+      .notNull()
+      .$defaultFn(() => 'navy'),
     /** The other links, a JSON array of up to three addresses. */
     sites: text().notNull().default('[]'),
     /** When the logo was put up, in milliseconds; null shows the initial. */

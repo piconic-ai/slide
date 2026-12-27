@@ -2,7 +2,6 @@
 import { routeOf } from '@/zero/shared'
 import type { Handle } from '../share/handle'
 import { profilePath } from '../share/path'
-import type { CommunityColor } from '../site/cover-pattern'
 import { FrameHelpLink } from '@/components/FrameHelpLink'
 import { messages, type Lang } from '../site/i18n'
 import { CommunityLogo } from '@/components/CommunityLogo'
@@ -35,7 +34,6 @@ export type ManagedCommunity = Readonly<{
   id: number
   handle: Handle
   name: string
-  color: CommunityColor
   logoAt: number | null
 }>
 

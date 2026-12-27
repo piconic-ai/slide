@@ -92,7 +92,7 @@ test.each([
       initial ? '<span ' : 'src="/communities/77/logo?v=4321"',
     )
     expect(body.indexOf(logo)).toBeLessThan(body.indexOf('<h1'))
-    expect(body).not.toMatch(/cover-pattern|cover-image|\/cover\?v=/)
+    expect(body).not.toMatch(/cover-image|\/cover\?v=/)
   },
 )
 

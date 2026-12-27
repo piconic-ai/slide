@@ -36,9 +36,8 @@ export async function saveCommunityImage(
 }
 
 /**
- * Takes a community's logo or cover away, back to the initial or the
- * default pattern (F30-AC31). The row goes first: it is what says a picture
- * exists.
+ * Takes a community's logo or cover away, back to the initial or to no cover
+ * (F30-AC101). The row goes first: it is what says a picture exists.
  */
 export async function removeCommunityImage(
   stores: Readonly<{ database: D1Database; bucket: R2Bucket }>,

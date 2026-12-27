@@ -1,11 +1,10 @@
 import { expect, test } from 'vitest'
-import { COMMUNITY_COLORS } from '../site/cover-pattern'
 import {
   createStickyNoteSchema,
   toStickyNoteView,
   updateStickyNoteSchema,
 } from './note'
-import { noteCount, noteLength } from './note-rules'
+import { noteCount, noteLength, STICKY_COLORS } from './note-rules'
 
 test.each([null, 1, 9999])(
   'Given page %s alone, when parsed, then the note is empty and yellow',
@@ -18,7 +17,7 @@ test.each([null, 1, 9999])(
   },
 )
 
-test.each(COMMUNITY_COLORS)(
+test.each(STICKY_COLORS)(
   'Given color %s, when parsed, then whitespace and color are preserved',
   (color) => {
     const input = { note: '  hello\n', color, page: 2 }

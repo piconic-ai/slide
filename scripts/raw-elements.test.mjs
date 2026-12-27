@@ -15,7 +15,6 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
  */
 const KNOWN = {
   'components/AccountMenu.tsx': { button: 1 },
-  'components/CommunityAppearance.tsx': { input: 1 },
   'components/CommunityPictureField.tsx': { input: 1 },
   'components/DropZone.tsx': { input: 1 },
   'components/ExternalPlayerControls.tsx': { button: 3 },

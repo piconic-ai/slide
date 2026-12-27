@@ -185,7 +185,6 @@ export async function listManagedCommunities(
       id: communities.id,
       handle: handles.handle,
       name: communities.name,
-      color: communities.color,
       logoAt: communities.logo_at,
     })
     .from(communityAdmins)

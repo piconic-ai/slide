@@ -58,7 +58,6 @@ describe('making a community', () => {
       id: 42,
       handle: 'kanagawapm' as Handle,
       name: 'Kanagawa.pm',
-      color: 'navy',
       links: linksOf(
         'https://kanagawapm.connpass.com/',
         'https://kanagawa.pm/',
@@ -81,7 +80,6 @@ describe('making a community', () => {
       {
         id: 42,
         name: 'Kanagawa.pm',
-        color: 'navy',
         description: '',
         sites: '[]',
       },
@@ -108,7 +106,6 @@ describe('making a community', () => {
       id: 7,
       handle: 'owner' as Handle,
       name: 'Owner',
-      color: 'red',
       links: linksOf('https://owner.connpass.com/'),
       creator: '722500',
       now: 1000,
@@ -130,7 +127,6 @@ describe('making a community', () => {
       id: 2,
       handle: 'kanagawapm' as Handle,
       name: 'Kanagawa.pm',
-      color: 'red',
       links: linksOf(
         'https://kanagawapm.connpass.com/',
         'https://hono.connpass.com/',
@@ -156,7 +152,6 @@ describe('making a community', () => {
         id,
         handle: handle as Handle,
         name: handle,
-        color: 'red',
         links: linksOf('https://kanagawapm.connpass.com/'),
         creator: '722500',
         now: 1000,

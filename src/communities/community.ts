@@ -4,7 +4,6 @@ import type { DeckSlug } from '../decks/deck-id'
 import type { ExternalTalkRow } from './external-talk-rows'
 import type { NamedEvent } from '../links/link-heading'
 import type { Handle } from '../share/handle'
-import type { CommunityColor, Cover } from '../site/cover-pattern'
 import type { StoredCommunityLink } from './store'
 
 export type CommunityRole = 'admin' | 'moderator'
@@ -15,12 +14,11 @@ export type Community = Readonly<{
   handle: Handle
   name: string
   description: string
-  color: CommunityColor
   /** The other links (D-37), up to three. */
   sites: readonly string[]
   /** When the logo was put up, in milliseconds; null shows the initial. */
   logoAt: number | null
-  /** When the cover was put up, in milliseconds; null shows the pattern. */
+  /** When the cover was put up, in milliseconds. */
   coverAt: number | null
   links: readonly StoredCommunityLink[]
 }>
@@ -78,24 +76,12 @@ export type EventCommunityView = Readonly<{
   id: number
   handle: Handle
   name: string
-  color: CommunityColor
   logoAt: number | null
   coverAt: number | null
 }>
 
 /** Where a community's page is. */
 export const communityHref = (handle: Handle) => `/@${handle}`
-
-/**
- * A community's cover, on its page and on its events' pages (D-46, D-49):
- * the uploaded one, or the community's default pattern.
- */
-export const communityCoverOf = (
-  community: Pick<EventCommunityView, 'id' | 'color' | 'coverAt'>,
-): Cover =>
-  community.coverAt === null
-    ? { kind: 'pattern', color: community.color, seed: community.id }
-    : { kind: 'image', url: coverPath(community.id, community.coverAt) }
 
 /** A community as a list of them names it. */
 export type ListedCommunity = Pick<

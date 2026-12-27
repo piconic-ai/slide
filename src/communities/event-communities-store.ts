@@ -12,7 +12,6 @@ import {
   relatedLinks,
 } from '../db/schema'
 import { handleSchema } from '../share/handle'
-import { COMMUNITY_COLORS } from '../site/cover-pattern'
 import type { EventCommunityView } from './community'
 import { onPublicDeck } from './store'
 
@@ -64,7 +63,6 @@ const viewRow = z.object({
   id: z.number().int(),
   handle: handleSchema,
   name: z.string(),
-  color: z.enum(COMMUNITY_COLORS),
   logoAt: z.number().int().nullable(),
   coverAt: z.number().int().nullable(),
 })
@@ -175,7 +173,6 @@ export async function readViews(
       id: communities.id,
       handle: handles.handle,
       name: communities.name,
-      color: communities.color,
       logoAt: communities.logo_at,
       coverAt: communities.cover_at,
     })

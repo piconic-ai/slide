@@ -56,7 +56,6 @@ export type AccountInfoInput = Readonly<{
     handle: string
     name: string
     description: string
-    color: string
     sites: readonly string[]
     links: readonly Readonly<{ kind: string; url: string }>[]
     adminSince: number

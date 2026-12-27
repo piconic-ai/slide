@@ -46,7 +46,7 @@ const make = (handle: string, links: string[], query = '') => {
   return post('/communities/new' + query, fields)
 }
 const edit = (links: string[]) => {
-  const fields = new URLSearchParams({ name: 'Group', color: 'red' })
+  const fields = new URLSearchParams({ name: 'Group' })
   for (const link of links) fields.append('link', link)
   return post('/communities/10/edit', fields)
 }

@@ -31,7 +31,6 @@ import {
   type TakeHandleResult,
 } from '../handles/store'
 import { handleSchema, type Handle } from '../share/handle'
-import type { CommunityColor } from '../site/cover-pattern'
 import type { CommunityLink } from './link-rules'
 
 /** The owner a community is in the shared table of handles. */
@@ -118,7 +117,6 @@ export async function createCommunity(
     id: number
     handle: Handle
     name: string
-    color: CommunityColor
     links: readonly CommunityLink[]
     creator: string
     now: number
@@ -137,7 +135,7 @@ export async function createCommunity(
     precondition: noneHeld(urls),
     rest: [
       sql`INSERT INTO ${communities} (id, name, color, created_at)
-        SELECT ${id}, ${input.name}, ${input.color}, ${now} WHERE ${owns}`,
+        SELECT ${id}, ${input.name}, 'navy', ${now} WHERE ${owns}`,
       sql`INSERT INTO ${communityAdmins} (community_id, user_id, added_at)
         SELECT ${id}, ${input.creator}, ${now} WHERE ${owns}`,
       sql`INSERT INTO ${communityFollows} (user_id, community_id, created_at)
@@ -471,14 +469,13 @@ export async function addFeedEvents(
 
 const FEED_ROWS_PER_INSERT = 30
 
-/** Writes what an admin edits about a community: its name, description, color and other links. */
+/** Writes what an admin edits about a community: its name, description and other links. */
 export async function updateCommunity(
   database: D1Database,
   input: Readonly<{
     communityId: number
     name: string
     description: string
-    color: CommunityColor
     sites: readonly string[]
   }>,
 ): Promise<void> {
@@ -487,7 +484,6 @@ export async function updateCommunity(
     .set({
       name: input.name,
       description: input.description,
-      color: input.color,
       sites: JSON.stringify(input.sites),
     })
     .where(eq(communities.id, input.communityId))

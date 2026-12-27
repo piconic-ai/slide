@@ -18,8 +18,8 @@ import {
 } from '../../../communities/edit-shared-routes'
 
 /**
- * Saves what an admin changed (F30-AC69, F30-AC45): the name, the
- * description, the color, the other links and the links. A link another community holds is not taken,
+ * Saves what an admin changed (F30-AC102): the name, the
+ * description, the other links and the links. A link another community holds is not taken,
  * and nothing is saved.
  */
 export default defineHandler({ param: communityPathSchema })(
@@ -64,7 +64,6 @@ export default defineHandler({ param: communityPathSchema })(
       communityId: community.id,
       name: read.name,
       description: read.description,
-      color: read.color,
       sites: read.sites,
     })
     await readNewCalendarsSoon(c.env, waitUntilOf(c), community.id, at)

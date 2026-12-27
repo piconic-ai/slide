@@ -1,9 +1,13 @@
-import { COMMUNITY_COLORS } from '../site/cover-pattern'
-
 // The rules of a sticky note, kept free of zod so the browser bundle can use
 // them: zod v4 probes for `new Function` when it builds a schema, which the
 // viewer's content security policy reports as a violation.
-export const STICKY_COLORS = COMMUNITY_COLORS
+export const STICKY_COLORS = [
+  'red',
+  'orange',
+  'yellow',
+  'green',
+  'navy',
+] as const
 export type StickyColor = (typeof STICKY_COLORS)[number]
 export const DEFAULT_STICKY_COLOR = 'yellow' satisfies StickyColor
 export const NOTE_MAX_CODE_POINTS = 300

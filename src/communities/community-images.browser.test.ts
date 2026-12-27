@@ -240,71 +240,11 @@ test('F30-AC32: Given the deletion at the bottom of the editing page, When the h
   await page.close()
 }, 20000)
 
-/** Compare the computed paint of the cover with the design tokens, all three shades. */
-const paintsWith = (page: Page, color: string) =>
-  page.evaluate(
-    ({ color }) => {
-      const section = document.querySelector('.community-appearance')!
-      const tiles = [...section.querySelectorAll('.cover-pattern span')]
-      const tokens = getComputedStyle(document.documentElement)
-      const canvas = document.createElement('canvas').getContext('2d')!
-      const hex = (css: string) => {
-        canvas.fillStyle = css
-        return canvas.fillStyle
-      }
-      const token = (name: string) =>
-        hex(tokens.getPropertyValue('--' + name).trim())
-      const expectedShades = ['', '-light', '-dark'].map((suffix) =>
-        token('community-' + color + suffix),
-      )
-      return {
-        shades:
-          [
-            ...new Set(
-              tiles.map((tile) => hex(getComputedStyle(tile).backgroundColor)),
-            ),
-          ]
-            .sort()
-            .join() === expectedShades.sort().join(),
-        inline: section.querySelectorAll('[style]').length,
-      }
-    },
-    { color },
-  )
-
-test('Given the color swatches, When an arrow key moves from red, Then the default cover turns orange at once, nothing is saved until the form is, and each swatch is at least 44px to press', async () => {
-  const page = await openEdit()
-  const red = page.getByRole('radio', { name: '赤' })
-  expect(await red.isChecked()).toBe(true)
-  for (const name of ['赤', '橙', '黄', '緑', '紺']) {
-    const box = await page.getByRole('radio', { name }).boundingBox()
-    expect(box?.width, name).toBeGreaterThanOrEqual(44)
-    expect(box?.height, name).toBeGreaterThanOrEqual(44)
-  }
-  expect(await paintsWith(page, 'red')).toEqual({
-    shades: true,
-    inline: 0,
-  })
-  await red.focus()
-  await page.keyboard.press('ArrowRight')
-  expect(await page.getByRole('radio', { name: '橙' }).isChecked()).toBe(true)
-  expect(await paintsWith(page, 'orange')).toEqual({
-    shades: true,
-    inline: 0,
-  })
-  expect((await stored())?.color).toBe('red')
-  await page.getByRole('button', { name: '保存する' }).last().click()
-  await expect.poll(async () => (await stored())?.color).toBe('orange')
-  await page.close()
-}, 20000)
-
 test.each([1280, 375])(
-  'F30-AC69: Given the edit page at %ipx, When the admin leaves and reopens it, Then the controls work and the layout fits',
+  'F30-AC102: Given the edit page at %ipx, When the admin leaves and reopens it, Then the controls work and the layout fits',
   async (width) => {
     const page = await openEdit()
     await page.setViewportSize({ width, height: 900 })
-    await page.getByRole('radio', { name: '橙' }).check()
-    await page.locator('fieldset.community-colors').scrollIntoViewIfNeeded()
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -320,7 +260,6 @@ test.each([1280, 375])(
     expect(await button.isDisabled()).toBe(true)
     await field.fill('kanagawapm')
     await expect.poll(() => button.isEnabled()).toBe(true)
-    expect(await page.getByRole('radio').count()).toBe(5)
     await page.close()
   },
 )

@@ -4,7 +4,6 @@ import { csrf } from 'hono/csrf'
 import { currentOwner } from '../../auth/owner-middleware'
 import { accountTitles, signInPrompt } from '../../decks/pages'
 import { profilePath } from '../../share/path'
-import { COMMUNITY_COLORS } from '../../site/cover-pattern'
 import { privatePage } from '../../site/private-page-routes'
 import { langOf } from '../../site/lang'
 import {
@@ -25,12 +24,6 @@ function randomCommunityId(): number {
   const [high = 0, low = 0] = crypto.getRandomValues(new Uint32Array(2))
   // 21 bits and 32 bits: at most 2^53 - 1, and never 0.
   return (high & 0x1fffff) * 2 ** 32 + low || 1
-}
-
-/** One of the five colors, picked at random (D-45). */
-function randomColor() {
-  const [value = 0] = crypto.getRandomValues(new Uint32Array(1))
-  return COMMUNITY_COLORS[value % COMMUNITY_COLORS.length] ?? 'red'
 }
 
 const now = () => Math.floor(Date.now() / 1000)
@@ -69,7 +62,6 @@ export default defineHandler(csrf(), async (c) => {
     id,
     handle: read.handle,
     name: read.name,
-    color: randomColor(),
     links: read.links,
     creator: owner.userId,
     now: at,
