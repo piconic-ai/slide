@@ -1,91 +1,90 @@
 /** @jsxImportSource hono/jsx */
 import { DomUtils, parseDocument } from 'htmlparser2'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import * as client from '@barefootjs/client'
 import {
   onMount as serverMount,
   onCleanup as serverCleanup,
 } from '@barefootjs/hono/client-shim'
-import { ViewerAuthorToggle } from '../../components/ViewerAuthorToggle'
-import { ViewerAuthorToggle as BuiltToggle } from '@/components/ViewerAuthorToggle'
-import type {
-  Relationship,
-  RelationshipAction,
-} from './viewer-relationship-client'
+import { ViewerFollow } from '../../components/ViewerFollow'
+import { ViewerFollow as BuiltFollow } from '@/components/ViewerFollow'
+import { ViewerMute } from '../../components/ViewerMute'
+import { ViewerMute as BuiltMute } from '@/components/ViewerMute'
+import { FOLLOWED_MARK, PLUS_MARK } from '../site/plus-mark'
 
 vi.mock('@barefootjs/client', { spy: true })
+// Apply the compiler's actual server lifecycle to the uncompiled component.
+beforeEach(() => {
+  vi.mocked(client.onMount).mockImplementation(serverMount)
+  vi.mocked(client.onCleanup).mockImplementation(serverCleanup)
+})
 afterEach(() => vi.resetAllMocks())
 
-const labels = {
-  follow: {
-    label: 'Follow',
-    status: 'Following',
-    release: 'Unfollow',
-    releaseName: 'Stop following Bob',
-  },
-  mute: {
-    label: 'Mute',
-    status: 'Muted',
-    release: 'Unmute',
-    releaseName: 'Stop muting Bob',
-  },
-} as const
+const slide = '/@bob/talk/3'
+const confirm = (path: string) =>
+  path + '?' + new URLSearchParams({ handle: 'bob', slide })
+const partsOf = (html: string) => {
+  const root = DomUtils.getElementsByTagName('span', parseDocument(html))[0]!
+  return { root, link: DomUtils.getElementsByTagName('a', root)[0]! }
+}
 
 test.each([
-  ['follow', 'can-follow', 'Follow', false],
-  ['follow', 'following', 'Following', false],
-  ['follow', 'muted', 'Follow', true],
-  ['mute', 'can-follow', 'Mute', false],
-  ['mute', 'following', 'Mute', false],
-  ['mute', 'muted', 'Unmute', false],
+  ['can-follow', 'false', PLUS_MARK, false],
+  ['following', 'true', FOLLOWED_MARK, false],
+  ['muted', 'false', PLUS_MARK, true],
 ] as const)(
-  'Given the reader can %s and their state is %s, when the viewer opens without hydration, then the native link is %s with the right destination and accessibility state',
-  (
-    kind: RelationshipAction,
-    state: Relationship,
-    label: string,
-    hidden: boolean,
-  ) => {
-    // Apply the compiler's actual server lifecycle to the uncompiled component.
-    vi.mocked(client.onMount).mockImplementation(serverMount)
-    vi.mocked(client.onCleanup).mockImplementation(serverCleanup)
-    const mute = kind === 'mute'
-    const active = state === (mute ? 'muted' : 'following')
-    const confirm =
-      (mute ? '/mutes/new?' : '/follows/new?') +
-      new URLSearchParams({ handle: 'bob', slide: '/@bob/talk/3' })
+  'F21-AC72: Given the reader’s state is %s, when the viewer opens without hydration, then the “+” is a link to the page that asks first, and says whether it is on',
+  (state, pressed, mark, hidden) => {
+    const props = { state, handle: 'bob', slide, label: '@bob をフォローする' }
+    for (const Component of [ViewerFollow, BuiltFollow]) {
+      const { root, link } = partsOf((<Component {...props} />).toString())
+      expect('hidden' in root.attribs).toBe(hidden)
+      expect(link.attribs).toMatchObject({
+        class: 'plus',
+        role: 'button',
+        href: confirm('/follows/new'),
+        'aria-label': props.label,
+        'aria-pressed': pressed,
+        'data-viewer-relation': 'follow',
+      })
+      const path = DomUtils.getElementsByTagName('path', link)[0]
+      expect(path?.attribs.d).toBe(mark)
+    }
+  },
+)
+
+test.each([
+  ['can-follow', 'Mute'],
+  ['following', 'Mute'],
+  ['muted', 'Unmute'],
+] as const)(
+  'Given the reader’s state is %s, when the viewer opens without hydration, then the native link of the menu is “%s” with the right destination',
+  (state, label) => {
     const props = {
-      kind,
       state,
       handle: 'bob',
-      slide: '/@bob/talk/3',
-      ...labels[kind],
+      slide,
+      label: 'Mute',
+      status: 'Muted',
+      release: 'Unmute',
+      releaseName: 'Stop muting Bob',
       hint: 'Open confirmation for Bob',
     }
-    for (const Component of [ViewerAuthorToggle, BuiltToggle]) {
-      const doc = parseDocument((<Component {...props} />).toString())
-      const root = DomUtils.getElementsByTagName('span', doc)[0]!
-      const link = DomUtils.getElementsByTagName('a', root)[0]!
+    const active = state === 'muted'
+    for (const Component of [ViewerMute, BuiltMute]) {
+      const { root, link } = partsOf((<Component {...props} />).toString())
       expect(DomUtils.textContent(link)).toBe(label)
-      expect('hidden' in root.attribs).toBe(hidden)
-      expect('hidden' in link.attribs).toBe(hidden)
-      expect(link.attribs.href).toBe(
-        mute && active ? '/settings/blocks#mutes' : confirm,
-      )
-      expect(link.attribs['aria-label']).toBe(
-        active ? props.releaseName : props.label,
-      )
-      expect(link.attribs.title).toBe(active ? props.releaseName : props.hint)
-      expect(link.attribs['data-viewer-relation']).toBe(kind)
-      expect(link.attribs[mute ? 'data-muted' : 'data-following']).toBe(
-        String(active),
-      )
-      if (mute) {
-        expect(link.attribs['data-mute-href']).toBe(confirm)
-        const status = DomUtils.getElementsByTagName('span', root.children)[0]!
-        expect('hidden' in status.attribs).toBe(!active)
-        expect(DomUtils.textContent(status)).toBe('Muted')
-      }
+      expect(link.attribs).toMatchObject({
+        href: active ? '/settings/blocks#mutes' : confirm('/mutes/new'),
+        title: active ? props.releaseName : props.hint,
+        'aria-label': active ? props.releaseName : props.label,
+        'data-viewer-relation': 'mute',
+        'data-muted': String(active),
+        'data-mute-href': confirm('/mutes/new'),
+      })
+      const status = DomUtils.getElementsByTagName('span', root.children)[0]!
+      expect('hidden' in status.attribs).toBe(!active)
+      expect(DomUtils.textContent(status)).toBe('Muted')
     }
   },
 )

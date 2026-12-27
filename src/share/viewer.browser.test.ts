@@ -1129,6 +1129,23 @@ test.each([
   20000,
 )
 
+/** The "+" on the face of the author (F21-AC72). */
+const followOf = (page: Page, handle: string) =>
+  page
+    .locator('.viewer-author')
+    .getByRole('button', { name: `@${handle} をフォローする`, exact: true })
+/** It turns with the press, and takes no other one until that is saved. */
+const isFollowed = (follow: Locator, on: boolean) =>
+  expect
+    .poll(
+      async () => [
+        await follow.getAttribute('aria-pressed'),
+        await follow.getAttribute('aria-busy'),
+      ],
+      { timeout: 10000 },
+    )
+    .toEqual([String(on), null])
+
 async function withReaderOnPageThree(
   userId: string,
   handle: string,
@@ -1200,12 +1217,10 @@ test('Given a cached viewer and a new viewer without the relationship module, wh
     expect(old.url()).toBe(cached)
     await old.close()
 
-    await page.route('**/ViewerAuthorToggle*.js', (route) => route.abort())
+    await page.route('**/ViewerFollow*.js', (route) => route.abort())
     await page.reload()
-    const link = page.getByRole('link', {
-      name: 'フォローを解除する',
-      exact: true,
-    })
+    const link = followOf(page, 'archivist')
+    expect(await link.getAttribute('aria-pressed')).toBe('true')
     expect(await link.getAttribute('href')).toBe(target)
     await link.click()
     await page.waitForURL(TEST_ORIGIN + target)
@@ -1288,7 +1303,7 @@ async function expectHiddenFollow(page: Page) {
   const byline = page.locator('.viewer-author')
   expect(
     await byline
-      .locator('a:visible')
+      .locator(':scope > a:visible')
       .evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
   ).toEqual(['/@speaker'])
   const follow = byline.locator('a[data-viewer-relation="follow"]')
@@ -1328,7 +1343,7 @@ test('F19-AC9 / F19-AC10: Given a reader following the author on page three at 3
     const release = menu.getByRole('link', {
       name: '@speaker のミュートを解除',
     })
-    const follow = page.getByRole('link', { name: 'フォロー', exact: true })
+    const follow = followOf(page, 'speaker')
     const expectFits = async () => {
       const box = await menu.locator('.menu-items').boundingBox()
       expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true)
@@ -1352,7 +1367,7 @@ test('F19-AC9 / F19-AC10: Given a reader following the author on page three at 3
       ),
     ).toBe(true)
     await follow.click()
-    await page.getByRole('link', { name: 'フォローを解除する' }).waitFor()
+    await isFollowed(follow, true)
     await menu.locator('summary').click()
     await expectFits()
     expect(
@@ -1398,7 +1413,7 @@ test('F19-AC9 / F19-AC10: Given a reader following the author on page three at 3
       await menu.getByText('ミュート中', { exact: true }).isVisible(),
     ).toBe(false)
     expect(await follow.isVisible()).toBe(true)
-    expect((await follow.textContent())?.trim()).toBe('フォロー')
+    await isFollowed(follow, false)
 
     await page.reload()
     expect(await follow.isVisible()).toBe(true)
@@ -1597,21 +1612,15 @@ test('F19-AC9: Given a reader on page three, When muting fails or release is ref
   })
 }, 30000)
 
-test('F21-AC7: Given a signed-in reader on page three at 390px, When they follow and unfollow the author, Then the viewer stays open and reloading shows the saved state', async () => {
+test('F21-AC7, F21-AC72: Given a signed-in reader on page three at 390px, When they follow and unfollow the author, Then the viewer stays open and reloading shows the saved state', async () => {
   await withReaderOnPageThree('2345', 'presenter', async (page, slide) => {
     const viewer = await page.evaluateHandle(() => document)
-    const byline = page.locator('.viewer-author')
-    const follow = byline.getByRole('link', { name: 'フォロー', exact: true })
-    const release = byline.getByRole('link', {
-      name: 'フォローを解除する',
-      exact: true,
-    })
+    const follow = followOf(page, 'presenter')
     const href = await follow.getAttribute('href')
+    await isFollowed(follow, false)
     await follow.click()
-    await expect.poll(() => release.isVisible()).toBe(true)
-    expect((await release.textContent())?.trim()).toBe('フォロー中')
-    expect(await release.getAttribute('title')).toBe('フォローを解除する')
-    expect(await release.getAttribute('href')).toBe(href)
+    await isFollowed(follow, true)
+    expect(await follow.getAttribute('href')).toBe(href)
     expect(page.url()).toBe(slide)
     expect(await viewer.evaluate((original) => original === document)).toBe(
       true,
@@ -1620,15 +1629,15 @@ test('F21-AC7: Given a signed-in reader on page three at 390px, When they follow
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(390)
 
-    await release.click()
-    await expect.poll(() => follow.isVisible()).toBe(true)
-    expect((await follow.textContent())?.trim()).toBe('フォロー')
+    // A button takes the space bar too.
+    await follow.press('Space')
+    await isFollowed(follow, false)
     expect(page.url()).toBe(slide)
     expect(await viewer.evaluate((original) => original === document)).toBe(
       true,
     )
     await page.reload()
-    expect(await follow.isVisible()).toBe(true)
+    await isFollowed(follow, false)
   })
 }, 30000)
 
@@ -1639,7 +1648,7 @@ test('F21-AC7: Given a signed-in reader on page three, When the follow POST fail
     await page.route(endpoint, (route) => route.fulfill({ status: 500 }))
     const [request] = await Promise.all([
       page.waitForRequest(endpoint),
-      page.getByRole('link', { name: 'フォロー', exact: true }).click(),
+      followOf(page, 'lecturer').click(),
     ])
     expect(request.method()).toBe('POST')
     expect(
@@ -1676,7 +1685,7 @@ test('Given a signed-in reader at 390px and an author with a long handle, When t
     async (context) => {
       const page = await context.newPage()
       await page.goto(`${TEST_ORIGIN}/@${handle}/workshop`)
-      const byline = page.locator('.viewer-author')
+      const follow = followOf(page, handle)
       const menu = page.locator('details.more-menu')
       await menu.locator('summary').click()
       // `trial` runs the checks a real press needs: visible, not covered.
@@ -1691,15 +1700,10 @@ test('Given a signed-in reader at 390px and an author with a long handle, When t
             response.request().method() === 'POST' &&
             new URL(response.url()).pathname === '/follows',
         ),
-        byline.getByRole('link', { name: 'フォロー', exact: true }).click(),
+        follow.click(),
       ])
       expect(response.ok()).toBe(true)
-      // The wider "following" control beside a long handle still fits.
-      const following = byline.getByRole('link', {
-        name: 'フォローを解除する',
-        exact: true,
-      })
-      await following.waitFor({ state: 'visible', timeout: 10000 })
+      await isFollowed(follow, true)
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(390)
@@ -1714,7 +1718,7 @@ test('F21-AC5: Given a reader who muted the author after opening the deck, When 
       muted_user_id: '2348',
       created_at: 2,
     })
-    await page.getByRole('link', { name: 'フォロー', exact: true }).click()
+    await followOf(page, 'speaker-two').click()
     await page.waitForURL(/\/follows\/new\?/)
     expect(await page.content()).toContain('設定でミュートを解除してください。')
     expect(
@@ -2598,7 +2602,7 @@ async function translationReader(
   return { run, environment }
 }
 
-test('F50-AC7 F50-AC266 F50-AC38 F50-AC24: Given public Japanese slides and an English reader, When they read a page and then ask for the original language, Then the page shows the translation as text under a notice in English, and afterwards every page stays in Japanese', async () => {
+test('F50-AC7 F50-AC276 F50-AC38 F50-AC24: Given public Japanese slides and an English reader, When they read a page and then ask for the original language, Then the page shows the translation as text under a notice in English, and afterwards every page stays in Japanese', async () => {
   const { run, environment } = await translationReader('translated')
   await withContext({ serving: { environment } }, async (context) => {
     await context.clearCookies()
@@ -2739,7 +2743,7 @@ test.each([
   ['wide', { width: 1100, height: 900 }],
   ['phone', { width: 390, height: 844 }],
 ])(
-  'F50-AC39 F50-AC42 F03-AC230 F03-AC238: Given Japanese slides and an English reader on a %s screen, When the translation is awaited and then shown, Then the line is blank in its place, says it is translating after a while, nothing above, below or beside it moves, and it can be read whole, also over a dark disc',
+  'F50-AC39 F50-AC42 F03-AC230 F03-AC266: Given Japanese slides and an English reader on a %s screen, When the translation is awaited and then shown, Then the line is blank in its place, says it is translating after a while, nothing above, below or beside it moves, and it can be read whole, also over a dark disc',
   async (_screen, viewport) => {
     const slug = `quiet-line-${viewport.width}`
     const heading = `静かな行${viewport.width}`
@@ -2775,14 +2779,14 @@ test.each([
         const parts = async () => ({
           deck: await rectOf(deck),
           title: await rectOf(title),
-          marks: await rectOf(page.locator('.viewer-actions')),
+          note: await rectOf(page.locator('.viewer-note')),
         })
         const before = await parts()
-        // Between the row of pages and the title, and left of the marks.
+        // Between the row of pages and the title, and left of the note.
         const bar = await rectOf(page.locator('[data-viewer-page-nav]'))
         expect(blank.y).toBeGreaterThanOrEqual(bar.y + bar.height)
         expect(blank.y + blank.height).toBeLessThanOrEqual(before.title.y)
-        expect(blank.x + blank.width).toBeLessThanOrEqual(before.marks.x)
+        expect(blank.x + blank.width).toBeLessThanOrEqual(before.note.x)
 
         await row.getByText('Translating…', { exact: true }).waitFor()
         expect(await row.locator('button').isHidden()).toBe(true)

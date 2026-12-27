@@ -405,14 +405,6 @@ export const viewerStyle = html`<style>
     height: 100%;
     object-fit: cover;
   }
-  .viewer-author
-    a:is([data-viewer-relation='follow'], [data-follow-handle])[hidden] {
-    display: none;
-  }
-  .viewer-author
-    a:is([data-viewer-relation='follow'], [data-follow-handle])[aria-busy] {
-    opacity: 0.6;
-  }
   .viewer-description {
     margin: 12px 0 0;
     white-space: pre-line;

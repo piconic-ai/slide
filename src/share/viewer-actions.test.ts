@@ -189,7 +189,7 @@ test('the same public share controls render the same hydration ID on successive 
   expect(positioned(actionsOf())).toBe(positioned(first))
 })
 
-test('F03-AC235, F03-AC30: Given the author’s page for the slides, When “edit” is drawn, Then it is a link to that page, in either language, and nothing without one', () => {
+test('F03-AC265, F03-AC30: Given the author’s page for the slides, When “edit” is drawn, Then it is a link to that page, in either language, and nothing without one', () => {
   expect(String(viewerEditLink('/my/slides/talk', 'ja'))).toMatch(
     /^<a class="viewer-edit" href="\/my\/slides\/talk"\s*>編集する<\/a\s*>$/,
   )
@@ -200,7 +200,7 @@ test('F03-AC235, F03-AC30: Given the author’s page for the slides, When “edi
 })
 
 test.each(['none', 'can-follow', 'following', 'muted'] as const)(
-  'F03-AC31, F03-AC32, F03-AC225: Given a viewer whose author is “%s” to the reader, When the actions are drawn, Then full screen stands with the pages, and the marks are share and the rest',
+  'F03-AC31, F03-AC32, F03-AC263: Given a viewer whose author is “%s” to the reader, When the actions are drawn, Then full screen stands with the pages, and the marks are share and the rest',
   (controls) => {
     const screens = String(viewerScreens(view({ controls }), 'ja'))
     expect(

@@ -247,12 +247,16 @@ const approachLists = async (page: Page) => {
   await cites(page).locator('.card-title').first().waitFor()
 }
 const pageRow = (page: Page) => page.locator('.viewer-nav')
-/** What a reader does with the slides, from the top down. */
+/** The "+" on the face of the author. */
+const follow = (page: Page) =>
+  author(page).getByRole('link', { name: '@owner をフォローする' })
+/** What is done with the slides, beside each other with their author. */
 const marks = (page: Page) => [
-  page.locator('.sticky-trigger'),
-  page.locator('.share-menu > summary'),
-  page.locator('.more-menu > summary'),
+  author(page).locator('.share-menu > summary'),
+  author(page).locator('.more-menu > summary'),
 ]
+/** The note of the reader. */
+const note = (page: Page) => page.locator('.sticky-trigger')
 /** What is read under the slides, in its order. */
 const words = (page: Page) => [
   title(page),
@@ -288,7 +292,7 @@ test.each([
   // The slides are not a whole number of pixels wide.
   [1214, 713],
 ])(
-  'F03-AC224, F03-AC227: Given a screen of %ix%i, When the viewer opens, Then the slides stand in the middle, whole, between the two discs of their colours, with the row of pages under them',
+  'F03-AC268, F03-AC227: Given a screen of %ix%i, When the viewer opens, Then the slides stand in the middle, whole, between the two discs of their colours, with the row of pages under them',
   async (width, height) => {
     const page = await openViewer('/@owner/talk', { width, height })
     const s = await box(slide(page))
@@ -321,27 +325,33 @@ test.each([
   30_000,
 )
 
-test('F03-AC225: Given a wide screen, also one that is low for its width, When the viewer opens, Then the logo and the author stand on the left disc, the three marks on the right one with menus that stay in the window, and full screen at the end of the row of pages', async () => {
+test('F03-AC263: Given a wide screen, also one that is low for its width, When the viewer opens, Then the author stands on the left disc with the “+” on their face and the marks under their name, the right disc has the note alone, and full screen ends the row of pages', async () => {
   const page = await openViewer('/@owner/talk')
   const s = await box(slide(page))
   const face = await box(author(page).locator('.author-face'))
   const name = await box(author(page).getByText('@owner', { exact: true }))
-  const follow = await box(author(page).getByRole('link', { name: 'フォロー' }))
-  expect(name.y).toBeGreaterThanOrEqual(face.y + face.height)
-  expect(follow.y).toBeGreaterThanOrEqual(name.y + name.height)
-  for (const part of [face, name, follow]) {
-    expect(part.x + part.width).toBeLessThanOrEqual(s.x)
-    expect(part.y).toBeGreaterThan(s.y)
-  }
-  let below = s.y
+  const plus = await box(follow(page).locator('svg'))
+  // On the lower right edge of the face, and no part of the name.
+  expect(plus.x).toBeGreaterThan(face.x + face.width / 2)
+  expect(plus.x).toBeLessThan(face.x + face.width)
+  expect(plus.y).toBeGreaterThan(face.y + face.height / 2)
+  expect(plus.y).toBeLessThan(face.y + face.height)
+  expect(name.y).toBeGreaterThanOrEqual(plus.y + plus.height)
+  const target = await box(follow(page))
+  expect([target.width, target.height]).toEqual([44, 44])
+  let beside = 0
   for (const mark of marks(page)) {
     await mark.click({ trial: true })
     const m = await box(mark)
-    expect(m.x).toBeGreaterThanOrEqual(s.x + s.width)
-    expect(m.y).toBeGreaterThanOrEqual(below)
-    below = m.y + m.height
+    expect(m.y).toBeGreaterThanOrEqual(name.y + name.height)
+    expect(m.x).toBeGreaterThanOrEqual(beside)
+    expect(Math.min(m.width, m.height)).toBeGreaterThanOrEqual(44)
+    beside = m.x + m.width
   }
-  expect(below).toBeLessThanOrEqual(s.y + s.height)
+  for (const part of [face, name, target])
+    expect(part.x + part.width).toBeLessThanOrEqual(s.x)
+  expect(beside).toBeLessThanOrEqual(s.x)
+  expect((await box(note(page))).x).toBeGreaterThanOrEqual(s.x + s.width)
   const row = await box(pageRow(page))
   const full = await box(page.getByRole('button', { name: '全画面' }))
   near(full.x + full.width, row.x + row.width)
@@ -359,9 +369,9 @@ test('F03-AC225: Given a wide screen, also one that is low for its width, When t
       page.locator('.brand svg'),
       author(page).locator('.author-face'),
       author(page).getByText('@owner', { exact: true }),
-      author(page).getByRole('link', { name: 'フォロー' }),
+      ...marks(page),
     ],
-    marks(page),
+    [note(page)],
   ]
   for (const [width, height] of [
     [1280, 800],
@@ -391,14 +401,27 @@ test('F03-AC225: Given a wide screen, also one that is low for its width, When t
   for (const [width, height] of [
     [761, 700],
     [1100, 490],
+    [1280, 640],
   ] as const) {
     await page.setViewportSize({ width, height })
-    for (const mark of marks(page).slice(1)) {
+    for (const mark of marks(page)) {
       await mark.click()
       const menu = page.locator('.viewer-actions details[open] .menu-items')
       await menu.locator('[hidden]').evaluateAll((waiting) => {
         for (const item of waiting) (item as HTMLElement).hidden = false
       })
+      // The slides end with a line of their own, which no menu may lie under.
+      const under = await menu.evaluate((element) => {
+        const { left, right, top, bottom } = element.getBoundingClientRect()
+        const hidden: number[] = []
+        for (let y = Math.ceil(top) + 12; y < bottom - 12; y += 1)
+          if (
+            !element.contains(document.elementFromPoint((left + right) / 2, y))
+          )
+            hidden.push(y)
+        return hidden
+      })
+      expect(under, `${mark} at ${width}x${height}`).toEqual([])
       const m = await box(menu)
       expect(m.y, `${mark} at ${width}x${height}`).toBeGreaterThanOrEqual(0)
       expect(m.x).toBeGreaterThanOrEqual(0)
@@ -410,7 +433,7 @@ test('F03-AC225: Given a wide screen, also one that is low for its width, When t
   await close(page)
 }, 30_000)
 
-test('F03-AC226: Given a screen that is not wide, When the viewer opens, Then the slides go from edge to edge, the author stands above them and the marks below the row of pages, on the disc', async () => {
+test('F03-AC264: Given a screen that is not wide, When the viewer opens, Then the slides go from edge to edge, the row above them begins with the author and ends with the marks, and the note stands on the disc below', async () => {
   const page = await openViewer('/@owner/talk', { width: 375 })
   for (const [width, height] of [
     [375, 800],
@@ -424,25 +447,28 @@ test('F03-AC226: Given a screen that is not wide, When the viewer opens, Then th
     const s = await box(slide(page))
     expect(s.x).toBe(0)
     const who = await box(author(page).locator('.author-link'))
-    const follow = await box(
-      author(page).getByRole('link', { name: 'フォロー' }),
-    )
-    expect(who.y + who.height).toBeLessThanOrEqual(s.y)
-    expect(follow.y + follow.height).toBeLessThanOrEqual(s.y)
-    expect(follow.x).toBeGreaterThanOrEqual(who.x + who.width)
-    const row = await box(pageRow(page))
-    const [, disc] = await discs(page)
-    let below = row.y + row.height
-    for (const mark of marks(page)) {
-      const m = await box(mark.locator('svg, span').first())
-      expect(m.y).toBeGreaterThanOrEqual(below)
-      // The end of the mark that is the farthest from the centre of the disc.
-      expect(
-        Math.hypot(disc!.x - m.x, m.y + m.height / 2 - disc!.y),
-        `${width}px`,
-      ).toBeLessThan(disc!.radius)
-      below = m.y + m.height
+    let beside = who.x + who.width
+    for (const part of [author(page).locator('.author-link'), ...marks(page)]) {
+      const p = await box(part)
+      expect(p.y + p.height).toBeLessThanOrEqual(s.y)
     }
+    for (const mark of marks(page)) {
+      const m = await box(mark)
+      expect(m.x, `${width}px`).toBeGreaterThanOrEqual(beside - 1)
+      expect([m.width, m.height]).toEqual([44, 44])
+      beside = m.x + m.width
+    }
+    // The dots end where the row of pages does.
+    const row = await box(pageRow(page))
+    expect(Math.abs(beside - 10 - (row.x + row.width))).toBeLessThan(1)
+    const [, disc] = await discs(page)
+    const n = await box(note(page).locator('svg'))
+    expect(n.y).toBeGreaterThanOrEqual(row.y + row.height)
+    // The end of the mark that is the farthest from the centre of the disc.
+    expect(
+      Math.hypot(disc!.x - n.x, n.y + n.height / 2 - disc!.y),
+      `${width}px`,
+    ).toBeLessThan(disc!.radius)
     // On a phone the row ends with vertical reading, elsewhere with full screen.
     const last = page.getByRole('button', {
       name: width <= 760 ? '縦読み' : '全画面',
@@ -450,13 +476,14 @@ test('F03-AC226: Given a screen that is not wide, When the viewer opens, Then th
     })
     near((await box(last)).x + (await box(last)).width, row.x + row.width)
     // Nothing lies over a mark; the press may scroll to it.
-    for (const mark of marks(page)) await mark.click({ trial: true })
+    for (const mark of [follow(page), ...marks(page), note(page)])
+      await mark.click({ trial: true })
     await page.evaluate(() => window.scrollTo(0, 0))
   }
   await close(page)
 }, 30_000)
 
-test('F03-AC228, F03-AC239: Given slides with all that can stand under them, When the viewer is wide and when it is narrow, Then the words are one column from the left edge of the slides, in one order, and the lists come last', async () => {
+test('F03-AC267, F03-AC239: Given slides with all that can stand under them, When the viewer is wide and when it is narrow, Then the words are one column from the left edge of the slides, in one order, and the lists come last', async () => {
   const page = await openViewer('/@owner/talk')
   await approachLists(page)
   for (const width of [1280, 700]) {
@@ -514,7 +541,7 @@ const onTheDisc = (page: Page) =>
     return seen
   })
 
-test('F03-AC228, F03-AC229: Given an article that begins with code, a table and a page of the slides, When it stands beside the disc, Then every line and every box keeps off it, and the page alone lies over it, as wide as the column', async () => {
+test('F03-AC267, F03-AC229: Given an article that begins with code, a table and a page of the slides, When it stands beside the disc, Then every line and every box keeps off it, and the page alone lies over it, as wide as the column', async () => {
   const page = await openViewer('/@owner/early')
   const image = page.locator('.article-embed-link')
   for (const width of [1280, 1920, 375, 320]) {
@@ -540,7 +567,7 @@ test('F03-AC228, F03-AC229: Given an article that begins with code, a table and 
   await close(page)
 }, 30_000)
 
-test('F03-AC224, F03-AC230: Given a band over the slides, or an author with a long name in a low window, When the viewer is seen, Then the discs still stand on two corners of the slides, and the name can be read past its disc', async () => {
+test('F03-AC268, F03-AC230: Given a band over the slides, or an author with a long name in a low window, When the viewer is seen, Then the discs still stand on two corners of the slides, and the name can be read past its disc', async () => {
   const page = await openViewer('/@reader/long-title')
   const onItsCorners = async () => {
     const deck = await box(page.locator('iframe#deck'))
@@ -557,7 +584,7 @@ test('F03-AC224, F03-AC230: Given a band over the slides, or an author with a lo
   // What of the name goes on past its disc has the colour of the disc behind it.
   const [disc] = await discs(page)
   const said = author(page).locator(
-    '.author-link > span:last-child, :scope > a:not(.author-link)',
+    '.author-link > span:last-child, :scope > .viewer-actions',
   )
   expect(
     await said.evaluateAll((words) =>
@@ -645,7 +672,7 @@ test.each(['ja', 'en'])(
 )
 
 test.skipIf(engineName === 'webkit')(
-  'F03-AC235, F03-AC236: Given slides only their author may open, When the author opens them, Then the band moves nothing on a wide screen and stands under the header elsewhere, and “edit” stands where a reader follows',
+  'F03-AC265, F03-AC236: Given slides only their author may open, When the author opens them, Then the band moves nothing on a wide screen and stands under the header elsewhere, and “edit” stands with their name, with no “+”',
   async () => {
     const read = await openViewer('/@owner/bare', { signedIn: true })
     const usual = await box(slide(read))
@@ -662,6 +689,7 @@ test.skipIf(engineName === 'webkit')(
     expect((await box(edit)).x + (await box(edit)).width).toBeLessThanOrEqual(
       usual.x,
     )
+    expect(await author(page).locator('.plus').count()).toBe(0)
     const apart = async (one: Locator, other: Locator) => {
       const [a, b] = [await box(one), await box(other)]
       return (

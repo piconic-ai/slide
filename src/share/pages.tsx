@@ -8,7 +8,7 @@ import { servicePage } from '../site/service-page'
 import { html } from 'hono/html'
 import {
   signedOutFollowLink,
-  viewerFollowLabels,
+  viewerFollowLabel,
   type ViewerAuthorState,
 } from '../follows/pages'
 import { messages, type Lang } from '../site/i18n'
@@ -20,6 +20,7 @@ import { DeckCover } from '@/components/DeckCover'
 import { oembedUrl } from '../embed/oembed'
 import {
   viewerActions,
+  viewerNote,
   viewerEditLink,
   viewerScreens,
   type ViewerActionsView,
@@ -37,7 +38,8 @@ import { ViewerPostFrames } from '@/components/ViewerPostFrames'
 import { viewerLinksFrame } from './viewer-links-frame'
 import type { ViewerLink } from './viewer-parts-store'
 import { viewerEventsFrame, type ViewerEvent } from './viewer-events-frame'
-import { ViewerAuthorToggle } from '@/components/ViewerAuthorToggle'
+import { ViewerFollow } from '@/components/ViewerFollow'
+import { ViewerMute } from '@/components/ViewerMute'
 import { ListTitleTranslation } from '@/components/ListTitleTranslation'
 import type { SlideColours } from '../decks/slide-colours'
 import type { ReceiveCaps } from '../translations/receive-caps'
@@ -354,6 +356,8 @@ type ViewerPageData = {
    */
   offline: Readonly<{ contentBase: string }> | null
   controls: ViewerAuthorState
+  /** Whether the author follows the reader, who is told so only if they may follow back (F21-AC69). */
+  followsYou?: boolean
   /** The author's own page for these slides, for the author alone. */
   editPath: string | null
   author: Readonly<{ name: string | null; avatarUrl: string | null }>
@@ -485,30 +489,45 @@ function viewerStage(
   )
 }
 
-function relationshipControl(
-  kind: 'follow' | 'mute',
-  state: ViewerAuthorState,
+/** The "+" on the face of the author, for a reader who may follow them. */
+function followControl(
+  { controls, followsYou }: Pick<ViewerPageData, 'controls' | 'followsYou'>,
   handle: string,
   slide: string,
   lang: Lang,
 ) {
-  if (state === 'none') return null
-  if (state === 'signed-out')
-    return kind === 'follow'
-      ? signedOutFollowLink(handle, slide, lang)
-      : signedOutMuteLink(handle, slide, lang)
-  const labels =
-    kind === 'follow'
-      ? viewerFollowLabels(lang)
-      : viewerMuteLabels(handle, lang)
+  if (controls === 'none') return null
+  if (controls === 'signed-out') return signedOutFollowLink(handle, slide, lang)
   return (
-    <ViewerAuthorToggle
-      __instanceId={'ViewerAuthorToggle_' + kind}
-      kind={kind}
-      state={state}
+    <ViewerFollow
+      __instanceId="ViewerFollow_viewer"
+      state={controls}
       handle={handle}
       slide={slide}
-      {...labels}
+      label={viewerFollowLabel(
+        handle,
+        Boolean(followsYou) && controls === 'can-follow',
+        lang,
+      )}
+    />
+  )
+}
+
+function muteControl(
+  controls: ViewerAuthorState,
+  handle: string,
+  slide: string,
+  lang: Lang,
+) {
+  if (controls === 'none') return null
+  if (controls === 'signed-out') return signedOutMuteLink(handle, slide, lang)
+  return (
+    <ViewerMute
+      __instanceId="ViewerMute_viewer"
+      state={controls}
+      handle={handle}
+      slide={slide}
+      {...viewerMuteLabels(handle, lang)}
     />
   )
 }
@@ -712,8 +731,15 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
       {slidePageFrame({
         author: viewerAuthor(
           { ...view.author, handle },
-          viewerEditLink(editPath, lang) ||
-            relationshipControl('follow', controls, handle, slide, lang),
+          {
+            follow: !editPath && followControl(view, handle, slide, lang),
+            edit: viewerEditLink(editPath, lang),
+            actions: viewerActions(
+              actions,
+              lang,
+              muteControl(controls, handle, slide, lang),
+            ),
+          },
         ),
         stage: viewerStage(
           view,
@@ -722,11 +748,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
           endCard(publicDeck, view, name, deckUrl, slide, lang),
         ),
         pages: pageNavRow(view, actions, lang),
-        marks: viewerActions(
-          actions,
-          lang,
-          relationshipControl('mute', controls, handle, slide, lang),
-        ),
+        note: viewerNote(actions, lang),
         words: viewerWords(view, name, lang, publicDeck),
         lists: (
           <>

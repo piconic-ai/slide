@@ -7,6 +7,7 @@ import server from '../../app/routes'
 import { withoutBfMarks } from '../../site/test-bf-marks'
 import { accounts, follows, mutes, suspensions } from '../../db/schema'
 import { applyMigrations } from '../../db/test-migrations'
+import { viewerFollowIn } from '../../share/test-viewer-author'
 import {
   INVITED_ID,
   OWNER_ID,
@@ -168,11 +169,10 @@ test.each([
     )
     expect(controlText(updated, 'data-viewer-relation', 'mute')).toBe(release)
     expect(updated).not.toMatch(/\shref="\/mutes\/new/)
-    const follow = /<a\b[^>]*\bdata-viewer-relation="follow"[^>]*>/.exec(
-      page,
-    )?.[0]
-    expect(follow).toMatch(/\shidden(?:[\s=>])/)
-    expect(follow).toContain('data-following="false"')
+    expect(viewerFollowIn(page)).toMatchObject({
+      pressed: 'false',
+      hidden: true,
+    })
     await expectRecent([aliceSlide])
   },
 )

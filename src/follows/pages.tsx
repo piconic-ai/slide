@@ -6,7 +6,9 @@ import { RelationshipSignIn } from '@/components/RelationshipSignIn'
 import type { Handle } from '../share/handle'
 import { profilePath } from '../share/path'
 import { messages, type Lang } from '../site/i18n'
+import { homeText } from '../site/home-text'
 import type { LoginPromptKind } from '../site/login-prompt-text'
+import { PLUS_MARK } from '../site/plus-mark'
 
 const text = messages({
   ja: {
@@ -73,30 +75,35 @@ export type ViewerAuthorState = FollowState | 'muted'
 export const followTitle = (lang: Lang, following = false) =>
   following ? text[lang].releaseTitle : text[lang].follow
 
-export function viewerFollowLabels(lang: Lang) {
-  const t = text[lang]
-  return {
-    label: t.follow,
-    status: t.following,
-    release: t.release,
-    releaseName: t.release,
-    hint: t.follow,
-  }
-}
+/** What the "+" of the viewer is called (F21-AC72), as that of the top page. */
+export const viewerFollowLabel = (
+  handle: string,
+  followsYou: boolean,
+  lang: Lang,
+) =>
+  (followsYou ? homeText[lang].followBackOf : homeText[lang].followOf)(
+    '@' + handle,
+  )
 
+/** The same "+" for a reader who has to sign in first (F21-AC73). */
 export function signedOutFollowLink(handle: string, slide: string, lang: Lang) {
-  const t = text[lang]
+  const label = viewerFollowLabel(handle, false, lang)
   return (
-    <a
-      data-slide-return=""
-      data-login-prompt="follow"
-      aria-haspopup="dialog"
-      href={routeOf('GET /follows/new', { query: { handle, slide } })}
-      title={t.follow}
-      aria-label={t.follow}
-    >
-      {t.follow}
-    </a>
+    <span class="follow-face">
+      <a
+        class="plus"
+        data-slide-return=""
+        data-login-prompt="follow"
+        aria-haspopup="dialog"
+        href={routeOf('GET /follows/new', { query: { handle, slide } })}
+        title={label}
+        aria-label={label}
+      >
+        <svg viewBox="0 0 28 28" aria-hidden="true">
+          <path d={PLUS_MARK} />
+        </svg>
+      </a>
+    </span>
   )
 }
 
