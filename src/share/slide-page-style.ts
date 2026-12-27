@@ -12,13 +12,21 @@ const NARROW = ['(max-width: 760px)', ...EDGE_TO_EDGE].join(', ')
  * The screens laid out as a phone's on which the slides and their pages come down to
  * a button floating at the lower edge of the window: a phone held sideways, and a
  * window that is low for its width. There, 200px of the page are not slides, and the
- * button takes 82px.
+ * button takes 82px. An author's name of many lines brings them down there too, from
+ * where a reader scrolls them.
  */
 const FULL_OF_SLIDES = [
   '(max-height: 480px)',
-  ...[430, 600, 760].map(
-    (width) =>
-      `(max-width: ${width}px) and (max-height: ${Math.ceil((width * 9) / 16) + 282}px)`,
+  // A zoomed page is as wide as 430.5px, which has to be in one of them.
+  ...(
+    [
+      [352, 430],
+      [430, 600],
+      [600, 760],
+    ] as const
+  ).map(
+    ([over, width]) =>
+      `(min-width: ${over}.02px) and (max-width: ${width}px) and (max-height: ${Math.ceil((width * 9) / 16) + 282}px)`,
   ),
 ].join(', ')
 
