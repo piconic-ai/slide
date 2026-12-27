@@ -99,7 +99,8 @@ export function CompactSlideCover(props: CompactSlideCoverProps) {
           sizes={sources().sizes}
           data-own={props.small?.own ? '' : undefined}
           hidden={!sources().src}
-          alt=""
+          alt={props.name}
+          aria-hidden="true"
           {...(props.small?.first ? AT_ONCE : ONCE_SEEN)}
           referrerpolicy="no-referrer"
         />
