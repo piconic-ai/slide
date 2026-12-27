@@ -3,7 +3,7 @@ import { ViewerStickyNote } from '@/components/ViewerStickyNote'
 
 test.each([
   ['ja', '付箋', ['赤', '橙', '黄', '緑', '青']],
-  ['en', 'Sticky note', ['Red', 'Orange', 'Yellow', 'Green', 'Blue']],
+  ['en', 'Note', ['Red', 'Orange', 'Yellow', 'Green', 'Blue']],
 ] as const)(
   'F48-AC89/AC71/AC99/AC24: Given the %s viewer, when rendered, then the named action opens a memo with five named colors and yellow selected',
   (lang, label, colors) => {

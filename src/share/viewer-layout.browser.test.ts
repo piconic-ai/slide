@@ -325,7 +325,7 @@ test.each([
   30_000,
 )
 
-test('F03-AC263: Given a wide screen, also one that is low for its width, When the viewer opens, Then the author stands on the left disc with the “+” on their face and the marks under their name, the right disc has the note alone, and full screen ends the row of pages', async () => {
+test('F03-AC263: Given a wide screen, also one that is low for its width, When the viewer opens, Then the author stands on the left disc with the “+” on their face and the marks under their name, the right disc has nothing but the note, and full screen ends the row of pages', async () => {
   const page = await openViewer('/@owner/talk')
   const s = await box(slide(page))
   const face = await box(author(page).locator('.author-face'))
@@ -365,13 +365,10 @@ test('F03-AC263: Given a wide screen, also one that is low for its width, When t
   ).toBe('rgba(0, 0, 0, 0)')
   // What is written on a disc may be white, so all of it has to be there.
   const written = [
-    [
-      page.locator('.brand svg'),
-      author(page).locator('.author-face'),
-      author(page).getByText('@owner', { exact: true }),
-      ...marks(page),
-    ],
-    [note(page)],
+    page.locator('.brand svg'),
+    author(page).locator('.author-face'),
+    author(page).getByText('@owner', { exact: true }),
+    ...marks(page),
   ]
   for (const [width, height] of [
     [1280, 800],
@@ -382,20 +379,20 @@ test('F03-AC263: Given a wide screen, also one that is low for its width, When t
     [3440, 1000],
   ] as const) {
     await page.setViewportSize({ width, height })
-    for (const [n, disc] of (await discs(page)).entries())
-      for (const part of written[n]!) {
-        const { x, y, width: w, height: h } = await box(part)
-        for (const [atX, atY] of [
-          [x, y],
-          [x + w, y],
-          [x, y + h],
-          [x + w, y + h],
-        ] as const)
-          expect(
-            Math.hypot(atX - disc.x, atY - disc.y),
-            `${part} at ${width}x${height}`,
-          ).toBeLessThan(disc.radius)
-      }
+    const [disc] = await discs(page)
+    for (const part of written) {
+      const { x, y, width: w, height: h } = await box(part)
+      for (const [atX, atY] of [
+        [x, y],
+        [x + w, y],
+        [x, y + h],
+        [x + w, y + h],
+      ] as const)
+        expect(
+          Math.hypot(atX - disc.x, atY - disc.y),
+          `${part} at ${width}x${height}`,
+        ).toBeLessThan(disc.radius)
+    }
   }
   // Where the slides are smallest. An address shows once it could not be copied.
   for (const [width, height] of [
@@ -433,7 +430,7 @@ test('F03-AC263: Given a wide screen, also one that is low for its width, When t
   await close(page)
 }, 30_000)
 
-test('F03-AC264: Given a screen that is not wide, When the viewer opens, Then the slides go from edge to edge, the row above them begins with the author and ends with the marks, the note stands on the disc below, and the “+” keeps to the face beside a long name', async () => {
+test('F03-AC264, F03-AC269: Given a screen that is not wide, When the viewer opens, Then the slides go from edge to edge, the row above them begins with the author and ends with the marks, and the “+” keeps to the face beside a long name', async () => {
   const page = await openViewer('/@owner/talk', { width: 375 })
   for (const [width, height] of [
     [375, 800],
@@ -461,14 +458,6 @@ test('F03-AC264: Given a screen that is not wide, When the viewer opens, Then th
     // The dots end where the row of pages does.
     const row = await box(pageRow(page))
     expect(Math.abs(beside - 10 - (row.x + row.width))).toBeLessThan(1)
-    const [, disc] = await discs(page)
-    const n = await box(note(page).locator('svg'))
-    expect(n.y).toBeGreaterThanOrEqual(row.y + row.height)
-    // The end of the mark that is the farthest from the centre of the disc.
-    expect(
-      Math.hypot(disc!.x - n.x, n.y + n.height / 2 - disc!.y),
-      `${width}px`,
-    ).toBeLessThan(disc!.radius)
     // On a phone the row ends with vertical reading, elsewhere with full screen.
     const last = page.getByRole('button', {
       name: width <= 760 ? '縦読み' : '全画面',
@@ -480,18 +469,102 @@ test('F03-AC264: Given a screen that is not wide, When the viewer opens, Then th
       await mark.click({ trial: true })
     await page.evaluate(() => window.scrollTo(0, 0))
   }
-  // Beside a name of many lines the “+” stays on the lower right of the face.
+  // A name of many lines ends in dots, and nothing moves for it.
   await page.setViewportSize({ width: 320, height: 640 })
-  await author(page)
+  const slides = await box(slide(page))
+  const lines = await author(page)
     .locator('.author-link > span:last-child')
     .evaluate((name) => {
       name.textContent = 'A name that goes on. '.repeat(6)
+      const one = Number.parseFloat(getComputedStyle(name).lineHeight)
+      return [name.clientHeight / one, name.scrollHeight / one].map(Math.round)
     })
+  expect(lines[0]).toBe(2)
+  expect(lines[1]).toBeGreaterThan(2)
   const face = await box(author(page).locator('.author-face'))
-  expect((await box(author(page))).height).toBeGreaterThan(face.height + 20)
+  expect((await box(author(page))).height).toBe(face.height)
+  expect(await box(slide(page))).toEqual(slides)
   const plus = await box(follow(page).locator('svg'))
   near(plus.x + plus.width / 2, face.x + face.width - 8)
   near(plus.y + plus.height / 2, face.y + face.height - 10)
+  await close(page)
+}, 30_000)
+
+test('F48-AC135: Given screens of several sizes, When the viewer opens, Then the button of the note is a circle on the lower right of the window, or under the pages where the window is full of slides, covers neither of them, and goes while the slides are out of the window', async () => {
+  const page = await openViewer('/@owner/talk')
+  const button = page.locator('.viewer-note')
+  const apart = async (width: number, height: number) => {
+    const b = await box(note(page))
+    for (const part of [slide(page), pageRow(page)]) {
+      const p = await box(part)
+      expect(
+        b.x >= p.x + p.width || b.y >= p.y + p.height,
+        `${width}x${height}`,
+      ).toBe(true)
+    }
+    return b
+  }
+  for (const [width, height, size, right, bottom] of [
+    [1280, 720, 72, 28, 26],
+    [1280, 640, 72, 28, 26],
+    [1920, 950, 72, 28, 26],
+    [1920, 500, 72, 28, 26],
+    [761, 700, 72, 28, 26],
+    [820, 1180, 66, 16, 16],
+    [760, 711, 66, 16, 16],
+    [600, 621, 66, 16, 16],
+    [430, 525, 66, 16, 16],
+    [390, 664, 66, 16, 16],
+    [320, 568, 66, 16, 16],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    expect(await apart(width, height), `${width}x${height}`).toEqual({
+      x: width - right - size,
+      y: height - bottom - size,
+      width: size,
+      height: size,
+    })
+  }
+  expect(
+    await note(page).evaluate((mark) => getComputedStyle(mark).borderRadius),
+  ).toBe('9999px')
+  for (const [width, height] of [
+    [844, 390],
+    [667, 375],
+    [760, 710],
+    [600, 620],
+    [430, 524],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    const b = await apart(width, height)
+    const row = await box(pageRow(page))
+    near(b.x + b.width, row.x + row.width)
+    expect(b.y - row.y - row.height).toBeLessThan(40)
+    await note(page).click({ trial: true })
+    await page.evaluate(() => window.scrollTo(0, 0))
+  }
+  // Where it floats it would lie over the words that are read there.
+  await page.setViewportSize({ width: 390, height: 664 })
+  await expect.poll(() => button.isVisible()).toBe(true)
+  await article(page).scrollIntoViewIfNeeded()
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await expect.poll(() => button.isVisible()).toBe(false)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await expect.poll(() => button.isVisible()).toBe(true)
+  // On a page that does not scroll it leaves the last links free as well.
+  const short = await openViewer('/@owner/bare', { width: 390 })
+  for (const width of [390, 320]) {
+    await short.setViewportSize({ width, height: 800 })
+    await short.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    const b = await box(note(short))
+    const links = await short.locator('.site-footer a').all()
+    expect(links.length).toBeGreaterThan(3)
+    for (const link of links) {
+      const l = await box(link)
+      expect(l.x + l.width <= b.x || l.y + l.height <= b.y).toBe(true)
+    }
+  }
+  await close(short)
   await close(page)
 }, 30_000)
 
@@ -612,7 +685,7 @@ test('F03-AC268, F03-AC230: Given a band over the slides, or an author with a lo
 }, 30_000)
 
 test.each(['ja', 'en'])(
-  'F03-AC232: Given a long name and a long title, When the viewer is read in %s on narrow and wide screens, Then nothing runs past the screen and neither is cut',
+  'F03-AC270: Given a long name and a long title, When the viewer is read in %s on narrow and wide screens, Then nothing runs past the screen and neither is cut',
   async (lang) => {
     const page = await openViewer(`/@reader/long-title?lang=${lang}`)
     for (const width of [320, 390, 1280, 1920]) {

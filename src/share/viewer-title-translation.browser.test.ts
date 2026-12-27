@@ -315,7 +315,7 @@ function watchLayout() {
     '.viewer-page-controls',
     '[data-viewer-translation] .viewer-notice',
     '.viewer-title h1',
-    '.viewer-note',
+    '.viewer-actions',
     '.viewer-author',
     '.viewer-description',
   ]

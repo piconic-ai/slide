@@ -768,12 +768,17 @@ test.each([
             box.height === window.innerHeight
           )
         })
+      const note = page.locator('.viewer-note')
+      expect(await note.isVisible()).toBe(true)
       await button.click()
       expect(await fills()).toBe(true)
       expect(await exit.isVisible()).toBe(true)
+      // It is not reached with the keyboard behind the slides (F48-AC135).
+      expect(await note.isVisible()).toBe(false)
       await exit.click()
       expect(await fills()).toBe(false)
       expect(await exit.isVisible()).toBe(false)
+      expect(await note.isVisible()).toBe(true)
       await button.click()
       expect(await fills()).toBe(true)
       await page.keyboard.press('Escape')
@@ -989,8 +994,12 @@ test('F49-AC4 F49-AC59: Given a phone viewer whose reader turned to page three, 
       const moves = () =>
         page.evaluate(() => (window as { routerMoves?: number }).routerMoves)
       for (const close of ['button', 'browser'] as const) {
+        const note = page.locator('.viewer-note')
+        expect(await note.isVisible()).toBe(true)
         await page.getByRole('button', { name: '縦読み' }).click()
         await screen.waitFor()
+        // It is not reached with the keyboard behind it either (F48-AC135).
+        expect(await note.isVisible()).toBe(false)
         if (close === 'button')
           await page.getByRole('button', { name: 'ビューアーに戻る' }).click()
         else await page.goBack()
@@ -2790,11 +2799,11 @@ test.each([
           note: await rectOf(page.locator('.viewer-note')),
         })
         const before = await parts()
-        // Between the row of pages and the title, and left of the note.
+        // Between the row of pages and the title, no wider than they are.
         const bar = await rectOf(page.locator('[data-viewer-page-nav]'))
         expect(blank.y).toBeGreaterThanOrEqual(bar.y + bar.height)
         expect(blank.y + blank.height).toBeLessThanOrEqual(before.title.y)
-        expect(blank.x + blank.width).toBeLessThanOrEqual(before.note.x)
+        expect(blank.x + blank.width).toBeLessThanOrEqual(bar.x + bar.width)
 
         await row.getByText('Translating…', { exact: true }).waitFor()
         expect(await row.locator('button').isHidden()).toBe(true)

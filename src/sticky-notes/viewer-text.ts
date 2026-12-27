@@ -53,7 +53,7 @@ export const stickyText = messages({
     deleteFailed: 'Could not delete the note.',
     loadError: 'Could not load notes.',
     changeError: 'Could not save the change.',
-    label: 'Sticky note',
+    label: 'Note',
     title: (page: number | null) =>
       page === null
         ? 'Stick a note on these slides'

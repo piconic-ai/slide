@@ -8,6 +8,27 @@ import {
 /** Not a wide screen (DESIGN.md, "並べ方"). */
 const NARROW = ['(max-width: 760px)', ...EDGE_TO_EDGE].join(', ')
 
+/**
+ * The screens laid out as a phone's on which the slides and their pages come down to
+ * a button floating at the lower edge of the window: a phone held sideways, and a
+ * window that is low for its width. There, 200px of the page are not slides, and the
+ * button takes 82px.
+ */
+const FULL_OF_SLIDES = [
+  '(max-height: 480px)',
+  // A zoomed page is as wide as 430.5px, which has to be in one of them.
+  ...(
+    [
+      [352, 430],
+      [430, 600],
+      [600, 760],
+    ] as const
+  ).map(
+    ([over, width]) =>
+      `(min-width: ${over}.02px) and (max-width: ${width}px) and (max-height: ${Math.ceil((width * 9) / 16) + 282}px)`,
+  ),
+].join(', ')
+
 /** How many floats stand for the reader's disc beside the words. */
 export const CURVE_STEPS = 12
 
@@ -69,7 +90,7 @@ export const slidePageStyle = html`<style>
       minmax(var(--beside), 1fr) minmax(0, calc(${raw(SLIDE_BY_HEIGHT)}))
       minmax(var(--beside), 1fr);
     grid-template-areas:
-      'author slide marks'
+      'author slide .'
       '. pages .'
       '. words .'
       '. lists .';
@@ -230,8 +251,7 @@ export const slidePageStyle = html`<style>
     border-radius: var(--radius-sm);
     background: var(--behind-words);
   }
-  .slide-page .viewer-actions summary,
-  .slide-page > .viewer-note .sticky-trigger {
+  .slide-page .viewer-actions summary {
     display: grid;
     place-content: center;
     justify-items: center;
@@ -245,8 +265,6 @@ export const slidePageStyle = html`<style>
     font: 700 13px / 1 var(--font-head);
     text-decoration: none;
     cursor: pointer;
-  }
-  .slide-page .viewer-actions summary {
     width: 48px;
     height: 56px;
     min-height: 0;
@@ -401,25 +419,47 @@ export const slidePageStyle = html`<style>
     flex: none;
   }
 
-  /* The note of the reader, on their disc. */
+  /* The note of the reader: a round button on the lower right of the window, which
+     is on their disc, wherever the slides are (F48-AC135). Under the menus. */
   .slide-page > .viewer-note {
-    position: relative;
-    z-index: 1;
-    grid-area: marks;
-    align-self: end;
-    justify-self: center;
-    margin-right: calc(var(--page-edge) - var(--pad));
-    color: var(--slide-reader-ink);
+    position: fixed;
+    right: calc(28px + env(safe-area-inset-right));
+    bottom: calc(26px + env(safe-area-inset-bottom));
+    z-index: 2;
   }
-  .slide-page > .viewer-note .sticky-trigger {
-    width: 76px;
-    min-height: 66px;
+  .viewer-note[data-away]:not(:has(dialog[open])),
+  html:is(.reading-open, .reading-fullscreen) .viewer-note,
+  .slide-page:has(> .stage > iframe[data-pseudo-fullscreen]) > .viewer-note {
+    visibility: hidden;
   }
-  .slide-page > .viewer-note [data-has-note] .sticky-sheet {
+  .viewer-note .sticky-trigger {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 4px;
+    box-sizing: border-box;
+    width: 72px;
+    height: 72px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-full);
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font: 700 12px / 1 var(--font-head);
+    text-decoration: none;
+    cursor: pointer;
+  }
+  @media (hover: hover) {
+    .viewer-note .sticky-trigger:hover {
+      background: var(--primary-hover);
+    }
+  }
+  .viewer-note [data-has-note] .sticky-sheet {
     fill: currentColor;
   }
-  .slide-page > .viewer-note [data-has-note] .sticky-fold {
-    stroke: var(--slide-reader);
+  .viewer-note [data-has-note] .sticky-fold {
+    stroke: var(--primary);
   }
 
   /*
@@ -591,9 +631,13 @@ export const slidePageStyle = html`<style>
     .slide-page > .viewer-author .author-face {
       font-size: 24px;
     }
-    /* The face stands in the middle of a name of many lines. */
-    .slide-page > .viewer-author > .follow-face {
-      top: calc(50% + var(--face) / 2 - 32px);
+    /* No name is taller than the face, or it would push the slides down. */
+    .slide-page > .viewer-author .author-link > span:last-child {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
     }
     .slide-page > .viewer-author .plus > svg {
       outline-color: var(--slide-author);
@@ -642,22 +686,28 @@ export const slidePageStyle = html`<style>
       max-width: calc(100vw - 2 * var(--pad));
       max-height: none;
     }
-    /* Beside the words, close enough to stay on the disc. */
     .slide-page > .viewer-note {
-      grid-area: words;
-      align-self: start;
-      justify-self: end;
-      margin: 4px -16px 0 0;
+      right: calc(16px + env(safe-area-inset-right));
+      bottom: calc(16px + env(safe-area-inset-bottom));
     }
-    .slide-page > .viewer-note .sticky-trigger {
-      gap: 3px;
-      width: 68px;
-      min-height: 44px;
-      font-size: 12px;
+    .viewer-note .sticky-trigger {
+      width: 66px;
+      height: 66px;
     }
-    .slide-page > .viewer-note .sticky-mark {
-      width: 24px;
-      height: 24px;
+    /* On a page no longer than the window, its last links end before the button. */
+    body:has(> main .viewer-note) > .site-footer {
+      padding-right: calc(94px + env(safe-area-inset-right));
+    }
+    /* It stands below them, on the disc that the words go around. */
+    @media ${raw(FULL_OF_SLIDES)} {
+      .slide-page > .viewer-note {
+        position: relative;
+        inset: auto;
+        grid-area: words;
+        align-self: start;
+        justify-self: end;
+        margin-top: 8px;
+      }
     }
     .slide-words {
       --slide: calc(100cqi + 2 * var(--pad));
@@ -678,20 +728,19 @@ export const slidePageStyle = html`<style>
     .slide-words .viewer-event-dot {
       display: none;
     }
-    /* The marks are on the disc here, so a page of slides stands below it. */
+    /* The words go along the disc here, so a page of slides stands below it. */
     .slide-words .article-embed {
       width: 100%;
     }
     .slide-words .article-embed > .article-embed-caption {
       max-width: none;
     }
-    /* Left of the marks, with the button under the words. The button keeps
-       its place while it is not there, so nothing below it moves. */
+    /* The button stands under the words. It keeps its place while it is not
+       there, so nothing below it moves. */
     .slide-words [data-viewer-translation] .viewer-notice {
       flex-direction: column;
       align-items: flex-start;
       gap: 0;
-      width: calc(100cqi - 60px);
       min-height: 64px;
     }
     .slide-words [data-viewer-translation] .viewer-notice p {
