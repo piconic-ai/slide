@@ -25,7 +25,7 @@ test('F50-AC254: Given a translated timeline cover, When the reader chooses orig
   const image = {
     complete: true,
     naturalWidth: 10,
-    parentElement: {},
+    parentElement: { dataset: {} },
     matches: (selector: string) => selector.endsWith('img[data-cover]'),
     closest: () => null,
     getAttribute: (name: string) =>

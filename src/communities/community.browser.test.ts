@@ -241,12 +241,23 @@ test.each([
   // In a list of the new look the face is white all the time (F45-AC53).
   ['/link/connpass.com/event/1', 4, 'rgb(255, 255, 255)', 'rgb(255, 255, 255)'],
 ] as const)(
-  'F46-AC49, F46-AC55: Given external covers on %s, When their image is pending, fails or loads, Then the name shows only without an image',
-  async (path, listed, waiting, face) => {
+  'F46-AC49, F46-AC60, F03-AC260: Given external covers on %s, When their image is pending, fails or loads, Then the name shows only without an image, and the mark of the service only while it is awaited',
+  async (path, listed, waiting, rest) => {
     let asked = 0
+    const picture = {
+      status: 200,
+      contentType: 'image/svg+xml',
+      body: PICTURE,
+    }
     // While no cover is answered, the page may never be loaded: now and then
     // Chromium waits for one, though it is asked for late.
-    const wait = () => void asked++
+    const covers: Route[] = []
+    const wait = (route: Route) => {
+      asked++
+      covers.push(route)
+    }
+    const answer = () =>
+      Promise.all(covers.map((route) => route.fulfill(picture)))
     const pending = await open(path, 1280, true, wait, 'domcontentloaded')
     const link = (page: Page) =>
       page.getByRole('link', { name: 'External mixed 1', exact: true })
@@ -260,15 +271,46 @@ test.each([
     expect(await link(pending).locator('.deck-cover-name').isVisible()).toBe(
       false,
     )
-    // F46-AC55: a pulsing face stands in, not the black stage.
-    expect(
-      await link(pending)
-        .locator('.deck-cover')
-        .evaluate((el) => ({
-          background: getComputedStyle(el).backgroundColor,
-          pulse: getComputedStyle(el, '::before').animationName,
-        })),
-    ).toEqual({ background: waiting, pulse: 'cover-pulse' })
+    // F46-AC60: the mark of the service beats there, not the black stage.
+    const face = link(pending).locator('.deck-cover')
+    await expect
+      .poll(() =>
+        face.evaluate((el) => {
+          const mark = getComputedStyle(el, '::before')
+          return {
+            background: getComputedStyle(el).backgroundColor,
+            mark: mark.opacity,
+            beats: mark.animationName.includes('cover-beats'),
+          }
+        }),
+      )
+      .toEqual({ background: waiting, mark: '1', beats: true })
+    // F03-AC260: its cover comes, and the slide comes forward out of the mark.
+    const seen = pending.waitForFunction(() => {
+      const face = document.querySelector('.deck-cover[data-landing]')
+      const image = face?.querySelector('img[data-cover]')
+      if (!face || !image) return null
+      const slide = face.closest('.slide')!
+      return {
+        moves: getComputedStyle(image).animationName,
+        mark: getComputedStyle(face, '::before').animationName,
+        coloured:
+          getComputedStyle(face, '::before').getPropertyValue(
+            '--mark-author',
+          ) === getComputedStyle(slide).getPropertyValue('--slide-author'),
+        small:
+          image.getBoundingClientRect().width <
+          face.getBoundingClientRect().width,
+      }
+    })
+    await answer()
+    expect(await (await seen).jsonValue()).toEqual({
+      moves: 'cover-lands',
+      mark: 'cover-lands',
+      coloured: true,
+      small: true,
+    })
+    await link(pending).locator('.deck-cover[data-loaded]').waitFor()
     await pending.close()
 
     // Without script a failed image cannot be seen, so the name is repeated in noscript.
@@ -291,15 +333,11 @@ test.each([
       await link(failed)
         .locator('.deck-cover')
         .evaluate((el) => getComputedStyle(el).backgroundColor),
-    ).toBe(face)
+    ).toBe(rest)
     await failed.close()
 
     const loaded = await open(path, 1280, true, (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'image/svg+xml',
-        body: PICTURE,
-      }),
+      route.fulfill(picture),
     )
     await link(loaded).scrollIntoViewIfNeeded()
     await expect
@@ -312,7 +350,7 @@ test.each([
     expect(await link(loaded).locator('.deck-cover-name').isVisible()).toBe(
       false,
     )
-    // F03-AC219: a loaded cover is marked, so the pulse stops behind a transparent image.
+    // A loaded cover is marked, so the mark is gone behind a transparent image.
     await expect
       .poll(() =>
         link(loaded)
@@ -323,7 +361,7 @@ test.each([
             before: getComputedStyle(el, '::before').display,
           })),
       )
-      .toEqual({ loaded: true, background: face, before: 'none' })
+      .toEqual({ loaded: true, background: rest, before: 'none' })
     await loaded.close()
   },
   30000,

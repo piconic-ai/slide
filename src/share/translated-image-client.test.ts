@@ -201,6 +201,22 @@ test('F50-AC238, F44-AC52: Given a cover in two widths, When it is shown, Then t
   ])
 })
 
+test('F50-AC252, F03-AC260: Given an original that is still coming forward, When its translation is ready, Then it is covered as soon as it is at rest', async () => {
+  const v = setup()
+  Object.assign(v.html, { dataset: { covers: '' } })
+  const { parentElement: holder } = v.first
+  Object.assign(holder, { dataset: { holdName: '' } })
+  v.start()
+  await flush()
+  await flush()
+  for (let frames = 0; frames < 30; frames++) v.frame()
+  expect(v.decode).toHaveBeenCalledTimes(1)
+  expect(v.first.after).not.toHaveBeenCalled()
+  holder.dataset.loaded = ''
+  v.frame()
+  expect(v.first.after).toHaveBeenCalledExactlyOnceWith(v.pictures[0])
+})
+
 function unchanged(image: ReturnType<typeof card>) {
   expect(image.src).toBe(cover)
   expect(image.hidden).toBe(false)

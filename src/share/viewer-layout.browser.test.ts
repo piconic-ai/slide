@@ -161,9 +161,10 @@ const isServed = (url: URL) =>
 
 async function forwarded(request: PlaywrightRequest) {
   const headers = await request.allHeaders()
-  // Miniflare's local asset binding does not recognize the test service origin on module GETs.
+  // Miniflare's local asset binding does not recognize the test service origin on
+  // the GETs of modules and fonts.
   if (
-    new URL(request.url()).pathname.startsWith('/components/') &&
+    /^\/(components|fonts)\//.test(new URL(request.url()).pathname) &&
     request.method() === 'GET'
   )
     delete headers.origin
@@ -598,6 +599,46 @@ test.each(['ja', 'en'])(
         )
       expect(cut, `${width}px`).toEqual([])
     }
+    // F03-AC262: on a phone the title goes along the disc phrase by phrase.
+    await page.setViewportSize({ width: 390, height: 800 })
+    const linesOf = (title: string) =>
+      page.locator('.viewer-title h1').evaluate(async (heading, title) => {
+        heading.textContent = title
+        await document.fonts.ready
+        const text = heading.firstChild!
+        const lines: string[] = []
+        let last = -1
+        for (let at = 0; at < title.length; at++) {
+          const range = document.createRange()
+          range.setStart(text, at)
+          range.setEnd(text, at + 1)
+          const { top } = range.getBoundingClientRect()
+          if (Math.abs(top - last) > 8) lines.push('')
+          last = top
+          lines[lines.length - 1] += title[at]
+        }
+        return lines
+      }, title)
+    const alongTheDisc = async (...titles: string[][]) => {
+      for (const lines of titles) {
+        const seen = await linesOf(lines.join(''))
+        // A page in English does not know the phrases of Japanese.
+        if (engineName === 'chromium' && lang === 'ja')
+          expect(seen).toEqual(lines)
+        expect(seen.filter((line) => /^[ーャュョッ、。]/.test(line))).toEqual(
+          [],
+        )
+      }
+    }
+    const short = [
+      ['猫の首輪に、', '加速度センサー'],
+      ['正規表現で、', '俳句を探す'],
+    ]
+    await alongTheDisc(...short, ['レコードの', '針音を', 'シミュレートする'])
+    // A slide on another site has no row of pages, so its words begin higher up,
+    // where the disc leaves less room.
+    await page.locator('.viewer-nav').evaluate((nav) => nav.remove())
+    await alongTheDisc(...short)
     await close(page)
   },
   30_000,
