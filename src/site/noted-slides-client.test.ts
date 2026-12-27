@@ -129,41 +129,55 @@ test('Given a tab that can keep nothing, When any of it is done, Then nothing is
   expect(fetched).not.toHaveBeenCalled()
 })
 
-test('F53-AC13: Given a session that ended elsewhere, When a list asks, Then what the tab knew is gone', async () => {
-  answering(['/@speaker/talk'], 401)
+test('F53-AC13: Given a session that ended elsewhere, When a list asks, Then what the tab knew is gone, but not what it knows of somebody who signed in meanwhile', async () => {
+  const fetched = answering(['/@speaker/talk'], 401)
   await learnNoted()
   vi.advanceTimersByTime(10 * 60 * 1000)
   await learnNoted()
-  expect(sessionStorage.getItem(NOTED_SLIDES)).toBeNull()
+  expect(sessionStorage.getItem(NOTED_SLIDES)).not.toContain('/@speaker')
+  // Every cover that is pointed at would ask again.
+  await learnNoted()
+  expect(fetched).toHaveBeenCalledTimes(2)
+  vi.advanceTimersByTime(10 * 60 * 1000)
+  const late = Promise.withResolvers<Response>()
+  fetched.mockReturnValueOnce(late.promise)
+  const asked = learnNoted()
+  signIn('rin')
+  rememberNoted('/@speaker/other', true)
+  late.resolve(new Response(null, { status: 401 }))
+  await asked
+  expect(isNoted('/@speaker/other')).toBe(true)
 })
 
+const whole = { of: 'mei', at: Date.now(), slides: ['/@speaker/talk'] }
 test.each([
   ['no JSON', '{'],
   ['nothing of it', '{}'],
-  ['words in place of the slides', { slides: '/@speaker/talk-2' }],
-  ['no time', { at: undefined }],
-  ['slides without an address', { slides: ['/@speaker/talk', 3] }],
+  ['another kind of thing', '3'],
+  ['words in place of the slides', { ...whole, slides: '/@speaker/talk-2' }],
+  ['no time', { ...whole, at: undefined }],
+  ['slides without an address', { ...whole, slides: ['/@speaker/talk', 3] }],
+  ['those of nobody', { ...whole, of: null }],
 ])(
   'Given a tab that holds %s, When a slide is looked for, Then nothing is known, and the service is asked',
   async (_, held) => {
-    const whole = { of: 'mei', at: Date.now(), slides: ['/@speaker/talk'] }
     sessionStorage.setItem(
       NOTED_SLIDES,
-      typeof held === 'string' ? held : JSON.stringify({ ...whole, ...held }),
+      typeof held === 'string' ? held : JSON.stringify(held),
     )
     expect(isNoted('/@speaker/talk')).toBe(false)
+    signIn(null)
+    expect(isNoted('/@speaker/talk')).toBe(false)
+    signIn('mei')
     const fetched = answering(['/@speaker/talk'])
     await learnNoted()
-    if (held !== '{') {
-      expect(fetched).toHaveBeenCalledOnce()
-      expect(isNoted('/@speaker/talk')).toBe(true)
-    }
+    expect(fetched).toHaveBeenCalledOnce()
+    expect(isNoted('/@speaker/talk')).toBe(true)
   },
 )
 
 test('Given an answer that is no list of slides, When it comes, Then it is not kept', async () => {
   answering([1])
   await learnNoted()
-  expect(isNoted('1')).toBe(false)
-  expect(isNoted('/@speaker/talk')).toBe(false)
+  expect(JSON.parse(sessionStorage.getItem(NOTED_SLIDES)!).slides).toEqual([])
 })
