@@ -103,6 +103,11 @@ async function holdsNote(path: string) {
     const isTheirs = cookie === reader
     expect(html.includes('reader memo')).toBe(isTheirs)
     expect(/slide-page"[^>]*data-notes/.test(html)).toBe(isTheirs)
+    // A list that leads here opens it beside the note (F53-AC4).
+    const noted = await request('/api/sticky-notes/slides', cookie)
+    if (cookie)
+      expect(await noted.json()).toEqual({ slides: isTheirs ? [path] : [] })
+    else expect(noted.status).toBe(401)
   }
 }
 

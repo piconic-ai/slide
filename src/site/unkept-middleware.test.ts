@@ -27,15 +27,17 @@ const kept = async (path: string, headers: Record<string, string> = {}) => {
   return (await server.fetch(request, env)).headers.get('Cache-Control')
 }
 
-test('F53-AC12: Given a signed-in reader, When their session is asked for by a request that no cache may write down, and by others, Then only the answer to the first does not say no-store', async () => {
-  const path = '/api/session'
-  const told = await kept(path)
-  expect(told).toMatch(/\bprivate, no-store\b/)
-  expect(await kept(path, { 'Cache-Control': 'no-cache' })).toBe(told)
-  expect(await kept(path, { 'Cache-Control': 'no-store' })).toBe(
-    told?.replace('no-store', 'no-cache'),
-  )
-})
+test.each(['/api/session', '/api/sticky-notes/slides'])(
+  'F53-AC12: Given a signed-in reader, When %s, which lists ask for, is asked for by a request that no cache may write down, and by others, Then only the answer to the first does not say no-store',
+  async (path) => {
+    const told = await kept(path)
+    expect(told).toMatch(/\bprivate, no-store\b/)
+    expect(await kept(path, { 'Cache-Control': 'no-cache' })).toBe(told)
+    expect(await kept(path, { 'Cache-Control': 'no-store' })).toBe(
+      told?.replace('no-store', 'no-cache'),
+    )
+  },
+)
 
 test.each([
   '/',

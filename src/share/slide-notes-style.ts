@@ -1,6 +1,6 @@
 import { html, raw } from 'hono/html'
 import { SLIDE_BY_HEIGHT } from '../site/poster-shape'
-import { CURVE_STEPS, NARROW } from './slide-page-style'
+import { NARROW } from './slide-page-style'
 
 /**
  * The notes of a reader on the page of a slide (F48-AC112 to F48-AC115). On a wide
@@ -151,16 +151,23 @@ export const slideNotesStyle = html`<style>
     scrollbar-width: none;
   }
 
+  /* The card of the last page stands within the slides from here on
+     (src/share/viewer-style.ts). Beside notes they are lower than the card where the
+     window is not much wider, so its memo gives way. */
+  @media (min-width: 961px) and (min-height: 601px) {
+    .slide-page[data-notes] .end-card textarea {
+      min-height: min(10em, 41.3vw - 291px);
+    }
+  }
+
   @media ${raw(NARROW)} {
     .slide-page[data-notes] {
       grid-template-columns: minmax(0, 1fr);
     }
-    /* A ground instead of the disc: the row of pages, the title and the notes. It is
-       as high as the disc was, or as one short note needs, so what is written further
-       down stays where it is on a page without notes. */
-    .slide-page[data-notes] > .slide-discs::after {
-      content: none;
-    }
+    /* A ground over the disc: the row of pages, the title and the notes. It is as
+       high as the disc on a phone, or as one short note needs, so what is written
+       further down stays where it is on a page without notes. On a larger screen the
+       disc goes on below it, and all words go around that as they always do. */
     .slide-page[data-notes] > .viewer-nav {
       --foreground: var(--slide-reader-ink);
       --muted-foreground: color-mix(
@@ -177,14 +184,6 @@ export const slideNotesStyle = html`<style>
     .slide-page[data-notes] > .slide-words {
       --ground: min(var(--slide) * 9 / 16 + var(--clear), 260px);
       margin-top: 0;
-    }
-    /* The title is broken as it was. What stands below has the whole width. */
-    .slide-page[data-notes] .slide-curve > i {
-      height: clamp(
-        0px,
-        var(--ground) - var(--radius) * var(--depth),
-        var(--radius) / ${raw(String(CURVE_STEPS))}
-      );
     }
     .slide-page[data-notes]:not(:has(> .viewer-nav)) > .slide-words {
       --below: 0px;

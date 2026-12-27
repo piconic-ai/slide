@@ -52,6 +52,7 @@ export const PAGES = [
   '/api/viewer-lists/owner/talk',
   '/api/sticky-notes/owner/talk',
   '/api/sticky-notes/external?key=https%3A%2F%2Fslides.example%2Ftalk.html',
+  '/api/sticky-notes/slides',
   '/api/slides',
   '/avatars/722500',
   '/avatars/1234',

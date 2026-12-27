@@ -1,0 +1,130 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import {
+  forgetNoted,
+  isNoted,
+  learnNoted,
+  NOTED_SLIDES,
+  rememberNoted,
+} from './noted-slides-client'
+
+const storage = () => {
+  const kept = new Map<string, string>()
+  return {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, value),
+    removeItem: (key: string) => void kept.delete(key),
+  }
+}
+const signIn = (login: string | null) =>
+  localStorage.setItem(
+    'slide:session',
+    JSON.stringify(login ? { signedIn: true, login } : { signedIn: false }),
+  )
+const answering = (...answers: (string[] | null)[]) => {
+  const fetched = vi.fn(async (_url: string) => {
+    const slides = answers.shift()
+    return slides
+      ? Response.json({ slides })
+      : new Response(null, { status: 503 })
+  })
+  vi.stubGlobal('fetch', fetched)
+  return fetched
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.stubGlobal('localStorage', storage())
+  vi.stubGlobal('sessionStorage', storage())
+  vi.stubGlobal('location', { href: 'https://slide.example/' })
+  signIn('mei')
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+test('F53-AC4: Given a reader with notes on some slides, When a list asks, Then it knows them by any address of theirs, and no others', async () => {
+  const other = '/@speaker/slides.example.org/talk?id=1'
+  const fetched = answering(['/@speaker/talk', other])
+  await learnNoted()
+  expect(fetched).toHaveBeenCalledExactlyOnceWith('/api/sticky-notes/slides', {
+    credentials: 'same-origin',
+    // Told in the request, so that the answer need not say it (F53-AC12).
+    cache: 'no-store',
+    headers: { 'Cache-Control': 'no-store' },
+  })
+  for (const noted of [
+    '/@speaker/talk',
+    'https://slide.example/@speaker/talk/3',
+    other,
+  ])
+    expect(isNoted(noted)).toBe(true)
+  for (const not of ['/@speaker/talk-2', '/@speaker/slides.example.org/talk'])
+    expect(isNoted(not)).toBe(false)
+})
+
+test('F53-AC11: Given slides that were opened from a list, When the first note is stuck on them and later deleted, Then the list knows both when one is back', async () => {
+  answering([])
+  await learnNoted()
+  rememberNoted('/@speaker/talk/3', true)
+  rememberNoted('/@speaker/talk/4', true)
+  expect(isNoted('/@speaker/talk')).toBe(true)
+  rememberNoted('/@speaker/talk', false)
+  expect(isNoted('/@speaker/talk')).toBe(false)
+})
+
+test('Given what was asked a moment ago, When a list asks again, Then the service is spared for ten minutes, also where it did not answer, and not when only the page of some slides told of theirs', async () => {
+  const fetched = answering(null, ['/@speaker/talk'])
+  rememberNoted('/@speaker/other', true)
+  await learnNoted()
+  await learnNoted()
+  expect(fetched).toHaveBeenCalledOnce()
+  expect(isNoted('/@speaker/other')).toBe(true)
+  vi.advanceTimersByTime(10 * 60 * 1000)
+  await learnNoted()
+  expect(fetched).toHaveBeenCalledTimes(2)
+  expect(isNoted('/@speaker/talk')).toBe(true)
+})
+
+test('F53-AC13: Given the slides of one reader, When nobody or somebody else is signed in, Then nothing is known of them', async () => {
+  const fetched = answering(['/@speaker/talk'], [])
+  await learnNoted()
+  signIn('rin')
+  expect(isNoted('/@speaker/talk')).toBe(false)
+  await learnNoted()
+  expect(fetched).toHaveBeenCalledTimes(2)
+  signIn(null)
+  rememberNoted('/@speaker/talk', true)
+  await learnNoted()
+  expect(isNoted('/@speaker/talk')).toBe(false)
+  expect(fetched).toHaveBeenCalledTimes(2)
+  forgetNoted()
+  expect(sessionStorage.getItem(NOTED_SLIDES)).toBeNull()
+})
+
+test('Given an account that changes while the service is asked, When the answer comes, Then it is not kept for the new one', async () => {
+  const late = Promise.withResolvers<Response>()
+  vi.stubGlobal('fetch', () => late.promise)
+  const asked = learnNoted()
+  signIn('rin')
+  late.resolve(Response.json({ slides: ['/@speaker/talk'] }))
+  await asked
+  expect(isNoted('/@speaker/talk')).toBe(false)
+})
+
+test('Given a tab that can keep nothing, When any of it is done, Then nothing is known and nothing breaks', async () => {
+  const refuse = () => {
+    throw new Error('denied')
+  }
+  vi.stubGlobal('sessionStorage', {
+    getItem: refuse,
+    setItem: refuse,
+    removeItem: refuse,
+  })
+  const fetched = answering(['/@speaker/talk'])
+  await learnNoted()
+  rememberNoted('/@speaker/talk', true)
+  forgetNoted()
+  expect(isNoted('/@speaker/talk')).toBe(false)
+  expect(fetched).not.toHaveBeenCalled()
+})

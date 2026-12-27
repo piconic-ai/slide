@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { deleteFixture } from './test-pending-delete'
 import type { ViewerNote } from './viewer-list'
+import { rememberNoted } from '../site/noted-slides-client'
 import { watchPageInView, watchViewerNotes } from './viewer-notes-client'
 
+vi.mock('../site/noted-slides-client')
 beforeEach(() => {
   vi.useFakeTimers()
+  vi.stubGlobal('location', { href: 'https://slide.example/@owner/talk' })
   vi.stubGlobal(
     'window',
     Object.assign(new EventTarget(), { setTimeout, clearTimeout }),
@@ -12,6 +15,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.useRealTimers()
+  vi.resetAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -151,6 +155,14 @@ test('F48-AC119: Given two notes, When one is deleted, brought back and deleted 
   expect(told).toEqual(['2,4', '2', '2,4', '2'])
 })
 
+test('F53-AC4, F53-AC11: Given one note, When it is deleted, Then the list that is gone back to is told that there are none left', () => {
+  const { store } = watch([noteOn(2)])
+  const here = 'https://slide.example/@owner/talk'
+  expect(rememberNoted).toHaveBeenLastCalledWith(here, true)
+  store.remove({ id: '2', page: 2, restore: vi.fn() })
+  expect(rememberNoted).toHaveBeenLastCalledWith(here, false)
+})
+
 test('Given a page that the browser kept, When its reader is back, Then the service is asked again, and not when it is shown first', async () => {
   const { fetchNotes, seen } = watch(
     [noteOn(2)],
@@ -203,8 +215,11 @@ test.each([
     })
     viewer.dispatchEvent(new Event('viewer-page-changed'))
     expect(show).toHaveBeenLastCalledWith({ page: 5, total: 9 })
-    stop()
     show.mockClear()
+    // The notes stay where their reader scrolled them to.
+    viewer.dispatchEvent(new Event('viewer-page-changed'))
+    expect(show).not.toHaveBeenCalled()
+    stop()
     viewer.dispatchEvent(new Event('viewer-page-changed'))
     vi.runAllTimers()
     expect(show).not.toHaveBeenCalled()
