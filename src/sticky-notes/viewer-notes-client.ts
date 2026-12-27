@@ -36,8 +36,16 @@ export function watchViewerNotes({
 }) {
   let notes = first
   let version = 0
+  // The markers that were chosen here. They hold over an answer that the service
+  // gave before it heard of them.
+  const marks = new Map<string, boolean>()
+  const current = () =>
+    notes.map((note) => ({
+      ...note,
+      marked: marks.get(note.id) ?? note.marked,
+    }))
   function publish() {
-    const left = notes.filter((note) => !deletes.isRemoved(note.id))
+    const left = current().filter((note) => !deletes.isRemoved(note.id))
     const pages = formatStickyPages(notePages(left))
     if (viewer.dataset.stickyPages !== pages) {
       if (pages === undefined) delete viewer.dataset.stickyPages
@@ -67,17 +75,19 @@ export function watchViewerNotes({
   }
   // Another page may have changed them since the browser kept this one.
   const back = ({ persisted }: PageTransitionEvent) => {
-    if (persisted) void refresh()
+    if (!persisted) return
+    marks.clear()
+    void refresh()
   }
   const unsubscribe = deletes.subscribe(publish)
   viewer.addEventListener('sticky-note-saved', refresh)
   window.addEventListener('pageshow', back)
   publish()
   return {
-    find: (id: string) => notes.find((note) => note.id === id),
+    find: (id: string) => current().find((note) => note.id === id),
     /** Shows a note with its marker, or without: the reader changed it here. */
     mark(id: string, marked: boolean) {
-      notes = notes.map((note) => (note.id === id ? { ...note, marked } : note))
+      marks.set(id, marked)
       publish()
     },
     dispose() {

@@ -117,6 +117,27 @@ test('F48-AC120: Given a note, When its marker is drawn here, Then it is shown a
   expect(watched.find('9')).toBeUndefined()
 })
 
+test('F48-AC120: Given the notes are asked for again, When a marker is drawn before the answer, Then the answer does not take it away, and once the reader was elsewhere it is as the service has it', async () => {
+  const late = Promise.withResolvers<Response>()
+  const { viewer, watched } = watch(
+    [noteOn(2)],
+    vi
+      .fn<typeof fetch>()
+      .mockReturnValueOnce(late.promise)
+      .mockResolvedValueOnce(answer(2)),
+  )
+  viewer.dispatchEvent(new Event('sticky-note-saved'))
+  watched.mark('2', true)
+  late.resolve(answer(2))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(watched.find('2')?.marked).toBe(true)
+  window.dispatchEvent(
+    Object.assign(new Event('pageshow'), { persisted: true }),
+  )
+  await vi.advanceTimersByTimeAsync(0)
+  expect(watched.find('2')?.marked).toBe(false)
+})
+
 test('F48-AC119: Given two notes, When one is deleted, brought back and deleted for good, Then it goes, returns and goes, and the last of a page takes its tab along', async () => {
   const { store, seen, told } = watch([noteOn(2), noteOn(4)])
   const entry = { id: '4', page: 4, restore: vi.fn() }
