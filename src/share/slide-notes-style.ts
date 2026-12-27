@@ -62,7 +62,7 @@ export const slideNotesStyle = html`<style>
     display: none;
   }
   .papers > .paper {
-    padding: 13px 18px 14px;
+    padding: 13px 42px 14px 18px;
     font: 700 var(--text-label) / 1.6 var(--font-head);
     overflow-wrap: anywhere;
     word-break: auto-phrase;
@@ -71,6 +71,26 @@ export const slideNotesStyle = html`<style>
   .papers p {
     margin: 0;
     white-space: pre-wrap;
+  }
+  .papers [role='status'] {
+    font-size: var(--text-note);
+  }
+  .papers [role='status']:empty {
+    display: none;
+  }
+  /* Its menu, at the upper right. The words keep off it also where it is not there,
+     so they do not move as the page turns. */
+  .papers .button-icon {
+    position: absolute;
+    top: 5px;
+    right: 0;
+  }
+  .papers .button-icon[hidden] {
+    display: none;
+  }
+  .papers .button-icon > span {
+    background: none;
+    font-size: 20px;
   }
   /* The whole sheet leads to its page. */
   .papers a {
@@ -112,18 +132,18 @@ export const slideNotesStyle = html`<style>
    * of squares of lengths, which CSS has only by way of angles.
    */
   .papers {
-    --radius: 56.25cqi;
+    --disc: 56.25cqi;
     --gap: clamp(18px, 2vw, 26px);
-    --wide: min(262px, var(--notes) - 2.2 * var(--gap), 0.7 * var(--radius));
-    --out: tan(atan2(var(--gap) + var(--wide), var(--radius)));
-    --from: calc(var(--radius) * (1 - sin(acos(min(0.95, var(--out))))));
+    --wide: min(262px, var(--notes) - 2.2 * var(--gap), 0.7 * var(--disc));
+    --out: tan(atan2(var(--gap) + var(--wide), var(--disc)));
+    --from: calc(var(--disc) * (1 - sin(acos(min(0.95, var(--out))))));
     position: absolute;
-    top: calc(var(--from) - var(--radius) - var(--below));
+    top: calc(var(--from) - var(--disc) - var(--below));
     left: calc(100% + var(--gap));
     box-sizing: border-box;
     width: var(--wide);
     max-height: min(
-      2 * (var(--radius) - var(--from)),
+      2 * (var(--disc) - var(--from)),
       100svh - 196px - var(--from)
     );
     overflow-y: auto;
@@ -196,11 +216,14 @@ export const slideNotesStyle = html`<style>
       gap: 8px;
     }
     .papers > .paper {
-      padding: 10px 14px 11px;
+      padding: 10px 42px 11px 14px;
       font-size: 16px;
     }
     .papers > .paper:not([data-here]) {
       display: none;
+    }
+    .papers .button-icon {
+      top: 1px;
     }
   }
 </style>`

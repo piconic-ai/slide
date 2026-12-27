@@ -9,7 +9,7 @@ type Viewer = EventTarget & { dataset: DOMStringMap }
 /** Which notes are being deleted on this page, or were. */
 export type NoteDeletes = Pick<
   ReturnType<typeof pendingDeletes>,
-  'subscribe' | 'isRemoved'
+  'subscribe' | 'isRemoved' | 'remove'
 >
 
 /**
@@ -30,7 +30,7 @@ export function watchViewerNotes({
   endpoint: string
   externalKey?: string | undefined
   first: readonly ViewerNote[]
-  deletes: NoteDeletes
+  deletes: Pick<NoteDeletes, 'subscribe' | 'isRemoved'>
   show: (notes: ViewerNote[]) => void
   fetchNotes?: typeof fetch
 }) {
@@ -73,11 +73,19 @@ export function watchViewerNotes({
   viewer.addEventListener('sticky-note-saved', refresh)
   window.addEventListener('pageshow', back)
   publish()
-  return () => {
-    version++
-    unsubscribe()
-    viewer.removeEventListener('sticky-note-saved', refresh)
-    window.removeEventListener('pageshow', back)
+  return {
+    find: (id: string) => notes.find((note) => note.id === id),
+    /** Shows a note with its marker, or without: the reader changed it here. */
+    mark(id: string, marked: boolean) {
+      notes = notes.map((note) => (note.id === id ? { ...note, marked } : note))
+      publish()
+    },
+    dispose() {
+      version++
+      unsubscribe()
+      viewer.removeEventListener('sticky-note-saved', refresh)
+      window.removeEventListener('pageshow', back)
+    },
   }
 }
 

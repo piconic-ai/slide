@@ -101,8 +101,9 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     deletes: () => pendingDeletes(deleteStickyNote),
     close: () => dialog().close(),
     handOff: () => handOffToEndCard(viewer()),
-    page() {
+    page(given) {
       refresh()
+      if (given !== undefined) setPage(given)
       return page()
     },
     load: (current) => loadCardMemo(props.endpoint, current, props.externalKey),
@@ -148,6 +149,8 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     // Escape while composing cancels the conversion, not the note.
     if (event.key === 'Escape' && event.isComposing) event.preventDefault()
   }
+  const edit = (event: Event) =>
+    controller.open((event as CustomEvent<{ page: number | null }>).detail.page)
   onMount(() => {
     dialog().addEventListener('close', controller.closed)
     addEventListener('resize', place)
@@ -155,6 +158,8 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     addEventListener('scroll', place, { passive: true })
     const deck = viewer()
     if (deck) stopAnswering = answerSettled(deck, controller.settled)
+    // From the menu of a note beside the slides.
+    deck?.addEventListener('sticky-note-edit', edit)
     // The page the dialog is for follows the page the slide reports.
     if (!props.externalKey)
       deck?.addEventListener('viewer-page-changed', refresh)
@@ -176,6 +181,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
       ?.querySelector('dialog')
       ?.removeEventListener('close', controller.closed)
     viewer()?.removeEventListener('viewer-page-changed', refresh)
+    viewer()?.removeEventListener('sticky-note-edit', edit)
     stopAnswering?.()
     removeEventListener('resize', place)
     removeEventListener('scroll', place)

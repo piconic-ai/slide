@@ -224,11 +224,64 @@ test('F48-AC113, F48-AC114, F48-AC119: Given notes on many pages, or none yet, W
     const dialog = page.locator('dialog[open]')
     await page.locator('.sticky-trigger').click()
     await dialog.locator('textarea:not([disabled])').fill('はじめの 1 枚')
-    await expect.poll(() => here(page).innerText()).toBe('はじめの 1 枚')
+    const memo = here(page).locator('.marker')
+    await expect.poll(() => memo.innerText()).toBe('はじめの 1 枚')
     expect(await width()).toBe(800)
     await dialog.locator('.note-actions-trigger').click()
     await dialog.getByRole('menuitem', { name: '付箋を削除' }).click()
     await expect.poll(() => notes(page).count()).toBe(0)
     expect(await width()).toBe(932)
+  })
+}, 60_000)
+
+test('F48-AC116, F48-AC117, F48-AC118, F48-AC119, F48-AC120: Given the note of the page in view, When it is marked, copied, edited and deleted from its menu, Then each is done, with the focus where one goes on, and the marker is still there after a reload', async () => {
+  await withPage('noted/3', [1280, 720], async (page) => {
+    await expect.poll(() => label(page)).toBe('3 / 24')
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    const menu = here(page).getByRole('button', { name: '付箋の操作' })
+    const choose = async (name: string) => {
+      await menu.click()
+      await page.getByRole('menuitem', { name }).click()
+    }
+    const target = await box(menu)
+    expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44)
+    // Only the note in view has it.
+    expect(await page.getByRole('button', { name: '付箋の操作' }).count()).toBe(
+      1,
+    )
+
+    const saved = page.waitForResponse(
+      (answer) => answer.request().method() === 'PATCH' && answer.ok(),
+    )
+    await choose('マーカーを引く')
+    const marked = here(page).locator('[data-marked]')
+    await expect.poll(() => marked.count()).toBe(1)
+    expect(await menu.evaluate((b) => b === document.activeElement)).toBe(true)
+    await saved
+    await page.reload()
+    await expect.poll(() => label(page)).toBe('3 / 24')
+    expect(await marked.count()).toBe(1)
+
+    await choose('コピー')
+    await here(page).getByText('コピーしました').waitFor()
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      `${await marked.innerText()}\n— 猫の首輪に、加速度センサー 3 ページ ${TEST_ORIGIN}/@owner/noted/3`,
+    )
+
+    await choose('編集')
+    const memo = page.locator('dialog[open] textarea:not([disabled])')
+    await memo.waitFor()
+    expect(await memo.inputValue()).toContain('3 ページのメモ')
+    await page.keyboard.press('Escape')
+
+    await choose('削除')
+    await expect.poll(() => here(page).count()).toBe(0)
+    expect(
+      await page
+        .locator('.sticky-trigger')
+        .evaluate((b) => b === document.activeElement),
+    ).toBe(true)
+    await page.getByRole('button', { name: '元に戻す' }).click()
+    await expect.poll(() => marked.count()).toBe(1)
   })
 }, 60_000)

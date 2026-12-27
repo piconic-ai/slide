@@ -223,7 +223,7 @@ test('F48-AC105 F48-AC113 F48-AC14 F48-AC15 F48-AC28 F48-AC93 Given a listed sou
   expect(gone).toContain('読めなくなりました')
   expect(gone).toContain('reader memo')
   expect(gone).toMatch(/Organizer title|Author title/u)
-  expect(gone).toMatch(/role="menuitem"[^>]*>(?:<!--.*?-->)?削除/)
+  expect(gone).toMatch(/role="menuitem"(?:(?!<\/button>).)*削除/s)
   expect(gone).not.toContain('href="' + view + '"')
   await listTalk()
   expect(await list()).toContain('href="' + view + '"')

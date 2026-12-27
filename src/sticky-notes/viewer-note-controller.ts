@@ -110,7 +110,8 @@ export function createViewerNoteSession<Timer>(
 interface DialogDependencies<Timer> {
   /** True when the end card already shows this note, so it takes the press. */
   handOff(): boolean
-  page(): number | null
+  /** The page of the dialog: the one in view, or that of a note to edit. */
+  page(given?: number | null): number | null
   load(page: number | null): ReturnType<typeof loadCardMemo>
   write(
     action: Parameters<typeof writeCardMemo>[1],
@@ -165,11 +166,11 @@ export function createStickyDialog<Timer>(deps: DialogDependencies<Timer>) {
     return active
   }
 
-  async function open() {
+  async function open(given?: number | null) {
     if (deps.isOpen() || deps.handOff()) return
     await session?.settled()
     if (deps.isOpen() || deps.handOff()) return
-    const page = deps.page()
+    const page = deps.page(given)
     const loading = ++version
     session = undefined
     deps.setHasNote(false)

@@ -2,26 +2,6 @@ import { routeOf } from '@/zero/shared'
 import type { DayView } from './day-view'
 import { activityPath, queryFields, type ActivityQuery } from './query'
 
-/** Draws the marker over a note, or takes it away (F54-AC10), and says whether it did. */
-export async function saveMark(id: string, marked: boolean) {
-  try {
-    const response = await fetch(
-      routeOf('PATCH /api/sticky-notes/:id', { params: { id } }),
-      {
-        method: 'PATCH',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ marked }),
-        // It arrives even when the page is left before the answer.
-        keepalive: true,
-      },
-    )
-    return response.ok
-  } catch {
-    return false
-  }
-}
-
 export type MoreDays = Readonly<{
   days: readonly DayView[]
   /** The last of them where others follow; null where none do. */

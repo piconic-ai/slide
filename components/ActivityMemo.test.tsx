@@ -1,11 +1,13 @@
 import { createRoot } from '@barefootjs/client'
 import { isValidElement, type JSXNode } from 'hono/jsx'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { goOnFrom, saveMark } from '../src/activity/activity-client'
+import { goOnFrom } from '../src/activity/activity-client'
+import { saveMark } from '../src/sticky-notes/mark-client'
 import { pendingDeletes, watchRemoval } from '../src/sticky-notes/undo-store'
 import { ActivityMemo } from './ActivityMemo'
 
 vi.mock('../src/activity/activity-client')
+vi.mock('../src/sticky-notes/mark-client')
 vi.mock('../src/sticky-notes/undo-store')
 beforeEach(() => vi.stubGlobal('window', new EventTarget()))
 afterEach(() => {
@@ -36,7 +38,9 @@ function memo(given: Partial<Parameters<typeof ActivityMemo>[0]> = {}) {
     /** Chooses from the menu of the note. */
     choose: (name: string) =>
       all
-        .find(({ props, children }) => props.onSelect && children[0] === name)!
+        .find(
+          ({ props, children }) => props.onSelect && children.includes(name),
+        )!
         .props.onSelect(),
   }
 }

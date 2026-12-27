@@ -1884,6 +1884,17 @@ export const pageStyle = html`<style>
   .dropdown-menu > [data-variant='destructive'] {
     color: var(--destructive);
   }
+  .menu-mark {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin-right: 11px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
   /* A marker drawn over the words, in the colour of the reader's disc (F48-AC120). */
   .marker {
     padding: 0.14em 0.32em 0.18em;

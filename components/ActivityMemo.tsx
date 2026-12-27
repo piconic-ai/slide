@@ -1,12 +1,14 @@
 'use client'
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
-import { goOnFrom, saveMark } from '../src/activity/activity-client'
+import { goOnFrom } from '../src/activity/activity-client'
 import { activityText } from '../src/activity/activity-text'
 import type { Lang } from '../src/site/i18n'
 import { savingInTurn } from '../src/site/save-in-turn'
 import { deleteStickyNote } from '../src/sticky-notes/delete-client'
+import { saveMark } from '../src/sticky-notes/mark-client'
 import { pendingDeletes, watchRemoval } from '../src/sticky-notes/undo-store'
+import { MenuMark } from './MenuMark'
 import {
   DropdownMenuContent,
   DropdownMenuItem,
@@ -104,9 +106,13 @@ export function ActivityMemo(props: {
       {props.closed && (
         <DropdownMenuContent id={menu}>
           {props.text && (
-            <DropdownMenuItem onSelect={copy}>{t.copy}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={copy}>
+              <MenuMark kind="copy" />
+              {t.copy}
+            </DropdownMenuItem>
           )}
           <DropdownMenuItem variant="destructive" onSelect={remove}>
+            <MenuMark kind="remove" />
             {t.remove}
           </DropdownMenuItem>
         </DropdownMenuContent>

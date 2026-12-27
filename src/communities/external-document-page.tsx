@@ -269,6 +269,7 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
               <ViewerNotes
                 __instanceId="ViewerNotes_external"
                 lang={lang}
+                title={view.title}
                 slide={null}
                 page={null}
                 first={[...notes]}
