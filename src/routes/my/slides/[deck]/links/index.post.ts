@@ -1,8 +1,8 @@
-import { routeOf } from '@/zero/shared'
 import { privatePage } from '../../../../../site/private-page-routes'
 import { csrf } from 'hono/csrf'
 import { defineHandler } from '@/zero/server'
 import { requireOwner } from '../../../../../auth/owner-middleware'
+import { itemPath } from '../../../../../decks/edit-items'
 import { deckTitles, notFoundBody } from '../../../../../decks/pages'
 import { resolveDeck } from '../../../../../decks/store'
 import { recordFrom } from '../../../../../metrics/record-routes'
@@ -37,10 +37,7 @@ export default defineHandler({ param: deckPathSchema })(
       )
     const back = (reason?: string) =>
       c.redirect(
-        routeOf('GET /my/slides/:deck', {
-          params: { deck: deck.slug },
-          query: reason ? { links: reason } : {},
-        }) + '#links',
+        itemPath(deck.slug, 'links', reason ? { links: reason } : {}),
         303,
       )
     const form = await c.req.parseBody()

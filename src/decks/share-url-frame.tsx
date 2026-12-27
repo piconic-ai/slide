@@ -1,5 +1,4 @@
 /** @jsxImportSource hono/jsx */
-import { PageField } from '@/components/ui/field/server'
 import { PageInputGroup } from '@/components/ui/input-group/server'
 import { fieldState } from '../site/field'
 import { PageInput } from '@/components/ui/input/server'
@@ -7,12 +6,14 @@ import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import { messages, type Lang } from '../site/i18n'
+import { editItem } from './edit-item'
+import type { OpeningItem } from './edit-items'
 import type { SlugNotice } from './slug-name'
 
 const text = messages({
   ja: {
     urlName: 'URL',
-    changeUrl: 'URL を変える',
+    end: 'URL の末尾',
     change: '変更する',
     renamableNote:
       '末尾だけ変えられます。公開する前だけ、英小文字、数字、ハイフンで、64 文字まで。',
@@ -27,7 +28,7 @@ const text = messages({
   },
   en: {
     urlName: 'URL',
-    changeUrl: 'Change the URL',
+    end: 'End of the URL',
     change: 'Change',
     renamableNote:
       'Only the end can be changed, and only before you publish. Lowercase letters, digits and hyphens, up to 64 characters.',
@@ -57,72 +58,71 @@ export function urlPrefixOf(shareUrl: string | null, slug: string) {
     : null
 }
 
+export type UrlName = Readonly<{
+  /** Whether the URL name may still be changed: never published. */
+  renamable: boolean
+  /** What the last change of the name came to, if this page follows one. */
+  notice: SlugNotice | null
+}>
+
+/** A change that was refused is told by its field, which is open again. */
+const refusedByField = ({ renamable, notice }: UrlName) =>
+  renamable && notice !== null && notice !== 'renamed'
+
+const slugNotice = (notice: SlugNotice, lang: Lang) => (
+  <Notice
+    tone={notice === 'renamed' ? 'success' : 'danger'}
+    role={notice === 'renamed' ? 'status' : 'alert'}
+  >
+    {text[lang].notices[notice]}
+  </Notice>
+)
+
+/** What the last change of the name came to, where no field is left to say it. */
+export const urlNameNotice = (view: UrlName, lang: Lang) =>
+  view.notice && !refusedByField(view) ? slugNotice(view.notice, lang) : ''
+
 /**
- * The URL of one of the author's slides, before it is public: one small row
- * with "URL を変える", which opens the field for the end of the URL. After the
- * slides were published there is no frame at all (the viewer's share menu
- * copies the URL; the end cannot be changed any more), unless the last change
- * was refused or done, which is told here once. The frame shows no copy
- * button and no URL: before publication readers cannot open it.
+ * The end of the URL, before the slides are public: a line with its name, which
+ * opens into the field. After they were published there is no line at all (the
+ * viewer's share menu copies the URL; the end cannot be changed any more). It
+ * shows neither the whole URL nor a copy button: before publication readers
+ * cannot open it.
  */
 export const shareUrlFrame = (
   view: Readonly<{
     slug: string
     /** Missing while no content origin is set, or before a handle exists. */
     shareUrl: string | null
-    /** Whether the URL name may still be changed: never published. */
-    renamable: boolean
-    /** What the last change of the name came to, if this page follows one. */
-    notice: SlugNotice | null
-  }>,
+  }> &
+    UrlName,
+  open: OpeningItem | null,
   lang: Lang,
 ) => {
   const t = text[lang]
-  if (!view.renamable && !view.notice) return ''
-  const prefix = urlPrefixOf(view.shareUrl, view.slug)
-  return (
-    <section class="panel panel-compact" data-deck-frame="share-url">
-      {view.notice ? (
-        <Notice
-          tone={view.notice === 'renamed' ? 'success' : 'danger'}
-          role={view.notice === 'renamed' ? 'status' : 'alert'}
-        >
-          {t.notices[view.notice]}
-        </Notice>
-      ) : null}
-      {view.renamable ? changeForm(view, prefix, t) : null}
-    </section>
-  )
-}
-
-/**
- * The way to change the end of the URL while nobody was ever given it: a link
- * ("URL を変える") that opens the field on a press, and the field with its
- * button. It is a details element, so it works with no script, and a refusal
- * of the last change comes back with it open, showing the field again.
- */
-const changeForm = (
-  view: Readonly<{ slug: string; notice: SlugNotice | null }>,
-  prefix: string | null,
-  t: (typeof text)[Lang],
-) => (
-  <details
-    class="url-change"
-    open={Boolean(view.notice && view.notice !== 'renamed')}
-  >
-    <summary>{t.changeUrl}</summary>
-    <form
-      method="post"
-      action={routeOf('POST /my/slides/:deck/slug', {
-        params: { deck: view.slug },
-      })}
-      data-url-name-form
-    >
-      <PageField id="url-name" label={t.urlName} note={t.renamableNote}>
-        <PageInputGroup prefix={prefix ?? ''}>
+  if (!view.renamable) return ''
+  const refused = refusedByField(view)
+  return editItem(
+    {
+      id: 'url',
+      name: t.urlName,
+      value: `…/${view.slug}`,
+      open: refused || open === 'url',
+    },
+    <>
+      {refused && view.notice ? slugNotice(view.notice, lang) : null}
+      <form
+        method="post"
+        action={routeOf('POST /my/slides/:deck/slug', {
+          params: { deck: view.slug },
+        })}
+        data-url-name-form
+      >
+        <PageInputGroup prefix={urlPrefixOf(view.shareUrl, view.slug) ?? ''}>
           <PageInput
             {...fieldState('url-name', { note: true })}
             name="slug"
+            aria-label={t.end}
             required
             maxlength={64}
             pattern={SLUG_PATTERN}
@@ -132,8 +132,11 @@ const changeForm = (
             value={view.slug}
           />
         </PageInputGroup>
-      </PageField>
-      <PageButton variant="outline">{t.change}</PageButton>
-    </form>
-  </details>
-)
+        <p class="field-note" id="url-name-note">
+          {t.renamableNote}
+        </p>
+        <PageButton>{t.change}</PageButton>
+      </form>
+    </>,
+  )
+}

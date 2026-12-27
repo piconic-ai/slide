@@ -1,0 +1,189 @@
+import { afterEach, expect, test, vi } from 'vitest'
+import { LEAVE_EVENT } from '../drops/leave-event'
+import { bindTextItem } from './text-item-client'
+
+/** A part of the page, with what is inside it by the selectors that ask for it. */
+class FakeElement extends EventTarget {
+  hidden = true
+  constructor(readonly inside: Record<string, unknown> = {}) {
+    super()
+  }
+  querySelector = (selector: string) => this.inside[selector] ?? null
+  closest = (selector: string) => this.inside[selector] ?? null
+  contains = (other: unknown) => Object.values(this.inside).includes(other)
+  focus = vi.fn()
+}
+
+class FakeField extends FakeElement {
+  defaultValue = 'Saved'
+  value = 'Saved'
+  form = new FakeElement()
+  focused = false
+  override focus = vi.fn(() => void (this.focused = true))
+  setSelectionRange = vi.fn()
+  matches = () => this.focused
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+function setup() {
+  vi.stubGlobal('Element', FakeElement)
+  const field = new FakeField()
+  const summary = new FakeElement()
+  const giveUp = new FakeElement()
+  const note = new FakeElement()
+  const revert = new FakeElement()
+  const page = new FakeElement()
+  const item = Object.assign(
+    new FakeElement({
+      '#deck-title': field,
+      summary,
+      '[data-give-up]': giveUp,
+      '[data-not-saved]': note,
+      revert,
+    }),
+    { open: false, ownerDocument: page },
+  )
+  const told: boolean[] = []
+  const unbind = bindTextItem(
+    item as unknown as HTMLDetailsElement,
+    'deck-title',
+    (isSaved) => told.push(isSaved),
+  )
+  /** Sends an event that a part of the page may stop, and says whether it did. */
+  const stops = (type: string, about: object = {}) => {
+    const event = new Event(type, { cancelable: true })
+    for (const [name, value] of Object.entries(about))
+      Object.defineProperty(event, name, { value })
+    page.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  const type = (value: string) => {
+    field.value = value
+    field.dispatchEvent(new Event('input'))
+  }
+  const press = (part: FakeElement) =>
+    part.dispatchEvent(new Event('click', { cancelable: true }))
+  const link = (more: object = {}) =>
+    new FakeElement({ 'a[href]': { target: '', dataset: {}, ...more } })
+  return {
+    item,
+    field,
+    summary,
+    giveUp,
+    note,
+    revert,
+    told,
+    unbind,
+    stops,
+    type,
+    press,
+    link,
+  }
+}
+
+test('F03-AC258: Given a line, When it is pressed, Then it is ready to be written in at its end, and closes at the next press', () => {
+  const v = setup()
+  expect(v.giveUp.hidden).toBe(false)
+  v.press(v.summary)
+  expect(v.item.open).toBe(true)
+  expect(v.field.focus).toHaveBeenCalledTimes(1)
+  expect(v.field.setSelectionRange).toHaveBeenCalledWith(5, 5)
+  v.press(v.summary)
+  expect(v.item.open).toBe(false)
+  expect(v.field.focus).toHaveBeenCalledTimes(1)
+})
+
+test('F03-AC258: Given what is typed, When it is given up, Then the field has what is saved again and the line closes', () => {
+  const v = setup()
+  v.press(v.summary)
+  v.type('Other')
+  v.press(v.giveUp)
+  expect(v.told).toEqual([true, false, true])
+  expect(v.field.value).toBe('Saved')
+  expect(v.item.open).toBe(false)
+  expect(v.summary.focus).toHaveBeenCalledTimes(1)
+})
+
+test('F03-AC258: Given nothing typed, When another form is sent, a link is pressed or a file is taken, Then it goes on', () => {
+  const v = setup()
+  expect(v.stops('submit', { target: new FakeElement() })).toBe(false)
+  expect(v.stops('click', { target: v.link() })).toBe(false)
+  expect(v.stops(LEAVE_EVENT)).toBe(false)
+  expect(v.note.hidden).toBe(true)
+})
+
+test('F03-AC258: Given words that are not saved, When something would lose them, Then it is stopped, and the line opens and says why until they are given up', () => {
+  const v = setup()
+  v.type('Other')
+  expect(v.stops('submit', { target: new FakeElement() })).toBe(true)
+  expect(v.item.open).toBe(true)
+  expect(v.note.hidden).toBe(false)
+  // The cursor is left where it is in a field that is being written in.
+  expect(v.stops('click', { target: v.link() })).toBe(true)
+  expect(v.stops(LEAVE_EVENT)).toBe(true)
+  expect(v.field.focus).toHaveBeenCalledTimes(1)
+  v.press(v.giveUp)
+  expect(v.note.hidden).toBe(true)
+  expect(v.stops('submit', { target: new FakeElement() })).toBe(false)
+})
+
+test('F03-AC258: Given words that are not saved, When they are saved, replaced by the button of their own line, or left alone, Then nothing is stopped', () => {
+  const v = setup()
+  v.type('Other')
+  expect(v.stops('submit', { target: v.field.form })).toBe(false)
+  expect(v.stops('submit', { submitter: v.revert })).toBe(false)
+  for (const link of [{ target: '_blank' }, { dataset: { bfRouter: 'false' } }])
+    expect(v.stops('click', { target: v.link(link) })).toBe(false)
+  expect(v.stops('click', { target: v.link(), metaKey: true })).toBe(false)
+  expect(v.stops('click', { target: new FakeElement() })).toBe(false)
+  expect(v.note.hidden).toBe(true)
+})
+
+test.each([
+  ['given up', (v: ReturnType<typeof setup>) => v.press(v.giveUp)],
+  [
+    'put back by hand and left',
+    (v: ReturnType<typeof setup>) => {
+      v.type('Saved')
+      v.field.dispatchEvent(new Event('blur'))
+    },
+  ],
+  [
+    'put back by hand and closed',
+    (v: ReturnType<typeof setup>) => {
+      v.type('Saved')
+      v.press(v.summary)
+    },
+  ],
+])(
+  'F03-AC258: Given a version that arrived while words were typed, When they are %s, Then the page is read anew, once',
+  (_how, settle) => {
+    const v = setup()
+    const readAnew = vi.fn()
+    v.type('Other')
+    expect(v.stops(LEAVE_EVENT, { detail: readAnew })).toBe(true)
+    // What is stopped later does not take its place, and is not done later.
+    expect(v.stops(LEAVE_EVENT)).toBe(true)
+    v.field.dispatchEvent(new Event('blur'))
+    expect(readAnew).not.toHaveBeenCalled()
+    settle(v)
+    expect(readAnew).toHaveBeenCalledTimes(1)
+    v.press(v.giveUp)
+    expect(readAnew).toHaveBeenCalledTimes(1)
+  },
+)
+
+test('Given a line that is gone, or without its parts, When something is sent, Then nobody stops it', () => {
+  const v = setup()
+  v.type('Other')
+  v.unbind()
+  expect(v.stops('submit', { target: new FakeElement() })).toBe(false)
+  expect(() =>
+    bindTextItem(
+      new FakeElement() as unknown as HTMLDetailsElement,
+      'deck-title',
+      () => {},
+    )(),
+  ).not.toThrow()
+})

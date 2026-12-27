@@ -18,7 +18,7 @@ export default defineArticle({
         <ol>
           <li>「スライドの管理」で、受け取りたいスライドを開きます。</li>
           <li>
-            「ダウンロード」の枠で、「公開中の版(zip)」を押します。公開中の版より新しい版を置いてあるときは、「準備済みの版(zip)」も出ます。
+            「ダウンロード」を開き、「公開中の版(zip)」を押します。公開中の版より新しい版を置いてあるときは、「準備済みの版(zip)」も出ます。
           </li>
           <li>
             記事を書いてあるスライドでは「記事(Markdown)」も、どのスライドでも「スライドの情報(JSON)」も受け取れます。
@@ -74,9 +74,9 @@ export default defineArticle({
         <ol>
           <li>Open the slide you want from “Your slides”.</li>
           <li>
-            In the “Download” frame, press “Published version (zip)”. If you
-            have put up a newer version than the public one, “Prepared version
-            (zip)” is there too.
+            Open “Download” and press “Published version (zip)”. If you have put
+            up a newer version than the public one, “Prepared version (zip)” is
+            there too.
           </li>
           <li>
             If the slide has an article you can also take “Article (Markdown)”,

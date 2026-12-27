@@ -8,6 +8,7 @@ import { bodyLength } from '../../../../articles/article'
 import { readArticle } from '../../../../articles/store'
 import { defineHandler } from '@/zero/server'
 import { currentOwner } from '../../../../auth/owner-middleware'
+import { openingItemOf } from '../../../../decks/edit-items'
 import { deckPageBody, deckPageTitle } from '../../../../decks/deck-page'
 import { externalUrlOf } from '../../../../decks/own-decks'
 import { coloursOf } from '../../../../decks/slide-colours'
@@ -42,7 +43,6 @@ import {
 import { readTakedown } from '../../../../publication/takedown-store'
 import {
   deckPathSchema,
-  deckNameOf,
   OwnDeckSummary,
   sourceViewOf,
   shareUrlOf,
@@ -100,7 +100,7 @@ export default defineHandler({ param: deckPathSchema })(async (
     listDeckEvents(c.env.DB, deck.id),
     listShownLinks(c.env.DB, deck.id),
   ])
-  const name = metadata?.manual_title ?? deckNameOf(summary, deck.slug)
+  const name = metadata?.manual_title ?? metadata?.title ?? deck.slug
   return privatePage(
     c,
     deckPageTitle(lang),
@@ -152,6 +152,7 @@ export default defineHandler({ param: deckPathSchema })(async (
           latest,
           result: parseResult(c.req.query('result')),
           delivery: contentBase !== null,
+          now: Date.now(),
         },
         downloads: slideDownloadLinks(
           {
@@ -162,6 +163,7 @@ export default defineHandler({ param: deckPathSchema })(async (
           lang,
         ),
       },
+      openingItemOf(c.req.query('item')),
       lang,
     ),
     200,

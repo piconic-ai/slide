@@ -1,8 +1,8 @@
-import { routeOf } from '@/zero/shared'
 import { privatePage } from '../../../../../site/private-page-routes'
 import { csrf } from 'hono/csrf'
 import { defineHandler } from '@/zero/server'
 import { requireOwner } from '../../../../../auth/owner-middleware'
+import { itemPath } from '../../../../../decks/edit-items'
 import { deckTitles, notFoundBody } from '../../../../../decks/pages'
 import { resolveDeck } from '../../../../../decks/store'
 import { langOf } from '../../../../../site/lang'
@@ -40,13 +40,7 @@ export default defineHandler({ param: deckPathSchema })(
       await c.req.parseBody(),
     )
     if (!changes.ok)
-      return c.redirect(
-        routeOf('GET /my/slides/:deck', {
-          params: { deck: deck.slug },
-          query: { links: 'kind' },
-        }) + '#links',
-        303,
-      )
+      return c.redirect(itemPath(deck.slug, 'links', { links: 'kind' }), 303)
     for (const change of changes.changes) {
       const kinding = kindedOf(change.kind, change.url)
       if (!kinding) continue
@@ -73,10 +67,6 @@ export default defineHandler({ param: deckPathSchema })(
       if (kinding.kind === 'event')
         await readCalendarsForEventSoon(c.env, waitUntilOf(c), kinding.event)
     }
-    return c.redirect(
-      routeOf('GET /my/slides/:deck', { params: { deck: deck.slug } }) +
-        '#links',
-      303,
-    )
+    return c.redirect(itemPath(deck.slug, 'links'), 303)
   },
 )

@@ -1,11 +1,11 @@
 /** @jsxImportSource hono/jsx */
+import type { Child } from 'hono/jsx'
 import { PageButton } from '@/components/ui/button/server'
 import { StatusChip } from '@/components/StatusChip'
 import {
   hiddenRevision,
   panelText,
   publicationAction,
-  publicationNotices,
   viewerLink,
   type PanelView,
 } from '../publication/panel'
@@ -14,61 +14,63 @@ import {
   type VersionRow,
   type VersionRowKind,
 } from '../publication/version-rows'
-import { dayFormats } from '../share/dates'
+import { noteDate } from '../share/dates'
 import type { Handle } from '../share/handle'
 import { ownerViewerPath } from '../share/path'
 import { FrameHelpMark } from '@/components/FrameHelpMark'
 import { DropZone } from '@/components/DropZone'
 import { messages, type Lang } from '../site/i18n'
 import type { DeckSlug } from './deck-id'
+import { editRow } from './edit-item'
 
 const text = messages({
   ja: {
-    heading: 'スライド',
-    kinds: {
-      visible: '読者に見えている版',
-      unpublished: 'まだ公開していない版',
-      stopped: '止める前に見えていた版',
-      newer: 'まだ公開していない新しい版',
-    } satisfies Record<VersionRowKind, string>,
+    publication: '公開',
+    version: '新しい版',
+    received: {
+      visible: (day: Child) => <>{day}の版</>,
+      unpublished: (day: Child) => <>{day}の版</>,
+      stopped: (day: Child) => <>止める前の版({day})</>,
+      newer: (day: Child) => <>{day}の版</>,
+    } satisfies Received,
     buttons: {
       visible: '公開を止める',
       unpublished: '公開する',
       stopped: 'もう一度公開する',
       newer: 'この版を公開する',
     } satisfies Record<VersionRowKind, string>,
-    received: (day: string) => `${day}に受け取り`,
     view: '見る',
-    preview: '作者用プレビュー',
-    dropTitle: '新しい版をドロップ',
+    dropTitle: 'ここにドロップもできます',
     dropNote: '共有 URL は変わりません。記事と関連リンクも残ります。',
     firstDropTitle: 'スライドをドロップ',
     firstDropNote: '置くと、ここから公開できます。',
   },
   en: {
-    heading: 'Slides',
-    kinds: {
-      visible: 'Version readers see',
-      unpublished: 'Version not published yet',
-      stopped: 'Version readers saw before you stopped',
-      newer: 'New version, not published yet',
-    } satisfies Record<VersionRowKind, string>,
+    publication: 'Publishing',
+    version: 'New version',
+    received: {
+      visible: (day: Child) => <>Version of {day}</>,
+      unpublished: (day: Child) => <>Version of {day}</>,
+      stopped: (day: Child) => <>The version before you stopped ({day})</>,
+      newer: (day: Child) => <>Version of {day}</>,
+    } satisfies Received,
     buttons: {
       visible: 'Stop publishing',
       unpublished: 'Publish',
       stopped: 'Publish again',
       newer: 'Publish this version',
     } satisfies Record<VersionRowKind, string>,
-    received: (day: string) => `Received on ${day}`,
     view: 'View',
-    preview: 'Author preview',
-    dropTitle: 'Drop a new version',
+    dropTitle: 'You can also drop a file here',
     dropNote:
       'The share link stays the same. The article and related links stay too.',
     firstDropTitle: 'Drop your slides',
     firstDropNote: 'Then you can publish them here.',
   },
 })
+
+/** What a line says of its version, around the day it was received. */
+type Received = Record<VersionRowKind, (day: Child) => Child>
 
 /**
  * The form of a row's one button. Stopping is the quiet choice; publishing
@@ -103,108 +105,133 @@ function rowForm(
  * opens as readers see it, at the plain address; any other version names
  * itself in the address. Nothing without a handle or a content origin.
  */
-function viewControl(
+const viewHref = (
   deck: DeckSlug,
   handle: Handle | null,
+  view: PanelView,
+  row: VersionRow | undefined,
+) =>
+  row === undefined || handle === null || !view.delivery
+    ? null
+    : ownerViewerPath(
+        handle,
+        deck,
+        row.kind === 'visible' ? null : row.version.deploymentId,
+      )
+
+const rowsOf = (view: PanelView) =>
+  view.takedown
+    ? []
+    : versionRows(view.state.publication, view.pointed, view.latest)
+
+/**
+ * Where the preview's "view" leads: the version the publication points at,
+ * which the first line is about (F03-AC256).
+ */
+export const firstVersionHref = (
+  deck: DeckSlug,
+  handle: Handle | null,
+  view: PanelView,
+) => viewHref(deck, handle, view, rowsOf(view)[0])
+
+function versionLine(
+  deck: DeckSlug,
   view: PanelView,
   row: VersionRow,
-  label: string,
-) {
-  if (handle === null || !view.delivery) return ''
-  const version = row.kind === 'visible' ? null : row.version.deploymentId
-  return viewerLink(ownerViewerPath(handle, deck, version), label)
-}
-
-function versionItem(
-  deck: DeckSlug,
-  handle: Handle | null,
-  view: PanelView,
-  rows: readonly VersionRow[],
-  index: number,
+  /** One primary button shows at a time. */
+  primary: boolean,
+  /** The state of publication, on the first line only; where to see it, on the other. */
+  extra: Readonly<{ chip?: Child; href?: string | null }>,
   lang: Lang,
 ) {
   const t = text[lang]
-  const row = rows[index] as VersionRow
-  const kind = view.state.publication.kind
   const at = new Date(row.version.readyAt * 1000)
-  const primary =
-    row.action === 'pause' ? false : index === 0 || rows[0]?.action === 'pause'
   return (
-    <li class="version-row" data-version-row={row.kind}>
-      <div class="version-row-text">
-        <span class="version-row-name">
-          <span class="version-row-kind">{t.kinds[row.kind]}</span>{' '}
-          {index === 0 ? (
-            <StatusChip state={kind}>{panelText[lang].states[kind]}</StatusChip>
-          ) : null}
+    <div class="version-line" data-version-row={row.kind}>
+      <p class="edit-row-text">
+        {extra.chip}{' '}
+        <span class="edit-row-note">
+          {t.received[row.kind](
+            <time datetime={at.toISOString()}>
+              {noteDate(lang, at.getTime(), view.now)}
+            </time>,
+          )}
         </span>
-        <span class="version-row-date">
-          <time datetime={at.toISOString()}>
-            {t.received(dayFormats[lang].format(at))}
-          </time>
-        </span>
-      </div>
-      {viewControl(
-        deck,
-        handle,
-        view,
-        row,
-        row.kind === 'unpublished' || row.kind === 'stopped'
-          ? t.preview
-          : t.view,
-      )}
+      </p>
+      {extra.href ? viewerLink(extra.href, t.view) : null}
       {rowForm(deck, view, row, primary, t.buttons[row.kind])}
-    </li>
+    </div>
   )
 }
 
 /**
- * The slide frame of a slide's page, right under the title: what readers
- * see and what can change it, in one place. From the top:
+ * What readers see and what can change it, as the first two lines of a slide's
+ * page (F02-AC73):
  *
- * - the notices: the last outcome, the operator's takedown, no content origin;
- * - the versions, at most two rows. The first is the one publication points
- *   at, with the tag that says where publication stands and the one button
- *   that changes it; the second, a newer version with the button that
- *   publishes it. An operator's takedown refuses every action, so it shows
- *   neither rows nor tag;
- * - the drop zone, for a new version.
+ * - "公開": the version the publication points at, with the tag that says where
+ *   publication stands and the one button that changes it;
+ * - "新しい版": a newer version with the button that publishes it, if there is
+ *   one, and where the next one is dropped.
  *
- * Each version is published by one button only, on its own row.
+ * Each version is published by one button only. An operator's takedown refuses
+ * every action, so it leaves only the place to drop a version; and with none
+ * received that place is all there is, and large.
  */
-export function slideFrame(
+export function versionRowsOf(
   deck: DeckSlug,
   handle: Handle | null,
   view: PanelView,
   lang: Lang,
 ) {
-  const rows = versionRows(view.state.publication, view.pointed, view.latest)
-  const received = view.latest !== null || view.pointed !== null
   const t = text[lang]
-  const shown = view.takedown ? [] : rows
+  const [first, newer] = rowsOf(view)
+  const received = view.latest !== null || view.pointed !== null
+  const kind = view.state.publication.kind
   return (
-    <section
-      class="panel panel-with-help"
-      data-deck-frame="slide"
-      aria-labelledby="slide-heading"
-    >
-      <h2 id="slide-heading">{t.heading}</h2>
-      <FrameHelpMark mark="deck-slide" lang={lang} />{' '}
-      {publicationNotices(view, lang)}
-      {shown.length ? (
-        <ul class="version-rows">
-          {shown.map((_, index) =>
-            versionItem(deck, handle, view, shown, index, lang),
-          )}
-        </ul>
-      ) : null}
-      <DropZone
-        lang={lang}
-        placement={received ? 'replace' : 'first'}
-        slug={deck}
-        title={received ? t.dropTitle : t.firstDropTitle}
-        note={received ? t.dropNote : t.firstDropNote}
-      />
-    </section>
+    <>
+      {first &&
+        editRow(
+          {
+            frame: 'publication',
+            name: t.publication,
+            help: <FrameHelpMark mark="deck-slide" lang={lang} />,
+          },
+          versionLine(
+            deck,
+            view,
+            first,
+            first.action !== 'pause',
+            {
+              chip: (
+                <StatusChip state={kind}>
+                  {panelText[lang].states[kind]}
+                </StatusChip>
+              ),
+            },
+            lang,
+          ),
+        )}
+      {editRow(
+        { frame: 'version', name: t.version },
+        <>
+          {newer &&
+            versionLine(
+              deck,
+              view,
+              newer,
+              first?.action === 'pause',
+              { href: viewHref(deck, handle, view, newer) },
+              lang,
+            )}
+          <DropZone
+            lang={lang}
+            placement={received ? 'replace' : 'first'}
+            slug={deck}
+            title={received ? t.dropTitle : t.firstDropTitle}
+            note={received ? t.dropNote : t.firstDropNote}
+          />
+        </>,
+      )}
+    </>
   )
 }

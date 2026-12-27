@@ -61,9 +61,9 @@ const page = async (lang = 'ja', slug = 'talk') =>
     ).text()
   ).replace(/\s+/g, ' ')
 const frame = (body: string, name: string) =>
-  new RegExp(`<section[^>]*data-deck-frame="${name}"[\\s\\S]*?</section>`).exec(
-    body,
-  )?.[0] ?? ''
+  new RegExp(
+    `<(details|section)[^>]*data-deck-frame="${name}"[\\s\\S]*?</\\1>`,
+  ).exec(body)?.[0] ?? ''
 const kinds = async () => (await listLinks(db, 'talk')).map((link) => link.kind)
 
 test('F27-AC87: Given the add form, When the slide page opens, Then it has no choice of kind, in either language', async () => {
@@ -108,7 +108,9 @@ test('F27-AC90: F45-AC37: Given links of the slide, When kinds are saved to the 
     [`kind-${night!.id}`]: 'video',
   })
   expect(response.status).toBe(303)
-  expect(response.headers.get('Location')).toBe('/my/slides/talk#links')
+  expect(response.headers.get('Location')).toBe(
+    '/my/slides/talk?item=links#links',
+  )
   expect(await kinds()).toEqual(['event', 'video', 'event'])
   const links = frame(await page(), 'links')
   expect(
@@ -125,7 +127,7 @@ test('F27-AC90: Given a kind that is none of the four, When it is saved, Then no
     [`kind-${a!.id}`]: 'podcast',
   })
   expect(response.headers.get('Location')).toBe(
-    '/my/slides/talk?links=kind#links',
+    '/my/slides/talk?links=kind&item=links#links',
   )
   expect(await kinds()).toEqual(['other'])
 })
@@ -160,6 +162,7 @@ test("F29-AC29: Given a link that goes into a community, a link whose page of li
   await post('/my/slides/draft/links', { url: 'https://luma.com/x2' })
   const places = async (slug: string, lang = 'ja') =>
     frame(await page(lang, slug), 'links')
+      .split('data-deck-frame="placed-pages"')[0]!
       .split('<li class="link-row">')
       .slice(1)
       .map(
@@ -181,7 +184,7 @@ test("F29-AC29: Given a link that goes into a community, a link whose page of li
   expect(await page()).not.toContain('イベントとして並びます')
 })
 
-test('F29-AC30: Given links to two events with a page, one of them twice and one in a community, and a link to an event with no public slide, When the slide page opens, Then the frame lists each page once in the order added, with its community, and has no way to choose', async () => {
+test('F29-AC32: Given links to two events with a page, one of them twice and one in a community, and a link to an event with no public slide, When the slide page opens, Then the frame lists each page once in the order added, with its community, and has no way to choose', async () => {
   await seedCommunity(db, {
     id: 5,
     handle: 'kanagawapm',
@@ -208,8 +211,8 @@ test('F29-AC30: Given links to two events with a page, one of them twice and one
         /<a class="link-row-title"[^>]*>([^<]*)</.exec(row)?.[1],
         /<span class="link-row-site"\s*>([^<]*)</.exec(row)?.[1] ?? null,
       ])
-  const pages = frame(await page(), 'placed-pages')
-  expect(pages).toContain('<h2>このスライドが並ぶページ</h2>')
+  const pages = frame(frame(await page(), 'links'), 'placed-pages')
+  expect(pages).toMatch(/<h3\b[^>]*>このスライドが並ぶページ<\/h3>/)
   expect(rows(pages)).toEqual([
     ['/link/luma.com/x1', 'Hono Night #5', null],
     [
@@ -220,8 +223,8 @@ test('F29-AC30: Given links to two events with a page, one of them twice and one
   ])
   expect(pages).toContain('関連リンクから決まるので、ここでは選べません。')
   expect(pages).not.toMatch(/<form|<select|<input|<button/)
-  expect(frame(await page('en'), 'placed-pages')).toContain(
-    '<h2>Pages this slide appears on</h2>',
+  expect(frame(await page('en'), 'placed-pages')).toMatch(
+    /<h3\b[^>]*>Pages this slide appears on<\/h3>/,
   )
   // The draft is on the page of an event another slide made public; the
   // event only it links to has no page.
@@ -231,7 +234,7 @@ test('F29-AC30: Given links to two events with a page, one of them twice and one
   expect(await page()).not.toContain('発表したイベント')
 })
 
-test('F29-AC29: F29-AC30: Given links that are no event, one written with a host a community holds, When the slide page opens, Then its row and the frame name the community, and a link no community holds says nothing', async () => {
+test('F29-AC29: F29-AC32: Given links that are no event, one written with a host a community holds, When the slide page opens, Then its row and the frame name the community, and a link no community holds says nothing', async () => {
   await seedCommunity(db, {
     id: 6,
     handle: 'example',
@@ -256,16 +259,16 @@ test('F29-AC29: F29-AC30: Given links that are no event, one written with a host
   expect(await places('talk')).toEqual(['Example のページに並びます。'])
   expect(await places('talk', 'en')).toEqual(['Listed on the page of Example.'])
   expect(await places('draft')).toEqual(['Example のページに並びます。'])
-  const pages = frame(await page(), 'placed-pages')
+  const pages = frame(frame(await page(), 'links'), 'placed-pages')
   expect(pages).toMatch(
     /<a class="link-row-title" href="\/link\/example\.com\/post" ?>Post<\/a ?> ?<span class="link-row-site" ?>Example</,
   )
   expect(pages.match(/<li class="link-row">/g)).toHaveLength(1)
 })
 
-test('F29-AC30: Given no related link with a page, When the slide page opens, Then the frame says in one sentence that the related links decide the pages', async () => {
+test('F29-AC32: Given no related link with a page, When the slide page opens, Then the frame says in one sentence that the related links decide the pages', async () => {
   await post('/my/slides/talk/links', { url: 'https://youtube.com/watch?v=1' })
-  const pages = frame(await page(), 'placed-pages')
+  const pages = frame(frame(await page(), 'links'), 'placed-pages')
   expect(pages).toContain(
     '<p class="field-note">並ぶページは、関連リンクから決まります。いまは、並ぶページがありません。</p>',
   )
@@ -295,7 +298,7 @@ test.each([
   ['https://vimeo.com/123/abc', '/link/vimeo.com/123/abc'],
   ['https://www.example.com/conf/', '/link/www.example.com/conf'],
 ])(
-  'F29-AC18: Given %s made an event by the tool, When the slide page opens, Then the frame of pages leads to %s, and the slide is listed there',
+  'F29-AC32: Given %s made an event by the tool, When the slide page opens, Then the frame of pages leads to %s, and the slide is listed there',
   async (url, path) => {
     await post('/my/slides/talk/links', { url, title: 'Talk night' })
     const [link] = await listLinks(db, 'talk')

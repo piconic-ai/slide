@@ -9,7 +9,7 @@ export default defineArticle({
     title: '記事を書く',
     lead: () => (
       <>
-        スライドの編集の画面の「記事」の枠で「記事を書く」を押し、Markdown
+        スライドの編集の画面の「記事」で「記事を書く」を押し、Markdown
         で記事を書きます。
       </>
     ),
@@ -21,7 +21,7 @@ export default defineArticle({
         </p>
         <h2>書く場所</h2>
         <p>
-          スライドの編集の画面の「記事」の枠から「記事を書く」(書いたあとは「記事を編集する」)を押すと、記事の編集のページが開きます。入力欄に
+          スライドの編集の画面の「記事」で「記事を書く」(書いたあとは「記事を編集する」)を押すと、記事の編集のページが開きます。入力欄に
           Markdown
           を書きます。画面の上の「ビューアーで見る」を押すと、保存する前の本文で、読者と同じ表示が開きます(「編集に戻る」で、書いていた本文のまま戻れます)。本文は{' '}
           {n.articleChars} 文字までです。
@@ -38,8 +38,8 @@ export default defineArticle({
     title: 'Write an article',
     lead: () => (
       <>
-        On the slide’s edit page, press “Write the article” in the “Article”
-        area and write the article in Markdown.
+        On the slide’s edit page, press “Write the article” beside “Article” and
+        write the article in Markdown.
       </>
     ),
     body: (n) => (
@@ -52,11 +52,11 @@ export default defineArticle({
         <h2>Where to write</h2>
         <p>
           On the edit page of the slides, press “Write the article” (afterwards
-          “Edit the article”) in the “Article” area to open the article page.
-          Type Markdown in the box. “View in viewer” at the top opens the page
-          as readers will see it, drawn from the text you have not saved yet
-          (“Back to editing” returns with the text as it was). The text can have
-          up to {n.articleChars} characters.
+          “Edit the article”) beside “Article” to open the article page. Type
+          Markdown in the box. “View in viewer” at the top opens the page as
+          readers will see it, drawn from the text you have not saved yet (“Back
+          to editing” returns with the text as it was). The text can have up to{' '}
+          {n.articleChars} characters.
         </p>
         <h2>Autosave</h2>
         <p>

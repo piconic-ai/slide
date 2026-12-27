@@ -8,23 +8,23 @@ export default defineArticle({
   ja: {
     title: 'スライドを差し替える',
     lead: () => (
-      <>直した版は、スライドの編集の画面の「スライド」の枠にドロップします。</>
+      <>直した版は、スライドの編集の画面の「新しい版」にドロップします。</>
     ),
     body: () => (
       <p>
         共有 URL
-        は変わりません。公開中の版は、「まだ公開していない新しい版」の行の「この版を公開する」を押すまで変わらないので、発表中に差し替えても、読者に見える版は動きません。
+        は変わりません。公開中の版は、「新しい版」の「この版を公開する」を押すまで変わらないので、発表中に差し替えても、読者に見える版は動きません。
       </p>
     ),
   },
   en: {
     title: 'Replace slides',
-    lead: () => <>Drop the fixed version on “Slides” on the edit page.</>,
+    lead: () => <>Drop the fixed version on “New version” on the edit page.</>,
     body: () => (
       <p>
         The share link stays the same. The public version does not change until
-        you press “Publish this version” on the row of the new version, so
-        replacing slides in the middle of a talk does not move what readers see.
+        you press “Publish this version” beside “New version”, so replacing
+        slides in the middle of a talk does not move what readers see.
       </p>
     ),
   },

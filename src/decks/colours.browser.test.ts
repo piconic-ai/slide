@@ -23,7 +23,7 @@ afterAll(async () => {
 })
 
 test.each([true, false])(
-  'F52-AC2, F52-AC6, F52-AC10: Given the colours of a slide in a browser with scripts: %s, When its author chooses by hand or by the keyboard, Then it is saved, at once or with the button that is there without scripts',
+  'F52-AC2, F52-AC6, F52-AC10, F52-AC14: Given the colours of a slide in a browser with scripts: %s, When its author chooses by hand or by the keyboard, Then it is saved, at once or with the button that is there without scripts',
   async (scripts) => {
     await env.DB.prepare("UPDATE decks SET colours = 'grape'").run()
     const saved = () =>
@@ -47,6 +47,29 @@ test.each([true, false])(
       const pair = (name: string) => frame.getByRole('radio', { name })
       const button = frame.getByRole('button', { name: 'Save' })
       await stylesApplied(page)
+      const summary = frame.locator('summary')
+      expect(await summary.innerText()).toContain('Grape')
+      await summary.click()
+      // As many to a row as there is room for, and no name over the next.
+      for (const [width, columns] of [
+        [320, 3],
+        [961, 2],
+        [1280, 4],
+      ] as const) {
+        await page.setViewportSize({ width, height: 800 })
+        const names = await frame
+          .locator('.colour-name')
+          .evaluateAll((all) =>
+            all.map((name) => name.getBoundingClientRect().toJSON() as DOMRect),
+          )
+        for (let first = 0; first < names.length; first += columns) {
+          const row = names.slice(first, first + columns)
+          expect(new Set(row.map(({ top }) => Math.round(top))).size).toBe(1)
+          for (const [n, next] of row.slice(1).entries())
+            expect(next.left).toBeGreaterThan(row[n]!.right)
+        }
+        expect(names[columns]!.top).toBeGreaterThan(names[0]!.bottom)
+      }
       if (scripts) {
         // The script of the choices is on its way, and may never come.
         await pair('Ramune').click()
@@ -73,6 +96,7 @@ test.each([true, false])(
       if (!scripts) await button.click()
       await expect.poll(saved).toBe('strawberry-milk')
       expect(await pair('Strawberry milk').isChecked()).toBe(true)
+      await expect.poll(() => summary.innerText()).toContain('Strawberry milk')
       if (!scripts) return
 
       // What could not be saved is not left standing, and can be tried again.

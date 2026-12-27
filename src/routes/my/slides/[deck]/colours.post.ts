@@ -1,9 +1,9 @@
 import { csrf } from 'hono/csrf'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
-import { routeOf } from '@/zero/shared'
 import { defineHandler } from '@/zero/server'
 import { requireOwner } from '../../../../auth/owner-middleware'
+import { itemPath } from '../../../../decks/edit-items'
 import { chooseColours } from '../../../../decks/colours-store'
 import { deckPathSchema } from '../../../../decks/shared-routes'
 import { SLIDE_COLOURS } from '../../../../decks/slide-colours'
@@ -27,12 +27,7 @@ export default defineHandler({
   const choice = choiceSchema.safeParse(await c.req.parseBody({ all: true }))
   if (choice.success)
     await chooseColours(c.env.DB, { deckId: deck.id, owner, ...choice.data })
-  if (!acceptsJson(c))
-    return c.redirect(
-      routeOf('GET /my/slides/:deck', { params: { deck: deck.slug } }) +
-        '#colours',
-      303,
-    )
+  if (!acceptsJson(c)) return c.redirect(itemPath(deck.slug, 'colours'), 303)
   if (choice.success) return choice.data
   throw new HTTPException(400, {
     res: c.json({ error: 'unknown_colours' }, 400),

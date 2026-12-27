@@ -17,7 +17,7 @@ export default defineArticle({
     title: 'スライドを削除する',
     lead: () => (
       <>
-        スライドの編集の画面のいちばん下にある「スライドを削除」の枠で、URL
+        スライドの編集の画面のいちばん下にある「削除」を開き、URL
         の末尾を入力して「スライドを削除」を押すと、共有 URL
         がすぐに読めなくなります。
       </>
@@ -28,9 +28,7 @@ export default defineArticle({
           <li>
             「スライドの管理」で、削除したいスライドの「編集する」を押します。
           </li>
-          <li>
-            スライドの編集の画面のいちばん下の「スライドを削除」の枠を開きます。
-          </li>
+          <li>スライドの編集の画面のいちばん下の「削除」を押して開きます。</li>
           <li>
             「確認のため、URL
             の末尾」の欄に、欄の見出しに出ている名前を入力します。外部の資料のスライドでは、見出しに共有
@@ -102,9 +100,8 @@ export default defineArticle({
     title: 'Delete slides',
     lead: () => (
       <>
-        At the bottom of the edit page, type the end of the URL in the frame
-        “Delete these slides” and press “Delete slides”, and the share URL stops
-        working at once.
+        At the bottom of the edit page, open “Delete”, type the end of the URL
+        and press “Delete slides”, and the share URL stops working at once.
       </>
     ),
     body: (n) => (
@@ -113,10 +110,7 @@ export default defineArticle({
           <li>
             On “Your slides”, press “Edit” on the slides you want to delete.
           </li>
-          <li>
-            At the bottom of the edit page, find the frame “Delete these
-            slides”.
-          </li>
+          <li>At the bottom of the edit page, press “Delete” to open it.</li>
           <li>
             In the field “To confirm, type the end of the URL”, type the name
             shown in the field’s label. For an external document, the label

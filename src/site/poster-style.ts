@@ -161,9 +161,13 @@ export const posterStyle = html`<style>
   /* Colours to choose from (components/SlideColourChoice.tsx): the page of the
      slide made small, with the discs on two corners of the slide and its height
      as their radius. */
+  /* Four to a row, and fewer where a name would lie over the next. */
   .colour-choice > fieldset {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(max(100px, (100% - 50px) / 4), 1fr)
+    );
     gap: 20px 16px;
     min-width: 0;
     margin: 0;
@@ -286,7 +290,10 @@ export const posterStyle = html`<style>
   }
   @media (max-width: 760px) {
     .colour-choice > fieldset {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(
+        auto-fill,
+        minmax(max(84px, (100% - 26px) / 3), 1fr)
+      );
       gap: 16px 12px;
     }
     .colour-name {

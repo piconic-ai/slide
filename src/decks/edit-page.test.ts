@@ -40,8 +40,14 @@ const page = async (lang = 'ja') => {
 }
 const frameOf = (body: string, name: string) =>
   new RegExp(
-    `<section[^>]*data-deck-frame="${name}"[^>]*>(.*?)</section>`,
-  ).exec(body)?.[1] ?? ''
+    `<(section|details)[^>]*data-deck-frame="${name}"[^>]*>.*?</\\1>`,
+  ).exec(body)?.[0] ?? ''
+
+const lookOf = (body: string) =>
+  body.slice(
+    body.indexOf('data-deck-frame="look"'),
+    body.indexOf('class="edit-items"'),
+  )
 
 let revision = 0
 async function act(fields: Record<string, string>) {
@@ -67,16 +73,19 @@ beforeEach(() => {
   revision = 0
 })
 
-test('F03-AC240 and F02-AC55: Given a slide with a received version, When its page opens, Then the frames come in the order title, slides, share URL, colours, article, related links, events presented at, downloads, deletion, with no publication or new-version frame', async () => {
+test('F03-AC257, F02-AC73 and F36-AC59: Given a received version, When editing, Then the reader view precedes the ordered items and the related pages are inside links', async () => {
   await seedDeployment(db, 'talk')
   const body = await page()
   const order = [...body.matchAll(/data-deck-frame="([a-z-]+)"/g)].map(
     (match) => match[1],
   )
   expect(order).toEqual([
+    'look',
+    'publication',
+    'version',
     'title',
-    'slide',
-    'share-url',
+    'description',
+    'url',
     'colours',
     'article',
     'links',
@@ -84,28 +93,54 @@ test('F03-AC240 and F02-AC55: Given a slide with a received version, When its pa
     'downloads',
     'delete',
   ])
-  expect(frameOf(body, 'slide')).toMatch(/<h2[^>]*>スライド<\/h2>/)
-  expect(frameOf(await page('en'), 'slide')).toMatch(/<h2[^>]*>Slides<\/h2>/)
-  expect(body).not.toMatch(/<h2[^>]*>(公開|新しい版)<\/h2>/)
+  expect(frameOf(body, 'links')).toContain('data-deck-frame="placed-pages"')
+  for (const [item, path] of [
+    ['publication', '/help/slides'],
+    ['article', '/help/articles'],
+    ['links', '/help/articles/related-links'],
+    ['downloads', '/help/account/export-slide'],
+  ] as const) {
+    const row = frameOf(body, item)
+    const mark = `href="${path}"`
+    expect(row.split(mark)).toHaveLength(2)
+    if (row.startsWith('<details'))
+      expect(row.indexOf(mark)).toBeGreaterThan(row.indexOf('</summary>'))
+    else
+      expect(row.indexOf(mark)).toBeLessThan(
+        row.indexOf('class="edit-row-body"'),
+      )
+  }
+  for (const [html, publication, version] of [
+    [body, '公開', '新しい版'],
+    [await page('en'), 'Publishing', 'New version'],
+  ] as const) {
+    expect(frameOf(html, 'publication')).toContain(`>${publication}</h2>`)
+    expect(frameOf(html, 'version')).toContain(`>${version}</h2>`)
+    expect(
+      html.match(/<details class="edit-item" name="edit-item"/g),
+    ).toHaveLength(7)
+  }
 })
 
-test('F03-AC157 and F02-AC64: Given a received version, When the page opens in either language, Then it has no preview of the slides and no viewer button by the title', async () => {
-  await seedDeployment(db, 'talk')
-  for (const body of [await page(), await page('en')]) {
-    expect(body).not.toContain('data-deck-frame="preview"')
-    expect(body).not.toMatch(/<img\b[^>]*\sdata-cover(?:[=\s>])/u)
-    const head =
-      /<div class="deck-head"[^>]*>(.*?)<\/div>/.exec(body)?.[1] ?? ''
-    expect(head).toContain('<h1')
-    expect(head).not.toContain('<a')
-    expect(body).not.toContain('ビューアーで見る')
-    expect(body).not.toContain('View in viewer')
+test('F03-AC256 and F02-AC77: Given a received version, When editing in either language, Then the reader view shows the title and opens that version', async () => {
+  const id = await seedDeployment(db, 'talk')
+  for (const [body, heading, preview, view] of [
+    [await page(), 'スライドの編集', '読む人に見えるところ', '見る'],
+    [await page('en'), 'Edit slide', 'What readers see', 'View'],
+  ] as const) {
+    expect(body).toContain(`<h1>${heading}</h1>`)
+    const look = withoutBfMarks(lookOf(body))
+    expect(look).toContain(preview)
+    expect(look).toMatch(/class="edit-look-title"[^>]*>\s*talk\s*</)
+    expect(look).toContain(`href="/@owner/talk?v=${id}"`)
+    expect(look).toContain(`>${view}</a>`)
+    expect(frameOf(body, 'title')).not.toContain('href="/@owner/talk')
   }
 })
 
 const firstRowOf = (body: string) =>
-  /<li class="version-row"[^>]*>(.*?)<\/li>/.exec(
-    frameOf(body, 'slide'),
+  /<div class="version-line" data-version-row="[^"]+">(.*?)<\/div>/.exec(
+    frameOf(body, 'publication'),
   )?.[1] ?? ''
 
 test.each([
@@ -113,14 +148,14 @@ test.each([
   ['public', '公開中', 'Public'],
   ['paused', '公開を止めています', 'Publishing is stopped'],
 ] as const)(
-  'F02-AC58: Given a %s slide, When the page opens in either language, Then the first version row has the state tag beside the version name',
+  'F02-AC74: Given a %s slide, When the page opens in either language, Then the first version row has the state tag beside the date',
   async (kind, ja, en) => {
     const id = await seedDeployment(db, 'talk')
     if (kind !== 'draft') await act({ action: 'publish', deploymentId: id })
     if (kind === 'paused') await act({ action: 'pause' })
     const tag = (text: string) =>
       new RegExp(
-        `<span class="version-row-kind">[^<]*</span>\\s*<span class="status-chip status-${kind}"\\s*>\\s*${text}\\s*</span\\s*>`,
+        `<span class="status-chip status-${kind}"\\s*>\\s*${text}\\s*</span\\s*>\\s*<span class="edit-row-note">[^<]*<time `,
       )
     expect(withoutClientData(firstRowOf(await page()))).toMatch(tag(ja))
     expect(withoutClientData(firstRowOf(await page('en')))).toMatch(tag(en))
@@ -128,24 +163,28 @@ test.each([
 )
 
 test.each([
-  ['draft', 'まだ公開していない版', '公開する'],
-  ['public', '読者に見えている版', '公開を止める'],
-  ['paused', '止める前に見えていた版', 'もう一度公開する'],
+  ['draft', 'unpublished', '公開する'],
+  ['public', 'visible', '公開を止める'],
+  ['paused', 'stopped', 'もう一度公開する'],
 ] as const)(
-  'F02-AC59 and F02-AC60: Given a %s slide, When the page opens, Then the first row is named for it, ends with the one button that changes where publication stands, and has no sentence about what readers can do',
+  'F02-AC74 and F02-AC76: Given a %s slide, When the page opens, Then the publication row dates the version, ends with the one button that changes where publication stands, and has no sentence about what readers can do',
   async (kind, name, button) => {
     const id = await seedDeployment(db, 'talk')
     if (kind !== 'draft') await act({ action: 'publish', deploymentId: id })
     if (kind === 'paused') await act({ action: 'pause' })
-    const row = firstRowOf(await page())
+    const body = await page()
+    const row = firstRowOf(body)
+    expect(rowsOf(body)).toEqual([name])
     expect(row).toMatch(
-      new RegExp(`<span class="version-row-kind">${name}</span>`),
+      kind === 'paused'
+        ? /止める前の版\(<time [^>]+>[^<]+<\/time>\)/
+        : /<time [^>]+>[^<]+<\/time>の版/,
     )
     expect(row.match(/<button/g)).toHaveLength(1)
     expect(row).toMatch(
       new RegExp(`>\\s*${button}\\s*</button>\\s*</form>\\s*$`),
     )
-    const frame = frameOf(await page(), 'slide')
+    const frame = frameOf(body, 'publication')
     for (const gone of [
       '読者が開けます',
       '読者は開けません',
@@ -157,17 +196,17 @@ test.each([
   },
 )
 
-test('F02-AC59 and F02-AC60: Given publishing was stopped before anything was public, When the page opens, Then the first row is the newest version, not yet published, with "公開する" under the stopped tag', async () => {
+test('F02-AC74 and F02-AC76: Given publishing was stopped before anything was public, When the page opens, Then the first row is the newest version, not yet published, with "公開する" under the stopped tag', async () => {
   const id = await seedDeployment(db, 'talk')
   await act({ action: 'pause' })
   const row = firstRowOf(await page())
-  expect(row).toContain('まだ公開していない版')
+  expect(row).toContain('</time>の版')
   expect(row).toContain('status-chip status-paused')
   expect(row).toMatch(/>\s*公開する\s*<\/button>/)
   expect(row).toContain(`name="deploymentId" value="${id}"`)
 })
 
-test('F02-AC61: Given each state with a newer version, When the page opens, Then no version is offered by two publish buttons', async () => {
+test('F02-AC76: Given each state with a newer version, When the page opens, Then no version is offered by two publish buttons', async () => {
   const first = await seedDeployment(db, 'talk')
   await receivedAt(first, 100)
   const second = await seedDeployment(db, 'talk')
@@ -207,18 +246,20 @@ test.each(['ja', 'en'] as const)(
   },
 )
 
-test('F02-AC59 and F02-AC8: Given a draft with a received version, When the page opens, Then the slide frame offers "公開する" for that version and names no deployment', async () => {
+test('F02-AC74 and F02-AC8: Given a draft with a received version, When the page opens, Then the slide frame offers "公開する" for that version and names no deployment', async () => {
   const id = await seedDeployment(db, 'talk')
-  const frame = frameOf(await page(), 'slide')
+  const frame = frameOf(await page(), 'publication')
   expect(frame).toContain(`name="deploymentId" value="${id}"`)
   expect(frame).toMatch(/>\s*公開する\s*</)
   expect(frame.replace(/<[^>]*>/g, ' ')).not.toMatch(/deployment/i)
 })
 
 test.each(['ja', 'en'] as const)(
-  'F02-AC67 and F02-AC63: Given a draft with nothing received, When the page opens in %s, Then there are no rows, no tag and no button to publish, only the large drop zone',
+  'F02-AC79 and F02-AC76: Given a draft with nothing received, When the page opens in %s, Then there are no rows, no tag and no button to publish, only the large drop zone',
   async (lang) => {
-    const frame = frameOf(await page(lang), 'slide')
+    const body = await page(lang)
+    expect(body).not.toContain('data-deck-frame="publication"')
+    const frame = frameOf(body, 'version')
     expect(frame).not.toContain('version-row')
     expect(frame).not.toContain('status-chip')
     expect(frame).not.toContain('<form')
@@ -229,28 +270,31 @@ test.each(['ja', 'en'] as const)(
   },
 )
 
-test('F02-AC66: Given a received version, When the page opens, Then the drop zone is the low one, after the rows', async () => {
+test('F02-AC79: Given a received version, When the page opens, Then the drop zone is the low one, after the rows', async () => {
   await seedDeployment(db, 'talk')
-  const frame = frameOf(await page(), 'slide')
-  expect(frame).toContain('class="drop-zone drop-zone-low"')
-  expect(frame.indexOf('version-rows')).toBeLessThan(
-    frame.indexOf('drop-zone-low'),
+  const body = await page()
+  expect(frameOf(body, 'version')).toContain('class="drop-zone drop-zone-low"')
+  expect(body.indexOf('data-version-row')).toBeGreaterThan(0)
+  expect(body.indexOf('data-version-row')).toBeLessThan(
+    body.indexOf('drop-zone-low'),
   )
 })
 
 test.each(['ja', 'en'] as const)(
-  'F22-AC46: Given a slide never published, When the page opens in %s, Then the frame is one small row with the link that opens the field for the end of the URL, and shows no URL and no copy button',
+  'F22-AC62: Given a slide never published, When the page opens in %s, Then the frame is one small row with the slug and opens the field for the end of the URL, and shows no URL and no copy button',
   async (lang) => {
     await seedDeployment(db, 'talk')
-    const frame = frameOf(await page(lang), 'share-url')
+    const frame = frameOf(await page(lang), 'url')
     expect(frame).not.toContain('id="share-url"')
     expect(frame).not.toContain('data-copy')
     expect(frame).not.toContain('http://')
     expect(frame).toMatch(
-      /<details class="url-change"\s*>\s*<summary>\s*(URL を変える|Change the URL)\s*<\/summary>/,
+      /<summary><h2 class="edit-item-name">URL<\/h2><div class="edit-item-value">…\/talk<\/div><\/summary>/,
     )
     expect(frame).not.toMatch(/<details[^>]*\sopen/)
-    expect(withoutBfMarks(frame)).toMatch(/<label for="url-name">URL<\/label>/)
+    expect(frame).toContain(
+      lang === 'ja' ? 'aria-label="URL の末尾"' : 'aria-label="End of the URL"',
+    )
     expect(withoutBfMarks(frame)).toMatch(
       /<div class="prefixed-field">\s*<span aria-hidden="true">slide\.example\/@owner\/<\/span>\s*<input\s[^>]*\sid="url-name"[^>]*value="talk"/,
     )
@@ -263,15 +307,55 @@ test.each(['ja', 'en'] as const)(
   },
 )
 
-test('F22-AC46: Given a slide that was published, When the page opens, Then there is no URL frame at all, and the viewer link is still there', async () => {
+test('F22-AC62: Given a slide that was published, When the page opens, Then there is no URL frame at all, and the viewer link is still there', async () => {
   const id = await seedDeployment(db, 'talk')
   await act({ action: 'publish', deploymentId: id })
   const body = await page()
   expect(body).not.toContain('data-deck-frame="share-url"')
+  expect(body).not.toContain('data-deck-frame="url"')
   expect(body).not.toContain('url-name')
   expect(body).not.toContain('id="share-url"')
   expect(body).toContain('href="/@owner/talk"')
 })
+
+test.each([
+  ['title', '', 'About', '題名は 1〜200 文字にしてください。'],
+  [
+    'description',
+    'Talk',
+    'あ'.repeat(301),
+    '説明は 300 文字までにしてください。',
+  ],
+] as const)(
+  'F03-AC258: Given an invalid %s, When saving, Then only the refused field opens with its reason',
+  async (field, title, description, reason) => {
+    await seedDeployment(db, 'talk')
+    const response = await server.fetch(
+      new Request(`${TEST_ORIGIN}/my/slides/talk/metadata`, {
+        method: 'POST',
+        headers: { Cookie: cookie, Origin: TEST_ORIGIN },
+        body: new URLSearchParams({ title, description }),
+      }),
+      env,
+    )
+    expect(response.status).toBe(303)
+    const location = `/my/slides/talk?metadata=invalid&item=${field}#${field}`
+    expect(response.headers.get('Location')).toBe(location)
+    const result = await server.fetch(
+      new Request(TEST_ORIGIN + location, { headers: { Cookie: cookie } }),
+      env,
+    )
+    const html = await result.text()
+    expect(html).toContain(reason)
+    expect(
+      [
+        ...html.matchAll(
+          /<details class="edit-item"[^>]*id="([^"]+)"[^>]*\sopen\b/g,
+        ),
+      ].map((match) => match[1]),
+    ).toEqual([field])
+  },
+)
 
 test('F22-AC45: Given a slide, When the page opens in either language, Then the delete confirmation is one label naming the end of the URL, with no note under it', async () => {
   await seedDeployment(db, 'talk')
@@ -298,7 +382,7 @@ test('F25-AC11: Given a draft and a public slide, When the page opens, Then it h
   expect(body).not.toContain('埋め込みコード')
 })
 
-test('F02-AC56: Given an outcome to report, When the page opens, Then the notice comes before the rows, and the rows before the drop zone', async () => {
+test('F02-AC78: Given an outcome to report, When the page opens, Then the notice comes before the rows, and the rows before the drop zone', async () => {
   const id = await seedDeployment(db, 'talk')
   const response = await server.fetch(
     new Request(`${TEST_ORIGIN}/my/slides/talk?result=applied`, {
@@ -306,12 +390,13 @@ test('F02-AC56: Given an outcome to report, When the page opens, Then the notice
     }),
     { ...env, CONTENT_ORIGIN: '' } as unknown as Env,
   )
-  const frame = frameOf((await response.text()).replace(/\s+/g, ' '), 'slide')
+  const frame = await response.text()
+  expect(frame).toContain('<h1>スライドの編集</h1><div class="edit-notices">')
   const at = (needle: string) => frame.indexOf(needle)
   expect(at('notice-success')).toBeGreaterThan(-1)
   expect(at('notice-success')).toBeLessThan(at('notice-warning'))
-  expect(at('notice-warning')).toBeLessThan(at('version-rows'))
-  expect(at('version-rows')).toBeLessThan(at('data-drop-zone'))
+  expect(at('notice-warning')).toBeLessThan(at('data-version-row'))
+  expect(at('data-version-row')).toBeLessThan(at('data-drop-zone'))
   expect(frame).toContain(`value="${id}"`)
 })
 
@@ -342,7 +427,7 @@ test.each(['ja', 'en'] as const)(
   },
 )
 
-test('F02-AC63: Given each state, When the page opens, Then one status chip shows, on the first version row', async () => {
+test('F02-AC76: Given each state, When the page opens, Then one status chip shows, on the first version row', async () => {
   const id = await seedDeployment(db, 'talk')
   expect((await page()).match(/class="status-chip/g)).toHaveLength(1)
   await act({ action: 'publish', deploymentId: id })
@@ -352,17 +437,17 @@ test('F02-AC63: Given each state, When the page opens, Then one status chip show
   expect(firstRowOf(await page())).toContain('class="status-chip')
 })
 
-test('F02-AC10: Given a public slide with no newer version, When the page opens, Then the only row is the version readers see', async () => {
+test('F02-AC74: Given a public slide with no newer version, When the page opens, Then the only row is the version readers see', async () => {
   const id = await seedDeployment(db, 'talk')
   await act({ action: 'publish', deploymentId: id })
   const body = await page()
   expect(rowsOf(body)).toEqual(['visible'])
-  expect(body).toContain('読者に見えている版')
-  expect(body).toContain('に受け取り')
+  expect(firstRowOf(body)).toContain('</time>の版')
+  expect(lookOf(body)).toContain('href="/@owner/talk"')
   expect(body).not.toContain('この版を公開する')
 })
 
-test('F02-AC11 to F02-AC14: Given a public slide, When a newer version is received and then published, Then a second row appears with the publish button, the swap happens, and one row remains', async () => {
+test('F02-AC75: Given a public slide, When a newer version is received and then published, Then a second row appears with the publish button, the swap happens, and one row remains', async () => {
   const first = await seedDeployment(db, 'talk')
   await act({ action: 'publish', deploymentId: first })
   await db
@@ -376,10 +461,15 @@ test('F02-AC11 to F02-AC14: Given a public slide, When a newer version is receiv
     .run()
   const body = await page()
   expect(rowsOf(body)).toEqual(['visible', 'newer'])
-  expect(body).toContain('まだ公開していない新しい版')
-  // F02-AC12: both rows have a date and "見る"; the new one can be published
+  const newer = frameOf(body, 'version')
+  expect(newer).toContain(`href="/@owner/talk?v=${second}"`)
+  expect(newer).toContain('この版を公開する')
+  expect(newer.indexOf('この版を公開する')).toBeLessThan(
+    newer.indexOf('data-drop-zone'),
+  )
+  expect(lookOf(body)).toContain('href="/@owner/talk"')
   expect(body.match(/>\s*見る\s*</g)).toHaveLength(2)
-  expect(body.match(/に受け取り/g)).toHaveLength(2)
+  expect(body.match(/<\/time>の版/g)).toHaveLength(2)
   expect(body).toContain(`name="deploymentId" value="${second}"`)
   await act({ action: 'publish', deploymentId: second })
   const after = await page()
@@ -388,7 +478,7 @@ test('F02-AC11 to F02-AC14: Given a public slide, When a newer version is receiv
   expect(after).not.toContain('?v=')
 })
 
-test('F02-AC12: Given publishing is stopped with a newer version received, When the page opens, Then the stopped row offers "もう一度公開する" and the newer one "この版を公開する"', async () => {
+test('F02-AC74: Given publishing is stopped with a newer version received, When the page opens, Then the stopped row offers "もう一度公開する" and the newer one "この版を公開する"', async () => {
   const first = await seedDeployment(db, 'talk')
   await receivedAt(first, 100)
   await act({ action: 'publish', deploymentId: first })
@@ -397,12 +487,12 @@ test('F02-AC12: Given publishing is stopped with a newer version received, When 
   const body = await page()
   const rows = rowsOf(body)
   expect(rows).toEqual(['stopped', 'newer'])
-  expect(body).toContain('止める前に見えていた版')
-  expect(body).toMatch(/>\s*もう一度公開する\s*</g)
-  expect(body).toContain('この版を公開する')
+  expect(firstRowOf(body)).toContain('止める前の版(<time ')
+  expect(firstRowOf(body)).toMatch(/>\s*もう一度公開する\s*</g)
+  expect(frameOf(body, 'version')).toContain('この版を公開する')
 })
 
-test('F02-AC12: Given a draft, When the page opens, Then its one row says it is not published and can be published', async () => {
+test('F02-AC74: Given a draft, When the page opens, Then its one row says it is not published and can be published', async () => {
   const id = await seedDeployment(db, 'talk')
   const body = await page()
   expect(rowsOf(body)).toEqual(['unpublished'])
@@ -433,7 +523,7 @@ test('F02-AC16: Given an older version and a newer public one, When the page ope
   }
 })
 
-test('F02-AC42 and F02-AC64: Given a received version, When the page opens, Then only the row opens the viewer, not the author-only session', async () => {
+test('F02-AC77 and F02-AC64: Given a received version, When the page opens, Then only the reader view opens the viewer, not the author-only session', async () => {
   const id = await seedDeployment(db, 'talk')
   const body = await page()
   expect(body.match(/href="\/@owner\/talk[?"]/g)).toHaveLength(1)
@@ -441,7 +531,7 @@ test('F02-AC42 and F02-AC64: Given a received version, When the page opens, Then
   expect(body).not.toContain('/preview')
 })
 
-test('F02-AC40: Given a public version, When the page opens, Then its row opens the viewer as readers see it', async () => {
+test('F02-AC77: Given a public version, When the page opens, Then the reader view opens the viewer as readers see it', async () => {
   const id = await seedDeployment(db, 'talk')
   await act({ action: 'publish', deploymentId: id })
   const body = await page()
@@ -460,13 +550,69 @@ test('F02-AC41: Given a public version and a new one, When the page opens, Then 
   expect(body).not.toContain(`?v=${first}`)
 })
 
-test('F02-AC42: Given a paused slide, When the page opens, Then its row opens that version in the viewer', async () => {
+test('F02-AC77: Given a paused slide, When the page opens, Then the reader view opens that version in the viewer', async () => {
   const id = await seedDeployment(db, 'talk')
   await act({ action: 'publish', deploymentId: id })
   await act({ action: 'pause' })
   const body = await page()
   expect(body).toContain(`href="/@owner/talk?v=${id}"`)
 })
+
+test('F03-AC256: Given publishing was stopped and a version with other words came after, When the page opens, Then the reader view has the words of the version that "公開" is about', async () => {
+  const [stopped, newer] = [
+    await seedDeployment(db, 'talk'),
+    await seedDeployment(db, 'talk'),
+  ]
+  for (const [id, title, readyAt] of [
+    [stopped, 'As given', 100],
+    [newer, 'Written anew', 200],
+  ] as const)
+    await db
+      .prepare(
+        'UPDATE deployments SET title = ?, description = ?, original_title = ?, original_description = ?, ready_at = ? WHERE id = ?',
+      )
+      .bind(title, `${title}, said`, title, `${title}, said`, readyAt, id)
+      .run()
+  await act({ action: 'publish', deploymentId: stopped })
+  await act({ action: 'pause' })
+  const body = await page()
+  expect(rowsOf(body)).toEqual(['stopped', 'newer'])
+  expect(lookOf(body)).toContain('As given, said')
+  expect(body).not.toContain('Written anew')
+})
+
+test.each([
+  ['title', '題名は 1〜200 文字にしてください。'],
+  ['description', '説明は 300 文字までにしてください。'],
+])(
+  'F03-AC258: Given a %s that was refused, When the page comes back, Then its line is open and says why under its field',
+  async (field, reason) => {
+    await seedDeployment(db, 'talk')
+    const response = await server.fetch(
+      new Request(
+        `${TEST_ORIGIN}/my/slides/talk?metadata=invalid&item=${field}`,
+        { headers: { Cookie: cookie } },
+      ),
+      env,
+    )
+    const body = await response.text()
+    const line = frameOf(body.replace(/\s+/g, ' '), field)
+    expect(line).toMatch(/^<details[^>]* open/)
+    expect(line).toMatch(
+      new RegExp(`id="deck-${field}-error"[^>]*>(?:<!--.*?-->)*${reason}`),
+    )
+    expect(line).toMatch(
+      new RegExp(
+        `aria-invalid="true" aria-describedby="deck-${field}-error deck-${field}-note"`,
+      ),
+    )
+    const above = body.slice(
+      body.indexOf('class="edit-notices"'),
+      body.indexOf('class="edit-columns"'),
+    )
+    expect(above).not.toContain(reason)
+  },
+)
 
 test('Given no content domain, When the page opens, Then no row has "見る"', async () => {
   await seedDeployment(db, 'talk')
@@ -482,7 +628,7 @@ test('Given no content domain, When the page opens, Then no row has "見る"', a
 })
 
 test.each(['ja', 'en'] as const)(
-  'F02-AC68: Given an operator hid public slides, When the page opens in %s, Then the frame says they are hidden, shows no rows and no tag, and offers no button that would be refused, only the drop zone',
+  'F02-AC80: Given an operator hid public slides, When the page opens in %s, Then the frame says they are hidden, shows no rows and no tag, and offers no button that would be refused, only the drop zone',
   async (lang) => {
     const id = await seedDeployment(db, 'talk')
     await act({ action: 'publish', deploymentId: id })
@@ -491,23 +637,25 @@ test.each(['ja', 'en'] as const)(
         "UPDATE decks SET hidden_at = 5, hidden_reason = 'spam', hidden_by = 'op' WHERE id = 'talk'",
       )
       .run()
-    const frame = frameOf(await page(lang), 'slide')
-    expect(frame).toContain(
+    const body = await page(lang)
+    expect(body).not.toContain('data-deck-frame="publication"')
+    const frame = frameOf(body, 'version')
+    expect(body).toContain(
       lang === 'ja'
         ? '運営がこのスライドを非表示にしています。'
         : 'The operator has hidden these slides.',
     )
     // The notice's own title is styled as a chip; no publication tag shows.
-    expect(frame).not.toMatch(/status-chip status-(draft|public|paused)/)
+    expect(body).not.toMatch(/status-chip status-(draft|public|paused)/)
     expect(frame).not.toContain('version-row')
     expect(frame).not.toContain('<form')
     // F36-AC42: the notice leads to the article on a hidden slide.
-    expect(frame).toContain('href="/help/safety/hidden-slide"')
+    expect(body).toContain('href="/help/safety/hidden-slide"')
     expect(frame).toContain('class="drop-zone drop-zone-low"')
   },
 )
 
-test('F02-AC11: Given X was started before Y but received after it, and Y is public, When the page opens, Then X is the new version', async () => {
+test('F02-AC75: Given X was started before Y but received after it, and Y is public, When the page opens, Then X is the new version', async () => {
   const x = await seedDeployment(db, 'talk')
   const y = await seedDeployment(db, 'talk')
   await db
@@ -528,7 +676,7 @@ test('F02-AC11: Given X was started before Y but received after it, and Y is pub
   expect(body).toContain(`name="deploymentId" value="${x}"`)
 })
 
-test('F02-AC12: Given a version started on one day and received on the next, When the page opens, Then the row shows the day it was received', async () => {
+test('F02-AC74: Given a version started on one day and received on the next, When the page opens, Then the row shows the day it was received', async () => {
   const id = await seedDeployment(db, 'talk')
   // 2026-11-19 12:00 UTC started; 2026-11-19 16:00 UTC (20 Nov in Tokyo) received.
   await db
@@ -539,5 +687,7 @@ test('F02-AC12: Given a version started on one day and received on the next, Whe
       id,
     )
     .run()
-  expect(await page()).toContain('2026年11月20日に受け取り')
+  expect(firstRowOf(await page())).toMatch(
+    /<time datetime="2026-11-19T16:00:00.000Z">(?:2026年)?11月20日<\/time>の版/,
+  )
 })

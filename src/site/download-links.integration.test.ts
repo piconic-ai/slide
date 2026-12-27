@@ -36,7 +36,7 @@ test('Given a label and a path with markup, When drawn, Then they are escaped', 
 test.each(['ja', 'en'] as const)(
   'Given no links, When the places are drawn in %s, Then neither shows a download list',
   async (lang) => {
-    expect(downloadFrame([], lang)).toBe('')
+    expect(downloadFrame([], null, lang)).toBe('')
     const frame = String(
       await settingsExportFrame(
         { account: [], slides: [], page: 1, lastPage: 1 },
@@ -54,8 +54,8 @@ test.each([
 ] as const)(
   'Given links, When the places are drawn in %s, Then each has its heading and the links',
   async (lang, deckHeading, settingsHeading, account, slides) => {
-    const deck = String(await downloadFrame([zip], lang))
-    expect(deck).toContain(`<h2>${deckHeading}</h2>`)
+    const deck = String(await downloadFrame([zip], null, lang))
+    expect(deck).toContain(`<h2 class="edit-item-name">${deckHeading}</h2>`)
     expect(deck).toContain(zip.href)
     const settings = String(
       await settingsBody(

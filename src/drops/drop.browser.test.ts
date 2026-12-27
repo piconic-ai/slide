@@ -1067,8 +1067,14 @@ test('F22-AC15: Given public slides, When the author drops a new version on thei
 
   // Then the page opens again with the version not published yet, not the viewer
   await expect
-    .poll(() => page.locator('body').textContent(), SETTLE)
-    .toContain('まだ公開していない新しい版')
+    .poll(
+      () =>
+        page
+          .locator('[data-deck-frame="version"] [data-version-row="newer"]')
+          .textContent(),
+      SETTLE,
+    )
+    .toContain('この版を公開する')
   expect(page.url()).toBe(`${TEST_ORIGIN}/my/slides/replace-talk`)
 
   // And it is a version of the same slides, and readers see no change
@@ -1148,10 +1154,9 @@ test('F22-AC14: Given slides that were never published, When the author opens th
   })
   const { page } = await openPage(browser, env, '/my/slides/talk', { cookie })
   const form = page.locator('form[data-url-name-form]')
-  const input = form.getByLabel('URL', { exact: true })
-  // The field is behind "URL を変える" and opens on a press.
+  const input = form.getByLabel('URL の末尾', { exact: true })
   expect(await input.isVisible()).toBe(false)
-  await page.getByText('URL を変える').click()
+  await page.locator('#url > summary').click()
   expect(await input.isVisible()).toBe(true)
 
   // The input refuses, before sending, what could not be a name.
@@ -1188,18 +1193,18 @@ test('F47-AC36, F47-AC37, F47-AC38: Given an uploaded slide with HTML metadata, 
       ),
     ])
     await page.waitForURL(TEST_ORIGIN + '/@alice/original', SETTLE)
-    await page.goto(TEST_ORIGIN + '/my/slides/original')
+    await page.goto(TEST_ORIGIN + '/my/slides/original?item=title')
+    await page.locator('#deck-title').fill('Author title')
     await page
-      .getByLabel('スライドの題名', { exact: true })
-      .fill('Author title')
-    await page
-      .locator('[data-metadata-form]')
+      .locator('#title')
       .getByRole('button', { name: '保存する' })
       .click()
-    await page.getByRole('heading', { name: 'Author title' }).waitFor()
+    await expect
+      .poll(() => page.locator('.edit-look-title').innerText())
+      .toBe('Author title')
     await page
       .getByRole('status')
-      .filter({ hasText: '題名と説明を保存しました。' })
+      .filter({ hasText: '保存しました。' })
       .waitFor()
     expect(
       (await db.select().from(decks)).map((row) => [
@@ -1231,19 +1236,23 @@ test('F47-AC36, F47-AC37, F47-AC38: Given an uploaded slide with HTML metadata, 
       )
       .toBe(2)
     await reloaded
-    expect(
-      await page.getByLabel('スライドの題名', { exact: true }).inputValue(),
-    ).toBe('Author title')
-    expect(
-      await page.getByLabel('スライドの説明', { exact: true }).inputValue(),
-    ).toBe('Second description')
-    await page
-      .getByLabel('スライドの説明', { exact: true })
-      .fill('Author description')
-    await page
-      .locator('[data-metadata-form]')
-      .getByRole('button', { name: '保存する' })
-      .click()
+    expect(await page.locator('#deck-title').inputValue()).toBe('Author title')
+    expect(await page.locator('#deck-description').inputValue()).toBe(
+      'Second description',
+    )
+    await page.locator('#description > summary').click()
+    await page.locator('#deck-description').fill('Author description')
+    await Promise.all([
+      page.waitForEvent(
+        'framenavigated',
+        (frame) =>
+          frame === page.mainFrame() && frame.url().includes('?metadata=saved'),
+      ),
+      page
+        .locator('#description')
+        .getByRole('button', { name: '保存する' })
+        .click(),
+    ])
     await expect
       .poll(
         async () =>
@@ -1251,9 +1260,14 @@ test('F47-AC36, F47-AC37, F47-AC38: Given an uploaded slide with HTML metadata, 
         SETTLE,
       )
       .toEqual(['Author description', 'Author description'])
+    await page
+      .getByRole('status')
+      .filter({ hasText: '保存しました。' })
+      .waitFor()
+    await page.locator('#title > summary').click()
     const titleSource = page.locator('[data-source="title"]')
     // The note names what the version the editor shows says.
-    const said = /資料の題名：(Original|Replacement)/.exec(
+    const said = /資料に書かれているもの：(Original|Replacement)/.exec(
       (await titleSource.textContent()) ?? '',
     )?.[1]
     expect(said).toBeDefined()
@@ -1262,7 +1276,9 @@ test('F47-AC36, F47-AC37, F47-AC38: Given an uploaded slide with HTML metadata, 
       .getByRole('status')
       .filter({ hasText: '資料の値に戻しました。' })
       .waitFor()
-    await page.getByRole('heading', { name: said, exact: true }).waitFor()
+    await expect
+      .poll(() => page.locator('.edit-look-title').innerText())
+      .toBe(said)
     // Each version shows its own HTML title, and the saved description stays.
     expect(
       (await db.select().from(deployments))
@@ -1443,27 +1459,43 @@ test('F47-AC9, F47-AC10, F47-AC36, F47-AC51, F47-AC46, F47-AC61, F03-AC235: Give
       .getByRole('status')
       .filter({ hasText: '題名が資料の URL のままです。' })
       .waitFor()
+    await page.locator('#deck-title').fill('External author title')
     await page
-      .getByLabel('スライドの題名', { exact: true })
-      .fill('External author title')
-    await page
-      .locator('[data-metadata-form]')
+      .locator('#title')
       .getByRole('button', { name: '保存する' })
       .click()
-    await page.getByRole('heading', { name: 'External author title' }).waitFor()
+    await expect
+      .poll(() => page.locator('.edit-look-title').innerText())
+      .toBe('External author title')
     await page
-      .getByLabel('スライドの説明', { exact: true })
-      .fill('External author description')
-    await page
-      .locator('[data-metadata-form]')
-      .getByRole('button', { name: '保存する' })
-      .click()
+      .getByRole('status')
+      .filter({ hasText: '保存しました。' })
+      .waitFor()
+    await page.locator('#description > summary').click()
+    await page.locator('#deck-description').fill('External author description')
+    await Promise.all([
+      page.waitForEvent(
+        'framenavigated',
+        (frame) =>
+          frame === page.mainFrame() && frame.url().includes('?metadata=saved'),
+      ),
+      page
+        .locator('#description')
+        .getByRole('button', { name: '保存する' })
+        .click(),
+    ])
     await page.waitForURL(
       /\/my\/slides\/external-[a-f0-9-]+\?metadata=saved$/,
       SETTLE,
     )
+    await expect
+      .poll(() => page.locator('#deck-description').inputValue())
+      .toBe('External author description')
     const editing = page.url().replace(/\?.*$/, '')
-    await page.getByRole('link', { name: '作者用プレビュー' }).click()
+    await page
+      .locator('[data-deck-frame="look"]')
+      .getByRole('link', { name: '見る', exact: true })
+      .click()
     await page.waitForURL(TEST_ORIGIN + canonical, SETTLE)
     await page.locator('.stage iframe').waitFor()
     expect(await page.locator('.stage iframe').getAttribute('src')).toBe(
@@ -1542,7 +1574,9 @@ test('F47-AC9, F47-AC10, F47-AC36, F47-AC51, F47-AC46, F47-AC61, F03-AC235: Give
         /^\/reports\/authorship\//,
       )
       await stop.click()
-      await publish.waitFor()
+      await page
+        .getByRole('button', { name: 'もう一度公開する', exact: true })
+        .waitFor()
       expect((await reader.page.reload())?.status()).toBe(404)
     } finally {
       await reader.page.context().close()
@@ -1575,6 +1609,7 @@ test('F47-AC16, F47-AC18: Given a published external slide, When its author adds
     followNavigation: true,
   })
   try {
+    await page.locator('#links > summary').click()
     const links = page.locator('form.link-form')
     await links.locator('[name=url]').fill('https://conf.example/program')
     await links.locator('[name=title]').fill('イベントのプログラム')

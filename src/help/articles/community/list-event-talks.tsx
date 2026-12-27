@@ -25,7 +25,7 @@ export default defineArticle({
         <h2>並べかた</h2>
         <ol>
           <li>
-            スライドの編集の画面の「関連リンク」の枠に、イベントのページの URL
+            スライドの編集の画面の「関連リンク」を開き、イベントのページの URL
             を入れて「追加する」を押します。次の形の URL
             は、種類が「イベント」になります。
             <ul>
@@ -60,7 +60,7 @@ export default defineArticle({
             スライドが一般公開されると、そのイベントの URL
             のリンクのページに並びます。作者が 1
             人でも、ページは出ます。同じイベントの URL
-            を入れたほかの作者のスライドも、同じページに並びます。スライドが並ぶページは、スライドの編集の画面の「このスライドが並ぶページ」の枠で確かめられます。
+            を入れたほかの作者のスライドも、同じページに並びます。スライドが並ぶページは、「関連リンク」を開いた中の「このスライドが並ぶページ」で確かめられます。
           </li>
         </ol>
         <h2>決まり</h2>
@@ -106,9 +106,9 @@ export default defineArticle({
         <h2>How to list slides</h2>
         <ol>
           <li>
-            In the “Related links” area on the edit page of the slides, enter
-            the URL of the event’s page and press “Add”. URLs of these forms get
-            the kind Event:
+            Open “Related links” on the edit page of the slides, enter the URL
+            of the event’s page and press “Add”. URLs of these forms get the
+            kind Event:
             <ul>
               <li>
                 connpass:{' '}

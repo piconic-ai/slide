@@ -77,7 +77,9 @@ test('F27-AC1: Given the author of a deck, When they add a link of each kind, Th
       url: `https://example.com/${kind}`,
     })
     expect(response.status).toBe(303)
-    expect(response.headers.get('Location')).toBe('/my/slides/talk#links')
+    expect(response.headers.get('Location')).toBe(
+      '/my/slides/talk?item=links#links',
+    )
   }
   expect((await rows()).map((row) => row.kind)).toEqual([
     'video',
@@ -153,10 +155,12 @@ test.each([
     await seedPublic(db, 'talk', 100, 'Talk')
     const response = await add({ url })
     expect(response.headers.get('Location')).toBe(
-      '/my/slides/talk?links=url_scheme#links',
+      '/my/slides/talk?links=url_scheme&item=links#links',
     )
     expect(await rows()).toEqual([])
-    const page = await text(get('/my/slides/talk?links=url_scheme', owner))
+    const page = await text(
+      get('/my/slides/talk?links=url_scheme&item=links', owner),
+    )
     expect(page).toContain('role="alert"')
     expect(page).toContain('https:// で始まる URL だけ使えます。')
   },
@@ -174,10 +178,12 @@ test.each([
     await seedPublic(db, 'talk', 100, 'Talk')
     const response = await add({ url })
     expect(response.headers.get('Location')).toBe(
-      '/my/slides/talk?links=url_credentials#links',
+      '/my/slides/talk?links=url_credentials&item=links#links',
     )
     expect(await rows()).toEqual([])
-    const page = await text(get('/my/slides/talk?links=url_credentials', owner))
+    const page = await text(
+      get('/my/slides/talk?links=url_credentials&item=links', owner),
+    )
     expect(page).toContain('role="alert"')
     expect(page).toContain('ユーザー名やパスワードを含む URL は使えません。')
     expect(page).not.toContain('evil.example')
@@ -187,13 +193,15 @@ test.each([
 test('F27-AC7: Given a title of 100 characters and one of 101, When they are added, Then only the first is saved', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   expect((await add({ title: 'あ'.repeat(100) })).headers.get('Location')).toBe(
-    '/my/slides/talk#links',
+    '/my/slides/talk?item=links#links',
   )
   const long = await add({ title: 'あ'.repeat(101) })
-  expect(long.headers.get('Location')).toContain('links=title_too_long')
+  expect(long.headers.get('Location')).toBe(
+    '/my/slides/talk?links=title_too_long&item=links#links',
+  )
   expect(await rows()).toHaveLength(1)
   expect(
-    await text(get('/my/slides/talk?links=title_too_long', owner)),
+    await text(get('/my/slides/talk?links=title_too_long&item=links', owner)),
   ).toContain('題名は 100 文字までにしてください。')
 })
 
@@ -207,12 +215,12 @@ test('F27-AC8: Given 10 links, When an 11th is added, Then it is refused with th
     url: 'https://example.com/11',
   })
   expect(eleventh.headers.get('Location')).toBe(
-    '/my/slides/talk?links=full#links',
+    '/my/slides/talk?links=full&item=links#links',
   )
   expect(await rows()).toHaveLength(10)
-  expect(await text(get('/my/slides/talk?links=full', owner))).toContain(
-    '関連リンクは 10 件までです。',
-  )
+  expect(
+    await text(get('/my/slides/talk?links=full&item=links', owner)),
+  ).toContain('関連リンクは 10 件までです。')
   const [first] = await listLinks(db, 'talk')
   await form(`/my/slides/talk/links/${first?.id}/delete`, owner, {})
   await add({ title: 'Link 11', url: 'https://example.com/11' })
@@ -326,15 +334,19 @@ test('F27-AC44: Given a deck with a link, When the author adds the same address 
   const again = await add({ title: 'Another title' })
   expect(again.status).toBe(303)
   expect(again.headers.get('Location')).toBe(
-    '/my/slides/talk?links=duplicate#links',
+    '/my/slides/talk?links=duplicate&item=links#links',
   )
   expect((await rows()).map((row) => row.title)).toEqual(['The recording'])
-  const page = await text(get('/my/slides/talk?links=duplicate', owner))
+  const page = await text(
+    get('/my/slides/talk?links=duplicate&item=links', owner),
+  )
   expect(withoutClientData(page)).toMatch(
     /<p class="notice-danger" role="alert">\s*すでに足してあります。\s*<\/p>/,
   )
   expect(
-    await text(get('/my/slides/talk?links=duplicate&lang=en', owner)),
+    await text(
+      get('/my/slides/talk?links=duplicate&item=links&lang=en', owner),
+    ),
   ).toContain('This link is already on the slides.')
 })
 
@@ -358,7 +370,9 @@ test('F27-AC45: Given another deck with a link, When the same address is added t
   await seedPublic(db, 'talk', 100, 'Talk')
   await seedPublic(db, 'slides', 100, 'Slides')
   await add({}, owner, 'slides')
-  expect((await add()).headers.get('Location')).toBe('/my/slides/talk#links')
+  expect((await add()).headers.get('Location')).toBe(
+    '/my/slides/talk?item=links#links',
+  )
   expect((await rows()).map((row) => row.deck_id).sort()).toEqual([
     'slides',
     'talk',
@@ -372,7 +386,7 @@ test('F27-AC46: Given a link that was removed, When its address is added again, 
   await form(`/my/slides/talk/links/${link?.id}/delete`, owner, {})
   expect(
     (await add({ url: 'https://youtu.be/1' })).headers.get('Location'),
-  ).toBe('/my/slides/talk#links')
+  ).toBe('/my/slides/talk?item=links#links')
   expect(await rows()).toHaveLength(1)
 })
 
@@ -385,11 +399,11 @@ test('F27-AC48: Given a link, When an address written otherwise but of the same 
     'https://www.youtube.com/watch?v=abc&utm_source=x#t',
   ])
     expect((await add({ url })).headers.get('Location')).toBe(
-      '/my/slides/talk?links=duplicate#links',
+      '/my/slides/talk?links=duplicate&item=links#links',
     )
   expect(
     (await add({ url: 'https://youtu.be/abc?t=30' })).headers.get('Location'),
-  ).toBe('/my/slides/talk#links')
+  ).toBe('/my/slides/talk?item=links#links')
   expect(await rows()).toHaveLength(2)
 })
 
@@ -399,11 +413,11 @@ test('F27-AC49: Given 10 links, When an address of the same form as one of them 
     await add({ url: `https://example.com/${n}` })
   const again = await add({ url: 'https://www.example.com/3/' })
   expect(again.headers.get('Location')).toBe(
-    '/my/slides/talk?links=duplicate#links',
+    '/my/slides/talk?links=duplicate&item=links#links',
   )
   expect(
     (await add({ url: 'https://example.com/11' })).headers.get('Location'),
-  ).toBe('/my/slides/talk?links=full#links')
+  ).toBe('/my/slides/talk?links=full&item=links#links')
   expect(await rows()).toHaveLength(MAX_LINKS)
 }, 30000)
 

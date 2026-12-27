@@ -21,6 +21,8 @@ export type PanelView = Readonly<{
   result: ResultMessage | null
   /** Whether a content origin is configured, so versions can be opened. */
   delivery: boolean
+  /** When the page is made: a day of this year is told without the year. */
+  now: number
 }>
 
 const resultKinds = [

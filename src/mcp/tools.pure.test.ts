@@ -30,6 +30,7 @@ describe('slideLinks', () => {
           normalizedUrl: 'https://example.org/talk',
           title: 'Talk',
           frameRefusal: null,
+          wasPublic: true,
         },
       }),
     ).toEqual({

@@ -7,7 +7,7 @@ import {
   type HistoryEntry,
 } from './history'
 import { HISTORY_PAGE_SIZE } from './history-store'
-import { ownDeckName, ownDeckSharePath } from './own-decks'
+import { externalStateOf, ownDeckSharePath } from './own-decks'
 import { listOwnDecks } from './own-decks-store'
 import type { Handle } from '../share/handle'
 import type { DeckSlug } from './deck-id'
@@ -33,11 +33,6 @@ export const deckPathSchema = z.object({ deck: z.string() })
 
 export type OwnDeckSummary = Awaited<ReturnType<typeof listOwnDecks>>[number]
 
-export const deckNameOf = (
-  summary: OwnDeckSummary | undefined,
-  slug: DeckSlug,
-) => (summary ? ownDeckName(summary) : slug)
-
 /** Whether the slide is external, and the advice when its source refuses frames. */
 export function sourceViewOf(
   summary: OwnDeckSummary | undefined,
@@ -50,7 +45,7 @@ export function sourceViewOf(
   return {
     source: {
       kind: 'external' as const,
-      published: summary.isPublic,
+      state: externalStateOf(summary),
       url: summary.external.normalizedUrl,
     },
     frameWarning: refusal ? frameAdvice(refusal, origin, lang) : null,

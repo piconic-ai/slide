@@ -9,6 +9,7 @@ import { DROP_ACCEPT } from '../src/drops/accept'
 import { dragDepth } from '../src/drops/drag-depth'
 import { mark, stash } from '../src/drops/browser-client'
 import { receiveDrops, type DropView } from '../src/drops/receiver-client'
+import { LEAVE_EVENT } from '../src/drops/leave-event'
 import { resumeSource } from '../src/external-slides/pending-client'
 import { stashSignInPath } from '../src/drops/stash'
 import { dropText, formatBytes } from '../src/drops/text'
@@ -124,6 +125,18 @@ export function DropZone(props: DropZoneProps) {
       if (zone?.isConnected && view() === next) focus(selector)
     })
   }
+  /** Whether nothing on this page would be lost by leaving it. */
+  const mayLeave = (later?: () => void) =>
+    zone?.dispatchEvent(
+      new CustomEvent(LEAVE_EVENT, {
+        bubbles: true,
+        cancelable: true,
+        detail: later,
+      }),
+    ) === true
+  const goTo = (path: string) => {
+    if (mayLeave(() => goTo(path))) location.assign(path)
+  }
   const start = async (refresh = false) => {
     controller?.abort()
     const current = new AbortController()
@@ -138,6 +151,7 @@ export function DropZone(props: DropZoneProps) {
       keeps,
       current.signal,
       change,
+      goTo,
       refresh,
     )
     setMounted(true)
@@ -174,8 +188,8 @@ export function DropZone(props: DropZoneProps) {
   const drop = (event: DragEvent) => {
     event.preventDefault()
     drag.end()
-    if (mounted())
-      void receiver.files(Array.from(event.dataTransfer?.files ?? []))
+    const files = Array.from(event.dataTransfer?.files ?? [])
+    if (mounted() && mayLeave()) void receiver.files(files)
   }
   const choose = () =>
     zone?.querySelector<HTMLInputElement>('[data-drop-input]')?.click()
@@ -183,11 +197,12 @@ export function DropZone(props: DropZoneProps) {
     const input = event.target as HTMLInputElement
     const files = Array.from(input.files ?? [])
     input.value = ''
-    if (ready()) void receiver.files(files)
+    if (ready() && mayLeave()) void receiver.files(files)
   }
   const again = () => {
     const state = view()
-    if (state.kind === 'retry') void receiver.send(state.file, state.attempt)
+    if (state.kind === 'retry' && mayLeave())
+      void receiver.send(state.file, state.attempt)
   }
   const another = async () => {
     const current = controller

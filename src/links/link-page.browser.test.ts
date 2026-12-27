@@ -179,7 +179,20 @@ test.each(
   async (width, path, signedIn) => {
     const { page } = await open(path, { width, signedIn })
     await page.waitForLoadState('networkidle')
+    if (signedIn) await page.locator('#links > summary').click()
     const past = await page.evaluate((screen) => {
+      // A long title can extend past its visible, clipped box.
+      const clippedTitle = (element: Element) => {
+        if (
+          !element.matches('#title summary span, [data-deck-frame="look"] span')
+        )
+          return false
+        for (let box = element.parentElement; box; box = box.parentElement) {
+          if (['hidden', 'clip'].includes(getComputedStyle(box).overflowX))
+            return box.getBoundingClientRect().right <= innerWidth + 0.5
+        }
+        return false
+      }
       const root = document.documentElement
       return {
         overflow: root.scrollWidth - root.clientWidth,
@@ -189,6 +202,7 @@ test.each(
               // The letters of a name end with the line, and only their box,
               // which is clipped, goes on (poster-style.ts).
               !element.matches('.poster-name > * > span') &&
+              !clippedTitle(element) &&
               element.checkVisibility() &&
               element.getBoundingClientRect().right > screen + 0.5,
           )
@@ -199,11 +213,13 @@ test.each(
     expect(past).toEqual({ overflow: 0, wide: [] })
     if (signedIn) {
       // What is measured holds the sentence under each row and the frame of
-      // the pages the slide appears on (F29-AC29, F29-AC30).
+      // the pages the slide appears on (F29-AC29, F29-AC32).
       const frames = '[data-deck-frame="links"] .link-row-place'
       expect(await page.locator(frames).count()).toBe(URLS.length)
       expect(
-        await page.locator('#placed-pages .link-row-title').allTextContents(),
+        await page
+          .locator('#links [data-deck-frame="placed-pages"] .link-row-title')
+          .allTextContents(),
       ).toContain(LONG)
     }
     await page.close()

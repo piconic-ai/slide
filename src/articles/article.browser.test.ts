@@ -357,7 +357,7 @@ test('F26-AC92: Given a published article, When the editing page opens, Then upd
   await page.close()
 })
 
-test('F26-AC78, F26-AC79, F26-AC90: Given the slide’s page, When the article is a draft, published and stopped, Then its frame shows the state beside the heading and one button for it, with no explanation', async () => {
+test('F26-AC78, F26-AC79, F26-AC90, F26-AC127: Given the slide’s page, When the article is a draft, published and stopped, Then its frame shows the state in the article row and one button for it, with no explanation', async () => {
   const editor = await openEditor()
   await type(editor.page, 'kept text')
   await expect
@@ -365,11 +365,10 @@ test('F26-AC78, F26-AC79, F26-AC90: Given the slide’s page, When the article i
     .toBe('kept text')
   const { page } = await openEditor({ path: '/my/slides/talk' })
   const frame = page.locator('[data-deck-frame="article"]')
-  const head = frame.locator('.article-frame-head')
-  expect(await head.locator('h2').textContent()).toBe('記事')
-  expect(await head.locator('.status-chip').first().textContent()).toBe(
-    '下書き',
-  )
+  expect(await frame.locator('.edit-row-name h2').textContent()).toBe('記事')
+  expect(
+    await frame.locator('.edit-row-body .status-chip').first().textContent(),
+  ).toBe('下書き')
   expect(
     await frame.getByRole('link', { name: '記事を編集する' }).count(),
   ).toBe(1)

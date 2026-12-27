@@ -141,9 +141,9 @@ describe('slides that were published', () => {
       const body = await text(await page('/my/slides/talk?slug=published'))
       expect(body).toContain('公開したスライドの URL は変えられません。')
       expect(body).not.toContain('action="/my/slides/talk/slug"')
-      // F22-AC46: no field and no link to one after publication
+      // F22-AC62: no field and no link to one after publication
       expect(body).not.toMatch(/<input[^>]*id="url-name"/)
-      expect(body).not.toContain('<details class="url-change"')
+      expect(body).not.toContain('data-deck-frame="url"')
     },
   )
 
@@ -297,12 +297,12 @@ test('Given the page in English, When it follows a refused change, Then the reas
   const body = await text(await page('/my/slides/talk?slug=taken&lang=en'))
 
   expect(body).toContain('You already have slides of that name.')
-  expect(withoutBfMarks(body)).toContain('>URL</label>')
+  expect(withoutBfMarks(body)).toContain('aria-label="End of the URL"')
   expect(body).toContain(
     'Only the end can be changed, and only before you publish.',
   )
-  // F22-AC46: a refused change comes back with the field open
-  expect(body).toMatch(/<details class="url-change"\s+open/)
+  // F22-AC62: a refused change comes back with the field open
+  expect(body).toMatch(/<details[^>]*id="url"[^>]*\sopen/)
 })
 
 test('F47-AC2: Given an external draft, When its author tries to rename it, Then its management address stays valid and the page offers no rename action', async () => {
@@ -319,9 +319,8 @@ test('F47-AC2: Given an external draft, When its author tries to rename it, Then
     .run()
   const edit = await text(await page('/my/slides/talk'))
   expect(edit).not.toContain('action="/my/slides/talk/slug"')
-  // Its frame is named as a hosted slide's is, with where it lives under it.
   expect(edit).toMatch(
-    /<section class="panel" data-deck-frame="slide"><h2>スライド<\/h2><p class="external-source">配布元: <a href="https:\/\/example.org\/talk"/u,
+    /data-deck-frame="source">.*?配布元<\/h2>.*?<a href="https:\/\/example.org\/talk"/u,
   )
   expect(edit).not.toContain('外部の資料')
   for (const slug of ['another-name', 'talk']) {

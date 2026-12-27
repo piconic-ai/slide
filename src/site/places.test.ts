@@ -72,6 +72,7 @@ const deck = (patch: Partial<DeckPageView> = {}): DeckPageView => ({
     latest: null,
     result: null,
     delivery: true,
+    now: 0,
   },
   links: { list: [], notice: null },
   events: [],
@@ -80,7 +81,7 @@ const deck = (patch: Partial<DeckPageView> = {}): DeckPageView => ({
   ...patch,
 })
 const slide = async (patch: Partial<DeckPageView>) =>
-  String(await deckPageBody(deck(patch), 'ja'))
+  String(await deckPageBody(deck(patch), null, 'ja'))
 
 test('Given nothing to download, When the slide page is drawn, Then no download place appears', async () => {
   expect(await slide({})).not.toContain('data-deck-frame="downloads"')
@@ -88,10 +89,10 @@ test('Given nothing to download, When the slide page is drawn, Then no download 
 
 test('Given links to download, When the slide page is drawn, Then the place sits below the slides and above deletion', async () => {
   const page = await slide({ downloads: links })
-  const slides = page.indexOf('data-deck-frame="slide"')
+  const slides = page.indexOf('data-deck-frame="version"')
   const downloads = page.indexOf('data-deck-frame="downloads"')
   const deletion = page.indexOf('data-deck-frame="delete"')
-  expect(downloads).toBeGreaterThan(0)
+  expect(slides).toBeGreaterThan(0)
   expect(deletion).toBeGreaterThan(downloads)
   expect(downloads).toBeGreaterThan(slides)
   expect(page.match(/data-deck-frame="downloads"/g)).toHaveLength(1)

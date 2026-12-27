@@ -9,8 +9,8 @@ export default defineArticle({
     title: 'URL の名前を変える',
     lead: () => (
       <>
-        URL の名前は、公開する前だけ、スライドの編集の画面の「URL
-        を変える」で変えられます。
+        URL
+        の名前は、公開する前だけ、スライドの編集の画面の「URL」で変えられます。
       </>
     ),
     body: (n) => (
@@ -28,8 +28,8 @@ export default defineArticle({
     title: 'Change the name in the URL',
     lead: () => (
       <>
-        You can change the name in the URL with “Change the URL” on the edit
-        page, only before you publish.
+        You can change the name in the URL with “URL” on the edit page, only
+        before you publish.
       </>
     ),
     body: (n) => (

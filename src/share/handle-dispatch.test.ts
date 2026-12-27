@@ -578,14 +578,41 @@ test('F47-AC61: Given a draft external slide, When its author opens the editing 
   const cookie = await signIn(env, 'alice')
   await seedClosed('draft')
   const page = await (await openAs(cookie, '/my/slides/external-closed')).text()
-  expect(page).toContain(
-    `<a class="button-secondary" href="${TEST_ORIGIN}${closedPath}">作者用プレビュー</a>`,
+  const look = page.slice(
+    page.indexOf('data-deck-frame="look"'),
+    page.indexOf('class="edit-items"'),
   )
+  const link =
+    /<a\b[^>]*href="([^"]+)"[^>]*>(?:<!--.*?-->)*見る(?:<!--.*?-->)*<\/a>/.exec(
+      look,
+    )
+  expect(link?.[1]).toBe(TEST_ORIGIN + closedPath)
   expect(page).not.toContain('/my/slides/external-closed/preview')
   expect(
     (await openAs(cookie, '/my/slides/external-closed/preview')).status,
   ).toBe(404)
 })
+
+test.each([
+  ['draft', 'まだ公開していません', '公開する'],
+  ['paused', '公開を止めています', 'もう一度公開する'],
+] as const)(
+  'F47-AC63: Given a %s external slide, When its author opens the editing page, Then the line of publishing says %s and offers to publish it',
+  async (state, says, offers) => {
+    const cookie = await signIn(env, 'alice')
+    await seedClosed(state)
+    const page = await (
+      await openAs(cookie, '/my/slides/external-closed')
+    ).text()
+    const line = page
+      .slice(page.indexOf('data-deck-frame="publication"'))
+      .split('</section>')[0]!
+    expect(line.replace(/<[^>]*>|\s+/g, '')).toMatch(
+      new RegExp(says + offers + '$'),
+    )
+    expect(line).toContain('value="publish_external"')
+  },
+)
 
 test.each(['hidden', 'suspended', 'deleted'] as const)(
   'F47-AC61: Given a draft external slide that is %s, When its author opens its address, Then it is closed to them too',

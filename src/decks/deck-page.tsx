@@ -1,45 +1,58 @@
 /** @jsxImportSource hono/jsx */
-import { PageField } from '@/components/ui/field/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import { deckTitles } from './pages'
 import {
   hiddenRevision,
+  panelText,
   publicationAction,
   publicationNotices,
   type PanelView,
 } from '../publication/panel'
+import { FrameHelpMark } from '@/components/FrameHelpMark'
+import { SlidePreview } from '@/components/SlidePreview'
+import { StatusChip } from '@/components/StatusChip'
 import { messages, type Lang } from '../site/i18n'
 import { CopyField } from '@/components/CopyField'
 import type { Handle } from '../share/handle'
 import type { DeckSlug } from './deck-id'
 import { articleFrame, type ArticleSummary } from './article-frame'
 import { linkPlacesOf, linksFrame } from './links-frame'
-import { placedPagesFrame, placedPagesOf } from './placed-pages-frame'
+import { placedPagesOf } from './placed-pages-frame'
 import type { LinkNotice } from '../links/link'
 import type { ShownLink } from '../links/link-page-store'
 import type { StoredLink } from '../links/store'
 import type { DeckEvent } from '../events/deck-event'
 import { deletionFrame } from './deletion-frame'
-import { metadataFrame, type MetadataView } from './metadata-frame'
+import {
+  metadataForms,
+  metadataItem,
+  metadataNotices,
+  type MetadataView,
+} from './metadata-frame'
 import { downloadFrame } from './download-frame'
 import type { DownloadLink } from '../site/download-links'
 import { coloursFrame, type ColoursView } from './colours-frame'
-import { slideFrame } from './slide-frame'
-import { shareUrlFrame } from './share-url-frame'
-import type { SlugNotice } from './slug-name'
+import { editRow } from './edit-item'
+import type { OpeningItem } from './edit-items'
+import type { Publication } from '../publication/state'
+import { firstVersionHref, versionRowsOf } from './slide-frame'
+import { shareUrlFrame, urlNameNotice, type UrlName } from './share-url-frame'
 
 const text = messages({
   ja: {
     back: '‹ スライドの管理',
     title: 'スライドの編集',
-    publish: '公開する',
-    pause: '公開を止める',
+    publication: '公開',
+    publicationButtons: {
+      draft: '公開する',
+      public: '公開を止める',
+      paused: 'もう一度公開する',
+    },
+    preview: '読む人に見えるところ',
     open: '見る',
-    external: 'スライド',
     source: '配布元',
-    preview: '作者用プレビュー',
     shareUrl: '共有 URL',
     copy: 'コピー',
     copied: 'コピーしました',
@@ -49,12 +62,15 @@ const text = messages({
   en: {
     back: '‹ Your slides',
     title: 'Edit slide',
-    publish: 'Publish',
-    pause: 'Stop publishing',
+    publication: 'Publishing',
+    publicationButtons: {
+      draft: 'Publish',
+      public: 'Stop publishing',
+      paused: 'Publish again',
+    },
+    preview: 'What readers see',
     open: 'View',
-    external: 'Slides',
     source: 'Source',
-    preview: 'Author preview',
     shareUrl: 'Share URL',
     copy: 'Copy',
     copied: 'Copied',
@@ -75,7 +91,13 @@ export type DeckPageView = Readonly<{
   frameWarning?: string | null
   /** Whether the author just proved the document theirs (F47-AC54). */
   authorshipVerified?: boolean
-  source: 'hosted' | { kind: 'external'; published: boolean; url: string }
+  source:
+    | 'hosted'
+    | {
+        kind: 'external'
+        state: Publication['kind']
+        url: string
+      }
   metadata: MetadataView
   name: string
   /** Its colours, and the cover they are shown around. */
@@ -84,7 +106,7 @@ export type DeckPageView = Readonly<{
   /** What the deletion field asks the author to type. */
   deletionConfirm: string
   /** Whether the URL name may still be changed, and what the last change came to. */
-  urlName: Readonly<{ renamable: boolean; notice: SlugNotice | null }>
+  urlName: UrlName
   publication: PanelView
   /** The deck's related links, and why the last one added was refused. */
   links: Readonly<{
@@ -102,124 +124,172 @@ export type DeckPageView = Readonly<{
 }>
 
 /**
- * The page of one of the author's slides, in one column. What it shows is
- * what the author does here, in this order; each part is a frame of its own,
- * so that the feature behind it can change it alone:
- *
- * - the way back, the title, and the title and description open for
- *   editing;
- * - the slides: their versions with where publication stands, and the drop
- *   zone for a new version;
- * - before publication only, the way to change the end of the URL;
- * - the colours of the slide's page;
- * - the article, the related links and the pages they list the slide on;
- * - downloads, when there are any;
- * - deletion.
- *
- * The page shows no preview of the slides: a version row's "view" opens the
- * viewer, where they are seen.
+ * The first lines of an external slide: whether it is public, with the button
+ * that changes it, and where it lives. It has no versions here.
  */
-export const deckPageBody = (view: DeckPageView, lang: Lang) => (
-  <div class="deck-page">
-    <p>
-      <a class="back-link" href={routeOf('GET /my/slides')}>
-        {text[lang].back}
-      </a>
-    </p>
-    <div class="deck-head" data-deck-frame="title">
-      <h1>{view.name}</h1>
-      {metadataFrame(
-        {
-          slug: view.slug,
-          name: view.name,
-          hosted: view.source === 'hosted',
-          metadata: view.metadata,
-        },
-        lang,
-      )}
-    </div>
-    {view.authorshipVerified && (
-      <Notice tone="success" role="status">
-        {text[lang].verified}
-      </Notice>
-    )}
-    {view.frameWarning && <p role="status">{view.frameWarning}</p>}
-    {view.source === 'hosted' ? (
-      slideFrame(view.slug, view.handle, view.publication, lang)
-    ) : (
-      <section class="panel" data-deck-frame="slide">
-        {/* Named as the hosted frame is; where the document lives shows under it. */}
-        <h2>{text[lang].external}</h2>
-        <p class="external-source">
-          {text[lang].source}:{' '}
-          <a href={view.source.url} rel="noopener noreferrer" target="_blank">
-            {view.source.url}
+function externalRows(
+  view: DeckPageView,
+  source: Exclude<DeckPageView['source'], 'hosted'>,
+  lang: Lang,
+) {
+  const t = text[lang]
+  const isPublic = source.state === 'public'
+  return (
+    <>
+      {!view.publication.takedown &&
+        editRow(
+          {
+            frame: 'publication',
+            name: t.publication,
+            help: <FrameHelpMark mark="deck-slide" lang={lang} />,
+          },
+          <>
+            <p class="edit-row-text">
+              <StatusChip state={source.state}>
+                {panelText[lang].states[source.state]}
+              </StatusChip>
+            </p>
+            <form method="post" action={publicationAction(view.slug)}>
+              {hiddenRevision(view.publication.state)}
+              <PageButton
+                variant={isPublic ? 'outline' : 'default'}
+                type="submit"
+                name="action"
+                value={isPublic ? 'pause_external' : 'publish_external'}
+              >
+                {t.publicationButtons[source.state]}
+              </PageButton>
+            </form>
+          </>,
+        )}
+      {editRow(
+        { frame: 'source', name: t.source },
+        <p class="edit-row-text">
+          <a href={source.url} rel="noopener noreferrer" target="_blank">
+            {source.url}
           </a>
-        </p>
-        {publicationNotices(view.publication, lang)}
-        {view.source.published && view.shareUrl && (
-          <PageField id="external-share-url" label={text[lang].shareUrl}>
+        </p>,
+      )}
+      {isPublic &&
+        view.shareUrl &&
+        editRow(
+          { frame: 'share-url', name: t.shareUrl },
+          <>
+            <label class="visually-hidden" for="external-share-url">
+              {t.shareUrl}
+            </label>
             <CopyField
               __instanceId="CopyField_external"
               id="external-share-url"
               value={view.shareUrl}
-              label={text[lang].copy}
-              copied={text[lang].copied}
+              label={t.copy}
+              copied={t.copied}
             />
-          </PageField>
+          </>,
         )}
-        {!view.publication.takedown && (
-          <div class="external-actions">
-            <form method="post" action={publicationAction(view.slug)}>
-              {hiddenRevision(view.publication.state)}
-              <PageButton
-                variant={view.source.published ? 'outline' : 'default'}
-                type="submit"
-                name="action"
-                value={
-                  view.source.published ? 'pause_external' : 'publish_external'
-                }
-              >
-                {view.source.published ? text[lang].pause : text[lang].publish}
-              </PageButton>
-            </form>
-            {/* Its own address, where the author alone sees it until it is public (F47-AC61). */}
-            {view.shareUrl && (
-              <a class="button-secondary" href={view.shareUrl}>
-                {view.source.published ? text[lang].open : text[lang].preview}
-              </a>
-            )}
-          </div>
+    </>
+  )
+}
+
+/**
+ * Where the slides are seen; an external one has its own address (F47-AC61). What
+ * the operator hid is not shown to its author either.
+ */
+const previewHref = (view: DeckPageView) => {
+  if (view.publication.takedown) return null
+  return view.source === 'hosted'
+    ? firstVersionHref(view.slug, view.handle, view.publication)
+    : view.shareUrl
+}
+
+/**
+ * The page of one of the author's slides: what readers see at the top of its
+ * page, and beside it one line for each thing that can be changed, in the order
+ * of F03-AC257. A line says what it is now. It has its button at hand, or opens
+ * in place; `open` is the one that is open when the page comes.
+ */
+export const deckPageBody = (
+  view: DeckPageView,
+  open: OpeningItem | null,
+  lang: Lang,
+) => {
+  const t = text[lang]
+  const words = {
+    slug: view.slug,
+    name: view.name,
+    hosted: view.source === 'hosted',
+    metadata: view.metadata,
+  }
+  return (
+    <div class="deck-page" data-deck-editor>
+      <p>
+        <a class="back-link" href={routeOf('GET /my/slides')}>
+          {t.back}
+        </a>
+      </p>
+      <h1>{t.title}</h1>
+      <div class="edit-notices">
+        {view.authorshipVerified && (
+          <Notice tone="success" role="status">
+            {t.verified}
+          </Notice>
         )}
-      </section>
-    )}
-    {shareUrlFrame(
-      {
-        slug: view.slug,
-        shareUrl: view.shareUrl,
-        ...view.urlName,
-      },
-      lang,
-    )}
-    {coloursFrame({ slug: view.slug, title: view.name, ...view.look }, lang)}
-    {articleFrame(view.slug, view.article, lang)}
-    {linksFrame(
-      {
-        slug: view.slug,
-        links: view.links.list,
-        places: linkPlacesOf(view.links.list, view.events, view.shown),
-        notice: view.links.notice,
-      },
-      lang,
-    )}
-    {placedPagesFrame(
-      placedPagesOf(view.links.list, view.events, view.shown),
-      lang,
-    )}
-    {downloadFrame(view.downloads ?? [], lang)}
-    {deletionFrame({ deck: view.slug, confirm: view.deletionConfirm }, lang)}
-  </div>
-)
+        {metadataNotices(view.metadata, lang)}
+        {urlNameNotice(view.urlName, lang)}
+        {publicationNotices(view.publication, lang)}
+        {view.frameWarning && <p role="status">{view.frameWarning}</p>}
+      </div>
+      {metadataForms(words)}
+      <div class="edit-columns">
+        <SlidePreview
+          __instanceId="SlidePreview_deck"
+          heading={t.preview}
+          view={t.open}
+          href={previewHref(view)}
+          title={view.name}
+          description={view.metadata.description}
+          colours={view.look.colours}
+          coverUrl={view.look.coverUrl}
+        />
+        <div class="edit-items">
+          {view.source === 'hosted'
+            ? versionRowsOf(view.slug, view.handle, view.publication, lang)
+            : externalRows(view, view.source, lang)}
+          {metadataItem('title', words, open, lang)}
+          {metadataItem('description', words, open, lang)}
+          {shareUrlFrame(
+            { slug: view.slug, shareUrl: view.shareUrl, ...view.urlName },
+            open,
+            lang,
+          )}
+          {coloursFrame(
+            { slug: view.slug, title: view.name, ...view.look },
+            open,
+            lang,
+          )}
+          {articleFrame(view.slug, view.article, lang)}
+          {linksFrame(
+            {
+              slug: view.slug,
+              links: view.links.list,
+              places: linkPlacesOf(view.links.list, view.events, view.shown),
+              notice: view.links.notice,
+              pages: placedPagesOf(view.links.list, view.events, view.shown),
+            },
+            open,
+            lang,
+          )}
+          {downloadFrame(view.downloads ?? [], open, lang)}
+          {deletionFrame(
+            { deck: view.slug, confirm: view.deletionConfirm },
+            open,
+            lang,
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
 
 export function deletionMismatchBody(deck: string, lang: Lang) {
   const t = deckTitles(lang)

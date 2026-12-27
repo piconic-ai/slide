@@ -1,5 +1,10 @@
 import { expect, test } from 'vitest'
-import { ownDeckName, toOwnDeck, type OwnDeckRow } from './own-decks'
+import {
+  externalStateOf,
+  ownDeckName,
+  toOwnDeck,
+  type OwnDeckRow,
+} from './own-decks'
 import { coloursOf } from './slide-colours'
 
 const row = (changes: Partial<OwnDeckRow> = {}): OwnDeckRow => ({
@@ -9,6 +14,7 @@ const row = (changes: Partial<OwnDeckRow> = {}): OwnDeckRow => ({
   public_deployment_id: null,
   paused_at: null,
   hidden_at: null,
+  first_published_at: null,
   shown_id: null,
   shown_title: null,
   shown_cover_path: null,
@@ -70,6 +76,19 @@ const elsewhere = {
   external_url: 'https://slides.example/talk',
   external_title: 'Elsewhere',
 }
+test.each([
+  ['was never public', {}, 'draft'],
+  ['is public', { first_published_at: 5, external_published_at: 5 }, 'public'],
+  ['was public before', { first_published_at: 5 }, 'paused'],
+] as const)(
+  'F47-AC63: Given an external slide that %s, When its author edits it, Then that is told apart from the two others',
+  (_case, changes, state) => {
+    const deck = toOwnDeck(row({ ...elsewhere, ...changes }))
+    if (!('external' in deck)) throw new Error('Not an external slide')
+    expect(externalStateOf(deck)).toBe(state)
+  },
+)
+
 test.each([
   ['here', {}, coloursOf('deck-1')],
   ['on another site', elsewhere, coloursOf(elsewhere.external_url)],

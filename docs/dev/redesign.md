@@ -16,26 +16,26 @@
 | 2 | トップとアップロード。選ばなくてもスライドに付く色の組(トップの丸に使う)。ポスターの表紙は、縮めて出す | F44-AC37〜F44-AC55、F22-AC55〜F22-AC61、F03-AC220、F52-AC3〜F52-AC5 |
 | 3 | スライドのページ、色を選ぶところ、一覧との行き来の動き | F03-AC224〜F03-AC232、F52 の残り、F53 |
 | 4 | 集まり、プロフィール、コミュニティ、お知らせ、付箋の一覧 | F45-AC52〜F45-AC58、F21-AC70、F21-AC71、F30-AC97〜F30-AC102、F20-AC22、F48-AC93〜F48-AC97、F48-AC99、F48-AC100 |
-| 5 | スライドの管理と編集、設定、ログイン、ヘルプ、規約 | F03-AC252〜F03-AC255。残りは、ラフを決めてから仕様に足す |
+| 5 | スライドの管理と編集、設定、ログイン、ヘルプ、規約 | F03-AC252〜F03-AC259、F02-AC73〜F02-AC80。残りは、ラフを決めてから仕様に足す |
 
 - 1 回目で、前の `DESIGN.md` の見出しや名前(「幅」、`button-icon` など)を指しているコードのコメントを直す。
 - 1 回目で画面の並びは変えない。2026-12-25 に、本番の公開画面 8 つに、共通の見た目だけの CSS(約 30 行)を手元のブラウザーで当てはめたところ、並びを変えずに、どの画面も新しい見た目になった。
 - 2 回目は、2026-12-26 に終わった。`/upload`、ヘッダーの「アップロード」、トップにファイルを重ねたときの枠、表紙を縮めること、色の組、新しいトップの画面を作り、前のトップだけが使っていた部品、API、埋め込みの形(`?t=compact`)を消した。
-- 4 回目は、2026-12-27 に終わった。5 回目のうち、スライドの管理と設定は、同じ日に作った。残る画面は、作る前にラフを依頼者に見せる。
+- 4 回目は、2026-12-27 に終わった。5 回目のうち、スライドの管理、設定、スライドの編集は、同じ日に作った。残る画面は、作る前にラフを依頼者に見せる。
 - 利用者がまだいないので、前の見た目に戻す設定や、両方を出し分ける仕組みは作らない。
 
 ## モック
 
 画面のモックは、PR Artifact(GitHub の pull request に付ける HTML)に置く(2026-12-25、依頼者の決定)。リポジトリには入れない。
 
-決まった画面のモックは、[#1567 の「新しい見た目のモック」](https://github.com/piconic-ai/slide/pull/1567/artifacts/1) にある。上のボタンで、画面、日本語と英語、パソコンとスマホの幅を切り替える。スライドのページと、色を選ぶところは、あとから足した [#1613 の「スライドのページと色の選び方のモック」](https://github.com/piconic-ai/slide/pull/1613/artifacts/1) が新しい。集まりは、[#1631 の「集まりのページ」](https://github.com/piconic-ai/slide/pull/1631/artifacts/1) が新しい。2026-12-27 に作った画面は、作った PR に、本物の画面を写したものを付けた([ヘッダーの言語の切り替え](https://github.com/piconic-ai/slide/pull/1649/artifacts/1)、[プロフィール](https://github.com/piconic-ai/slide/pull/1652/artifacts/1)、[コミュニティ](https://github.com/piconic-ai/slide/pull/1653/artifacts/1)、[付箋の一覧](https://github.com/piconic-ai/slide/pull/1654/artifacts/1)、[お知らせ](https://github.com/piconic-ai/slide/pull/1655/artifacts/1)、[スライドの管理](https://github.com/piconic-ai/slide/pull/1659/artifacts/1)、[設定](https://github.com/piconic-ai/slide/pull/1660/artifacts/1))。
+決まった画面のモックは、[#1567 の「新しい見た目のモック」](https://github.com/piconic-ai/slide/pull/1567/artifacts/1) にある。上のボタンで、画面、日本語と英語、パソコンとスマホの幅を切り替える。スライドのページと、色を選ぶところは、あとから足した [#1613 の「スライドのページと色の選び方のモック」](https://github.com/piconic-ai/slide/pull/1613/artifacts/1) が新しい。集まりは、[#1631 の「集まりのページ」](https://github.com/piconic-ai/slide/pull/1631/artifacts/1) が新しい。2026-12-27 に作った画面は、作った PR に、本物の画面を写したものを付けた([ヘッダーの言語の切り替え](https://github.com/piconic-ai/slide/pull/1649/artifacts/1)、[プロフィール](https://github.com/piconic-ai/slide/pull/1652/artifacts/1)、[コミュニティ](https://github.com/piconic-ai/slide/pull/1653/artifacts/1)、[付箋の一覧](https://github.com/piconic-ai/slide/pull/1654/artifacts/1)、[お知らせ](https://github.com/piconic-ai/slide/pull/1655/artifacts/1)、[スライドの管理](https://github.com/piconic-ai/slide/pull/1659/artifacts/1)、[設定](https://github.com/piconic-ai/slide/pull/1660/artifacts/1)、[スライドの編集](https://github.com/piconic-ai/slide/pull/1662/artifacts/1))。
 
 | 画面 | 仕様 |
 | --- | --- |
 | 見本帳(18 種類の部品) | [DESIGN.md](../../DESIGN.md#部品) |
 | トップ | F44-AC37〜F44-AC51 |
 | スライド(#1613) | F03-AC224〜F03-AC232、F03-AC235〜F03-AC239、F24-AC54、F48-AC88 |
-| 編集の「スライドの色」(#1613) | F52-AC13 |
+| スライドの編集(#1662) | F03-AC256〜F03-AC259、F02-AC73〜F02-AC80、F52-AC14 |
 | 集まり(#1631) | F45-AC52〜F45-AC58 |
 | プロフィール(#1652) | F21-AC70、F21-AC71 |
 | コミュニティと、その一覧(#1653) | F30-AC97〜F30-AC102 |
@@ -46,7 +46,7 @@
 | 設定(#1660) | F03-AC253〜F03-AC255 |
 | 見つからないとき(#1664) | F03-AC261 |
 
-- **画面を作る、または並びを変える PR には、その画面のモックを付ける。** まだモックのない画面(編集、ログインなど)は、仕様を変える PR に先にモックを付け、依頼者が見てから作る。
+- **画面を作る、または並びを変える PR には、その画面のモックを付ける。** まだモックのない画面(ログインなど)は、仕様を変える PR に先にモックを付け、依頼者が見てから作る。
 - 食い違ったときは、`DESIGN.md` と仕様が正しい。モックのほうを直す。
 - モックは見本で、サイトのコードではない。写して使わず、部品は registry から取り込んで作る。
 - 集まり、スライド、人の名前は、すべて架空である。実在の人の顔、名前、スライドの表紙を入れない。

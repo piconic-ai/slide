@@ -85,7 +85,9 @@ test('F27-AC21: Given an empty title, When a link is added, Then it is added wit
     response = await add({ url: URL1, title: '' })
   })
   expect(response?.status).toBe(303)
-  expect(response?.headers.get('Location')).toBe('/my/slides/talk#links')
+  expect(response?.headers.get('Location')).toBe(
+    '/my/slides/talk?item=links#links',
+  )
   expect(await titles()).toEqual([null])
   expect(asked).toEqual([])
 })
@@ -226,10 +228,12 @@ test('F27-AC37: Given the add form, When the slide page opens, Then it does not 
   expect(formHtml).not.toContain('link-url-note')
   const response = await add({ url: 'http://blog.example/post', title: 'T' })
   expect(response.headers.get('Location')).toBe(
-    '/my/slides/talk?links=url_scheme#links',
+    '/my/slides/talk?links=url_scheme&item=links#links',
   )
   const refused = flat(
-    await (await get('/my/slides/talk?links=url_scheme', owner)).text(),
+    await (
+      await get('/my/slides/talk?links=url_scheme&item=links', owner)
+    ).text(),
   )
   expect(refused).toContain('https:// で始まる URL だけ使えます。')
   expect(await titles()).toEqual([])

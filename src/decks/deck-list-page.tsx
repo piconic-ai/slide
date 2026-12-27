@@ -55,7 +55,7 @@ export const deckViewHref = (deck: OwnDeck, handle: string | null) =>
     ? routeOf('GET /my/slides/:deck', { params: { deck: deck.slug } })
     : ownDeckSharePath(handle, deck)
 
-const deckRow = (
+const editRow = (
   deck: OwnDeck,
   lang: Lang,
   contentBase: URL | null,
@@ -153,7 +153,7 @@ export function deckListBody(
       )}
       {decks.length > 0 && (
         <ul class="deck-rows" aria-label={t.list}>
-          {decks.map((deck) => deckRow(deck, lang, contentBase, handle))}
+          {decks.map((deck) => editRow(deck, lang, contentBase, handle))}
         </ul>
       )}
     </>

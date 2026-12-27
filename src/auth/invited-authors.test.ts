@@ -135,7 +135,7 @@ const publish = (cookie: string, deck: string, id: string, env = both) =>
     { json: { action: 'publish', deploymentId: id, expectedRevision: 0 } },
     env,
   )
-const deckRow = (id: string) =>
+const editRow = (id: string) =>
   orm.select().from(decks).where(eq(decks.id, id)).get()
 
 test('F22-AC39: Given two registered people, When both sign in, Then each has their own session and sees only their own slides', async () => {
@@ -165,7 +165,7 @@ test('F22-AC39: Given the invited author, When they publish and open their own s
 
   const published = await publish(b, 'bob-talk', bobDeployment)
   expect(published.status).toBe(200)
-  expect((await deckRow('bob-talk'))?.public_deployment_id).toBe(bobDeployment)
+  expect((await editRow('bob-talk'))?.public_deployment_id).toBe(bobDeployment)
 
   // A newer version is not public: the viewer holds a launch for it.
   const newer = await seedDeployment(db, 'bob-talk')
@@ -210,12 +210,12 @@ test.each([
 ])(
   'F22-AC23: Given another author’s slide, When the invited author tries %s, Then it looks like a slide that does not exist and nothing changes',
   async (_name, attempt) => {
-    const before = await deckRow('alice-talk')
+    const before = await editRow('alice-talk')
     const b = await bob()
 
     const foreign = await attempt(b)
     expect(foreign.status).toBe(404)
-    expect(await deckRow('alice-talk')).toEqual(before)
+    expect(await editRow('alice-talk')).toEqual(before)
     expect(await orm.$count(previewLaunches)).toBe(0)
   },
 )
@@ -309,7 +309,7 @@ test('F22-AC41: Given an author who was removed from the registration, When they
   expect((await launch(bobDeployment, token, both)).status).toBe(403)
   expect((await content(bobDeployment, session, both)).status).toBe(401)
   expect(await bob(both, false)).toBe('')
-  expect((await deckRow('bob-talk'))?.public_deployment_id).toBeNull()
+  expect((await editRow('bob-talk'))?.public_deployment_id).toBeNull()
 })
 
 test('F22-AC41: Given a removed author’s published slide, When a reader opens its share URL, Then it is still shown', async () => {
@@ -320,5 +320,5 @@ test('F22-AC41: Given a removed author’s published slide, When a reader opens 
   const shared = await get('/@bob/bob-talk', '', both)
 
   expect(shared.status).toBe(200)
-  expect((await deckRow('bob-talk'))?.public_deployment_id).toBe(bobDeployment)
+  expect((await editRow('bob-talk'))?.public_deployment_id).toBe(bobDeployment)
 })
