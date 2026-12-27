@@ -472,11 +472,15 @@ test('F03-AC264, F03-AC269: Given a screen that is not wide, When the viewer ope
   // A name of many lines ends in dots, and nothing moves for it.
   await page.setViewportSize({ width: 320, height: 640 })
   const slides = await box(slide(page))
-  await author(page)
+  const lines = await author(page)
     .locator('.author-link > span:last-child')
     .evaluate((name) => {
       name.textContent = 'A name that goes on. '.repeat(6)
+      const one = Number.parseFloat(getComputedStyle(name).lineHeight)
+      return [name.clientHeight / one, name.scrollHeight / one].map(Math.round)
     })
+  expect(lines[0]).toBe(2)
+  expect(lines[1]).toBeGreaterThan(2)
   const face = await box(author(page).locator('.author-face'))
   expect((await box(author(page))).height).toBe(face.height)
   expect(await box(slide(page))).toEqual(slides)

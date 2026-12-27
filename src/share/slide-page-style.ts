@@ -427,7 +427,8 @@ export const slidePageStyle = html`<style>
     bottom: calc(26px + env(safe-area-inset-bottom));
     z-index: 2;
   }
-  .viewer-note[data-away]:not(:has(dialog[open])) {
+  .viewer-note[data-away]:not(:has(dialog[open])),
+  html:is(.reading-open, .reading-fullscreen) .viewer-note {
     visibility: hidden;
   }
   .viewer-note .sticky-trigger {

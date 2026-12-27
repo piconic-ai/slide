@@ -991,6 +991,8 @@ test('F49-AC4 F49-AC59: Given a phone viewer whose reader turned to page three, 
       for (const close of ['button', 'browser'] as const) {
         await page.getByRole('button', { name: '縦読み' }).click()
         await screen.waitFor()
+        // Nothing behind it is reached with the keyboard either (F48-AC106).
+        expect(await page.locator('.viewer-note').isVisible()).toBe(false)
         if (close === 'button')
           await page.getByRole('button', { name: 'ビューアーに戻る' }).click()
         else await page.goBack()
@@ -2787,6 +2789,7 @@ test.each([
         const parts = async () => ({
           deck: await rectOf(deck),
           title: await rectOf(title),
+          note: await rectOf(page.locator('.viewer-note')),
         })
         const before = await parts()
         // Between the row of pages and the title, no wider than they are.
