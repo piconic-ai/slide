@@ -23,8 +23,8 @@ export async function externalNoteDocument(
   if (!source) return { kind: 'gone' } as const
   const key = normalizedUrlOf(source)
   const claim = await readClaimedDocument(db, source, key)
-  if (claim.kind === 'unavailable')
-    return { kind: claim.takenDown ? 'hidden' : 'gone' } as const
+  if (claim.kind === 'unavailable' && claim.takenDown)
+    return { kind: 'hidden' } as const
   if (claim.kind === 'public') {
     const doc = claim.document
     const key = externalNoteKey(doc.source, doc.title, '@' + doc.handle)
@@ -46,7 +46,11 @@ export async function externalNoteDocument(
       }),
     } as const
   }
-  const doc = await readExternalDocument(db, source, origin, viewer)
+  // The slides of a suspended author hide what a community listed as well.
+  const doc =
+    claim.kind === 'unavailable'
+      ? null
+      : await readExternalDocument(db, source, origin, viewer)
   const first = doc?.listings[0]
   if (doc && first) {
     const { url } = doc.registered

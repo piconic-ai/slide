@@ -222,8 +222,32 @@ test('F54-AC4, F54-AC14: Given a note on slides that an author registered from a
     slide: { kind: 'gone', title: 'Old title', author: '@old-handle' },
     place: false,
   })
+  const deck = eq(decks.id, 'registered')
   await orm
     .update(decks)
     .set({ hidden_at: 1, hidden_by: 'operator', hidden_reason: 'test' })
+    .where(deck)
   expect(await seen()).toEqual({ slide: { kind: 'hidden' }, place: false })
+  // Another author registers the same address, and is suspended as well.
+  await orm.update(decks).set({ deleted_at: 1 }).where(deck)
+  await orm
+    .update(externalSlides)
+    .set({ released_at: 1, published_at: null })
+    .where(eq(externalSlides.deck_id, 'registered'))
+  await seedDeck(db, 'again', '55')
+  await orm.insert(externalSlides).values({
+    deck_id: 'again',
+    source_url: url,
+    normalized_url: url,
+    title: 'Elsewhere',
+    published_at: 1,
+  })
+  expect((await seen()).slide.kind).toBe('readable')
+  await orm.insert(suspensions).values({
+    user_id: '55',
+    reason: 'test',
+    suspended_at: 1,
+    suspended_by: 'operator',
+  })
+  expect((await seen()).slide).toEqual({ kind: 'hidden' })
 })

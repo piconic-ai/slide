@@ -1,5 +1,11 @@
 import { expect, test } from 'vitest'
-import { daysOf, gatheringOf, takeDays, type Day, type Deeds } from './activity'
+import {
+  daysOf,
+  gatheringsByDay,
+  takeDays,
+  type Day,
+  type Deeds,
+} from './activity'
 import { parseActivityQuery } from './query'
 import {
   followed,
@@ -183,7 +189,9 @@ test.each([
     const elsewhen = ['b', 'c'].map((deckId) =>
       noteOn(deckId, '2026-12-26 10:00'),
     )
-    expect(gatheringOf([...notes, ...elsewhen], '2026-12-27', at)).toBe(place)
+    const named = gatheringsByDay([...notes, ...elsewhen], at)
+    expect(named.get('2026-12-27') ?? null).toBe(place)
+    expect(named.get('2026-12-26')).toBe(noon)
   },
 )
 
@@ -192,6 +200,6 @@ test('F54-AC4: Given a note on slides that nobody can read any more, When the da
     noteOn('a', '2026-12-27 10:00', goneSlide),
     noteOn('b', '2026-12-27 11:00'),
   ]
-  expect(gatheringOf(notes, '2026-12-27', at)).toBe(noon)
-  expect(gatheringOf(notes.slice(0, 1), '2026-12-27', at)).toBeNull()
+  expect([...gatheringsByDay(notes, at)]).toEqual([['2026-12-27', noon]])
+  expect([...gatheringsByDay(notes.slice(0, 1), at)]).toEqual([])
 })
