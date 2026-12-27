@@ -12,7 +12,7 @@ export default defineArticle({
     ),
     body: () => (
       <p>
-        相手のプロフィールやスライドの「フォロー中」のボタンからも解除できます。解除すると、相手のフォロワーの一覧からあなたが消え、新しいスライドのお知らせは届かなくなります。人をミュートしたとき、ブロックしたとき、退会したときも、フォローは外れます。
+        相手のプロフィールの「フォロー中」のボタンと、スライドのページで作者の顔に付いたチェックからも解除できます。解除すると、相手のフォロワーの一覧からあなたが消え、新しいスライドのお知らせは届かなくなります。人をミュートしたとき、ブロックしたとき、退会したときも、フォローは外れます。
       </p>
     ),
   },
@@ -21,10 +21,11 @@ export default defineArticle({
     lead: () => <>On your own profile, choose the person under “Following”.</>,
     body: () => (
       <p>
-        You can also unfollow from the “Following” button on their profile or
-        slides. Then you disappear from their followers, and you no longer get
-        notifications of their new slides. Muting or blocking someone, or
-        leaving, also ends a follow.
+        You can also unfollow from the “Following” button on their profile, and
+        from the check on the author’s face on the page of their slides. Then
+        you disappear from their followers, and you no longer get notifications
+        of their new slides. Muting or blocking someone, or leaving, also ends a
+        follow.
       </p>
     ),
   },
