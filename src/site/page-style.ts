@@ -1,9 +1,15 @@
 import { html, raw } from 'hono/html'
 import { READING_TRANSLATION_HOLD_MS } from '../share/reading-translation'
 import { HOLD_ANIMATION } from '../share/viewer-translation-hold'
-import { dayWidthCss } from '../sticky-notes/day-width'
+import { STICKY_COLORS } from '../sticky-notes/note-rules'
 import { shadesCss } from './cover-pattern'
 import { designTokensCssRaw } from './design-tokens'
+
+/** The paper of a note in each of its colours, and the choice of them. */
+const noteColours = STICKY_COLORS.map(
+  (name) =>
+    `:where([data-color='${name}']),.sticky-colors input[value='${name}']{--note-color:var(--note-${name})}`,
+).join('')
 
 /** The styles every service page shares: the frame, type, controls and parts. */
 export const pageStyle = html`<style>
@@ -1588,22 +1594,6 @@ export const pageStyle = html`<style>
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  /* A color of a community, as a note has it too (src/sticky-notes/). */
-  .community-mark-red {
-    background: var(--community-red);
-  }
-  .community-mark-orange {
-    background: var(--community-orange);
-  }
-  .community-mark-yellow {
-    background: var(--community-yellow);
-  }
-  .community-mark-green {
-    background: var(--community-green);
-  }
-  .community-mark-navy {
-    background: var(--community-navy);
-  }
   /*
    * Where slides are put: a frame with the right angles and the dashed line of
    * a slide that is not here yet, and under it the way to add one by its URL.
@@ -1899,193 +1889,6 @@ export const pageStyle = html`<style>
       white-space: normal;
     }
   }
-  .notes-list {
-    max-width: 880px;
-    margin: 20px 0 40px;
-    overflow-wrap: anywhere;
-  }
-  .notes-controls {
-    position: relative;
-  }
-  .notes-heading,
-  .notes-search,
-  .note-filters {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .notes-controls [hidden] {
-    display: none;
-  }
-  .notes-heading h1 {
-    margin: 0 auto 0 0;
-  }
-  .notes-icon,
-  .note-chip {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    border: var(--line) solid var(--input);
-    border-radius: var(--radius-full);
-    background: var(--background);
-    color: inherit;
-    text-decoration: none;
-    cursor: pointer;
-  }
-  .notes-icon {
-    width: 44px;
-    height: 44px;
-    font-size: 22px;
-  }
-  .notes-icon svg {
-    width: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-  }
-  .notes-search input[type='search'] {
-    flex: 1;
-    min-width: 0;
-    height: 44px;
-    padding-inline: 14px;
-    border: var(--line) solid var(--input);
-    border-radius: var(--radius-full);
-    font: inherit;
-  }
-  .notes-menu {
-    position: absolute;
-    z-index: 2;
-    inset: calc(100% + 6px) 0 auto auto;
-    min-width: 164px;
-    padding: 6px;
-    border: var(--line) solid var(--foreground);
-    border-radius: var(--radius);
-    background: var(--background);
-  }
-  .notes-menu a {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding-inline: 12px;
-    min-height: 44px;
-    color: inherit;
-    text-decoration: none;
-    font: 700 var(--text-note) / 1.4 var(--font-head);
-    border-radius: var(--radius-sm);
-  }
-  .notes-menu a span {
-    width: 14px;
-  }
-  .note-filters {
-    overflow-x: auto;
-    padding: 8px;
-    margin: 8px -8px;
-  }
-  .note-chip {
-    gap: 6px;
-    height: 36px;
-    padding-inline: 14px;
-    font: 700 var(--text-note) / 1.4 var(--font-head);
-  }
-  .note-chip[aria-current='true'] {
-    background: color-mix(in srgb, var(--note-color) 12%, var(--background));
-    border-color: var(--note-color);
-  }
-  .note-all {
-    --note-color: var(--muted-foreground);
-  }
-  .note-red {
-    --note-color: var(--community-red);
-  }
-  .note-orange {
-    --note-color: var(--community-orange);
-  }
-  .note-yellow {
-    --note-color: var(--community-yellow);
-  }
-  .note-green {
-    --note-color: var(--community-green);
-  }
-  .note-navy {
-    --note-color: var(--community-navy);
-  }
-  .note-swatch {
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-  }
-  .note-group {
-    margin-top: 20px;
-  }
-  .note-group h2 {
-    margin: 0;
-    font: 700 var(--text-note) / 1.5 var(--font-head);
-  }
-  .note-group ul {
-    display: grid;
-    gap: 8px;
-    list-style: none;
-    margin: 8px 0 0;
-    padding: 0;
-  }
-  .note-slide {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding-block: 6px;
-    border-bottom: 1px solid var(--border);
-    color: inherit;
-    text-decoration: none;
-  }
-  .note-slide:hover h2 {
-    text-decoration: underline;
-  }
-  .note-slide > .deck-cover {
-    flex: 0 0 96px;
-  }
-  .notes-list .deck-cover {
-    margin: 0;
-  }
-  .note-entry {
-    display: flex;
-    align-items: flex-start;
-    position: relative;
-    gap: 20px;
-    padding: 16px 18px;
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm) var(--radius-sm) 0 var(--radius-sm);
-  }
-  .note-entry::after {
-    content: '';
-    position: absolute;
-    right: -1px;
-    bottom: -1px;
-    width: 20px;
-    height: 20px;
-    background: linear-gradient(
-      to bottom right,
-      var(--note-color, var(--muted-foreground)) 0 calc(50% - 0.5px),
-      var(--border) calc(50% - 0.5px) calc(50% + 0.5px),
-      var(--background) calc(50% + 0.5px) 100%
-    );
-    pointer-events: none;
-  }
-  .note-image {
-    flex: 0 0 208px;
-  }
-  @media (forced-colors: active) {
-    .note-entry::after {
-      background: linear-gradient(
-        to bottom right,
-        CanvasText 0 calc(50% - 0.5px),
-        CanvasText calc(50% - 0.5px) calc(50% + 0.5px),
-        Canvas calc(50% + 0.5px) 100%
-      );
-    }
-  }
   /* The one note card, shared by the end card and the page note dialog so
      that both look and lay out the same. */
   .note-card {
@@ -2112,8 +1915,8 @@ export const pageStyle = html`<style>
     clip-path: polygon(
       0 0,
       100% 0,
-      100% calc(100% - 20px),
-      calc(100% - 20px) 100%,
+      100% calc(100% - var(--fold, 20px)),
+      calc(100% - var(--fold, 20px)) 100%,
       0 100%
     );
   }
@@ -2122,8 +1925,8 @@ export const pageStyle = html`<style>
     position: absolute;
     right: -1px;
     bottom: -1px;
-    width: 20px;
-    height: 20px;
+    width: var(--fold, 20px);
+    height: var(--fold, 20px);
     background: linear-gradient(
       to bottom right,
       var(--note-color, var(--muted-foreground)) 0 calc(50% - 1px),
@@ -2208,9 +2011,12 @@ export const pageStyle = html`<style>
     border-top: 1px solid var(--border);
     margin: 4px 0;
   }
-  .note-menu button {
+  .note-menu :is(button, a) {
+    display: block;
+    box-sizing: border-box;
     width: 100%;
-    padding: 8px 12px;
+    padding: 10px 12px;
+    text-decoration: none;
     text-align: start;
     background: transparent;
     color: inherit;
@@ -2254,18 +2060,8 @@ export const pageStyle = html`<style>
     text-decoration: underline;
     cursor: pointer;
   }
-  .notes-list .note-entry[hidden],
-  .note-group:not(:has(.note-entry:not([hidden]))),
-  .notes-list:not(:has(.note-entry:not([hidden]))) > .note-matching {
-    display: none;
-  }
-  .note-menu button:hover,
-  .note-menu button:focus-visible {
+  .note-menu :is(button, a):is(:hover, :focus-visible) {
     background: var(--muted);
-  }
-  .note-entry:has(.note-menu:not([hidden])),
-  .note-card:has(.note-menu:not([hidden])) {
-    z-index: 2;
   }
   .note-count {
     margin-inline-start: auto;
@@ -2293,43 +2089,9 @@ export const pageStyle = html`<style>
     height: 24px;
     border-radius: 50%;
     border: 1px solid var(--muted-foreground);
+    background: var(--note-color);
   }
-  .sticky-dialog[data-color='red'],
-  .note-card[data-color='red'] {
-    --note-color: var(--community-red);
-  }
-  .sticky-colors input[value='red'] {
-    background: var(--community-red);
-  }
-  .sticky-dialog[data-color='orange'],
-  .note-card[data-color='orange'] {
-    --note-color: var(--community-orange);
-  }
-  .sticky-colors input[value='orange'] {
-    background: var(--community-orange);
-  }
-  .sticky-dialog[data-color='yellow'],
-  .note-card[data-color='yellow'] {
-    --note-color: var(--community-yellow);
-  }
-  .sticky-colors input[value='yellow'] {
-    background: var(--community-yellow);
-  }
-  .sticky-dialog[data-color='green'],
-  .note-card[data-color='green'] {
-    --note-color: var(--community-green);
-  }
-  .sticky-colors input[value='green'] {
-    background: var(--community-green);
-  }
-  .sticky-dialog[data-color='navy'],
-  .note-card[data-color='navy'] {
-    --note-color: var(--community-navy);
-  }
-  .sticky-colors input[value='navy'] {
-    background: var(--community-navy);
-  }
-  .sticky-colors input:checked {
+  ${raw(noteColours)} .sticky-colors input:checked {
     outline: 2px solid var(--foreground);
     outline-offset: 2px;
   }
@@ -2376,145 +2138,12 @@ export const pageStyle = html`<style>
     flex-wrap: wrap;
     gap: 2px;
   }
-  /* The list entry draws the box and the fold; the card inside draws neither. */
-  .list-note {
-    padding-inline-end: 44px;
+  .note-card:has(.note-menu:not([hidden])) {
+    z-index: 2;
   }
-  .list-note .note-actions {
-    position: absolute;
-    top: 4px;
-    right: 4px;
-  }
-  /* The press area stays 44px square (F48-AC77); the drawn circle is the
-     36px of .button-icon: the fill stops at the content box. */
-  .list-note .note-actions-trigger {
-    padding: 4px;
-    background-clip: content-box;
-    font-size: var(--text-body);
-  }
-  .list-note .note-actions-trigger:focus-visible {
-    outline-offset: -4px;
-  }
-  .list-note .note-card {
-    position: static;
-    isolation: auto;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: none;
-    clip-path: none;
-  }
-  .list-note .note-card::before,
-  .list-note .note-card::after {
-    content: none;
-  }
-  .list-note .note-card textarea[hidden] {
-    display: none;
-  }
-  .list-note .note-card textarea {
-    max-width: none;
-    /* Four lines: room to write, wider than the memo it replaces. */
-    min-height: 6.4em;
-    width: 100%;
-    background: none;
-    font-family: inherit;
-  }
-  .list-note .note-card-row,
-  .list-note .sticky-colors {
-    flex-wrap: nowrap;
-  }
-  .list-note .sticky-colors label {
-    min-width: 24px;
-  }
-  .list-note button.note-memo {
-    max-width: 100%;
-    text-align: start;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font-family: inherit;
-    overflow-wrap: anywhere;
-    cursor: pointer;
-  }
-  .note-details {
-    flex: 1;
-    min-width: 0;
-  }
-  .note-main {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-  }
-  .note-main > :first-child {
-    flex: 1;
-    min-width: 0;
-  }
-  /* The room beside every frame of the list is the widest day on the page (a
-     step in data-day-width, one rule each) and the gap, so the frames and
-     their days together reach the rule above. A note on a slide the service
-     stopped showing has no day, and keeps the same room. */
-  ${raw(dayWidthCss)} .note-main > time {
-    position: absolute;
-    inset-inline-start: calc(100% + 8px);
-    top: 26px;
-    transform: translateY(-50%);
-    white-space: nowrap;
-  }
-  .list-note .note-card textarea,
-  .note-memo {
-    white-space: pre-wrap;
-    font-size: var(--text-body);
-    line-height: 1.6;
-  }
-  .note-group time,
-  .note-status,
-  .note-group .card-author,
   .note-muted {
     color: var(--muted-foreground);
     font-size: var(--text-note);
-  }
-  .note-status {
-    display: block;
-  }
-  /* Allow 208px for the image, 20px for the gap, 32px for page gutters,
-     38px for frame padding and borders, 44px for actions, up to 128px
-     for the date, and at least 300px for the memo (770px total). */
-  @media (max-width: 800px) {
-    :where(.notes-list[data-day-width]) .note-entry {
-      margin-inline-end: 0;
-    }
-    .note-entry:has(time) {
-      margin-block-start: 1.75em;
-    }
-    .note-main > time {
-      inset-inline-start: auto;
-      inset-inline-end: 0;
-      top: auto;
-      bottom: calc(100% + 4px);
-      transform: none;
-    }
-  }
-  @media (max-width: 600px) {
-    .notes-list {
-      margin-block: 20px;
-    }
-    .note-entry {
-      flex-direction: column;
-      align-items: stretch;
-    }
-    .note-entry:has(.list-note) {
-      padding-top: 52px;
-    }
-    .list-note {
-      padding-inline-end: 0;
-    }
-    .note-image {
-      flex: none;
-    }
-    .note-slide > .deck-cover {
-      flex-basis: 72px;
-    }
   }
   /* The question before blocking someone: one column, at most 480px. */
   .block-confirm {

@@ -15,7 +15,9 @@ import { NoteCard } from './NoteCard'
 interface Props {
   title: string
   page: number | null
+  /** What the copied text names, and where the note is on its slides. */
   url: string
+  path: string
   id: string
   note: string
   color: StickyColor
@@ -27,6 +29,9 @@ export function StickyListNote(props: Props) {
   const list = listText[props.lang]
   const [open, setOpen] = createSignal(false)
   const [memo, setMemo] = createSignal(props.note)
+  // What the list shows. It waits until the memo has been written, so that nothing
+  // under it moves while it grows.
+  const [shown, setShown] = createSignal(props.note)
   const [color, setColor] = createSignal(props.color)
   const [status, setStatus] = createSignal('')
   const [error, setError] = createSignal('')
@@ -49,7 +54,10 @@ export function StickyListNote(props: Props) {
     props,
     {
       open,
-      setOpen,
+      setOpen: (value: boolean) => {
+        if (!value) setShown(memo())
+        setOpen(value)
+      },
       memo,
       setMemo,
       color,
@@ -74,12 +82,11 @@ export function StickyListNote(props: Props) {
     >
       <button
         type="button"
-        className={memo() ? 'note-memo' : 'note-memo note-muted'}
-        aria-label={list.editMemo + ': ' + (memo() || list.noMemo)}
-        hidden={open()}
+        className={shown() ? 'note-memo' : 'note-memo note-muted'}
+        aria-label={list.editMemo + ': ' + (shown() || list.noMemo)}
         onClick={controller.show}
       >
-        {memo() || list.noMemo}
+        <span>{shown() || list.noMemo}</span>
       </button>
       <NoteCard
         name={'list-color-' + props.id}
@@ -94,6 +101,10 @@ export function StickyListNote(props: Props) {
                 mode: 'preview',
                 editLabel: list.editText,
                 onEdit: controller.show,
+                page: {
+                  label: props.page === null ? list.openSlides : list.openPage,
+                  href: props.path,
+                },
               }
         }
         hasNote={true}
@@ -110,6 +121,7 @@ export function StickyListNote(props: Props) {
         onMemoInput={controller.memoInput}
         onMemoBlur={controller.flush}
         onColor={controller.selectColor}
+        onMenuLift={controller.placeMenu}
         onDelete={() =>
           controller.remove(pendingDeletes(deleteStickyNote).remove)
         }

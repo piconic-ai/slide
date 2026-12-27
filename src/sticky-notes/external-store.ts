@@ -6,7 +6,11 @@ import { externalSharePath } from '../external-slides/share-path'
 import { externalDocumentPath } from '../communities/external-document'
 import { readExternalDocument } from '../communities/external-document-store'
 import { externalHttpUrl } from '../communities/external-talk-input'
+import { chosenColoursSchema } from '../decks/chosen-colours'
+import { deckSlugSchema } from '../decks/deck-id'
 import { normalizedUrlOf } from '../links/normalize'
+import { handleSchema } from '../share/handle'
+import { listedDeck, listedTalk } from '../site/listed-slide'
 import { externalNoteKey } from './external-key'
 
 export async function externalNoteDocument(
@@ -22,22 +26,41 @@ export async function externalNoteDocument(
   if (claim.kind === 'unavailable') return { kind: 'hidden' } as const
   if (claim.kind === 'public') {
     const doc = claim.document
+    const key = externalNoteKey(doc.source, doc.title, '@' + doc.handle)
     return {
       kind: 'readable',
-      ...externalNoteKey(doc.source, doc.title, '@' + doc.handle),
-      listingId: null,
+      ...key,
       path: externalSharePath(doc.handle, doc.key),
+      slide: listedDeck({
+        deckId: doc.id,
+        handle: handleSchema.parse(doc.handle),
+        slug: deckSlugSchema.parse(doc.slug),
+        title: key.title,
+        colours: chosenColoursSchema.parse(doc.colours),
+        authorName: doc.authorName,
+        deploymentId: null,
+        coverPath: null,
+        externalUrl: doc.key,
+      }),
     } as const
   }
   const doc = await readExternalDocument(db, source, origin, viewer)
   const first = doc?.listings[0]
-  if (doc && first)
+  if (doc && first) {
+    const { url } = doc.registered
+    const key = externalNoteKey(url, first.title, first.presenter)
     return {
       kind: 'readable',
-      ...externalNoteKey(doc.registered.url, first.title, first.presenter),
-      listingId: first.id,
-      path: externalDocumentPath(doc.registered.url),
+      ...key,
+      path: externalDocumentPath(url),
+      slide: listedTalk({
+        id: first.id,
+        title: key.title,
+        url,
+        presenter: key.author,
+      }),
     } as const
+  }
   const database = drizzle(db)
   const hiddenTalk = await database
     .select({ id: externalTalks.id })

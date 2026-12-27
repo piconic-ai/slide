@@ -224,7 +224,7 @@ export async function readAccountInfo(
       listConnections(database, input.userId, input.now),
       listSlideSummaries(database, input.userId),
       readCites(database, input.userId),
-      listStickyNotesOfUser(database, input.userId, input.origin, null),
+      listStickyNotesOfUser(database, input.userId, input.origin),
     ])
   return accountInfo({
     exportedAt: input.now,

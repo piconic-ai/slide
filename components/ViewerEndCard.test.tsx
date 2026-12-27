@@ -10,7 +10,7 @@ test.each([
     '@alice をフォロー',
     'X に投稿',
     'Bluesky に投稿',
-    ['赤', '橙', '黄', '緑', '紺'],
+    ['赤', '橙', '黄', '緑', '青'],
   ],
   [
     'en',
@@ -19,7 +19,7 @@ test.each([
     'Follow @alice',
     'Post to X',
     'Post to Bluesky',
-    ['Red', 'Orange', 'Yellow', 'Green', 'Navy'],
+    ['Red', 'Orange', 'Yellow', 'Green', 'Blue'],
   ],
 ] as const)(
   'F48-AC88/39/40/41: Given a %s viewer, when rendered, then its hidden named card has a memo, five swatches and named links',

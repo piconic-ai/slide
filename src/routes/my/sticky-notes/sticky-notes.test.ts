@@ -7,7 +7,7 @@ import {
   accounts,
   decks,
   deployments,
-  profilePictures,
+  profiles,
   stickyNotes,
   suspensions,
 } from '../../../db/schema'
@@ -22,6 +22,7 @@ import {
 } from '../../../publication/test-support'
 import { addExternalTalk } from '../../../communities/external-talk-store'
 import { seedCommunity } from '../../../communities/test-communities'
+import { coloursOf } from '../../../decks/slide-colours'
 import { createStickyNote } from '../../../sticky-notes/store'
 import { landingOf } from '../../../auth/landing'
 import { listStickyNotesOfUser } from '../../../sticky-notes/list-store'
@@ -74,15 +75,9 @@ function note(
     now: 123,
   })
 }
-const readerNotes = () =>
-  listStickyNotesOfUser(
-    env.DB,
-    OWNER_ID,
-    TEST_ORIGIN,
-    new URL('https://content.example'),
-  )
+const readerNotes = () => listStickyNotesOfUser(env.DB, OWNER_ID, TEST_ORIGIN)
 
-test('F48-AC8 F48-AC54: Given two readers, when listing one reader’s notes, then their notes use the public version and the deck owner’s face', async () => {
+test('F48-AC8 F48-AC93: Given two readers, when listing one reader’s notes, then their notes show the public version, by the name of its author', async () => {
   const id = await seedPublic(
     env.DB,
     'illustrated',
@@ -91,39 +86,58 @@ test('F48-AC8 F48-AC54: Given two readers, when listing one reader’s notes, th
     INVITED_ID,
   )
   await note('illustrated', 'on-page')
-  await note('illustrated', 'whole-slide', OWNER_ID, 'green', null)
   await note('illustrated', 'another-reader', INVITED_ID)
-
-  const image = (url: string) => ({ kind: 'image', url })
   const looks = async () =>
-    Object.fromEntries((await readerNotes()).map(({ id, look }) => [id, look]))
-  const expected = (cover: string, face: string) => {
-    const common = {
-      kind: 'open',
-      cover: image(cover),
-      author: { kind: 'picture', url: face },
-    }
-    return {
-      'on-page': { ...common, pageImage: image('/covers/' + id + '/3.jpg') },
-      'whole-slide': { ...common, pageImage: image(cover) },
-    }
+    (await readerNotes()).map(({ id, look }) => [id, look])
+  const slide = {
+    title: 'Illustrated',
+    href: '/@live-author/illustrated',
+    cover: { kind: 'deployment', id },
+    colours: coloursOf('illustrated'),
+    ownCover: false,
   }
-  expect(await looks()).toEqual(
-    expected('/covers/' + id + '.jpg', '/avatars/' + INVITED_ID + '?v=g'),
-  )
+  expect(await looks()).toEqual([
+    [
+      'on-page',
+      {
+        kind: 'open',
+        slide: expect.objectContaining({
+          ...slide,
+          under: { name: 'live-author', href: '/@live-author' },
+        }),
+      },
+    ],
+  ])
   await db
     .update(deployments)
     .set({ cover_path: 'my cover.png' })
     .where(eq(deployments.id, id))
   await db
-    .insert(profilePictures)
-    .values({ user_id: INVITED_ID, uploaded_at: 42 })
-  expect(await looks()).toEqual(
-    expected(
-      'https://d-' + id + '.content.example/my%20cover.png',
-      '/avatars/' + INVITED_ID + '?v=u42',
-    ),
-  )
+    .update(decks)
+    .set({ colours: 'matcha' })
+    .where(eq(decks.id, 'illustrated'))
+  await db
+    .insert(profiles)
+    .values({ user_id: INVITED_ID, name: 'Hanako' })
+    .onConflictDoUpdate({ target: profiles.user_id, set: { name: 'Hanako' } })
+  try {
+    expect(await looks()).toMatchObject([
+      [
+        'on-page',
+        {
+          slide: {
+            colours: 'matcha',
+            ownCover: true,
+            under: { name: 'Hanako' },
+          },
+        },
+      ],
+    ])
+    // The words of a search find the name that the list shows.
+    expect(await page('?q=hanako')).toContain('on-page')
+  } finally {
+    await db.delete(profiles).where(eq(profiles.user_id, INVITED_ID))
+  }
 })
 test('F48-AC68: Given a listed note, when the list renders, then each note carries the title, page and URL that its copy text names', async () => {
   await seedPublic(env.DB, 'copyable', 1, 'Copyable')
@@ -142,7 +156,7 @@ test('F48-AC68: Given a listed note, when the list renders, then each note carri
   })
 })
 
-test('F48-AC9 F48-AC10 F48-AC11 F48-AC49 F48-AC53 F48-AC55: Given notes from two readers, when opening or filtering the list, then only the signed-in owner sees their matching notes', async () => {
+test('F48-AC9 F48-AC10 F48-AC11 F48-AC53 F48-AC95 F48-AC96: Given notes from two readers, when opening or filtering the list, then only the signed-in owner sees their matching notes', async () => {
   await seedPublic(env.DB, 'live', 1, 'Current title', INVITED_ID)
   await note('live', 'private-first')
   await note('live', 'private-red', OWNER_ID, 'red', 4)
@@ -152,12 +166,15 @@ test('F48-AC9 F48-AC10 F48-AC11 F48-AC49 F48-AC53 F48-AC55: Given notes from two
   expect(guest).not.toContain('private-first')
   const html = await page('?color=green')
   expect(html).toContain('private-first &lt;b&gt;memo&lt;/b&gt;\nsecond line')
-  expect(html).toContain('href="/@live-author/live/3"')
-  expect(html).toContain('href="/@live-author/live"')
-  expect(html).toContain('aria-label="Current title のそのページを開く"')
+  expect(html).toContain('role="menuitem" href="/@live-author/live/3"')
+  expect(html).toMatch(
+    /<a\b[^>]* href="\/@live-author\/live"[^>]* aria-label="Current title"/,
+  )
   expect(html).toContain('aria-label="メモ・題名・作者で探す"')
   expect(html).toContain('aria-label="並び: スライドごと"')
-  expect(html).toMatch(/class="note-chip note-green"[^>]+aria-current="true"/)
+  expect(html).toMatch(
+    /class="note-chip" data-color="green"[^>]+aria-current="true"/,
+  )
   expect(html).not.toMatch(/>\d+ (枚|ページ)/)
   expect(await page('?color=navy')).toContain('この色の付箋はありません')
   expect(html).not.toContain('private-red')
@@ -365,7 +382,7 @@ test('F48-AC9: Given a signed-out reader on Notes, when they follow the sign-in 
   expect(landingOf(to ?? undefined)).toBe(NOTES_PATH)
 })
 
-test('F48-AC52/56/57: Given filtered notes, when arranging the list, then headings and links preserve the selected query', async () => {
+test('F48-AC52 F48-AC56 F48-AC97: Given filtered notes, when arranging the list, then headings and links preserve the selected query', async () => {
   await seedPublic(env.DB, 'arranged', 1, 'Slide title', INVITED_ID)
   await note('arranged', 'matching')
   await note('arranged', 'different', OWNER_ID, 'green', 4)
@@ -373,15 +390,14 @@ test('F48-AC52/56/57: Given filtered notes, when arranging the list, then headin
     const html = await page('?arrange=' + arrange + '&q=matching&color=green')
     expect(html).toContain('matching &lt;b&gt;memo')
     expect(html).not.toContain('different &lt;b&gt;memo')
-    expect(html).not.toContain('class="note-slide"')
-    expect(html).toContain('aria-label="Slide title のそのページを開く"')
-    if (arrange === 'color') {
-      expect(html).toMatch(/<h2>.*?community-mark-green.*?緑<\/h2>/)
-      expect(html).toMatch(/<time[^>]*>1970年1月1日<\/time>/)
-    } else {
-      expect(html).toContain('<h2>1970年1月1日</h2>')
-      expect(html).not.toContain('<time')
-    }
+    // No slide is named where the notes are not told apart by it.
+    expect(html).not.toContain('aria-label="Slide title"')
+    expect(html).toContain('role="menuitem" href="/@live-author/arranged/3"')
+    expect(html).toMatch(
+      arrange === 'color'
+        ? /<h2 class="note-head note-common" data-color="green">緑<\/h2>/
+        : /<h2 class="note-head note-common">1970年1月1日<\/h2>/,
+    )
     expect(html).toContain(
       '?arrange=' + arrange + '&amp;q=matching&amp;color=red',
     )
@@ -389,7 +405,7 @@ test('F48-AC52/56/57: Given filtered notes, when arranging the list, then headin
   expect(await page('?q=計測')).toContain('「計測」を含む付箋はありません')
 })
 
-test('F48-AC28/57: Given an old deck note with an empty snapshot author, its time includes the year and its heading omits the handle', async () => {
+test('F48-AC28: Given an old deck note with an empty snapshot author, when it is listed, then no handle stands under its title', async () => {
   await note('missing', 'anonymous')
   await db
     .update(stickyNotes)
@@ -397,11 +413,10 @@ test('F48-AC28/57: Given an old deck note with an empty snapshot author, its tim
     .where(eq(stickyNotes.id, 'anonymous'))
   const html = await page()
   expect(html).toContain('Snapshot title')
-  expect(html).not.toMatch(/class="card-author">@<\/span>/)
-  expect(html).toMatch(/<time[^>]*>1970年1月1日<\/time>/)
+  expect(html).not.toContain('class="note-by"')
 })
 
-test('F48-AC54: Given an external note When its cover is listed or filtered out Then img-src permits https: only while the cover is visible', async () => {
+test('F48-AC93: Given an external note When its cover is listed or filtered out Then img-src permits https: only while the cover is visible', async () => {
   async function imageSources(query = '') {
     const res = await request(query, { headers: { Cookie: cookie } })
     expect(res.status).toBe(200)
@@ -435,4 +450,5 @@ test('F48-AC54: Given an external note When its cover is listed or filtered out 
   expect(await imageSources()).toContain('https:')
   expect(await imageSources('?color=green')).not.toContain('https:')
   expect(await imageSources('?q=absent')).not.toContain('https:')
+  expect(await imageSources('?arrange=newest')).not.toContain('https:')
 })

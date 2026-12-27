@@ -45,7 +45,7 @@ const getPayload = z.union([
       cursor: z.string().max(MAX_CURSOR_LENGTH).optional(),
     })
     .describe(
-      `Read your own sticky notes newest first. Filter by color and words (up to ${MAX_SEARCH_CHARS} characters), and continue with nextCursor using the same filters.`,
+      `Read your own sticky notes newest first. Filter by color (navy is shown as blue) and words (up to ${MAX_SEARCH_CHARS} characters), and continue with nextCursor using the same filters.`,
     ),
   z
     .strictObject({ object: z.literal('slide'), slide: slide.optional() })
