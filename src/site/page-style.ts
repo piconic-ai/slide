@@ -759,28 +759,10 @@ export const pageStyle = html`<style>
     color: inherit;
     overflow-wrap: anywhere;
   }
-  .notification-list,
   .settings-rows {
     list-style: none;
     padding: 0;
     display: grid;
-  }
-  .notification-item {
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    column-gap: 8px;
-    padding: 12px 0;
-    border-bottom: 1px solid var(--border);
-    line-height: 1.6;
-    color: inherit;
-    text-decoration: none;
-  }
-  .notification-list .unread .notification-item {
-    grid-template-columns: 12px minmax(0, 1fr);
-  }
-  .notification-item:is(:hover, :focus-visible) .notification-message {
-    text-decoration: underline;
   }
   .unread-dot {
     grid-row: 1 / span 2;
@@ -803,39 +785,6 @@ export const pageStyle = html`<style>
     .unread-dot {
       animation: unread-pop 300ms var(--pop);
     }
-  }
-  .notification-list .unread .notification-message {
-    font-weight: 700;
-  }
-  .notification-message,
-  .notification-meta {
-    grid-column: 1;
-  }
-  .notification-list .unread .notification-message,
-  .notification-list .unread .notification-meta {
-    grid-column: 2;
-  }
-  .notification-meta {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 6px;
-    color: var(--muted-foreground);
-    font-size: var(--text-note);
-    font-weight: 400;
-    line-height: 1.6;
-  }
-  /* The word stays for screen readers. The dot is the visual mark. */
-  .new-badge {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
   }
   .settings-rows {
     grid-template-columns: minmax(0, 1fr) auto;

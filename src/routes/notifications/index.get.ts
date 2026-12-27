@@ -19,15 +19,16 @@ export default defineHandler(async (c) => {
       signInPrompt(lang),
       401,
     )
+  const now = Date.now()
   const items = await openNotifications(
     c.env.DB,
     owner.userId,
     50,
-    Math.floor(Date.now() / 1000),
+    Math.floor(now / 1000),
   )
   return privatePage(
     c,
     notificationsTitle(lang),
-    notificationsBody(items, lang),
+    notificationsBody(items, lang, now),
   )
 })

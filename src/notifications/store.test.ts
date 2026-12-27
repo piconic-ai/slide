@@ -111,6 +111,13 @@ async function publishFirst() {
   return deploymentId
 }
 
+/** Somebody who wrote no name, with the way to their picture. */
+const named = (handle: string) => ({
+  handle,
+  name: handle,
+  avatarUrl: expect.stringMatching(/^\/avatars\//),
+})
+
 const list = (userId = alice, limit = 10) =>
   listNotifications(database, userId, limit)
 
@@ -142,8 +149,13 @@ test('F20-AC3: Given an upload links to several pages of Alice’s deck and anot
       kind: 'cited',
       at: 10,
       unread: true,
-      actor: { handle: 'bob' },
-      deck: { handle: 'bob', slug: 'response', title: 'Response' },
+      actor: named('bob'),
+      deck: {
+        handle: 'bob',
+        slug: 'response',
+        title: 'Response',
+        deploymentId: first,
+      },
       target: { slug: 'original', title: 'Original' },
     },
   ])
@@ -153,7 +165,12 @@ test('F20-AC3: Given an upload links to several pages of Alice’s deck and anot
   expect(revised).toEqual([
     {
       ...original[0],
-      deck: { handle: 'bob', slug: 'response', title: 'Revised response' },
+      deck: {
+        handle: 'bob',
+        slug: 'response',
+        title: 'Revised response',
+        deploymentId: updated,
+      },
     },
   ])
   await changePublication({ kind: 'pause' }, 2, 30)
@@ -329,7 +346,7 @@ test('Given unread notifications for Alice and Carol, When Alice lists the newes
       kind: 'followed',
       at: 11,
       unread: true,
-      actor: { handle: 'bob' },
+      actor: named('bob'),
     },
   ])
   expect(await countUnread(database, alice)).toBe(2)
@@ -400,7 +417,7 @@ test.each([
 
 test('F20-AC5: Given Carol follows Bob, When he publishes, updates, resumes and publishes another deck, Then she gets one notification per deck', async () => {
   await follow(database, { follower: carol, followee: bob, now: 9 })
-  await publishFirst()
+  const first = await publishFirst()
   const original = await list(carol)
   expect(original).toEqual([
     {
@@ -408,8 +425,13 @@ test('F20-AC5: Given Carol follows Bob, When he publishes, updates, resumes and 
       id: expect.any(String),
       at: 10,
       unread: true,
-      actor: { handle: 'bob' },
-      deck: { handle: 'bob', slug: 'response', title: 'Response' },
+      actor: named('bob'),
+      deck: {
+        handle: 'bob',
+        slug: 'response',
+        title: 'Response',
+        deploymentId: first,
+      },
     },
   ])
   const updated = await prepareVersion([], 'Revised')
@@ -427,7 +449,12 @@ test('F20-AC5: Given Carol follows Bob, When he publishes, updates, resumes and 
   expect(await list(carol)).toEqual([
     {
       ...original[0],
-      deck: { handle: 'bob', slug: 'response', title: 'Revised' },
+      deck: {
+        handle: 'bob',
+        slug: 'response',
+        title: 'Revised',
+        deploymentId: updated,
+      },
     },
   ])
 

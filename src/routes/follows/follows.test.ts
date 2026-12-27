@@ -593,7 +593,9 @@ test('F20-AC6: Given Alice confirms a follow, When Bob opens his notifications, 
   expectRedirect(await post('/follows', fields), slide)
   const list = await pageAt('/notifications', bob)
   const link = /<a\b[^>]*\bhref="\/@alice"[^>]*>([\s\S]*?)<\/a\s*>/.exec(list)
-  expect(link?.[1]).toMatch(/>\s*@alice さんに、フォローされました\s*</)
+  expect(link?.[1]).toMatch(
+    /<b[^>]*>alice<\/b\s*>\s*さんが、あなたをフォローしました\s*</,
+  )
 })
 
 test.each(['followed', 'followee_published'])(

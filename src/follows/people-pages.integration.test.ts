@@ -1,6 +1,7 @@
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { expect, test } from 'vitest'
 import { handleSchema } from '../share/handle'
+import { withoutBfMarks } from '../site/test-bf-marks'
 import { japaneseOutside } from '../site/test-japanese'
 import { peopleListBody } from './people-pages'
 import type { PeopleReader } from './people'
@@ -22,10 +23,12 @@ const draw = (
   page = 1,
   reader: PeopleReader = { kind: 'stopped' },
 ) =>
-  String(
-    peopleListBody(
-      { handle: alice, list: 'following', people, page, total, reader },
-      'ja',
+  withoutBfMarks(
+    String(
+      peopleListBody(
+        { handle: alice, list: 'following', people, page, total, reader },
+        'ja',
+      ),
     ),
   )
 

@@ -52,3 +52,24 @@ export function noteDate(lang: Lang, date: number, now: number) {
       : dayFormats
   return formats[lang].format(date)
 }
+
+const relativeFormats: Readonly<Record<Lang, Intl.RelativeTimeFormat>> = {
+  ja: new Intl.RelativeTimeFormat('ja', { numeric: 'auto' }),
+  en: new Intl.RelativeTimeFormat('en', { numeric: 'auto' }),
+}
+const MINUTE = 60_000
+const DAY = 24 * 60 * MINUTE
+
+/**
+ * How long ago something was, as it is said: minutes or hours within a day, then
+ * yesterday, and the day itself before that.
+ */
+export function timeAgo(lang: Lang, date: number, now: number): string {
+  const say = relativeFormats[lang]
+  const minutes = Math.max(1, Math.floor((now - date) / MINUTE))
+  if (minutes < 60) return say.format(-minutes, 'minute')
+  if (now - date < DAY) return say.format(-Math.floor(minutes / 60), 'hour')
+  return dayFormats[lang].format(date) === dayFormats[lang].format(now - DAY)
+    ? say.format(-1, 'day')
+    : noteDate(lang, date, now)
+}

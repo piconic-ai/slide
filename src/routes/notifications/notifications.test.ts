@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
-import { decodeHTML } from 'entities'
+import { DomUtils, parseDocument } from 'htmlparser2'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../../test-platform'
 import server from '../../app/routes'
@@ -10,6 +10,7 @@ import {
   handles,
   notificationOptOuts,
   notifications,
+  profiles,
   suspensions,
 } from '../../db/schema'
 import { applyMigrations } from '../../db/test-migrations'
@@ -176,69 +177,151 @@ async function bellCount(cookie = alice) {
   return ((await result.json()) as { unread?: number }).unread
 }
 
-function linkLabel(page: string, href: string) {
-  const link = [
-    ...page.matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*>([\s\S]*?)<\/a\s*>/g),
-  ].find(([, path]) => path === href)
-  expect(link, href).toBeDefined()
-  return decodeHTML((link?.[2] ?? '').replace(/<[^>]+>/g, ''))
-    .replace(/\s+/g, ' ')
-    .trim()
-}
+const wordsOf = (node: Parameters<typeof DomUtils.textContent>[0]) =>
+  DomUtils.textContent(node).replace(/\s+/g, ' ').trim()
+
+/** The notices of a page, in order: where each leads, and what is told of it. */
+const noticesOf = (html: string) =>
+  DomUtils.findAll(
+    ({ attribs }) => attribs.class === 'notice',
+    parseDocument(html).children,
+  ).map((row) => {
+    const text = DomUtils.findOne(
+      ({ attribs }) => attribs.class === 'notice-text',
+      row.children,
+    )!
+    const cover = DomUtils.findOne(
+      ({ attribs }) => attribs.class === 'notice-slide',
+      row.children,
+    )
+    const [isNew] = DomUtils.findAll(
+      ({ attribs }) => attribs.class === 'notice-new',
+      row.children,
+    )
+    return {
+      href: row.attribs.href,
+      says: wordsOf(DomUtils.getElementsByTagName('span', text.children)[0]!),
+      when: wordsOf(DomUtils.getElementsByTagName('time', text)),
+      /** The title of the slides, as it is read out and as their cover says it. */
+      slides:
+        cover &&
+        ['visually-hidden', 'deck-cover-name'].map((name) => {
+          const title = DomUtils.findOne(
+            ({ attribs }) => attribs.class === name,
+            cover.children,
+          )
+          return title && wordsOf(title)
+        }),
+      isNew: isNew ? wordsOf(isNew) : null,
+    }
+  })
 
 const locales = [
   {
     lang: 'ja',
     heading: 'お知らせ',
     empty: 'お知らせはありません。',
-    cited: `@bob さんのスライド「${title}」が、あなたのスライド「Original」を引用しました`,
-    published: `@bob さんが、スライド「${title}」を公開しました`,
-    followed: '@bob さんに、フォローされました',
-    choose: '受け取るお知らせを選ぶ',
-    fresh: '新着',
+    cited: 'bob さんが「Original」を引用しました',
+    published: 'bob さんが、新しいスライドを公開しました',
+    followed: 'bob さんが、あなたをフォローしました',
+    choose: '受け取るものを選ぶ',
+    unread: '新着',
   },
   {
     lang: 'en',
     heading: 'Notifications',
     empty: 'No notifications.',
-    cited: `@bob's slides “${title}” cite your slides “Original”`,
-    published: `@bob published “${title}”`,
-    followed: '@bob followed you',
+    cited: 'bob cited “Original”',
+    published: 'bob published new slides',
+    followed: 'bob followed you',
     choose: 'Choose what you receive',
-    fresh: 'New',
+    unread: 'New',
   },
 ] as const
 
 test.each(locales)(
-  'F20-AC1: Given a citation and an older join, When Alice opens the $lang list, Then each dated item links to its deck or profile in newest-first order',
+  'F20-AC1 F20-AC22: Given a citation and an older join, When Alice opens the $lang list, Then each says what happened and when, the newest first, and leads to its slides or its person',
   async (t) => {
     await joined()
     await cited()
     const page = await pageAt(`/notifications?lang=${t.lang}`)
     expect(page).toContain(`<h1>${t.heading}</h1>`)
-    const main = page.slice(page.indexOf('<main'))
-    const rows = [...main.matchAll(/<li\b[^>]*>[\s\S]*?<\/li>/g)].map(
-      ([row]) => row,
-    )
-    const citation = rows.findIndex((row) =>
-      row.includes(`href="/@bob/${response}"`),
-    )
-    const join = rows.findIndex((row) => row.includes('href="/@bob"'))
-    expect(citation).toBeGreaterThanOrEqual(0)
-    expect(join).toBeGreaterThan(citation)
-    const days = dayFormats[t.lang]
-    for (const row of rows) expect(row.match(/<a\b/g)).toHaveLength(1)
-    expect(linkLabel(rows[citation], `/@bob/${response}`)).toBe(
-      `${t.cited} ${days.format(citedAt * 1000)} ${t.fresh}`,
-    )
-    expect(linkLabel(rows[join], '/@bob')).toBe(
-      `${t.followed} ${days.format(joinedAt * 1000)} ${t.fresh}`,
-    )
+    const day = (at: number) => dayFormats[t.lang].format(at * 1000)
+    expect(noticesOf(page)).toEqual([
+      {
+        href: `/@bob/${response}`,
+        says: t.cited,
+        when: day(citedAt),
+        slides: [title, title],
+        isNew: t.unread,
+      },
+      {
+        href: '/@bob',
+        says: t.followed,
+        when: day(joinedAt),
+        slides: null,
+        isNew: t.unread,
+      },
+    ])
+    // Words of others are text, wherever they stand.
     expect(page).not.toContain(title)
-    expect(rows[citation]).toContain('&lt;script&gt;example&lt;/script&gt;')
-    expect(linkLabel(page, '/settings#notifications')).toBe(t.choose)
+    expect(page).toMatch(
+      new RegExp(`href="/settings#notifications"[^>]*>\\s*${t.choose}`),
+    )
   },
 )
+
+test('F20-AC22: Given Bob with a name, a notice of his slides and one of a community, When Alice opens the list, Then his name is told, and his face or the logo of the community stands before it', async () => {
+  await db
+    .insert(profiles)
+    .values({ user_id: INVITED_ID, name: '<i>Bob</i>' })
+    .onConflictDoUpdate({
+      target: profiles.user_id,
+      set: { name: '<i>Bob</i>' },
+    })
+  await db.insert(communities).values({
+    id: 92,
+    name: 'Kanagawa.pm',
+    color: 'red',
+    created_at: 1,
+  })
+  await db.insert(handles).values({
+    handle: 'kanagawapm',
+    owner_kind: 'community',
+    owner_id: '92',
+    created_at: 1,
+  })
+  try {
+    await cited()
+    await db.insert(notifications).values({
+      id: 'community',
+      kind: 'community_published',
+      recipient_user_id: OWNER_ID,
+      actor_user_id: INVITED_ID,
+      deck_id: response,
+      community_id: 92,
+      created_at: 1,
+    })
+    const page = await pageAt('/notifications')
+    expect(noticesOf(page).map(({ says }) => says)).toEqual([
+      '<i>Bob</i> さんが「Original」を引用しました',
+      'Kanagawa.pm に、<i>Bob</i> さんのスライドがふえました',
+    ])
+    expect(page).not.toContain('<i>Bob</i>')
+    const faces = withoutBfMarks(page).match(
+      /class="(?:person-face|community-logo)[^"]*" aria-hidden="true">[^<]*/g,
+    )
+    expect(faces).toEqual([
+      'class="person-face" aria-hidden="true">&lt;',
+      'class="community-logo community-logo-64" aria-hidden="true">K',
+    ])
+  } finally {
+    await db.delete(notifications)
+    await db.delete(handles).where(eq(handles.handle, 'kanagawapm'))
+    await db.delete(communities)
+    await db.delete(profiles).where(eq(profiles.user_id, INVITED_ID))
+  }
+})
 
 test.each(locales)(
   'F20-AC12: Given a notification and the empty state, When Alice opens the $lang list, Then the page has no link back to the slide management and keeps the preferences link',
@@ -274,11 +357,10 @@ test.each(locales)(
       { ...fromBob, id: 'follow', kind: 'followed' },
     ])
     const page = await pageAt(`/notifications?lang=${t.lang}`)
-    const metadata = `${dayFormats[t.lang].format(1000)} ${t.fresh}`
-    expect(linkLabel(page, `/@bob/${response}`)).toBe(
-      `${t.published} ${metadata}`,
-    )
-    expect(linkLabel(page, '/@bob')).toBe(`${t.followed} ${metadata}`)
+    expect(noticesOf(page)).toMatchObject([
+      { href: `/@bob/${response}`, says: t.published, slides: [title, title] },
+      { href: '/@bob', says: t.followed, slides: null },
+    ])
     expect(page).not.toContain(title)
   },
 )
@@ -286,12 +368,11 @@ test.each(locales)(
 test.each([
   {
     lang: 'ja',
-    label:
-      '「Kanagawa.pm」に、@bob さんのスライド「<script>example</script>」が入りました',
+    label: 'Kanagawa.pm に、bob さんのスライドがふえました',
   },
   {
     lang: 'en',
-    label: '@bob’s slides “<script>example</script>” are now in Kanagawa.pm',
+    label: 'Kanagawa.pm has new slides by bob',
   },
 ] as const)(
   'F20-AC20: Given Alice has a community notice, When she reads her bell and opens the $lang list, Then the unread count is one and the line names the community and links to the slide',
@@ -320,9 +401,9 @@ test.each([
       })
       expect(await bellCount()).toBe(1)
       const page = await pageAt(`/notifications?lang=${t.lang}`)
-      expect(decodeHTML(linkLabel(page, `/@bob/${response}`))).toContain(
-        t.label,
-      )
+      expect(noticesOf(page)).toMatchObject([
+        { href: `/@bob/${response}`, says: t.label, slides: [title, title] },
+      ])
       expect(await bellCount()).toBe(0)
     } finally {
       await db.delete(notifications)
@@ -344,9 +425,13 @@ test('F20-AC1: Given both titles are missing, When Alice opens her list, Then th
   await seedPublic(database, 'untitled-response', 1, null, INVITED_ID)
   await cited('untitled-response', 'untitled-original')
   const page = await pageAt('/notifications?lang=en')
-  expect(linkLabel(page, '/@bob/untitled-response')).toBe(
-    `@bob's slides “untitled-response” cite your slides “untitled-original” ${dayFormats.en.format(citedAt * 1000)} New`,
-  )
+  expect(noticesOf(page)).toMatchObject([
+    {
+      href: '/@bob/untitled-response',
+      says: 'bob cited “untitled-original”',
+      slides: ['untitled-response', 'untitled-response'],
+    },
+  ])
 })
 
 test.each(locales)(
@@ -356,21 +441,17 @@ test.each(locales)(
     await cited()
     const list = `/notifications?lang=${t.lang}`
     expect(await bellCount()).toBe(1)
-    const first = await pageAt(list)
-    const unread = first.match(
-      /<li\b[^>]*\bclass="[^"]*\bunread\b[^"]*"[^>]*>[\s\S]*?<\/li>/g,
-    )
-    expect(unread).toHaveLength(1)
-    expect(unread?.[0]).toContain(`href="/@bob/${response}"`)
-    expect(unread?.[0]).toContain('class="unread-dot"')
-    expect(unread?.[0]).toContain(`>${t.fresh}<`)
+    const news = async () =>
+      noticesOf(await pageAt(list)).map(({ href, isNew }) => [href, isNew])
+    expect(await news()).toEqual([
+      [`/@bob/${response}`, t.unread],
+      ['/@bob', null],
+    ])
     expect(await bellCount()).toBe(0)
-    const second = await pageAt(list)
-    expect(second).not.toMatch(/<li\b[^>]*\bclass="[^"]*\bunread\b/)
-    expect(second).not.toContain(`>${t.fresh}<`)
-    expect(linkLabel(second, `/@bob/${response}`)).toBe(
-      `${t.cited} ${dayFormats[t.lang].format(citedAt * 1000)}`,
-    )
+    expect(await news()).toEqual([
+      [`/@bob/${response}`, null],
+      ['/@bob', null],
+    ])
   },
 )
 
@@ -530,7 +611,9 @@ test('F20-AC9: Given Alice has two notifications and Bob has one, When Bob asks 
   await joined(INVITED_ID, OWNER_ID)
   expect(await bellCount(bob)).toBe(1)
   const page = await pageAt('/notifications', bob)
-  expect(linkLabel(page, '/@alice')).toContain('@alice')
+  expect(noticesOf(page)).toMatchObject([
+    { href: '/@alice', says: 'alice さんが、あなたをフォローしました' },
+  ])
   expect(page).not.toContain('href="/@bob"')
   expect(page).not.toContain(`href="/@bob/${response}"`)
   expect(await bellCount(bob)).toBe(0)

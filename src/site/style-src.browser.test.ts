@@ -360,7 +360,7 @@ test('Given an author writing an article, When the text is saved, drawn beside t
 test('Given an author on notifications, When they go to choose what they receive and stop one, Then nothing inline is allowed or blocked', async () => {
   const seen = await visit('/notifications', true)
   const { page } = seen
-  await page.getByRole('link', { name: '受け取るお知らせを選ぶ' }).click()
+  await page.getByRole('link', { name: '受け取るものを選ぶ' }).click()
   await expect.poll(() => page.url(), SETTLE).toContain('/settings')
   await page.getByRole('switch', { name: 'フォローされた' }).click()
   await page.waitForLoadState('networkidle')
