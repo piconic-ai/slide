@@ -4,8 +4,9 @@ import type { Child } from '../types'
 import { CompactSlideCover } from './CompactSlideCover'
 
 /**
- * A slide in a list (DESIGN.md, "一覧"): its cover, and under it who spoke. At
- * the right end of that line stands what else can be done with it, if anything.
+ * A slide in a list (DESIGN.md, "一覧"): its cover, and under it who spoke, or on
+ * the page of its author where. At the right end of that line stands what else can
+ * be done with it, if anything.
  */
 export function SlideCard(props: {
   slide: ListedSlide
@@ -16,7 +17,7 @@ export function SlideCard(props: {
   children?: Child
 }) {
   const slide = props.slide
-  const by = props.slide.by
+  const under = props.slide.under
   return (
     <li
       className="timeline-card-body"
@@ -38,12 +39,12 @@ export function SlideCard(props: {
         previewPages={slide.previewPages}
       />
       <div className="slide-line">
-        {by &&
-          (by.href === null ? (
-            <span className="slide-by">{by.name}</span>
+        {under &&
+          (under.href === null ? (
+            <span className="slide-by">{under.name}</span>
           ) : (
-            <a className="slide-by" href={by.href}>
-              {by.name}
+            <a className="slide-by" href={under.href}>
+              {under.name}
             </a>
           ))}
         {props.children}

@@ -33,10 +33,11 @@ afterAll(async () => {
 
 test.each([
   [375, true],
+  [700, true],
   [1280, true],
   [375, false],
 ] as const)(
-  'F32-AC21: Given Alice on Bob’s profile at %ipx with scripts %s, when she uses the action menu, then it fits the screen and reaches the correct confirmation',
+  'F32-AC21: Given Alice on Bob’s profile at %ipx with scripts %s, when she uses the action menu, then it opens under its button, fits the screen and reaches the correct confirmation',
   async (width, javaScriptEnabled) => {
     const page = await browser.newPage({
       viewport: { width, height: 800 },
@@ -64,6 +65,8 @@ test.each([
     const box = await page.locator('.profile-menu .menu-items').boundingBox()
     expect(box!.x).toBeGreaterThanOrEqual(0)
     expect(box!.x + box!.width).toBeLessThanOrEqual(width)
+    const button = (await opener.boundingBox())!
+    expect(Math.abs(box!.y - button.y - button.height)).toBeLessThan(10)
     await item.click()
     const form = page.locator('form[action="/blocks"]')
     await form.waitFor()

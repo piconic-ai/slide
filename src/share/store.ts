@@ -25,7 +25,7 @@ import {
   suspensions,
   translationOptOuts,
 } from '../db/schema'
-import { deckColours } from '../decks/chosen-colours'
+import { chosenColoursSchema, deckColours } from '../decks/chosen-colours'
 import type { SlideColours } from '../decks/slide-colours'
 import { handleSchema, type Handle } from './handle'
 import { notHidden } from '../publication/takedown-store'
@@ -137,10 +137,12 @@ export async function findVisibleAuthor(database: D1Database, input: unknown) {
 
 const profileDeckRow = z
   .object({
+    deckId: z.string(),
     handle: handleSchema,
     slug: deckSlugSchema,
     title: z.string().nullable(),
     readyAt: z.number(),
+    colours: chosenColoursSchema,
   })
   .and(listedSourceSchema)
 
@@ -153,6 +155,8 @@ export async function listProfileDecks(
 ): Promise<ProfileDeck[]> {
   const rows = await drizzle(database)
     .select({
+      deckId: decks.id,
+      colours: decks.colours,
       handle: accounts.handle,
       slug: decks.slug,
       title: listedTitle,

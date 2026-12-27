@@ -1,3 +1,4 @@
+import { listPresentedAt } from '../events/store'
 import { routeOf } from '@/zero/shared'
 import { launchAddress } from '../preview/launch-address'
 import {
@@ -25,12 +26,7 @@ import { resolveHandle, resolveProfileHandle } from '../handles/store'
 import { contentBaseOf } from '../preview/config'
 import { deploymentOrigin } from '../preview/origin'
 import { articleFor } from '../articles/viewer-article-routes'
-import {
-  countPairs,
-  listPairs,
-  PAIRS_PER_PAGE,
-  readCitedCounts,
-} from '../citations/pair-store'
+import { countPairs, listPairs, PAIRS_PER_PAGE } from '../citations/pair-store'
 import { readViewerParts } from './viewer-parts-store'
 import { chooseOwnerView } from '../preview/owner-view'
 import { readOwnerDeck, readVersionCard } from '../preview/owner-view-store'
@@ -185,17 +181,13 @@ async function readCitationLists(
   database: D1Database,
   query: Readonly<{
     author: string
-    /** The author's handle, whose decks' cards carry a count. */
-    handle: Handle
     viewer: string | null
     list: CitationList | null
-    /** Whether the slides tab is open, whose cards carry a count. */
-    slides: boolean
     page: number
   }>,
 ) {
   const { author, viewer } = query
-  const [citing, cited, rows, onCards] = await Promise.all([
+  const [citing, cited, rows] = await Promise.all([
     countPairs(database, { side: 'citing', author, viewer }),
     countPairs(database, { side: 'cited', author, viewer }),
     query.list === null
@@ -207,12 +199,26 @@ async function readCitationLists(
           limit: PAIRS_PER_PAGE,
           offset: (query.page - 1) * PAIRS_PER_PAGE,
         }),
-    // Only the slides tab has cards to count.
-    query.slides
-      ? readCitedCounts(database, [query.handle], viewer)
-      : new Map<string, number>(),
   ])
-  return { counts: { citing, cited }, rows, onCards }
+  return { counts: { citing, cited }, rows }
+}
+
+type ProfileSlides = Pick<
+  Extract<ProfileView, { kind: 'slides' }>,
+  'decks' | 'presentedAt'
+>
+const NO_SLIDES: ProfileSlides = { decks: [], presentedAt: new Map() }
+
+/** The slides of an author's profile, and where each was presented. */
+async function readProfileSlides(
+  database: D1Database,
+  author: Readonly<{ userId: string; handle: Handle }>,
+): Promise<ProfileSlides> {
+  const [decks, presentedAt] = await Promise.all([
+    listProfileDecks(database, author.handle, PROFILE_DECKS_SHOWN),
+    listPresentedAt(database, author.userId),
+  ])
+  return { decks, presentedAt }
 }
 
 /** How many recent slides each community on the tab shows (D-53). */
@@ -279,11 +285,13 @@ async function showProfile<E extends { Bindings: Env }>(
   const active =
     viewer !== null && !(await readSuspension(database, viewer)) ? viewer : null
   const people = { of: userId, viewer }
-  const [profile, slides, decks, reader, counts, listed, followed, cited] =
+  const [profile, slides, shown, reader, counts, listed, followed, cited] =
     await Promise.all([
       readProfile(database, userId),
       countPublicDecks(database, path.handle),
-      listProfileDecks(database, path.handle, PROFILE_DECKS_SHOWN),
+      path.kind === 'profile'
+        ? readProfileSlides(database, { userId, handle: path.handle })
+        : NO_SLIDES,
       profileReader(database, viewer, active, userId),
       countProfileFollows(database, people),
       path.kind === 'people'
@@ -301,10 +309,8 @@ async function showProfile<E extends { Bindings: Env }>(
       // the same round trip instead of after it.
       readCitationLists(database, {
         author: userId,
-        handle: path.handle,
         viewer,
         list: path.kind === 'citations' ? path.list : null,
-        slides: path.kind === 'profile',
         page,
       }),
     ])
@@ -345,9 +351,7 @@ async function showProfile<E extends { Bindings: Env }>(
             }
           : {
               kind: 'slides',
-              decks,
-              contentBase: base,
-              citedBy: cited.onCards,
+              ...shown,
               translationCaps: await profileTranslationCaps(c.env, userId),
             }
   c.header('Link', alternateLinks(c.env.PUBLIC_ORIGIN, url))

@@ -20,6 +20,7 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
+import { gatheringSlides } from '../links/test-gathering-page'
 import { PROFILE_DECKS_SHOWN } from '../share/list-pages'
 import { PEOPLE_PER_PAGE } from './people'
 
@@ -101,7 +102,7 @@ test('F21-AC8: Given Alice follows Bob and Carol follows Alice, When a visitor w
   const page = await following.text()
   expect(rows(page)).toEqual(['/@bob'])
   expect(page).toContain('<title>フォロー中 - @alice - slide.community</title>')
-  expect(page).not.toContain('class="deck-card"')
+  expect(gatheringSlides(page)).toEqual([])
   // The page is made of what a reader may see: nothing keeps it.
   expect(following.headers.get('Cache-Control')).toContain('private, no-cache')
   const followers = await get('/@alice/followers')
@@ -363,9 +364,7 @@ test('F21-AC9: Given an author with one more public slide than a profile lists, 
   try {
     const profile = await (await get('/@carol')).text()
     expect(tabs(profile)[0]?.count).toBe(total)
-    expect(profile.match(/class="deck-card"/g)).toHaveLength(
-      PROFILE_DECKS_SHOWN,
-    )
+    expect(gatheringSlides(profile)).toHaveLength(PROFILE_DECKS_SHOWN)
     expect(tabs(await (await get('/@carol/followers')).text())[0]?.count).toBe(
       total,
     )

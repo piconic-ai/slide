@@ -484,42 +484,16 @@ test('F24-AC22: Given the cited deck has no title, When the cited list is opened
   )
 })
 
-test('F24-AC34, F24-AC53: Given Bob’s deck cites Alice’s, When Alice’s profile is opened, Then her cited deck’s card says how many cite it and Bob’s card says nothing', async () => {
+test('F21-AC71: Given Bob’s deck cites Alice’s, When her profile is opened, Then only the tab says how many, and no cover does', async () => {
   await cite('reply', 'alice', 'keynote')
-  version.other = await seedPublic(database, 'other', 3, 'Other')
-
-  const alices = await (await get('/@alice')).text()
-  const bobs = await (await get('/@bob')).text()
-
-  const card = (page: string, slug: string) =>
-    withoutBfMarks(page).match(
-      new RegExp(
-        `<li class="deck-card">(?:(?!</li>).)*?/@\\w+/${slug}"(?:(?!</li>).)*</li>`,
-        's',
-      ),
-    )?.[0] ?? ''
-  expect(card(alices, 'keynote')).toContain(
-    '<span class="card-cited">引用された 1 件</span>',
-  )
-  expect(card(alices, 'other')).not.toContain('card-cited')
-  expect(bobs).not.toContain('card-cited')
-  const english = await (await get('/@alice?lang=en')).text()
-  expect(english).toContain('<span class="card-cited">Cited by 1</span>')
+  const page = await (await get('/@alice')).text()
+  expect(page).toContain('href="/@alice/keynote"')
+  expect(page).not.toContain('card-cited')
+  expect(page).not.toContain('引用された 1 件')
+  expect(page).toMatch(/引用された <span class="count">1</)
 })
 
-test('F24-AC53: Given Alice muted Bob, When she and a visitor open her profile, Then the count on her card leaves Bob out for her only', async () => {
-  await cite('reply', 'alice', 'keynote')
-  await db.insert(mutes).values({
-    muter_user_id: OWNER_ID,
-    muted_user_id: INVITED_ID,
-    created_at: 1,
-  })
-
-  expect(await (await get('/@alice', alice)).text()).not.toContain('card-cited')
-  expect(await (await get('/@alice')).text()).toContain('card-cited')
-})
-
-test('F24-AC34, F24-AC53: Given Bob’s deck cites Alice’s, When the viewers of both are read, Then every card of a cited deck carries its count and the others none', async () => {
+test('F24-AC34, F24-AC56: Given Bob’s deck cites Alice’s, When the viewers of both are read, Then every card of a cited deck carries its count and the others none', async () => {
   await cite('reply', 'alice', 'keynote')
 
   const citedBy = await followViewerLists(
@@ -538,7 +512,7 @@ test('F24-AC34, F24-AC53: Given Bob’s deck cites Alice’s, When the viewers o
   expect(cites).toContain('<span class="card-cited">引用された 1 件</span>')
 })
 
-test('F24-AC53: Given a deck citing 100 authors’ decks, When its viewer is opened, Then it answers 200 and every cited deck’s card has its count', async () => {
+test('F24-AC56: Given a deck citing 100 authors’ decks, When its viewer is opened, Then it answers 200 and every cited deck’s card has its count', async () => {
   for (let n = 1; n <= 100; n++) {
     const id = String(8000 + n)
     await db

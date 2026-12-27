@@ -1,20 +1,15 @@
 /** @jsxImportSource hono/jsx */
 import { EmptyState } from '@/components/EmptyState'
-import { deckName } from './list-pages'
 import { messages, type Lang } from '../site/i18n'
-import { dayFormats } from './dates'
-import { coverUrl } from './cover'
-import { citedNote } from '../citations/cards'
-import { citedKey } from '../citations/cited-count'
-import { DeckCard } from '@/components/DeckCard'
+import { SlideCard } from '@/components/SlideCard'
 import { ListTitleTranslation } from '@/components/ListTitleTranslation'
 import {
   listTitleRequest,
   type CommunityTitleTranslation,
-  type ListTitle,
 } from './list-title-translation'
 import type { ReceiveCaps } from '../translations/receive-caps'
-import { listedSlidePath } from './listed-source'
+import type { PresentedAt } from '../events/store'
+import { presentedDeck } from '../site/listed-slide'
 import { type CitationList } from './path'
 import type { Handle } from './handle'
 import {
@@ -54,43 +49,14 @@ const text = messages({
   },
 })
 
-/** A deck on its author's profile, where the author goes without saying. */
-const profileDeck = (
-  deck: ProfileDeck,
-  lang: Lang,
-  contentBase: URL | null,
-  citedBy: number,
-  translation: ListTitle | null,
-) => (
-  <DeckCard
-    translation={translation}
-    deck={{
-      name: deckName(deck),
-      href: listedSlidePath(deck),
-      coverUrl:
-        contentBase && deck.deploymentId
-          ? coverUrl(contentBase, deck.deploymentId, deck.coverPath)
-          : null,
-    }}
-  >
-    <>
-      <time datetime={new Date(deck.readyAt * 1000).toISOString()}>
-        {dayFormats[lang].format(deck.readyAt * 1000)}
-      </time>
-      {citedNote(citedBy, lang)}
-    </>
-  </DeckCard>
-)
-
 /** What a profile shows under its tabs: the slides, or one of its lists. */
 export type ProfileView =
   | Readonly<{
       kind: 'slides'
       decks: readonly ProfileDeck[]
       translationCaps?: ReceiveCaps
-      contentBase: URL | null
-      /** How many decks cite each, by `handle/slug`; a deck left out has none. */
-      citedBy: ReadonlyMap<string, number>
+      /** Where each was presented, by its ID; one that is left out, nowhere. */
+      presentedAt: ReadonlyMap<string, PresentedAt>
     }>
   | Readonly<{
       kind: 'people'
@@ -142,25 +108,26 @@ function profileSlides(
     )
   const caps = view.translationCaps
   const cards = view.decks.map((deck) => ({
-    deck,
-    translation: listTitleRequest(deck, lang, caps ?? null),
+    slide: presentedDeck(deck, view.presentedAt.get(deck.deckId)),
+    translation: listTitleRequest(deck, lang, caps ?? null) ?? undefined,
   }))
+  const firstCover = cards.findIndex(({ slide }) => slide.cover !== null)
   return (
     <>
       {caps && cards.some((card) => card.translation) && (
         <ListTitleTranslation target={lang} {...caps} />
       )}
-      <ul class="deck-grid">
-        {cards.map(({ deck, translation }) =>
-          profileDeck(
-            deck,
-            lang,
-            view.contentBase,
-            view.citedBy.get(citedKey(deck.handle, deck.slug)) ?? 0,
-            translation,
-          ),
-        )}
-      </ul>
+      <div data-list-panel="">
+        <ul class="slide-list" aria-label={profileTabName('slides', lang)}>
+          {cards.map(({ slide, translation }, n) => (
+            <SlideCard
+              slide={slide}
+              first={n === firstCover}
+              translation={translation}
+            />
+          ))}
+        </ul>
+      </div>
     </>
   )
 }

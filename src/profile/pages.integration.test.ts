@@ -1,3 +1,4 @@
+import { DomUtils, parseDocument } from 'htmlparser2'
 import { expect, test } from 'vitest'
 import { profileCard } from './pages'
 
@@ -28,27 +29,61 @@ test('Given a profile with a picture, When the card is rendered, Then the pictur
   expect(card).toContain('data-cover')
 })
 
-test('F21-AC60: Given a profile with only a name, When the card is rendered, Then there is no bio, no facts row and no link', () => {
+/** What stands under the name, each part as its words. */
+function underName(card: string) {
+  const { children } = parseDocument(card)
+  const facts = DomUtils.findOne(
+    ({ attribs }) => attribs.class === 'facts',
+    children,
+  )
+  return DomUtils.getElementsByTagName('li', facts!).map((item) =>
+    DomUtils.textContent(item).trim(),
+  )
+}
+
+test('F21-AC60 F21-AC70: Given a profile with only a name, When the card is rendered, Then the name is the heading, and only the handle stands under it', () => {
   const card = String(profileCard('kfly8', profile, 'en'))
+  const [heading] = DomUtils.getElementsByTagName(
+    'h1',
+    parseDocument(card).children,
+  )
+  expect(DomUtils.textContent(heading!)).toBe('Kenta')
+  expect(underName(card)).toEqual(['@kfly8'])
   expect(card).not.toContain('profile-bio')
-  expect(card).not.toContain('fact-name')
   expect(card).not.toContain('<a')
 })
 
-test('F21-AC58: Given a website and two social links, When the card is rendered in English, Then each is a link marked as outside, under its own heading', () => {
+test('F21-AC70: Given somebody who wrote no name, or no profile at all, When the card is rendered, Then their handle is the heading, once', () => {
+  for (const nobody of [null, { ...profile, name: '' }]) {
+    const card = String(profileCard('kfly8', nobody, 'ja'))
+    expect(card.match(/@kfly8/g)).toHaveLength(1)
+    expect(underName(card)).toEqual([])
+    expect(card).toMatch(/portrait-initial[^>]*>\s*K/)
+  }
+})
+
+test('F21-AC58 F21-AC70: Given all that can be written, When the card is rendered in English, Then the place, the website and the other links follow the handle, and what leads outside is marked so', () => {
   const card = String(
     profileCard(
       'kfly8',
       {
         ...profile,
+        location: 'Tokyo',
         website: 'https://example.com/',
         links: ['https://bsky.app/profile/k', 'https://github.com/k'],
       },
       'en',
+      null,
+      true,
     ),
   )
-  expect(card).toContain('Website')
-  expect(card).toContain('Social')
+  expect(underName(card)).toEqual([
+    '@kfly8',
+    'Location: Tokyo',
+    'example.com',
+    'bsky.app/profile/k',
+    'github.com/k',
+    'Follows you',
+  ])
   expect(card.match(/rel="nofollow noopener noreferrer ugc"/g)).toHaveLength(3)
-  expect(card).toContain('>bsky.app/profile/k</a')
 })

@@ -1,3 +1,4 @@
+import { DomUtils, parseDocument } from 'htmlparser2'
 import { withoutBfMarks } from '../site/test-bf-marks'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
@@ -64,12 +65,17 @@ const full: [string, string][] = [
   ['link', 'https://github.com/kenta'],
 ]
 
+const headingOf = (page: string) =>
+  DomUtils.textContent(
+    DomUtils.getElementsByTagName('h1', parseDocument(page).children),
+  ).trim()
+
 test('F28-AC35: Given a profile written in settings, When it is saved and the profile is opened, Then every field shows there', async () => {
   const saved = await save(full)
   expect(saved.status).toBe(303)
   expect(saved.headers.get('location')).toBe('/settings?saved=profile#profile')
   const page = await (await get('/@owner')).text()
-  expect(page).toContain('<h1>Kenta Demo</h1>')
+  expect(headingOf(page)).toBe('Kenta Demo')
   expect(page).toContain('I write slides.')
   expect(page).toContain('Tokyo')
   expect(page).toContain('href="https://example.com/me"')
@@ -79,7 +85,7 @@ test('F28-AC35: Given a profile written in settings, When it is saved and the pr
 
 test('F21-AC57: Given a saved display name, When the profile is opened, Then the name is its heading', async () => {
   await save([['name', 'Renamed']])
-  expect(await (await get('/@owner')).text()).toContain('<h1>Renamed</h1>')
+  expect(headingOf(await (await get('/@owner')).text())).toBe('Renamed')
 })
 
 test('F21-AC58: Given a saved location, website and social links, When the profile is opened, Then each shows, in the order written, with links that leave the service marked', async () => {
@@ -118,8 +124,8 @@ test('F21-AC60: Given the location, website, links and bio were emptied, When th
   ])
   const page = mainOf(await (await get('/@owner')).text())
   expect(page).not.toContain('profile-bio')
-  expect(page).not.toMatch(/fact-name/)
   expect(page).not.toContain('Tokyo')
+  expect(page).not.toContain('場所')
 })
 
 test('F28-AC35: Given a profile that was saved, When settings are opened, Then the form holds the saved values', async () => {
