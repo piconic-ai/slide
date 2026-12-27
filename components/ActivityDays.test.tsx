@@ -17,6 +17,7 @@ import { ActivityDays } from './ActivityDays'
 import { ActivityHead } from './ActivityHead'
 
 vi.mock('../src/activity/activity-client')
+vi.mock('../src/sticky-notes/undo-store')
 beforeEach(() => vi.stubGlobal('window', new EventTarget()))
 afterEach(() => {
   vi.resetAllMocks()
@@ -142,6 +143,14 @@ test('F54-AC13: Given days that others follow, When asking for them fails and th
     { ...query, days: 2 },
     expect.anything(),
   )
+})
+
+test('F54-AC14: Given days that others follow and the last ones, When they are drawn, Then only the last say what there is once their notes are gone', () => {
+  const view = viewsOf({ notes: [noteOn('a', '2026-12-27 10:00')] }, true)
+  const said = (next: string | null) =>
+    /<div class="days-none"([^>]*)>/.exec(String(draw(view, { next })))![1]
+  expect(said('2026-12-27')).toContain('hidden')
+  expect(said(null)).not.toContain('hidden')
 })
 
 test('F54-AC8, F54-AC11: Given a page that is narrowed, When its head is drawn, Then the kinds lead to each other and keep the words, and the search closes to the same kind', () => {

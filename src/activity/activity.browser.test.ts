@@ -192,6 +192,12 @@ test('F54-AC14: Given two notes on slides that are gone, When both are deleted f
       .poll(() => page.locator('.activity').innerText())
       .toContain('「Memo 1」を含むものはありません。')
     expect(await page.locator('.day:visible').count()).toBe(0)
+    // Nor is it seen under another kind, until it is brought back.
+    await page.getByRole('link', { name: '付箋', exact: true }).click()
+    await page.waitForURL(/kind=notes/)
+    await expect.poll(() => page.locator('.day:visible').count()).toBe(0)
+    await page.getByRole('button', { name: '元に戻す' }).click()
+    await expect.poll(() => buttons.count()).toBe(1)
   } finally {
     await context.close()
   }

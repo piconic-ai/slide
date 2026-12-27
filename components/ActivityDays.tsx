@@ -65,7 +65,9 @@ export function ActivityDays(props: {
           />
         ))}
       </div>
-      <div className="days-none">{props.children}</div>
+      <div className="days-none" hidden={shown().next !== null}>
+        {props.children}
+      </div>
       <div className="days-more" hidden={shown().next === null}>
         <p role="status">{state() === 'failed' ? t.moreFailed : ''}</p>
         <Button

@@ -2,7 +2,7 @@ import { createRoot } from '@barefootjs/client'
 import { isValidElement, type JSXNode } from 'hono/jsx'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { goOnFrom, saveMark } from '../src/activity/activity-client'
-import { pendingDeletes } from '../src/sticky-notes/undo-store'
+import { pendingDeletes, watchRemoval } from '../src/sticky-notes/undo-store'
 import { ActivityMemo } from './ActivityMemo'
 
 vi.mock('../src/activity/activity-client')
@@ -117,16 +117,23 @@ test('F54-AC14: Given a note on slides that nobody can open, When it is copied, 
 })
 
 test('F54-AC14: Given the only note of a day, When it is deleted and then brought back, Then its slide is told of both, and one goes on from its day', () => {
-  const remove = vi.fn()
-  vi.mocked(pendingDeletes).mockReturnValue({ remove } as never)
+  const store = { remove: vi.fn() }
+  vi.mocked(pendingDeletes).mockReturnValue(store as never)
   const { row, onRemoved, choose } = memo({ closed: true })
+  const [watched, id, show] = vi.mocked(watchRemoval).mock.lastCall!
+  expect([watched, id]).toEqual([store, 'n'])
   const day = {}
   row.props.ref({ closest: () => day })
+  store.remove.mockImplementation(() => show(true))
+  vi.mocked(goOnFrom).mockImplementation(() =>
+    // Not to its own button.
+    expect(onRemoved).toHaveBeenLastCalledWith(true),
+  )
   choose('Delete')
+  expect(store.remove).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ id: 'n', page: null }),
+  )
   expect(goOnFrom).toHaveBeenCalledExactlyOnceWith(day)
-  expect(onRemoved).toHaveBeenLastCalledWith(true)
-  const [entry] = remove.mock.lastCall!
-  expect(entry).toMatchObject({ id: 'n', page: null })
-  entry.restore()
+  show(false)
   expect(onRemoved).toHaveBeenLastCalledWith(false)
 })

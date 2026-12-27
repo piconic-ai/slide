@@ -1,7 +1,7 @@
 import { createUndoToast } from './undo-toast-client'
 import { afterEach, expect, test, vi } from 'vitest'
 import { deleteStickyNote } from './delete-client'
-import { pendingDeletes } from './undo-store'
+import { pendingDeletes, watchRemoval } from './undo-store'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -127,4 +127,26 @@ test('Given no browser, when connecting and cleaning up a toast, then it never a
   toast.connect()
   toast.disconnect()
   expect(store).not.toHaveBeenCalled()
+})
+
+test('F54-AC14: Given a note that was deleted a moment ago, When another page of the document shows it, Then it is away there too, comes back with “Undo”, and once deleted stays away', async () => {
+  const { store } = page()
+  const entry = { id: 'a', page: null, restore: vi.fn() }
+  store.remove(entry)
+  const show = vi.fn()
+  const unwatch = watchRemoval(store, 'a', show)
+  const other = vi.fn()
+  watchRemoval(store, 'b', other)
+  expect(show.mock.calls).toEqual([[true]])
+  store.undo('a')
+  expect(show.mock.calls).toEqual([[true], [false]])
+  store.remove(entry)
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(show.mock.calls).toEqual([[true], [false], [true]])
+  unwatch()
+  // As the service had it when it was asked for the next page.
+  const late = vi.fn()
+  watchRemoval(store, 'a', late)
+  expect(late.mock.calls).toEqual([[true]])
+  expect(other).not.toHaveBeenCalled()
 })
