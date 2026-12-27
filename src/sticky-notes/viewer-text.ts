@@ -1,7 +1,7 @@
 import { messages } from '../site/i18n'
 
-const tabJa = (page: number) => page + ' ページの付箋を開く'
-const tabEn = (page: number) => 'Open the note on page ' + page
+const tabJa = (page: number) => page + ' ページの付箋へ'
+const tabEn = (page: number) => 'To the note on page ' + page
 
 export const stickyText = messages({
   ja: {
@@ -13,7 +13,7 @@ export const stickyText = messages({
     tabs: (pages: readonly number[]) =>
       pages.length === 1
         ? tabJa(pages[0])
-        : pages.join('・') + ' ページの付箋を開く',
+        : pages.join('・') + ' ページの付箋へ',
     remove: '削除',
     deleteNote: '付箋を削除',
     noteDeleted: '付箋を削除しました',
@@ -45,7 +45,7 @@ export const stickyText = messages({
     tabs: (pages: readonly number[]) =>
       pages.length === 1
         ? tabEn(pages[0])
-        : 'Open the notes on pages ' + pages.join(', '),
+        : 'To the notes on pages ' + pages.join(', '),
     remove: 'Delete',
     deleteNote: 'Delete note',
     noteDeleted: 'Note deleted',

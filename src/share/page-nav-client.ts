@@ -50,7 +50,7 @@ interface PageNavSinks {
 }
 
 export function connectPageNav(
-  viewer: Pick<HTMLElement, 'dataset' | 'addEventListener' | 'dispatchEvent'>,
+  viewer: Pick<HTMLElement, 'dataset' | 'addEventListener'>,
   frame: HTMLIFrameElement,
   sinks: PageNavSinks,
   track: Element,
@@ -84,12 +84,7 @@ export function connectPageNav(
   controller.update()
 
   return {
-    openNote(page: number) {
-      navigation.open(page, true)
-      viewer.dispatchEvent(
-        new CustomEvent('sticky-note-open', { detail: { page } }),
-      )
-    },
+    openNote: (page: number) => navigation.open(page, true),
     turn(direction: 'previous' | 'next') {
       turnFrame(frame, direction)
     },
@@ -135,10 +130,7 @@ export function createPageNavHandle() {
   let connection: ReturnType<typeof connectPageNav> | undefined
   return {
     connect(
-      viewer: Pick<
-        HTMLElement,
-        'dataset' | 'addEventListener' | 'dispatchEvent'
-      >,
+      viewer: Pick<HTMLElement, 'dataset' | 'addEventListener'>,
       frame: HTMLIFrameElement,
       sinks: PageNavSinks,
       track: Element,

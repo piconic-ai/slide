@@ -175,7 +175,6 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         deck,
         props.endpoint,
         setPageHasNote,
-        controller.open,
         pendingDeletes(deleteStickyNote),
       )
     const url = new URL(location.href)

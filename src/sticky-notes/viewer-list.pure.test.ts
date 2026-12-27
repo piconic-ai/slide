@@ -36,21 +36,19 @@ test('F48-AC4: Given notes on known and unknown pages, when opening a page, then
 })
 
 test.each([
-  [
-    'ja',
-    '12 ページの付箋を開く',
-    '3・4 ページの付箋を開く',
-    '3・4・5 ページの付箋を開く',
-  ],
+  ['ja', '12 ページの付箋へ', '3・4 ページの付箋へ', '3・4・5 ページの付箋へ'],
   [
     'en',
-    'Open the note on page 12',
-    'Open the notes on pages 3, 4',
-    'Open the notes on pages 3, 4, 5',
+    'To the note on page 12',
+    'To the notes on pages 3, 4',
+    'To the notes on pages 3, 4, 5',
   ],
-] as const)('names single and grouped tabs in %s', (lang, one, two, three) => {
-  expect(stickyText[lang].tab(12)).toBe(one)
-  expect(stickyText[lang].tabs([12])).toBe(one)
-  expect(stickyText[lang].tabs([3, 4])).toBe(two)
-  expect(stickyText[lang].tabs([3, 4, 5])).toBe(three)
-})
+] as const)(
+  'F48-AC121: names single and grouped tabs in %s',
+  (lang, one, two, three) => {
+    expect(stickyText[lang].tab(12)).toBe(one)
+    expect(stickyText[lang].tabs([12])).toBe(one)
+    expect(stickyText[lang].tabs([3, 4])).toBe(two)
+    expect(stickyText[lang].tabs([3, 4, 5])).toBe(three)
+  },
+)

@@ -1,6 +1,4 @@
-import { createOpenAtPage } from './viewer-note-controller'
 import { reportedPage } from './viewer-note'
-import { isStickyPage } from './note-rules'
 import { readViewerNotes } from './viewer-list'
 import {
   notePages,
@@ -70,38 +68,22 @@ export function connectStickyPages(
   viewer: EventTarget & { dataset: DOMStringMap },
   endpoint: string,
   setHasNote: (value: boolean) => void,
-  open: () => void,
   deletes?: Parameters<typeof watchStickyPages>[3],
 ) {
-  const currentPage = () => reportedPage(viewer.dataset.currentSlide)
   const paint = () =>
     setHasNote(
-      hasNoteOn(parseStickyPages(viewer.dataset.stickyPages), currentPage()),
+      hasNoteOn(
+        parseStickyPages(viewer.dataset.stickyPages),
+        reportedPage(viewer.dataset.currentSlide),
+      ),
     )
-  const requested = createOpenAtPage({
-    currentPage,
-    open,
-    schedule: (callback, delay) => window.setTimeout(callback, delay),
-    cancel: (timer: number) => window.clearTimeout(timer),
-  })
-  function pageChanged() {
-    paint()
-    requested.pageChanged()
-  }
-  function openRequested(event: Event) {
-    const page = event instanceof CustomEvent && event.detail?.page
-    if (isStickyPage(page)) requested.request(page)
-  }
   viewer.addEventListener('viewer-sticky-pages-changed', paint)
-  viewer.addEventListener('viewer-page-changed', pageChanged)
-  viewer.addEventListener('sticky-note-open', openRequested)
+  viewer.addEventListener('viewer-page-changed', paint)
   paint()
   const watcher = watchStickyPages(viewer, endpoint, fetch, deletes)
   return () => {
     viewer.removeEventListener('viewer-sticky-pages-changed', paint)
-    viewer.removeEventListener('viewer-page-changed', pageChanged)
-    viewer.removeEventListener('sticky-note-open', openRequested)
-    requested.dispose()
+    viewer.removeEventListener('viewer-page-changed', paint)
     watcher.dispose()
   }
 }

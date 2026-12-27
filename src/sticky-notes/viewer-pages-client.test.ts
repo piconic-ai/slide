@@ -92,7 +92,7 @@ it('F48-AC90: paints the reported page on navigation and note changes even witho
     'fetch',
     vi.fn().mockResolvedValueOnce(notes(3)).mockResolvedValueOnce(notes(4)),
   )
-  const disconnect = connectStickyPages(viewer, '/notes', paint, vi.fn())
+  const disconnect = connectStickyPages(viewer, '/notes', paint)
   try {
     expect(paint).toHaveBeenLastCalledWith(false)
     await vi.waitFor(() => expect(paint).toHaveBeenLastCalledWith(true))
@@ -109,32 +109,6 @@ it('F48-AC90: paints the reported page on navigation and note changes even witho
   viewer.dispatchEvent(new Event('viewer-page-changed'))
   viewer.dispatchEvent(new Event('viewer-sticky-pages-changed'))
   expect(paint).not.toHaveBeenCalled()
-})
-
-it('F48-AC63: a tab request opens on the matching frame report and disconnect removes the listeners', () => {
-  const { viewer } = view()
-  const open = vi.fn()
-  const request = () =>
-    viewer.dispatchEvent(
-      new CustomEvent('sticky-note-open', { detail: { page: 12 } }),
-    )
-  vi.stubGlobal('window', globalThis)
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(notes(12)))
-  const disconnect = connectStickyPages(viewer, '/notes', vi.fn(), open)
-  try {
-    request()
-    viewer.dataset.currentSlide = '/@alice/talk/3'
-    viewer.dispatchEvent(new Event('viewer-page-changed'))
-    expect(open).not.toHaveBeenCalled()
-    viewer.dataset.currentSlide = '/@alice/talk/12'
-    viewer.dispatchEvent(new Event('viewer-page-changed'))
-    expect(open).toHaveBeenCalledOnce()
-  } finally {
-    disconnect()
-    vi.unstubAllGlobals()
-  }
-  request()
-  expect(open).toHaveBeenCalledOnce()
 })
 
 it('filters pending ids immediately, restores them on undo and drops committed ids from cached pages', async () => {
