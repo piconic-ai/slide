@@ -490,7 +490,7 @@ test('F03-AC264, F03-AC269: Given a screen that is not wide, When the viewer ope
   await close(page)
 }, 30_000)
 
-test('F48-AC106: Given screens of several sizes, When the viewer opens, Then the button of the note is a circle on the lower right of the window, or under the pages where the window is full of slides, covers neither of them, and goes while the slides are out of the window', async () => {
+test('F48-AC135: Given screens of several sizes, When the viewer opens, Then the button of the note is a circle on the lower right of the window, or under the pages where the window is full of slides, covers neither of them, and goes while the slides are out of the window', async () => {
   const page = await openViewer('/@owner/talk')
   const button = page.locator('.viewer-note')
   const apart = async (width: number, height: number) => {
@@ -551,6 +551,20 @@ test('F48-AC106: Given screens of several sizes, When the viewer opens, Then the
   await expect.poll(() => button.isVisible()).toBe(false)
   await page.evaluate(() => window.scrollTo(0, 0))
   await expect.poll(() => button.isVisible()).toBe(true)
+  // On a page that does not scroll it leaves the last links free as well.
+  const short = await openViewer('/@owner/bare', { width: 390 })
+  for (const width of [390, 320]) {
+    await short.setViewportSize({ width, height: 800 })
+    await short.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    const b = await box(note(short))
+    const links = await short.locator('.site-footer a').all()
+    expect(links.length).toBeGreaterThan(3)
+    for (const link of links) {
+      const l = await box(link)
+      expect(l.x + l.width <= b.x || l.y + l.height <= b.y).toBe(true)
+    }
+  }
+  await close(short)
   await close(page)
 }, 30_000)
 
@@ -671,7 +685,7 @@ test('F03-AC268, F03-AC230: Given a band over the slides, or an author with a lo
 }, 30_000)
 
 test.each(['ja', 'en'])(
-  'F03-AC232: Given a long name and a long title, When the viewer is read in %s on narrow and wide screens, Then nothing runs past the screen and neither is cut',
+  'F03-AC270: Given a long name and a long title, When the viewer is read in %s on narrow and wide screens, Then nothing runs past the screen and neither is cut',
   async (lang) => {
     const page = await openViewer(`/@reader/long-title?lang=${lang}`)
     for (const width of [320, 390, 1280, 1920]) {

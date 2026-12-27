@@ -768,12 +768,17 @@ test.each([
             box.height === window.innerHeight
           )
         })
+      const note = page.locator('.viewer-note')
+      expect(await note.isVisible()).toBe(true)
       await button.click()
       expect(await fills()).toBe(true)
       expect(await exit.isVisible()).toBe(true)
+      // It is not reached with the keyboard behind the slides (F48-AC135).
+      expect(await note.isVisible()).toBe(false)
       await exit.click()
       expect(await fills()).toBe(false)
       expect(await exit.isVisible()).toBe(false)
+      expect(await note.isVisible()).toBe(true)
       await button.click()
       expect(await fills()).toBe(true)
       await page.keyboard.press('Escape')
@@ -993,7 +998,7 @@ test('F49-AC4 F49-AC59: Given a phone viewer whose reader turned to page three, 
         expect(await note.isVisible()).toBe(true)
         await page.getByRole('button', { name: '縦読み' }).click()
         await screen.waitFor()
-        // It is not reached with the keyboard behind it either (F48-AC106).
+        // It is not reached with the keyboard behind it either (F48-AC135).
         expect(await note.isVisible()).toBe(false)
         if (close === 'button')
           await page.getByRole('button', { name: 'ビューアーに戻る' }).click()

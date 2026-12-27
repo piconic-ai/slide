@@ -420,7 +420,7 @@ export const slidePageStyle = html`<style>
   }
 
   /* The note of the reader: a round button on the lower right of the window, which
-     is on their disc, wherever the slides are (F48-AC106). Under the menus. */
+     is on their disc, wherever the slides are (F48-AC135). Under the menus. */
   .slide-page > .viewer-note {
     position: fixed;
     right: calc(28px + env(safe-area-inset-right));
@@ -693,6 +693,10 @@ export const slidePageStyle = html`<style>
     .viewer-note .sticky-trigger {
       width: 66px;
       height: 66px;
+    }
+    /* On a page no longer than the window, its last links end before the button. */
+    body:has(> main .viewer-note) > .site-footer {
+      padding-right: calc(94px + env(safe-area-inset-right));
     }
     /* It stands below them, on the disc that the words go around. */
     @media ${raw(FULL_OF_SLIDES)} {

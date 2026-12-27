@@ -1,6 +1,6 @@
 /**
  * The round button of the note goes away once the slides have left the window
- * (F48-AC106): a note is for the page in view, and further down it would only lie
+ * (F48-AC135): a note is for the page in view, and further down it would only lie
  * over the article. The stylesheet hides it, but not while a note is being written.
  */
 export function mountNoteButton(doc: Document) {
