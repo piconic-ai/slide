@@ -179,7 +179,7 @@ test('F03-AC256, F03-AC257, F03-AC258: Given the editor, When the owner types a 
     expect(await openLines()).toEqual([])
     await expect
       .poll(() => seen.description.innerText())
-      .toBe('Two lines, of one talk')
+      .toBe('Two lines,\nof one talk')
     expect(await seen.title.innerText()).toBe('Talk again')
 
     // Nothing else is done on the page while something would be lost with it.

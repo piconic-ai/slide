@@ -93,6 +93,8 @@
   font-size: var(--text-note);
   line-height: 1.7;
   overflow-wrap: anywhere;
+  /* In the lines that readers see it in. */
+  white-space: pre-line;
 }
 .edit-look-page > :last-child {
   margin-bottom: 22px;
