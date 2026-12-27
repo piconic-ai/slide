@@ -55,6 +55,27 @@ export async function listNewCommunities(
   return listedRow.array().parse(rows)
 }
 
+/** The communities that a person follows, and since when (F54-AC7). */
+export async function listFollowedCommunities(
+  database: D1Database,
+  userId: string,
+): Promise<readonly (ListedCommunity & Readonly<{ since: number }>)[]> {
+  const rows = await drizzle(database)
+    .select({
+      id: communities.id,
+      handle: handles.handle,
+      name: communities.name,
+      logoAt: communities.logo_at,
+      since: communityFollows.created_at,
+    })
+    .from(communityFollows)
+    .innerJoin(communities, eq(communities.id, communityFollows.community_id))
+    .innerJoin(handles, holdsHandle)
+    .where(eq(communityFollows.user_id, userId))
+    .orderBy(communityFollows.created_at, communities.id)
+  return listedRow.extend({ since: z.number().int() }).array().parse(rows)
+}
+
 /** How many communities the whole list has, over all its pages. */
 export async function countCommunities(database: D1Database): Promise<number> {
   const [row] = await drizzle(database)

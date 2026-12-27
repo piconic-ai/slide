@@ -101,6 +101,7 @@ test('F48-AC8 F48-AC93: Given two readers, when listing one reader’s notes, th
       'on-page',
       {
         kind: 'open',
+        deckId: 'illustrated',
         slide: expect.objectContaining({
           ...slide,
           under: { name: 'live-author', href: '/@live-author' },

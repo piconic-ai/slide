@@ -45,12 +45,23 @@ const tokyoYear = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
 })
 
+const dayKeys = new Intl.DateTimeFormat('sv-SE', { timeZone })
+/** A day to sort and compare by, as 2026-12-27; no page shows it. */
+export const dayKey = (date: number) => dayKeys.format(date)
+
 export function noteDate(lang: Lang, date: number, now: number) {
   const formats =
     tokyoYear.format(date) === tokyoYear.format(now)
       ? monthDayFormats
       : dayFormats
   return formats[lang].format(date)
+}
+
+/** The same, with what tells the year apart from the day itself. */
+export function dayParts(lang: Lang, date: number, now: number) {
+  const day = monthDayFormats[lang].format(date)
+  const [before = '', after = ''] = noteDate(lang, date, now).split(day)
+  return { before, day, after }
 }
 
 const relativeFormats: Readonly<Record<Lang, Intl.RelativeTimeFormat>> = {

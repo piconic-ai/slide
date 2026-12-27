@@ -1,0 +1,180 @@
+import { z } from 'zod'
+import { SLIDE_COLOURS, coloursOf } from '../decks/slide-colours'
+import type { PresentedAt } from '../events/store'
+import { eventPagePath } from '../links/link-address'
+import { dayParts } from '../share/dates'
+import { profilePath } from '../share/path'
+import type { Lang } from '../site/i18n'
+import type { ListedSlide } from '../site/listed-slide'
+import { groupKey, notePath, type ListNote } from '../sticky-notes/list'
+import type { Day, DaySlide, Followed } from './activity'
+import type { ActivityQuery } from './query'
+
+const memoSchema = z.strictObject({
+  id: z.string(),
+  text: z.string(),
+  marked: z.boolean(),
+})
+const slideSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('open'),
+    href: z.string(),
+    title: z.string(),
+    cover: z
+      .union([
+        z.strictObject({ kind: z.literal('deployment'), id: z.string() }),
+        z.strictObject({ kind: z.literal('external-talk'), id: z.number() }),
+      ])
+      .nullable(),
+    ownCover: z.boolean(),
+    previewPages: z.array(z.string()),
+  }),
+  z.strictObject({
+    kind: z.literal('gone'),
+    title: z.string(),
+    author: z.string(),
+  }),
+  z.strictObject({ kind: z.literal('hidden') }),
+])
+/** What stands under a cover: how many notes, what they say, or what was done. */
+const underSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('count'), notes: z.number().int() }),
+  z.strictObject({ kind: z.literal('memos'), memos: z.array(memoSchema) }),
+  z.strictObject({ kind: z.literal('published') }),
+  z.strictObject({ kind: z.literal('wrote') }),
+])
+
+/**
+ * A day as the page draws it, with the page and when more days are asked for
+ * (F54-AC13): the browser draws both, by components/ActivityDays.tsx.
+ */
+export const dayViewSchema = z.strictObject({
+  key: z.string(),
+  date: z.strictObject({
+    before: z.string(),
+    day: z.string(),
+    after: z.string(),
+  }),
+  place: z.strictObject({ name: z.string(), href: z.string() }).nullable(),
+  slides: z.array(
+    z.strictObject({
+      key: z.string(),
+      colours: z.enum(SLIDE_COLOURS),
+      slide: slideSchema,
+      under: underSchema,
+    }),
+  ),
+  follows: z.array(
+    z.strictObject({
+      kind: z.enum(['person', 'community']),
+      name: z.string(),
+      href: z.string(),
+      picture: z.string().nullable(),
+    }),
+  ),
+})
+export type DayView = z.infer<typeof dayViewSchema>
+export type DaySlideView = DayView['slides'][number]
+export type FollowedView = DayView['follows'][number]
+export type MemoView = z.infer<typeof memoSchema>
+
+/** Whether the notes are there to be read, and not only counted (F54-AC9). */
+export const showsMemos = ({ kind, words }: ActivityQuery) =>
+  kind === 'notes' || kind === 'marked' || words !== ''
+
+const openSlide = (
+  { title, cover, ownCover, previewPages }: ListedSlide,
+  href: string,
+): DaySlideView['slide'] => ({
+  kind: 'open',
+  href,
+  title,
+  cover,
+  ownCover,
+  previewPages: [...previewPages],
+})
+
+/** The first of the pages that some notes are on; null for the slides as a whole. */
+const firstPage = (notes: readonly ListNote[]) => {
+  const pages = notes.flatMap(({ page }) => (page === null ? [] : [page]))
+  return pages.length ? Math.min(...pages) : null
+}
+
+/** The slide of some notes: nothing of one that nobody can read (F54-AC14). */
+function notedSlide(notes: readonly [ListNote, ...ListNote[]]) {
+  const [{ slide, look }] = notes
+  if (slide.kind === 'readable' && look.kind === 'open')
+    return openSlide(look.slide, notePath(slide, firstPage(notes)))
+  return slide.kind === 'gone'
+    ? {
+        kind: slide.kind,
+        title: slide.title,
+        author:
+          ('deckId' in notes[0] && slide.author ? '@' : '') + slide.author,
+      }
+    : { kind: 'hidden' as const }
+}
+
+function slideView(shown: DaySlide, memos: boolean): DaySlideView {
+  if (shown.did !== 'noted') {
+    const { deckId, slide } = shown.of
+    return {
+      key: shown.did + ':' + deckId,
+      colours: slide.colours,
+      slide: openSlide(slide, slide.href),
+      under: { kind: shown.did },
+    }
+  }
+  const { notes } = shown
+  const [first] = notes
+  return {
+    // Not what the notes are on: an address may name slides that are hidden.
+    key: 'noted:' + first.id,
+    colours:
+      first.look.kind === 'open'
+        ? first.look.slide.colours
+        : coloursOf(groupKey(first)),
+    slide: notedSlide(notes),
+    under: memos
+      ? {
+          kind: 'memos',
+          memos: notes.map(({ id, note, marked }) => ({
+            id,
+            text: note,
+            marked,
+          })),
+        }
+      : { kind: 'count', notes: notes.length },
+  }
+}
+
+const followView = ({ kind, name, handle, picture }: Followed) => ({
+  kind,
+  name,
+  href: profilePath(handle),
+  picture,
+})
+
+export function dayView(
+  day: Day,
+  {
+    place,
+    memos,
+    lang,
+    now,
+  }: Readonly<{
+    place: PresentedAt | null
+    memos: boolean
+    lang: Lang
+    /** In milliseconds. */
+    now: number
+  }>,
+): DayView {
+  return {
+    key: day.key,
+    date: dayParts(lang, Date.parse(day.key + 'T12:00:00+09:00'), now),
+    place: place && { name: place.name, href: eventPagePath(place.url) },
+    slides: day.slides.map((slide) => slideView(slide, memos)),
+    follows: day.follows.map(followView),
+  }
+}

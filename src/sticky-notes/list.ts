@@ -1,11 +1,20 @@
 import { routeOf } from '@/zero/shared'
+import { dayKey } from '../share/dates'
 import { sharePath } from '../share/path'
 import type { ListedSlide } from '../site/listed-slide'
 import type { Availability } from './availability'
 import { isStickyColor, STICKY_COLORS, type StickyColor } from './note-rules'
+import { noteSays, searchedWords } from './search'
 
 /** What a list shows of the slide of a note: nothing of one nobody can read. */
-export type Look = { kind: 'closed' } | { kind: 'open'; slide: ListedSlide }
+export type Look =
+  | { kind: 'closed' }
+  | {
+      kind: 'open'
+      slide: ListedSlide
+      /** What it is here; null for one that a community listed from another site. */
+      deckId: string | null
+    }
 
 export type ListNote = {
   id: string
@@ -17,15 +26,14 @@ export type ListNote = {
   look: Look
   slide: Availability
 } & ({ deckId: string } | { externalUrl: string })
-const groupKey = (row: ListNote) =>
+/** What a note is on: the same for the notes of one slide. */
+export const groupKey = (row: ListNote) =>
   'deckId' in row ? 'deck:' + row.deckId : 'external:' + row.externalUrl
 export type ListQuery = {
   arrange: 'slide' | 'newest' | 'oldest' | 'color'
   words: string
   color: StickyColor | null
 }
-
-export const MAX_SEARCH_CHARS = 100
 
 export function parseListQuery(raw: {
   arrange?: string
@@ -38,7 +46,7 @@ export function parseListQuery(raw: {
       arrange === 'newest' || arrange === 'oldest' || arrange === 'color'
         ? arrange
         : 'slide',
-    words: [...(q ?? '').trim()].slice(0, MAX_SEARCH_CHARS).join('').trimEnd(),
+    words: searchedWords(q),
     color: isStickyColor(color) ? color : null,
   }
 }
@@ -56,23 +64,10 @@ export function filterNotes<T extends ListNote>(
   notes: readonly T[],
   query: ListQuery,
 ) {
-  const words = query.words.toLowerCase()
-  const matches = (text: string) => text.toLowerCase().includes(words)
-  return notes.filter(({ note, slide, color, look }) => {
-    if (query.color && color !== query.color) return false
-    if (matches(note)) return true
-    if (slide.kind === 'hidden') return false
-    // A handle is shown with its "@", so a word may carry it.
-    const handle = (text: string) =>
-      matches(text) || matches(text.replace(/^(?!@)/, '@'))
-    return (
-      matches(slide.title) ||
-      // As the list names who spoke, which is more than their handle.
-      (look.kind === 'open' && matches(look.slide.under?.name ?? '')) ||
-      handle(slide.author) ||
-      ('handle' in slide && handle(slide.handle))
-    )
-  })
+  const says = noteSays(query.words)
+  return notes.filter(
+    (note) => (!query.color || note.color === query.color) && says(note),
+  )
 }
 
 export const notePath = (
@@ -120,8 +115,6 @@ export type Arrangement =
   | { kind: 'color'; sections: Section<StickyColor>[] }
   | { kind: 'newest' | 'oldest'; sections: Section<string>[] }
 
-const tokyoDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' })
-
 export function arrangeNotes(
   notes: readonly ListNote[],
   arrange: 'slide',
@@ -150,7 +143,7 @@ export function arrangeNotes(
   }
   const days = new Map<string, ListNote[]>()
   for (const note of ordered) {
-    const key = tokyoDay.format(note.createdAt * 1000)
+    const key = dayKey(note.createdAt * 1000)
     const day = days.get(key)
     if (day) day.push(note)
     else days.set(key, [note])
