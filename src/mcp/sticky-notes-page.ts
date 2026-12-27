@@ -49,14 +49,14 @@ export function notesPage<T extends Key>(
 }
 
 export function stickyNoteView(origin: string, row: UpdatedListNote) {
-  const { page, note, color, createdAt, updatedAt } = row
+  const { page, note, marked, createdAt, updatedAt } = row
   const { url, readable } = exportedSlide(origin, row)
   return {
     url,
     readable,
     page,
     note,
-    color,
+    marked,
     createdAt: new Date(createdAt * 1000).toISOString(),
     updatedAt: new Date(updatedAt * 1000).toISOString(),
   }

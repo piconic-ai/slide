@@ -9,9 +9,10 @@ import type { Handle } from '../share/handle'
 
 /**
  * See SLIDE_INFO_SCHEMA_VERSION; the two files are versioned separately. The
- * second has no `color` of a managed community any more.
+ * second has no `color` of a managed community any more, and the third has whether
+ * a note is `marked` in place of its `color`.
  */
-export const ACCOUNT_INFO_SCHEMA_VERSION = 2
+export const ACCOUNT_INFO_SCHEMA_VERSION = 3
 
 type Since = Readonly<{ handle: string; at: number }>
 
@@ -117,7 +118,7 @@ export function accountInfo(input: AccountInfoInput) {
       url: exportedSlide(input.origin, { ...row, page: null }).url,
       page: row.page,
       note: row.note,
-      color: row.color,
+      marked: row.marked,
       createdAt: iso(row.createdAt),
     })),
     muted: input.muted.map(withTime),

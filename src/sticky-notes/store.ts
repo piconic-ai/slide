@@ -116,9 +116,16 @@ export async function updateStickyNote(
     now,
   }: OwnedNote & { patch: UpdateStickyNote; now: number },
 ) {
+  const { note, color, marked } = patch
   const row = await drizzle(database)
     .update(stickyNotes)
-    .set({ note: patch.note, color: patch.color, updated_at: now })
+    .set({
+      note,
+      color,
+      ...(marked !== undefined && { marked_at: marked ? now : null }),
+      // To draw the marker is not to edit the note.
+      ...((note ?? color) !== undefined && { updated_at: now }),
+    })
     .where(ownedNote({ userId, id }))
     .returning()
     .get()

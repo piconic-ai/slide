@@ -24,6 +24,7 @@ async function deckNotes(database: D1Database, userId: string) {
       page: stickyNotes.page,
       note: stickyNotes.note,
       color: stickyNotes.color,
+      markedAt: stickyNotes.marked_at,
       createdAt: stickyNotes.created_at,
       updatedAt: stickyNotes.updated_at,
       snapshot: {
@@ -62,6 +63,7 @@ async function deckNotes(database: D1Database, userId: string) {
       page,
       note,
       color,
+      markedAt,
       createdAt,
       updatedAt,
       snapshot,
@@ -90,6 +92,7 @@ async function deckNotes(database: D1Database, userId: string) {
         page,
         note,
         color,
+        marked: markedAt !== null,
         createdAt,
         updatedAt,
         slide,
@@ -132,6 +135,7 @@ export async function listStickyNotesOfUser(
       note: row.note,
       page: null,
       color: row.color,
+      marked: row.marked_at !== null,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       look:

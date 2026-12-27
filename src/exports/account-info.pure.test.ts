@@ -24,20 +24,21 @@ const input: AccountInfoInput = {
   stickyNotes: [],
 }
 
-it('Given a reader without notes, When exported, Then version 2 contains an empty sticky note list', () => {
+it('Given a reader without notes, When exported, Then version 3 contains an empty sticky note list', () => {
   expect(accountInfo(input)).toMatchObject({
-    schemaVersion: 2,
+    schemaVersion: 3,
     stickyNotes: [],
   })
 })
 
-it('Given deck and external notes, When serialized, Then their URLs, optional page, memo, color and creation time survive JSON', () => {
+it('F48-AC131: Given deck and external notes, When serialized, Then their URLs, optional page, memo, marker and creation time survive JSON', () => {
   const fields = {
     id: 'memo',
     look: { kind: 'closed' },
     note: '前半📝\n後半',
     page: null,
     color: 'green',
+    marked: true,
     createdAt: 2,
   } as const
   const url = 'https://example.org/slides'
@@ -70,7 +71,7 @@ it('Given deck and external notes, When serialized, Then their URLs, optional pa
   })
   const expected = {
     note: fields.note,
-    color: 'green',
+    marked: true,
     createdAt: '1970-01-01T00:00:02.000Z',
   }
   expect(JSON.parse(JSON.stringify(info)).stickyNotes).toEqual([
@@ -79,7 +80,7 @@ it('Given deck and external notes, When serialized, Then their URLs, optional pa
   ])
 })
 
-it('F48-AC84: Given a blanked takedown snapshot, When exporting the account, Then the memo survives with a null URL', () => {
+it('F48-AC132: Given a blanked takedown snapshot, When exporting the account, Then the memo survives with a null URL', () => {
   const slide = availability(
     { title: '', authorHandle: '', slug: 'talk' },
     {
@@ -102,6 +103,7 @@ it('F48-AC84: Given a blanked takedown snapshot, When exporting the account, The
           page: 2,
           note: 'Saved',
           color: 'red',
+          marked: false,
           createdAt: 2,
           look: { kind: 'closed' },
           slide,
@@ -113,7 +115,7 @@ it('F48-AC84: Given a blanked takedown snapshot, When exporting the account, The
       url: null,
       page: 2,
       note: 'Saved',
-      color: 'red',
+      marked: false,
       createdAt: '1970-01-01T00:00:02.000Z',
     },
   ])

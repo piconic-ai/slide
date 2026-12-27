@@ -115,7 +115,7 @@ JSON は UTF-8、2 字下げ、末尾に改行。時刻は ISO 8601 の UTC 文�
 
 ### アカウントの情報(`account.json`、D-34)
 
-`schemaVersion` は 2。2026-12-27 に、コミュニティの色をなくしたので、`managedCommunities` から `color` を消した。
+`schemaVersion` は 3。2026-12-27 に、コミュニティの色をなくしたので、`managedCommunities` から `color` を消した(2)。同じ日に、付箋の色をマーカーに替えると決めたので、`stickyNotes` の `color` を `marked` に替えた(3)。
 
 | 項目 | 内容 |
 | --- | --- |
@@ -123,7 +123,7 @@ JSON は UTF-8、2 字下げ、末尾に改行。時刻は ISO 8601 の UTC 文�
 | `profile` | 名前、紹介、場所、サイト、リンク、Gravatar を使うか、アップロードした画像があるか(`null` は未入力) |
 | `following` | 自分がフォローしている人。ハンドルと日時 |
 | `followingCommunities` | フォローしているコミュニティ。ハンドル、名前、日時 |
-| `stickyNotes` | 自分の付箋。対象の URL、ページ(指定しなければ null)、メモ、色、貼った日時。新しい順 |
+| `stickyNotes` | 自分の付箋。対象の URL、ページ(指定しなければ null)、メモ、マーカーの有無(`marked`)、貼った日時。新しい順 |
 | `muted`、`blocked` | 自分がミュート、ブロックした人。ハンドルと日時 |
 | `managedCommunities` | 管理しているコミュニティの設定。ハンドル、名前、説明、サイト、紐づけ用リンク、管理者になった日時 |
 | `aiAgents` | つないでいる AI エージェント。名前、つないだ日時、最後に使った日時 |

@@ -26,9 +26,16 @@ export const externalStickyNoteSchema = createStickyNoteSchema
   .extend({ key: z.string().max(2000) })
 export type CreateStickyNote = z.infer<typeof createStickyNoteSchema>
 
+const changes = {
+  note: noteText.optional(),
+  color: stickyColorSchema.optional(),
+  marked: z.boolean().optional(),
+}
+/** One of them at least: a patch that changes nothing is none. */
 export const updateStickyNoteSchema = z.union([
-  z.strictObject({ note: noteText, color: stickyColorSchema.optional() }),
-  z.strictObject({ note: noteText.optional(), color: stickyColorSchema }),
+  z.strictObject({ ...changes, note: noteText }),
+  z.strictObject({ ...changes, color: stickyColorSchema }),
+  z.strictObject({ ...changes, marked: z.boolean() }),
 ])
 export type UpdateStickyNote = z.infer<typeof updateStickyNoteSchema>
 
@@ -38,6 +45,7 @@ const noteViewFields = {
   id: z.string(),
   note: z.string(),
   color: stickyColorSchema,
+  marked: z.boolean(),
   createdAt: z.number().int(),
   updatedAt: z.number().int(),
 }
@@ -53,7 +61,14 @@ export type StickyNoteView = z.infer<typeof stickyNoteViewSchema>
 
 type ViewColumns = Pick<
   typeof stickyNotes.$inferSelect,
-  'id' | 'target_kind' | 'page' | 'note' | 'color' | 'created_at' | 'updated_at'
+  | 'id'
+  | 'target_kind'
+  | 'page'
+  | 'note'
+  | 'color'
+  | 'marked_at'
+  | 'created_at'
+  | 'updated_at'
 >
 
 export function toStickyNoteView(row: ViewColumns): StickyNoteView {
@@ -61,6 +76,7 @@ export function toStickyNoteView(row: ViewColumns): StickyNoteView {
     id: row.id,
     note: row.note,
     color: row.color,
+    marked: row.marked_at !== null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
