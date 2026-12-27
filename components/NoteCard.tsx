@@ -20,15 +20,6 @@ export interface NoteCardProps {
   readonly?: boolean
   memoLabel: string
   placeholder: string
-  editor:
-    | {
-        mode: 'preview'
-        editLabel: string
-        onEdit(): void
-        /** Where on its slides the note is. */
-        page: Readonly<{ label: string; href: string }>
-      }
-    | { mode: 'editing' }
   hasNote: boolean
   copyText(): string
   menuLabels: Pick<
@@ -43,8 +34,6 @@ export interface NoteCardProps {
   status: string
   error: string
   closeLabel: string
-  /** The list edits in place and ends on a press outside, so it has no button. */
-  hideClose?: boolean
   /** The caller's own class on the close button, kept for its layout. */
   closeClass: string
   onMemoInput(event: Event): void
@@ -87,7 +76,6 @@ export function NoteCard(props: NoteCardProps) {
     <div className={'note-stack ' + (props.className ?? '')}>
       <div className="note-card" data-color={props.color}>
         <textarea
-          hidden={props.editor.mode === 'preview'}
           aria-label={props.memoLabel}
           placeholder={props.placeholder}
           readonly={props.readonly ?? false}
@@ -98,23 +86,19 @@ export function NoteCard(props: NoteCardProps) {
           onBlur={() => props.onMemoBlur()}
         />
         <div className="note-card-row">
-          <span role="status">
-            {feedback() ||
-              (props.editor.mode === 'preview' ? '' : props.status)}
-          </span>
+          <span role="status">{feedback() || props.status}</span>
           <span role="alert">{props.error}</span>
-          {props.editor.mode === 'editing' &&
-            noteCount(props.memoLength).text && (
-              <span
-                className={
-                  noteCount(props.memoLength).full
-                    ? 'note-count note-count-full'
-                    : 'note-count'
-                }
-              >
-                {noteCount(props.memoLength).text}
-              </span>
-            )}
+          {noteCount(props.memoLength).text && (
+            <span
+              className={
+                noteCount(props.memoLength).full
+                  ? 'note-count note-count-full'
+                  : 'note-count'
+              }
+            >
+              {noteCount(props.memoLength).text}
+            </span>
+          )}
           <div
             className="note-actions"
             ref={(element: HTMLElement) => {
@@ -173,19 +157,6 @@ export function NoteCard(props: NoteCardProps) {
               {props.hasNote && (
                 <div>
                   <hr />
-                  {props.editor.mode === 'preview' && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        menu.closeWithoutFocus()
-                        if (props.editor.mode === 'preview')
-                          props.editor.onEdit()
-                      }}
-                    >
-                      {props.editor.editLabel}
-                    </button>
-                  )}
                   <button
                     type="button"
                     role="menuitem"
@@ -193,15 +164,6 @@ export function NoteCard(props: NoteCardProps) {
                   >
                     {props.menuLabels.copy}
                   </button>
-                  {props.editor.mode === 'preview' && (
-                    <a
-                      role="menuitem"
-                      href={props.editor.page.href}
-                      onClick={() => menu.close()}
-                    >
-                      {props.editor.page.label}
-                    </a>
-                  )}
                   <button
                     type="button"
                     role="menuitem"
@@ -226,18 +188,16 @@ export function NoteCard(props: NoteCardProps) {
           </div>
         </div>
       </div>
-      {!props.hideClose && (
-        <button
-          className={'note-close ' + props.closeClass}
-          type="button"
-          aria-label={props.closeLabel}
-          onClick={() => props.onClose()}
-        >
-          <svg aria-hidden="true" viewBox="0 0 16 16">
-            <path d="M3 3l10 10M13 3 3 13" />
-          </svg>
-        </button>
-      )}
+      <button
+        className={'note-close ' + props.closeClass}
+        type="button"
+        aria-label={props.closeLabel}
+        onClick={() => props.onClose()}
+      >
+        <svg aria-hidden="true" viewBox="0 0 16 16">
+          <path d="M3 3l10 10M13 3 3 13" />
+        </svg>
+      </button>
     </div>
   )
 }
