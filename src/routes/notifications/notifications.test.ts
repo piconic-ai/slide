@@ -216,7 +216,8 @@ test.each(locales)(
     await cited()
     const page = await pageAt(`/notifications?lang=${t.lang}`)
     expect(page).toContain(`<h1>${t.heading}</h1>`)
-    const rows = [...page.matchAll(/<li\b[^>]*>[\s\S]*?<\/li>/g)].map(
+    const main = page.slice(page.indexOf('<main'))
+    const rows = [...main.matchAll(/<li\b[^>]*>[\s\S]*?<\/li>/g)].map(
       ([row]) => row,
     )
     const citation = rows.findIndex((row) =>

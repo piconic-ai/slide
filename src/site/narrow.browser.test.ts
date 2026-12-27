@@ -229,7 +229,7 @@ test.each([
   ['signed-in', '/settings', true],
   ['signed-out', '/communities', false],
 ] as const)(
-  'F03-AC241, F03-AC220: Given the %s header on a 320px screen, When it settles, Then the logo is its mark alone, the way to upload is only its mark and keeps its name, the account area keeps its size on one line, and nothing runs past the screen',
+  'F03-AC241, F03-AC220, F03-AC250: Given the %s header on a 320px screen, When it settles, Then the logo is its mark alone, the language and the way to upload are only their marks and keep their names, the account area keeps its size on one line, and nothing runs past the screen, nor does the open menu of languages',
   async (_state, path, signedIn) => {
     const page = await settled(path, 320, signedIn)
     try {
@@ -253,9 +253,15 @@ test.each([
         .getByRole('link', { name: 'アップロード', exact: true })
         .boundingBox()
       expect([upload?.width, upload?.height]).toEqual([44, 44])
+      const globe = page.locator('.language summary')
+      const language = await globe.boundingBox()
+      expect([language?.width, language?.height]).toEqual([44, 44])
+      expect(await globe.getAttribute('aria-label')).toBe('表示言語: 日本語')
       const word = await page.locator('.to-upload span').boundingBox()
       expect([word?.width, word?.height]).toEqual([1, 1])
-      expect(measured.brandRight).toBeLessThanOrEqual(upload?.x ?? 0)
+      expect(await globe.locator('span').isVisible()).toBe(false)
+      expect(measured.brandRight).toBeLessThanOrEqual(language?.x ?? 0)
+      expect((language?.x ?? 0) + 44).toBeLessThanOrEqual(upload?.x ?? 0)
       expect((upload?.x ?? 0) + 44).toBeLessThanOrEqual(
         measured.account?.left ?? 0,
       )
@@ -270,23 +276,32 @@ test.each([
       const logo = brand.locator('.logo')
       expect((await brand.boundingBox())?.width).toBe(44)
       expect((await logo.boundingBox())?.height).toBeGreaterThan(29)
+      await globe.click()
+      const menu = page.locator('.language .menu-items')
+      const opened = (await menu.boundingBox())!
+      expect(opened.x).toBeGreaterThanOrEqual(18)
+      expect(opened.x + opened.width).toBeLessThanOrEqual(320 - 18)
+      for (const row of await menu.locator('li').all())
+        expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+      await page.keyboard.press('Escape')
+      expect(await menu.isVisible()).toBe(false)
       // The viewer has no way to upload, so there is room for the name.
       if (!signedIn) {
-        const viewer = await settled('/@owner/talk', 320, false)
+        const viewer = await settled('/@owner/talk', 360, false)
         const name = await viewer.locator('.brand .logo').boundingBox()
         await viewer.close()
         expect(name?.width).toBeGreaterThanOrEqual(160)
         expect(name?.width).toBeLessThan(199)
       }
-      // From 360px on the name is there, 160px wide or more with its mark, and
-      // clear of the way to upload.
-      await page.setViewportSize({ width: 360, height: 700 })
+      // From 414px on the name is there, 160px wide or more with its mark, and
+      // clear of what follows it.
+      await page.setViewportSize({ width: 414, height: 700 })
       const whole = (await logo.boundingBox())!
       expect(whole.width).toBeGreaterThanOrEqual(160)
       expect((await brand.boundingBox())?.width).toBe(whole.width)
-      expect(
-        (await page.locator('.to-upload').boundingBox())!.x,
-      ).toBeGreaterThanOrEqual(whole.x + whole.width + 10)
+      expect((await globe.boundingBox())!.x).toBeGreaterThanOrEqual(
+        whole.x + whole.width + 10,
+      )
     } finally {
       await page.close()
     }

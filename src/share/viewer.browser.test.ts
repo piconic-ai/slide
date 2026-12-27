@@ -938,7 +938,7 @@ test('Given slides that tell their page, When the reader turns pages, Then the a
       .poll(shown)
       .toEqual(['/@owner/paged/3?lang=en', `${TEST_ORIGIN}/@owner/paged/3`])
     expect(
-      await page.locator('.site-footer a[hreflang="ja"]').getAttribute('href'),
+      await page.locator('.language a[hreflang="ja"]').getAttribute('href'),
     ).toBe('/@owner/paged/3?lang=ja')
     await frame.locator('#state').click()
     await expect
@@ -1029,7 +1029,7 @@ test('Given the viewer starts on page two, when slides move to page five, the la
     await expect
       .poll(() => new URL(page.url()).pathname)
       .toBe('/@owner/paged/5')
-    const link = page.locator('.site-footer a[hreflang="ja"]')
+    const link = page.locator('.language a[hreflang="ja"]')
     const expected = TEST_ORIGIN + '/@owner/paged/5?ref=slides&lang=ja'
     const href = await link.evaluate((a: HTMLAnchorElement) => a.href)
     expect(href).toBe(expected)
@@ -1037,6 +1037,7 @@ test('Given the viewer starts on page two, when slides move to page five, the la
     await tab.goto(href)
     expect(tab.url()).toBe(expected)
     expect(await tab.locator('html').getAttribute('lang')).toBe('ja')
+    await page.locator('.language summary').click()
     await link.click()
     await page.waitForURL(expected)
     expect(await page.locator('html').getAttribute('lang')).toBe('ja')

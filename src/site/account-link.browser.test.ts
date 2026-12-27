@@ -157,7 +157,7 @@ test('F30-AC62: Given a visitor who is not signed in, When /my/communities opens
 })
 
 test.each([['/'], ['/my/slides']])(
-  'F03-AC220: Given a signed-in author, When %s opens, Then the header shows the way to upload, the bell and their icon in this order, and the menu is closed',
+  'F03-AC220: Given a signed-in author, When %s opens, Then the header shows the language, the way to upload, the bell and their icon in this order, and the menu is closed',
   async (path) => {
     const cookie = await signIn(env, 'kobaken')
     const { page, errors } = await open(path, { cookie })
@@ -178,6 +178,7 @@ test.each([['/'], ['/my/slides']])(
         ),
     ).toEqual([
       ['/', 'slide.community'],
+      [null, '表示言語: 日本語'],
       ['/upload', 'アップロード'],
       ['/notifications', 'お知らせ'],
       [null, 'メニュー (kobaken)'],

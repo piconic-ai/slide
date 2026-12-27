@@ -635,7 +635,7 @@ test.each([
       await waitForHeader(page)
       const top = await heading()
       const parts = await holdParts(page)
-      const menu = page.locator('.site-header details[data-menu]')
+      const menu = page.locator('.site-header .account details[data-menu]')
       await menu.locator('summary').click()
       await menu.locator('a[href="/my/slides"]').click()
       await expect.poll(heading, SETTLE).not.toBe(top)
@@ -935,7 +935,7 @@ test('F03-AC68: Given moves between the top page and the page of the slides, Whe
   })
 }, 60000)
 
-test('F03-AC53, F03-AC233: Given a visitor on the help search results, When they open help and switch languages, Then the help heading takes focus on the first move and the second loads the translated page whole', async () => {
+test('F03-AC53, F03-AC233, F03-AC251: Given a visitor on the help search results, When they open help and choose another language by the keyboard, Then the help heading takes focus on the first move and the second loads the translated page whole', async () => {
   await withPage(null, async (page) => {
     await page.goto(`${TEST_ORIGIN}/help?q=slide`)
     await mark(page)
@@ -951,13 +951,15 @@ test('F03-AC53, F03-AC233: Given a visitor on the help search results, When they
     ).toEqual({ tag: 'H1', text: 'ヘルプ', inMain: true, heading: 'ヘルプ' })
     // Copying or opening the link in another tab uses its href without a primary click.
     expect(
-      await page.locator('.site-footer a[hreflang="en"]').getAttribute('href'),
+      await page.locator('.language a[hreflang="en"]').getAttribute('href'),
     ).toBe('/help?lang=en')
     const asked = page.waitForRequest((request) =>
       request.url().endsWith('/help?lang=en'),
     )
-    await page.locator('.site-footer a[hreflang="en"]').click()
-    // The footer stayed through the move, so the link names the page now
+    await page.locator('.language summary').press('Enter')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    // The header stayed through the move, but the link names the page now
     // shown, not the help search results it was made for.
     expect((await asked).isNavigationRequest()).toBe(true)
     await page.waitForURL(`${TEST_ORIGIN}/help?lang=en`)

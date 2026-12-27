@@ -238,7 +238,7 @@ export async function renderHome<E extends { Bindings: Env }>(
 
   const version = asset.headers.get('ETag') ?? shell
   return {
-    body: () => withHomeContent(shell, c, lang, content),
+    body: () => withHomeContent(shell, c, lang, url, content),
     headers,
     validatorInput: () => JSON.stringify([version, lang, content]),
   }

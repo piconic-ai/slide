@@ -88,7 +88,7 @@ const homePage = (lang: Lang) => (
     <link rel="stylesheet" href={stylesheet} data-service-stylesheet="" />
     <PageScripts />
     <body>
-      {serviceHeader(lang)}
+      {serviceHeader(lang, topUrl)}
       <main bf-region="page">
         {loginPrompt('follow', 'top', lang)}
         {loginPrompt('follow-community', 'top', lang)}
@@ -100,7 +100,7 @@ const homePage = (lang: Lang) => (
           {raw(HOME_CONTENT_END)}
         </div>
       </main>
-      <SiteFooter lang={lang} url={topUrl} />
+      <SiteFooter lang={lang} />
       <BfScripts />
     </body>
   </html>
