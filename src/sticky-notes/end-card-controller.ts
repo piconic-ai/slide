@@ -189,12 +189,13 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
   }
   /**
    * The note of the card is deleted here, or from its menu beside the slides. Either
-   * way the card goes empty, and has the note again if that comes back.
+   * way the card goes empty, and has the note again if that comes back. A card that is
+   * closed asks for it anew when it opens, and has no say in it until then.
    */
   function followDeletes(committedId?: string) {
     const store = deps.deletes()
     const { saved } = card.state
-    if (saved && store.isPending(saved.id)) return takeOut(saved)
+    if (saved && open() && store.isPending(saved.id)) return takeOut(saved)
     if (!taken || store.isPending(taken.id)) return
     const { id, giveBack } = taken
     taken = undefined

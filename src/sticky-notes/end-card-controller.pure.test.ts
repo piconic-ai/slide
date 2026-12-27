@@ -421,6 +421,24 @@ test('F48-AC119: Given the card with its note still on the way, or with none, Wh
   expect(deps.setMemo).toHaveBeenLastCalledWith('original')
 })
 
+test('F48-AC119: Given a card that was closed with a draft that could not be saved, When its note was edited elsewhere, deleted and had back, Then the draft does not come over it', async () => {
+  const { store, card, deps, advance } = fixture()
+  deps.load.mockResolvedValue({ kind: 'loaded', note: loaded })
+  await advance(1000)
+  await Promise.resolve()
+  deps.write.mockResolvedValueOnce({ kind: 'failed' })
+  card.edit('a draft', 'green')
+  card.close()
+  await vi.waitFor(() =>
+    expect(deps.setError).toHaveBeenCalledWith('changeError'),
+  )
+  expect(deps.write).toHaveBeenCalledOnce()
+  store.remove(beside)
+  store.undo('old')
+  await advance(1000)
+  expect(deps.write).toHaveBeenCalledOnce()
+})
+
 test('Given a page that ends, When a note is deleted after it, Then its card does nothing', async () => {
   const { store, card, deps, advance } = fixture()
   deps.load.mockResolvedValue({ kind: 'loaded', note: loaded })
