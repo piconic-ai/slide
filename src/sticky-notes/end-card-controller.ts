@@ -189,12 +189,13 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
   }
   /**
    * The note of the card is deleted here, or from its menu beside the slides. Either
-   * way the card goes empty, and has the note again if that comes back.
+   * way the card goes empty, and has the note again if that comes back. A card that is
+   * closed asks for it anew when it opens, and has no say in it until then.
    */
   function followDeletes(committedId?: string) {
     const store = deps.deletes()
     const { saved } = card.state
-    if (saved && store.isPending(saved.id)) return takeOut(saved)
+    if (saved && open() && store.isPending(saved.id)) return takeOut(saved)
     if (!taken || store.isPending(taken.id)) return
     const { id, giveBack } = taken
     taken = undefined
@@ -203,7 +204,7 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
   function remove() {
     const { page, saved } = card.state
     if (!ready || !saved) return
-    deps.deletes().remove({ id: saved.id, page, restore: () => {} })
+    deps.deletes().remove({ id: saved.id, page })
   }
   function hide() {
     if (!open()) return
@@ -283,6 +284,10 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
       deps.cancel(arm)
       arm = undefined
       hide()
+    } else if (phase === 'arm' && deps.dialogOpen()) {
+      // The second is counted once that is away (F48-AC128).
+      deps.cancel(arm)
+      arm = undefined
     } else if (phase === 'arm' && arm === undefined) {
       if (returning) show(page)
       else arm = deps.schedule(() => void showUncovered(page), 1000)

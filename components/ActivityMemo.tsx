@@ -58,12 +58,8 @@ export function ActivityMemo(props: {
   }
   const remove = () => {
     const day = row?.closest('.day')
-    pendingDeletes(deleteStickyNote).remove({
-      id: props.id,
-      page: null,
-      // Told to whatever shows it, as below.
-      restore: () => {},
-    })
+    // Whatever shows it hears of it, as below.
+    pendingDeletes(deleteStickyNote).remove({ id: props.id, page: null })
     // Its button, which had the focus, went with it.
     goOnFrom(day)
   }

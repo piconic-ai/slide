@@ -322,6 +322,20 @@ test('F48-AC43: Given the sticky dialog opened during the wait, when the second 
   expect(deps.open()).toBe(true)
 })
 
+test('F48-AC128: Given the last page in view for half a second, When the sheet comes out and goes away, Then the card comes a second after that', async () => {
+  const { card, deps, advance } = fixture()
+  await advance(500)
+  deps.dialogOpen.mockReturnValue(true)
+  card.refresh()
+  await advance(100)
+  deps.dialogOpen.mockReturnValue(false)
+  card.refresh()
+  await advance(999)
+  expect(deps.open()).toBe(false)
+  await advance(1)
+  expect(deps.open()).toBe(true)
+})
+
 describe.each(['undo', 'failure'] as const)('restore via %s', (outcome) => {
   test.each([
     { edit: 'color', note: 'saved', color: 'green', body: { color: 'green' } },
@@ -376,7 +390,7 @@ const loaded = {
   marked: false,
   createdAt: 1,
 } as const
-const beside = { id: 'old', page: 2, restore: () => {} }
+const beside = { id: 'old', page: 2 }
 
 test('F48-AC119: Given the card open on a note, When that is deleted from its menu beside the slides, Then the card goes empty, has it again when it comes back, and else what is written next is a new note', async () => {
   const { store, card, deps, advance } = fixture()
@@ -421,6 +435,24 @@ test('F48-AC119: Given the card with its note still on the way, or with none, Wh
   expect(deps.setMemo).toHaveBeenLastCalledWith('original')
 })
 
+test('F48-AC119: Given a card that was closed with a draft that could not be saved, When its note was edited elsewhere, deleted and had back, Then the draft does not come over it', async () => {
+  const { store, card, deps, advance } = fixture()
+  deps.load.mockResolvedValue({ kind: 'loaded', note: loaded })
+  await advance(1000)
+  await Promise.resolve()
+  deps.write.mockResolvedValueOnce({ kind: 'failed' })
+  card.edit('a draft', 'green')
+  card.close()
+  await vi.waitFor(() =>
+    expect(deps.setError).toHaveBeenCalledWith('changeError'),
+  )
+  expect(deps.write).toHaveBeenCalledOnce()
+  store.remove(beside)
+  store.undo('old')
+  await advance(1000)
+  expect(deps.write).toHaveBeenCalledOnce()
+})
+
 test('Given a page that ends, When a note is deleted after it, Then its card does nothing', async () => {
   const { store, card, deps, advance } = fixture()
   deps.load.mockResolvedValue({ kind: 'loaded', note: loaded })
@@ -436,7 +468,7 @@ test('opening and then typing on a pending page wait for DELETE before load and 
   const { card, store, commit, deps, advance } = fixture()
   const first = Promise.withResolvers<DeleteResult>()
   commit.mockReturnValueOnce(first.promise)
-  store.remove({ id: 'old', page: 2, restore: vi.fn() })
+  store.remove({ id: 'old', page: 2 })
   await advance(1000)
   expect(commit).toHaveBeenCalledOnce()
   expect(deps.load).not.toHaveBeenCalled()

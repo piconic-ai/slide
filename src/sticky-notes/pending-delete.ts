@@ -3,7 +3,6 @@ export type DeleteResult = 'deleted' | 'gone' | 'failed'
 export type PendingEntry = {
   readonly id: string
   readonly page: number | null
-  restore(): void
 }
 
 type CommitOptions = { keepalive: true }
@@ -38,10 +37,7 @@ export function createPendingDeletes<Timer>(deps: Dependencies<Timer>) {
   async function finish(entry: PendingEntry) {
     const result = await send(entry.id)
     deletions.delete(entry.id)
-    if (result === 'failed') {
-      entry.restore()
-      deps.onFailure(entry)
-    }
+    if (result === 'failed') deps.onFailure(entry)
     notify(result === 'failed' ? undefined : entry.id)
     return result
   }
@@ -71,7 +67,6 @@ export function createPendingDeletes<Timer>(deps: Dependencies<Timer>) {
       if (current?.kind !== 'waiting') return
       deps.cancel(current.timer)
       deletions.delete(id)
-      current.entry.restore()
       notify()
     },
     commitNow,

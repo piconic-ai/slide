@@ -223,7 +223,7 @@ test.each([
   { width: 1280, height: 720 },
   { width: 390, height: 844 },
 ])(
-  'F53-AC4, F48-AC113: Given a reader with a note on the first slide of a list, in a window of %o, When it is pressed and its page comes late, Then its cover comes to rest where that page has the slide beside the note, and without one where it always does',
+  'F53-AC4, F48-AC137: Given a reader with a note on the first slide of a list, in a window of %o, When it is pressed and its page comes late, Then its cover comes to rest where that page has the slide beside the note, and without one where it always does',
   async (size) => {
     const at = async (note: boolean) => {
       const late = Promise.withResolvers<void>()

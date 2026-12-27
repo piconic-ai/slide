@@ -44,6 +44,7 @@ export function ViewerNotes(props: {
     null,
   )
   const [isCovered, setCovered] = createSignal(false)
+  const [isWriting, setWriting] = createSignal(false)
   const [isOut, setOut] = createSignal(props.first.length > 0)
   const hrefOf = (page: number | null) =>
     props.slide === null || page === null ? null : props.slide + '/' + page
@@ -68,14 +69,21 @@ export function ViewerNotes(props: {
         externalKey: props.externalKey,
       },
       pendingDeletes(deleteStickyNote),
-      { notes: setNotes, view: setView, card: setCovered, said: setSaid },
+      {
+        notes: setNotes,
+        view: setView,
+        card: setCovered,
+        writing: setWriting,
+        said: setSaid,
+      },
     )
   }
   const go = (page: number) => connection?.go(page)
   createEffect(() => {
-    const has = notes().length > 0
+    // For the sheet, too (F48-AC137).
+    const needed = notes().length > 0 || isWriting()
     // The slides stay as they are under a card that one writes on (F48-AC136).
-    if (!isCovered()) setOut(has)
+    if (!isCovered()) setOut(needed)
   })
   createEffect(() => {
     const out = isOut()
@@ -91,7 +99,12 @@ export function ViewerNotes(props: {
   })
   onCleanup(() => connection?.dispose())
   return (
-    <ul className="papers" aria-label={t.yours} hidden={!isOut()} ref={mount}>
+    <ul
+      className="papers"
+      aria-label={t.yours}
+      hidden={!isOut() || notes().length === 0}
+      ref={mount}
+    >
       {notes().map((note) => (
         <ViewerNote
           key={note.id}

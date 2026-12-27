@@ -110,25 +110,17 @@ test('F48-AC105, F54-AC5: Given a signed-in reader on an external slide, when th
     const width = Number(process.env.WIDTH ?? 1280)
     await page.setViewportSize({ width, height: 800 })
     await page.goto(TEST_ORIGIN + '/view/slides.example.org/talk')
-    await openControl(
-      page.locator('.sticky-trigger'),
-      page.locator('dialog[open]'),
-    )
-    // The memo stays disabled until the reader's existing note has loaded.
-    await page.locator('dialog[open] textarea:not([disabled])').waitFor()
-    await page.locator('dialog[open] .note-actions-trigger').click()
-    expect(
-      await page.locator('dialog[open]').getByRole('menuitem').count(),
-    ).toBe(0)
-    await page.getByRole('radio', { name: '緑' }).check({ force: true })
-    await page.locator('dialog[open] textarea').fill('Ask about the demo')
-    await page
-      .locator('.sticky-control [role=status]')
-      .filter({ hasText: '保存しました' })
-      .waitFor({ state: 'attached' })
-    await page.getByRole('button', { name: '閉じる', exact: true }).click()
     const trigger = page.locator('.sticky-trigger')
+    const memo = page.locator('.note-sheet textarea')
     const beside = page.locator('.papers > li')
+    /** Chooses from the menu of the note. */
+    const choose = async (name: string) => {
+      await page.getByRole('button', { name: '付箋の操作' }).click()
+      await page.getByRole('menuitem', { name }).click()
+    }
+    await openControl(trigger, memo)
+    await memo.fill('Ask about the demo')
+    await memo.press('Enter')
     await beside.filter({ hasText: 'Ask about the demo' }).waitFor()
     if (process.env.SHOT)
       await page.screenshot({
@@ -142,13 +134,10 @@ test('F48-AC105, F54-AC5: Given a signed-in reader on an external slide, when th
       const r = await fetch(
         '/api/sticky-notes/external?key=' + encodeURIComponent(key),
       )
-      return (await r.json()) as { notes: { note: string; color: string }[] }
+      return (await r.json()) as { notes: { note: string }[] }
     })
     expect(notes.notes).toHaveLength(1)
-    expect(notes.notes[0]).toMatchObject({
-      note: 'Ask about the demo',
-      color: 'green',
-    })
+    expect(notes.notes[0]).toMatchObject({ note: 'Ask about the demo' })
     // The activity shows it, and its cover leads back to the slide.
     await page.goto(TEST_ORIGIN + '/my/activity?kind=notes')
     await page.getByRole('button', { name: 'Ask about the demo' }).waitFor()
@@ -158,31 +147,20 @@ test('F48-AC105, F54-AC5: Given a signed-in reader on an external slide, when th
       page.locator('.day a[href^="/view/"]'),
       TEST_ORIGIN + '/view/slides.example.org/talk',
     )
-    const dialog = page.locator('dialog[open]')
-    const memoField = dialog.locator('textarea:not([disabled])')
     await beside.waitFor()
-    await openControl(trigger, dialog)
-    await memoField.waitFor()
-    expect(await memoField.inputValue()).toBe('Ask about the demo')
-    const revised = page.waitForResponse(
-      (response) => response.request().method() === 'PATCH' && response.ok(),
-    )
-    await memoField.fill('Revised demo memo')
-    await revised
+    await choose('編集')
+    expect(await memo.inputValue()).toBe('Ask about the demo')
+    await memo.fill('Revised demo memo')
+    await memo.press('Enter')
     await beside.filter({ hasText: 'Revised demo memo' }).waitFor()
-    await dialog.locator('.note-actions-trigger').click()
-    await dialog.getByRole('menuitem', { name: '付箋を削除' }).click()
+    await choose('削除')
     await beside.waitFor({ state: 'detached' })
     await page.getByRole('button', { name: '元に戻す' }).click()
-    await beside.waitFor()
-    await openControl(trigger, dialog)
-    await memoField.waitFor()
-    expect(await memoField.inputValue()).toBe('Revised demo memo')
-    await dialog.locator('.note-actions-trigger').click()
+    await beside.filter({ hasText: 'Revised demo memo' }).waitFor()
     const deleted = page.waitForResponse(
       (response) => response.request().method() === 'DELETE' && response.ok(),
     )
-    await dialog.getByRole('menuitem', { name: '付箋を削除' }).click()
+    await choose('削除')
     await page.getByRole('button', { name: '元に戻す' }).waitFor()
     await deleted
     await page

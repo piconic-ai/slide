@@ -26,11 +26,7 @@ function setup() {
   }
   return { controller, commit, onFailure, advance }
 }
-const note = (id: string, page: number | null = null) => ({
-  id,
-  page,
-  restore: vi.fn(),
-})
+const note = (id: string, page: number | null = null) => ({ id, page })
 
 test('Given two notes, when both are removed, then subscribers see the latest undoable note last', () => {
   const { controller: c } = setup()
@@ -49,7 +45,7 @@ test('Given two notes, when both are removed, then subscribers see the latest un
   unsubscribe()
   c.undo('a')
   expect(snapshots).toEqual([['a'], ['a', 'b'], ['a']])
-  expect(b.restore).toHaveBeenCalledOnce()
+  expect(c.isPending('b')).toBe(false)
 })
 
 test('Given a duplicate press, when undone and removed again, then the same id gets a fresh five seconds', async () => {
@@ -60,10 +56,11 @@ test('Given a duplicate press, when undone and removed again, then the same id g
   advance(4000)
   c.remove(duplicate)
   expect(c.getPending()).toEqual([a])
+  const told = vi.fn()
+  c.subscribe(told)
   c.undo('a')
   c.undo('a')
-  expect(a.restore).toHaveBeenCalledOnce()
-  expect(duplicate.restore).not.toHaveBeenCalled()
+  expect(told.mock.calls).toEqual([[undefined]])
   c.remove(a)
   advance(4999)
   expect(commit).not.toHaveBeenCalled()
@@ -81,6 +78,7 @@ test('Given an expired timer, when undo and same-page creation race the request,
   c.remove(a)
   advance(5000)
   c.undo('a')
+  expect(c.isPending('a')).toBe(true)
   c.remove(a)
   expect(c.getPending()).toEqual([])
   expect(c.pendingOnPage(1)).toBe(a)
@@ -88,42 +86,44 @@ test('Given an expired timer, when undo and same-page creation race the request,
   request.resolve('deleted')
   expect(await completion).toBe('deleted')
   expect(c.pendingOnPage(1)).toBeUndefined()
-  expect(a.restore).not.toHaveBeenCalled()
   expect(commit).toHaveBeenCalledOnce()
 })
 
 test('Given two pending notes, when leaving the page, then both commit with keepalive and an already deleted note stays deleted', async () => {
   const { controller: c, commit, onFailure, advance } = setup()
-  const a = note('a'),
-    b = note('b')
   commit.mockResolvedValueOnce('gone')
-  c.remove(a)
-  c.remove(b)
+  const told = vi.fn()
+  c.remove(note('a'))
+  c.remove(note('b'))
+  c.subscribe(told)
   expect(await c.commitAll()).toEqual(['gone', 'deleted'])
   advance(5000)
   expect(commit.mock.calls).toEqual([
     ['a', { keepalive: true }],
     ['b', { keepalive: true }],
   ])
-  expect(a.restore).not.toHaveBeenCalled()
+  // Each is told of by its ID once it is gone for good.
+  expect(told.mock.calls).toEqual([[undefined], [undefined], ['a'], ['b']])
   expect(onFailure).not.toHaveBeenCalled()
   expect(await c.commitAll()).toEqual([])
   expect(await c.commitNow('missing')).toBeUndefined()
 })
 
 test.each(['failed', 'rejected'])(
-  'Given a %s delete, when two callers flush it, then restoration and failure reporting happen once',
+  'Given a %s delete, when two callers flush it, then it is told once that the note is back, and once that it failed',
   async (outcome) => {
     const { controller: c, commit, onFailure } = setup()
     const a = note('a')
     if (outcome === 'failed') commit.mockResolvedValue('failed')
     else commit.mockRejectedValue(new Error('offline'))
     c.remove(a)
+    const told = vi.fn()
     const first = c.commitNow('a')
+    c.subscribe(told)
     expect(commit.mock.calls).toEqual([['a', { keepalive: true }]])
     expect(await c.commitAll()).toEqual(['failed'])
     expect(await first).toBe('failed')
-    expect(a.restore).toHaveBeenCalledOnce()
+    expect(told.mock.calls).toEqual([[undefined]])
     expect(onFailure.mock.calls).toEqual([[a]])
     expect(c.isPending('a')).toBe(false)
   },

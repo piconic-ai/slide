@@ -24,6 +24,12 @@ export type NotesOf = Readonly<{
 }>
 
 /**
+ * What the sheet asks the notes beside the slides: the one that is on a page. There is
+ * one at most until the storage takes more (#1670).
+ */
+export type NoteAsked = { page: number | null; note?: ViewerNote | undefined }
+
+/**
  * Keeps the notes beside the slides in step with what the reader does on the page:
  * which notes there are, and which page is in view.
  */
@@ -36,6 +42,8 @@ export function connectNotes(
     view: (view: InView) => void
     /** Whether the card of the last page lies over the slides. */
     card: (isOpen: boolean) => void
+    /** Whether one writes on the sheet. */
+    writing: (isWriting: boolean) => void
     /** What the note with the ID says of itself; null for none. */
     said: (said: { id: string; what: NoteSaid } | null) => void
   },
@@ -54,19 +62,29 @@ export function connectNotes(
     deletes,
     show: show.notes,
   })
+  const edit = (note: ViewerNote) =>
+    viewer.dispatchEvent(new CustomEvent('sticky-note-edit', { detail: note }))
+  // The sheet asks whether a page has a note already (NoteAsked).
+  const answer = (event: Event) => {
+    const { detail } = event as CustomEvent<NoteAsked>
+    detail.note = watched.on(detail.page)
+  }
+  viewer.addEventListener('sticky-note-ask', answer)
+  const readWriting = () =>
+    show.writing(
+      list.closest('.slide-page')?.hasAttribute('data-writing') ?? false,
+    )
+  viewer.addEventListener('viewer-writing-changed', readWriting)
   let total: number | null = null
   let saying: number | undefined
   const { act, leave } = createNoteActions({
     find: watched.find,
     showMark: watched.mark,
     settleMark: watched.settleMark,
-    edit: ({ page }) =>
-      viewer.dispatchEvent(
-        new CustomEvent('sticky-note-edit', { detail: { page } }),
-      ),
+    edit,
     remove({ id, page }) {
       // Whatever shows it hears of it, and of its coming back.
-      deletes.remove({ id, page, restore: () => {} })
+      deletes.remove({ id, page })
       // Its button had the focus, and went with it.
       viewer.querySelector<HTMLElement>('.sticky-trigger')?.focus()
     },
@@ -86,6 +104,8 @@ export function connectNotes(
   const stops = [
     () => observer.disconnect(),
     () => viewer.removeEventListener('viewer-end-card-changed', readCard),
+    () => viewer.removeEventListener('sticky-note-ask', answer),
+    () => viewer.removeEventListener('viewer-writing-changed', readWriting),
     () => window.removeEventListener('pagehide', leave),
     () => window.clearTimeout(saying),
     watched.dispose,

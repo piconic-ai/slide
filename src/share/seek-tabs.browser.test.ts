@@ -94,16 +94,6 @@ async function withPage(
   }
 }
 
-async function expectMemo(page: Page, n: number, color: string) {
-  const dialog = page.locator('dialog.sticky-dialog[open]')
-  await expect
-    .poll(() => dialog.locator('textarea').inputValue())
-    .toBe('Memo ' + n)
-  await expect
-    .poll(() => dialog.locator('.note-card').getAttribute('data-color'))
-    .toBe(color)
-}
-
 test.each(['ja', 'en'] as const)(
   'F48-AC121: positioned and localized tabs turn the slides to the page of a note, and open nothing (%s)',
   async (lang) => {
@@ -166,7 +156,7 @@ test.each(['ja', 'en'] as const)(
         .poll(() => page.locator('.viewer-page-label').innerText())
         .toBe('12 / 24')
       expect(new URL(page.url()).pathname).toBe('/@owner/handwritten/12')
-      expect(await page.locator('dialog[open]').count()).toBe(0)
+      expect(await page.locator('.note-sheet').isVisible()).toBe(false)
     })
   },
 )
@@ -242,7 +232,9 @@ test.each(['uncounted', 'unmarked'])(
       else {
         expect(await here.locator('.marker').innerText()).toBe('Memo 12')
         await page.locator('.sticky-trigger').click()
-        await expectMemo(page, 12, 'navy')
+        expect(await page.locator('.note-sheet textarea').inputValue()).toBe(
+          'Memo 12',
+        )
       }
     })
   },

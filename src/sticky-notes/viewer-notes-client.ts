@@ -3,7 +3,7 @@ import { rememberNoted } from '../site/noted-slides-client'
 import type { InView } from './notes-in-view'
 import { formatStickyPages, notePages } from './sticky-page-data'
 import type { pendingDeletes } from './undo-store'
-import { readViewerNotes, type ViewerNote } from './viewer-list'
+import { byPage, readViewerNotes, type ViewerNote } from './viewer-list'
 import { addressPage, reportedPage, viewerNotesUrl } from './viewer-note'
 
 type Viewer = EventTarget & { dataset: DOMStringMap }
@@ -37,6 +37,8 @@ export function watchViewerNotes({
 }) {
   let notes = first
   let version = 0
+  /** The last request that is over, whatever came of it. */
+  let answered = 0
   // The markers that were chosen here. They hold over what the service answers to a
   // request from before it had them, which is none later than `asked`.
   const marks = new Map<string, { marked: boolean; asked: number }>()
@@ -57,6 +59,22 @@ export function watchViewerNotes({
     rememberNoted(location.href, left.length > 0)
     show(left)
   }
+  /** Shows what was kept just now. Without it the service is asked for all of them. */
+  function saved(event: Event) {
+    const kept = (event as CustomEvent<{ note?: ViewerNote } | null>).detail
+      ?.note
+    if (!kept) return void refresh()
+    // An answer that is on its way may not know of it, but of others: it is asked anew.
+    const isAsking = answered < version
+    version++
+    answered = version
+    // Its memo was written, and not its marker, which may be on its way too.
+    const { marked } = current().find(({ id }) => id === kept.id) ?? kept
+    const others = notes.filter(({ id }) => id !== kept.id)
+    notes = [...others, { ...kept, marked }].sort(byPage)
+    publish()
+    if (isAsking) void refresh()
+  }
   async function refresh() {
     const request = ++version
     try {
@@ -75,6 +93,8 @@ export function watchViewerNotes({
       publish()
     } catch {
       // What is shown stays until something is saved again.
+    } finally {
+      answered = Math.max(answered, request)
     }
   }
   // Another page may have changed them since the browser kept this one.
@@ -84,11 +104,14 @@ export function watchViewerNotes({
     void refresh()
   }
   const unsubscribe = deletes.subscribe(publish)
-  viewer.addEventListener('sticky-note-saved', refresh)
+  viewer.addEventListener('sticky-note-saved', saved)
   window.addEventListener('pageshow', back)
   publish()
   return {
     find: (id: string) => current().find((note) => note.id === id),
+    /** The one that is stuck on a page. */
+    on: (page: number | null) =>
+      notes.find((note) => note.page === page && !deletes.isRemoved(note.id)),
     /** Shows a note with its marker, or without: the reader changed it here. */
     mark(id: string, marked: boolean) {
       marks.set(id, { marked, asked: Infinity })
@@ -102,7 +125,7 @@ export function watchViewerNotes({
     dispose() {
       version++
       unsubscribe()
-      viewer.removeEventListener('sticky-note-saved', refresh)
+      viewer.removeEventListener('sticky-note-saved', saved)
       window.removeEventListener('pageshow', back)
     },
   }

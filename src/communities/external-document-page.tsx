@@ -158,7 +158,6 @@ function stickyControls(
     )
   return (
     <ViewerStickyNote
-      title={view.title}
       __instanceId="ViewerStickyNote_external"
       lang={lang}
       slide={slide}

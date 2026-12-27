@@ -449,17 +449,13 @@ test('F48-AC43, F03-AC216: Given the end card, a drag from the memo keeps it ope
   })
 })
 
-test('F48-AC43, F03-AC263: Given the end card on screen, when the sticky button is pressed then no second card opens and the end card memo takes focus, and the menus beside the slides open over the card', async () => {
+test('F48-AC128, F03-AC263: Given the end card on screen, when the sticky button is pressed then no sheet comes out and the end card memo takes focus, and the menus beside the slides open over the card', async () => {
   await withViewer(true, async (page) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await report(page, 2, 2)
     await dialog(page).locator('textarea:not([disabled])').waitFor()
     await page.locator('.sticky-trigger').click()
-    expect(
-      await page
-        .locator('dialog.sticky-dialog')
-        .evaluate((d: HTMLDialogElement) => d.open),
-    ).toBe(false)
+    expect(await page.locator('.note-sheet').isVisible()).toBe(false)
     expect(
       await page.evaluate(
         () => document.activeElement?.matches('.end-card textarea') ?? false,
@@ -476,48 +472,8 @@ test('F48-AC43, F03-AC263: Given the end card on screen, when the sticky button 
     }
   })
 })
-test('F48-AC43, F03-AC216: Given a wide viewer, when the sticky card opens then it sits over the middle of the slide and a press outside closes it', async () => {
-  await withViewer(true, async (page) => {
-    await page.setViewportSize({ width: 1280, height: 800 })
-    await report(page, 1, 2)
-    const card = page.locator('dialog.sticky-dialog')
-    await page.locator('.sticky-trigger').click()
-    await card.locator('textarea:not([disabled])').waitFor()
-    const stage = (await page.locator('.stage').boundingBox())!
-    const box = (await card.boundingBox())!
-    expect(
-      Math.abs(box.x + box.width / 2 - (stage.x + stage.width / 2)),
-    ).toBeLessThan(2)
-    expect(
-      Math.abs(box.y + box.height / 2 - (stage.y + stage.height / 2)),
-    ).toBeLessThan(2)
-    const paper = card.locator('.note-card')
-    await expectCloseBelow(paper, card.locator('.sticky-close'))
-    expect(await card.locator('.sticky-page').count()).toBe(0)
-    expect(
-      await page
-        .getByRole('dialog', {
-          name: /^(1 ページに付箋を貼る|Stick a note on page 1)$/,
-        })
-        .isVisible(),
-    ).toBe(true)
-    await paper.click({ position: { x: 12, y: 12 } })
-    expect(await card.evaluate((d: HTMLDialogElement) => d.open)).toBe(true)
-    // Selecting the memo by dragging out onto the backdrop keeps the card.
-    await card.locator('textarea').fill('a memo to select')
-    await page.mouse.move(box.x + 40, box.y + 60)
-    await page.mouse.down()
-    await page.mouse.move(8, 792, { steps: 4 })
-    await page.mouse.up()
-    expect(await card.evaluate((d: HTMLDialogElement) => d.open)).toBe(true)
-    await page.mouse.click(8, 792)
-    await expect
-      .poll(() => card.evaluate((d: HTMLDialogElement) => d.open))
-      .toBe(false)
-  })
-})
 test.each([1600, 390])(
-  'F48-AC71/AC43: Given width %i, when the end card and the page note dialog each show a saved memo, then their note cards lay out and look the same',
+  'F48-AC125: Given width %i, when the end card shows a saved memo, then its note card has the width for it, and its actions stand at the right edge',
   async (width) => {
     await withViewer(true, async (page) => {
       await page.setViewportSize({ width, height: 844 })
@@ -574,7 +530,6 @@ test.each([1600, 390])(
         el.style.removeProperty('--primary-foreground')
       })
       const fromEnd = await measure('.end-card .note-card', '.end-close')
-      const endAt = (await page.locator('.end-card .note-card').boundingBox())!
       // F48-AC88: no ruled lines; the card is as wide as the list's note (880px
       // at most) and its memo uses the card's width (less padding and border),
       // not the page textarea's 28em cap, so its scrollbar is at the right edge.
@@ -598,46 +553,21 @@ test.each([1600, 390])(
       const actionsRight = fromEnd.actions.x + fromEnd.actions.w
       expect(actionsRight).toBeGreaterThanOrEqual(fromEnd.card.w - 19)
       expect(actionsRight).toBeLessThanOrEqual(fromEnd.card.w - 15)
-      await end.locator('.end-close').click()
-      await report(page, 1, 2)
-      await page.locator('.sticky-trigger').click()
-      const note = page.locator('dialog.sticky-dialog')
-      await note.locator('textarea:not([disabled])').fill('same ' + width)
-      await note.locator('[role=status]', { hasText: /\S/ }).waitFor()
-      const fromNote = await measure(
-        'dialog.sticky-dialog .note-card',
-        '.sticky-close',
-      )
-      expect(fromNote).toEqual(fromEnd)
-      // On a narrow screen both cards also sit at the same place on screen,
-      // near the bottom where a thumb reaches the memo.
-      if (width < 761) {
-        const noteAt = (await page
-          .locator('dialog.sticky-dialog .note-card')
-          .boundingBox())!
-        const round = (b: {
-          x: number
-          y: number
-          width: number
-          height: number
-        }) => [b.x, b.y, b.width, b.height].map(Math.round)
-        expect(round(noteAt)).toEqual(round(endAt))
-      }
     })
   },
 )
 
-test('F48-AC43: Given the sticky card opened within a second of the last page, when the second passes then the end card waits, and appears after the sticky card closes', async () => {
+test('F48-AC128: Given the sheet brought out within a second of the last page, when the second passes then the end card waits, and appears once the note is stuck', async () => {
   await withViewer(true, async (page) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await report(page, 2, 2)
     await page.locator('.sticky-trigger').click()
-    const sticky = page.locator('dialog.sticky-dialog')
-    await sticky.locator('textarea:not([disabled])').fill('first')
+    const memo = page.locator('.note-sheet textarea')
+    await memo.fill('first')
     await page.waitForTimeout(1500)
     expect(await dialog(page).isHidden()).toBe(true)
-    expect(await sticky.evaluate((d: HTMLDialogElement) => d.open)).toBe(true)
-    await sticky.locator('.sticky-close').click()
+    await memo.press('Enter')
+    await memo.waitFor({ state: 'hidden' })
     await dialog(page).locator('textarea:not([disabled])').waitFor()
     await expect
       .poll(() => dialog(page).locator('textarea').inputValue())
@@ -650,7 +580,7 @@ test.each([
   [390, 844],
   [320, 568],
 ])(
-  'F48-AC76: at %ix%i both viewer menus fit and Escape restores the card',
+  'F48-AC76: at %ix%i the menu of the end card fits and Escape restores the card',
   async (width, height) => {
     await withViewer(true, async (page) => {
       await page.setViewportSize({ width, height })
@@ -689,75 +619,8 @@ test.each([
         await menu.waitFor({ state: 'hidden' })
         expect((await card.boundingBox())!.y).toBe(resting.y)
       }
-      await report(page, 1, 2)
-      await page.locator('.sticky-trigger').click()
-      const note = page.locator('dialog.sticky-dialog')
-      await checkMenu(note)
-      await note.locator('.sticky-close').click()
       await report(page, 2, 2)
       await checkMenu(dialog(page))
     })
   },
 )
-
-test('F48-AC74: Given a slow sticky save, when the dialog closes then the end card waits and edits the saved note', async () => {
-  await withViewer(true, async (page) => {
-    await page.clock.install()
-    await report(page, 74, 74)
-    await page.locator('.sticky-trigger').click()
-    const sticky = page.locator('dialog.sticky-dialog')
-    await sticky.locator('textarea:not([disabled])').waitFor()
-    const release = Promise.withResolvers<void>()
-    const received = Promise.withResolvers<void>()
-    const endpoint = '/api/sticky-notes/owner/talk'
-    const events: string[] = []
-    await page.route('**' + endpoint, async (route) => {
-      if (route.request().method() === 'POST') {
-        received.resolve()
-        await release.promise
-      } else if (route.request().method() === 'GET') events.push('list')
-      await route.fallback()
-    })
-    const saved = page
-      .waitForResponse(
-        (response) =>
-          response.url().endsWith(endpoint) &&
-          response.request().method() === 'POST',
-      )
-      .then(async (response) => {
-        events.push('saved')
-        return (await response.json()).note.id as string
-      })
-    try {
-      await sticky.locator('.note-actions-trigger').click()
-      await sticky.locator('input[value=red]').click()
-      await sticky.locator('textarea').fill('first')
-      await page.clock.runFor(1100)
-      await received.promise
-      await sticky.locator('.sticky-close').click()
-      await page.clock.runFor(1100)
-      expect(await dialog(page).isHidden()).toBe(true)
-      expect(events).toEqual([])
-    } finally {
-      release.resolve()
-    }
-    const id = await saved
-    const card = dialog(page)
-    const memo = card.locator('textarea:not([disabled])')
-    await memo.waitFor()
-    expect(await memo.inputValue()).toBe('first')
-    expect(events[0]).toBe('saved')
-    expect(events).toContain('list')
-    await card.locator('.note-actions-trigger').click()
-    expect(await card.locator('input[value=red]').isChecked()).toBe(true)
-    await page.keyboard.press('Escape')
-    const updated = page.waitForResponse(
-      (response) =>
-        response.url().endsWith('/api/sticky-notes/' + id) &&
-        response.request().method() === 'PATCH',
-    )
-    await memo.fill('first and more')
-    await page.clock.runFor(700)
-    expect((await updated).ok()).toBe(true)
-  })
-})

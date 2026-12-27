@@ -98,25 +98,27 @@ async function remove(card: Locator) {
   await card.locator('.note-actions-trigger').click()
   await card.getByRole('menuitem', { name: 'Delete note' }).click()
 }
+/** Deletes the note of the page in view, from its menu beside the slides. */
+async function removeBeside(page: Page) {
+  await page.getByRole('button', { name: 'Note actions' }).first().click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+}
 test.each([
   ['mobile', 390],
   ['desktop', 1280],
 ] as const)(
-  'F48-AC91: dialog delete, undo and expiry at %s width',
+  'F48-AC119: delete, undo and expiry of a note at %s width',
   async (slug, width) => {
     await withPage(slug, width, async (page) => {
-      const trigger = page.locator('.sticky-trigger')
       const tab = page.locator('.viewer-seek-tab')
       const beside = page.locator('.papers > li')
-      const dialog = page.locator('.sticky-dialog')
-      const toast = page.locator('.note-undo-toast')
+      const toast = page.locator('.note-undo-toast:not(.of-draft)')
       const original = await notes(page, slug)
       expect(original).toMatchObject([
         { id: slug, createdAt: expect.any(Number) },
       ])
-      await trigger.click()
-      await remove(dialog)
-      await dialog.waitFor({ state: 'hidden' })
+      await tab.waitFor()
+      await removeBeside(page)
       await tab.waitFor({ state: 'hidden' })
       expect(await beside.count()).toBe(0)
       await toast.waitFor()
@@ -126,20 +128,17 @@ test.each([
       await toast.getByRole('button', { name: 'Undo' }).click()
       await tab.waitFor()
       expect(await beside.locator('.marker').innerText()).toBe('Original')
-      expect(await dialog.isVisible()).toBe(false)
       expect(await notes(page, slug)).toEqual(original)
-      await trigger.click()
-      await remove(dialog)
+      await removeBeside(page)
       await page.clock.fastForward(5000)
       await expect.poll(() => notes(page, slug)).toEqual([])
       expect(await tab.isVisible()).toBe(false)
     })
   },
 )
-test('F48-AC91: pagehide commits a pending dialog deletion', async () => {
+test('F48-AC119: pagehide commits a pending deletion', async () => {
   await withPage('leave', 1280, async (page) => {
-    await page.locator('.sticky-trigger').click()
-    await remove(page.locator('.sticky-dialog'))
+    await removeBeside(page)
     await page.evaluate(() =>
       window.dispatchEvent(new PageTransitionEvent('pagehide')),
     )
