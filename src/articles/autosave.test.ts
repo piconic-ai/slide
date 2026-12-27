@@ -121,7 +121,7 @@ test.each([
   },
 )
 
-test('F54-AC6: Given an article, When it is drafted, published, edited, updated, stopped and published again, Then it keeps when it was first published', async () => {
+test('F54-AC19: Given an article, When it is drafted, published, edited, updated, stopped and published again, Then it keeps when it was first published', async () => {
   const row = async () => (await readArticle(db, 'talk'))!
   const published = async (now: number) => {
     const known = (await row()).revision
@@ -154,7 +154,7 @@ test('F54-AC6: Given an article, When it is drafted, published, edited, updated,
   expect(await published(50)).toMatchObject({ ...at, updatedAt: 50 })
 })
 
-test('F54-AC6: Given an article made published in one write, or published before its first day was kept, When it is read and updated, Then the first has its day and the other none', async () => {
+test('F54-AC19: Given an article made published in one write, or published before its first day was kept, When it is read and updated, Then the first has its day and the other none', async () => {
   await setUp('published')
   expect((await readArticle(db, 'talk'))?.firstPublishedAt).toBe(1)
   await orm.update(articles).set({ first_published_at: null })
