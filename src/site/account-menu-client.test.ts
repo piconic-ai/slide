@@ -66,7 +66,9 @@ function header(hint?: string) {
   }
   vi.stubGlobal('HTMLFormElement', Form)
   const host = Object.assign(new EventTarget(), {
-    document: new EventTarget(),
+    document: Object.assign(new EventTarget(), {
+      documentElement: { style: { visibility: '' } },
+    }),
     location: { reload: vi.fn() },
     localStorage: {
       getItem: (key: string) => stored.get(key) ?? null,
@@ -245,15 +247,18 @@ test.each([
   ['signed out', member, undefined],
   ['signed in as somebody else', member, { ...member, login: 'ren' }],
 ])(
-  'F53-AC11: Given a page that the browser kept, When its reader comes back and has %s since, Then the page is read again at once',
+  'F53-AC13: Given a page that the browser kept, When its reader comes back and has %s since, Then nothing of it is shown and it is read again at once',
   (_, then, now) => {
     const h = header(JSON.stringify(then))
     if (now) h.stored.set(SESSION_HINT_KEY, JSON.stringify(now))
     else h.stored.delete(SESSION_HINT_KEY)
+    const { style } = h.host.document.documentElement
     shown(h, false)
     expect(h.host.location.reload).not.toHaveBeenCalled()
+    expect(style.visibility).toBe('')
     shown(h, true)
     expect(h.host.location.reload).toHaveBeenCalledOnce()
+    expect(style.visibility).toBe('hidden')
     h.dispose()
     shown(h, true)
     expect(h.host.location.reload).toHaveBeenCalledOnce()
@@ -265,7 +270,7 @@ test.each([
   ['nobody still', { signedIn: false }, { signedIn: false }, false],
   ['a session ended elsewhere', member, { signedIn: false }, true],
 ])(
-  'F53-AC11: Given a page that the browser kept and a service that tells of %s, When its reader comes back, Then the page is read again only if it is not theirs any more',
+  'F53-AC13: Given a page that the browser kept and a service that tells of %s, When its reader comes back, Then the page is read again only if it is not theirs any more',
   async (_, then, now, again) => {
     const h = header(JSON.stringify(then))
     h.read.resolve(then)

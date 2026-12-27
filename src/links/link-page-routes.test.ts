@@ -147,7 +147,7 @@ test('F45-AC36: Given an event with a public slide, When its /link/ page opens, 
   )
 })
 
-test('F53-AC11: Given a gathering, When its page is read by nobody in particular and by somebody signed in, Then a browser may keep only the page that anybody gets', async () => {
+test('F53-AC11, F53-AC12: Given a gathering, When its page is read by nobody in particular and by somebody signed in, Then the browser of either may keep it, and no shared cache', async () => {
   await seedPublic(db, 'talk', 100, 'Owner talk')
   await add('talk', 'https://kanagawapm.connpass.com/event/410635/')
   const kept = async (headers?: Record<string, string>) => {
@@ -157,7 +157,7 @@ test('F53-AC11: Given a gathering, When its page is read by nobody in particular
     return response.headers.get('Cache-Control')
   }
   expect(await kept()).toMatch(/^private, no-cache\b/)
-  expect(await kept({ Cookie: owner })).toMatch(/^private, no-store\b/)
+  expect(await kept({ Cookie: owner })).toMatch(/^private, no-cache\b/)
 })
 
 test('F45-AC40: Given an event whose only slide is a draft, and an address no one wrote, When their /link/ pages open, Then both answer 404 with the same guidance', async () => {
@@ -169,7 +169,7 @@ test('F45-AC40: Given an event whose only slide is a draft, and an address no on
     expect(response.status).toBe(404)
     const body = await flat(response)
     expect(body).not.toContain('<style')
-    expect(response.headers.get('Cache-Control')).toContain('no-store')
+    expect(response.headers.get('Cache-Control')).toContain('no-cache')
     expect(response.headers.get('Content-Security-Policy')).toContain(
       "style-src 'self'",
     )

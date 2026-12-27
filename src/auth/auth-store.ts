@@ -120,10 +120,13 @@ export function createAuth(env: Env, options: Options = {}) {
 export async function readSession(
   auth: NonNullable<ReturnType<typeof createAuth>>,
   request: Request,
+  /** Whether a session that is due may be renewed, which sends its cookie anew. */
+  renews: boolean,
 ) {
   try {
     return await auth.api.getSession({
       headers: request.headers,
+      query: { disableRefresh: !renews },
       returnHeaders: true,
     })
   } catch (error) {

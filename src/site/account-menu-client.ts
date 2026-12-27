@@ -1,5 +1,6 @@
 import { routeOf } from '@/zero/shared'
 import { mayBeKept } from './kept-lists'
+import { conceal } from './kept-page-client'
 import type { SessionView } from './session-view'
 
 export const SESSION_HINT_KEY = 'slide:session'
@@ -175,10 +176,14 @@ export function mountAccountMenu(
     const then = drawn
     const isOthers = (view: SessionView | null | undefined) =>
       then !== undefined && whose(view) !== whose(then)
+    const readAnew = () => {
+      conceal(host)
+      host.location.reload()
+    }
     const last = hinted()
-    if (last !== undefined && isOthers(last)) return host.location.reload()
+    if (last !== undefined && isOthers(last)) return readAnew()
     const now = await refresh()
-    if (now && isOthers(now)) host.location.reload()
+    if (now && isOthers(now)) readAnew()
   }
   host.document.addEventListener('submit', submit)
   host.addEventListener('pageshow', restored)

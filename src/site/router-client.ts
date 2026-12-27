@@ -6,6 +6,7 @@ import { startRouter, type RouterOptions } from '@barefootjs/router'
 import { BF_HOST, BF_SCOPE } from '@barefootjs/shared'
 import type { SESSION_HINT_KEY } from './account-menu-client'
 import { moveName, noteName } from './heading-motion-client'
+import { mountKeptPage } from './kept-page-client'
 import { mountOpenSlides } from './open-slide-client'
 import {
   arrive,
@@ -15,6 +16,7 @@ import {
   isOnScreen,
   isReturning,
   readAnew,
+  readKeptAnew,
   settle,
 } from './page-entries-client'
 import { movesInFrame, policyCovers, regionHasForm } from './router-policy'
@@ -46,15 +48,10 @@ const isSignedOut = () => {
 }
 /**
  * The pages of a signed-in reader are for nobody else to find in the browser, so
- * it is told to write none of them down, and the service is told so too
- * (unkept-middleware.ts).
+ * it is told to write none of them down.
  */
-const asking = (init?: RequestInit): RequestInit | undefined => {
-  if (isSignedOut()) return init
-  const headers = new Headers(init?.headers)
-  headers.set('Cache-Control', 'no-store')
-  return { ...init, headers, cache: 'no-store' }
-}
+const asking = (init?: RequestInit): RequestInit | undefined =>
+  isSignedOut() ? init : { ...init, cache: 'no-store' }
 
 /**
  * The policy this document was loaded with. Every page moved in runs under it, and
@@ -76,9 +73,14 @@ let ofPage: string | null | undefined
 /** What the pages asked for said about themselves, by their addresses. */
 const asked = new Map<
   string,
-  Readonly<{ policy: string; scripts: readonly string[] }>
+  Readonly<{ policy: string; scripts: readonly string[]; mayBeKept: boolean }>
 >()
 const withoutHash = (href: string) => href.split('#')[0] ?? href
+
+const keptPage = mountKeptPage(window, readKeptAnew)
+/** Whether a page says itself that nobody may write it down. */
+const saysNoStore = (response: Response) =>
+  /\bno-store\b/.test(response.headers.get('Cache-Control') ?? '')
 
 /**
  * Answers for a page that is not to be moved in. The router follows a link to it.
@@ -150,6 +152,8 @@ const options: RouterOptions = {
     asked.set(withoutHash(response.url), {
       policy,
       scripts: Array.from(html.matchAll(/"([^"]+\.js)"/g), ([, path]) => path!),
+      // A visitor who is not signed in has no page of their own.
+      mayBeKept: isSignedOut() || !saysNoStore(response),
     })
     expectPage()
     noteName(response.url)
@@ -186,6 +190,7 @@ const options: RouterOptions = {
       const page = asked.get(withoutHash(location.href))
       ofPage = page?.policy
       scripts = page?.scripts ?? []
+      keptPage.moved({ mayBeKept: page?.mayBeKept ?? false })
       for (const path of scripts) if (lost.delete(path)) askFor(path)
     }
     await Promise.all(

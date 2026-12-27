@@ -449,7 +449,7 @@ test('F44-AC13, F44-AC14, F44-AC25, F44-AC39, F44-AC43, F53-AC11: Given six gath
   await page.context().close()
 }, 60_000)
 
-test('F53-AC11: Given a signed-in reader, When they have the top page show more, move on to a gathering and then to their settings, Then no script is answered with no-store, for which Chrome would not keep the page, until the settings are', async () => {
+test('F53-AC12, F53-AC15: Given a signed-in reader, When they have the top page show more, move on to a gathering and then to their settings, Then the browser may keep the lists, and of the settings nothing is left to be seen, but they are read anew', async () => {
   for (let n = 1; n <= 6; n += 1) await gathering(`会 ${n}`, 2, n * 1000)
   for (let n = 1; n <= 8; n += 1) await talk(100 + n, `Alone ${n}`)
   const heard: string[] = []
@@ -468,9 +468,8 @@ test('F53-AC11: Given a signed-in reader, When they have the top page show more,
   await page.getByRole('heading', { level: 1, name: '会 6' }).waitFor(POLL)
 
   const told = (kind: string) => heard.filter((line) => line.startsWith(kind))
-  // A page read whole says it: it is for this reader alone.
   expect(told('document')).toEqual([
-    'document /: private, no-store, no-transform',
+    'document /: private, no-cache, no-transform',
   ])
   for (const asked of ['/api/session', '/api/home/posters', '/link/'])
     expect(told('fetch').join()).toContain(asked)
@@ -480,6 +479,20 @@ test('F53-AC11: Given a signed-in reader, When they have the top page show more,
   await page.locator('.site-header a[href="/settings"]').click()
   await page.getByRole('heading', { level: 1, name: '設定' }).waitFor(POLL)
   expect(told('fetch').at(-1)).toMatch(/^fetch \/settings: .*no-store/)
+
+  // No page is kept in a browser that a test drives, so it is only told so.
+  const heading = page.getByRole('heading', { level: 1, name: '設定' })
+  const tell = (name: string) =>
+    page.evaluate((name) => {
+      dispatchEvent(new PageTransitionEvent(name, { persisted: true }))
+    }, name)
+  await tell('pagehide')
+  expect(await heading.isVisible()).toBe(false)
+  await tell('pageshow')
+  await expect
+    .poll(() => told('document').at(-1), POLL)
+    .toMatch(/^document \/settings: .*no-store/)
+  await heading.waitFor(POLL)
   await context.close()
 }, 60_000)
 

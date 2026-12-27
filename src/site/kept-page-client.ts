@@ -1,0 +1,70 @@
+// A page that the browser kept, and shows again as its reader left it.
+import { routeOf } from '@/zero/shared'
+
+/** Changes with every form that this browser sends to change something. */
+const WROTE = 'slide:wrote'
+function lastWrite(host: Window) {
+  try {
+    return host.localStorage.getItem(WROTE)
+  } catch {
+    return null
+  }
+}
+
+/** Following changes no list of slides, and a sign-in is told by the account. */
+const LISTS_STAY = [
+  routeOf('POST /follows'),
+  routeOf('POST /communities/follows'),
+  routeOf('POST /auth/logout'),
+]
+const changesLists = (path: string) =>
+  !LISTS_STAY.some((own) => path === own || path.startsWith(`${own}/`))
+
+/** Leaves nothing of the page to be seen until it is read anew. */
+export function conceal({ document }: Pick<Window, 'document'>) {
+  document.documentElement.style.visibility = 'hidden'
+}
+
+/**
+ * Has a kept page read anew where it is not to be seen as it was left: after its
+ * reader changed something that it may show (F53-AC14), and where the document was
+ * read as a list, which may be kept, but shows a page now that may not (F53-AC15).
+ * What was signed in and out since is told by the account (account-menu-client.ts).
+ */
+export function mountKeptPage(host: Window, readAnew: () => void) {
+  let readAfter = lastWrite(host)
+  let mayBeKept = true
+  let isConcealed = false
+  host.document.addEventListener(
+    'submit',
+    ({ target }) => {
+      if (!(target instanceof HTMLFormElement) || target.method !== 'post')
+        return
+      if (!changesLists(new URL(target.action).pathname)) return
+      try {
+        host.localStorage.setItem(WROTE, crypto.randomUUID())
+      } catch {
+        // Kept pages stay as they are where the service can leave nothing.
+      }
+    },
+    true,
+  )
+  host.addEventListener('pagehide', ({ persisted }) => {
+    if (!persisted || mayBeKept) return
+    isConcealed = true
+    conceal(host)
+  })
+  host.addEventListener('pageshow', ({ persisted }) => {
+    if (!persisted) return
+    if (!isConcealed && lastWrite(host) === readAfter) return
+    conceal(host)
+    readAnew()
+  })
+  return {
+    /** Another page has taken the place of the one before, in the same document. */
+    moved(next: Readonly<{ mayBeKept: boolean }>) {
+      readAfter = lastWrite(host)
+      mayBeKept = next.mayBeKept
+    },
+  }
+}

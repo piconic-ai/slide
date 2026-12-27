@@ -46,19 +46,14 @@ type Shown = Readonly<{
   status: 200 | 404
   policy: string
   width: 'wide' | 'narrow'
-  /** Whether anybody who is not signed in gets the same. */
-  forAnyone: boolean
 }>
 
 /** A page under `/link/`, with no `Link` header: `?lang=` names no page here. */
 async function show(c: C, target: LinkTarget, page: Shown) {
   c.header('Content-Security-Policy', page.policy)
   // Safari and Firefox take a reader back to a page as they left it only where
-  // it may be stored (F53-AC11).
-  c.header(
-    'Cache-Control',
-    page.forAnyone ? 'private, no-cache' : 'private, no-store',
-  )
+  // it may be stored (F53-AC11, F53-AC12).
+  c.header('Cache-Control', 'private, no-cache')
   c.header('Referrer-Policy', 'no-referrer')
   return c.html(
     await servicePage(c, page.title, page.body, page.width, {
@@ -135,7 +130,6 @@ async function shownPage(
         "style-src 'self'",
       ) + (talks.length ? ' https:' : ''),
     width: 'wide',
-    forAnyone: viewer === null,
   })
 }
 
@@ -152,7 +146,6 @@ function missing(c: C, target: LinkTarget) {
       "style-src 'self'",
     ),
     width: 'narrow',
-    forAnyone: false,
   })
 }
 

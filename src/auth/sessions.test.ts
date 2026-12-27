@@ -89,7 +89,7 @@ test('F28-AC127: Given a person who keeps using the service every 29 days, When 
   }
 })
 
-test.each(['/', `/avatars/${OWNER_ID}`, '/settings'])(
+test.each(['/my/slides', `/avatars/${OWNER_ID}`, '/settings'])(
   'F28-AC127: Given a session last renewed 29 days ago, When %s is opened, Then the renewed cookie comes back with it',
   async (path) => {
     const start = Date.now()
@@ -173,6 +173,19 @@ test('Given a session that another device ends while this request renews it, Whe
     { ...env, DB: racing },
   )
   expect(response.status).toBe(401)
+})
+
+test('F28-AC127, F53-AC12: Given a session that is due, When a list of slides is opened, Then the page brings no cookie, for the browser to keep it, and the session it asks for next is renewed', async () => {
+  const start = Date.now()
+  clockAt(start)
+  const cookie = await signIn(env, 'owner')
+  clockAt(start + 2 * HOUR)
+  for (const list of ['/', '/link/connpass.com/event/1']) {
+    const response = await visit(list, cookie)
+    expect(response.headers.getSetCookie()).toEqual([])
+    expect(response.headers.get('Cache-Control')).toMatch(/^private, no-cache/)
+  }
+  expect(ownerCookieOf(await visit('/api/session', cookie))).toMatch(LIFETIME)
 })
 
 test('F28-AC128: Given a session renewed less than an hour ago, When it is used again, Then it is not renewed again', async () => {
