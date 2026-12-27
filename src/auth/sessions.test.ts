@@ -89,7 +89,7 @@ test('F28-AC127: Given a person who keeps using the service every 29 days, When 
   }
 })
 
-test.each(['/my/slides', `/avatars/${OWNER_ID}`, '/settings'])(
+test.each(['/', `/avatars/${OWNER_ID}`, '/settings'])(
   'F28-AC127: Given a session last renewed 29 days ago, When %s is opened, Then the renewed cookie comes back with it',
   async (path) => {
     const start = Date.now()

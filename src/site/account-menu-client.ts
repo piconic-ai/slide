@@ -170,12 +170,12 @@ export function mountAccountMenu(
   }
   // A page that the browser kept may be from before the reader signed in or out,
   // here or, as only the service can tell, from another device. One that was left
-  // before the service told whose it was is taken for the reader's own.
+  // before the service told whose it was may be anybody's (F53-AC13).
   async function restored(event: PageTransitionEvent) {
     if (!event.persisted) return
     const then = drawn
     const isOthers = (view: SessionView | null | undefined) =>
-      then !== undefined && whose(view) !== whose(then)
+      then === undefined || whose(view) !== whose(then)
     const readAnew = () => {
       conceal(host)
       host.location.reload()

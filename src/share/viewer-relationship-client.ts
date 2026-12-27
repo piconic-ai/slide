@@ -1,3 +1,4 @@
+import { noteWrite } from '../site/kept-page-client'
 import { routeOf } from '@/zero/shared'
 export type Relationship = 'can-follow' | 'following' | 'muted'
 export type RelationshipAction = 'follow' | 'mute'
@@ -109,8 +110,10 @@ function session(viewer: HTMLElement, initial: RelationshipView) {
     }
     active = null
     update({ state, pending: null })
-    if (action === 'mute')
+    if (action === 'mute') {
+      noteWrite(window)
       viewer.dispatchEvent(new Event('viewer-lists-changed'))
+    }
   }
   return {
     change,

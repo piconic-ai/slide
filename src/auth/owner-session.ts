@@ -54,9 +54,9 @@ async function readState<E extends { Bindings: Env }>(
 ): Promise<SignInState> {
   const auth = createAuth(c.env)
   if (!auth) return { kind: 'signed_out' }
-  // An answer that brings a sign-in is not to be kept by the browser, and a list
-  // of slides is (F53-AC12). It asks for the session right after, which renews it.
-  const read = await readSession(auth, c.req.raw, !mayBeKept(c.req.path))
+  const read = await readSession(auth, c.req.raw, {
+    isAnswerKept: mayBeKept(c.req.path),
+  })
   if (!read) return { kind: 'signed_out' }
   const { headers, response: session } = read
   // A renewed session comes with a cookie that lasts as long (F28-AC127).

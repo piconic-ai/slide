@@ -152,8 +152,7 @@ const options: RouterOptions = {
     asked.set(withoutHash(response.url), {
       policy,
       scripts: Array.from(html.matchAll(/"([^"]+\.js)"/g), ([, path]) => path!),
-      // A visitor who is not signed in has no page of their own.
-      mayBeKept: isSignedOut() || !saysNoStore(response),
+      mayBeKept: !saysNoStore(response),
     })
     expectPage()
     noteName(response.url)

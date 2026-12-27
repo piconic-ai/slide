@@ -318,14 +318,11 @@ test.each([
   },
 )
 
-test('F53-AC11: Given a page that was left before the service told whose it was, When its reader comes back, Then the page stays and tells it', async () => {
+test('F53-AC13: Given a page that was left before the service told whose it was, When its reader comes back, Then the page is read again', () => {
   const h = header()
-  h.answer(member)
   shown(h, true)
-  await h.host.slideSession
-  await Promise.resolve()
-  expect(h.host.location.reload).not.toHaveBeenCalled()
-  expect(h.show).toHaveBeenLastCalledWith(member)
+  expect(h.host.document.documentElement.style.visibility).toBe('hidden')
+  expect(h.host.location.reload).toHaveBeenCalledOnce()
   h.dispose()
 })
 

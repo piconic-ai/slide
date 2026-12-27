@@ -14,13 +14,17 @@ beforeEach(() => vi.stubGlobal('HTMLFormElement', Form))
 afterEach(() => vi.unstubAllGlobals())
 
 /** A document, with what the browser tells it when it is left and shown again. */
-function open(stored = new Map<string, string>()) {
+function open(
+  stored = new Map<string, string>(),
+  slideSession?: Promise<unknown>,
+) {
   const style = { visibility: '' }
   const document = Object.assign(new EventTarget(), {
     documentElement: { style },
   })
   const host = Object.assign(new EventTarget(), {
     document,
+    slideSession,
     localStorage: {
       getItem: (key: string) => stored.get(key) ?? null,
       setItem: (key: string, value: string) => stored.set(key, value),
@@ -102,6 +106,31 @@ test('F53-AC15: Given a document that was read as a list and shows a page which 
   list.comeBack()
   expect(list.readAnew).toHaveBeenCalledOnce()
 })
+
+test.each([
+  ['nobody is signed in', { signedIn: false }, 0],
+  ['somebody is signed in', { signedIn: true, login: 'aki' }, 1],
+  ['nothing, as it did not answer', null, 1],
+])(
+  'F53-AC15: Given a page that may not be kept, and a service that told its document that %s, When it is left and shown again, Then it is read anew only where it may be of one reader',
+  async (_, view, times) => {
+    const told = open()
+    const asked = open(undefined, Promise.resolve(view))
+    told.host.dispatchEvent(
+      Object.assign(new Event('slide-session-read'), {
+        detail: Promise.resolve(view),
+      }),
+    )
+    await Promise.resolve()
+    await Promise.resolve()
+    for (const page of [told, asked]) {
+      page.page.moved({ mayBeKept: false })
+      page.leave()
+      page.comeBack()
+      expect(page.readAnew).toHaveBeenCalledTimes(times)
+    }
+  },
+)
 
 test('F53-AC14, F53-AC15: Given a document that moved on to a list after something was changed, When its reader leaves and comes back, Then that list is shown as it was left', () => {
   const list = open()
