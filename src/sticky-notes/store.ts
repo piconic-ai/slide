@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { stickyNotes } from '../db/schema'
 import {
@@ -16,59 +16,43 @@ type DeckSnapshot = {
 }
 
 /**
- * Adds a note, or changes the one this reader has there already. It names none of
- * the indexes that keep one note a page: this code also runs on a database without
- * them, so that a later release can drop them (F48-AC101).
+ * Adds a note, or changes the one this reader has there already, in one
+ * statement. It names none of the indexes that keep one note a page, as Drizzle
+ * would have it do: so it also runs on a database without them, and a later release
+ * can drop them (F48-AC101).
  */
 async function saveNote(
   database: D1Database,
   values: typeof stickyNotes.$inferInsert,
 ) {
-  const db = drizzle(database)
-  const add = () =>
-    db
-      .insert(stickyNotes)
-      .values(values)
-      .onConflictDoNothing()
-      .returning()
-      .get()
-  /** The first of them alone, should the page have several by now. */
-  const there = () =>
-    db
-      .select({ id: stickyNotes.id })
-      .from(stickyNotes)
-      .where(
-        and(
-          eq(stickyNotes.user_id, values.user_id),
-          eq(stickyNotes.target_kind, values.target_kind),
-          sql`${stickyNotes.deck_id} IS ${values.deck_id ?? null}`,
-          sql`${stickyNotes.external_url} IS ${values.external_url ?? null}`,
-          sql`${stickyNotes.page} IS ${values.page ?? null}`,
-        ),
-      )
-      .orderBy(asc(stickyNotes.created_at), asc(stickyNotes.id))
-      .limit(1)
-  const change = () =>
-    db
-      .update(stickyNotes)
-      // The title and author are refreshed like a new note's snapshot.
-      .set({
-        note: values.note,
-        color: values.color,
-        slide_title: values.slide_title,
-        author_handle: values.author_handle,
-        slide_slug: values.slide_slug,
-        updated_at: values.updated_at,
-      })
-      .where(inArray(stickyNotes.id, there()))
-      .returning()
-      .get()
-  // Another round when the note in the way was removed between the two.
-  for (let round = 0; round < 3; round += 1) {
-    const row = (await add()) ?? (await change())
-    if (row) return toStickyNoteView(row)
-  }
-  throw new Error('A sticky note was neither added nor changed')
+  const row = await drizzle(database).get<
+    typeof stickyNotes.$inferSelect | undefined
+  >(sql`
+    INSERT INTO sticky_notes (
+      id, user_id, target_kind, deck_id, external_url, page, note, color,
+      slide_title, author_handle, slide_slug, created_at, updated_at
+    ) VALUES (
+      ${values.id}, ${values.user_id}, ${values.target_kind},
+      ${values.deck_id ?? null}, ${values.external_url ?? null},
+      ${values.page ?? null}, ${values.note}, ${values.color},
+      ${values.slide_title}, ${values.author_handle},
+      ${values.slide_slug ?? null}, ${values.created_at}, ${values.updated_at}
+    )
+    ON CONFLICT DO UPDATE SET
+      note = excluded.note,
+      color = excluded.color,
+      -- Refreshed like a new note's snapshot.
+      slide_title = excluded.slide_title,
+      author_handle = excluded.author_handle,
+      slide_slug = excluded.slide_slug,
+      updated_at = excluded.updated_at
+    WHERE user_id = excluded.user_id
+      AND deck_id IS excluded.deck_id
+      AND external_url IS excluded.external_url
+      AND page IS excluded.page
+    RETURNING *`)
+  if (!row) throw new Error('A sticky note was neither added nor changed')
+  return toStickyNoteView(row)
 }
 
 export async function createStickyNote(

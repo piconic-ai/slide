@@ -195,6 +195,14 @@ test('F48-AC4, F48-AC14: Given a note on a page and one on an external slide, wh
   expect(elsewhere).toMatchObject([{ id: 'first-elsewhere', note: 'more' }])
 })
 
+test('F48-AC8: Given a note of Alice, when Bob saves one under its id, then hers is not changed', async () => {
+  const original = await createStickyNote(database, creation)
+  await expect(
+    createStickyNote(database, { ...again, id: owner.id, userId: 'bob' }),
+  ).rejects.toThrow('neither added nor changed')
+  expect(await listStickyNotesOfDeck(database, listing)).toEqual([original])
+})
+
 test('F48-AC101: Given a database that no longer keeps one note a page, when a note is saved there again, then both are kept', async () => {
   const names = [
     'sticky_notes_one_per_deck_page',
