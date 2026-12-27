@@ -84,6 +84,14 @@ test('F54-AC10, F54-AC12, F54-AC13, F54-AC17: Given eleven days of notes on a ph
       ).toBe(width)
     }
     await page.setViewportSize({ width: 390, height: 800 })
+    // The search takes the place of the heading, and gives it back.
+    const glass = page.getByRole('button', { name: '付箋・題名・名前で探す' })
+    await glass.press('Enter')
+    await page.keyboard.type('ひと')
+    expect(await page.getByRole('searchbox').inputValue()).toBe('ひと')
+    await page.getByRole('link', { name: '検索を閉じる' }).click()
+    expect(await page.getByRole('heading', { level: 1 }).isVisible()).toBe(true)
+    expect(await address(page)).toBe('?kind=notes')
     const memo = page.getByRole('button', { name: 'ひとこと' })
     const pressed = () => memo.getAttribute('aria-pressed')
     const saved = page.waitForResponse(

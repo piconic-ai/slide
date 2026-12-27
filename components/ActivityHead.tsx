@@ -17,11 +17,22 @@ import { Input } from './ui/input'
 export function ActivityHead(props: { lang: Lang; query: ActivityQuery }) {
   const t = activityText[props.lang]
   const [searching, setSearching] = createSignal(props.query.words !== '')
-  let field: HTMLElement | undefined
+  let head: HTMLElement | undefined
   let kinds: HTMLElement | undefined
+  const focus = (selector: string) =>
+    queueMicrotask(() => head?.querySelector<HTMLElement>(selector)?.focus())
   const search = () => {
     setSearching(true)
-    queueMicrotask(() => field?.querySelector('input')?.focus())
+    focus('input[name="q"]')
+  }
+  // The link leads to the page without the words. Where none are searched for yet,
+  // that is this one, and only what was typed goes.
+  const close = (event: MouseEvent) => {
+    if (props.query.words !== '') return
+    event.preventDefault()
+    head?.querySelector('form')?.reset()
+    setSearching(false)
+    focus('.activity-name button')
   }
   // On a phone the row is longer than the screen.
   onMount(() => {
@@ -31,7 +42,12 @@ export function ActivityHead(props: { lang: Lang; query: ActivityQuery }) {
         chosen.offsetLeft + chosen.offsetWidth / 2 - kinds.clientWidth / 2
   })
   return (
-    <div className="activity-head">
+    <div
+      className="activity-head"
+      ref={(element: HTMLElement) => {
+        head = element
+      }}
+    >
       <div className="activity-name" hidden={searching()}>
         <h1>{t.title}</h1>
         <Button
@@ -53,9 +69,6 @@ export function ActivityHead(props: { lang: Lang; query: ActivityQuery }) {
         method="get"
         action={routeOf('GET /my/activity')}
         hidden={!searching()}
-        ref={(element: HTMLElement) => {
-          field = element
-        }}
       >
         {props.query.kind !== 'all' && (
           <input type="hidden" name="kind" value={props.query.kind} />
@@ -71,6 +84,7 @@ export function ActivityHead(props: { lang: Lang; query: ActivityQuery }) {
           className="round-button"
           aria-label={t.closeSearch}
           href={activityPath({ ...props.query, words: '', days: DAYS_STEP })}
+          onClick={close}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M5 5l14 14M19 5L5 19" />
