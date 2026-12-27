@@ -48,6 +48,7 @@ test('F48-AC15 Given two entrances and a deck with the same key text, when group
     page: null,
     note: '',
     color: 'green',
+    marked: false,
     slide: { kind: 'hidden' },
     look: { kind: 'closed' },
   } as const

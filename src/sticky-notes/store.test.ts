@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import { decks, stickyNotes } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
+import type { UpdateStickyNote } from './note'
 import {
   createExternalNote,
   createStickyNote,
@@ -40,6 +41,7 @@ test('Given several readers and decks, when listing, then only matching notes ap
     kind: 'deck',
     page: 3,
     color: 'red',
+    marked: false,
     note: 'diagram',
     createdAt: 10,
     updatedAt: 10,
@@ -129,6 +131,32 @@ test('Given a stored note, when its owner edits it, then only the patched fields
     note: 'again',
     updatedAt: 30,
   })
+})
+
+test('F48-AC120: Given a note, when its owner marks it, edits it and takes the marker away, then only the edit makes it newer, and nobody else can mark it', async () => {
+  const original = await createStickyNote(database, creation)
+  const patch = (patch: UpdateStickyNote, now: number, userId = owner.userId) =>
+    updateStickyNote(database, { ...owner, userId, patch, now })
+  const marked = { ...original, marked: true }
+  expect(await patch({ marked: true }, 20)).toStrictEqual(marked)
+  expect(await patch({ marked: false }, 21, 'bob')).toBeNull()
+  expect(await db.select().from(stickyNotes)).toMatchObject([
+    { marked_at: 20, updated_at: 10 },
+  ])
+  const edited = { ...marked, note: 'again', updatedAt: 30 }
+  expect(await patch({ note: 'again' }, 30)).toStrictEqual(edited)
+  expect(await patch({ marked: false }, 40)).toStrictEqual({
+    ...edited,
+    marked: false,
+  })
+  expect(await patch({ note: 'both', marked: true }, 50)).toStrictEqual({
+    ...edited,
+    note: 'both',
+    updatedAt: 50,
+  })
+  expect(await listStickyNotesOfDeck(database, listing)).toMatchObject([
+    { note: 'both', marked: true },
+  ])
 })
 
 test('Given a note, when its owner removes it twice, then only the first removal succeeds', async () => {

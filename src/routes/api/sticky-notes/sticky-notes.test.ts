@@ -74,6 +74,7 @@ async function create(page: number | null, cookie = alice, path = slide) {
     page,
     note: 'private memo',
     color: 'yellow',
+    marked: false,
     createdAt: expect.any(Number),
     updatedAt: expect.any(Number),
   })
@@ -123,6 +124,17 @@ test('F48-AC8: Given a private note, when another reader or the author lists or 
     }
   }
   await expectList(slide, alice, [note])
+})
+
+test('F48-AC120: Given a note, when its owner draws the marker and takes it away, then every later read says so', async () => {
+  const note = await create(3)
+  for (const marked of [true, false]) {
+    const body = JSON.stringify({ marked })
+    const response = await api('PATCH', '/' + note.id, alice, body)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ note: { ...note, marked } })
+    await expectList(slide, alice, [{ ...note, marked }])
+  }
 })
 
 test('F48-AC8: Given a public viewer, when a reader adds a note, then its public cache policy and visible slide stay the same', async () => {

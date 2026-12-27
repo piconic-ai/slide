@@ -30,6 +30,7 @@ const external = (
   page: null,
   note: 'memo ' + ago,
   color: 'red',
+  marked: false,
   createdAt: now / 1000 - ago,
   slide: {
     kind: 'readable',
@@ -225,6 +226,7 @@ test('F48-AC95: Given a note on a page of a slide here, When the list is drawn, 
     page: 2,
     note: '',
     color: 'red',
+    marked: false,
     createdAt: now / 1000,
     slide: {
       kind: 'readable',

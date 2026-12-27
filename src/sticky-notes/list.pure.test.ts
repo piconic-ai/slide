@@ -22,6 +22,7 @@ const row = (
   createdAt,
   page,
   color,
+  marked: false,
   note: id,
   slide: { kind: 'hidden' },
   look: { kind: 'closed' },

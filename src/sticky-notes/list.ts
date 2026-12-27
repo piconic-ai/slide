@@ -12,6 +12,7 @@ export type ListNote = {
   page: number | null
   note: string
   color: StickyColor
+  marked: boolean
   createdAt: number
   look: Look
   slide: Availability

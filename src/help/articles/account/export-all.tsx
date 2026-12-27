@@ -37,7 +37,8 @@ export default defineArticle({
           <li>フォローしている人とコミュニティ</li>
           <li>ミュートしている人とブロックしている人</li>
           <li>
-            自分が貼った付箋(スライドの URL、ページ、メモ、色、貼った日時)
+            自分が貼った付箋(スライドの
+            URL、ページ、メモ、マーカーの有無、貼った日時)
           </li>
           <li>管理しているコミュニティの設定</li>
           <li>つないでいる AI エージェントの名前と日時</li>
@@ -104,8 +105,8 @@ export default defineArticle({
           <li>The people and communities you follow</li>
           <li>The people you muted and blocked</li>
           <li>
-            Your sticky notes, including the slide URL, page, memo, color and
-            date added
+            Your sticky notes, including the slide URL, page, memo, whether they
+            are marked, and date added
           </li>
           <li>The settings of the communities you run</li>
           <li>The names and dates of the AI agents you connected</li>

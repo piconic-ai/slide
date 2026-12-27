@@ -534,6 +534,7 @@ erDiagram
         TEXT slide_slug "CHECK"
         INTEGER created_at
         INTEGER updated_at
+        INTEGER marked_at
     }
 ```
 
