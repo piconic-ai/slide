@@ -322,8 +322,6 @@ export function mountOpenSlides() {
       return
     }
     const link = target?.closest<HTMLAnchorElement>('a[href]')
-    // From a day on which they were stuck it leads to the notes (F54-AC5).
-    if (link?.closest('[data-leads-to-notes]')) putAway(false)
     if (!link || link === passing || !follows(event, link)) return
     // As Enter does when it is held down.
     const again = link === opening?.link && opening.way !== 'back'
@@ -349,6 +347,14 @@ export function mountOpenSlides() {
   }, 500)
   window.addEventListener('pointerover', near, { passive: true })
   window.addEventListener('focusin', near)
+  // From a day on which they were stuck, a cover leads to the notes (F54-AC5), in
+  // another tab as well.
+  const toNotes = ({ target }: Event) => {
+    const link = (target as Element | null)?.closest?.('a.slide')
+    if (link?.closest('[data-leads-to-notes]')) putAway(false)
+  }
+  window.addEventListener('click', toNotes, true)
+  window.addEventListener('auxclick', toNotes, true)
   window.addEventListener('click', pressed, true)
   window.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') return giveUp()

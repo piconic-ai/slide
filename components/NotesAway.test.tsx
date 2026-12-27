@@ -44,10 +44,10 @@ test('F48-AC122: Given the menu, When its entry is pressed, Then the notes are p
   drawn.props.ref({ closest: () => viewer })
   const button = [...elements(drawn)].find(({ props }) => props.onClick)!
   button.props.onClick({ currentTarget: { closest: () => menu } })
-  expect(putAway).toHaveBeenCalledExactlyOnceWith(true)
+  expect(putAway).toHaveBeenCalledExactlyOnceWith(true, true)
   expect(menu.removeAttribute).toHaveBeenCalledExactlyOnceWith('open')
   expect(summary.focus).toHaveBeenCalledOnce()
-  vi.mocked(watchAway).mock.lastCall![0](true)
+  vi.mocked(watchAway).mock.lastCall![0]({ isAway: true, isAsked: true })
   button.props.onClick({ currentTarget: { closest: () => null } })
-  expect(putAway).toHaveBeenLastCalledWith(false)
+  expect(putAway).toHaveBeenLastCalledWith(false, true)
 })

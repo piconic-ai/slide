@@ -83,10 +83,10 @@ export function ViewerNotes(props: {
       },
     )
     if (props.canPutAway)
-      unwatch = watchAway((next) => {
+      unwatch = watchAway(({ isAway: next, isAsked }) => {
         setAway(next)
-        // It was asked for, also where a card lies over the slides.
-        setOut(needed())
+        // Also where the card of the last page lies over the slides.
+        if (isAsked) setOut(needed())
       })
   }
   /** Room for the notes, unless they are put away, and for the sheet (F48-AC137). */

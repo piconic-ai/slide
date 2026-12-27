@@ -27,11 +27,11 @@ export function NotesAway(props: {
     viewer?.addEventListener('viewer-notes-changed', counted)
     stops.push(
       () => viewer?.removeEventListener('viewer-notes-changed', counted),
-      watchAway(setAway),
+      watchAway((change) => setAway(change.isAway)),
     )
   }
   const press = (event: Event) => {
-    putAway(!isAway())
+    putAway(!isAway(), true)
     const menu = (event.currentTarget as Element).closest('details')
     menu?.removeAttribute('open')
     menu?.querySelector('summary')?.focus()

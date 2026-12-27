@@ -138,16 +138,23 @@ test('F48-AC122: Given notes that are put away on this device, When the slides o
   expect(watchAway).toHaveBeenCalledOnce()
 })
 
-test('F48-AC122, F48-AC136: Given the card of the last page, When the notes are put away and brought out, Then their place follows at once', async () => {
+test('F48-AC122, F48-AC136: Given the card of the last page, When the notes are put away or brought out in the menu, Then their place follows at once, and where a note is stuck on the card only once that is away', async () => {
   const place = draw([noteOn(3)])
   place.props.ref({})
-  vi.mocked(connectNotes).mock.lastCall![3].card(true)
+  const { card } = vi.mocked(connectNotes).mock.lastCall![3]
   const change = vi.mocked(watchAway).mock.lastCall![0]
-  for (const isAway of [true, false]) {
-    change(isAway)
+  card(true)
+  for (const isAway of [true, false, true]) {
+    change({ isAway, isAsked: true })
     await Promise.resolve()
     expect(showPlace).toHaveBeenLastCalledWith({}, !isAway)
   }
+  change({ isAway: false, isAsked: false })
+  await Promise.resolve()
+  expect(showPlace).toHaveBeenLastCalledWith({}, false)
+  card(false)
+  await Promise.resolve()
+  expect(showPlace).toHaveBeenLastCalledWith({}, true)
 })
 
 /** One note by itself, and what a press on it or on its menu asks for. */
