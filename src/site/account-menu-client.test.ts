@@ -11,6 +11,7 @@ import { NOTED_SLIDES } from './noted-slides-client'
 afterEach(() => vi.unstubAllGlobals())
 const draftOf = (login: string) => ({
   of: login,
+  at: Date.now() + 60_000,
   sheet: { kind: 'new', page: 3 },
   text: 'A draft',
 })
@@ -155,6 +156,7 @@ test('F48-AC111: Given what a reader had written, When another one is signed in,
         removeItem: { value: (key: string) => delete held[key] },
       }),
     )
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() })
   const left = async (act: (h: ReturnType<typeof header>) => unknown) => {
     held = tab()
     storage()

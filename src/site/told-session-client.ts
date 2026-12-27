@@ -1,5 +1,7 @@
+import type { SESSION_HINT_KEY } from './account-menu-client'
 import type { SessionView } from './session-view'
 
+const HINT: typeof SESSION_HINT_KEY = 'slide:session'
 type Told = SessionView | null
 type Host = Window & { slideSession?: Promise<Told> }
 
@@ -17,4 +19,14 @@ export function toldSession(): Promise<Told> {
       { once: true },
     ),
   )
+}
+
+/** Who the browser remembers to be signed in, which may be over, or somebody else. */
+export function hintedLogin() {
+  try {
+    const hint = JSON.parse(localStorage.getItem(HINT) ?? 'null')
+    return hint?.signedIn === true ? String(hint.login) : null
+  } catch {
+    return null
+  }
 }

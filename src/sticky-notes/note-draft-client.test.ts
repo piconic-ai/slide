@@ -35,11 +35,18 @@ function open() {
     Object.assign(new EventTarget(), { slideSession: told.promise }),
   )
 }
+const remember = (session: SessionView) =>
+  localStorage.setItem('slide:session', JSON.stringify(session))
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: 1000 })
   vi.stubGlobal('sessionStorage', new Tab())
+  vi.stubGlobal('localStorage', new Tab())
   open()
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 const kept = () => Object.keys(sessionStorage)
 
 /** The sheet of some slides on a page of its own, for whoever is signed in. */
@@ -96,19 +103,65 @@ test('F48-AC111: Given two drafts, and what is none, When the reader signs out, 
   expect(kept()).toEqual(['scroll'])
 })
 
-test('F48-AC111: Given the service has not said yet who is there, When one writes, Then it is for the page alone, and once it is said for the tab, over an older draft', async () => {
-  ;(await page(signedIn('mei'))).write({ sheet, text: 'Older' })
-  open()
-  const resume = vi.fn()
-  const draft = connectDraft('/talk', resume)
-  draft.write({ sheet, text: 'Newer' })
-  expect(sessionStorage.getItem(kept()[0]!)).toContain('Older')
-  told.resolve(signedIn('mei'))
+test('F48-AC111: Given a draft, and a service that has not said yet who is there, When one writes something else, Then that is what is had back, whether the service answers or not', async () => {
+  remember(signedIn('mei'))
+  for (const answer of [signedIn('mei'), null]) {
+    ;(await page(signedIn('mei'))).write({ sheet, text: 'Older' })
+    open()
+    const resume = vi.fn()
+    connectDraft('/talk', resume).write({ sheet, text: 'Newer' })
+    told.resolve(answer)
+    await settled()
+    expect(resume).not.toHaveBeenCalled()
+    const back = await page(signedIn('mei'))
+    expect(back.resume).toHaveBeenCalledExactlyOnceWith(sheet, 'Newer')
+    back.write(null)
+  }
+})
+
+test('F48-AC111: Given a draft, and a service that has not said yet who is there, When one writes something else and gives it up, Then neither is had back, but the draft is for a sheet that nobody wrote on', async () => {
+  remember(signedIn('mei'))
+  for (const [writes, isBack] of [
+    [[{ sheet, text: 'Newer' }, null], false],
+    // Back from signing in: the sheet is out by itself.
+    [[null], true],
+  ] as const) {
+    ;(await page(signedIn('mei'))).write({ sheet, text: 'Older' })
+    open()
+    const resume = vi.fn()
+    const draft = connectDraft('/talk', resume)
+    for (const one of writes) draft.write(one)
+    told.resolve(signedIn('mei'))
+    await settled()
+    expect(resume).toHaveBeenCalledTimes(isBack ? 1 : 0)
+    expect(kept()).toHaveLength(isBack ? 1 : 0)
+  }
+})
+
+test('F48-AC111: Given a browser that remembers another reader, When one writes before the service has said who is there, Then what was written is of the one it names', async () => {
+  remember(signedIn('mei'))
+  connectDraft('/talk', vi.fn()).write({ sheet, text: 'Of Rin' })
+  told.resolve(signedIn('rin'))
   await settled()
-  expect(resume).not.toHaveBeenCalled()
+  expect((await page(signedIn('mei'))).resume).not.toHaveBeenCalled()
+  expect((await page(signedIn('rin'))).resume).toHaveBeenCalledOnce()
+})
+
+test('F48-AC111: Given a draft in one tab, When its reader signs out in another and in again, Then it is not had back, unlike what is written from then on', async () => {
+  const first = await page(signedIn('mei'))
+  first.write({ sheet, text: 'A draft' })
+  const here = sessionStorage
+  vi.stubGlobal('sessionStorage', new Tab())
+  vi.setSystemTime(2000)
+  forgetDrafts()
+  vi.stubGlobal('sessionStorage', here)
+  vi.setSystemTime(3000)
+  const again = await page(signedIn('mei'))
+  expect(again.resume).not.toHaveBeenCalled()
+  again.write({ sheet, text: 'Another' })
   expect((await page(signedIn('mei'))).resume).toHaveBeenCalledWith(
     sheet,
-    'Newer',
+    'Another',
   )
 })
 
@@ -128,18 +181,18 @@ test('Given a page that is left, or that hears of the session late, When it is t
   expect(late).toHaveBeenCalledOnce()
 })
 
+const whole = { of: 'mei', at: 1000, sheet, text: 'A draft' }
 test.each([
   ['no JSON', '{'],
   ['nothing', 'null'],
-  ['no reader', { sheet, text: 'A draft' }],
-  ['no text', { of: 'mei', sheet }],
-  ['no sheet', { of: 'mei', text: 'A draft' }],
-  ['a sheet that is away', { of: 'mei', sheet: { kind: 'away' }, text: 'A' }],
-  [
-    'a note without an ID',
-    { of: 'mei', sheet: { ...edited, id: undefined }, text: 'A' },
-  ],
-  ['a page in words', { of: 'mei', sheet: { ...sheet, page: '3' }, text: 'A' }],
+  ['no reader', { ...whole, of: undefined }],
+  ['no text', { ...whole, text: undefined }],
+  ['no sheet', { ...whole, sheet: undefined }],
+  ['no time', { ...whole, at: undefined }],
+  ['a sheet that is away', { ...whole, sheet: { kind: 'away' } }],
+  ['a note without an ID', { ...whole, sheet: { ...edited, id: undefined } }],
+  ['a page in words', { ...whole, sheet: { ...sheet, page: '3' } }],
+  ['a page that is none', { ...whole, sheet: { ...sheet, page: 0 } }],
 ])(
   'Given a tab that holds %s, When the slides are opened, Then there is no draft',
   async (_, held) => {

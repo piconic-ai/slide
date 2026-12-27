@@ -1,6 +1,6 @@
 import { routeOf } from '@/zero/shared'
 import { parseSharePath, sharePath } from '../share/path'
-import type { SESSION_HINT_KEY } from './account-menu-client'
+import { hintedLogin } from './told-session-client'
 
 /**
  * Which slides the reader has notes on, as far as this tab knows. Those stand
@@ -12,18 +12,11 @@ import type { SESSION_HINT_KEY } from './account-menu-client'
 export const NOTED_SLIDES = 'noted-slides'
 type Noted = Readonly<{ of: string; at: number; slides: readonly string[] }>
 
-const HINT: typeof SESSION_HINT_KEY = 'slide:session'
 /** After so long a list asks again: notes may come from another device. */
 const FRESH_MS = 10 * 60 * 1000
 
 const isPaths = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((path) => typeof path === 'string')
-
-/** Who is signed in, by what a page of the service was told last. */
-function reader() {
-  const told = JSON.parse(localStorage.getItem(HINT) ?? 'null')
-  return told?.signedIn === true ? String(told.login) : null
-}
 
 /** What the tab holds; null for what nothing can be made of. */
 function held() {
@@ -37,7 +30,7 @@ function held() {
 
 /** What is known of whoever is signed in now; null for nothing. */
 function known(): Noted | null {
-  const of = reader()
+  const of = hintedLogin()
   // The tab may hold that of an older service, or of someone else.
   const { of: whose, at, slides } = held() ?? {}
   return of !== null &&
@@ -72,7 +65,7 @@ export function isNoted(href: string) {
 /** The page of some slides tells whether there are notes on them now. */
 export function rememberNoted(href: string, hasNotes: boolean) {
   try {
-    const of = reader()
+    const of = hintedLogin()
     if (of === null) return
     // Nothing was asked yet: a list still has to.
     const { at, slides } = known() ?? { at: 0, slides: [] }
@@ -85,7 +78,7 @@ export function rememberNoted(href: string, hasNotes: boolean) {
 /** Asks the service, where a list may need it and it was not asked lately. */
 export async function learnNoted() {
   try {
-    const of = reader()
+    const of = hintedLogin()
     if (of === null || Date.now() - (known()?.at ?? 0) < FRESH_MS) return
     const at = Date.now()
     // One request at a time: this counts as asked.
@@ -100,7 +93,7 @@ export async function learnNoted() {
       ? await response.json()
       : {}
     // Meanwhile somebody else may have signed in here.
-    if (of !== reader()) return
+    if (of !== hintedLogin()) return
     // Signed out from elsewhere: there is nothing to know, nor to ask again soon.
     const slides = response.status === 401 ? [] : answer.slides
     if (isPaths(slides)) keep({ of, at, slides })
