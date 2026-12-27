@@ -21,12 +21,12 @@ test.each([0, Date.UTC(1999, 11, 31, 15)])(
   },
 )
 
-test('F48-AC57: Given a UTC evening, a date heading shows the following Tokyo day in both languages', () => {
+test('F48-AC97: Given a UTC evening, a date heading shows the following Tokyo day in both languages', () => {
   expect(noteDate('ja', LATE, LATE)).toBe('11月20日')
   expect(noteDate('en', LATE, LATE)).toBe('Nov 20')
 })
 
-test('F48-AC57: Given midnight on New Year’s Day in Tokyo, only the preceding day includes its year', () => {
+test('F48-AC97: Given midnight on New Year’s Day in Tokyo, only the preceding day includes its year', () => {
   const now = Date.UTC(2026, 11, 31, 15)
   expect(noteDate('ja', now - 1, now)).toBe('2026年12月31日')
   expect(noteDate('ja', now, now)).toBe('1月1日')

@@ -33,7 +33,6 @@ const KNOWN = {
   'src/share/viewer.browser.test.ts': 7,
   'src/site/rate-limit.test.ts': 1,
   'src/site/router.browser.test.ts': 3,
-  'src/sticky-notes/list-look.browser.test.ts': 1,
   'src/uploads/api.test.ts': 2,
   'src/uploads/cleanup-store-race.test.ts': 1,
 }
