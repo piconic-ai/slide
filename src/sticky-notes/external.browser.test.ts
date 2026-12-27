@@ -163,6 +163,11 @@ test('F48-AC105, F54-AC5: Given a signed-in reader on an external slide, when th
     await openControl(marked, dialog)
     await memoField.waitFor()
     expect(await memoField.inputValue()).toBe('Ask about the demo')
+    const revised = page.waitForResponse(
+      (response) => response.request().method() === 'PATCH' && response.ok(),
+    )
+    await memoField.fill('Revised demo memo')
+    await revised
     await dialog.locator('.note-actions-trigger').click()
     await dialog.getByRole('menuitem', { name: '付箋を削除' }).click()
     await marked.waitFor({ state: 'detached' })
@@ -170,7 +175,7 @@ test('F48-AC105, F54-AC5: Given a signed-in reader on an external slide, when th
     await marked.waitFor()
     await openControl(marked, dialog)
     await memoField.waitFor()
-    expect(await memoField.inputValue()).toBe('Ask about the demo')
+    expect(await memoField.inputValue()).toBe('Revised demo memo')
     await dialog.locator('.note-actions-trigger').click()
     const refreshed = page.waitForResponse(
       (response) =>
