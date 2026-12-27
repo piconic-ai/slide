@@ -1,4 +1,4 @@
-import { createStickyNote } from '../sticky-notes/store'
+import { createStickyNote, updateStickyNote } from '../sticky-notes/store'
 import { markDeckDeleted } from '../decks/deletion-store'
 import { setExternalPublication } from '../external-slides/publication-store'
 import { eq } from 'drizzle-orm'
@@ -441,7 +441,7 @@ test('F23-AC56: Given an export-only connection, When it exports a slide, Then i
   ).rejects.toHaveProperty('requiredScope', 'slides:upload slides:export')
 })
 
-test('F48-AC80, F48-AC84, F48-AC86, F48-AC87: Given two readers, When one exports notes, Then account includes their memo and sticky_notes follows slide availability', async () => {
+test('F48-AC80, F48-AC132, F48-AC133, F48-AC134: Given two readers, When one exports notes, Then account includes their memo and sticky_notes follows slide availability', async () => {
   const deck = {
     deckId: 'keynote',
     slug: 'keynote',
@@ -488,11 +488,18 @@ test('F48-AC80, F48-AC84, F48-AC86, F48-AC87: Given two readers, When one export
     })
     const read = async (extra = {}) =>
       (await callTool(client, 'get', { ...payload, ...extra })).data
-    expect(await read({ color: 'red', words: '@ALICE' })).toMatchObject({
+    expect(await read({ marked: true })).toMatchObject({ stickyNotes: [] })
+    await updateStickyNote(database, {
+      id: 'reader',
+      userId: INVITED_ID,
+      patch: { marked: true },
+      now: 11,
+    })
+    expect(await read({ marked: true, words: '@ALICE' })).toMatchObject({
       stickyNotes: [
         {
           note: 'My memo',
-          color: 'red',
+          marked: true,
           page: 2,
           readable: true,
           url: TEST_ORIGIN + '/@alice/keynote/2',
@@ -507,10 +514,7 @@ test('F48-AC80, F48-AC84, F48-AC86, F48-AC87: Given two readers, When one export
     expect(await read({ cursor: otherCursor })).toMatchObject({
       stickyNotes: [{ note: 'My memo' }],
     })
-    expect(await read({ color: 'green', words: 'memo' })).toMatchObject({
-      stickyNotes: [],
-    })
-    expect(await read({ color: 'red', words: 'absent' })).toMatchObject({
+    expect(await read({ marked: true, words: 'absent' })).toMatchObject({
       stickyNotes: [],
     })
     await db.update(decks).set({ hidden_at: 12 }).where(eq(decks.id, 'keynote'))
@@ -607,8 +611,14 @@ test('F48-AC83: Given 55 matching notes in the same second, When the client foll
       now: 10,
       input: { page: n + 100, color: 'red', note },
     })
+    await updateStickyNote(database, {
+      id: note,
+      userId: INVITED_ID,
+      patch: { marked: true },
+      now: 11,
+    })
   }
-  const payload = { object: 'sticky_notes', color: 'red', words: 'BATCH-' }
+  const payload = { object: 'sticky_notes', marked: true, words: 'BATCH-' }
   const page = z.object({
     stickyNotes: z.array(z.object({ note: z.string() })),
     nextCursor: z.string().nullable(),

@@ -203,7 +203,7 @@ describe('the article of one slide', () => {
 })
 
 describe('the information of the account', () => {
-  it('F48-AC25: Given notes from two readers, When one exports, Then only their notes appear in creation order with ties ordered by ID', async () => {
+  it('F48-AC131: Given notes from two readers, When one exports, Then only their notes appear in creation order with ties ordered by ID', async () => {
     const deck = {
       user_id: OWNER_ID,
       target_kind: 'deck',
@@ -219,7 +219,7 @@ describe('the information of the account', () => {
     const url = 'https://example.org/slides'
     await orm.insert(stickyNotes).values([
       { ...deck, id: 'b', page: 4, note: 'second' },
-      { ...deck, id: 'a', note: 'メモ📝\n続き' },
+      { ...deck, id: 'a', note: 'メモ📝\n続き', marked_at: 5 },
       { ...deck, id: 'c', page: null, note: 'whole slide', created_at: 3 },
       {
         ...deck,
@@ -235,7 +235,7 @@ describe('the information of the account', () => {
       { ...deck, id: 'e', user_id: INVITED_ID, note: 'private to Bob' },
     ])
     const info = await json('/account/export/account.json')
-    const shared = { url: null, color: 'green' }
+    const shared = { url: null, marked: false }
     expect(info.stickyNotes).toEqual([
       {
         ...shared,
@@ -245,6 +245,7 @@ describe('the information of the account', () => {
       },
       {
         ...shared,
+        marked: true,
         note: 'メモ📝\n続き',
         page: 3,
         createdAt: '1970-01-01T00:00:02.000Z',
@@ -346,7 +347,7 @@ describe('the information of the account', () => {
     const info = JSON.parse(text)
 
     expect(response.status).toBe(200)
-    expect(info.schemaVersion).toBe(2)
+    expect(info.schemaVersion).toBe(3)
     expect(info.account).toMatchObject({
       handle: 'alice',
       email: emailOf('alice'),

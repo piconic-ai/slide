@@ -125,13 +125,15 @@ test('F48-AC80: Given sticky notes, When an agent chooses a tool, Then only get 
   expect(scopes('get', payload)).toEqual(['slides:export'])
   expect(getInput.safeParse({ payload }).success).toBe(true)
   expect(
-    getInput.safeParse({ payload: { ...payload, words: '🌱'.repeat(100) } })
-      .success,
+    getInput.safeParse({
+      payload: { ...payload, marked: true, words: '🌱'.repeat(100) },
+    }).success,
   ).toBe(true)
   expect(save(payload)).toBe(false)
   expect(remove(payload)).toBe(false)
   for (const extra of [
-    { color: 'unknown' },
+    { color: 'red' },
+    { marked: 'yes' },
     { words: '🌱'.repeat(101) },
     { cursor: 'a'.repeat(1501) },
     { userId: 'someone' },
