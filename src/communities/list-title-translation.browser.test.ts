@@ -106,28 +106,32 @@ for (const width of [390, 1280]) {
       expect(await pairs(page)).toEqual(originals)
       const button = page.getByRole('button', { name: 'Show original' })
       expect(await button.count()).toBe(0)
-      // A later update could hide a split at the first text change.
+      // A later update could hide that the words of a cover changed before its name.
       const titles = page.locator(cards).locator('.deck-cover-name')
       await titles.evaluateAll((nodes) => {
-        const observer = new MutationObserver(() => {
-          observer.disconnect()
-          for (const node of nodes)
-            node.setAttribute('data-first-title', node.textContent ?? '')
-        })
-        for (const node of nodes)
+        for (const node of nodes) {
+          const observer = new MutationObserver(() => {
+            observer.disconnect()
+            const name = node.closest('a')!.getAttribute('aria-label')
+            node.setAttribute(
+              'data-first',
+              JSON.stringify([node.textContent, name]),
+            )
+          })
           observer.observe(node, { characterData: true, subtree: true })
+        }
       })
       gate.resolve()
       await button.waitFor()
+      const translated = [1, 2].map((n) => [english(n), english(n)])
+      await expect.poll(() => pairs(page)).toEqual(translated)
       expect(
         await titles.evaluateAll((nodes) =>
-          nodes.map((node) => node.getAttribute('data-first-title')),
+          nodes.map((node) =>
+            JSON.parse(node.getAttribute('data-first') ?? 'null'),
+          ),
         ),
-      ).toEqual([english(1), english(2)])
-      expect(await pairs(page)).toEqual([
-        [english(1), english(1)],
-        [english(2), english(2)],
-      ])
+      ).toEqual(translated)
       const notice = page.locator('.community-page [data-viewer-translation]')
       expect(await notice.count()).toBe(1)
       expect(await notice.innerText()).toContain('Auto-translated')

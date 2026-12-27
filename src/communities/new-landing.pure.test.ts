@@ -49,3 +49,8 @@ test.each([
     expect(landingOf(to)).toBe('/my/slides')
   },
 )
+
+test('F30-AC99: Given the way to sign in from the list, When the sign-in ends, Then it lands on the list', () => {
+  expect(landingOf('/communities')).toBe('/communities')
+  expect(landingOf('/communities?page=2')).not.toBe('/communities?page=2')
+})

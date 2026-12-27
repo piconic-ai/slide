@@ -4,7 +4,6 @@ import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
-import { landingOf } from '../auth/landing'
 import { block } from '../blocks/store'
 import { communities, handles, suspensions } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
@@ -196,9 +195,4 @@ test('F30-AC99: Given a reader who is suspended, When they open the list, Then e
   const body = await response.clone().text()
   expect(offers(body)).toEqual([])
   expect(await hrefs(response)).toEqual(['c2', 'c1'])
-})
-
-test('F30-AC99: Given the way to sign in from the list, When the sign-in ends, Then it lands on the list', () => {
-  expect(landingOf('/communities')).toBe('/communities')
-  expect(landingOf('/communities?page=2')).not.toBe('/communities?page=2')
 })
