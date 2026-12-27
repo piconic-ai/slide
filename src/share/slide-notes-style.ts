@@ -131,6 +131,15 @@ export const slideNotesStyle = html`<style>
     scrollbar-width: none;
   }
 
+  /* The card of the last page stands within the slides from here on
+     (src/share/viewer-style.ts). Beside notes they are lower than the card where the
+     window is not much wider, so its memo gives way. */
+  @media (min-width: 961px) and (min-height: 601px) {
+    .slide-page[data-notes] .end-card textarea {
+      min-height: min(10em, 41.3vw - 291px);
+    }
+  }
+
   @media ${raw(NARROW)} {
     .slide-page[data-notes] {
       grid-template-columns: minmax(0, 1fr);

@@ -199,6 +199,24 @@ test('F48-AC112, F48-AC113, F48-AC115, F48-AC130, F03-AC268: Given a reader with
         document.querySelector('.slide-page')!.setAttribute('data-notes', ''),
       )
     }
+    // Where the slides are smallest, the card of the last page is still within them.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    for (const [width, height] of [
+      [961, 700],
+      [1024, 768],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await page.goto(TEST_ORIGIN + '/@owner/noted/24')
+      const card = page.locator('.end-card')
+      await card.waitFor()
+      const slides = await box(page.locator('.stage'))
+      for (const part of ['.end-actions', '.note-card', '.end-close']) {
+        const p = await box(card.locator(part))
+        const at = `${part} at ${width}x${height}`
+        expect(p.y, at).toBeGreaterThanOrEqual(slides.y)
+        expect(p.y + p.height, at).toBeLessThanOrEqual(slides.y + slides.height)
+      }
+    }
   })
 }, 60_000)
 
