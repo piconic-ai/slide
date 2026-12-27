@@ -989,10 +989,12 @@ test('F49-AC4 F49-AC59: Given a phone viewer whose reader turned to page three, 
       const moves = () =>
         page.evaluate(() => (window as { routerMoves?: number }).routerMoves)
       for (const close of ['button', 'browser'] as const) {
+        const note = page.locator('.viewer-note')
+        expect(await note.isVisible()).toBe(true)
         await page.getByRole('button', { name: '縦読み' }).click()
         await screen.waitFor()
-        // Nothing behind it is reached with the keyboard either (F48-AC106).
-        expect(await page.locator('.viewer-note').isVisible()).toBe(false)
+        // It is not reached with the keyboard behind it either (F48-AC106).
+        expect(await note.isVisible()).toBe(false)
         if (close === 'button')
           await page.getByRole('button', { name: 'ビューアーに戻る' }).click()
         else await page.goBack()

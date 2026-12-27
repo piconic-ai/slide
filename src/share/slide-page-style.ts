@@ -428,7 +428,8 @@ export const slidePageStyle = html`<style>
     z-index: 2;
   }
   .viewer-note[data-away]:not(:has(dialog[open])),
-  html:is(.reading-open, .reading-fullscreen) .viewer-note {
+  html:is(.reading-open, .reading-fullscreen) .viewer-note,
+  .slide-page:has(> .stage > iframe[data-pseudo-fullscreen]) > .viewer-note {
     visibility: hidden;
   }
   .viewer-note .sticky-trigger {
