@@ -28,6 +28,8 @@ export function withHomeContent(
   shell: string,
   c: Context,
   lang: Lang,
+  /** As its reader asked for it: a request for the shared page has one of its own. */
+  url: URL,
   content: HomeContent,
 ) {
   const first = shell.indexOf(HOME_CONTENT_START)
@@ -43,7 +45,7 @@ export function withHomeContent(
     </RequestContext.Provider>
   )
   return (
-    withWaysToLanguages(shell.slice(0, first), new URL(c.req.url)) +
+    withWaysToLanguages(shell.slice(0, first), url) +
     String(written) +
     shell.slice(last + HOME_CONTENT_END.length)
   )
