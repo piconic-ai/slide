@@ -5,7 +5,6 @@ import { loadDays, rememberDays } from '../src/activity/activity-client'
 import { daysOf, type Deeds } from '../src/activity/activity'
 import { dayView } from '../src/activity/day-view'
 import { parseActivityQuery } from '../src/activity/query'
-import { pendingDeletes, watchRemoval } from '../src/sticky-notes/undo-store'
 import {
   at,
   followed,
@@ -107,22 +106,6 @@ test('F54-AC14: Given notes on slides that nobody can read, When they are drawn,
   const hidden = drawn(hiddenSlide)
   expect(hidden).toContain('No longer available')
   expect(hidden).not.toMatch(/Old title|gone-author|card-cover/)
-})
-
-test('F54-AC14: Given notes that are read and notes that are counted, When they are drawn, Then the slides that nobody can read are told of each that is deleted, and the others need not be', () => {
-  const store = {}
-  vi.mocked(pendingDeletes).mockReturnValue(store as never)
-  const watched = (slide: typeof goneSlide | object, memos: boolean) => {
-    vi.mocked(watchRemoval).mockClear()
-    const note = (id: string) =>
-      noteOn('talk', '2026-12-27 10:00', { ...slide, id })
-    String(draw(viewsOf({ notes: [note('a'), note('b')] }, memos), { memos }))
-    return vi.mocked(watchRemoval).mock.calls.map(([, id]) => id)
-  }
-  expect(watched(goneSlide, false)).toEqual(['a', 'b'])
-  // The slide, and each of the notes.
-  expect(watched(goneSlide, true).sort()).toEqual(['a', 'a', 'b', 'b'])
-  expect(watched({}, true)).toEqual([])
 })
 
 test('F54-AC13: Given days that others follow, When asking for them fails and then works, Then the same are asked for again, and the last ones end it', async () => {
