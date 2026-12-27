@@ -39,7 +39,8 @@ export function mountDropdownMenu(menu: HTMLElement) {
     const opens = (event as ToggleEvent).newState === 'open'
     if (opens) place(menu)
     const change = opens ? 'addEventListener' : 'removeEventListener'
-    window[change]('scroll', follow, true)
+    // Of any part of the page, which tells nobody above it.
+    window[change]('scroll', follow, { capture: true })
     window[change]('resize', follow)
   })
   menu.addEventListener('toggle', (event) => {
