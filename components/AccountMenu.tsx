@@ -9,6 +9,7 @@ import {
   onMount,
   onCleanup,
 } from '@barefootjs/client'
+import { mountNoteButton } from '../src/share/note-button-client'
 import { mountCoverFallbacks } from '../src/site/cover-fallback-client'
 import { mountDisclosureMenus } from '../src/site/disclosure-menus-client'
 import type { Lang } from '../src/site/i18n'
@@ -40,6 +41,7 @@ export function AccountMenu(props: { lang: Lang }) {
     setLoginHref(accountLoginPath(location.pathname))
     const stopCovers = mountCoverFallbacks(document)
     const stopMenus = mountDisclosureMenus(document, window)
+    const stopNote = mountNoteButton(document)
     const stopSession = mountAccountMenu(
       window,
       () => readSession(location.pathname),
@@ -49,6 +51,7 @@ export function AccountMenu(props: { lang: Lang }) {
     dispose = () => {
       stopCovers()
       stopMenus()
+      stopNote()
       stopSession()
     }
   })

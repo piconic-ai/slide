@@ -2787,14 +2787,13 @@ test.each([
         const parts = async () => ({
           deck: await rectOf(deck),
           title: await rectOf(title),
-          note: await rectOf(page.locator('.viewer-note')),
         })
         const before = await parts()
-        // Between the row of pages and the title, and left of the note.
+        // Between the row of pages and the title, no wider than they are.
         const bar = await rectOf(page.locator('[data-viewer-page-nav]'))
         expect(blank.y).toBeGreaterThanOrEqual(bar.y + bar.height)
         expect(blank.y + blank.height).toBeLessThanOrEqual(before.title.y)
-        expect(blank.x + blank.width).toBeLessThanOrEqual(before.note.x)
+        expect(blank.x + blank.width).toBeLessThanOrEqual(bar.x + bar.width)
 
         await row.getByText('Translating…', { exact: true }).waitFor()
         expect(await row.locator('button').isHidden()).toBe(true)
