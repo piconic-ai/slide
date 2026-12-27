@@ -20,6 +20,13 @@ export const noteLength = (text: string) => [...text].length
 export const noteFits = (text: string) =>
   noteLength(text) <= NOTE_MAX_CODE_POINTS
 
+/** Up to here a memo is read whole on a note as wide as a cover (list.css). */
+const SHORT_MEMO_CODE_POINTS = 40
+
+/** Whether a memo takes the room of two notes in the list. */
+export const isLongMemo = (memo: string) =>
+  noteLength(memo) > SHORT_MEMO_CODE_POINTS
+
 /** The "271/300" under the memo: absent until near the limit, then red at it. */
 export function noteCount(length: number) {
   return {

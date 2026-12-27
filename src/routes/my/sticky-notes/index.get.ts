@@ -20,15 +20,16 @@ export default defineHandler(async (c) => {
     c.env.DB,
     owner.userId,
     c.env.PUBLIC_ORIGIN ?? new URL(c.req.url).origin,
-    contentBase,
   )
   const query = parseListQuery(c.req.query())
+  // Covers stand in the arrangement by slide alone.
+  const covered = query.arrange === 'slide' ? filterNotes(rows, query) : []
   return privatePage(
     c,
     listText[lang].title,
     listBody(rows, query, lang, Date.now()),
     200,
     'wide',
-    noteListPolicy(homePagePolicy(contentBase), filterNotes(rows, query)),
+    noteListPolicy(homePagePolicy(contentBase), covered),
   )
 })

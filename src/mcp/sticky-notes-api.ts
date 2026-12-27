@@ -1,4 +1,3 @@
-import { contentBaseOf } from '../preview/config'
 import { filterNotes, parseListQuery } from '../sticky-notes/list'
 import { listStickyNotesOfUser } from '../sticky-notes/list-store'
 import type { GetPayload } from './object-tools'
@@ -21,12 +20,7 @@ export async function getStickyNotes(
       'Call get with object "sticky_notes" again without a cursor.',
     )
   const origin = env.PUBLIC_ORIGIN
-  const rows = await listStickyNotesOfUser(
-    env.DB,
-    ownerUserId,
-    origin,
-    contentBaseOf(env),
-  )
+  const rows = await listStickyNotesOfUser(env.DB, ownerUserId, origin)
   const query = parseListQuery({ color: args.color, q: args.words })
   const { notes, nextCursor } = notesPage(filterNotes(rows, query), cursor)
   return toolResult({

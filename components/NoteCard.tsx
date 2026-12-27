@@ -21,7 +21,13 @@ export interface NoteCardProps {
   memoLabel: string
   placeholder: string
   editor:
-    | { mode: 'preview'; editLabel: string; onEdit(): void }
+    | {
+        mode: 'preview'
+        editLabel: string
+        onEdit(): void
+        /** Where on its slides the note is. */
+        page: Readonly<{ label: string; href: string }>
+      }
     | { mode: 'editing' }
   hasNote: boolean
   copyText(): string
@@ -187,6 +193,15 @@ export function NoteCard(props: NoteCardProps) {
                   >
                     {props.menuLabels.copy}
                   </button>
+                  {props.editor.mode === 'preview' && (
+                    <a
+                      role="menuitem"
+                      href={props.editor.page.href}
+                      onClick={() => menu.close()}
+                    >
+                      {props.editor.page.label}
+                    </a>
+                  )}
                   <button
                     type="button"
                     role="menuitem"

@@ -1,70 +1,11 @@
 import { routeOf } from '@/zero/shared'
-import { coverShotPath, MAX_SHOT_PAGE, pageShotPath } from '../covers/shot'
-import { coverUrl } from '../share/cover'
 import { sharePath } from '../share/path'
+import type { ListedSlide } from '../site/listed-slide'
 import type { Availability } from './availability'
 import { isStickyColor, STICKY_COLORS, type StickyColor } from './note-rules'
 
-export type NoteImage = { kind: 'image'; url: string } | { kind: 'title' }
-export type AuthorMark = { kind: 'picture'; url: string } | { kind: 'initial' }
-export type Look =
-  | { kind: 'closed' }
-  | { kind: 'open'; cover: NoteImage; pageImage: NoteImage; author: AuthorMark }
-
-export type LookInput =
-  | { kind: 'gone' | 'hidden' }
-  | { kind: 'external'; listingId: number | null }
-  | {
-      kind: 'deck'
-      contentBase: URL | null
-      deploymentId: string
-      coverPath: string | null
-      page: number | null
-      avatarUrl: string | null
-    }
-
-export function noteLook(input: LookInput): Look {
-  switch (input.kind) {
-    case 'gone':
-    case 'hidden':
-      return { kind: 'closed' }
-    case 'external': {
-      const cover: NoteImage =
-        input.listingId === null
-          ? { kind: 'title' }
-          : {
-              kind: 'image',
-              url: routeOf('GET /covers/external-talk/:id', {
-                params: { id: String(input.listingId) },
-              }),
-            }
-      return {
-        kind: 'open',
-        cover,
-        pageImage: cover,
-        author: { kind: 'initial' },
-      }
-    }
-    case 'deck': {
-      const { contentBase, deploymentId, coverPath, page, avatarUrl } = input
-      const author: AuthorMark = avatarUrl
-        ? { kind: 'picture', url: avatarUrl }
-        : { kind: 'initial' }
-      // Only a cover the deck names needs the content origin; the generated
-      // cover and the page images are paths of this service.
-      const cover: NoteImage = contentBase
-        ? { kind: 'image', url: coverUrl(contentBase, deploymentId, coverPath) }
-        : coverPath === null
-          ? { kind: 'image', url: coverShotPath(deploymentId) }
-          : { kind: 'title' }
-      const pageImage: NoteImage =
-        page !== null && page <= MAX_SHOT_PAGE
-          ? { kind: 'image', url: pageShotPath(deploymentId, page) }
-          : cover
-      return { kind: 'open', cover, pageImage, author }
-    }
-  }
-}
+/** What a list shows of the slide of a note: nothing of one nobody can read. */
+export type Look = { kind: 'closed' } | { kind: 'open'; slide: ListedSlide }
 
 export type ListNote = {
   id: string
@@ -116,7 +57,7 @@ export function filterNotes<T extends ListNote>(
 ) {
   const words = query.words.toLowerCase()
   const matches = (text: string) => text.toLowerCase().includes(words)
-  return notes.filter(({ note, slide, color }) => {
+  return notes.filter(({ note, slide, color, look }) => {
     if (query.color && color !== query.color) return false
     if (matches(note)) return true
     if (slide.kind === 'hidden') return false
@@ -125,6 +66,8 @@ export function filterNotes<T extends ListNote>(
       matches(text) || matches(text.replace(/^(?!@)/, '@'))
     return (
       matches(slide.title) ||
+      // As the list names who spoke, which is more than their handle.
+      (look.kind === 'open' && matches(look.slide.under?.name ?? '')) ||
       handle(slide.author) ||
       ('handle' in slide && handle(slide.handle))
     )

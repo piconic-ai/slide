@@ -192,18 +192,22 @@ test.each([false, true])(
   },
 )
 
-test('F48-AC78: Given a list note in preview, when Edit text is selected, then it requests editing', () => {
+const page = { label: 'Open the page', href: '/@alice/talk/2' }
+
+test('F48-AC78 F48-AC95: Given a list note in preview, when Edit text is selected, then it requests editing, and its page is a link before the deletion', () => {
   const onEdit = vi.fn()
   const { all, dispose } = render({
-    editor: { mode: 'preview', editLabel: 'Edit text', onEdit },
+    editor: { mode: 'preview', editLabel: 'Edit text', onEdit, page },
   })
   try {
     const items = all.filter((node) => node.props.role === 'menuitem')
     expect(items.map((node) => node.children.flat(Infinity).at(-1))).toEqual([
       'Edit text',
       'Copy text',
+      'Open the page',
       'Delete note',
     ])
+    expect(items[2].props.href).toBe('/@alice/talk/2')
     call(items[0], 'onClick')
     expect(onEdit).toHaveBeenCalledOnce()
   } finally {
@@ -228,7 +232,7 @@ test('F48-AC78: Given a list note being edited, when its menu is rendered, then 
 
 test('F48-AC77: Given a list note in preview, when its menu opens and a color is chosen, then the selected color reaches the caller', () => {
   const { all, props, dispose } = render({
-    editor: { mode: 'preview', editLabel: 'Edit text', onEdit: vi.fn() },
+    editor: { mode: 'preview', editLabel: 'Edit text', onEdit: vi.fn(), page },
   })
   vi.stubGlobal('document', new EventTarget())
   try {

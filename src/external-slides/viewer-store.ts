@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
-import { accounts, decks, externalSlides } from '../db/schema'
+import { accounts, decks, externalSlides, profiles } from '../db/schema'
 import { notHidden } from '../publication/takedown-store'
 import { claimOutcome } from './claim'
 
@@ -16,6 +16,7 @@ function documentQuery(database: D1Database) {
       owner: decks.owner_user_id,
       slug: decks.slug,
       handle: accounts.handle,
+      authorName: profiles.name,
       title: externalSlides.title,
       // The author's description, else what the page said; an empty saved one hides it.
       description: sql<
@@ -36,6 +37,7 @@ function documentQuery(database: D1Database) {
     .from(externalSlides)
     .innerJoin(decks, eq(decks.id, externalSlides.deck_id))
     .innerJoin(accounts, eq(accounts.user_id, decks.owner_user_id))
+    .leftJoin(profiles, eq(profiles.user_id, decks.owner_user_id))
 }
 
 /**

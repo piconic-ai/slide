@@ -1,9 +1,14 @@
 import { routeOf } from '@/zero/shared'
-import { focusListMemo } from './list-note-dom'
+import {
+  focusListMemo,
+  placeListEditor,
+  placeListMenu,
+  placeOpenNotes,
+} from './list-note-dom'
 import type { PendingEntry } from './pending-delete'
 import type { SavedMemo } from './end-card'
 import type { writeCardMemo } from './end-card-client'
-import type { StickyColor } from './note-rules'
+import { isLongMemo, type StickyColor } from './note-rules'
 import { createViewerNoteSession } from './viewer-note-controller'
 import { stickyText } from './viewer-text'
 import type { Lang } from '../site/i18n'
@@ -219,8 +224,18 @@ export function bindListNote(
   > = globalThis,
 ) {
   let root: HTMLElement | undefined
+  const entryOf = () => root?.closest<HTMLElement>('.note-entry')
   const controller = createListNoteController<number>(props, props.lang, {
     ...signals,
+    // The room that a memo takes follows it once it has been written, and not before.
+    setOpen(open) {
+      const entry = entryOf()
+      if (open) placeListEditor(entry)
+      else entry?.toggleAttribute('data-long', isLongMemo(signals.memo()))
+      signals.setOpen(open)
+      // Another one may be open by now, and the row it is in another.
+      if (!open) placeOpenNotes(entry)
+    },
     schedule: (callback, delay) => env.window.setTimeout(callback, delay),
     cancel: (timer) => env.window.clearTimeout(timer),
     patch: (action, options) =>
@@ -228,9 +243,8 @@ export function bindListNote(
     path: () => env.location.pathname + env.location.search,
     assign: (path) => env.location.assign(path),
     setColor(selected) {
-      root
-        ?.closest('.note-entry')
-        ?.classList.replace('note-' + signals.color(), 'note-' + selected)
+      const entry = entryOf()
+      if (entry) entry.dataset.color = selected
       signals.setColor(selected)
     },
     focusMemo: () =>
@@ -245,25 +259,37 @@ export function bindListNote(
   })
   return {
     ...controller,
+    /** The menu was opened, or the screen changed under it. */
+    placeMenu: () => placeListMenu(root),
     remove(enqueue: (entry: PendingEntry) => void) {
-      const entry = root?.closest<HTMLElement>('.note-entry')
+      const entry = entryOf()
       if (!entry || entry.hidden) return
       const resume = controller.hideForDelete()
       entry.hidden = true
+      placeOpenNotes(entry)
       enqueue({
         id: props.id,
         page: props.page,
         restore() {
           entry.hidden = false
+          placeOpenNotes(entry)
           resume()
         },
       })
     },
     /** Starts the page listeners; returns the undo (nothing outside a window). */
     connect() {
-      return env.window
-        ? controller.listen(env.window, env.document)
-        : undefined
+      const { window: page } = env
+      if (!page) return
+      const resized = () => {
+        if (signals.open()) placeListEditor(entryOf())
+      }
+      const ignore = controller.listen(page, env.document)
+      page.addEventListener('resize', resized)
+      return () => {
+        ignore()
+        page.removeEventListener('resize', resized)
+      }
     },
     rootRef(element: HTMLElement) {
       root = element
