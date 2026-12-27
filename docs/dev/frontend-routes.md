@@ -73,6 +73,7 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 | /reports/new、/reports/external/:id | reports/routes と external-routes の通報フォーム。外部掲載では対象の公開状態を読み直し、受領後も対象を表示する |
 | /mutes/new、/blocks/new、/follows/new | mutes・blocks・follows の確認フォーム。対象と閲覧者の状態を確認して通常の POST で反映する |
 | /my/communities | manage-routes の管理一覧。未認証時はログイン導線 |
+| /my/activity | 自分がしたことの、日ごとの並び(`src/activity/`)。種類と言葉の絞り込み、マーカー、続きの読み込み(`GET /api/activity/days`) |
 | /communities/:id/external-talks/new | external-talk-routes の掲載先への追加。編集権限と戻り先を維持する |
 | /communities/:id/external-talks/:talk/edit、同 /remove | 同じ掲載を編集・削除するフォーム。他のコミュニティの掲載は対象外 |
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { parseActivityQuery } from './query'
+import { activityPath, KINDS, parseActivityQuery } from './query'
 
 test.each([
   [{}, { kind: 'all', words: '', days: 10 }],
@@ -18,3 +18,22 @@ test.each([
   'F54-AC8, F54-AC12: Given the address says %j, When it is read, Then the page is asked for %j',
   (raw, query) => expect(parseActivityQuery(raw)).toMatchObject(query),
 )
+
+test('F54-AC12: Given any query, When it is written into an address and read again, Then it is the same, and the first page has the plain address', () => {
+  for (const kind of KINDS)
+    for (const words of ['', 'a&b=c #1', '猫'])
+      for (const days of [10, 30, 1000]) {
+        const path = activityPath({ kind, words, days })
+        const { pathname, searchParams } = new URL(
+          path,
+          'https://slide.example',
+        )
+        expect(pathname).toBe('/my/activity')
+        expect(parseActivityQuery(Object.fromEntries(searchParams))).toEqual({
+          kind,
+          words,
+          days,
+        })
+      }
+  expect(activityPath(parseActivityQuery({}))).toBe('/my/activity')
+})

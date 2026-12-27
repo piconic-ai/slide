@@ -50,6 +50,7 @@ test.each([
   '/my/slides',
   '/my/slides/talk',
   '/my/communities',
+  '/my/activity',
   '/settings',
   '/api/slides',
   '/auth/github',

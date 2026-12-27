@@ -1,3 +1,4 @@
+import { routeOf } from '@/zero/shared'
 import { searchedWords } from '../sticky-notes/search'
 
 /** What the page can be narrowed to, in the order of the row (F54-AC8). */
@@ -36,3 +37,13 @@ export function parseActivityQuery(
     ),
   }
 }
+
+/** What an address says of a query: nothing of what goes without saying. */
+export const queryFields = ({ kind, words, days }: ActivityQuery) => ({
+  ...(kind !== 'all' && { kind }),
+  ...(words && { q: words }),
+  ...(days > DAYS_STEP && { days: String(days) }),
+})
+
+export const activityPath = (query: ActivityQuery) =>
+  routeOf('GET /my/activity', { query: queryFields(query) })

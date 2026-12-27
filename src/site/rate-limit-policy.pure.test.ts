@@ -47,6 +47,8 @@ test.each([
   ['/mutes', 'management'],
   ['/mutes/new', 'management'],
   ['/my/sticky-notes', 'management'],
+  ['/my/activity', 'management'],
+  ['/api/activity/days', 'management'],
   ['/my/sticky-notes/123/remove', 'management'],
   ['/blocks', 'management'],
   ['/blocks/new', 'management'],
