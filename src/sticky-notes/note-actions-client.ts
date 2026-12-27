@@ -12,6 +12,8 @@ export function createNoteActions(deps: {
   /** The note as the page has it now. */
   find(id: string): ViewerNote | undefined
   showMark(id: string, marked: boolean): void
+  /** What is shown is what the service has: nothing more is being saved. */
+  settleMark(id: string): void
   edit(note: ViewerNote): void
   remove(note: ViewerNote): void
   /** The memo with where it is from (F48-AC118). */
@@ -34,7 +36,10 @@ export function createNoteActions(deps: {
       },
     )
     saving.set(id, turns)
-    void turns.choose(next).then(() => saving.delete(id))
+    void turns.choose(next).then(() => {
+      saving.delete(id)
+      deps.settleMark(id)
+    })
   }
 
   async function copy(note: ViewerNote) {

@@ -21,6 +21,7 @@ function actions() {
     showMark: vi.fn((_id: string, marked: boolean) => {
       note.marked = marked
     }),
+    settleMark: vi.fn(),
     edit: vi.fn(),
     remove: vi.fn(),
     quote: () => 'Memo\n— Talk',
@@ -74,12 +75,14 @@ test('F48-AC120: Given a marker that is drawn and taken away at once, When the f
     true,
     false,
   ])
+  expect(deps.settleMark).not.toHaveBeenCalled()
   first.resolve(true)
   await settled()
   expect(vi.mocked(saveMark).mock.calls).toEqual([
     ['a', true],
     ['a', false],
   ])
+  expect(deps.settleMark).toHaveBeenCalledExactlyOnceWith('a')
   // The next one starts from what is saved now.
   act('mark', 'a')
   await settled()

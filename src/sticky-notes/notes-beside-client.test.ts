@@ -106,6 +106,7 @@ function connect(
   vi.mocked(watchViewerNotes).mockReturnValue({
     find: () => note,
     mark: vi.fn(),
+    settleMark: vi.fn(),
     dispose: () => stop('notes'),
   })
   vi.mocked(watchPageInView).mockReturnValue(() => stop('page'))

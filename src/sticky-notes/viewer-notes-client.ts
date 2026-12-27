@@ -37,13 +37,13 @@ export function watchViewerNotes({
 }) {
   let notes = first
   let version = 0
-  // The markers that were chosen here. They hold over an answer that the service
-  // gave before it heard of them.
-  const marks = new Map<string, boolean>()
+  // The markers that were chosen here. They hold over what the service answers to a
+  // request from before it had them, which is none later than `asked`.
+  const marks = new Map<string, { marked: boolean; asked: number }>()
   const current = () =>
     notes.map((note) => ({
       ...note,
-      marked: marks.get(note.id) ?? note.marked,
+      marked: marks.get(note.id)?.marked ?? note.marked,
     }))
   function publish() {
     const left = current().filter((note) => !deletes.isRemoved(note.id))
@@ -71,6 +71,7 @@ export function watchViewerNotes({
         : readViewerNotes(await response.json(), externalKey !== undefined)
       if (request !== version) return
       notes = loaded
+      for (const [id, { asked }] of marks) if (request > asked) marks.delete(id)
       publish()
     } catch {
       // What is shown stays until something is saved again.
@@ -90,8 +91,13 @@ export function watchViewerNotes({
     find: (id: string) => current().find((note) => note.id === id),
     /** Shows a note with its marker, or without: the reader changed it here. */
     mark(id: string, marked: boolean) {
-      marks.set(id, marked)
+      marks.set(id, { marked, asked: Infinity })
       publish()
+    },
+    /** The service has the marker of a note as it is shown. */
+    settleMark(id: string) {
+      const mark = marks.get(id)
+      if (mark) mark.asked = version
     },
     dispose() {
       version++

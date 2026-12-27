@@ -59,6 +59,7 @@ export function connectNotes(
   const { act, leave } = createNoteActions({
     find: watched.find,
     showMark: watched.mark,
+    settleMark: watched.settleMark,
     edit: ({ page }) =>
       viewer.dispatchEvent(
         new CustomEvent('sticky-note-edit', { detail: { page } }),

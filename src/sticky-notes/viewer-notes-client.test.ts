@@ -121,6 +121,33 @@ test('F48-AC120: Given a note, When its marker is drawn here, Then it is shown a
   expect(watched.find('9')).toBeUndefined()
 })
 
+test('F48-AC120: Given a marker that is drawn here, When the service answers, Then it holds over what was asked before it was saved, and no longer', async () => {
+  const late = Promise.withResolvers<Response>()
+  const fetchNotes = vi
+    .fn<typeof fetch>()
+    .mockReturnValueOnce(late.promise)
+    // Another screen has taken it away since.
+    .mockImplementation(async () => answer(2, 4))
+  const { viewer, watched } = watch([noteOn(2), noteOn(4)], fetchNotes)
+  const ask = () => viewer.dispatchEvent(new Event('sticky-note-saved'))
+  const isMarked = () => watched.find('4')?.marked
+  ask()
+  watched.mark('4', true)
+  watched.settleMark('4')
+  watched.settleMark('2')
+  late.resolve(answer(2, 4))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(isMarked()).toBe(true)
+  watched.mark('4', true)
+  ask()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(isMarked()).toBe(true)
+  watched.settleMark('4')
+  ask()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(isMarked()).toBe(false)
+})
+
 test('F48-AC120: Given the notes are asked for again, When a marker is drawn before the answer, Then the answer does not take it away, and once the reader was elsewhere it is as the service has it', async () => {
   const late = Promise.withResolvers<Response>()
   const { viewer, watched } = watch(
