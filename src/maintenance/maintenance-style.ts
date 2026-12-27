@@ -24,8 +24,12 @@ export const maintenanceStyle = `
   .site-footer { margin-top: 48px }
   .site-footer, .site-footer nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px }
   .site-footer .github-link { min-width: 44px; margin-inline: -12px; justify-content: center }
-  @media (max-width: 760px) { .site-header, .site-footer, main { padding-inline: 18px } }
+  @media (max-width: 760px) {
+    .site-header, .site-footer, main { padding-inline: 18px }
+    .menu summary { justify-content: center; width: 44px }
+    .menu summary span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+  }
 `
 
 export const MAINTENANCE_PAGE_POLICY =
-  "default-src 'none'; style-src 'sha256-mZTVZRuq7Y0ejK/Y6XQmqbu7hWCbwVqez8FJRWkr99M='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  "default-src 'none'; style-src 'sha256-fDwrAIObnnNXnIiJ7Pvl6dT4YELIFS6JDZq57nuDXZQ='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"

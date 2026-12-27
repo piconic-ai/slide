@@ -1,6 +1,8 @@
+import { routeOf } from '@/zero/shared'
 import type { Context, MiddlewareHandler } from 'hono'
 import { privateHeaders } from '../preview/pages'
 import { MAINTENANCE_PAGE_POLICY } from './maintenance-style'
+import { sentRestOf, switchUrlOf } from '../links/link-page-shared-routes'
 import { langOf } from '../site/lang'
 import { hasPass } from './pass-routes'
 import { maintenancePage } from './maintenance-page'
@@ -13,6 +15,12 @@ import {
 } from './switch'
 
 const nowSeconds = () => Math.floor(Date.now() / 1000)
+
+/** The page asked for, as the switch of languages reopens it (F45-AC59). */
+const reopened = (c: Context<{ Bindings: Env }>) =>
+  c.req.path.startsWith(routeOf('GET /link') + '/')
+    ? switchUrlOf(c, sentRestOf(c))
+    : new URL(c.req.url)
 
 /**
  * The answer to a request while maintenance holds the service (F38-AC9,
@@ -41,11 +49,7 @@ export function maintenanceResponse(
       headers,
     )
   return c.html(
-    maintenancePage(
-      { until, reason: sw.reason },
-      langOf(c),
-      new URL(c.req.url),
-    ),
+    maintenancePage({ until, reason: sw.reason }, langOf(c), reopened(c)),
     503,
     { ...headers, 'Content-Security-Policy': MAINTENANCE_PAGE_POLICY },
   )
