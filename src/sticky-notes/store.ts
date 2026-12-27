@@ -55,10 +55,12 @@ async function saveNote(
       )
       .returning()
       .get()
-  // Once more for a note that was removed between the two.
-  const row = (await add()) ?? (await change()) ?? (await add())
-  if (!row) throw new Error('A sticky note was neither added nor changed')
-  return toStickyNoteView(row)
+  // Another round when the note in the way was removed between the two.
+  for (let round = 0; round < 3; round += 1) {
+    const row = (await add()) ?? (await change())
+    if (row) return toStickyNoteView(row)
+  }
+  throw new Error('A sticky note was neither added nor changed')
 }
 
 export async function createStickyNote(
