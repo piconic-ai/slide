@@ -58,11 +58,13 @@ export const pageStyle = html`<style>
     margin: 32px 0 8px;
     font: 700 var(--text-label) / 1.5 var(--font-head);
   }
-  /* Japanese breaks between phrases where the browser can, not in a word. */
+  /* Japanese breaks between phrases where the browser can, not in a word. Where a
+     word has to be broken, no line begins with the end of a sound (ー, ャ). */
   h1,
   h2,
   h3 {
     word-break: auto-phrase;
+    line-break: strict;
   }
   /* Latin letters need less air between the lines, and stand closer together
      when they are large. */

@@ -598,6 +598,36 @@ test.each(['ja', 'en'])(
         )
       expect(cut, `${width}px`).toEqual([])
     }
+    // F03-AC262: on a phone the title goes along the disc phrase by phrase.
+    await page.setViewportSize({ width: 390, height: 800 })
+    const linesOf = (title: string) =>
+      page.locator('.viewer-title h1').evaluate((heading, title) => {
+        heading.textContent = title
+        const text = heading.firstChild!
+        const lines: string[] = []
+        let last = -1
+        for (let at = 0; at < title.length; at++) {
+          const range = document.createRange()
+          range.setStart(text, at)
+          range.setEnd(text, at + 1)
+          const { top } = range.getBoundingClientRect()
+          if (Math.abs(top - last) > 8) lines.push('')
+          last = top
+          lines[lines.length - 1] += title[at]
+        }
+        return lines
+      }, title)
+    for (const lines of [
+      ['猫の首輪に、', '加速度センサー'],
+      ['正規表現で、', '俳句を探す'],
+      ['レコードの', '針音を', 'シミュレートする'],
+    ]) {
+      const seen = await linesOf(lines.join(''))
+      // A page in English does not know the phrases of Japanese.
+      if (engineName === 'chromium' && lang === 'ja')
+        expect(seen).toEqual(lines)
+      expect(seen.filter((line) => /^[ーャュョッ、。]/.test(line))).toEqual([])
+    }
     await close(page)
   },
   30_000,
