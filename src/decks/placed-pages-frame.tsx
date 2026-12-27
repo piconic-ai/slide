@@ -78,7 +78,7 @@ export const placedPagesOf = (
 }
 
 /**
- * Where the page of one slide lists, under the related links, the pages the
+ * Where the page of one slide lists, among its related links, the pages the
  * slide appears on (F29-AC30): the related links whose page of links shows,
  * each once, with its community. Nothing is chosen here; with none, one
  * sentence says where they come from.
@@ -86,8 +86,12 @@ export const placedPagesOf = (
 export const placedPagesFrame = (pages: readonly PlacedPage[], lang: Lang) => {
   const t = text[lang]
   return (
-    <section class="panel" data-deck-frame="placed-pages" id="placed-pages">
-      <h2>{t.heading}</h2>
+    <section
+      class="edit-item-part"
+      data-deck-frame="placed-pages"
+      id="placed-pages"
+    >
+      <h3>{t.heading}</h3>
       {pages.length === 0 ? (
         <p class="field-note">{t.none}</p>
       ) : (

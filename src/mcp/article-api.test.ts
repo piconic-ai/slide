@@ -531,7 +531,7 @@ test('F23-AC15, F23-AC16, F23-AC22: Given an own slide, When a link is added and
   expect(added.isError).toBe(false)
   expect(added.data).toMatchObject({
     slide: 'talk',
-    editUrl: `${TEST_ORIGIN}/my/slides/talk#links`,
+    editUrl: `${TEST_ORIGIN}/my/slides/talk?item=links#links`,
     nextStep: expect.stringContaining('manage page'),
     links: [{ kind: 'video', url: 'https://video.example/talk' }],
   })

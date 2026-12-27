@@ -31,11 +31,8 @@ const http = createServer(async (incoming, outgoing) => {
   outgoing.writeHead(response.status, Object.fromEntries(response.headers))
   outgoing.end(Buffer.from(await response.arrayBuffer()))
 })
-async function ownerPage(lang: string) {
-  const context = await browser.newContext({
-    locale: lang,
-    javaScriptEnabled: false,
-  })
+async function ownerPage(lang: string, javaScriptEnabled = false) {
+  const context = await browser.newContext({ locale: lang, javaScriptEnabled })
   const page = await context.newPage()
   await page.goto(origin + '/my/slides/talk?lang=' + lang)
   return page
@@ -66,11 +63,11 @@ test.each(['ja', 'en'])(
   async (lang) => {
     const page = await ownerPage(lang)
     try {
-      expect(
-        await page
-          .getByRole('heading', { name: 'Talk', exact: true })
-          .isVisible(),
-      ).toBe(true)
+      expect(await page.locator('h1').innerText()).toBe(
+        lang === 'ja' ? 'スライドの編集' : 'Edit slide',
+      )
+      expect(await page.locator('.edit-look-title').innerText()).toBe('Talk')
+      await page.locator('#delete > summary').click()
       await page.locator('#delete-confirm').fill('other')
       const [res] = await Promise.all([
         page.waitForResponse((r) => r.url().endsWith('/my/slides/talk/delete')),
@@ -81,11 +78,10 @@ test.each(['ja', 'en'])(
         'private, no-store',
       )
       await page.getByRole('main').locator('a[href="/my/slides/talk"]').click()
-      expect(
-        await page
-          .getByRole('heading', { name: 'Talk', exact: true })
-          .isVisible(),
-      ).toBe(true)
+      expect(await page.locator('h1').innerText()).toBe(
+        lang === 'ja' ? 'スライドの編集' : 'Edit slide',
+      )
+      expect(await page.locator('.edit-look-title').innerText()).toBe('Talk')
     } finally {
       await page.context().close()
     }
@@ -99,23 +95,76 @@ test('Given the private editor without scripts, When the owner adds and removes 
     expect(await article.locator('style').count()).toBe(0)
     expect(
       await article
-        .locator('.article-frame-head')
+        .locator('.edit-row-name')
         .evaluate((el) => getComputedStyle(el).display),
     ).toBe('flex')
     const links = page.locator('[data-deck-frame="links"]')
+    await links.locator('summary').click()
     const title = 'Notes <draft> & slides'
     await links.locator('#link-url').fill('https://example.org/notes')
     await links.locator('#link-title').fill(title)
     await links.locator('.link-form button').click()
-    await links.getByText(title, { exact: true }).waitFor()
+    const row = links.locator('.link-row').getByText(title, { exact: true })
+    await row.waitFor()
     const saved = () =>
       env.DB.prepare('SELECT title FROM related_links WHERE url = ?')
         .bind('https://example.org/notes')
         .first<string>('title')
     expect(await saved()).toBe(title)
     await links.locator('.link-row button').click()
-    await links.getByText(title, { exact: true }).waitFor({ state: 'detached' })
+    await row.waitFor({ state: 'detached' })
     expect(await saved()).toBeNull()
+  } finally {
+    await page.context().close()
+  }
+})
+
+test('F03-AC256, F03-AC257, F03-AC258: Given the editor, When the owner types a title, goes to the description, gives one up and saves the other, Then the reader view follows, one line is open at a time and nothing typed is lost', async () => {
+  const page = await ownerPage('ja', true)
+  try {
+    const seen = {
+      title: page.locator('.edit-look-title'),
+      description: page.locator('.edit-look-description'),
+    }
+    const line = (name: string) => page.locator('#' + name + ' > summary')
+    const openLines = () =>
+      page
+        .locator('details.edit-item[open]')
+        .evaluateAll((lines) => lines.map(({ id }) => id))
+    // The parts have their scripts once a press puts the cursor in the field.
+    const ready = async () => {
+      await line('title').click()
+      if (
+        await page.locator('#deck-title').evaluate((el) => el.matches(':focus'))
+      )
+        return true
+      if ((await openLines()).length) await line('title').click()
+      return false
+    }
+    await expect.poll(ready).toBe(true)
+
+    await page.keyboard.type(' again')
+    expect(await seen.title.innerText()).toBe('Talk again')
+
+    await line('description').click()
+    expect(await openLines()).toEqual(['description'])
+    expect(await line('title').innerText()).toContain('保存していません')
+    await page.keyboard.type('What it was about')
+    expect(await seen.description.innerText()).toBe('What it was about')
+
+    // Given up: the description alone goes back, and the title is still there.
+    await page.getByRole('button', { name: 'やめる' }).click()
+    expect(await openLines()).toEqual([])
+    await expect.poll(() => seen.description.isVisible()).toBe(false)
+    expect(await seen.title.innerText()).toBe('Talk again')
+
+    // Saved from the line of the description, with the title that was typed.
+    await line('description').click()
+    await page.keyboard.type('Written later')
+    await page.getByRole('button', { name: '保存する' }).click()
+    await page.waitForURL('**/my/slides/talk?metadata=saved')
+    expect(await line('title').innerText()).toContain('Talk again')
+    expect(await line('description').innerText()).toContain('Written later')
   } finally {
     await page.context().close()
   }

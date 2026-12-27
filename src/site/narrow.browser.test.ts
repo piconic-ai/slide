@@ -194,26 +194,44 @@ test.each(PAGES)(
   'F03-AC11: Given %s with long, unbroken titles on a 375px screen, When it settles, Then nothing runs past the screen',
   async (_name, path, signedIn) => {
     const page = await settled(path, 375, signedIn)
-    const measured = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth,
-      // What sticks out, to name it when the test fails.
-      wide: [...document.querySelectorAll('body *')]
-        // A closed menu's items keep a box but are not drawn, and a row
-        // that slides sideways by itself (a profile's tabs, the top page's
-        // newest people) holds what it hides inside its own box.
-        .filter(
-          (element) =>
-            element.checkVisibility() &&
-            element.getBoundingClientRect().right > 375.5 &&
-            !element.parentElement?.closest('.profile-tabs, .newcomers') &&
-            // The line of a large name runs on unseen, so that it never breaks.
-            !element.matches('.poster-name > * > span'),
+    const measured = await page.evaluate(() => {
+      // A long title can extend past its visible, clipped box.
+      const clippedTitle = (element: Element) => {
+        if (
+          !element.matches('#title summary span, [data-deck-frame="look"] span')
         )
-        .map((element) =>
-          `${element.tagName.toLowerCase()}.${element.className}`.slice(0, 60),
-        )
-        .slice(0, 5),
-    }))
+          return false
+        for (let box = element.parentElement; box; box = box.parentElement) {
+          if (['hidden', 'clip'].includes(getComputedStyle(box).overflowX))
+            return box.getBoundingClientRect().right <= innerWidth + 0.5
+        }
+        return false
+      }
+      return {
+        scrollWidth: document.documentElement.scrollWidth,
+        // What sticks out, to name it when the test fails.
+        wide: [...document.querySelectorAll('body *')]
+          // A closed menu's items keep a box but are not drawn, and a row
+          // that slides sideways by itself (a profile's tabs, the top page's
+          // newest people) holds what it hides inside its own box.
+          .filter(
+            (element) =>
+              element.checkVisibility() &&
+              element.getBoundingClientRect().right > 375.5 &&
+              !element.parentElement?.closest('.profile-tabs, .newcomers') &&
+              // The line of a large name runs on unseen, so that it never breaks.
+              !element.matches('.poster-name > * > span') &&
+              !clippedTitle(element),
+          )
+          .map((element) =>
+            `${element.tagName.toLowerCase()}.${element.className}`.slice(
+              0,
+              60,
+            ),
+          )
+          .slice(0, 5),
+      }
+    })
     expect(measured).toEqual({ scrollWidth: 375, wide: [] })
     await page.close()
   },
@@ -349,15 +367,32 @@ test.each([
   20000,
 )
 
-test('F03-AC40, F22-AC45, F52-AC13: Given one slide’s page at 1280px and 375px, When it settles, Then the frames stack in one column, the delete label sits just above its field, and nothing runs past the screen, nor at 320px, where the colours stand in three columns with every name whole', async () => {
-  // A slide never published has every frame, the URL's among them.
-  const page = await open('/my/slides/draft', 1280, true)
+test('F03-AC259, F22-AC45, F52-AC14: Given a draft, When editing at desktop and phone widths, Then the reader view is beside or above the items, the delete label is close to its field and all twelve colour names fit in three columns at 320px', async () => {
+  const page = await open('/my/slides/draft?item=delete', 1280, true)
   await atBothWidths(page, async (width) => {
+    const look = await boxOf(page, '[data-deck-frame="look"]')
+    const items = await boxOf(page, '.edit-items')
+    if (width >= 961) {
+      expect(look?.right).toBeLessThanOrEqual(items!.left)
+      expect(look?.bottom).toBeGreaterThan(items!.top)
+    } else {
+      expect(look?.bottom).toBeLessThanOrEqual(items!.top)
+    }
     const boxes = await page.evaluate(() =>
-      ['title', 'slide', 'share-url', 'colours', 'delete'].map((name) => {
+      [
+        'publication',
+        'version',
+        'title',
+        'description',
+        'url',
+        'colours',
+        'article',
+        'links',
+        'delete',
+      ].map((name) => {
         const box = document
-          .querySelector(`[data-deck-frame="${name}"]`)
-          ?.getBoundingClientRect()
+          .querySelector(`[data-deck-frame="${name}"]`)!
+          .getBoundingClientRect()
         return {
           name,
           left: Math.round(box?.left ?? -1),
@@ -383,6 +418,12 @@ test('F03-AC40, F22-AC45, F52-AC13: Given one slide’s page at 1280px and 375px
     expect(new Set(boxes.map((box) => box.top)).size).toBe(boxes.length)
     if (width > 375) return
     await page.setViewportSize({ width: 320, height: 800 })
+    await page.locator('#colours > summary').click()
+    expect(
+      await page
+        .locator('details.edit-item[open]')
+        .evaluateAll((items) => items.map((item) => item.id)),
+    ).toEqual(['colours'])
     const pairs = await page.locator('.colour-pair').evaluateAll((all) =>
       all.map((pair) => {
         const name = document.createRange()
@@ -402,7 +443,7 @@ test('F03-AC40, F22-AC45, F52-AC13: Given one slide’s page at 1280px and 375px
 }, 20000)
 
 test('F29-AC31: Given a slide with an event link on a 375px screen, When its page settles, Then the kind and “remove” share the first line of the row, the title and site take the whole row under them, and nothing runs past the screen', async () => {
-  const page = await open('/my/slides/more-0', 375, true)
+  const page = await open('/my/slides/more-0?item=links', 375, true)
   const row = page.locator('.link-rows .link-row').first()
   const box = async (selector: string) =>
     (await row.locator(selector).first().boundingBox())!
@@ -887,56 +928,27 @@ const boxOf = (page: Page, selector: string) =>
       : null
   }, selector)
 
-/**
- * How many rows the visible parts inside a frame stand in: parts whose
- * middles are within half the smallest part's height of each other are one
- * row. A count of rows does not depend on the font the machine has.
- */
-const rowsIn = (page: Page, parts: string) =>
-  page.evaluate((selector) => {
-    const boxes = [...document.querySelectorAll(selector)]
-      .filter((element) => element.getClientRects().length > 0)
-      .map((element) => element.getBoundingClientRect())
-      .filter((box) => box.height > 0)
-    if (boxes.length === 0) return 0
-    const tolerance = Math.min(...boxes.map((box) => box.height)) / 2
-    const middles = boxes
-      .map((box) => box.top + box.height / 2)
-      .sort((a, b) => a - b)
-    let rows = 1
-    for (let index = 1; index < middles.length; index++)
-      if ((middles[index] ?? 0) - (middles[index - 1] ?? 0) > tolerance) rows++
-    return rows
-  }, parts)
-
-test('F02-AC58, F02-AC59 and F02-AC66: Given the slide frame of a slide never published at 1280px and 375px, When it settles, Then the first row has the tag beside the name and ends with its one button at the right (under the rest on a narrow screen), and on a wide screen the drop zone is 96px high or lower', async () => {
+test('F02-AC74 and F02-AC79: Given a draft, When editing on desktop and phone, Then publication contains the state, date and one publish button, and the desktop drop zone is at most 96px tall', async () => {
   const page = await open('/my/slides/draft', 1280, true)
   await atBothWidths(page, async (width) => {
-    const row = '[data-deck-frame="slide"] .version-row'
-    const name = await boxOf(page, `${row} .version-row-kind`)
-    const chip = await boxOf(page, `${row} .status-chip`)
-    const button = await boxOf(page, `${row} form button`)
-    const box = await boxOf(page, row)
-    expect(name && chip && button && box).toBeTruthy()
-    // F02-AC58: the tag sits beside the name; on a narrow screen it may
-    // wrap under it, inside the same block, never past the row.
-    if (width === 1280) {
-      expect(chip?.left).toBeGreaterThan(name?.right ?? 0)
-      expect(
-        Math.abs((chip?.middle ?? 0) - (name?.middle ?? 99)),
-      ).toBeLessThanOrEqual(2)
-    } else {
-      expect(chip?.right).toBeLessThanOrEqual(box?.right ?? 0)
-      // The button wraps under the name, the tag and the date.
-      const text = await boxOf(page, `${row} .version-row-text`)
-      expect(button?.top).toBeGreaterThanOrEqual(text?.bottom ?? 0)
+    const row = page.locator(
+      '[data-deck-frame="publication"] .version-line[data-version-row="unpublished"]',
+    )
+    expect(await row.locator('.status-chip').innerText()).toBe(
+      'まだ公開していません',
+    )
+    expect(await row.locator('.edit-row-note').innerText()).toMatch(
+      /\d+月\d+日の版/,
+    )
+    expect(await row.getByRole('button').allInnerTexts()).toEqual(['公開する'])
+    const bounds = (await row.boundingBox())!
+    for (const selector of ['.status-chip', 'time', 'button']) {
+      const part = (await row.locator(selector).boundingBox())!
+      expect(part.x).toBeGreaterThanOrEqual(bounds.x)
+      expect(part.x + part.width).toBeLessThanOrEqual(bounds.x + bounds.width)
     }
-    expect(
-      Math.abs((box?.right ?? 0) - (button?.right ?? 99)),
-    ).toBeLessThanOrEqual(1)
     if (width === 1280) {
-      expect(button?.left).toBeGreaterThan(chip?.right ?? 0)
-      const zone = await boxOf(page, '[data-deck-frame="slide"] .drop-zone')
+      const zone = await boxOf(page, '[data-deck-frame="version"] .drop-zone')
       expect(zone?.height).toBeLessThanOrEqual(96)
     }
     expect(
@@ -946,13 +958,17 @@ test('F02-AC58, F02-AC59 and F02-AC66: Given the slide frame of a slide never pu
 }, 20000)
 
 test.each([1280, 375])(
-  'F02-AC67: Given a slide whose first upload never arrived, on a %ipx screen, When its page opens, Then the slide frame has no rows and a drop zone 160px high or more, and nothing runs past the screen',
+  'F02-AC79: Given a slide whose first upload never arrived, on a %ipx screen, When its page opens, Then the slide frame has no rows and a drop zone 160px high or more, and nothing runs past the screen',
   async (width) => {
     const page = await open('/my/slides/empty', width, true)
     expect(
-      await page.locator('[data-deck-frame="slide"] .version-row').count(),
+      await page
+        .locator(
+          '[data-deck-frame="publication"], .version-line[data-version-row]',
+        )
+        .count(),
     ).toBe(0)
-    const zone = await boxOf(page, '[data-deck-frame="slide"] .drop-zone')
+    const zone = await boxOf(page, '[data-deck-frame="version"] .drop-zone')
     expect(zone?.height).toBeGreaterThanOrEqual(160)
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -963,24 +979,24 @@ test.each([1280, 375])(
 )
 
 test.each([1280, 375])(
-  'F22-AC46: Given a slide never published on a %ipx screen, When its page opens, Then the URL frame is one small row with a link of 44px or more, a press opens the field after the start of the URL inside the frame, and nothing runs past the screen',
+  'F22-AC62: Given a slide never published on a %ipx screen, When its page opens, Then the URL frame is one small row with a summary of 44px or more, a press opens the field after the start of the URL inside the frame, and nothing runs past the screen',
   async (width) => {
     const page = await open('/my/slides/draft', width, true)
-    const frame = page.locator('[data-deck-frame="share-url"]')
+    const frame = page.locator('[data-deck-frame="url"]')
     expect(await frame.locator('#url-name').isVisible()).toBe(false)
     const summary = frame.locator('summary')
     expect((await summary.boundingBox())?.height).toBeGreaterThanOrEqual(44)
     // One row: under twice as tall as the link it holds.
-    expect(
-      (await boxOf(page, '[data-deck-frame="share-url"]'))?.height,
-    ).toBeLessThan(2 * ((await summary.boundingBox())?.height ?? 0))
+    expect((await boxOf(page, '[data-deck-frame="url"]'))?.height).toBeLessThan(
+      2 * ((await summary.boundingBox())?.height ?? 0),
+    )
     await summary.click()
     expect(await frame.locator('#url-name').isVisible()).toBe(true)
     const field = await page.evaluate(() => {
       const box = (selector: string) =>
         document.querySelector(selector)?.getBoundingClientRect()
       const wrap = box('.prefixed-field')
-      const frame = box('[data-deck-frame="share-url"]')
+      const frame = box('[data-deck-frame="url"]')
       return {
         inside: (wrap?.right ?? 0) <= (frame?.right ?? 0),
         inputWidth: box('#url-name')?.width ?? 0,
@@ -1028,30 +1044,48 @@ test.each([1280, 375])(
 )
 
 test.each([1280, 375])(
-  'F26-AC93: Given the article frame of a slide on a %ipx screen, When there is none and When there is a draft, Then with none it is one row (two on a narrow screen), and with a draft at most two rows on a wide screen and four on a narrow one, and nothing runs past the screen',
+  'F26-AC127: Given an empty article or a draft on a %ipx screen, When editing, Then the article row shows its state and actions without horizontal overflow',
   async (width) => {
-    const parts = (frame: string) =>
-      `${frame} h2, ${frame} .status-chip, ${frame} .article-frame-info, ${frame} .article-frame-actions a, ${frame} .article-frame-actions button`
-    const frame = '[data-deck-frame="article"]'
-    const empty = await open('/my/slides/more-0', width, true)
-    expect(await rowsIn(empty, parts(frame))).toBeLessThanOrEqual(
-      width === 1280 ? 1 : 2,
-    )
-    await empty.close()
-
-    const withDraft = await open('/my/slides/draft', width, true)
-    expect(await rowsIn(withDraft, parts(frame))).toBeLessThanOrEqual(
-      width === 1280 ? 2 : 4,
-    )
-    const heading = await boxOf(withDraft, `${frame} h2`)
-    const chip = await boxOf(withDraft, `${frame} .status-chip`)
-    expect(
-      Math.abs((heading?.middle ?? 0) - (chip?.middle ?? 99)),
-    ).toBeLessThanOrEqual(1)
-    expect(
-      await withDraft.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(width)
-    await withDraft.close()
+    for (const [slug, draft] of [
+      ['more-0', false],
+      ['draft', true],
+    ] as const) {
+      const page = await open('/my/slides/' + slug, width, true)
+      const row = page.locator('[data-deck-frame="article"]')
+      expect(await row.locator('h2').innerText()).toBe('記事')
+      const body = row.locator('.edit-row-body')
+      expect(await body.getByRole('link').allInnerTexts()).toEqual([
+        draft ? '記事を編集する' : '記事を書く',
+      ])
+      expect(await body.getByRole('button').allInnerTexts()).toEqual(
+        draft ? ['記事を公開する'] : [],
+      )
+      if (draft) {
+        expect(await body.locator('.status-chip:visible').innerText()).toBe(
+          '下書き',
+        )
+        expect(await body.innerText()).toMatch(/1月1日.*\d+\s*(?:文字|字)/s)
+      } else {
+        expect(await body.innerText()).toContain('まだありません')
+        expect(await body.locator('.status-chip').count()).toBe(0)
+      }
+      expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(
+        0,
+      )
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(width)
+      if (width === 375) {
+        await page.setViewportSize({ width: 320, height: 800 })
+        expect(
+          await row.evaluate((el) => el.scrollWidth - el.clientWidth),
+        ).toBe(0)
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBe(320)
+      }
+      await page.close()
+    }
   },
   20000,
 )

@@ -9,7 +9,7 @@ export default defineArticle({
     title: '記事を公開する、公開を止める',
     lead: () => (
       <>
-        「記事」の枠の「記事を公開する」を押すと記事が公開され、「記事の公開を止める」を押すと止まります。
+        スライドの編集の画面の「記事」で「記事を公開する」を押すと記事が公開され、「記事の公開を止める」を押すと止まります。
       </>
     ),
     body: () => (
@@ -19,7 +19,7 @@ export default defineArticle({
           でそのまま確かめられます。
         </li>
         <li>
-          スライドの編集の画面の「記事」の枠で「記事を公開する」を押すと、スライドが一般公開されている間だけ、viewer
+          「記事を公開する」を押すと、スライドが一般公開されている間だけ、viewer
           のスライドの下に載ります(編集の画面の入力欄ではなく、保存済みの本文が公開されます)。
         </li>
         <li>
@@ -35,8 +35,8 @@ export default defineArticle({
     title: 'Publish an article, or stop publishing it',
     lead: () => (
       <>
-        Press “Publish the article” in the “Article” area to publish it, and
-        “Stop publishing the article” to stop.
+        On the slide’s edit page, press “Publish the article” beside “Article”
+        to publish it, and “Stop publishing the article” to stop.
       </>
     ),
     body: () => (
@@ -46,10 +46,9 @@ export default defineArticle({
           you see it in the viewer, as readers would.
         </li>
         <li>
-          Press “Publish the article” in the “Article” area of the slide’s edit
-          page, and it appears under the slides in the viewer for as long as the
-          slides are public. What is published is the text that was saved, not
-          what is still in the box on the edit page.
+          Press “Publish the article”, and it appears under the slides in the
+          viewer for as long as the slides are public. What is published is the
+          text that was saved, not what is still in the box on the edit page.
         </li>
         <li>
           What you change after publishing is saved by itself as an edit of its

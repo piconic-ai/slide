@@ -1,18 +1,21 @@
 /** @jsxImportSource hono/jsx */
 import { SlideColourChoice } from '@/components/SlideColourChoice'
+import { SlideColoursValue } from '@/components/SlideColoursValue'
 import { routeOf } from '@/zero/shared'
 import { messages, type Lang } from '../site/i18n'
+import { editItem } from './edit-item'
+import type { OpeningItem } from './edit-items'
 import { SLIDE_COLOURS, type SlideColours } from './slide-colours'
 import { slideColourNames } from './slide-colour-names'
 
 const text = messages({
   ja: {
-    heading: 'スライドの色',
+    heading: '色',
     save: '保存する',
     failed: '色を保存できませんでした。もう一度選んでください。',
   },
   en: {
-    heading: 'Slide colors',
+    heading: 'Colors',
     save: 'Save',
     failed: 'The colors were not saved. Choose them again.',
   },
@@ -26,29 +29,36 @@ export type ColoursView = Readonly<{
   coverUrl: string | null
 }>
 
-/** The part of a slide's page where its author chooses its colours (F52-AC13). */
-export const coloursFrame = (view: ColoursView, lang: Lang) => {
+/** The line of a slide's page where its author chooses its colours (F52-AC14). */
+export const coloursFrame = (
+  view: ColoursView,
+  open: OpeningItem | null,
+  lang: Lang,
+) => {
   const t = text[lang]
   const names = slideColourNames[lang]
-  return (
-    <section class="panel" data-deck-frame="colours" id="colours">
-      <h2>{t.heading}</h2>
-      <SlideColourChoice
-        __instanceId="SlideColourChoice_deck"
-        action={routeOf('POST /my/slides/:deck/colours', {
-          params: { deck: view.slug },
-        })}
-        legend={t.heading}
-        pairs={SLIDE_COLOURS.map((colours) => ({
-          colours,
-          name: names[colours],
-        }))}
-        chosen={view.colours}
-        title={view.title}
-        coverUrl={view.coverUrl}
-        save={t.save}
-        failed={t.failed}
-      />
-    </section>
+  return editItem(
+    {
+      id: 'colours',
+      name: t.heading,
+      value: <SlideColoursValue chosen={view.colours} names={names} />,
+      open: open === 'colours',
+    },
+    <SlideColourChoice
+      __instanceId="SlideColourChoice_deck"
+      action={routeOf('POST /my/slides/:deck/colours', {
+        params: { deck: view.slug },
+      })}
+      legend={t.heading}
+      pairs={SLIDE_COLOURS.map((colours) => ({
+        colours,
+        name: names[colours],
+      }))}
+      chosen={view.colours}
+      title={view.title}
+      coverUrl={view.coverUrl}
+      save={t.save}
+      failed={t.failed}
+    />,
   )
 }

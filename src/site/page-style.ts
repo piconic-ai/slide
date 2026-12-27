@@ -2282,9 +2282,6 @@ export const pageStyle = html`<style>
   .authorship-flow .steps > li:last-child {
     margin-bottom: 0;
   }
-  .external-source {
-    overflow-wrap: anywhere;
-  }
   .authorship-source {
     overflow-wrap: anywhere;
   }
@@ -2412,14 +2409,8 @@ export const pageStyle = html`<style>
   .panel > h2 {
     margin: 0 0 12px;
   }
-  /* A panel with a ? mark for its help in the top right corner. The mark is
-     28px, and 44px to press; the heading leaves room for it. */
-  .panel-with-help {
-    position: relative;
-  }
-  .panel-with-help > h2 {
-    padding-right: 40px;
-  }
+  /* The ? mark that leads to the help, in the top right corner of what it is
+     about: 28px, and 44px to press. */
   .help-mark {
     position: absolute;
     top: 4px;
@@ -2445,11 +2436,6 @@ export const pageStyle = html`<style>
     font-weight: 700;
     line-height: 1;
   }
-  /* A panel of one row: the mark sits in the middle of the row. */
-  .panel-compact > .help-mark {
-    top: 50%;
-    transform: translateY(-50%);
-  }
   .help-mark:hover,
   .help-mark:focus-visible {
     color: var(--foreground);
@@ -2457,10 +2443,6 @@ export const pageStyle = html`<style>
   .help-mark:hover > span,
   .help-mark:focus-visible > span {
     border-color: var(--foreground);
-  }
-  /* A panel that holds one row: less space above and below it than the others. */
-  .panel-compact {
-    padding-block: 12px;
   }
   .panel > :last-child,
   .panel > form:last-child > :last-child {
@@ -2505,25 +2487,6 @@ export const pageStyle = html`<style>
     border-radius: 0;
     outline: none;
     padding-left: 2px;
-  }
-  /* The way to change the end of a slide's URL: a link that opens the field. */
-  .url-change {
-    margin: 0;
-  }
-  .url-change > summary {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    cursor: pointer;
-    font-weight: 700;
-    font-family: var(--font-head);
-    text-decoration: underline;
-  }
-  .url-change[open] > summary {
-    margin-bottom: 4px;
-  }
-  .url-change > form {
-    margin: 0;
   }
   /* A read-only value with the button that copies it. */
   .copy-row {
@@ -2605,81 +2568,6 @@ export const pageStyle = html`<style>
     flex-wrap: wrap;
     gap: 8px;
   }
-  /*
-   * One slide's page: one column, in the order the author works through it.
-   * The boxes keep their own margins, so the column only spaces the rest.
-   */
-  .deck-page {
-    max-width: 720px;
-  }
-  .deck-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px 16px;
-    margin: 0 0 32px;
-  }
-  .deck-head h1 {
-    flex: 1 1 320px;
-    min-width: 0;
-    margin: 0;
-    font-size: var(--text-medium);
-    line-height: 1.4;
-    overflow-wrap: anywhere;
-  }
-  /* The title and description form: the fields span the panel. */
-  .deck-meta {
-    flex: 1 1 100%;
-    margin: 0;
-  }
-  .deck-meta form {
-    margin: 0;
-  }
-  .deck-meta > [role] {
-    margin: 0 0 16px;
-  }
-  .deck-meta-source {
-    overflow-wrap: anywhere;
-  }
-  .deck-meta-source > button {
-    margin: 0 0 0 8px;
-    padding: 2px 10px;
-  }
-  .deck-meta textarea {
-    resize: vertical;
-  }
-  /* An external slide's buttons: publish or stop, and open it. */
-  .external-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-  }
-  .external-actions > form {
-    margin: 0;
-  }
-  .external-actions > form > button:last-child {
-    margin-top: 0;
-  }
-  .deck-page > [data-deck-frame] {
-    margin-bottom: 32px;
-  }
-  .deck-page > .panel {
-    margin-bottom: 32px;
-  }
-  /*
-   * The slide frame: its notices, then the one or two versions, then the drop
-   * zone for a new one. The zone is low under the rows, its title, button and
-   * note on one line where they fit; it is large only while no version was
-   * received, as dropping is then all the author can do here.
-   */
-  [data-deck-frame='slide'] > h2 + * {
-    margin-top: 0;
-  }
-  [data-deck-frame='slide'] .drop-zone {
-    margin: 16px 0 0;
-  }
   /* Over a list the frame is one line, for the list to begin near the top. */
   @media (min-width: 761px) {
     .drop-zone-row .drop-frame {
@@ -2702,82 +2590,6 @@ export const pageStyle = html`<style>
     .drop-zone-row .drop-refusal {
       order: -1;
     }
-  }
-  .drop-zone-low .drop-frame {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 2px 12px;
-    padding: 6px 16px;
-    text-align: start;
-  }
-  .drop-zone-low .drop-mark {
-    width: 28px;
-    height: 28px;
-  }
-  .drop-zone-low :is(.drop-refusal, .drop-note, .progress, .drop-status) {
-    flex-basis: 100%;
-  }
-  .drop-zone-low .drop-over {
-    grid-auto-flow: column;
-    align-items: center;
-    justify-content: center;
-  }
-  .drop-zone-first .drop-frame {
-    min-height: 160px;
-  }
-  .version-rows {
-    list-style: none;
-    margin: 16px 0 0;
-    padding: 0;
-    border-top: 1px solid var(--border);
-  }
-  .version-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
-    padding: 14px 0;
-    border-bottom: 1px solid var(--border);
-  }
-  /* The row's button keeps to the right end, also when it wraps under. */
-  .version-row form {
-    margin: 0 0 0 auto;
-  }
-  .version-row form > button {
-    margin-top: 0;
-  }
-  .version-row-text {
-    flex: 1 1 240px;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  /* The version's name, with the publication tag beside it on the first row. */
-  .version-row-name {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 8px;
-  }
-  .version-row-kind {
-    font-weight: 700;
-    font-family: var(--font-head);
-  }
-  /*
-   * On a narrow screen the name, its tag and the date take the whole line,
-   * and "view" and the button go under them.
-   */
-  @media (max-width: 599px) {
-    .version-row-text {
-      flex-basis: 100%;
-    }
-  }
-  .version-row-date {
-    color: var(--muted-foreground);
-    font-size: var(--text-note);
   }
   /* The slides of "Export your data": a group each, not a table. */
   .export-slides {

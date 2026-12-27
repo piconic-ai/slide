@@ -291,16 +291,18 @@ describe('the figures of the new articles are the code’s', () => {
 describe('the article on deleting slides', () => {
   test('F36-AC56: Given the article in each language, When it is read, Then the steps use the words of the deletion frame, and what deleting does is said', async () => {
     for (const lang of LANGS) {
-      const frame = plainText(
-        String(deletionFrame({ deck: 'talk', confirm: 'talk' }, lang)),
+      const html = String(
+        deletionFrame({ deck: 'talk', confirm: 'talk' }, null, lang),
       )
+      const frame = plainText(html)
+      expect(html).toContain(lang === 'ja' ? '>削除</h2>' : '>Delete</h2>')
       const { lead, body } = await render('slides/delete-slide', lang)
       const text = plainText(`${lead}${body}`)
       expect(body, lang).toContain('<ol>')
       const words =
         lang === 'ja'
-          ? ['スライドを削除', '確認のため、URL の末尾']
-          : ['Delete these slides', 'To confirm, type the end of the URL']
+          ? ['削除', '確認のため、URL の末尾']
+          : ['Delete', 'To confirm, type the end of the URL']
       for (const word of words) {
         expect(frame, `${lang} frame`).toContain(word)
         expect(text, `${lang} article`).toContain(word)
@@ -321,10 +323,10 @@ describe('the article on deleting slides', () => {
     expect(numbers.deletedFilesHours).toBe(hours)
     const frame = {
       ja: plainText(
-        String(deletionFrame({ deck: 'talk', confirm: 'talk' }, 'ja')),
+        String(deletionFrame({ deck: 'talk', confirm: 'talk' }, null, 'ja')),
       ),
       en: plainText(
-        String(deletionFrame({ deck: 'talk', confirm: 'talk' }, 'en')),
+        String(deletionFrame({ deck: 'talk', confirm: 'talk' }, null, 'en')),
       ),
     }
     expect(frame.ja).toContain(`${hours} 時間ほど後に消えます`)

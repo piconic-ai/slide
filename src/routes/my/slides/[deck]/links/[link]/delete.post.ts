@@ -1,9 +1,9 @@
-import { routeOf } from '@/zero/shared'
 import { privatePage } from '../../../../../../site/private-page-routes'
 import { csrf } from 'hono/csrf'
 import { defineHandler } from '@/zero/server'
 import { z } from 'zod'
 import { requireOwner } from '../../../../../../auth/owner-middleware'
+import { itemPath } from '../../../../../../decks/edit-items'
 import { deckTitles, notFoundBody } from '../../../../../../decks/pages'
 import { resolveDeck } from '../../../../../../decks/store'
 import { langOf } from '../../../../../../site/lang'
@@ -28,8 +28,5 @@ export default defineHandler({
     ownerUserId,
     linkId: param.link,
   })
-  return c.redirect(
-    routeOf('GET /my/slides/:deck', { params: { deck: deck.slug } }) + '#links',
-    303,
-  )
+  return c.redirect(itemPath(deck.slug, 'links'), 303)
 })

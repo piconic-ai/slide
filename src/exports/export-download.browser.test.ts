@@ -100,6 +100,8 @@ test.each([
       } finally {
         await lease.release()
       }
+      if (!(await link.isVisible()))
+        await page.locator('#downloads > summary').click()
       const receiving = page.waitForEvent('download')
       await link.click()
       const download = await receiving

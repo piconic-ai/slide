@@ -10,6 +10,7 @@ import {
 import { csrf } from 'hono/csrf'
 import { defineHandler } from '@/zero/server'
 import { requireOwner } from '../../../../auth/owner-middleware'
+import { itemPath } from '../../../../decks/edit-items'
 import { resolveDeck } from '../../../../decks/store'
 import { deckPathSchema } from '../../../../decks/shared-routes'
 
@@ -24,7 +25,7 @@ export default defineHandler({ param: deckPathSchema })(
     const owner = c.get('owner').userId
     const deck = await resolveDeck(c.env.DB, owner, param.deck)
     if (!deck) return c.notFound()
-    const back = (notice: MetadataNotice) =>
+    const back = (notice: Exclude<MetadataNotice, 'invalid'>) =>
       c.redirect(
         routeOf('GET /my/slides/:deck', {
           params: { deck: deck.slug },
@@ -38,7 +39,13 @@ export default defineHandler({ param: deckPathSchema })(
         return c.notFound()
       return back('reverted')
     }
-    if (form.kind !== 'changes') return back(form.kind)
+    // The line whose words were refused is open again, with the reason above.
+    if (form.kind === 'invalid')
+      return c.redirect(
+        itemPath(deck.slug, form.field, { metadata: 'invalid' }),
+        303,
+      )
+    if (form.kind === 'unchanged') return back('unchanged')
     if (!(await saveDeckMetadata(c.env.DB, deck.id, owner, form.changes)))
       return c.notFound()
     return back('saved')

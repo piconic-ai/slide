@@ -59,7 +59,7 @@ export default defineArticle({
             では、「この URL の集まりは、まだありません」と出ます。
           </li>
           <li>
-            自分のスライドが並ぶページは、スライドの編集の画面の「このスライドが並ぶページ」の枠で確かめられます。コミュニティに入ったリンクは、コミュニティのページの「リンク」のタブにも並びます。
+            自分のスライドが並ぶページは、スライドの編集の画面で「関連リンク」を開くと、「このスライドが並ぶページ」で確かめられます。コミュニティに入ったリンクは、コミュニティのページの「リンク」のタブにも並びます。
           </li>
         </ol>
         <h2>外したいとき</h2>
@@ -135,9 +135,9 @@ export default defineArticle({
             gathered, the page says “Nothing is gathered at this URL yet”.
           </li>
           <li>
-            The “Pages this slide appears on” area on the edit page shows the
-            pages your slides are on. A link a community holds is also listed on
-            the “Links” tab of the community’s page.
+            “Pages this slide appears on”, inside “Related links” on the edit
+            page, shows the pages your slides are on. A link a community holds
+            is also listed on the “Links” tab of the community’s page.
           </li>
         </ol>
         <h2>Taking slides off</h2>

@@ -1,0 +1,351 @@
+/*
+ * The page of one of the author's slides (F03-AC256 to F03-AC259): what readers
+ * see, and beside it a line for each thing that can be changed.
+ */
+.deck-page > h1 {
+  margin: 4px 0 24px;
+}
+.edit-notices > * {
+  margin: 0 0 20px;
+}
+.edit-columns {
+  display: grid;
+  gap: 32px;
+}
+@media (min-width: 961px) {
+  .edit-columns {
+    grid-template-columns: minmax(0, 470px) minmax(0, 1fr);
+    gap: clamp(36px, 5.4vw, 70px);
+    align-items: start;
+  }
+  /* It stays in sight while what it shows is changed further down. */
+  .edit-look {
+    position: sticky;
+    top: 16px;
+  }
+  .edit-look-head {
+    margin-top: -12px;
+  }
+}
+
+/* The top of the slide's page, made small. */
+.edit-look-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 4px;
+  font: 700 var(--text-note) / 1.4 var(--font-head);
+}
+.edit-look-head a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.edit-look-page {
+  container-type: inline-size;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.edit-look-stage {
+  position: relative;
+  aspect-ratio: 470 / 290;
+  overflow: hidden;
+}
+.edit-look-stage::before,
+.edit-look-stage::after {
+  content: '';
+  position: absolute;
+  width: 102%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.edit-look-stage::before {
+  left: -38%;
+  top: -83%;
+  background: var(--slide-author);
+}
+.edit-look-stage::after {
+  right: -43%;
+  bottom: -114%;
+  background: var(--slide-reader);
+}
+.edit-look-stage > .slide-face {
+  position: absolute;
+  z-index: 1;
+  left: 9.4%;
+  top: 12%;
+  width: 81.2%;
+}
+.edit-look-title {
+  margin: 14px 9.4cqw 0;
+  font: 800 clamp(20px, 5.4cqw, 25px) / 1.35 var(--font-head);
+  word-break: auto-phrase;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.edit-look-description {
+  margin: 8px 9.4cqw 0;
+  font-size: var(--text-note);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.edit-look-page > :last-child {
+  margin-bottom: 22px;
+}
+.edit-look-title:has(+ [hidden]) {
+  margin-bottom: 22px;
+}
+
+/* The lines: the name, what it is now, and what can be done with it. */
+.edit-items {
+  --name: 134px;
+  border-top: var(--line) solid var(--foreground);
+}
+.edit-item {
+  border-bottom: 1px solid var(--border);
+}
+.edit-item > summary,
+.edit-row {
+  display: grid;
+  grid-template-columns: var(--name) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 20px;
+  box-sizing: border-box;
+  min-height: 68px;
+  padding: 8px 0;
+}
+.edit-item > summary {
+  grid-template-columns: var(--name) minmax(0, 1fr) 20px;
+  list-style: none;
+  cursor: pointer;
+}
+.edit-item > summary::-webkit-details-marker {
+  display: none;
+}
+/* The way into a line: two sides of a turned square. */
+.edit-item > summary::after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  margin: 0 4px 4px 5px;
+  border: solid currentColor;
+  border-width: 0 2.6px 2.6px 0;
+  transform: rotate(45deg);
+}
+.edit-item[open] > summary::after {
+  margin: 6px 4px 0 5px;
+  transform: rotate(225deg);
+}
+.edit-item-name {
+  margin: 0;
+  font: 700 var(--text-label) / 1.4 var(--font-head);
+  white-space: nowrap;
+}
+#delete .edit-item-name {
+  color: var(--destructive);
+}
+@media (hover: hover) {
+  .edit-item > summary:hover .edit-item-name {
+    text-decoration: underline;
+  }
+}
+.edit-item-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.edit-item-value [data-none],
+.edit-row-note {
+  color: var(--muted-foreground);
+}
+.edit-item-value [data-unsaved] {
+  color: var(--destructive);
+  font-weight: 700;
+}
+/* The field says it while the line is open. */
+.edit-item:is(#title, #description, #url)[open] .edit-item-value {
+  visibility: hidden;
+}
+.edit-item-body {
+  padding: 4px 0 26px calc(var(--name) + 20px);
+}
+.edit-item-body > :first-child,
+.edit-item-body form {
+  margin-top: 0;
+}
+.edit-item-body form,
+.edit-item-body > :last-child {
+  margin-bottom: 0;
+}
+.edit-item-body textarea {
+  resize: vertical;
+}
+.edit-item-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+.edit-item-buttons > button {
+  margin: 0;
+}
+.deck-meta-source {
+  overflow-wrap: anywhere;
+}
+.deck-meta-source > button {
+  margin: 0 0 0 8px;
+}
+.edit-item-note {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.edit-item-note > p {
+  margin: 0;
+}
+.edit-item-part {
+  margin-top: 28px;
+}
+.edit-item-part > h3 {
+  margin: 0 0 8px;
+  font: 700 var(--text-label) / 1.5 var(--font-head);
+}
+
+/* A line with its buttons at hand. Its name stands by the first of what it has. */
+.edit-row {
+  align-items: start;
+}
+.edit-row-name {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.edit-row-name,
+.edit-row-body {
+  min-height: 52px;
+}
+.deck-page .help-mark {
+  position: static;
+}
+.edit-row-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+}
+.edit-row-text {
+  flex: 1 1 200px;
+  min-width: 0;
+  margin: 0;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.edit-row-body form,
+.edit-row-body form > button {
+  margin: 0;
+}
+.version-line {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+/* What a new version is dropped on: the line itself, with the button at its end;
+   the edge shows while a file is held over it. */
+.edit-row .drop-zone {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin: 0;
+}
+.edit-row .drop-zone-low .drop-frame {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  min-height: 52px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: start;
+}
+.edit-row .drop-zone-low :is(.drop-mark, .drop-or) {
+  display: none;
+}
+.edit-row .drop-zone-low .drop-title {
+  flex: 1 1 200px;
+  margin: 0;
+  font: inherit;
+  line-height: 1.7;
+}
+.edit-row .drop-zone-low[data-busy] .drop-title,
+.edit-row .drop-zone-low[data-picked] .drop-title {
+  font: 700 var(--text-label) / 1.5 var(--font-head);
+}
+.edit-row
+  .drop-zone-low
+  :is(.drop-refusal, .drop-note, .progress, .drop-status) {
+  flex-basis: 100%;
+  margin: 0;
+}
+.edit-row .drop-zone-low .drop-over {
+  inset: -9px -12px;
+}
+/* A finger cannot drop: the button is all there is, at the end as elsewhere. */
+@media (hover: none) {
+  .edit-row .drop-zone-low:not([data-busy], [data-picked]) .drop-title {
+    display: none;
+  }
+  .edit-row .drop-zone-low [data-drop-choose] {
+    margin-left: auto;
+  }
+}
+.drop-zone-first .drop-frame {
+  min-height: 160px;
+}
+
+@media (max-width: 760px) {
+  .deck-page > h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .edit-items {
+    --name: 100px;
+  }
+  .edit-item > summary,
+  .edit-row {
+    gap: 4px 10px;
+    min-height: 62px;
+  }
+  .edit-item-body {
+    padding-left: 0;
+  }
+  .edit-row-text,
+  .edit-row .drop-zone-low .drop-title {
+    flex-basis: 92px;
+  }
+  /* The state on one line, and of which version it is under it. */
+  .version-line .edit-row-text {
+    min-width: min-content;
+  }
+  .version-line .status-chip {
+    display: table;
+    margin-bottom: 2px;
+    white-space: nowrap;
+  }
+  .edit-item-buttons > button {
+    width: auto;
+  }
+}

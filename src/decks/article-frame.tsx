@@ -9,6 +9,7 @@ import { stateOf, type ArticleState } from '../articles/article'
 import { editorText as text } from '../articles/editor-text'
 import { MAX_ARTICLE_CHARS } from '../articles/markdown'
 import type { StoredArticle } from '../articles/store'
+import { editRow } from './edit-item'
 
 /** What the page of one slide knows of its article. */
 export type ArticleSummary = Readonly<{
@@ -33,7 +34,7 @@ const stateChips = (state: ArticleState, lang: Lang) =>
   )
 
 /**
- * The frame on the page of one slide: whether it has an article, in what
+ * The line on the page of one slide: whether it has an article, in what
  * state, when it was saved and how long it is, and the way to the editing
  * page.
  */
@@ -45,42 +46,44 @@ export function articleFrame(
   const t = text[lang]
   const article = summary?.article ?? null
   const state = stateOf(article)
-  return (
-    <section
-      class="panel panel-compact panel-with-help"
-      data-deck-frame="article"
-    >
-      <FrameHelpMark mark="deck-article" lang={lang} />
-      <div class="article-frame-head">
-        <h2>{t.heading}</h2>
-        {stateChips(state, lang)}
+  return editRow(
+    {
+      frame: 'article',
+      name: t.heading,
+      help: <FrameHelpMark mark="deck-article" lang={lang} />,
+    },
+    <>
+      <p class="edit-row-text">
         {summary ? (
-          <span class="article-frame-info">
-            {t.lastSaved(
-              dayFormats[lang].format(
-                new Date(summary.article.updatedAt * 1000),
-              ),
-            )}
-            ·
-            {t.length(
-              numbers.format(summary.length),
-              numbers.format(MAX_ARTICLE_CHARS),
-            )}
-          </span>
-        ) : null}
-        <div class="article-frame-actions">
-          <a
-            class="button-secondary"
-            href={routeOf('GET /my/slides/:deck/article', {
-              params: { deck: slug },
-            })}
-          >
-            {article ? frameText[lang].edit : frameText[lang].write}
-          </a>
-          {article ? publicationForm(slug, article, state, lang) : null}
-        </div>
-      </div>
-    </section>
+          <>
+            {stateChips(state, lang)}{' '}
+            <span class="edit-row-note">
+              {t.lastSaved(
+                dayFormats[lang].format(
+                  new Date(summary.article.updatedAt * 1000),
+                ),
+              )}
+              ·
+              {t.length(
+                numbers.format(summary.length),
+                numbers.format(MAX_ARTICLE_CHARS),
+              )}
+            </span>
+          </>
+        ) : (
+          <span class="edit-row-note">{frameText[lang].none}</span>
+        )}
+      </p>
+      <a
+        class="button-secondary"
+        href={routeOf('GET /my/slides/:deck/article', {
+          params: { deck: slug },
+        })}
+      >
+        {article ? frameText[lang].edit : frameText[lang].write}
+      </a>
+      {article ? publicationForm(slug, article, state, lang) : null}
+    </>,
   )
 }
 
@@ -117,10 +120,12 @@ function publicationForm(
 
 const frameText = messages({
   ja: {
+    none: 'まだありません',
     edit: '記事を編集する',
     write: '記事を書く',
   },
   en: {
+    none: 'Not written yet',
     edit: 'Edit the article',
     write: 'Write the article',
   },

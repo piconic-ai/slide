@@ -68,7 +68,10 @@ describe('parseMetadataForm', () => {
     ['a missing description', { description: undefined }],
     ['a file instead of text', { title: new Blob(['x']) }],
   ])('Given %s, When the form is read, Then it is refused', (_, fields) => {
-    expect(parseMetadataForm(form(fields))).toEqual({ kind: 'invalid' })
+    expect(parseMetadataForm(form(fields))).toEqual({
+      kind: 'invalid',
+      field: 'description' in fields ? 'description' : 'title',
+    })
   })
 
   it('Given an unchanged registered title over 200 characters, When only the description is edited, Then the description is saved', () => {
@@ -135,7 +138,10 @@ describe('parseMetadataForm, reverting', () => {
   it.each(['', 'TITLE', 'slug', ['title']])(
     'Given a revert of %j, When the form is read, Then it is refused',
     (revert) => {
-      expect(parseMetadataForm({ revert })).toEqual({ kind: 'invalid' })
+      expect(parseMetadataForm({ revert })).toEqual({
+        kind: 'invalid',
+        field: 'title',
+      })
     },
   )
 })

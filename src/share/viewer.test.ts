@@ -281,7 +281,7 @@ test('Given an error page under share URLs, When answered, Then only a 200 viewe
   expect(missing.headers.get('X-Robots-Tag')).toBe('noindex, nofollow')
 })
 
-test('F22-AC46: Given the deck page, When the deck is a draft or public, Then it shows no share URL and no copy action either way: the draft has the way to change the end of the URL, the public one has no URL frame', async () => {
+test('F22-AC62: Given the deck page, When the deck is a draft or public, Then it shows no share URL and no copy action either way: the draft has the way to change the end of the URL, the public one has no URL frame', async () => {
   const deckPage = async () =>
     (
       await server.fetch(
@@ -295,11 +295,11 @@ test('F22-AC46: Given the deck page, When the deck is a draft or public, Then it
   const draft = await deckPage()
   expect(draft).not.toContain(`value="${TEST_ORIGIN}/@owner/talk"`)
   expect(draft).not.toContain('data-viewer-copy="share-url"')
-  expect(draft).toContain('data-deck-frame="share-url"')
-  expect(draft).toMatch(/<details\s+class="url-change"/)
+  expect(draft).toContain('data-deck-frame="url"')
+  expect(draft).toMatch(/<details\s+class="edit-item"[^>]*id="url"/)
   await act({ action: 'publish', deploymentId: id })
   const page = await deckPage()
-  expect(page).not.toContain('data-deck-frame="share-url"')
+  expect(page).not.toContain('data-deck-frame="url"')
   expect(page).not.toContain('data-viewer-copy="share-url"')
   expect(page).not.toContain(`value="${TEST_ORIGIN}/@owner/talk"`)
 })

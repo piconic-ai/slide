@@ -1,11 +1,13 @@
 /** @jsxImportSource hono/jsx */
-import { PageField } from '@/components/ui/field/server'
-import { fieldState } from '../site/field'
+import { routeOf } from '@/zero/shared'
+import { DeckTextValue } from '@/components/DeckTextValue'
+import { Notice } from '@/components/Notice'
+import { PageButton } from '@/components/ui/button/server'
 import { PageInput } from '@/components/ui/input/server'
 import { PageTextarea } from '@/components/ui/textarea/server'
-import { PageButton } from '@/components/ui/button/server'
-import { routeOf } from '@/zero/shared'
-import { Notice } from '@/components/Notice'
+import { fieldState } from '../site/field'
+import { editItem } from './edit-item'
+import type { OpeningItem } from './edit-items'
 import { messages, type Lang } from '../site/i18n'
 import {
   DESCRIPTION_MAX,
@@ -16,47 +18,55 @@ import {
 
 const text = messages({
   ja: {
-    heading: '題名と説明',
-    title: 'スライドの題名',
-    description: 'スライドの説明',
-    titleNote: `${TITLE_MAX} 文字まで。`,
-    descriptionNote: `${DESCRIPTION_MAX} 文字まで。共有したときのカードと、ビューアーの横に出ます。`,
-    keptNote:
-      '保存した項目は、新しい版を足してもそのまま残ります。保存していない項目は、資料に従います。',
+    names: { title: '題名', description: '説明' },
+    notes: {
+      title: `${TITLE_MAX} 文字まで。`,
+      description: `${DESCRIPTION_MAX} 文字まで。スライドのページと、共有したときのカードに出ます。`,
+    },
+    keptNote: '保存すると、新しい版を足しても変わりません。',
+    none: 'まだありません',
+    unsaved: '保存していません',
     save: '保存する',
-    originalTitle: '資料の題名：',
-    originalDescription: '資料の説明：',
+    cancel: 'やめる',
+    original: '資料に書かれているもの：',
     noOriginal: '資料には書かれていません。',
     revert: '資料の値に戻す',
     registeredTitle:
       '題名が資料の URL のままです。読者と共有先に出る題名を付けてください。',
     notices: {
-      saved: '題名と説明を保存しました。',
+      saved: '保存しました。',
       reverted: '資料の値に戻しました。',
       unchanged: '変わったところがないので、保存しませんでした。',
-      invalid: `題名は 1〜${TITLE_MAX} 文字、説明は ${DESCRIPTION_MAX} 文字までにしてください。`,
-    } satisfies Record<MetadataNotice, string>,
+    },
+    invalid: {
+      title: `題名は 1〜${TITLE_MAX} 文字にしてください。`,
+      description: `説明は ${DESCRIPTION_MAX} 文字までにしてください。`,
+    },
   },
   en: {
-    heading: 'Title and description',
-    title: 'Slide title',
-    description: 'Slide description',
-    titleNote: `Up to ${TITLE_MAX} characters.`,
-    descriptionNote: `Up to ${DESCRIPTION_MAX} characters. Shown on shared link cards and beside the viewer.`,
-    keptNote:
-      'A field you save stays when you add a new version. A field you leave follows the document.',
+    names: { title: 'Title', description: 'Description' },
+    notes: {
+      title: `Up to ${TITLE_MAX} characters.`,
+      description: `Up to ${DESCRIPTION_MAX} characters. Shown on the page of the slides and on shared link cards.`,
+    },
+    keptNote: 'Once saved, it stays when you add a new version.',
+    none: 'Not written yet',
+    unsaved: 'Not saved',
     save: 'Save',
-    originalTitle: 'The document says: ',
-    originalDescription: 'The document says: ',
+    cancel: 'Cancel',
+    original: 'The document says: ',
     noOriginal: 'The document does not say.',
     revert: 'Use the document’s value',
     registeredTitle:
       'The title is still the address of the document. Give it the title readers and shared links should show.',
     notices: {
-      saved: 'The title and description were saved.',
+      saved: 'Saved.',
       reverted: 'The document’s value is back.',
       unchanged: 'Nothing changed, so nothing was saved.',
-      invalid: `Use a title of 1 to ${TITLE_MAX} characters and a description of up to ${DESCRIPTION_MAX}.`,
+    },
+    invalid: {
+      title: `Use a title of 1 to ${TITLE_MAX} characters.`,
+      description: `Use a description of up to ${DESCRIPTION_MAX} characters.`,
     },
   },
 })
@@ -73,7 +83,44 @@ export type MetadataView = Readonly<{
   manual: Readonly<Record<MetadataField, boolean>>
 }>
 
-const REVERT_FORM = 'deck-meta-revert'
+const noticeTone = (notice: MetadataNotice) =>
+  (
+    {
+      saved: 'success',
+      reverted: 'success',
+      unchanged: 'warning',
+      invalid: 'danger',
+    } as const
+  )[notice]
+
+/** What the last save came to, and a title that nobody has given yet. */
+export const metadataNotices = (
+  view: MetadataView,
+  open: OpeningItem | null,
+  lang: Lang,
+) => {
+  const t = text[lang]
+  const { notice } = view
+  return (
+    <>
+      {notice && (
+        <Notice
+          tone={noticeTone(notice)}
+          role={notice === 'invalid' ? 'alert' : 'status'}
+        >
+          {notice === 'invalid'
+            ? t.invalid[open === 'description' ? 'description' : 'title']
+            : t.notices[notice]}
+        </Notice>
+      )}
+      {view.registeredTitle && notice !== 'invalid' && (
+        <Notice tone="warning" role="status">
+          {t.registeredTitle}
+        </Notice>
+      )}
+    </>
+  )
+}
 
 /**
  * What the source says under a field, and, once the author saved their own
@@ -86,12 +133,13 @@ const sourceNote = (
   t: (typeof text)[Lang],
 ) => (
   <p class="field-note deck-meta-source" data-source={field}>
-    {field === 'title' ? t.originalTitle : t.originalDescription}
-    {view.original[field] ?? t.noOriginal}
+    {view.original[field] === null
+      ? t.noOriginal
+      : t.original + view.original[field]}
     {view.manual[field] && (
       <PageButton
         variant="outline"
-        form={REVERT_FORM}
+        form={`deck-${field}-revert`}
         name="revert"
         value={field}
       >
@@ -101,94 +149,91 @@ const sourceNote = (
   </p>
 )
 
-const noticeTone = (notice: MetadataNotice) =>
-  (
-    {
-      saved: 'success',
-      reverted: 'success',
-      unchanged: 'warning',
-      invalid: 'danger',
-    } as const
-  )[notice]
-
 /**
- * The slide's title and description, always open for editing in one form
- * with one button. It sits right under the page's title, so the author sees
- * and changes what readers get without opening anything first.
+ * The slide's title or description, as a line that opens into its field. A
+ * title that is still the address of the document is open from the start.
  */
-export const metadataFrame = (
+export const metadataItem = (
+  field: MetadataField,
   view: Readonly<{
     slug: string
     name: string
     hosted: boolean
     metadata: MetadataView
   }>,
+  open: OpeningItem | null,
   lang: Lang,
 ) => {
   const t = text[lang]
-  const { notice, description, registeredTitle } = view.metadata
-  return (
-    <section class="panel deck-meta" data-deck-meta>
-      <h2>{t.heading}</h2>
-      {notice && (
-        <Notice
-          tone={noticeTone(notice)}
-          role={notice === 'invalid' ? 'alert' : 'status'}
-        >
-          {t.notices[notice]}
-        </Notice>
-      )}
-      {registeredTitle && notice !== 'invalid' && (
-        <Notice tone="warning" role="status">
-          {t.registeredTitle}
-        </Notice>
-      )}
-      <form
-        method="post"
-        action={routeOf('POST /my/slides/:deck/metadata', {
-          params: { deck: view.slug },
-        })}
-        data-metadata-form
-      >
-        <input type="hidden" name="title_before" value={view.name} />
-        <input type="hidden" name="description_before" value={description} />
-        <PageField id="deck-title" label={t.title}>
-          <PageInput
-            {...fieldState('deck-title', { note: true })}
-            name="title"
-            required
-            maxlength={TITLE_MAX}
-            value={view.name}
-          />
-          <p class="field-note" id="deck-title-note">
-            {t.titleNote}
-          </p>
-          {sourceNote(view.metadata, 'title', t)}
-        </PageField>
-        <PageField id="deck-description" label={t.description}>
-          <PageTextarea
-            {...fieldState('deck-description', { note: true })}
-            name="description"
-            rows={3}
-            maxlength={DESCRIPTION_MAX}
-          >
-            {description}
-          </PageTextarea>
-          <p class="field-note" id="deck-description-note">
-            {t.descriptionNote}
-          </p>
-          {sourceNote(view.metadata, 'description', t)}
-        </PageField>
-        {view.hosted && <p class="field-note">{t.keptNote}</p>}
-        <PageButton variant="outline">{t.save}</PageButton>
+  const { metadata } = view
+  const id = 'deck-' + field
+  const saved = { title: view.name, description: metadata.description }
+  const words = {
+    ...fieldState(id, { note: true }),
+    name: field,
+    'aria-label': t.names[field],
+  }
+  const action = routeOf('POST /my/slides/:deck/metadata', {
+    params: { deck: view.slug },
+  })
+  return editItem(
+    {
+      id: field,
+      name: t.names[field],
+      value: (
+        <DeckTextValue
+          field={id}
+          saved={saved[field]}
+          none={t.none}
+          unsaved={t.unsaved}
+        />
+      ),
+      open:
+        open === field ||
+        (field === 'title' && open === null && metadata.registeredTitle),
+    },
+    <>
+      {/* It sends both, as they were and as they are to be: only what differs
+          is kept as the author's own. */}
+      <form method="post" action={action} data-metadata-form={field}>
+        <input type="hidden" name="title_before" value={saved.title} />
+        <input
+          type="hidden"
+          name="description_before"
+          value={saved.description}
+        />
+        {field === 'title' ? (
+          <>
+            <input type="hidden" name="description" value={saved.description} />
+            <PageInput
+              {...words}
+              required
+              maxlength={TITLE_MAX}
+              autocomplete="off"
+              value={saved.title}
+            />
+          </>
+        ) : (
+          <>
+            <input type="hidden" name="title" value={saved.title} />
+            <PageTextarea {...words} rows={3} maxlength={DESCRIPTION_MAX}>
+              {saved.description}
+            </PageTextarea>
+          </>
+        )}
+        <p class="field-note" id={id + '-note'}>
+          {t.notes[field]}
+          {view.hosted && t.keptNote}
+        </p>
+        {sourceNote(metadata, field, t)}
+        <div class="edit-item-buttons">
+          <PageButton>{t.save}</PageButton>
+          <PageButton type="reset" variant="outline">
+            {t.cancel}
+          </PageButton>
+        </div>
       </form>
-      <form
-        id={REVERT_FORM}
-        method="post"
-        action={routeOf('POST /my/slides/:deck/metadata', {
-          params: { deck: view.slug },
-        })}
-      />
-    </section>
+      <form id={id + '-revert'} method="post" action={action} />
+    </>,
   )
 }

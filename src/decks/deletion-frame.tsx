@@ -5,10 +5,12 @@ import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import type { JSX } from 'hono/jsx/jsx-runtime'
 import { messages, type Lang } from '../site/i18n'
+import { editItem } from './edit-item'
+import type { OpeningItem } from './edit-items'
 
 const text = messages({
   ja: {
-    heading: 'スライドを削除',
+    heading: '削除',
     note: '公開中の URL は、すぐに読めなくなります。置いたすべての版のファイルと記録は、24 時間ほど後に消えます。元には戻せません。',
     confirm: (deck: JSX.Element) => (
       <>確認のため、URL の末尾({deck})を入力してください</>
@@ -16,7 +18,7 @@ const text = messages({
     delete: 'スライドを削除',
   },
   en: {
-    heading: 'Delete these slides',
+    heading: 'Delete',
     note: 'Their public URL stops working at once. The files and records of every version are erased about 24 hours later. This cannot be undone.',
     confirm: (deck: JSX.Element) => (
       <>To confirm, type the end of the URL ({deck})</>
@@ -33,12 +35,13 @@ const text = messages({
  */
 export const deletionFrame = (
   { deck, confirm }: Readonly<{ deck: string; confirm: string }>,
+  open: OpeningItem | null,
   lang: Lang,
 ) => {
   const t = text[lang]
-  return (
-    <section class="panel" data-deck-frame="delete">
-      <h2>{t.heading}</h2>
+  return editItem(
+    { id: 'delete', name: t.heading, open: open === 'delete' },
+    <>
       <p>{t.note}</p>
       <form
         method="post"
@@ -59,6 +62,6 @@ export const deletionFrame = (
           {t.delete}
         </PageButton>
       </form>
-    </section>
+    </>,
   )
 }

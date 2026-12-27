@@ -8,6 +8,7 @@ import { bodyLength } from '../../../../articles/article'
 import { readArticle } from '../../../../articles/store'
 import { defineHandler } from '@/zero/server'
 import { currentOwner } from '../../../../auth/owner-middleware'
+import { openingItemOf } from '../../../../decks/edit-items'
 import { deckPageBody, deckPageTitle } from '../../../../decks/deck-page'
 import { externalUrlOf } from '../../../../decks/own-decks'
 import { coloursOf } from '../../../../decks/slide-colours'
@@ -152,6 +153,7 @@ export default defineHandler({ param: deckPathSchema })(async (
           latest,
           result: parseResult(c.req.query('result')),
           delivery: contentBase !== null,
+          now: Date.now(),
         },
         downloads: slideDownloadLinks(
           {
@@ -162,6 +164,7 @@ export default defineHandler({ param: deckPathSchema })(async (
           lang,
         ),
       },
+      openingItemOf(c.req.query('item')),
       lang,
     ),
     200,

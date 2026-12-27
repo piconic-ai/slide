@@ -17,7 +17,7 @@ export default defineArticle({
       <>
         <h2>足しかた</h2>
         <ol>
-          <li>スライドの編集の画面の「関連リンク」の枠を開きます。</li>
+          <li>スライドの編集の画面の「関連リンク」を開きます。</li>
           <li>
             URL
             を入れ、題名は入れたいときだけ入れて、「追加する」を押します。種類は、URL
@@ -77,7 +77,7 @@ export default defineArticle({
       <>
         <h2>How to add one</h2>
         <ol>
-          <li>Open the “Related links” area on the edit page of the slides.</li>
+          <li>Open “Related links” on the edit page of the slides.</li>
           <li>
             Enter the URL, a title only if you want one, and press “Add”. The
             kind is read from the URL.

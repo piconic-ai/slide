@@ -19,10 +19,14 @@ import type { StoredLink } from '../links/store'
 import { FrameHelpMark } from '@/components/FrameHelpMark'
 import { messages, type Lang } from '../site/i18n'
 import type { DeckEvent } from '../events/deck-event'
+import { editItem } from './edit-item'
+import type { OpeningItem } from './edit-items'
+import { placedPagesFrame, type PlacedPage } from './placed-pages-frame'
 
 const text = messages({
   ja: {
     heading: '関連リンク',
+    none: 'まだありません',
     note: `発表の録画やブログの記事など、外のページへのリンクを、スライドの題名の下に載せます。${MAX_LINKS} 件まで、足した順に並びます。`,
     url: 'URL',
     placedIn: (community: string | null) =>
@@ -51,6 +55,7 @@ const text = messages({
   },
   en: {
     heading: 'Related links',
+    none: 'None yet',
     note: `Links to a recording, a blog post or another page appear under the title of the slides. Up to ${MAX_LINKS}, in the order you add them.`,
     url: 'URL',
     placedIn: (community: string | null) =>
@@ -118,10 +123,10 @@ const placeOf = (place: LinkPlace | undefined, lang: Lang) =>
   )
 
 /**
- * Where the editing page of one slide lists its related links, and the form
- * that adds one. The list is one form: each link has its kind to choose
- * again, saved with one button, and a button that removes it alone. A
- * refused add comes back to this page with the reason above the form.
+ * The line of the slide's page for its related links: it names them, and opens
+ * into the list with a button that removes each, the form that adds one, and
+ * the pages they list the slide on. A refused add comes back with the line open
+ * and the reason above the form.
  */
 export const linksFrame = (
   view: Readonly<{
@@ -130,15 +135,27 @@ export const linksFrame = (
     /** Where each link is listed, by its id (`linkPlacesOf`). */
     places?: ReadonlyMap<string, LinkPlace>
     notice: LinkNotice | null
+    /** The pages of links the slide appears on (`placedPagesOf`). */
+    pages: readonly PlacedPage[]
   }>,
+  open: OpeningItem | null,
   lang: Lang,
 ) => {
   const t = text[lang]
-  return (
-    <section class="panel panel-with-help" data-deck-frame="links" id="links">
-      <h2>{t.heading}</h2>
-      <FrameHelpMark mark="deck-links" lang={lang} />
-      <p class="field-note">{t.note}</p>
+  return editItem(
+    {
+      id: 'links',
+      name: t.heading,
+      value: view.links.map(linkLabelOf).join(lang === 'ja' ? '、' : ', ') || (
+        <span class="edit-row-note">{t.none}</span>
+      ),
+      open: view.notice !== null || open === 'links',
+    },
+    <>
+      <div class="edit-item-note">
+        <p class="field-note">{t.note}</p>
+        <FrameHelpMark mark="deck-links" lang={lang} />
+      </div>
       {view.links.length ? (
         <ul class="link-rows">
           {view.links.map((link) => (
@@ -206,6 +223,7 @@ export const linksFrame = (
           {t.add}
         </PageButton>
       </form>
-    </section>
+      {placedPagesFrame(view.pages, lang)}
+    </>,
   )
 }

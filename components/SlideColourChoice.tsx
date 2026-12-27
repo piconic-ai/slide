@@ -52,6 +52,8 @@ export function SlideColourChoice(props: SlideColourChoiceProps) {
     (kept) => {
       setChosen(kept)
       setFailed(true)
+      // Going back is no press: what follows the choice hears of it from here.
+      fieldset?.dispatchEvent(new Event('change', { bubbles: true }))
     },
   )
   let fieldset: HTMLElement | undefined

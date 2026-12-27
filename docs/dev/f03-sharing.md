@@ -67,7 +67,7 @@ viewer は `src/share/pages.ts` のサービス自身の markup と `/share.js` 
 - 作者だけが開ける版(公開する前、停止中、まだ公開していない新しい版)の viewer は、枠に `src` を付けず、`name` と `data-origin` を付ける。同じページの `form[data-owner-launch]` が、60 秒一度きりの token を、版の origin の `/_preview/launch` へ枠を target に送る(`OwnerPreview` が一度だけ送る。CSP の `form-action` は版の origin と管理 origin を許す。`rel="noreferrer"`)。応答は `private, no-store` と `noindex`。「共有」と「⋯」は出さない。仕組みは [viewer で見せる設計](f02-publication.md#viewer-で見せる設計)。
 - 作者の JS から viewer へ要求を送る経路はない。viewer が受け取る `postMessage` は、サービス自身の origin が本体の iframe の中から送る「この共有 URL を開く」依頼と、スライドが表示中のページを伝える message だけで、共有 URL の path でなければ無視する。
 
-作者のスライドの編集（`/my/slides/:deck`）は、配信が設定されていてハンドルがあれば、公開する前から共有 URL とコピー操作を表示する。公開する前は「公開すると、この URL で読めます。」と添え、公開中は添え書きを置かない。公開した後は、URL の名前を入力欄でなく文字として出す。埋め込みコードの枠は置かない。コードは viewer の「共有」からだけ取る([埋め込みコード](f25-embed.md#埋め込みコード))。
+作者のスライドの編集（`/my/slides/:deck`）は、共有 URL とコピーの操作を出さない(公開したあと、viewer の「共有」から写す)。公開する前だけ、URL の末尾を変える行を出す([URL の名前を変える](f22-browser-drop.md#url-の名前を変える))。埋め込みコードの枠は置かない。コードは viewer の「共有」からだけ取る([埋め込みコード](f25-embed.md#埋め込みコード))。
 
 ### 共有メニュー
 
@@ -99,9 +99,11 @@ viewer、スライドの編集、スライドの管理、設定、トップは�
 | viewer | ページの行の右端(全画面、縦読み) | `viewerScreens`(`src/share/viewer-actions.tsx`) |
 | viewer | 引用 | `viewerCitations`(`src/share/viewer-citations.tsx`) |
 | viewer | スタイル | `viewerStyle`(`src/share/viewer-style.ts`) |
-| スライドの編集 | 全体の並び(1 列。題名、「スライド」の枠、共有 URL、スライドの色、記事、関連リンク、このスライドが並ぶページ、削除の順。プレビューと「ビューアーで見る」は置かない) | `deckPageBody`(`src/decks/deck-page.ts`) |
-| スライドの編集 | スライド(お知らせ、版の行 2 行まで、新しい版のドロップ欄) | `slideFrame`(`src/decks/slide-frame.tsx`)。行は純粋な `versionRows`(`src/publication/version-rows.ts`)が決め、お知らせは `publicationNotices`(`src/publication/panel.tsx`)が出す |
-| スライドの編集 | 共有 URL と URL の名前 | `shareUrlFrame`(`src/decks/share-url-frame.tsx`) |
+| スライドの編集 | 全体の並び(左に「読む人に見えるところ」、右に項目を 1 行ずつ。F03-AC256〜F03-AC259)と、外部のスライドの最初の行 | `deckPageBody`(`src/decks/deck-page.tsx`)。行の形は `editItem`(押すと開く)と `editRow`(ボタンがある)の 2 つ(`src/decks/edit-item.tsx`)。見た目は `src/decks/deck-edit.css` |
+| スライドの編集 | 読む人に見えるところ | `SlidePreview`(`components/SlidePreview.tsx`)。入力欄が持つ値を読んで、書いている間も追う(`src/decks/fields-client.ts`) |
+| スライドの編集 | 公開、新しい版 | `versionRowsOf`(`src/decks/slide-frame.tsx`)。版は純粋な `versionRows`(`src/publication/version-rows.ts`)が決め、お知らせは `publicationNotices`(`src/publication/panel.tsx`)が出す |
+| スライドの編集 | 題名、説明 | `metadataItem`(`src/decks/metadata-frame.tsx`)。行に出る値と、開く・やめるの動きは `DeckTextValue`(`components/DeckTextValue.tsx`) |
+| スライドの編集 | URL の名前(公開する前だけ) | `shareUrlFrame`(`src/decks/share-url-frame.tsx`) |
 | スライドの編集 | 削除 | `deletionFrame`(`src/decks/deletion-frame.tsx`) |
 | スライドの管理 | 一覧とドロップ枠 | `deckListBody`・`deckListDropFrame`(`src/decks/deck-list-page.ts`) |
 | 設定 | 項目の一覧と、選んだ項目の枠 | `settingsBody`(`src/site/settings-pages.tsx`)。項目の中身は、`src/routes/settings/` の各ページが渡す |
@@ -114,6 +116,8 @@ viewer、スライドの編集、スライドの管理、設定、トップは�
 | トップ | 集まりのポスター(F44。[トップを、集まりのポスターから始める](../features/f44-home-timeline.md)) | `Poster`(`components/Poster.tsx`)。状態のない、サーバーの部品。どの集まりを、どの順に出すかは `listPosters`(`src/site/home-gatherings-store.ts`)。スライドと並びは、集まりのページと同じ決まり(`gatheredSlides`)で読む。見出しの大きさは、サーバーが字の幅から計算した em の幅(`nameWidth`)と、CSS だけで決まる(`src/site/poster-style.ts`)。続きは `MorePosters`(`components/MorePosters.tsx`)が `/api/home/posters` から、描いた HTML で受け取って足す |
 | トップ | 「あたらしいスライド」 | `HomeSlides`(`components/HomeSlides.tsx`)。ポスターに出ているスライドを除いて、サーバーが最初の 5 枚を渡す(`listNewSlides`、`src/site/home-slides-store.ts`)。何枚見せるかは、画面の幅で CSS が決める(`src/site/home-style.ts`)。続きは `/api/public/slides` の JSON で受け取り、ページのどのポスターにも、一覧にもないものだけを足す(`receiveSlides`、`src/site/home-slides.ts`) |
 | トップ | 「あたらしい顔ぶれ」「コミュニティ」 | `HomePeople`、`HomeCommunities`(サーバーの部品)。その場でフォローする「+」だけが `FollowPlus`(`components/FollowPlus.tsx`)で、ログインしていない人には、ログインを促すリンクになる(`FollowOffer`) |
+
+スライドの編集の行は `<details name>` で、ブラウザーが 1 つだけ開いておく。どの行を開いて出すかは、URL の `item`(`src/decks/edit-items.ts`)で決まる。フォームのあとの行き先と、AI エージェントに返す URL は、`itemPath` で作る。
 
 viewer の共有 URL と埋め込みコードのコピーは `ViewerShareMenu`(`components/ViewerShareMenu.tsx`)、設定の MCP URL のコピーは `CopyField`(`components/CopyField.tsx`) が扱う。アップロード、スライドの管理、差し替えのドロップ枠は `DropZone`(`components/DropZone.tsx`) を共有する。表紙のカードは `DeckCard`(`components/DeckCard.tsx`)、日付の書式は `dayFormats`(`src/share/dates.ts`)、メニューは `<details data-menu>`(`public/share.js` が 1 か所で開閉を扱う)である。
 

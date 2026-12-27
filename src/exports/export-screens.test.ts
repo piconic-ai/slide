@@ -55,14 +55,14 @@ const hrefs = (html: string, within: string) =>
   ].map((m) => m[1])
 
 describe('1 本の管理の「ダウンロード」', () => {
-  it('F35-AC1, F35-AC43: Given a published slide, When its page opens, Then the download frame sits below the slides and above the deletion with its sentence', async () => {
+  it('F35-AC46: Given a published slide, When its page opens, Then the download frame sits below the slides and above the deletion with its sentence', async () => {
     const placed = await placeFiles(env, alice, { 'index.html': 'x' })
     await publish(database, placed.slug, placed.deploymentId)
 
     const { status, html } = await page(`/my/slides/${placed.slug}`)
 
     expect(status).toBe(200)
-    const slides = html.indexOf('data-deck-frame="slide"')
+    const slides = html.indexOf('data-deck-frame="publication"')
     const downloads = html.indexOf('data-deck-frame="downloads"')
     const deletion = html.indexOf('data-deck-frame="delete"')
     expect(slides).toBeGreaterThan(0)
@@ -71,13 +71,13 @@ describe('1 本の管理の「ダウンロード」', () => {
     expect(html).toContain('スライドのデータをダウンロードできます。')
   })
 
-  it('F36-AC42: Given a published slide, When its page opens, Then the download frame has one link to the article on taking a zip, and it is not among the downloads', async () => {
+  it('F36-AC59: Given a published slide, When its page opens, Then the download frame has one link to the article on taking a zip, and it is not among the downloads', async () => {
     const placed = await placeFiles(env, alice, { 'index.html': 'x' })
     await publish(database, placed.slug, placed.deploymentId)
 
     const { html } = await page(`/my/slides/${placed.slug}`)
     const frame = html.slice(html.indexOf('data-deck-frame="downloads"'))
-    const inFrame = frame.slice(0, frame.indexOf('</section>'))
+    const inFrame = frame.slice(0, frame.indexOf('</details>'))
 
     expect(inFrame.match(/href="\/help\/[^"]*"/g)).toEqual([
       'href="/help/account/export-slide"',
@@ -127,7 +127,7 @@ describe('1 本の管理の「ダウンロード」', () => {
 
     const { html } = await page(`/my/slides/${placed.slug}`, alice, 'en')
 
-    expect(html).toContain('<h2>Download</h2>')
+    expect(html).toContain('<h2 class="edit-item-name">Download</h2>')
     expect(html).toContain('Published version (zip)')
     expect(html).toContain('Slide information (JSON)')
     expect(html).not.toContain('公開中の版(zip)')

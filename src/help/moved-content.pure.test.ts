@@ -266,9 +266,9 @@ describe('what the help said before, now in its articles', () => {
           '版の履歴',
           '「差し替え」',
           '「埋め込みコード」の枠',
-          '「新しい版」に',
+          '「スライド」の枠',
         ],
-        ['「公開する」', '「スライド」の枠'],
+        ['「公開する」', '「新しい版」に'],
       ],
       [
         'en',
@@ -277,9 +277,9 @@ describe('what the help said before, now in its articles', () => {
           '“Replace”',
           '“Embed code” area',
           'Pause publishing',
-          'on “New version”',
+          'on “Slides”',
         ],
-        ['“Publish”', '“Slides”'],
+        ['“Publish”', 'on “New version”'],
       ],
     ] as const) {
       const text = await everything(lang)

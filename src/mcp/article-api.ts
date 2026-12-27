@@ -2,6 +2,7 @@ import { routeOf } from '@/zero/shared'
 import { checkBody } from '../articles/article'
 import { MAX_ARTICLE_CHARS } from '../articles/markdown'
 import { autosaveArticle, readArticle } from '../articles/store'
+import { itemPath } from '../decks/edit-items'
 import { resolveDeck } from '../decks/store'
 import {
   LINK_REFUSALS,
@@ -189,7 +190,7 @@ export async function addRelatedLink(
     // site name). The service never reads the linked page.
     titleSource:
       parsed.link.title === null ? ('none' as const) : ('given' as const),
-    editUrl: editUrl(env.PUBLIC_ORIGIN, deck.slug, '#links'),
+    editUrl: new URL(itemPath(deck.slug, 'links'), env.PUBLIC_ORIGIN).href,
     nextStep:
       'The link is on the slide’s manage page and shows under the title in the viewer. Tell the author where to check it (editUrl); they can also remove it there. If titleSource is none, the link shows its site name: pass a title to save with object "related_link" again after remove with object "related_link" if the author wants one.',
   })
@@ -216,7 +217,7 @@ export async function removeRelatedLink(
   return toolResult({
     slide: deck.slug,
     links: await linksView(env, deck.id),
-    editUrl: editUrl(env.PUBLIC_ORIGIN, deck.slug, '#links'),
+    editUrl: new URL(itemPath(deck.slug, 'links'), env.PUBLIC_ORIGIN).href,
     nextStep:
       'The link is gone from the slide’s manage page and the viewer. Tell the author where to check it (editUrl).',
   })

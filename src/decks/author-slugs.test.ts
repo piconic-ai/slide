@@ -87,7 +87,7 @@ const send = (
     }),
     env,
   )
-const deckRow = async (id: string) =>
+const editRow = async (id: string) =>
   (await orm.select().from(decks).where(eq(decks.id, id)))[0]
 
 test('F22-AC25: Given two authors with a deck of one slug, When each share URL is opened, Then it shows that author’s deck', async () => {
@@ -124,8 +124,8 @@ test('F22-AC23: Given two decks of one slug, When one author pauses and then del
     }),
   })
   expect(paused.status).toBe(200)
-  expect((await deckRow('k-alice'))?.paused_at).not.toBeNull()
-  expect((await deckRow('k-bob'))?.paused_at).toBeNull()
+  expect((await editRow('k-alice'))?.paused_at).not.toBeNull()
+  expect((await editRow('k-bob'))?.paused_at).toBeNull()
   expect((await send('/@bob/talk', '')).status).toBe(200)
 
   const deleted = await send('/my/slides/talk/delete', alice, {
@@ -133,8 +133,8 @@ test('F22-AC23: Given two decks of one slug, When one author pauses and then del
     body: new URLSearchParams({ confirm: 'talk' }).toString(),
   })
   expect(deleted.status).toBe(303)
-  expect((await deckRow('k-alice'))?.deleted_at).not.toBeNull()
-  expect((await deckRow('k-bob'))?.deleted_at).toBeNull()
+  expect((await editRow('k-alice'))?.deleted_at).not.toBeNull()
+  expect((await editRow('k-bob'))?.deleted_at).toBeNull()
   expect((await send('/@bob/talk', '')).status).toBe(200)
 })
 
@@ -184,7 +184,7 @@ test('Given a deck whose key differs from its slug, When its publication form is
     method: 'POST',
     body: new URLSearchParams({
       action: 'pause',
-      expectedRevision: String((await deckRow('k-alice'))?.revision),
+      expectedRevision: String((await editRow('k-alice'))?.revision),
     }).toString(),
   })
 

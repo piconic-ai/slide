@@ -578,9 +578,15 @@ test('F47-AC61: Given a draft external slide, When its author opens the editing 
   const cookie = await signIn(env, 'alice')
   await seedClosed('draft')
   const page = await (await openAs(cookie, '/my/slides/external-closed')).text()
-  expect(page).toContain(
-    `<a class="button-secondary" href="${TEST_ORIGIN}${closedPath}">作者用プレビュー</a>`,
+  const look = page.slice(
+    page.indexOf('data-deck-frame="look"'),
+    page.indexOf('class="edit-items"'),
   )
+  const link =
+    /<a\b[^>]*href="([^"]+)"[^>]*>(?:<!--.*?-->)*見る(?:<!--.*?-->)*<\/a>/.exec(
+      look,
+    )
+  expect(link?.[1]).toBe(TEST_ORIGIN + closedPath)
   expect(page).not.toContain('/my/slides/external-closed/preview')
   expect(
     (await openAs(cookie, '/my/slides/external-closed/preview')).status,
