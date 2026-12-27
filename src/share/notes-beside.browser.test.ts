@@ -153,6 +153,7 @@ test('F48-AC112, F48-AC113, F48-AC115, F48-AC130, F03-AC268: Given a reader with
     for (const [width, height] of [
       [390, 664],
       [320, 568],
+      [600, 820],
       [820, 1180],
       [844, 390],
     ] as const) {
@@ -165,7 +166,6 @@ test('F48-AC112, F48-AC113, F48-AC115, F48-AC130, F03-AC268: Given a reader with
         .toBe(width)
       expect(await notes(page).locator('visible=true').count()).toBe(1)
       const title = page.locator('.viewer-title')
-      const lines = (await box(title)).height
       const t = await box(title)
       const n = await box(here(page))
       expect(n.y, at).toBeGreaterThanOrEqual(t.y + t.height)
@@ -190,14 +190,23 @@ test('F48-AC112, F48-AC113, F48-AC115, F48-AC130, F03-AC268: Given a reader with
       const button = await box(page.locator('.sticky-trigger'))
       expect(n.x + n.width, at).toBeLessThanOrEqual(button.x)
       expect(await pastTheWindow(page), at).toBeLessThanOrEqual(0)
-      // The title is broken as it is beside the disc, where there are no notes.
-      await page.evaluate(() =>
-        document.querySelector('.slide-page')!.removeAttribute('data-notes'),
-      )
-      expect((await box(title)).height, at).toBe(lines)
-      await page.evaluate(() =>
-        document.querySelector('.slide-page')!.setAttribute('data-notes', ''),
-      )
+      // Any title is broken as it is beside the disc, where there are no notes.
+      const heights = await page.evaluate(() => {
+        const frame = document.querySelector('.slide-page')!
+        const heading = document.querySelector('.viewer-title h1')!
+        const own = heading.textContent
+        const all = [own, 'M'.repeat(200)].map((words) => {
+          heading.textContent = words
+          return [true, false].map((hasNotes) => {
+            frame.toggleAttribute('data-notes', hasNotes)
+            return heading.getBoundingClientRect().height
+          })
+        })
+        heading.textContent = own
+        frame.toggleAttribute('data-notes', true)
+        return all
+      })
+      for (const [beside, without] of heights) expect(beside, at).toBe(without)
     }
     // Where the slides are smallest, the card of the last page is still within them.
     await page.emulateMedia({ reducedMotion: 'reduce' })
