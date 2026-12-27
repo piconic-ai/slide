@@ -6,6 +6,7 @@ const base = "default-src 'none'; img-src 'self' https://*.slideusercontent.com"
 const on = (cover: CoverOf | null) => ({
   look: {
     kind: 'open',
+    deckId: null,
     slide: {
       title: 'Talk',
       href: '/talk',

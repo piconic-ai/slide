@@ -74,6 +74,7 @@ async function deckNotes(database: D1Database, userId: string) {
         slide.kind === 'readable' && 'handle' in slide
           ? {
               kind: 'open',
+              deckId: deckId!,
               slide: listedDeck({
                 deckId: deckId!,
                 handle: slide.handle,
@@ -140,7 +141,7 @@ export async function listStickyNotesOfUser(
       updatedAt: row.updated_at,
       look:
         current.kind === 'readable'
-          ? { kind: 'open', slide: current.slide }
+          ? { kind: 'open', slide: current.slide, deckId: current.deckId }
           : { kind: 'closed' },
       slide: externalAvailability(
         { title: row.slide_title, author: row.author_handle },

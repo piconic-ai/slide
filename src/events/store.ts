@@ -1,4 +1,4 @@
-import { asc, eq, min, sql } from 'drizzle-orm'
+import { asc, eq, min, sql, type SQL } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { events, relatedLinkEvents, relatedLinks } from '../db/schema'
 import { communityHref } from '../communities/community'
@@ -61,23 +61,23 @@ const presentedAtRow = z.object({
 })
 
 /**
- * Where each deck of an author was presented: the first event among its related
- * links that has a name, or a title that a public slide gave it. A deck with none is
+ * Where some decks were presented: the first event among the related links of each
+ * that has a name, or a title that a public slide gave it. A deck with none is
  * left out, and one that nobody else may see is not, which no list shows anyway.
  */
-export async function listPresentedAt(
+async function presentedAtOf(
   database: D1Database,
-  authorUserId: string,
+  /** A query of the IDs of the decks. */
+  ids: SQL,
 ): Promise<ReadonlyMap<string, PresentedAt>> {
   const rows = await drizzle(database).all(sql`
     SELECT * FROM (
       SELECT l.deck_id AS deckId, events.url,
         coalesce(events.name, ${firstPublicTitle}) AS name
-      FROM decks AS d
-      JOIN related_links AS l ON l.deck_id = d.id
+      FROM related_links AS l
       JOIN related_link_events AS e ON e.link_id = l.id
       JOIN events ON events.id = e.event_id
-      WHERE d.owner_user_id = ${authorUserId}
+      WHERE l.deck_id IN (${ids})
       ORDER BY l.position DESC)
     WHERE name IS NOT NULL`)
   // The first link comes last, and stays.
@@ -88,3 +88,22 @@ export async function listPresentedAt(
       .map(({ deckId, ...at }) => [deckId, at]),
   )
 }
+
+/** The same of the decks of an author (F21-AC71). */
+export const listPresentedAt = (database: D1Database, authorUserId: string) =>
+  presentedAtOf(
+    database,
+    sql`SELECT id FROM decks WHERE owner_user_id = ${authorUserId}`,
+  )
+
+/** And of the slides that somebody stuck notes on (F54-AC4). */
+export const listNotedPresentedAt = (database: D1Database, userId: string) =>
+  presentedAtOf(
+    database,
+    sql`SELECT deck_id FROM sticky_notes
+      WHERE user_id = ${userId} AND deck_id IS NOT NULL
+      UNION
+      SELECT x.deck_id FROM sticky_notes AS n
+      JOIN external_slides AS x ON x.normalized_url = n.external_url
+      WHERE n.user_id = ${userId}`,
+  )

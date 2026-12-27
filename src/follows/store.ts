@@ -210,3 +210,26 @@ export async function listPeople(
     .offset(query.offset)
   return rows.map(toPerson)
 }
+
+/**
+ * Everybody that a person follows, and since when, as they see them in their own
+ * activity (F54-AC7). It is for nobody else: a list of follows says no time.
+ */
+export async function listFollowedPeople(
+  database: D1Database,
+  userId: string,
+): Promise<readonly (Person & Readonly<{ since: number }>)[]> {
+  const rows = await drizzle(database)
+    .select({ ...personColumns(userId), since: follows.created_at })
+    .from(follows)
+    .innerJoin(accounts, eq(accounts.user_id, follows.followee_user_id))
+    .leftJoin(suspensions, eq(suspensions.user_id, follows.followee_user_id))
+    .leftJoin(profiles, eq(profiles.user_id, follows.followee_user_id))
+    .leftJoin(
+      profilePictures,
+      eq(profilePictures.user_id, follows.followee_user_id),
+    )
+    .where(shownTo({ of: userId, list: 'following', viewer: userId }))
+    .orderBy(follows.created_at, follows.followee_user_id)
+  return rows.map(({ since, ...row }) => ({ ...toPerson(row), since }))
+}

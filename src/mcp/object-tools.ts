@@ -1,4 +1,4 @@
-import { MAX_SEARCH_CHARS } from '../sticky-notes/list'
+import { MAX_SEARCH_CHARS } from '../sticky-notes/search'
 import { z } from 'zod'
 import { MAX_ARTICLE_CHARS } from '../articles/markdown'
 import { LINK_KINDS, MAX_TITLE_LENGTH, MAX_URL_LENGTH } from '../links/link'

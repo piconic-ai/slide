@@ -38,7 +38,7 @@ const external = (
     author: 'Hanako',
     path: '/' + title.toLowerCase(),
   },
-  look: { kind: 'open', slide: listed(title, slide) },
+  look: { kind: 'open', slide: listed(title, slide), deckId: null },
 })
 
 const wordsOf = (node: Parameters<typeof DomUtils.textContent>[0]) =>
@@ -235,7 +235,11 @@ test('F48-AC95: Given a note on a page of a slide here, When the list is drawn, 
       title: 'Demo',
       author: 'alice' as never,
     },
-    look: { kind: 'open', slide: listed('Demo', { href: '/@alice/demo' }) },
+    look: {
+      kind: 'open',
+      slide: listed('Demo', { href: '/@alice/demo' }),
+      deckId: 'demo',
+    },
   }
   const html = String(listBody([row], query, 'en', now))
   expect(groupsOf(html)[0]?.cover?.href).toBe('/@alice/demo')

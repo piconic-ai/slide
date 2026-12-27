@@ -31,6 +31,7 @@ export async function externalNoteDocument(
       kind: 'readable',
       ...key,
       path: externalSharePath(doc.handle, doc.key),
+      deckId: doc.id,
       slide: listedDeck({
         deckId: doc.id,
         handle: handleSchema.parse(doc.handle),
@@ -53,6 +54,7 @@ export async function externalNoteDocument(
       kind: 'readable',
       ...key,
       path: externalDocumentPath(url),
+      deckId: null,
       slide: listedTalk({
         id: first.id,
         title: key.title,

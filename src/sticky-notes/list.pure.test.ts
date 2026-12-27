@@ -95,6 +95,7 @@ test('F48-AC56: Given readable, gone and hidden slides, when searching, then onl
     },
     look: {
       kind: 'open',
+      deckId: null,
       slide: {
         title: 'Live slides',
         href: '/@speaker/talk',
