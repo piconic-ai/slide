@@ -24,9 +24,9 @@ const input: AccountInfoInput = {
   stickyNotes: [],
 }
 
-it('Given a reader without notes, When exported, Then version 1 contains an empty sticky note list', () => {
+it('Given a reader without notes, When exported, Then version 2 contains an empty sticky note list', () => {
   expect(accountInfo(input)).toMatchObject({
-    schemaVersion: 1,
+    schemaVersion: 2,
     stickyNotes: [],
   })
 })

@@ -975,7 +975,7 @@ export const communities = sqliteTable(
     id: integer().primaryKey(),
     name: text().notNull(),
     description: text().notNull().default(''),
-    /** No longer read. It is dropped in a later release, and must be written until then. */
+    /** No longer read, but written, as it takes no null (issue #1656). */
     color: text()
       .notNull()
       .$defaultFn(() => 'navy'),
