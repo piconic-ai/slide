@@ -36,6 +36,10 @@ export function noteThere(viewer: Viewer, page: number | null) {
   return detail.note
 }
 
+/** Tells the notes beside the slides that the service does not know one any more. */
+export const tellGone = (viewer: Viewer, id: string) =>
+  viewer?.dispatchEvent(new CustomEvent('sticky-note-gone', { detail: { id } }))
+
 /** Keeps what was written, unless a new note would replace the one of its page. */
 export async function keepNote(
   target: Target,

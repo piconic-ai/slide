@@ -51,6 +51,8 @@ export function createNoteSheet<Timer>(deps: {
   isTaken(page: number | null): boolean
   save(sheet: OpenSheet, text: string): Promise<SheetResult>
   saved(note: ViewerNote): void
+  /** The service does not know the note any more. */
+  gone(id: string): void
   login(): void
   schedule(run: () => void, delay: number): Timer
   cancel(timer: Timer | undefined): void
@@ -115,6 +117,9 @@ export function createNoteSheet<Timer>(deps: {
       case 'login':
         return deps.login()
       case 'gone':
+        // What was written can still be stuck, as a new one.
+        if (open.kind === 'edit') deps.gone(open.id)
+        show({ kind: 'new', page: open.page })
         return deps.showError('gone')
       default:
         return deps.showError(REFUSED[open.kind][result.kind])

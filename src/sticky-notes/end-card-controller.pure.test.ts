@@ -26,7 +26,7 @@ function fixture(
   const disconnect = vi.fn()
   const restoreFocus = vi.fn()
   const deps = {
-    memo: { open: vi.fn(), keep: vi.fn(async () => {}), dispose: vi.fn() },
+    memo: { open: vi.fn(), close: vi.fn(async () => {}), dispose: vi.fn() },
     url,
     isSignedIn: !options.signedOut,
     href: () =>
@@ -83,7 +83,7 @@ test('F48-AC22/33: Given a brief last-page visit, when the reader leaves and ret
   expect(deps.open()).toBe(false)
   expect(restoreFocus).toHaveBeenCalledOnce()
   // What was written is kept without waiting for a pause.
-  expect(deps.memo.keep).toHaveBeenCalledOnce()
+  expect(deps.memo.close).toHaveBeenCalledOnce()
   expect(deps.setUrl).toHaveBeenLastCalledWith('https://example.org/talk/1')
   expect(deps.setSlide).toHaveBeenLastCalledWith('/talk/1')
 })
@@ -149,7 +149,7 @@ test.each([false, true])(
     expect(deps.promptLogin).toHaveBeenCalledTimes(signedOut ? 1 : 0)
     card.close()
     expect(deps.memo.open).toHaveBeenCalledTimes(signedOut ? 0 : 1)
-    expect(deps.memo.keep).toHaveBeenCalledTimes(signedOut ? 0 : 1)
+    expect(deps.memo.close).toHaveBeenCalledTimes(signedOut ? 0 : 1)
   },
 )
 

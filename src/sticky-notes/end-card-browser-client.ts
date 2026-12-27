@@ -5,7 +5,7 @@ import {
   type EndCardView,
 } from './end-card-controller'
 import { noteLength } from './note-rules'
-import { keepNote, noteThere } from './note-sheet-client'
+import { keepNote, noteThere, tellGone } from './note-sheet-client'
 import { requestSettled } from './sticky-settle'
 import type { pendingDeletes } from './undo-store'
 
@@ -48,6 +48,7 @@ export function bindEndCard(
       viewer?.dispatchEvent(
         new CustomEvent('sticky-note-saved', { detail: { note } }),
       ),
+    gone: (id) => tellGone(viewer, id),
     login: () => controller.login(),
     say: view.setSaid,
   })

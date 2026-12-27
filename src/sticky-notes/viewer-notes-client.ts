@@ -73,6 +73,12 @@ export function watchViewerNotes({
     publish()
     if (isAsking) void refresh()
   }
+  /** One was deleted on another device: saving it has told. */
+  function lost(event: Event) {
+    const { id } = (event as CustomEvent<{ id: string }>).detail
+    notes = notes.filter((note) => note.id !== id)
+    publish()
+  }
   async function refresh() {
     const request = ++version
     try {
@@ -107,6 +113,7 @@ export function watchViewerNotes({
   }
   const unsubscribe = deletes.subscribe(publish)
   viewer.addEventListener('sticky-note-saved', saved)
+  viewer.addEventListener('sticky-note-gone', lost)
   window.addEventListener('pageshow', back)
   document.addEventListener('visibilitychange', seen)
   publish()
@@ -129,6 +136,7 @@ export function watchViewerNotes({
       version++
       unsubscribe()
       viewer.removeEventListener('sticky-note-saved', saved)
+      viewer.removeEventListener('sticky-note-gone', lost)
       window.removeEventListener('pageshow', back)
       document.removeEventListener('visibilitychange', seen)
     },

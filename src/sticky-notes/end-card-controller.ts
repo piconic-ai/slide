@@ -14,7 +14,7 @@ interface Dependencies<Timer> extends EndCardView {
   url: string
   isSignedIn: boolean
   /** What is written on it. */
-  memo: Pick<ReturnType<typeof createCardMemo>, 'open' | 'keep' | 'dispose'>
+  memo: Pick<ReturnType<typeof createCardMemo>, 'open' | 'close' | 'dispose'>
   page(): { currentSlide?: string; slideTotal?: string }
   schedule(callback: () => void, delay: number): Timer
   cancel(timer: Timer | undefined): void
@@ -62,7 +62,7 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
 
   function hide() {
     if (!open()) return
-    if (deps.isSignedIn) void deps.memo.keep()
+    if (deps.isSignedIn) void deps.memo.close()
     setOpen(false)
     deps.markOpen(false)
     restoreFocus?.()

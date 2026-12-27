@@ -31,6 +31,7 @@ function sheetOn(
     offer: vi.fn(),
     focus: vi.fn((_where: 'memo' | 'button') => {}),
     saved: vi.fn(),
+    gone: vi.fn(),
     login: vi.fn(),
   }
   const save = vi.fn(async (..._: unknown[]): Promise<SheetResult> => ({
@@ -57,6 +58,7 @@ function sheetOn(
     isTaken: (at) => isTaken(at),
     save,
     saved: seen.saved,
+    gone: seen.gone,
     login: seen.login,
     schedule: (run, delay) => setTimeout(run, delay),
     cancel: (timer) => clearTimeout(timer),
@@ -139,7 +141,15 @@ test.each([
       s.write('Another memo')
       s.save.mockResolvedValueOnce({ kind })
       await s.press()
-      expect(s.sheet().kind).toBe(isNew ? 'new' : 'edit')
+      // One that is gone can still be stuck, as a new one.
+      expect(s.sheet()).toEqual(
+        isNew || kind === 'gone'
+          ? { kind: 'new', page: 3 }
+          : { kind: 'edit', id: 'a', page: 3, was: 'Memo' },
+      )
+      expect(s.seen.gone.mock.calls).toEqual(
+        kind === 'gone' && !isNew ? [['a']] : [],
+      )
       expect(s.text()).toBe('Another memo')
       expect(s.seen.error).toHaveBeenLastCalledWith(
         isNew ? whenNew : whenEdited,

@@ -179,6 +179,20 @@ test('F48-AC112: Given a page that asks for what was stuck elsewhere, When one m
   expect(fetchNotes).toHaveBeenCalledTimes(2)
 })
 
+test('F48-AC117: Given a note that was deleted on another device, When saving it tells so, Then it is away here, too', () => {
+  const { viewer, seen, watched } = watch([noteOn(4), noteOn(9)])
+  const lose = (id: string) =>
+    viewer.dispatchEvent(
+      new CustomEvent('sticky-note-gone', { detail: { id } }),
+    )
+  lose('4')
+  expect(seen.at(-1)).toEqual([9])
+  expect(watched.on(4)).toBeUndefined()
+  watched.dispose()
+  lose('9')
+  expect(seen).toHaveLength(2)
+})
+
 test('F48-AC107: Given a page with a note, When it is asked for, Then it is that one, until it is deleted', () => {
   const { watched, store } = watch([noteOn(null), noteOn(4)])
   expect(watched.on(4)?.id).toBe('4')

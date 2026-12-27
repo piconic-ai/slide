@@ -11,6 +11,7 @@ import {
   makeRoomForKeys,
   noteThere,
   sends,
+  tellGone,
   tellWriting,
 } from '../src/sticky-notes/note-sheet-client'
 import {
@@ -123,6 +124,7 @@ export function ViewerStickyNote(props: {
         new CustomEvent('sticky-note-saved', { detail: { note } }),
       )
     },
+    gone: (id) => void tellGone(viewer(), id),
     login: () =>
       location.assign(
         stickyLoginHref(viewer()?.dataset.currentSlide ?? props.slide),

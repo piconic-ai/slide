@@ -25,6 +25,8 @@ export function createCardMemo<Timer>(deps: {
   /** Deletes a note, and says whether it is gone. */
   remove(note: ViewerNote): Promise<boolean>
   saved(note: ViewerNote): void
+  /** The service does not know the note any more. */
+  gone(id: string): void
   login(): void
   say(what: CardSaid | null): void
   schedule(run: () => void, delay: number): Timer
@@ -33,6 +35,7 @@ export function createCardMemo<Timer>(deps: {
   let page: number | null = null
   /** Goes up as the card is out over another page. */
   let opening = 0
+  let isOut = false
   let kept: ViewerNote | null = null
   /** The note of the card, and what was written on it, once it was deleted elsewhere. */
   let taken: { note: ViewerNote; text: string } | null = null
@@ -44,15 +47,21 @@ export function createCardMemo<Timer>(deps: {
       ? { kind: 'edit', id: kept.id, page: kept.page, was: kept.note }
       : { kind: 'new', page }
   }
-  /** `more`: something was kept, and one may have written on meanwhile. */
-  type Step = 'more' | 'done' | 'stopped'
+  /**
+   * `more`: something was kept, and one may have written on meanwhile. `again`: it came
+   * to nothing, and what is written now is to be looked at anew.
+   */
+  type Step = 'more' | 'again' | 'done' | 'stopped'
   function stop(why: CardSaid): Step {
     deps.say(why)
     return 'stopped'
   }
   async function empty(note: ViewerNote): Promise<Step> {
+    const mine = opening
     kept = null
-    if (await deps.remove(note)) return 'more'
+    const isGone = await deps.remove(note)
+    if (mine !== opening) return 'stopped'
+    if (isGone) return 'more'
     kept = note
     return stop('changeError')
   }
@@ -64,7 +73,7 @@ export function createCardMemo<Timer>(deps: {
       return 'stopped'
     }
     // It was deleted elsewhere while it was on its way.
-    if (was && kept !== was) return 'stopped'
+    if (was && kept !== was) return 'again'
     switch (result.kind) {
       case 'saved':
         kept = result.note
@@ -74,13 +83,14 @@ export function createCardMemo<Timer>(deps: {
         // It came while the card was out: the memo goes on after that one.
         kept = result.note
         deps.memo.set(`${kept.note}\n${deps.memo.get()}`)
-        return 'more'
+        return 'again'
       case 'login':
         deps.login()
         return 'stopped'
       case 'gone':
         // What is written on from here is a new note.
         kept = null
+        deps.gone(was!.id)
         return stop('gone')
       default:
         return stop(
@@ -97,8 +107,8 @@ export function createCardMemo<Timer>(deps: {
   async function drain() {
     let isKept = false
     let last = await step()
-    while (last === 'more') {
-      isKept = true
+    while (last === 'more' || last === 'again') {
+      isKept ||= last === 'more'
       last = await step()
     }
     if (isKept && last === 'done') deps.say('savedShort')
@@ -114,18 +124,28 @@ export function createCardMemo<Timer>(deps: {
     return run
   }
 
+  function begin(note: ViewerNote | null, text = note?.note ?? '') {
+    kept = note
+    deps.memo.set(text)
+    deps.say(null)
+  }
+
   return {
     /** The card is out over a page. */
     open(at: number | null) {
+      isOut = true
       // What was written before it went is still being kept: one goes on with that.
       if (running && at === page) return
       page = at
       opening++
       running = null
       taken = null
-      kept = deps.there(at) ?? null
-      deps.memo.set(kept?.note ?? '')
-      deps.say(null)
+      begin(deps.there(at) ?? null)
+    },
+    /** The card goes, and what is written on it is kept now. */
+    close() {
+      isOut = false
+      return keep()
     },
     written() {
       deps.say(null)
@@ -135,23 +155,22 @@ export function createCardMemo<Timer>(deps: {
     keep,
     /**
      * Notes were deleted beside the slides, or are back. The card goes empty with its
-     * own, and has it again unless something else was written since.
+     * own, and has it again unless something else was written since. One that is closed
+     * has no say in it, and asks for the note when it is out again.
      */
     follow(isRemoved: (id: string) => boolean) {
+      if (!isOut) return
       if (kept && isRemoved(kept.id)) {
         deps.cancel(pause)
         taken = { note: kept, text: deps.memo.get() }
-        kept = null
-        deps.memo.set('')
-        deps.say(null)
-      } else if (taken && !isRemoved(taken.note.id)) {
-        const { note, text } = taken
-        taken = null
-        if (kept || deps.memo.get()) return
-        kept = note
-        deps.memo.set(text)
-        void keep()
+        return begin(null)
       }
+      if (kept || deps.memo.get()) return
+      const isBack = taken && !isRemoved(taken.note.id)
+      if (taken && isBack) begin(taken.note, taken.text)
+      // It had been deleted before the card was out.
+      else begin(deps.there(page) ?? null)
+      if (isBack) void keep()
     },
     dispose: () => deps.cancel(pause),
   }
