@@ -1,11 +1,13 @@
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { stickyNotes } from '../db/schema'
+import { normalizedUrlOf } from '../links/normalize'
 import {
   toStickyNoteView,
   type CreateStickyNote,
   type UpdateStickyNote,
 } from './note'
+import { viewerNoteOf } from './viewer-list'
 
 type OwnedNote = { userId: string; id: string }
 type DeckSnapshot = {
@@ -178,4 +180,19 @@ export async function listExternalNotes(
     )
     .orderBy(asc(stickyNotes.created_at), asc(stickyNotes.id))
   return rows.map(toStickyNoteView)
+}
+
+/** What a reader noted on slides of another site; null without anyone signed in. */
+export async function viewerNotesOn(
+  database: D1Database,
+  viewer: string | null,
+  source: string,
+) {
+  if (!viewer) return null
+  const notes = await listExternalNotes(
+    database,
+    viewer,
+    normalizedUrlOf(source),
+  )
+  return notes.map(viewerNoteOf)
 }

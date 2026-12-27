@@ -13,6 +13,7 @@ it('sorts pages once and omits notes without a page', () => {
     id: 'a',
     color: 'red' as const,
     note: '',
+    marked: false,
     createdAt: 0,
   }))
   const pages = notePages(notes)

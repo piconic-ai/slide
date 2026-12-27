@@ -6,7 +6,7 @@ import {
 } from '../site/poster-shape'
 
 /** Not a wide screen (DESIGN.md, "並べ方"). */
-const NARROW = ['(max-width: 760px)', ...EDGE_TO_EDGE].join(', ')
+export const NARROW = ['(max-width: 760px)', ...EDGE_TO_EDGE].join(', ')
 
 /**
  * The screens laid out as a phone's on which the slides and their pages come down to
@@ -455,12 +455,6 @@ export const slidePageStyle = html`<style>
       background: var(--primary-hover);
     }
   }
-  .viewer-note [data-has-note] .sticky-sheet {
-    fill: currentColor;
-  }
-  .viewer-note [data-has-note] .sticky-fold {
-    stroke: var(--primary);
-  }
 
   /*
    * The words run along the reader's disc and never over it. They begin below the
@@ -529,7 +523,7 @@ export const slidePageStyle = html`<style>
    * The line of the translation stands over the disc where the disc is that
    * wide. For the floats it has no width: they would push it down.
    */
-  .slide-words > [data-viewer-translation] {
+  .slide-head > [data-viewer-translation] {
     width: 0;
     margin: -14px 0 14px;
   }

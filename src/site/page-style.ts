@@ -1884,6 +1884,18 @@ export const pageStyle = html`<style>
   .dropdown-menu > [data-variant='destructive'] {
     color: var(--destructive);
   }
+  /* A marker drawn over the words, in the colour of the reader's disc (F48-AC120). */
+  .marker {
+    padding: 0.14em 0.32em 0.18em;
+    margin-inline: -0.32em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  .marker[data-marked],
+  [aria-pressed='true'] > .marker {
+    background: var(--slide-reader);
+    color: var(--slide-reader-ink);
+  }
   /* The one note card, shared by the end card and the page note dialog so
      that both look and lay out the same. */
   .note-card {

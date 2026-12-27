@@ -265,6 +265,7 @@ const existing = {
   note: 'original',
   color: 'green',
   page: 2,
+  marked: false,
   createdAt: 1,
 } as const
 

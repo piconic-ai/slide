@@ -1,12 +1,24 @@
+import type { StickyNoteView } from './note'
 import { isStickyColor, isStickyPage, type StickyColor } from './note-rules'
 
 export interface ViewerNote {
   id: string
   page: number | null
   color: StickyColor
+  marked: boolean
   note: string
   createdAt: number
 }
+
+/** A note as the page of its slides has it from the start. */
+export const viewerNoteOf = (view: StickyNoteView): ViewerNote => ({
+  id: view.id,
+  page: view.kind === 'deck' ? view.page : null,
+  color: view.color,
+  marked: view.marked,
+  note: view.note,
+  createdAt: view.createdAt,
+})
 
 function hasNoteFields(value: unknown): value is Omit<ViewerNote, 'page'> {
   return (
@@ -18,6 +30,8 @@ function hasNoteFields(value: unknown): value is Omit<ViewerNote, 'page'> {
     typeof value.note === 'string' &&
     'color' in value &&
     isStickyColor(value.color) &&
+    'marked' in value &&
+    typeof value.marked === 'boolean' &&
     'createdAt' in value &&
     typeof value.createdAt === 'number' &&
     Number.isSafeInteger(value.createdAt)

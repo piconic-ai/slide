@@ -24,6 +24,7 @@ import { documentPlayer } from '../../communities/external-document-player-route
 import { readClaimedDocument } from '../../external-slides/viewer-store'
 import { externalSharePath } from '../../external-slides/share-path'
 import { normalizedUrlOf } from '../../links/normalize'
+import { viewerNotesOn } from '../../sticky-notes/store'
 
 async function selectPlayer(
   document: NonNullable<Awaited<ReturnType<typeof readExternalDocument>>>,
@@ -104,7 +105,7 @@ export default defineHandler(
       if (post) posts.add(post)
     }
     const contentBase = contentBaseOf(c.env)
-    const [player, related] = await Promise.all([
+    const [player, related, notes] = await Promise.all([
       selectPlayer(document, c.env, contentBase),
       externalDocumentRelated(
         c.env.DB,
@@ -114,6 +115,7 @@ export default defineHandler(
         publicOrigin,
         source,
       ),
+      viewerNotesOn(c.env.DB, viewer, document.registered.url),
     ])
     for (const { href, label } of related.nativeMeetings) {
       if (!meetings.has(href)) meetings.set(href, label)
@@ -143,10 +145,7 @@ export default defineHandler(
         first.title,
         externalDocumentBody(
           {
-            sticky: {
-              signedIn: viewer !== null,
-              slide: url.pathname + url.search,
-            },
+            sticky: { slide: url.pathname + url.search, notes },
             title: first.title,
             author: { presenter: first.presenter },
             source: document.registered.url,

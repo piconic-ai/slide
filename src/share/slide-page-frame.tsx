@@ -18,15 +18,22 @@ export const slidePageFrame = (
     stage: Child
     /** The row of its pages. A slide on another site turns its own. */
     pages?: Child
-    /** The notes of the reader. */
+    /** The button for a note of the reader. */
     note?: Child
-    /** The title, the description, the links and the article. */
+    /** The title, and under it what the reader noted. */
+    head: Child
+    /** Whether there is any of that, which the slides make room for. */
+    hasNotes?: boolean
+    /** The description, the links and the article. */
     words: Child
     /** Other slides. */
     lists: Child
   }>,
 ) => (
-  <div class="viewer-layout slide-page">
+  <div
+    class="viewer-layout slide-page"
+    data-notes={parts.hasNotes ? '' : undefined}
+  >
     <div class="slide-discs" aria-hidden="true"></div>
     {parts.author}
     {parts.stage}
@@ -38,6 +45,7 @@ export const slidePageFrame = (
           <i></i>
         ))}
       </div>
+      <div class="slide-head">{parts.head}</div>
       {parts.words}
     </div>
     <div class="slide-lists">{parts.lists}</div>

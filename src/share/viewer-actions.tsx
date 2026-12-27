@@ -5,8 +5,10 @@ import { MoreMenu } from '@/components/MoreMenu'
 import { StickyMark } from '@/components/StickyMark'
 import { ViewerFullscreen } from '@/components/ViewerFullscreen'
 import { ViewerReading } from '@/components/ViewerReading'
+import { ViewerNotes } from '@/components/ViewerNotes'
 import { ViewerStickyNote } from '@/components/ViewerStickyNote'
-import { stickyLoginHref } from '../sticky-notes/viewer-note'
+import type { ViewerNote } from '../sticky-notes/viewer-list'
+import { reportedPage, stickyLoginHref } from '../sticky-notes/viewer-note'
 import { stickyText } from '../sticky-notes/viewer-text'
 import { ViewerShareMenu } from '@/components/ViewerShareMenu'
 import { messages, type Lang } from '../site/i18n'
@@ -211,6 +213,29 @@ export const viewerActions = (
       {viewerMoreMenu(view, lang, mute)}
     </div>
   )
+
+/** What a signed-in reader noted on the slides: beside them, or under the title. */
+export function viewerNotes(
+  view: ViewerActionsView,
+  notes: readonly ViewerNote[],
+  lang: Lang,
+) {
+  if (view.preview || !view.stickySlug || view.controls === 'signed-out')
+    return null
+  const { handle, stickySlug: slug } = view
+  return (
+    <ViewerNotes
+      __instanceId="ViewerNotes_viewer"
+      lang={lang}
+      slide={new URL(view.shareUrl).pathname}
+      page={reportedPage(view.slide)}
+      first={[...notes]}
+      endpoint={routeOf('GET /api/sticky-notes/:handle/:slug', {
+        params: { handle, slug },
+      })}
+    />
+  )
+}
 
 /** A note on the page, on the disc of the reader. */
 export const viewerNote = (view: ViewerActionsView, lang: Lang) =>

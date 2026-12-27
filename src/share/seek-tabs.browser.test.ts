@@ -104,21 +104,10 @@ async function expectMemo(page: Page, n: number, color: string) {
     .toBe(color)
 }
 
-async function painted(page: Page) {
-  const button = page.locator('.sticky-trigger[data-has-note]')
-  await button.waitFor()
-  expect(
-    await button
-      .locator('.sticky-sheet')
-      .evaluate((el) => getComputedStyle(el).fill),
-  ).toBe(await button.evaluate((el) => getComputedStyle(el).color))
-}
-
 test.each(['ja', 'en'] as const)(
   'F48-AC121: positioned and localized tabs turn the slides to the page of a note, and open nothing (%s)',
   async (lang) => {
     await withPage('handwritten/3', lang, reader, async (page) => {
-      await painted(page)
       const tabs = page.locator('.viewer-seek-tab')
       await expect.poll(() => tabs.count()).toBe(3)
       const track = await page.getByRole('slider').boundingBox()
@@ -240,7 +229,7 @@ test('F48-AC121: adjacent notes regroup on resize and lead to the first of their
 })
 
 test.each(['uncounted', 'unmarked'])(
-  'F48-AC90: unknown total shows only the current note on the trigger (%s)',
+  'F48-AC114, F48-AC121: unknown total shows no tabs, and the note of the page in view beside the slides (%s)',
   async (slug) => {
     await withPage(slug, 'ja', reader, async (page) => {
       await page.locator('.viewer[data-sticky-pages]').waitFor()
@@ -248,12 +237,10 @@ test.each(['uncounted', 'unmarked'])(
         .poll(() => page.locator('.viewer-page-label').innerText())
         .toBe('12')
       expect(await page.locator('.viewer-seek-tab').count()).toBe(0)
-      if (slug === 'unmarked')
-        expect(
-          await page.locator('.sticky-trigger[data-has-note]').count(),
-        ).toBe(0)
+      const here = page.locator('.papers > [data-here]')
+      if (slug === 'unmarked') expect(await here.count()).toBe(0)
       else {
-        await painted(page)
+        expect(await here.innerText()).toBe('Memo 12')
         await page.locator('.sticky-trigger').click()
         await expectMemo(page, 12, 'navy')
       }
@@ -281,9 +268,9 @@ test.each(['anonymous', 'other'])(
             all.map((tab) => tab.getAttribute('data-page')),
           ),
         ).toEqual(identity === 'other' ? ['20'] : [])
-        expect(
-          await page.locator('.sticky-trigger[data-has-note]').count(),
-        ).toBe(0)
+        expect(await page.locator('.papers > li').allInnerTexts()).toEqual(
+          identity === 'other' ? ['Mine'] : [],
+        )
       },
     )
   },

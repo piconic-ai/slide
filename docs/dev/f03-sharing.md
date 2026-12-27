@@ -51,7 +51,7 @@ handle は変えない。渡した URL が切れないことを優先する。ha
 
 ## viewer
 
-viewer は `src/share/pages.ts` のサービス自身の markup と `/share.js` だけを実行する。ヘッダーとフッターは、ほかの画面と同じ共通の枠である。markup は、作者(フォローの「+」、「共有」「⋯」)、スライド、ページの行、「付箋」、題名、イベント、説明、関連リンク、記事、引用、同じ集まりのほかの発表の順で、読み上げと Tab の順もこのとおりである。SNS の投稿のタイムラインは置かない。
+viewer は `src/share/pages.ts` のサービス自身の markup と `/share.js` だけを実行する。ヘッダーとフッターは、ほかの画面と同じ共通の枠である。markup は、作者(フォローの「+」、「共有」「⋯」)、スライド、ページの行、「付箋」、題名、貼った付箋、イベント、説明、関連リンク、記事、引用、同じ集まりのほかの発表の順で、読み上げと Tab の順もこのとおりである。SNS の投稿のタイムラインは置かない。
 
 - iframe は `sandbox="allow-scripts allow-same-origin"`、`referrerpolicy="no-referrer"`、`allow="fullscreen"`。top navigation・popup・download・form を許さない。作者の JS はその deployment の origin で動き、管理 origin の cookie や DOM には届かない。
 - CSP は `default-src 'none'; frame-src <deployment の origin> 'self'; script-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' https://*.<配信ドメイン>; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`。見た目はサービスの共通 CSS だけで決め、style 属性と style 要素は許さない([CSS をビルドして配信する](frontend-css.md)の「境界」)。viewer のスクリプトは、ヘッダーのためにログインの状態を読み、作者の「+」でフォロー・解除するときに同じ origin に POST する。画像は、サービス自身のもの、作者と読者のプロフィール画像(サービスが配る `/avatars/…`)、引用の一覧の表紙である。表紙はスライドが自分のファイルを指すことがあり、ミュートの後は一覧が入れ替わるので、`img-src` はトップページと同じく、すべての版の origin を許す。引用のスライドは枠で動かさないので、`frame-src` は読んでいるスライドの版の origin だけである。viewer 自体は他のサイトに埋め込ませない。
@@ -62,6 +62,7 @@ viewer は `src/share/pages.ts` のサービス自身の markup と `/share.js` 
   - **2 つの丸。** `.slide-page` の grid の真ん中の列にスライドを置き、同じマスの後ろに、スライドの左上と右下の角を中心にした丸を敷く。半径は、スライドの高さである。広い画面のスライドの幅は、左右に 140px 以上を空け、ページの行までが窓の高さに入る大きさの、小さいほうにする。丸は押せない(`pointer-events: none`)ので、下のものを押すのを妨げない。
   - **丸の上の文字の色。** 組ごとに、黒か白のうち、丸の色とのコントラスト比が 4.5 以上のものを使う(`src/site/design-tokens.ts`、値の表は `DESIGN.md`。`src/site/slide-pairs.test.ts` が確かめる)。色は `<body data-colours>` で決まる。
   - **丸のわきの文章。** 題名から記事までは、右下の丸をよけて折り返す。丸の輪郭に沿わせた `shape-outside` は、`overflow` などで独立した箱(BFC)に効かないので、12 段に分けた `float` を積んで、丸の形の余白を作る(`CURVE_STEPS`)。
+  - **付箋の場所。** 付箋のある読者のページでは、スライドが小さくなって左へ寄り、右の丸の上に付箋が並ぶ([付箋を、スライドの右に並べる実装設計](f48-sticky-notes.md))。
   - **広い画面でないとき。** 作者と「共有」「⋯」をスライドの上の 1 行に置き、文章は丸をよける。「広い画面」の意味は [DESIGN.md](../../DESIGN.md#並べ方) にあり、CSS では `NARROW` の条件である。
   - **枠の下の縁の 1px。** `.slide-page > .stage::before` は、スライドの枠の下の縁に、見えない線を 1px 重ねる。Chromium は、直前に描いた絵で枠の上に何も重なっていないと、押した合図を、別 origin の枠へ直に送る。そのため、開いたばかりのメニューや、スクロールの直後の行を押したつもりが、スライドに届くことがあった。何かが重なっていれば、ページに確かめに来る。左の丸の上のメニューは、スライドに重なって開くので、この線より手前に置く(`.viewer-author` の `z-index`)。線が手前だと、線の上に来た項目だけが押せない。
 - 作者だけが開ける版(公開する前、停止中、まだ公開していない新しい版)の viewer は、枠に `src` を付けず、`name` と `data-origin` を付ける。同じページの `form[data-owner-launch]` が、60 秒一度きりの token を、版の origin の `/_preview/launch` へ枠を target に送る(`OwnerPreview` が一度だけ送る。CSP の `form-action` は版の origin と管理 origin を許す。`rel="noreferrer"`)。応答は `private, no-store` と `noindex`。「共有」と「⋯」は出さない。仕組みは [viewer で見せる設計](f02-publication.md#viewer-で見せる設計)。
@@ -96,7 +97,8 @@ viewer、スライドの編集、スライドの管理、設定、トップは�
 | viewer | viewer(と埋め込み)の行き来は、ページ全体の移動にする(F03-AC72)。viewer は作者のスライドの枠を持ち、`form-action 'none'` と、1 つの deck の origin だけの `frame-src` という、ほかの画面と違う CSP の下で動く。作者だけが開ける版の viewer(token と launch の form)も同じ読み込みで動くので、router のための経路(特別な header、script からの token の発行)は作らない。`/share.js` の登録は、viewer を全体で読み込んだときに 1 度だけ動く |
 | viewer | 作者と、フォローの「+」 | `viewerAuthor`(`src/share/viewer-author.tsx`)、`ViewerFollow`(`components/ViewerFollow.tsx`) |
 | viewer | 左の丸の上のしるし(共有、⋯) | `viewerActions`(`src/share/viewer-actions.tsx`) |
-| viewer | 付箋 | `viewerNote`(`src/share/viewer-actions.tsx`) |
+| viewer | 「付箋」のボタン | `viewerNote`(`src/share/viewer-actions.tsx`) |
+| viewer | 貼った付箋 | `viewerNotes`(`src/share/viewer-actions.tsx`)。[付箋を、スライドの右に並べる実装設計](f48-sticky-notes.md) |
 | viewer | ページの行の右端(全画面、縦読み) | `viewerScreens`(`src/share/viewer-actions.tsx`) |
 | viewer | 引用 | `viewerCitations`(`src/share/viewer-citations.tsx`) |
 | viewer | スタイル | `viewerStyle`(`src/share/viewer-style.ts`) |

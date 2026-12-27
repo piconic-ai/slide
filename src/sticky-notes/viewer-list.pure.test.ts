@@ -1,18 +1,29 @@
 import { expect, test } from 'vitest'
 import { stickyText } from './viewer-text'
-import { noteOnPage, readViewerNotes, type ViewerNote } from './viewer-list'
+import {
+  noteOnPage,
+  readViewerNotes,
+  viewerNoteOf,
+  type ViewerNote,
+} from './viewer-list'
 
 const base = {
   id: 'a',
   page: 2,
   color: 'red',
   note: 'memo',
+  marked: true,
   createdAt: 10,
 } satisfies ViewerNote
 test('F48-AC63 Given a list response, when reading it, then only deck notes with valid page and color are accepted', () => {
   const row = { ...base, kind: 'deck' }
   expect(readViewerNotes({ notes: [row] })).toEqual([row])
-  for (const invalid of [{ page: 0 }, { kind: 'external' }, { color: 'blue' }])
+  for (const invalid of [
+    { page: 0 },
+    { kind: 'external' },
+    { color: 'blue' },
+    { marked: undefined },
+  ])
     expect(() => readViewerNotes({ notes: [{ ...row, ...invalid }] })).toThrow()
 })
 
@@ -25,6 +36,16 @@ test('F48-AC14 Given external notes, when read for the viewer, then they have no
   expect(() =>
     readViewerNotes({ notes: [{ ...base, kind: 'deck' }] }, true),
   ).toThrow()
+})
+
+test('F48-AC105, F48-AC113: Given the notes that the service has, When a page is made with them, Then it is given what it shows, and no page for slides of another site', () => {
+  const { page, ...fields } = base
+  const view = { ...fields, updatedAt: 20 }
+  expect(viewerNoteOf({ ...view, kind: 'deck', page })).toEqual(base)
+  expect(viewerNoteOf({ ...view, kind: 'external' })).toEqual({
+    ...base,
+    page: null,
+  })
 })
 
 test('F48-AC4: Given notes on known and unknown pages, when opening a page, then only its own note is selected', () => {

@@ -1,7 +1,7 @@
 import { externalDocumentBody } from '../src/communities/external-document-page'
 import { expect, test } from 'vitest'
 
-test('external documents mount one undo toast for signed-in readers', () => {
+test('external documents mount one undo toast for signed-in readers, and a place for their notes', () => {
   const view = {
     title: 'Slides',
     player: null,
@@ -11,15 +11,17 @@ test('external documents mount one undo toast for signed-in readers', () => {
     posts: [],
     related: null,
   }
-  for (const signedIn of [false, true]) {
+  for (const notes of [null, []]) {
     const html = String(
       externalDocumentBody(
-        { ...view, sticky: { signedIn, slide: '/talk' } },
+        { ...view, sticky: { slide: '/talk', notes } },
         'ja',
       ),
     )
     expect(html.match(/class="note-undo-toast"/g) ?? []).toHaveLength(
-      Number(signedIn),
+      notes ? 1 : 0,
     )
+    expect(html.includes('class="papers"')).toBe(notes !== null)
+    expect(html).not.toContain('data-notes')
   }
 })

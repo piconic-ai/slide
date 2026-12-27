@@ -1,0 +1,168 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { deleteFixture } from './test-pending-delete'
+import type { ViewerNote } from './viewer-list'
+import { watchPageInView, watchViewerNotes } from './viewer-notes-client'
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.stubGlobal(
+    'window',
+    Object.assign(new EventTarget(), { setTimeout, clearTimeout }),
+  )
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+const noteOn = (page: number | null, id = String(page)): ViewerNote => ({
+  id,
+  page,
+  color: 'yellow',
+  marked: false,
+  note: 'Memo',
+  createdAt: 1,
+})
+const answer = (...pages: number[]) =>
+  Response.json({ notes: pages.map((n) => ({ ...noteOn(n), kind: 'deck' })) })
+const viewerOf = (dataset: DOMStringMap = {}) =>
+  Object.assign(new EventTarget(), { dataset })
+
+function watch(first: ViewerNote[], fetchNotes = vi.fn<typeof fetch>()) {
+  const viewer = viewerOf()
+  const { store } = deleteFixture()
+  const gone = new Set<string>()
+  store.subscribe((id) => id && gone.add(id))
+  const seen: (number | null)[][] = []
+  const told: (string | undefined)[] = []
+  viewer.addEventListener('viewer-sticky-pages-changed', () =>
+    told.push(viewer.dataset.stickyPages),
+  )
+  const stop = watchViewerNotes({
+    viewer,
+    endpoint: '/notes',
+    first,
+    deletes: {
+      subscribe: store.subscribe,
+      isRemoved: (id) => store.isPending(id) || gone.has(id),
+    },
+    show: (notes) => seen.push(notes.map(({ page }) => page)),
+    fetchNotes,
+  })
+  return { viewer, store, fetchNotes, seen, told, stop }
+}
+
+test('F48-AC113, F48-AC121: Given the notes that came with the page, When it starts, Then they are shown without asking again, and the row of pages is told of them', () => {
+  const { seen, told, fetchNotes } = watch([
+    noteOn(null),
+    noteOn(3),
+    noteOn(12),
+  ])
+  expect(seen).toEqual([[null, 3, 12]])
+  expect(told).toEqual(['3,12'])
+  expect(fetchNotes).not.toHaveBeenCalled()
+  expect(watch([]).told).toEqual([])
+})
+
+test('F48-AC112: Given a note was saved, When the service is asked, Then all it has are shown, and what cannot be read changes nothing', async () => {
+  const fetchNotes = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(answer(3, 4))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ notes: [{}] }))
+    .mockRejectedValueOnce(new Error('offline'))
+  const { viewer, seen, told } = watch([noteOn(3)], fetchNotes)
+  for (let n = 1; n <= 4; n++) {
+    viewer.dispatchEvent(new Event('sticky-note-saved'))
+    await vi.waitFor(() => expect(fetchNotes).toHaveBeenCalledTimes(n))
+    await vi.advanceTimersByTimeAsync(0)
+  }
+  expect(fetchNotes).toHaveBeenLastCalledWith('/notes', {
+    credentials: 'same-origin',
+  })
+  expect(seen).toEqual([[3], [3, 4]])
+  expect(told).toEqual(['3', '3,4'])
+})
+
+test('F48-AC112: Given two saves that are answered the wrong way round, When the older answer comes, Then the newer one stays, and nothing comes after the page is left', async () => {
+  const older = Promise.withResolvers<Response>()
+  const late = Promise.withResolvers<Response>()
+  const fetchNotes = vi
+    .fn<typeof fetch>()
+    .mockReturnValueOnce(older.promise)
+    .mockResolvedValueOnce(answer(5))
+    .mockReturnValueOnce(late.promise)
+  const { viewer, seen, stop } = watch([], fetchNotes)
+  const saved = () => viewer.dispatchEvent(new Event('sticky-note-saved'))
+  saved()
+  saved()
+  await vi.advanceTimersByTimeAsync(0)
+  older.resolve(answer(4))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(seen).toEqual([[], [5]])
+  saved()
+  stop()
+  late.resolve(answer(6))
+  await vi.advanceTimersByTimeAsync(0)
+  saved()
+  expect(seen).toEqual([[], [5]])
+  expect(fetchNotes).toHaveBeenCalledTimes(3)
+})
+
+test('F48-AC119: Given two notes, When one is deleted, brought back and deleted for good, Then it goes, returns and goes, and the last of a page takes its tab along', async () => {
+  const { store, seen, told } = watch([noteOn(2), noteOn(4)])
+  const entry = { id: '4', page: 4, restore: vi.fn() }
+  store.remove(entry)
+  store.undo('4')
+  store.remove(entry)
+  await store.commitNow('4')
+  expect(seen[1]).toEqual([2])
+  expect(seen[2]).toEqual([2, 4])
+  expect(seen.at(-1)).toEqual([2])
+  expect(told).toEqual(['2,4', '2', '2,4', '2'])
+})
+
+test('Given a page that the browser kept, When its reader is back, Then the service is asked again, and not when it is shown first', async () => {
+  const { fetchNotes, seen } = watch(
+    [noteOn(2)],
+    vi.fn<typeof fetch>().mockResolvedValue(answer(3)),
+  )
+  const show = (persisted: boolean) =>
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }))
+  show(false)
+  expect(fetchNotes).not.toHaveBeenCalled()
+  show(true)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(seen).toEqual([[2], [3]])
+})
+
+test.each([
+  ['the slides', '/@owner/talk', 1],
+  ['a page of them', '/@owner/talk/3', 3],
+])(
+  'F48-AC104, F48-AC114: Given %s at their address, When they tell their page, and when they never do, Then the page in view is known, or all are taken for in view',
+  (_, pathname, opened) => {
+    vi.stubGlobal('location', { pathname })
+    const viewer = viewerOf()
+    const show = vi.fn()
+    const stop = watchPageInView(viewer, opened, show)
+    expect(show).toHaveBeenLastCalledWith({ page: opened, total: null })
+    vi.advanceTimersByTime(4000)
+    // The address still says which page it is, where it does.
+    expect(show).toHaveBeenLastCalledWith({
+      page: pathname.endsWith('3') ? 3 : null,
+      total: null,
+    })
+    Object.assign(viewer.dataset, {
+      currentSlide: '/@owner/talk/5',
+      slideTotal: '9',
+    })
+    viewer.dispatchEvent(new Event('viewer-page-changed'))
+    expect(show).toHaveBeenLastCalledWith({ page: 5, total: 9 })
+    stop()
+    show.mockClear()
+    viewer.dispatchEvent(new Event('viewer-page-changed'))
+    vi.runAllTimers()
+    expect(show).not.toHaveBeenCalled()
+  },
+)

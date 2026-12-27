@@ -53,6 +53,8 @@ import {
   viewerPage,
   viewerPolicy,
 } from './pages'
+import { listStickyNotesOfDeck } from '../sticky-notes/store'
+import { viewerNoteOf } from '../sticky-notes/viewer-list'
 import { currentOwner } from '../auth/owner-middleware'
 import { OWNER_COOKIE, randomToken } from '../auth/owner-session'
 import { homePagePolicy } from '../decks/pages'
@@ -630,7 +632,7 @@ function translationOf(
 const offlineOf = (preview: unknown, contentBase: URL) =>
   preview === null ? { contentBase: contentBase.origin } : null
 
-/** The headers of a viewer: its policy, and what keeps an author's preview private. */
+/** The headers of a viewer: its policy, and what keeps it to the one reader it is for. */
 function setViewerHeaders<E extends { Bindings: Env }>(
   c: Context<E>,
   facts: Readonly<{
@@ -638,6 +640,7 @@ function setViewerHeaders<E extends { Bindings: Env }>(
     base: URL
     preview: unknown
     links: readonly { href: string }[]
+    notes: readonly unknown[]
     url: URL
   }>,
 ) {
@@ -646,11 +649,11 @@ function setViewerHeaders<E extends { Bindings: Env }>(
     'Content-Security-Policy',
     viewerPolicy(contentOrigin, base, preview !== null, false, facts.links),
   )
-  if (preview) {
-    // The page holds a one-time token, and shows slides not yet public.
+  // The page of a preview holds a one-time token, and shows slides not yet public.
+  // Notes are for the one who wrote them.
+  if (preview || facts.notes.length > 0)
     c.header('Cache-Control', 'private, no-store')
-    c.header('X-Robots-Tag', 'noindex')
-  }
+  if (preview) c.header('X-Robots-Tag', 'noindex')
   // The version a reader is shown, so a kept shell of another version, which
   // the viewer could not replace, is dropped (F37-AC21). Not for the author's
   // preview: it names no version, and a kept shell is dropped for it.
@@ -777,7 +780,7 @@ export async function answerShare(c: Context<ShareEnv>) {
   if (!shared) return unavailable()
   const contentOrigin = deploymentOrigin(base, shared.id)
   const page = path.kind === 'page' ? path.page : null
-  const [relation, parts, article] = await Promise.all([
+  const [relation, parts, article, notes] = await Promise.all([
     deckControls(c.env.DB, viewer, shared.ownerUserId),
     // Whoever may open this page may read the links: it is public, or it is
     // the author's own preview.
@@ -793,9 +796,16 @@ export async function answerShare(c: Context<ShareEnv>) {
       },
       base,
     ),
+    // An unpublished version has none: a note is stuck on what readers see.
+    viewer && !preview
+      ? listStickyNotesOfDeck(c.env.DB, {
+          userId: viewer,
+          deckId: shared.deckId,
+        })
+      : [],
   ])
   const { author, links, events } = parts
-  setViewerHeaders(c, { contentOrigin, base, preview, links, url })
+  setViewerHeaders(c, { contentOrigin, base, preview, links, notes, url })
   recordReaderOpen(c, shared, viewer, preview !== null)
   const flag: string = c.env.TRANSLATION_STREAM
   return c.html(
@@ -842,6 +852,7 @@ export async function answerShare(c: Context<ShareEnv>) {
         ),
         coverFace: null,
         offline: offlineOf(preview, base),
+        notes: notes.map(viewerNoteOf),
       },
       lang,
     ),

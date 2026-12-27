@@ -60,7 +60,13 @@ test('F48-AC66: Given a network failure, when writing, then the outcome is faile
   ).toEqual({ kind: 'failed' })
 })
 
-const memo = { id: 'one', note: 'hello', color: 'green', createdAt: 123 }
+const memo = {
+  id: 'one',
+  note: 'hello',
+  color: 'green',
+  marked: false,
+  createdAt: 123,
+}
 const deckNote = { ...memo, kind: 'deck', page: 2 }
 test.each([
   [2, deckNote],

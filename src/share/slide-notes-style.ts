@@ -1,0 +1,207 @@
+import { html, raw } from 'hono/html'
+import { SLIDE_BY_HEIGHT } from '../site/poster-shape'
+import { CURVE_STEPS, NARROW } from './slide-page-style'
+
+/**
+ * The notes of a reader on the page of a slide (F48-AC112 to F48-AC115). On a wide
+ * screen the slides make room for them on the right, where they stand on the reader's
+ * disc. Else they stand under the title, and the disc becomes a ground of its colour
+ * from the slides down to them.
+ */
+export const slideNotesStyle = html`<style>
+  /* A white sheet with its lower right corner folded, as on the sign of a note. */
+  .paper {
+    --fold: 18px;
+    position: relative;
+    isolation: isolate;
+    background: none;
+    color: var(--foreground);
+  }
+  .paper::before,
+  .paper::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+  }
+  .paper::before {
+    inset: 0;
+    background: var(--background);
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% calc(100% - var(--fold)),
+      calc(100% - var(--fold)) 100%,
+      0 100%
+    );
+  }
+  .paper::after {
+    right: 0;
+    bottom: 0;
+    width: var(--fold);
+    height: var(--fold);
+    background: linear-gradient(
+      135deg,
+      rgb(0 0 0 / 20%) calc(50% - 0.5px),
+      transparent 50%
+    );
+  }
+  @media (forced-colors: active) {
+    .paper {
+      border: 1px solid CanvasText;
+    }
+  }
+
+  .papers {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .papers[hidden] {
+    display: none;
+  }
+  .papers > .paper {
+    padding: 13px 18px 14px;
+    font: 700 var(--text-label) / 1.6 var(--font-head);
+    overflow-wrap: anywhere;
+    word-break: auto-phrase;
+    line-break: strict;
+  }
+  .papers p {
+    margin: 0;
+    white-space: pre-wrap;
+  }
+  /* The whole sheet leads to its page. */
+  .papers a {
+    position: absolute;
+    inset: 0;
+  }
+  .papers a[hidden] {
+    display: none;
+  }
+  .papers a:focus-visible {
+    outline-offset: -4px;
+  }
+  .papers > .paper:not([data-here])::before {
+    background: color-mix(in srgb, var(--background) 42%, var(--slide-reader));
+  }
+  @media (hover: hover) {
+    .papers > .paper:not([data-here]):hover::before {
+      background: color-mix(
+        in srgb,
+        var(--background) 66%,
+        var(--slide-reader)
+      );
+    }
+  }
+
+  .slide-page[data-notes] {
+    --notes: clamp(220px, 26.6vw, 340px);
+    grid-template-columns:
+      minmax(140px, 1fr) minmax(0, calc(${raw(SLIDE_BY_HEIGHT)}))
+      minmax(var(--notes), 1fr);
+  }
+  .slide-words {
+    position: relative;
+  }
+  /*
+   * Beside the slides, from where the disc is wide enough for them down to where it is
+   * no more, or to the button of the note. The disc has its centre on the corner of
+   * the slides. How far down its edge is there would be the root of a length, which
+   * browsers do not take yet: these lines are within a few pixels of it.
+   */
+  .papers {
+    --radius: 56.25cqi;
+    --from: min(
+      118px,
+      max(198px - 0.2 * var(--radius), 112px - 0.066 * var(--radius))
+    );
+    --gap: clamp(18px, 2vw, 26px);
+    position: absolute;
+    top: calc(var(--from) - var(--radius) - var(--below));
+    left: calc(100% + var(--gap));
+    box-sizing: border-box;
+    width: min(262px, var(--notes) - 2.2 * var(--gap));
+    max-height: min(
+      2 * (var(--radius) - var(--from)),
+      100svh - 196px - var(--from)
+    );
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  @media ${raw(NARROW)} {
+    .slide-page[data-notes] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    /* A ground instead of the disc: the row of pages, the title and the notes. It is
+       as high as the disc was, or as one short note needs, so what is written further
+       down stays where it is on a page without notes. */
+    .slide-page[data-notes] > .slide-discs::after {
+      content: none;
+    }
+    .slide-page[data-notes] > .viewer-nav {
+      --foreground: var(--slide-reader-ink);
+      --muted-foreground: color-mix(
+        in srgb,
+        var(--slide-reader-ink) 65%,
+        var(--slide-reader)
+      );
+      margin: 0 calc(-1 * var(--pad));
+      padding: 4px var(--pad) 14px;
+      border-radius: 0;
+      background: var(--slide-reader);
+      color: var(--slide-reader-ink);
+    }
+    .slide-page[data-notes] > .slide-words {
+      --ground: min(var(--slide) * 9 / 16 + var(--clear), 260px);
+      margin-top: 0;
+    }
+    /* The title is broken as it was. What stands below has the whole width. */
+    .slide-page[data-notes] .slide-curve > i {
+      height: clamp(
+        0px,
+        var(--ground) - var(--radius) * var(--depth),
+        var(--radius) / ${raw(String(CURVE_STEPS))}
+      );
+    }
+    .slide-page[data-notes]:not(:has(> .viewer-nav)) > .slide-words {
+      --below: 0px;
+    }
+    .slide-page[data-notes] > .slide-words > .slide-head {
+      box-sizing: border-box;
+      max-width: none;
+      min-height: calc(var(--ground) - var(--below));
+      margin: 0 calc(-1 * var(--pad)) 20px;
+      padding: 0 var(--pad) 24px;
+      background: var(--slide-reader);
+      color: var(--slide-reader-ink);
+    }
+    .slide-page[data-notes]:not(:has(> .viewer-nav))
+      > .slide-words
+      > .slide-head {
+      padding-top: 14px;
+    }
+    /* Beside the button of the note, which floats over the lower edge. The curve that
+       breaks the title is still there, and would push them down: for it they have no
+       width. */
+    .papers {
+      position: static;
+      grid-template-columns: min(100cqi - 68px, 420px);
+      width: 0;
+      max-height: none;
+      margin-top: 18px;
+      overflow: visible;
+      gap: 8px;
+    }
+    .papers > .paper {
+      padding: 10px 14px 11px;
+      font-size: 16px;
+    }
+    .papers > .paper:not([data-here]) {
+      display: none;
+    }
+  }
+</style>`

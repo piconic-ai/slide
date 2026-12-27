@@ -220,6 +220,7 @@ export async function showViewerPreview(
           }),
           status: 'published',
         },
+        notes: [],
       },
       lang,
     ),
