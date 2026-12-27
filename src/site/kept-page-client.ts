@@ -1,33 +1,35 @@
 // A page that the browser kept, and shows again as its reader left it.
 import { routeOf } from '@/zero/shared'
 
-/** Changes with all that this browser asks for that lists of slides may show. */
+/** Each changes with what this browser asks for: all that lists of slides show, */
 const WROTE = 'slide:wrote'
-function lastWrite(host: Window) {
+/** and whom its reader follows, which only the pages of people show. */
+const FOLLOWED = 'slide:followed'
+
+function note(host: Window, key: string) {
   try {
-    return host.localStorage.getItem(WROTE)
+    host.localStorage.setItem(key, crypto.randomUUID())
+  } catch {
+    // Every kept page is read anew where the service can leave nothing.
+  }
+}
+/** Has the pages that the browser kept until now read anew (F53-AC14). */
+export const noteWrite = (host: Window) => note(host, WROTE)
+/** The same for the pages of people. No list of slides changes. */
+export const noteFollow = (host: Window) => note(host, FOLLOWED)
+
+const isOfPeople = (path: string) =>
+  path.startsWith('/@') || path === routeOf('GET /communities')
+
+/** What was changed last that a page shows; null where the browser does not tell. */
+export function lastChange(host: Window, path = host.location.pathname) {
+  try {
+    const keys = isOfPeople(path) ? [WROTE, FOLLOWED] : [WROTE]
+    return keys.map((key) => host.localStorage.getItem(key)).join()
   } catch {
     return null
   }
 }
-
-/** Has the lists that the browser kept until now read anew (F53-AC14). */
-export function noteWrite(host: Window) {
-  try {
-    host.localStorage.setItem(WROTE, crypto.randomUUID())
-  } catch {
-    // Kept pages stay as they are where the service can leave nothing.
-  }
-}
-
-/** Following changes no list of slides, and a sign-in is told by the account. */
-const LISTS_STAY = [
-  routeOf('POST /follows'),
-  routeOf('POST /communities/follows'),
-  routeOf('POST /auth/logout'),
-]
-const changesLists = (path: string) =>
-  !LISTS_STAY.some((own) => path === own || path.startsWith(`${own}/`))
 
 /** Leaves nothing of the page to be seen until it is read anew. */
 export function conceal({ document }: Pick<Window, 'document'>) {
@@ -41,34 +43,36 @@ export function conceal({ document }: Pick<Window, 'document'>) {
  * What was signed in and out since is told by the account (account-menu-client.ts).
  */
 export function mountKeptPage(host: Window, readAnew: () => void) {
-  let readAfter = lastWrite(host)
-  let mayBeKept = true
+  let page = { mayBeKept: true, readAfter: lastChange(host) }
   let isConcealed = false
   host.document.addEventListener(
     'submit',
     ({ target }) => {
       if (!(target instanceof HTMLFormElement) || target.method !== 'post')
         return
-      if (changesLists(new URL(target.action).pathname)) noteWrite(host)
+      if (new URL(target.action).pathname !== routeOf('POST /auth/logout'))
+        noteWrite(host)
     },
     true,
   )
   host.addEventListener('pagehide', ({ persisted }) => {
-    if (!persisted || mayBeKept) return
+    if (!persisted || page.mayBeKept) return
     isConcealed = true
     conceal(host)
   })
   host.addEventListener('pageshow', ({ persisted }) => {
     if (!persisted) return
-    if (!isConcealed && lastWrite(host) === readAfter) return
+    const last = lastChange(host)
+    if (!isConcealed && last !== null && last === page.readAfter) return
     conceal(host)
     readAnew()
   })
   return {
     /** Another page has taken the place of the one before, in the same document. */
-    moved(next: Readonly<{ mayBeKept: boolean }>) {
-      readAfter = lastWrite(host)
-      mayBeKept = next.mayBeKept
+    moved(
+      next: Readonly<{ mayBeKept: boolean; readAfter: string | null }>,
+    ): void {
+      page = next
     },
   }
 }

@@ -6,7 +6,7 @@ import { startRouter, type RouterOptions } from '@barefootjs/router'
 import { BF_HOST, BF_SCOPE } from '@barefootjs/shared'
 import type { SESSION_HINT_KEY } from './account-menu-client'
 import { moveName, noteName } from './heading-motion-client'
-import { mountKeptPage } from './kept-page-client'
+import { lastChange, mountKeptPage } from './kept-page-client'
 import { mountOpenSlides } from './open-slide-client'
 import {
   arrive,
@@ -70,10 +70,11 @@ const policyOfDocument = async () => {
 }
 /** A link leads on from the policy of the page last moved in (F44-AC58). */
 let ofPage: string | null | undefined
+type Kept = Parameters<ReturnType<typeof mountKeptPage>['moved']>[0]
 /** What the pages asked for said about themselves, by their addresses. */
 const asked = new Map<
   string,
-  Readonly<{ policy: string; scripts: readonly string[]; mayBeKept: boolean }>
+  Readonly<{ policy: string; scripts: readonly string[]; kept: Kept }>
 >()
 const withoutHash = (href: string) => href.split('#')[0] ?? href
 
@@ -131,6 +132,9 @@ const options: RouterOptions = {
   // that needs more than that (a form, where the page before allows none) is
   // not moved in: the answer is refused, and the router loads it whole.
   fetch: async (input, init) => {
+    // Before the answer, which does not show what is changed meanwhile.
+    const address = new URL(String(input), location.href)
+    const readAfter = lastChange(window, address.pathname)
     const response = await window.fetch(input, asking(init))
     if (!response.ok) return response
     const stylesheet =
@@ -152,7 +156,7 @@ const options: RouterOptions = {
     asked.set(withoutHash(response.url), {
       policy,
       scripts: Array.from(html.matchAll(/"([^"]+\.js)"/g), ([, path]) => path!),
-      mayBeKept: !saysNoStore(response),
+      kept: { mayBeKept: !saysNoStore(response), readAfter },
     })
     expectPage()
     noteName(response.url)
@@ -189,7 +193,7 @@ const options: RouterOptions = {
       const page = asked.get(withoutHash(location.href))
       ofPage = page?.policy
       scripts = page?.scripts ?? []
-      keptPage.moved({ mayBeKept: page?.mayBeKept ?? false })
+      keptPage.moved(page?.kept ?? { mayBeKept: false, readAfter: null })
       for (const path of scripts) if (lost.delete(path)) askFor(path)
     }
     await Promise.all(

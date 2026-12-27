@@ -318,6 +318,16 @@ test.each([
   },
 )
 
+test('F53-AC13: Given a page whose service did not answer, and which was drawn for nobody, When its reader comes back, Then the page is read again', async () => {
+  const h = header()
+  h.read.reject(new Error('offline'))
+  await h.host.slideSession
+  expect(h.show).toHaveBeenCalledExactlyOnceWith({ signedIn: false })
+  shown(h, true)
+  expect(h.host.location.reload).toHaveBeenCalledOnce()
+  h.dispose()
+})
+
 test('F53-AC13: Given a page that was left before the service told whose it was, When its reader comes back, Then the page is read again', () => {
   const h = header()
   shown(h, true)

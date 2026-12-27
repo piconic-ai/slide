@@ -83,6 +83,8 @@ export function mountAccountMenu(
   let generation = 0
   let disposed = false
   let drawn: SessionView | undefined
+  /** Whose the page is, as far as anything told: what is drawn may be a guess. */
+  let told: SessionView | undefined
   function draw(view: SessionView) {
     if (JSON.stringify(view) === JSON.stringify(drawn)) return
     drawn = view
@@ -106,7 +108,7 @@ export function mountAccountMenu(
     }
   }
   const hint = hinted()
-  if (hint) draw(hint)
+  if (hint) draw((told = hint))
   function invalidate() {
     generation++
     host.slideSession = Promise.resolve(null)
@@ -132,7 +134,7 @@ export function mountAccountMenu(
         if (!drawn) draw(signedOut)
         return
       }
-      draw(view)
+      draw((told = view))
       try {
         host.localStorage.setItem(SESSION_HINT_KEY, JSON.stringify(view))
       } catch {}
@@ -173,7 +175,7 @@ export function mountAccountMenu(
   // before the service told whose it was may be anybody's (F53-AC13).
   async function restored(event: PageTransitionEvent) {
     if (!event.persisted) return
-    const then = drawn
+    const then = told
     const isOthers = (view: SessionView | null | undefined) =>
       then === undefined || whose(view) !== whose(then)
     const readAnew = () => {

@@ -13,6 +13,7 @@ import {
   type FollowRequest,
 } from '../src/site/home-follow'
 import { homeText } from '../src/site/home-text'
+import { noteFollow } from '../src/site/kept-page-client'
 import type { Lang } from '../src/site/i18n'
 import { FOLLOWED_MARK, PLUS_MARK } from '../src/site/plus-mark'
 import { Toggle } from './ui/toggle'
@@ -78,6 +79,7 @@ export function FollowPlus(props: {
   })
   const press = async () => {
     if (saving()) return
+    noteFollow(window)
     const before = following()
     request = followRequest(props.kind, props.handle, before)
     setSaving(true)
