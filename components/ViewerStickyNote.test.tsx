@@ -28,10 +28,14 @@ function* elements(node: unknown): Generator<JSXNode> {
 
 const field = { value: '', focus: vi.fn(), setSelectionRange: vi.fn() }
 const button = { focus: vi.fn() }
-let deletes: { pendingOnPage: ReturnType<typeof vi.fn>; commitNow: () => void }
+const deletes = {
+  pendingOnPage: vi.fn(),
+  commitNow: vi.fn(async () => {}),
+  isRemoved: vi.fn(),
+  subscribe: vi.fn(),
+}
 beforeEach(() => {
   field.value = ''
-  deletes = { pendingOnPage: vi.fn(), commitNow: vi.fn() }
   vi.mocked(pendingDeletes).mockReturnValue(deletes as never)
   vi.stubGlobal('window', { setTimeout, clearTimeout })
   vi.stubGlobal('document', new EventTarget())
@@ -110,7 +114,7 @@ test('F48-AC108: Given the slides on page five, When the button is pressed, a me
   const note = { id: 'a' }
   vi.mocked(saveSheet).mockResolvedValue({ kind: 'saved', note } as never)
   vi.mocked(sends).mockReturnValueOnce(false).mockReturnValueOnce(true)
-  const enter = { preventDefault: vi.fn() }
+  const enter = { target: field, preventDefault: vi.fn() }
   key(enter)
   expect(saveSheet).not.toHaveBeenCalled()
   key(enter)
@@ -210,7 +214,7 @@ test('F48-AC117, F48-AC128: Given the card of the last page is out, When a note 
 test('Given a page with a note that is being deleted, When a new one is kept there, Then the old one is gone first, or it would take the new one along', async () => {
   const order: string[] = []
   deletes.pendingOnPage.mockReturnValue({ id: 'old' })
-  deletes.commitNow = async () => void order.push('deleted')
+  deletes.commitNow.mockImplementation(async () => void order.push('deleted'))
   vi.mocked(saveSheet).mockImplementation(async () => {
     order.push('kept')
     return { kind: 'failed' }
@@ -221,6 +225,74 @@ test('Given a page with a note that is being deleted, When a new one is kept the
   press()
   await vi.waitFor(() => expect(order).toEqual(['deleted', 'kept']))
   expect(deletes.pendingOnPage).toHaveBeenCalledExactlyOnceWith(5)
+})
+
+/** Answers the sheet as the notes beside the slides do: this one is on page five. */
+const there = (viewer: EventTarget) => {
+  const note = { id: 'old', page: 5, note: 'Memo' }
+  viewer.addEventListener('sticky-note-ask', (event) => {
+    const { detail } = event as CustomEvent
+    if (detail.page === note.page) detail.note = note
+  })
+}
+
+test('F48-AC117: Given a page that has a note, while it holds no more than one, When the button is pressed, Then that one is on the sheet, and on another page there is an empty one', () => {
+  const { viewer, press, giveUp } = draw()
+  there(viewer)
+  press()
+  expect(field.value).toBe('Memo')
+  giveUp()
+  viewer.dataset.currentSlide = '/@owner/talk/6'
+  press()
+  expect(field.value).toBe('')
+})
+
+test('F48-AC119: Given the memo of a note on the sheet, When that note is deleted, Then the sheet is away', () => {
+  const { viewer } = draw()
+  viewer.dispatchEvent(
+    new CustomEvent('sticky-note-edit', {
+      detail: { id: 'a', page: 5, note: 'Memo' },
+    }),
+  )
+  expect(tellWriting).toHaveBeenLastCalledWith(expect.anything(), true)
+  deletes.isRemoved.mockImplementation((id) => id === 'a')
+  deletes.subscribe.mock.lastCall![0]()
+  expect(tellWriting).toHaveBeenLastCalledWith(expect.anything(), false)
+})
+
+test('F48-AC108: Given slides that tell their page after the sheet came out, When the memo is kept, Then it is for that page', async () => {
+  vi.mocked(saveSheet).mockResolvedValue({ kind: 'failed' })
+  vi.stubGlobal('location', { ...location, pathname: '/@owner/talk' })
+  const { viewer, press } = draw({}, {})
+  press()
+  viewer.dataset.currentSlide = '/@owner/talk'
+  viewer.dispatchEvent(new Event('viewer-page-changed'))
+  field.value = 'A memo'
+  press()
+  await vi.waitFor(() =>
+    expect(saveSheet).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      { kind: 'new', page: 1 },
+      'A memo',
+    ),
+  )
+})
+
+test('Given a new memo whose page has got a note meanwhile, When it is kept, Then it goes on after that one, and not over it', async () => {
+  vi.mocked(saveSheet).mockResolvedValue({ kind: 'failed' })
+  const { viewer, press } = draw()
+  press()
+  // One that was given up and had back, or whose deletion failed.
+  there(viewer)
+  field.value = 'A memo'
+  press()
+  await vi.waitFor(() =>
+    expect(saveSheet).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ endpoint: '/notes' }),
+      { kind: 'edit', id: 'old', page: 5, was: 'Memo' },
+      'Memo\nA memo',
+    ),
+  )
 })
 
 test('F48-AC16: Given a session that ended, When a memo is sent, Then its reader is led to sign in, and back to this page', async () => {

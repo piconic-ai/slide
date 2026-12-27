@@ -22,6 +22,7 @@ function sheetOn(page: number | null = 3, isTaken = false) {
   let text = ''
   let now: Sheet = { kind: 'away' }
   const seen = {
+    kinds: [] as Sheet['kind'][],
     saving: vi.fn(),
     error: vi.fn(),
     offer: vi.fn(),
@@ -36,6 +37,7 @@ function sheetOn(page: number | null = 3, isTaken = false) {
   const controller = createNoteSheet({
     show(sheet) {
       now = sheet
+      seen.kinds.push(sheet.kind)
     },
     showSaving: seen.saving,
     showError: seen.error,
@@ -119,7 +121,7 @@ test('F48-AC103, F48-AC108: Given an empty sheet, or one that is being kept, Whe
 
 test.each([
   ['failed', 'error', 'changeError'],
-  ['forbidden', 'forbidden', 'forbidden'],
+  ['forbidden', 'forbidden', 'changeForbidden'],
   ['gone', 'gone', 'gone'],
 ] as const)(
   'F48-AC108, F48-AC117: Given a memo that cannot be kept (%s), When it is sent, Then the sheet stays with what was written and says so, and it can be sent again',
@@ -233,13 +235,90 @@ test('F48-AC117: Given a note, When it is edited, Then the sheet has its memo, a
   )
 })
 
-test('F48-AC117: Given a note that is edited, When it is given up, Then it is as it was, and nothing is offered', () => {
+test('F48-AC117, F48-AC138: Given a note that is edited, When it is given up, Then nothing is sent, and what was changed can be had back, where anything was', () => {
   const s = sheetOn()
+  s.edit(note)
+  s.close()
+  expect(s.seen.offer).not.toHaveBeenCalledWith(true)
   s.edit(note)
   s.write('Another memo')
   s.close()
   expect(s.save).not.toHaveBeenCalled()
+  expect(s.seen.offer).toHaveBeenLastCalledWith(true)
+  s.undo()
+  expect(s.sheet()).toEqual({ kind: 'edit', id: 'a', page: 3, was: 'Memo' })
+  expect(s.text()).toBe('Another memo')
+})
+
+test('F48-AC138: Given an edit that was given up, When its note is edited anew and kept, Then the older one is offered no more, and one of another note still is', async () => {
+  const s = sheetOn()
+  const other = { ...note, id: 'b' }
+  for (const [edited, isOffered] of [
+    [note, false],
+    [other, true],
+  ] as const) {
+    s.edit(note)
+    s.write('Given up')
+    s.close()
+    s.edit(edited)
+    s.write('Kept')
+    s.save.mockResolvedValueOnce({ kind: 'saved', note: edited })
+    await s.press()
+    s.undo()
+    expect(s.sheet().kind).toBe(isOffered ? 'edit' : 'away')
+    s.close()
+  }
+})
+
+test('F48-AC138: Given a note that is edited, When it is to be edited once more, Then what was changed stays, and one goes on', () => {
+  const s = sheetOn()
+  s.edit(note)
+  s.write('Another memo')
+  s.edit(note)
+  expect(s.text()).toBe('Another memo')
+  expect(s.seen.focus).toHaveBeenLastCalledWith('memo')
+  // Another one takes the sheet, which stays out, and the first can be had back.
+  s.edit({ ...note, id: 'b', note: 'Other' })
+  expect(s.text()).toBe('Other')
+  s.undo()
+  expect(s.text()).toBe('Another memo')
+  expect(s.seen.kinds).toEqual(['edit', 'edit', 'edit'])
+})
+
+test('F48-AC119: Given a note on the sheet, or given up there, When it is deleted, Then the sheet is away and nothing of it can be had back, unlike another one', () => {
+  const s = sheetOn()
+  s.edit(note)
+  s.write('Another memo')
+  s.drop((id) => id === 'b')
+  expect(s.sheet().kind).toBe('edit')
+  s.drop((id) => id === 'a')
+  expect(s.sheet().kind).toBe('away')
   expect(s.seen.offer).not.toHaveBeenCalledWith(true)
+  s.edit(note)
+  s.write('Another memo')
+  s.close()
+  s.press()
+  s.write('A draft')
+  s.drop((id) => id === 'a')
+  expect(s.seen.offer).toHaveBeenLastCalledWith(false)
+  s.undo()
+  expect(s.text()).toBe('A draft')
+})
+
+test('F48-AC108: Given slides that have not told their page, When they tell it, Then the sheet is for that one, and stays so as the page turns', async () => {
+  const s = sheetOn(null)
+  s.place(1)
+  s.press()
+  expect(s.sheet()).toEqual({ kind: 'new', page: null })
+  s.write('Memo')
+  s.place(null)
+  s.place(1)
+  s.place(2)
+  await s.press()
+  expect(s.save).toHaveBeenCalledExactlyOnceWith(
+    { kind: 'new', page: 1 },
+    'Memo',
+  )
 })
 
 test('F48-AC110, F48-AC117: Given a new note that is being written, When another one is to be edited, Then that one is on the sheet, and the draft can be had back', () => {

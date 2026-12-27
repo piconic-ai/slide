@@ -19,6 +19,7 @@ import {
   type SheetError,
 } from '../src/sticky-notes/note-sheet-controller'
 import { pendingDeletes } from '../src/sticky-notes/undo-store'
+import type { NoteAsked } from '../src/sticky-notes/notes-beside-client'
 import type { ViewerNote } from '../src/sticky-notes/viewer-list'
 import {
   addressPage,
@@ -67,7 +68,16 @@ export function ViewerStickyNote(props: {
       ? null
       : (reportedPage(viewer()?.dataset.currentSlide) ??
         addressPage(location.pathname))
-  const readPage = () => setInView(pageNow())
+  const readPage = () => {
+    setInView(pageNow())
+    controller.place(pageNow())
+  }
+  /** The note that a page has already, while it holds no more than one (#1670). */
+  const noteOn = (page: number | null) => {
+    const detail: NoteAsked = { page }
+    viewer()?.dispatchEvent(new CustomEvent('sticky-note-ask', { detail }))
+    return detail.note
+  }
   const showSheet = (next: Sheet) => {
     const wasAway = sheet().kind === 'away'
     setSheet(next)
@@ -95,24 +105,29 @@ export function ViewerStickyNote(props: {
     focusButton: () =>
       place!.querySelector('button')!.focus({ preventScroll: true }),
     page: pageNow,
-    isTaken: (page) =>
-      handOffToEndCard(viewer()) ||
-      viewer()?.dispatchEvent(
-        new CustomEvent('sticky-note-new', {
-          cancelable: true,
-          detail: { page },
-        }),
-      ) === false,
+    isTaken(page) {
+      if (handOffToEndCard(viewer())) return true
+      const there = noteOn(page)
+      if (there) controller.edit(there)
+      return there !== undefined
+    },
     async save(open, text) {
-      // One note a page: what is being deleted there would take the new one along.
+      const target = {
+        endpoint: props.endpoint,
+        externalKey: props.externalKey,
+      }
+      if (open.kind === 'edit') return saveSheet(target, open, text)
+      // What is being deleted there would take the new one along.
       const deletes = pendingDeletes(deleteStickyNote)
       const going = deletes.pendingOnPage(open.page)
-      if (open.kind === 'new' && going) await deletes.commitNow(going.id)
-      return saveSheet(
-        { endpoint: props.endpoint, externalKey: props.externalKey },
-        open,
-        text,
-      )
+      if (going) await deletes.commitNow(going.id)
+      // It may be back, or another one there by now: the new memo goes on after that,
+      // and not over it.
+      const there = noteOn(open.page)
+      if (!there) return saveSheet(target, open, text)
+      const { id, page, note } = there
+      const both = `${note}\n${text}`
+      return saveSheet(target, { kind: 'edit', id, page, was: note }, both)
     },
     saved(note) {
       setSaid(t.savedShort)
@@ -142,7 +157,7 @@ export function ViewerStickyNote(props: {
     if (now.kind === 'away' || now.page === null) return ''
     return now.page === inView() ? '' : t.page(now.page)
   }
-  const sheetKey = (event: KeyboardEvent) => {
+  const memoKey = (event: KeyboardEvent) => {
     if (!sends(event)) return
     event.preventDefault()
     void controller.press()
@@ -162,8 +177,11 @@ export function ViewerStickyNote(props: {
     if (sheet().kind !== 'away' && isButton(event.target))
       event.preventDefault()
   }
+  let unwatch: (() => void) | undefined
   const mount = (element: HTMLElement) => {
     place = element
+    const deletes = pendingDeletes(deleteStickyNote)
+    unwatch = deletes.subscribe(() => controller.drop(deletes.isRemoved))
     viewer()?.addEventListener('mousedown', stay)
     viewer()?.addEventListener('viewer-page-changed', readPage)
     // From the menu of a note beside the slides.
@@ -179,6 +197,7 @@ export function ViewerStickyNote(props: {
   onCleanup(() => {
     controller.dispose()
     settled?.()
+    unwatch?.()
     viewer()?.removeEventListener('mousedown', stay)
     viewer()?.removeEventListener('viewer-page-changed', readPage)
     viewer()?.removeEventListener('sticky-note-edit', edit)
@@ -215,13 +234,13 @@ export function ViewerStickyNote(props: {
         role="dialog"
         aria-label={title()}
         hidden={sheet().kind === 'away'}
-        onKeyDown={sheetKey}
       >
         <Textarea
           aria-label={t.memoLabel}
           placeholder={t.placeholder}
           readonly={isSaving()}
           onInput={measure}
+          onKeyDown={memoKey}
         />
         <Button
           type="button"

@@ -434,6 +434,10 @@ export const slidePageStyle = html`<style>
   .slide-page:has(> .stage > iframe[data-pseudo-fullscreen]) > .viewer-note {
     visibility: hidden;
   }
+  /* What becomes of a sheet is told wherever one has read on to. */
+  .slide-page > .viewer-note[data-away] [role='status'] {
+    visibility: visible;
+  }
   .viewer-note .sticky-trigger {
     display: grid;
     place-content: center;

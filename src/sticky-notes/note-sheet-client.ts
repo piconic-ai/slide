@@ -66,21 +66,22 @@ export async function saveSheet(
 /** Where a press on Enter ends a line and does not send it: a finger writes there. */
 export const writesByFinger = () => matchMedia('(pointer: coarse)').matches
 
+type Key = Pick<KeyboardEvent, 'key' | 'shiftKey' | 'isComposing' | 'keyCode'>
+/** Whether a key is for the conversion of what is typed. Safari ends one before it
+ * tells of the key that did so. */
+const converts = (event: Key) => event.isComposing || event.keyCode === 229
+
 /** Whether a key sends what is written (F48-AC108). */
-export const sends = (
-  event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'isComposing' | 'keyCode'>,
-) =>
+export const sends = (event: Key) =>
   event.key === 'Enter' &&
   !event.shiftKey &&
-  // Safari ends a conversion before it tells of the key that did so.
-  !event.isComposing &&
-  event.keyCode !== 229 &&
+  !converts(event) &&
   !writesByFinger()
 
 /** Whether Escape is for the sheet, and not for what lies over the page. */
-export const givesUp = (event: Pick<KeyboardEvent, 'key' | 'isComposing'>) =>
+export const givesUp = (event: Key) =>
   event.key === 'Escape' &&
-  !event.isComposing &&
+  !converts(event) &&
   !document.querySelector(':popover-open, dialog[open], [data-menu][open]')
 
 /**

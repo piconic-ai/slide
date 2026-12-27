@@ -7,12 +7,21 @@ export type OpenSheet =
   | Readonly<{ kind: 'edit'; page: number | null; id: string; was: string }>
 export type Sheet = Readonly<{ kind: 'away' }> | OpenSheet
 
-export type SheetError = 'error' | 'changeError' | 'forbidden' | 'gone'
+export type SheetError =
+  | 'error'
+  | 'changeError'
+  | 'forbidden'
+  | 'changeForbidden'
+  | 'gone'
 export type SheetResult =
   | Readonly<{ kind: 'saved'; note: ViewerNote }>
   | Readonly<{ kind: 'login' | 'forbidden' | 'gone' | 'failed' }>
 
 const AWAY: Sheet = { kind: 'away' }
+const REFUSED = {
+  new: { failed: 'error', forbidden: 'forbidden' },
+  edit: { failed: 'changeError', forbidden: 'changeForbidden' },
+} as const
 /** How long a note that was given up can be had back (F48-AC110). */
 const OFFER_MS = 5000
 
@@ -70,29 +79,37 @@ export function createNoteSheet<Timer>(deps: {
     deps.focusButton()
   }
 
-  function close() {
-    if (sheet.kind === 'away' || isSaving) return
-    const left = sheet
+  /** Keeps what is on the sheet for a moment, if anything was written or changed. */
+  function offerBack() {
+    if (sheet.kind === 'away') return
     const text = deps.memo.get()
-    putAway()
-    if (left.kind === 'edit' || !text.trim()) return
+    const was = sheet.kind === 'edit' ? sheet.was : ''
+    if (text.trim() === was.trim()) return
     withdraw()
-    given = { sheet: left, text }
+    given = { sheet, text }
     deps.showOffer(true)
     offer = deps.schedule(withdraw, OFFER_MS)
+  }
+  function close() {
+    if (sheet.kind === 'away' || isSaving) return
+    offerBack()
+    putAway()
   }
 
   function answered(open: OpenSheet, result: SheetResult) {
     switch (result.kind) {
       case 'saved':
         putAway()
+        // What was given up of the same note is older than this.
+        if (given?.sheet.kind === 'edit' && given.sheet.id === result.note.id)
+          withdraw()
         return deps.saved(result.note)
       case 'login':
         return deps.login()
-      case 'failed':
-        return deps.showError(open.kind === 'new' ? 'error' : 'changeError')
+      case 'gone':
+        return deps.showError('gone')
       default:
-        return deps.showError(result.kind)
+        return deps.showError(REFUSED[open.kind][result.kind])
     }
   }
   async function submit(open: OpenSheet) {
@@ -116,9 +133,11 @@ export function createNoteSheet<Timer>(deps: {
       if (!deps.isTaken(page)) take({ kind: 'new', page }, '')
     },
     edit({ id, page, note }: Pick<ViewerNote, 'id' | 'page' | 'note'>) {
-      close()
-      if (sheet.kind === 'away')
-        take({ kind: 'edit', id, page, was: note }, note)
+      if (isSaving) return
+      // That one is on the sheet already, with what was changed of it.
+      if (sheet.kind === 'edit' && sheet.id === id) return deps.memo.focus()
+      offerBack()
+      take({ kind: 'edit', id, page, was: note }, note)
     },
     close,
     undo() {
@@ -127,8 +146,19 @@ export function createNoteSheet<Timer>(deps: {
       const { sheet: left, text } = given
       withdraw()
       // What is on the sheet now goes the same way.
-      close()
+      offerBack()
       take(left, text)
+    },
+    /** The slides tell their page only now: it is where the sheet came out. */
+    place(page: number | null) {
+      if (sheet.kind === 'new' && sheet.page === null && page !== null)
+        show({ ...sheet, page })
+    },
+    /** With a note that is deleted goes what was being changed of it. */
+    drop(isRemoved: (id: string) => boolean) {
+      const isGone = (of: Sheet) => of.kind === 'edit' && isRemoved(of.id)
+      if (given && isGone(given.sheet)) withdraw()
+      if (!isSaving && isGone(sheet)) putAway()
     },
     dispose: () => deps.cancel(offer),
   }

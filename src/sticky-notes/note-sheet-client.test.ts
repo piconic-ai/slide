@@ -133,6 +133,7 @@ test('F48-AC110: Given a sheet, When Escape is pressed, Then it is given up, but
   expect(givesUp(key({ key: 'Escape' }))).toBe(true)
   expect(givesUp(key())).toBe(false)
   expect(givesUp(key({ key: 'Escape', isComposing: true }))).toBe(false)
+  expect(givesUp(key({ key: 'Escape', keyCode: 229 }))).toBe(false)
   isOver = true
   expect(givesUp(key({ key: 'Escape' }))).toBe(false)
 })

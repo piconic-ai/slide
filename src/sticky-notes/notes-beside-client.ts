@@ -24,6 +24,12 @@ export type NotesOf = Readonly<{
 }>
 
 /**
+ * What the sheet asks the notes beside the slides: the one that is on a page. There is
+ * one at most until the storage takes more (#1670).
+ */
+export type NoteAsked = { page: number | null; note?: ViewerNote | undefined }
+
+/**
  * Keeps the notes beside the slides in step with what the reader does on the page:
  * which notes there are, and which page is in view.
  */
@@ -58,16 +64,12 @@ export function connectNotes(
   })
   const edit = (note: ViewerNote) =>
     viewer.dispatchEvent(new CustomEvent('sticky-note-edit', { detail: note }))
-  // A page holds one note until the storage takes more (#1670): where there is one,
-  // that is what one writes on.
-  const start = (event: Event) => {
-    const { page } = (event as CustomEvent<{ page: number | null }>).detail
-    const there = watched.on(page)
-    if (!there) return
-    event.preventDefault()
-    edit(there)
+  // The sheet asks whether a page has a note already (NoteAsked).
+  const answer = (event: Event) => {
+    const { detail } = event as CustomEvent<NoteAsked>
+    detail.note = watched.on(detail.page)
   }
-  viewer.addEventListener('sticky-note-new', start)
+  viewer.addEventListener('sticky-note-ask', answer)
   const readWriting = () =>
     show.writing(
       list.closest('.slide-page')?.hasAttribute('data-writing') ?? false,
@@ -102,7 +104,7 @@ export function connectNotes(
   const stops = [
     () => observer.disconnect(),
     () => viewer.removeEventListener('viewer-end-card-changed', readCard),
-    () => viewer.removeEventListener('sticky-note-new', start),
+    () => viewer.removeEventListener('sticky-note-ask', answer),
     () => viewer.removeEventListener('viewer-writing-changed', readWriting),
     () => window.removeEventListener('pagehide', leave),
     () => window.clearTimeout(saying),

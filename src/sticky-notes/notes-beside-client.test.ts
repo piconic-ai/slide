@@ -1,6 +1,11 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { framePageNavigation } from '../share/frame-page-navigation-client'
-import { bringIntoView, connectNotes, showPlace } from './notes-beside-client'
+import {
+  bringIntoView,
+  connectNotes,
+  showPlace,
+  type NoteAsked,
+} from './notes-beside-client'
 import type { ViewerNote } from './viewer-list'
 import { watchPageInView, watchViewerNotes } from './viewer-notes-client'
 
@@ -271,25 +276,17 @@ test('F48-AC137: Given the sheet, When it comes out and goes away, Then the note
   expect(show.writing.mock.calls).toEqual([[true], [false]])
 })
 
-test('F48-AC107: Given a page that has a note, while the storage takes no more, When a new one is begun there, Then that one is to be edited, and on another page there is nothing in the way', () => {
+test('Given a page that has a note, When the sheet asks for it, Then it gets that one, and none for another page or once the page has ended', () => {
   const { connection, viewer } = connect('/@owner/talk')
-  const asked = vi.fn()
-  viewer.addEventListener('sticky-note-edit', (event) =>
-    asked((event as CustomEvent).detail),
-  )
-  const begin = (page: number | null) =>
-    viewer.dispatchEvent(
-      new CustomEvent('sticky-note-new', {
-        cancelable: true,
-        detail: { page },
-      }),
-    )
-  expect(begin(9)).toBe(false)
-  expect(asked).toHaveBeenCalledExactlyOnceWith(note)
-  expect(begin(8)).toBe(true)
+  const ask = (page: number | null) => {
+    const detail: NoteAsked = { page }
+    viewer.dispatchEvent(new CustomEvent('sticky-note-ask', { detail }))
+    return detail.note
+  }
+  expect(ask(9)).toBe(note)
+  expect(ask(8)).toBeUndefined()
   connection.dispose()
-  expect(begin(9)).toBe(true)
-  expect(asked).toHaveBeenCalledOnce()
+  expect(ask(9)).toBeUndefined()
 })
 
 test('F48-AC136: Given the card of the last page, When it opens and closes, Then the notes hear of it, until the page ends', () => {

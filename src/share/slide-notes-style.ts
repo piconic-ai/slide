@@ -233,8 +233,13 @@ export const slideNotesStyle = html`<style>
     color: var(--muted-foreground);
     font: 700 13px / 1.4 var(--font-head);
   }
-  .note-sheet-row > :empty {
+  /* What went wrong takes the place of the page. */
+  .note-sheet-row > :empty,
+  .note-sheet-row:has(> [role='alert']:not(:empty)) > :first-child {
     display: none;
+  }
+  .note-sheet-row > :not([role='alert']) {
+    flex: none;
   }
   .note-sheet-row > [role='alert'] {
     color: var(--destructive);
@@ -256,6 +261,11 @@ export const slideNotesStyle = html`<style>
     background: var(--primary);
     color: rgb(255 255 255 / 45%);
     cursor: default;
+  }
+  /* What was given up on the sheet stands over what was deleted, where both can be
+     had back. */
+  .viewer:has(.note-undo-toast:not(.of-draft, [hidden])) .of-draft {
+    bottom: calc(136px + env(safe-area-inset-bottom));
   }
   /* Tells the script where the lower edge is that fixed parts stand on. */
   .note-floor {

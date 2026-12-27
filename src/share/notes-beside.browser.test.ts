@@ -362,6 +362,11 @@ test('F48-AC107, F48-AC109, F48-AC110, F48-AC123: Given a wide screen, and a pho
       )
       expect(await button.isDisabled()).toBe(true)
       if (seen < height) await bringKeys(page, seen)
+      const lowest = async () => {
+        const { y, height } = await box(button)
+        return y + height
+      }
+      await expect.poll(lowest).toBeLessThanOrEqual(seen)
       await sheet.evaluate((element) =>
         Promise.all(element.getAnimations().map((move) => move.finished)),
       )
@@ -399,6 +404,11 @@ test('F48-AC107, F48-AC109, F48-AC110, F48-AC123: Given a wide screen, and a pho
       await expect
         .poll(() => here(page).locator('.marker').innerText())
         .toBe('書きかけ')
+      if (width < 500) {
+        await page.setViewportSize({ width: 320, height: 568 })
+        await bringOut(page)
+        expect(await pastTheWindow(page)).toBeLessThanOrEqual(0)
+      }
       await page.evaluate(async () => {
         const slides = '/api/sticky-notes/owner/blank'
         const { notes }: { notes: { id: string }[] } = await (
