@@ -149,8 +149,13 @@ test('F48-AC120: Given a note, when its owner marks it, edits it and takes the m
     ...edited,
     marked: false,
   })
+  expect(await patch({ note: 'both', marked: true }, 50)).toStrictEqual({
+    ...edited,
+    note: 'both',
+    updatedAt: 50,
+  })
   expect(await listStickyNotesOfDeck(database, listing)).toMatchObject([
-    { marked: false },
+    { note: 'both', marked: true },
   ])
 })
 
