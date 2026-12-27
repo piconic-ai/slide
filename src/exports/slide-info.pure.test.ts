@@ -23,6 +23,7 @@ const input = (patch: Partial<SlideInfoInput> = {}): SlideInfoInput => ({
   events: [{ service: 'connpass', name: 'Meetup', ref: '123' }],
   article: {
     status: 'published',
+    firstPublishedAt: 1_700_000_160,
     updatedAt: 1_700_000_200,
     hasUnpublishedEdit: true,
   },
@@ -55,6 +56,19 @@ describe('slideInfo', () => {
         input({ slide: { ...input().slide, colours } }),
       )
       expect(slide.colours).toBe(colours)
+    },
+  )
+
+  it.each([
+    [1_700_000_160, '2023-11-14T22:16:00.000Z'],
+    [null, null],
+  ])(
+    'F54-AC19: Given an article first published at %j, When the information of its slide is made, Then it says when, and says that nobody knows',
+    (firstPublishedAt, said) => {
+      const { article } = slideInfo(
+        input({ article: { ...input().article!, firstPublishedAt } }),
+      )
+      expect(article).toMatchObject({ firstPublishedAt: said })
     },
   )
 

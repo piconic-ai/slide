@@ -43,6 +43,7 @@ export type SlideInfoInput = Readonly<{
   }>[]
   article: Readonly<{
     status: 'draft' | 'published'
+    firstPublishedAt: number | null
     updatedAt: number
     hasUnpublishedEdit: boolean
   }> | null
@@ -94,6 +95,7 @@ export function slideInfo(input: SlideInfoInput) {
     })),
     article: input.article && {
       status: input.article.status,
+      firstPublishedAt: isoOrNull(input.article.firstPublishedAt),
       updatedAt: iso(input.article.updatedAt),
       hasUnpublishedEdit: input.article.hasUnpublishedEdit,
     },

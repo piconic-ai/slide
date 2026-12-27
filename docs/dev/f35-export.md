@@ -81,7 +81,7 @@ JSON は UTF-8、2 字下げ、末尾に改行。時刻は ISO 8601 の UTC 文�
   },
   "relatedLinks": [{ "kind": "video", "url": "https://example.com/v", "title": null }],
   "events": [{ "service": "connpass", "name": "Meetup", "ref": "410635" }],
-  "article": { "status": "published", "updatedAt": "2026-11-03T00:00:00.000Z", "hasUnpublishedEdit": false },
+  "article": { "status": "published", "firstPublishedAt": "2026-11-03T00:00:00.000Z", "updatedAt": "2026-11-03T00:00:00.000Z", "hasUnpublishedEdit": false },
   "versions": [
     {
       "role": "published",
@@ -109,7 +109,7 @@ JSON は UTF-8、2 字下げ、末尾に改行。時刻は ISO 8601 の UTC 文�
 | `slide.colours` | 文字列か `null` | 作者が選んだ色の組の名前(`src/decks/slide-colours.ts`)。選んでいないとき `null` |
 | `relatedLinks[]` | 種類、URL、題名 | 作者が入れたとおりの URL(`related_links.url`) |
 | `events[]` | サービス、名前、番号 | 関連リンクから入っているイベント |
-| `article` | 組か `null` | 記事の状態。公開前の編集があるか |
+| `article` | 組か `null` | 記事の状態。最初に公開した日時(公開したことがなければ `null`。記録を始める前に公開した記事も、公開を止めてもう一度公開するまで `null`)。公開前の編集があるか |
 | `versions[]` | 配列 | 書き出す版(最大 2)。`published`、`prepared` の順 |
 | `versions[].files[]` | 配列 | パス、バイト数、SHA-256、メディアタイプ。R2 のキーは入れない |
 
