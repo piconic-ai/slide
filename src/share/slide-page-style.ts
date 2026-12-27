@@ -12,8 +12,7 @@ const NARROW = ['(max-width: 760px)', ...EDGE_TO_EDGE].join(', ')
  * The screens laid out as a phone's on which the slides and their pages come down to
  * a button floating at the lower edge of the window: a phone held sideways, and a
  * window that is low for its width. There, 200px of the page are not slides, and the
- * button takes 82px. An author's name of many lines brings them down there too, from
- * where a reader scrolls them.
+ * button takes 82px.
  */
 const FULL_OF_SLIDES = [
   '(max-height: 480px)',
@@ -630,9 +629,13 @@ export const slidePageStyle = html`<style>
     .slide-page > .viewer-author .author-face {
       font-size: 24px;
     }
-    /* The face stands in the middle of a name of many lines. */
-    .slide-page > .viewer-author > .follow-face {
-      top: calc(50% + var(--face) / 2 - 32px);
+    /* No name is taller than the face, or it would push the slides down. */
+    .slide-page > .viewer-author .author-link > span:last-child {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
     }
     .slide-page > .viewer-author .plus > svg {
       outline-color: var(--slide-author);

@@ -430,7 +430,7 @@ test('F03-AC263: Given a wide screen, also one that is low for its width, When t
   await close(page)
 }, 30_000)
 
-test('F03-AC264: Given a screen that is not wide, When the viewer opens, Then the slides go from edge to edge, the row above them begins with the author and ends with the marks, and the “+” keeps to the face beside a long name', async () => {
+test('F03-AC264, F03-AC269: Given a screen that is not wide, When the viewer opens, Then the slides go from edge to edge, the row above them begins with the author and ends with the marks, and the “+” keeps to the face beside a long name', async () => {
   const page = await openViewer('/@owner/talk', { width: 375 })
   for (const [width, height] of [
     [375, 800],
@@ -469,15 +469,17 @@ test('F03-AC264: Given a screen that is not wide, When the viewer opens, Then th
       await mark.click({ trial: true })
     await page.evaluate(() => window.scrollTo(0, 0))
   }
-  // Beside a name of many lines the “+” stays on the lower right of the face.
+  // A name of many lines ends in dots, and nothing moves for it.
   await page.setViewportSize({ width: 320, height: 640 })
+  const slides = await box(slide(page))
   await author(page)
     .locator('.author-link > span:last-child')
     .evaluate((name) => {
       name.textContent = 'A name that goes on. '.repeat(6)
     })
   const face = await box(author(page).locator('.author-face'))
-  expect((await box(author(page))).height).toBeGreaterThan(face.height + 20)
+  expect((await box(author(page))).height).toBe(face.height)
+  expect(await box(slide(page))).toEqual(slides)
   const plus = await box(follow(page).locator('svg'))
   near(plus.x + plus.width / 2, face.x + face.width - 8)
   near(plus.y + plus.height / 2, face.y + face.height - 10)
@@ -537,6 +539,9 @@ test('F48-AC106: Given screens of several sizes, When the viewer opens, Then the
     await note(page).click({ trial: true })
     await page.evaluate(() => window.scrollTo(0, 0))
   }
+  // Where it floats it would lie over the words that are read there.
+  await page.setViewportSize({ width: 390, height: 664 })
+  await expect.poll(() => button.isVisible()).toBe(true)
   await article(page).scrollIntoViewIfNeeded()
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
   await expect.poll(() => button.isVisible()).toBe(false)
