@@ -214,16 +214,48 @@ test.each(PAGES)(
   20000,
 )
 
-test('F03-AC38: Given a row of the list of slides at 1280px and 375px, When it settles, Then the name and “edit” are each at least 44px tall to press', async () => {
+test('F03-AC38 F03-AC252: Given a row of the list of slides at 1280px and 375px, When it settles, Then the name and “edit” are each at least 44px tall to press, and stand with the state in the line of the cover, or on a phone beside it one under the other', async () => {
   const page = await settled('/my/slides', 1280, true)
-  await atBothWidths(page, async () => {
-    const heights = await page.evaluate(() =>
-      ['.deck-row-name a', '.deck-row-edit'].map(
-        (selector) =>
-          document.querySelector(selector)?.getBoundingClientRect().height ?? 0,
+  await atBothWidths(page, async (width) => {
+    const [cover, name, state, edit] = await page.evaluate(() =>
+      [
+        '.deck-row-cover',
+        '.deck-row-name a',
+        '.slide-state',
+        '.deck-row-edit',
+      ].map((selector) =>
+        document.querySelector(selector)!.getBoundingClientRect().toJSON(),
       ),
     )
-    expect(heights.every((height) => height >= 44)).toBe(true)
+    expect(name.height).toBeGreaterThanOrEqual(44)
+    expect(edit.height).toBeGreaterThanOrEqual(44)
+    // A name of one letter is as wide to press.
+    const short = await page
+      .locator('.deck-row-name a')
+      .first()
+      .evaluate((link) => {
+        const whole = link.textContent
+        link.textContent = 'あ'
+        const { width } = link.getBoundingClientRect()
+        link.textContent = whole
+        return width
+      })
+    expect(short).toBeGreaterThanOrEqual(44)
+    for (const { left } of [name, state, edit])
+      expect(left).toBeGreaterThan(cover.right)
+    if (width === 1280) {
+      expect(cover.width).toBeGreaterThan(180)
+      expect(state.left).toBeGreaterThan(name.right)
+      expect(edit.left).toBeGreaterThan(state.right)
+      for (const { top, bottom } of [name, state, edit]) {
+        expect(top).toBeGreaterThanOrEqual(cover.top)
+        expect(bottom).toBeLessThanOrEqual(cover.bottom)
+      }
+    } else {
+      expect(cover.width).toBeGreaterThan(130)
+      expect(state.top).toBeGreaterThanOrEqual(name.bottom)
+      expect(edit.top).toBeGreaterThanOrEqual(state.bottom)
+    }
   })
 }, 20000)
 

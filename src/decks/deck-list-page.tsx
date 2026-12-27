@@ -95,7 +95,7 @@ const deckRow = (
         label={deck.isPublic ? t.public : t.authorOnly}
       />
       <a
-        class="deck-row-edit"
+        class="button-secondary deck-row-edit"
         href={routeOf('GET /my/slides/:deck', { params: { deck: deck.slug } })}
         aria-label={t.editNamed(name)}
       >
