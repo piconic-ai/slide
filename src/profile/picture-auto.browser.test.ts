@@ -858,6 +858,9 @@ test.each(['replacement', 'restored page'] as const)(
       await page.locator('body[data-old-picture="waiting"]').waitFor()
       const notice = page.locator('#picture-client-error')
       if (after === 'restored page') {
+        // One that was left before the service told whose it is would be read
+        // anew (F53-AC13), and with it what this test waits for.
+        await page.locator('[data-account-menu] .bell').waitFor()
         await page.evaluate(() => {
           window.dispatchEvent(
             new PageTransitionEvent('pagehide', { persisted: true }),

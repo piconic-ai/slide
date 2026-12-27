@@ -118,7 +118,7 @@ test('Given a visitor with a session cookie, When the top page is requested, The
   const response = await get({ ...OWNER_COOKIE_HEADER, 'If-None-Match': etag })
   expect(response.status).toBe(200)
   expect(response.headers.get('ETag')).toBeNull()
-  expect(response.headers.get('Cache-Control')).toContain('private, no-store')
+  expect(response.headers.get('Cache-Control')).toContain('private, no-cache')
   expect(response.headers.get('Vary')).toContain('Cookie')
   expect(response.headers.get('Content-Security-Policy')).toContain(
     "connect-src 'self'",

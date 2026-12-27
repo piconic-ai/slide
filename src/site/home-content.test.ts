@@ -195,7 +195,7 @@ test.each([
   },
 )
 
-test('F53-AC11: Given an address that "show more" left, When a visitor and somebody signed in read it, Then a browser may keep only the page that every visitor gets', async () => {
+test('F53-AC11, F53-AC12: Given an address that "show more" left, When a visitor and somebody signed in read it, Then a browser may keep the page of either, and a shared cache only that of every visitor', async () => {
   await moreThanShown()
   const cookie = await signIn(env)
   const kept = async (headers: Record<string, string>) => {
@@ -206,7 +206,7 @@ test('F53-AC11: Given an address that "show more" left, When a visitor and someb
     return response.headers.get('Cache-Control')
   }
   expect(await kept({})).toMatch(/^no-cache\b/)
-  expect(await kept({ Cookie: cookie })).toMatch(/^private, no-store\b/)
+  expect(await kept({ Cookie: cookie })).toMatch(/^private, no-cache\b/)
 })
 
 test('F53-AC11, F44-AC50: Given a reader who muted an author, When the page is read again after "show more", Then the author is in none of what it adds', async () => {

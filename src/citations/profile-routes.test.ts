@@ -455,9 +455,9 @@ test('F24-AC22: Given the reader chose English, When a citation list is opened, 
   )
 })
 
-test('F24-AC31: Given a citation list, When it is answered, Then nothing keeps it, since it is made of what its reader may see', async () => {
+test('F24-AC31: Given a citation list, When it is answered, Then no shared cache keeps it, since it is made of what its reader may see, and its browser asks for it again each time', async () => {
   const response = await get('/@alice/cited')
-  expect(response.headers.get('Cache-Control')).toContain('no-store')
+  expect(response.headers.get('Cache-Control')).toContain('private, no-cache')
 })
 
 test('F24-AC22: Given the cited deck has no title, When the cited list is opened, Then the line names it by its URL name, not an empty pair of brackets', async () => {

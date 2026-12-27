@@ -36,7 +36,9 @@ export default defineHandler(async (c) => {
     owner?.userId ?? null,
   )
   const revalidate = eligible && !headers.has('Set-Cookie')
-  headers.set('Cache-Control', revalidate ? 'no-cache' : 'private, no-store')
+  // Asked for again each time, but the browser may keep it as it is left: a reader
+  // who comes back from a slide finds it there, signed in or not (F53-AC12).
+  headers.set('Cache-Control', revalidate ? 'no-cache' : 'private, no-cache')
   if (revalidate) {
     const digest = await crypto.subtle.digest(
       'SHA-256',

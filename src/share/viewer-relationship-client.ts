@@ -1,3 +1,4 @@
+import { noteFollow, noteWrite } from '../site/kept-page-client'
 import { routeOf } from '@/zero/shared'
 export type Relationship = 'can-follow' | 'following' | 'muted'
 export type RelationshipAction = 'follow' | 'mute'
@@ -83,6 +84,9 @@ function session(viewer: HTMLElement, initial: RelationshipView) {
       .searchParams
     update({ pending: action, slide: form.get('slide') ?? view.slide })
     link.focus()
+    // Also where the page is left before the answer.
+    if (action === 'mute') noteWrite(window)
+    else noteFollow(window)
     let state: Relationship | null = null
     try {
       // Only a non-redirected 200 may confirm a change. See frontend-migration.md.

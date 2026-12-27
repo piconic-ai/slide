@@ -1,5 +1,6 @@
 import { routeOf } from '@/zero/shared'
 import { mayBeKept } from './kept-lists'
+import { conceal } from './kept-page-client'
 import type { SessionView } from './session-view'
 
 export const SESSION_HINT_KEY = 'slide:session'
@@ -82,6 +83,8 @@ export function mountAccountMenu(
   let generation = 0
   let disposed = false
   let drawn: SessionView | undefined
+  /** Whose the page is, as far as anything told: what is drawn may be a guess. */
+  let told: SessionView | undefined
   function draw(view: SessionView) {
     if (JSON.stringify(view) === JSON.stringify(drawn)) return
     drawn = view
@@ -105,7 +108,7 @@ export function mountAccountMenu(
     }
   }
   const hint = hinted()
-  if (hint) draw(hint)
+  if (hint) draw((told = hint))
   function invalidate() {
     generation++
     host.slideSession = Promise.resolve(null)
@@ -131,7 +134,7 @@ export function mountAccountMenu(
         if (!drawn) draw(signedOut)
         return
       }
-      draw(view)
+      draw((told = view))
       try {
         host.localStorage.setItem(SESSION_HINT_KEY, JSON.stringify(view))
       } catch {}
@@ -158,7 +161,11 @@ export function mountAccountMenu(
     const form = event.target
     if (!(form instanceof HTMLFormElement)) return
     const action = form.getAttribute('action')
-    if (action === routeOf('POST /account/delete')) {
+    // Another reader comes out of these forms, or none: what was told is over.
+    if (
+      action === routeOf('POST /account/delete') ||
+      action === routeOf('POST /login/code')
+    ) {
       invalidate()
       forget()
     }
@@ -169,16 +176,20 @@ export function mountAccountMenu(
   }
   // A page that the browser kept may be from before the reader signed in or out,
   // here or, as only the service can tell, from another device. One that was left
-  // before the service told whose it was is taken for the reader's own.
+  // before the service told whose it was may be anybody's (F53-AC13).
   async function restored(event: PageTransitionEvent) {
     if (!event.persisted) return
-    const then = drawn
+    const then = told
     const isOthers = (view: SessionView | null | undefined) =>
-      then !== undefined && whose(view) !== whose(then)
+      then === undefined || whose(view) !== whose(then)
+    const readAnew = () => {
+      conceal(host)
+      host.location.reload()
+    }
     const last = hinted()
-    if (last !== undefined && isOthers(last)) return host.location.reload()
+    if (last !== undefined && isOthers(last)) return readAnew()
     const now = await refresh()
-    if (now && isOthers(now)) host.location.reload()
+    if (now && isOthers(now)) readAnew()
   }
   host.document.addEventListener('submit', submit)
   host.addEventListener('pageshow', restored)

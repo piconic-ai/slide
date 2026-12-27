@@ -175,7 +175,7 @@ test('Given anonymous HTML, when a request carries session or authorization data
       headers: { ...headers, 'If-None-Match': tag },
     })
     expect(response.status).toBe(200)
-    expect(response.headers.get('Cache-Control')).toContain('private, no-store')
+    expect(response.headers.get('Cache-Control')).toContain('private, no-cache')
     expect(response.headers.has('ETag')).toBe(false)
     if (path.includes('lang=en'))
       expect(response.headers.has('Set-Cookie')).toBe(true)
@@ -205,7 +205,7 @@ test('Given a shared visitor page, when two readers with different mute settings
       headers: { Cookie: cookie, 'If-None-Match': tag },
     })
     expect(response.status).toBe(200)
-    expect(response.headers.get('Cache-Control')).toContain('private, no-store')
+    expect(response.headers.get('Cache-Control')).toContain('private, no-cache')
     expect(response.headers.has('ETag')).toBe(false)
     expect((await response.text()).includes('/@owner/first')).toBe(visible)
   }
@@ -401,7 +401,7 @@ test('Given a shell that sets a cookie, when the anonymous home is requested, th
   for (let i = 0; i < 2; i++) {
     const response = await cache.get()
     expect(response.status).toBe(200)
-    expect(response.headers.get('Cache-Control')).toContain('private, no-store')
+    expect(response.headers.get('Cache-Control')).toContain('private, no-cache')
     expect(response.headers.has('Set-Cookie')).toBe(true)
     expect(response.headers.has('Cf-Cache-Status')).toBe(false)
     expect(response.headers.has('X-Home-Cache')).toBe(false)

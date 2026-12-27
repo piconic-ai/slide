@@ -238,7 +238,7 @@ export async function showCommunity<E extends { Bindings: Env }>(
   }
   const contentBase = contentBaseOf(c.env)
   c.header('Link', alternateLinks(c.env.PUBLIC_ORIGIN, new URL(c.req.url)))
-  c.header('Cache-Control', 'private, no-store')
+  c.header('Cache-Control', 'private, no-cache')
   c.header('Referrer-Policy', 'no-referrer')
   c.header(
     'Content-Security-Policy',

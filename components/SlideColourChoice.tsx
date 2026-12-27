@@ -4,6 +4,7 @@ import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import { Button } from './ui/button'
 import { RadioGroupItem } from './ui/radio-group'
 import type { SlideColours } from '../src/decks/slide-colours'
+import { noteWrite } from '../src/site/kept-page-client'
 import { savingInTurn } from '../src/site/save-in-turn'
 
 interface SlideColourChoiceProps {
@@ -21,6 +22,7 @@ interface SlideColourChoiceProps {
 }
 
 async function send(action: string, colours: SlideColours) {
+  noteWrite(window)
   try {
     const response = await fetch(action, {
       method: 'POST',

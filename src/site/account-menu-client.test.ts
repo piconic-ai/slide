@@ -66,7 +66,9 @@ function header(hint?: string) {
   }
   vi.stubGlobal('HTMLFormElement', Form)
   const host = Object.assign(new EventTarget(), {
-    document: new EventTarget(),
+    document: Object.assign(new EventTarget(), {
+      documentElement: { style: { visibility: '' } },
+    }),
     location: { reload: vi.fn() },
     localStorage: {
       getItem: (key: string) => stored.get(key) ?? null,
@@ -245,15 +247,18 @@ test.each([
   ['signed out', member, undefined],
   ['signed in as somebody else', member, { ...member, login: 'ren' }],
 ])(
-  'F53-AC11: Given a page that the browser kept, When its reader comes back and has %s since, Then the page is read again at once',
+  'F53-AC13: Given a page that the browser kept, When its reader comes back and has %s since, Then nothing of it is shown and it is read again at once',
   (_, then, now) => {
     const h = header(JSON.stringify(then))
     if (now) h.stored.set(SESSION_HINT_KEY, JSON.stringify(now))
     else h.stored.delete(SESSION_HINT_KEY)
+    const { style } = h.host.document.documentElement
     shown(h, false)
     expect(h.host.location.reload).not.toHaveBeenCalled()
+    expect(style.visibility).toBe('')
     shown(h, true)
     expect(h.host.location.reload).toHaveBeenCalledOnce()
+    expect(style.visibility).toBe('hidden')
     h.dispose()
     shown(h, true)
     expect(h.host.location.reload).toHaveBeenCalledOnce()
@@ -265,7 +270,7 @@ test.each([
   ['nobody still', { signedIn: false }, { signedIn: false }, false],
   ['a session ended elsewhere', member, { signedIn: false }, true],
 ])(
-  'F53-AC11: Given a page that the browser kept and a service that tells of %s, When its reader comes back, Then the page is read again only if it is not theirs any more',
+  'F53-AC13: Given a page that the browser kept and a service that tells of %s, When its reader comes back, Then the page is read again only if it is not theirs any more',
   async (_, then, now, again) => {
     const h = header(JSON.stringify(then))
     h.read.resolve(then)
@@ -313,14 +318,41 @@ test.each([
   },
 )
 
-test('F53-AC11: Given a page that was left before the service told whose it was, When its reader comes back, Then the page stays and tells it', async () => {
+test('F53-AC13: Given a page whose service did not answer, and which was drawn for nobody, When its reader comes back, Then the page is read again', async () => {
   const h = header()
-  h.answer(member)
-  shown(h, true)
+  h.read.reject(new Error('offline'))
   await h.host.slideSession
-  await Promise.resolve()
-  expect(h.host.location.reload).not.toHaveBeenCalled()
-  expect(h.show).toHaveBeenLastCalledWith(member)
+  expect(h.show).toHaveBeenCalledExactlyOnceWith({ signedIn: false })
+  shown(h, true)
+  expect(h.host.location.reload).toHaveBeenCalledOnce()
+  h.dispose()
+})
+
+test('F53-AC13: Given a browser that was told that nobody is signed in, When its reader signs in and the service does not answer the page after that, Then the page is read again as they come back to it', async () => {
+  const login = header(JSON.stringify({ signedIn: false }))
+  expect(login.submit('/login/code')).toBe(false)
+  login.read.resolve({ signedIn: false })
+  await login.read.promise
+  await login.host.slideSession
+  expect(login.stored.has(SESSION_HINT_KEY)).toBe(false)
+  login.dispose()
+
+  const list = header(login.stored.get(SESSION_HINT_KEY))
+  list.read.reject(new Error('offline'))
+  await list.host.slideSession
+  // They sign out on another page, and come back.
+  list.stored.set(SESSION_HINT_KEY, JSON.stringify({ signedIn: false }))
+  shown(list, true)
+  expect(list.host.document.documentElement.style.visibility).toBe('hidden')
+  expect(list.host.location.reload).toHaveBeenCalledOnce()
+  list.dispose()
+})
+
+test('F53-AC13: Given a page that was left before the service told whose it was, When its reader comes back, Then the page is read again', () => {
+  const h = header()
+  shown(h, true)
+  expect(h.host.document.documentElement.style.visibility).toBe('hidden')
+  expect(h.host.location.reload).toHaveBeenCalledOnce()
   h.dispose()
 })
 

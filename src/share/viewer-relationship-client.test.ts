@@ -123,8 +123,10 @@ test('Given two controls in one viewer, when the reader presses both during a fo
   expect(v.refresh).not.toHaveBeenCalled()
 })
 
-test('Given the reader follows an author, when they mute and unmute, then both controls track the server state and refresh the four reader lists after each change', async () => {
+test('F53-AC14: Given the reader follows an author, when they mute and unmute, then both controls track the server state, and each change refreshes the four reader lists and those that the browser kept', async () => {
   const v = viewer('following')
+  const setItem = vi.fn()
+  Object.assign(v.win, { localStorage: { setItem } })
   v.post
     .mockResolvedValueOnce(Response.json({ muted: true, following: false }))
     .mockResolvedValueOnce(Response.json({ muted: false, following: true }))
@@ -134,6 +136,7 @@ test('Given the reader follows an author, when they mute and unmute, then both c
   expect(v.post.mock.lastCall?.[0]).toBe('/mutes/bob/release')
   expect(v.follow.visible().state).toBe('following')
   expect(v.refresh).toHaveBeenCalledTimes(2)
+  expect(setItem).toHaveBeenCalledTimes(2)
 })
 
 test.each([

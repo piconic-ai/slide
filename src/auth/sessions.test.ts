@@ -105,7 +105,10 @@ test.each(['/', `/avatars/${OWNER_ID}`, '/settings'])(
     expect(renewed).toHaveLength(1)
     expect(renewed[0]).toMatch(LIFETIME)
     const cacheControl = response.headers.get('cache-control') ?? ''
-    expect(cacheControl).toContain('private, no-store')
+    // Only a list may be kept, by the browser of its reader (F53-AC12).
+    expect(cacheControl).toContain(
+      path === '/' ? 'private, no-cache' : 'private, no-store',
+    )
     if (response.headers.get('content-type')?.startsWith('text/html'))
       expect(cacheControl).toContain('no-transform')
   },
