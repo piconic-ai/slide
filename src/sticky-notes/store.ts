@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { stickyNotes } from '../db/schema'
 import {
@@ -32,6 +32,22 @@ async function saveNote(
       .onConflictDoNothing()
       .returning()
       .get()
+  /** The first of them alone, should the page have several by now. */
+  const there = () =>
+    db
+      .select({ id: stickyNotes.id })
+      .from(stickyNotes)
+      .where(
+        and(
+          eq(stickyNotes.user_id, values.user_id),
+          eq(stickyNotes.target_kind, values.target_kind),
+          sql`${stickyNotes.deck_id} IS ${values.deck_id ?? null}`,
+          sql`${stickyNotes.external_url} IS ${values.external_url ?? null}`,
+          sql`${stickyNotes.page} IS ${values.page ?? null}`,
+        ),
+      )
+      .orderBy(asc(stickyNotes.created_at), asc(stickyNotes.id))
+      .limit(1)
   const change = () =>
     db
       .update(stickyNotes)
@@ -44,15 +60,7 @@ async function saveNote(
         slide_slug: values.slide_slug,
         updated_at: values.updated_at,
       })
-      .where(
-        and(
-          eq(stickyNotes.user_id, values.user_id),
-          eq(stickyNotes.target_kind, values.target_kind),
-          sql`${stickyNotes.deck_id} IS ${values.deck_id ?? null}`,
-          sql`${stickyNotes.external_url} IS ${values.external_url ?? null}`,
-          sql`${stickyNotes.page} IS ${values.page ?? null}`,
-        ),
-      )
+      .where(inArray(stickyNotes.id, there()))
       .returning()
       .get()
   // Another round when the note in the way was removed between the two.
