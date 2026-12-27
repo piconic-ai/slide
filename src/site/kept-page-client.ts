@@ -40,10 +40,7 @@ export function conceal({ document }: Pick<Window, 'document'>) {
  * read as a list, which may be kept, but shows a page now that may not (F53-AC15).
  * What was signed in and out since is told by the account (account-menu-client.ts).
  */
-export function mountKeptPage(
-  host: Window & { slideSession?: Promise<unknown> },
-  readAnew: () => void,
-) {
+export function mountKeptPage(host: Window, readAnew: () => void) {
   let readAfter = lastWrite(host)
   let mayBeKept = true
   let isConcealed = false
@@ -56,19 +53,8 @@ export function mountKeptPage(
     },
     true,
   )
-  // A page is nobody's own where the service told this very document that nobody is
-  // signed in. What it told the browser before may be older than a sign-in.
-  let isNobodys = false
-  const hear = async (answer?: Promise<unknown>) => {
-    const view = (await answer) as { signedIn?: unknown } | null | undefined
-    isNobodys = view?.signedIn === false
-  }
-  void hear(host.slideSession)
-  host.addEventListener('slide-session-read', (event) => {
-    void hear((event as CustomEvent<Promise<unknown>>).detail)
-  })
   host.addEventListener('pagehide', ({ persisted }) => {
-    if (!persisted || mayBeKept || isNobodys) return
+    if (!persisted || mayBeKept) return
     isConcealed = true
     conceal(host)
   })

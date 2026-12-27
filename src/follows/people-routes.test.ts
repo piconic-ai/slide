@@ -103,7 +103,7 @@ test('F21-AC8: Given Alice follows Bob and Carol follows Alice, When a visitor w
   expect(page).toContain('<title>フォロー中 - @alice - slide.community</title>')
   expect(page).not.toContain('class="deck-card"')
   // The page is made of what a reader may see: nothing keeps it.
-  expect(following.headers.get('Cache-Control')).toContain('no-store')
+  expect(following.headers.get('Cache-Control')).toContain('private, no-cache')
   const followers = await get('/@alice/followers')
   expect(followers.status).toBe(200)
   expect(rows(await followers.text())).toEqual(['/@carol'])

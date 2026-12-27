@@ -26,6 +26,7 @@ import { isHomeAssetPath } from '../site/home-assets'
 import { carrySessionRenewal } from '../auth/renewal-middleware'
 import { noBodyRewrite, noindexPrivate, siteHeaders } from '../site/middleware'
 import { langMiddleware } from '../site/lang'
+import { forOneReader } from '../site/kept-lists'
 import { unkept } from '../site/unkept-middleware'
 import { rateLimit, withinLimit } from '../site/rate-limit-middleware'
 import { RETRY_AFTER_SECONDS } from '../site/rate-limit-policy'
@@ -247,14 +248,9 @@ async function withReadSession(
   kept.headers.append('Set-Cookie', cookie)
   // No shared cache keeps the answer to a write; a page is another matter.
   if (request.method !== 'GET' && request.method !== 'HEAD') return kept
-  // The cookie is this browser's: no shared cache may keep the page. An
-  // HTML page keeps no-transform, as the renewal of a sign-in does.
-  const transform = /\bno-transform\b/.test(
-    kept.headers.get('Cache-Control') ?? '',
-  )
   kept.headers.set(
     'Cache-Control',
-    transform ? 'private, no-store, no-transform' : 'private, no-store',
+    forOneReader(kept.headers.get('Cache-Control')),
   )
   return kept
 }

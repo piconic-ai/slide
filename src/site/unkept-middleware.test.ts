@@ -37,7 +37,14 @@ test('F53-AC12: Given a signed-in reader, When their session is asked for by a r
   )
 })
 
-test.each(['/', '/?lang=en', '/link/connpass.com/event/1'])(
+test.each([
+  '/',
+  '/?lang=en',
+  '/link/connpass.com/event/1',
+  '/@owner',
+  '/@owner/followers',
+  '/communities',
+])(
   'F53-AC12: Given a signed-in reader, When the list %s is asked for, Then the browser may keep it for them alone, and is to ask for it again each time',
   async (path) => {
     expect(await kept(path)).toMatch(/^private, no-cache\b/)

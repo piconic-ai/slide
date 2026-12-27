@@ -25,7 +25,7 @@ export default defineHandler(async (c) => {
     countCommunities(c.env.DB),
   ])
   const lang = langOf(c)
-  c.header('Cache-Control', 'no-store')
+  c.header('Cache-Control', 'private, no-cache')
   c.header('Referrer-Policy', 'no-referrer')
   c.header(
     'Content-Security-Policy',

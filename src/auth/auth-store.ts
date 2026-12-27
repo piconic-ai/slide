@@ -112,18 +112,18 @@ export function createAuth(env: Env, options: Options = {}) {
   })
 }
 
-type Auth = NonNullable<ReturnType<typeof createAuth>>
-
 /**
- * A session whose row went between Better Auth's read and its renewal (another
- * device signed it out) makes Better Auth throw 401; that request is simply
- * signed out.
+ * Reads the session, renewing it when due. A session whose row went between
+ * Better Auth's read and its renewal (another device signed it out) makes
+ * Better Auth throw 401; that request is simply signed out.
  */
-async function read(auth: Auth, request: Request, renews: boolean) {
+export async function readSession(
+  auth: NonNullable<ReturnType<typeof createAuth>>,
+  request: Request,
+) {
   try {
     return await auth.api.getSession({
       headers: request.headers,
-      query: { disableRefresh: !renews },
       returnHeaders: true,
     })
   } catch (error) {
@@ -131,25 +131,4 @@ async function read(auth: Auth, request: Request, renews: boolean) {
     if (isAPIError(error) && error.statusCode === 401) return null
     throw error
   }
-}
-
-const HALF_A_SESSION_MS = (OWNER_SESSION_SECONDS * 1000) / 2
-
-/**
- * Reads the session, renewing it when due. An answer that brings a renewed sign-in
- * is not to be kept by the browser, and a list of slides is (F53-AC12). It asks
- * for the session right after, which renews it. Where nothing did for a long time,
- * as without scripts, the list does after all (F28-AC127).
- */
-export async function readSession(
-  auth: Auth,
-  request: Request,
-  { isAnswerKept }: Readonly<{ isAnswerKept: boolean }>,
-) {
-  if (!isAnswerKept) return read(auth, request, true)
-  const found = await read(auth, request, false)
-  const until = found?.response?.session.expiresAt.getTime() ?? Infinity
-  return until - Date.now() < HALF_A_SESSION_MS
-    ? read(auth, request, true)
-    : found
 }

@@ -84,6 +84,8 @@ function session(viewer: HTMLElement, initial: RelationshipView) {
       .searchParams
     update({ pending: action, slide: form.get('slide') ?? view.slide })
     link.focus()
+    // Also where the page is left before the answer.
+    if (action === 'mute') noteWrite(window)
     let state: Relationship | null = null
     try {
       // Only a non-redirected 200 may confirm a change. See frontend-migration.md.
@@ -110,10 +112,8 @@ function session(viewer: HTMLElement, initial: RelationshipView) {
     }
     active = null
     update({ state, pending: null })
-    if (action === 'mute') {
-      noteWrite(window)
+    if (action === 'mute')
       viewer.dispatchEvent(new Event('viewer-lists-changed'))
-    }
   }
   return {
     change,

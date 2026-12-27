@@ -351,7 +351,8 @@ async function showProfile<E extends { Bindings: Env }>(
               translationCaps: await profileTranslationCaps(c.env, userId),
             }
   c.header('Link', alternateLinks(c.env.PUBLIC_ORIGIN, url))
-  c.header('Cache-Control', 'no-store')
+  // The browser may take its reader back to it as they left it (F53-AC12).
+  c.header('Cache-Control', 'private, no-cache')
   c.header('Referrer-Policy', 'no-referrer')
   c.header(
     'Content-Security-Policy',

@@ -6,7 +6,6 @@ import { authSession, authUser } from '../db/auth-schema'
 import { invitedUserIds } from '../db/invitation-schema'
 import { accounts } from '../db/schema'
 import { createAuth, readSession } from './auth-store'
-import { mayBeKept } from '../site/kept-lists'
 import { OWNER_COOKIE } from './config'
 export { OWNER_COOKIE, OWNER_SESSION_SECONDS } from './config'
 
@@ -54,9 +53,7 @@ async function readState<E extends { Bindings: Env }>(
 ): Promise<SignInState> {
   const auth = createAuth(c.env)
   if (!auth) return { kind: 'signed_out' }
-  const read = await readSession(auth, c.req.raw, {
-    isAnswerKept: mayBeKept(c.req.path),
-  })
+  const read = await readSession(auth, c.req.raw)
   if (!read) return { kind: 'signed_out' }
   const { headers, response: session } = read
   // A renewed session comes with a cookie that lasts as long (F28-AC127).

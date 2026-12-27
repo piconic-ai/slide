@@ -22,6 +22,7 @@ interface SlideColourChoiceProps {
 }
 
 async function send(action: string, colours: SlideColours) {
+  noteWrite(window)
   try {
     const response = await fetch(action, {
       method: 'POST',
@@ -30,7 +31,6 @@ async function send(action: string, colours: SlideColours) {
       // It arrives even when the page is left before the answer.
       keepalive: true,
     })
-    if (response.ok) noteWrite(window)
     return response.ok
   } catch {
     return false
