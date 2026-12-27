@@ -153,7 +153,8 @@ test('F48-AC14 F48-AC15 F48-AC28 F48-AC93 Given a listed source, when claimed, w
   }
   const rows = await db.select().from(stickyNotes)
   expect(rows.map((row) => row.external_url)).toEqual([source])
-  const list = async () => (await request('/my/sticky-notes', reader)).text()
+  const list = async () =>
+    (await request('/my/activity?kind=notes', reader)).text()
   const claimed = {
     title: 'Author title',
     href: author,
@@ -182,7 +183,7 @@ test('F48-AC14 F48-AC15 F48-AC28 F48-AC93 Given a listed source, when claimed, w
   for (const word of ['hanako', '@writer'])
     expect(
       await (
-        await request('/my/sticky-notes?q=' + encodeURIComponent(word), reader)
+        await request('/my/activity?q=' + encodeURIComponent(word), reader)
       ).text(),
     ).toContain('revised reader memo')
   await db
@@ -210,7 +211,7 @@ test('F48-AC14 F48-AC15 F48-AC28 F48-AC93 Given a listed source, when claimed, w
   expect(gone).toContain('読めなくなりました')
   expect(gone).toContain('reader memo')
   expect(gone).toMatch(/Organizer title|Author title/u)
-  expect(gone).toContain('/remove')
+  expect(gone).toMatch(/role="menuitem"[^>]*>(?:<!--.*?-->)?削除/)
   expect(gone).not.toContain('href="' + view + '"')
   await listTalk()
   expect(await list()).toContain('href="' + view + '"')
@@ -253,7 +254,7 @@ test('F48-AC28 Given a listing the operator took down, when it is later deleted,
   expect((await post(other, { note: 'taken-down memo' })).status).toBe(201)
   expect(await hideExternalTalk(env.DB, added.id, 40)).toBe(true)
   await db.delete(externalTalks).where(eq(externalTalks.id, added.id))
-  const html = await (await request('/my/sticky-notes', reader)).text()
+  const html = await (await request('/my/activity?kind=notes', reader)).text()
   expect(html).not.toContain('Secret organizer title')
   expect(html).not.toContain('Secret presenter')
   expect(await hideExternalTalk(env.DB, 999999, 41)).toBe(false)
@@ -286,7 +287,7 @@ test("F48-AC28 Given an operator took down an author's registered slide, when th
     .update(externalSlides)
     .set({ released_at: 60 })
     .where(eq(externalSlides.deck_id, 'takendown'))
-  const html = await (await request('/my/sticky-notes', reader)).text()
+  const html = await (await request('/my/activity?kind=notes', reader)).text()
   expect(html).not.toContain('Registered secret title')
   expect((await getNotes(url)).status).toBe(404)
 })

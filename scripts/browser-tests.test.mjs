@@ -111,10 +111,8 @@ const KNOWN = {
   'src/site/open-slide.browser.test.ts': 8,
   'src/site/router.browser.test.ts': 27,
   'src/site/style-src.browser.test.ts': 10,
-  'src/sticky-notes/delete.browser.test.ts': 1,
   'src/sticky-notes/external-cover.browser.test.ts': 2,
   'src/sticky-notes/external.browser.test.ts': 1,
-  'src/sticky-notes/list-look.browser.test.ts': 3,
   'src/test-open-browser.browser.test.ts': 2,
   'src/translations/preference.browser.test.ts': 1,
 }

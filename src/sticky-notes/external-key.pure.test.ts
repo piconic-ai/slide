@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { externalNoteKey } from './external-key'
 import { externalAvailability } from './availability'
-import { arrangeNotes, type ListNote } from './list'
+import { groupKey } from './list'
 import { landingOf } from '../auth/landing'
 import { externalStickyReturn } from '../share/external-return'
 import { returnToShare, stickyReturnPath } from '../share/path'
@@ -42,26 +42,21 @@ test('F48-AC28 Given a snapshot, when availability changes, then only readable n
   })
 })
 
-test('F48-AC15 Given two entrances and a deck with the same key text, when grouped, then external notes share one group in creation order', () => {
+test('F54-AC5: Given a slide on another site and one kept here whose ID is that address, When notes on both are gathered, Then they are two slides', () => {
   const url = 'https://example.org/a'
-  const base = {
+  const note = {
+    id: 'note',
     page: null,
     note: '',
     color: 'green',
     marked: false,
+    createdAt: 1,
     slide: { kind: 'hidden' },
     look: { kind: 'closed' },
   } as const
-  const rows: ListNote[] = [
-    { ...base, id: 'last', createdAt: 9, externalUrl: url },
-    { ...base, id: 'deck', createdAt: 8, deckId: url },
-    { ...base, id: 'first', createdAt: 1, externalUrl: url },
-  ]
-  expect(
-    arrangeNotes(rows, 'slide').groups.map((group) =>
-      group.notes.map((note) => note.id),
-    ),
-  ).toEqual([['first', 'last'], ['deck']])
+  const outside = groupKey({ ...note, externalUrl: url })
+  expect(groupKey({ ...note, id: 'other', externalUrl: url })).toBe(outside)
+  expect(groupKey({ ...note, deckId: url })).not.toBe(outside)
 })
 
 test('F48-AC14 Given external sign-in destinations, when returning, then the original source query survives intact', () => {

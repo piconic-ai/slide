@@ -12,6 +12,7 @@ import { seedCommunity } from '../communities/test-communities'
 import { applyMigrations } from '../db/test-migrations'
 import server from '../app/routes'
 import {
+  INVITED_ID,
   OWNER_ID,
   signIn,
   TEST_ORIGIN,
@@ -23,9 +24,9 @@ const platform = await getPlatformProxy<Env>({ persist: false })
 const env = testEnv(platform.env)
 const talkUrl = 'https://slides.example/talk'
 const imageUrl = 'https://covers.example.com/cover.png'
-const listPath = '/my/sticky-notes'
 let browser: Browser
 let cookie: string
+let other: string
 let images: Server
 
 function createImageServer() {
@@ -74,6 +75,7 @@ function createImageServer() {
 beforeAll(async () => {
   await applyMigrations(env.DB)
   cookie = await signIn(env)
+  other = await signIn(env, 'other', { id: INVITED_ID })
   await seedCommunity(env.DB, {
     id: 1,
     handle: 'conf',
@@ -133,7 +135,7 @@ afterAll(async () => {
 
 // The Worker answers the service's own requests; only the cover host goes out,
 // to the local HTTPS server that --host-resolver-rules maps it to.
-async function openList(context: BrowserContext, path: string) {
+async function openActivity(context: BrowserContext, cookie: string) {
   const page = await context.newPage()
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url())
@@ -153,14 +155,14 @@ async function openList(context: BrowserContext, path: string) {
       body: Buffer.from(await response.arrayBuffer()),
     })
   })
-  await page.goto(TEST_ORIGIN + path)
+  await page.goto(TEST_ORIGIN + '/my/activity')
   return page
 }
 
-test('F48-AC93: Given an external cover redirected to an HTTPS image, When the notes list opens, Then the browser loads it under the served CSP', async () => {
+test('F54-AC5: Given a note on an external slide whose cover is redirected to an HTTPS image, When the activity opens, Then the browser loads it under the served CSP', async () => {
   const context = await browser.newContext({ ignoreHTTPSErrors: true })
   try {
-    const page = await openList(context, listPath)
+    const page = await openActivity(context, cookie)
     const covers = page.locator('img[src*="/external-talk/"]')
     await expect
       .poll(() =>
@@ -174,10 +176,10 @@ test('F48-AC93: Given an external cover redirected to an HTTPS image, When the n
   }
 })
 
-test('F48-AC93: Given a list without external covers, When an HTTPS image is added, Then the served CSP blocks it', async () => {
+test('F54-AC5: Given an activity without external slides, When an HTTPS image is added, Then the served CSP blocks it', async () => {
   const context = await browser.newContext({ ignoreHTTPSErrors: true })
   try {
-    const page = await openList(context, `${listPath}?color=green`)
+    const page = await openActivity(context, other)
     expect(await page.locator('img[src*="/external-talk/"]').count()).toBe(0)
     const width = await page.evaluate(async (url) => {
       const img = new Image()

@@ -23,7 +23,6 @@ export const PAGES = [
   '/my/slides',
   '/my/slides/talk',
   '/my/slides/talk/article',
-  '/my/sticky-notes',
   routeOf('GET /my/activity'),
   routeOf('GET /my/activity', { query: { kind: 'notes' } }),
   routeOf('GET /api/activity/days', { query: { after: '2999-01-01' } }),

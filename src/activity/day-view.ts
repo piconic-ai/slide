@@ -36,9 +36,9 @@ const slideSchema = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ kind: z.literal('hidden') }),
 ])
-/** What stands under a cover: how many notes, what they say, or what was done. */
+/** What stands under a cover: a disc for each note, what they say, or what was done. */
 const underSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('count'), notes: z.number().int() }),
+  z.strictObject({ kind: z.literal('count'), notes: z.array(z.string()) }),
   z.strictObject({ kind: z.literal('memos'), memos: z.array(memoSchema) }),
   z.strictObject({ kind: z.literal('published') }),
   z.strictObject({ kind: z.literal('wrote') }),
@@ -144,7 +144,7 @@ function slideView(shown: DaySlide, memos: boolean): DaySlideView {
             marked,
           })),
         }
-      : { kind: 'count', notes: notes.length },
+      : { kind: 'count', notes: notes.map(({ id }) => id) },
   }
 }
 

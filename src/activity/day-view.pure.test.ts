@@ -55,7 +55,10 @@ test.each([
           ownCover: false,
           previewPages: expect.any(Array),
         },
-        under: { kind: 'count', notes: pages.length },
+        under: {
+          kind: 'count',
+          notes: pages.map((_, n) => `talk 2026-12-27 10:0${n}`),
+        },
       },
     ])
   },

@@ -1,9 +1,11 @@
 'use client'
 
-import { createSignal } from '@barefootjs/client'
+import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import { activityText } from '../src/activity/activity-text'
 import type { DaySlideView } from '../src/activity/day-view'
 import type { Lang } from '../src/site/i18n'
+import { deleteStickyNote } from '../src/sticky-notes/delete-client'
+import { pendingDeletes, watchRemoval } from '../src/sticky-notes/undo-store'
 import { ActivityMemo } from './ActivityMemo'
 import { CompactSlideCover } from './CompactSlideCover'
 
@@ -19,21 +21,31 @@ export function ActivitySlide(props: {
   const t = activityText[props.lang]
   // The compiler goes through nothing but a list, and starts the parts of one only
   // where they are its rows and it stands in no condition.
-  const dots = Array.from(
-    {
-      length: props.shown.under.kind === 'count' ? props.shown.under.notes : 0,
-    },
-    (_, n) => n,
-  )
+  const dots = props.shown.under.kind === 'count' ? props.shown.under.notes : []
   const memos =
     props.shown.under.kind === 'memos' ? props.shown.under.memos : []
+  const notes = [...dots, ...memos.map(({ id }) => id)]
   // It goes with the last of its notes, and comes back with one of them.
   const [removed, setRemoved] = createSignal(0)
+  const stops: (() => void)[] = []
+  onMount(() => {
+    // The notes on slides that can be opened are deleted on the page of those.
+    if (props.shown.slide.kind === 'open') return
+    for (const id of notes)
+      stops.push(
+        watchRemoval(pendingDeletes(deleteStickyNote), id, (isRemoved) =>
+          setRemoved(removed() + (isRemoved ? 1 : -1)),
+        ),
+      )
+  })
+  onCleanup(() => {
+    for (const stop of stops) stop()
+  })
   return (
     <li
       className="day-slide"
       data-colours={props.shown.colours}
-      hidden={memos.length > 0 && removed() === memos.length}
+      hidden={notes.length > 0 && removed() === notes.length}
     >
       {props.shown.slide.kind === 'open' ? (
         <CompactSlideCover
@@ -56,7 +68,7 @@ export function ActivitySlide(props: {
             {props.shown.slide.kind === 'gone' && (
               <p>{props.shown.slide.title}</p>
             )}
-            {props.shown.slide.kind === 'gone' && (
+            {props.shown.slide.kind === 'gone' && props.shown.slide.author && (
               <p>{props.shown.slide.author}</p>
             )}
           </div>
@@ -66,10 +78,14 @@ export function ActivitySlide(props: {
         {props.shown.under.kind === 'count' && (
           <p className="day-count">
             <span className="visually-hidden">
-              {t.noted(props.shown.under.notes)}
+              {t.noted(notes.length - removed())}
             </span>
-            {dots.map((n) => (
-              <i key={n} aria-hidden="true" />
+            {dots.map((id, n) => (
+              <i
+                key={id}
+                aria-hidden="true"
+                hidden={n >= notes.length - removed()}
+              />
             ))}
           </p>
         )}
@@ -82,9 +98,6 @@ export function ActivitySlide(props: {
               marked={memo.marked}
               closed={props.shown.slide.kind !== 'open'}
               lang={props.lang}
-              onRemoved={(isRemoved) =>
-                setRemoved(removed() + (isRemoved ? 1 : -1))
-              }
             />
           ))}
         </ul>

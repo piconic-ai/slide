@@ -2136,10 +2136,6 @@ export const pageStyle = html`<style>
   .note-card:has(.note-menu:not([hidden])) {
     z-index: 2;
   }
-  .note-muted {
-    color: var(--muted-foreground);
-    font-size: var(--text-note);
-  }
   /* The question before blocking someone: one column, at most 480px. */
   .block-confirm {
     max-width: 600px;

@@ -95,10 +95,8 @@ test('Given a sign-in an agent’s connection started, When sign-in chooses a la
   expect(landingOf('agent')).toBe('/oauth/authorize')
 })
 
-test('F48-AC9: Given a reader signing in from Notes, when sign-in finishes, then they return to their list', () => {
-  expect(landingOf('/my/sticky-notes')).toBe('/my/sticky-notes')
-})
-
 test('F54-AC1: Given a reader signing in from their activity, When sign-in finishes, Then they return to it', () => {
   expect(landingOf('/my/activity')).toBe('/my/activity')
+  // The list of notes that was there before (F54-AC18).
+  expect(landingOf('/my/sticky-notes')).toBe('/my/slides')
 })

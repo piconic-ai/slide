@@ -15,14 +15,12 @@ afterEach(() => {
 
 /** The memo as it is first drawn, and what a press on it does. */
 function memo(given: Partial<Parameters<typeof ActivityMemo>[0]> = {}) {
-  const onRemoved = vi.fn()
   const drawn = createRoot(() =>
     ActivityMemo({
       id: 'n',
       text: 'Memo',
       marked: false,
       closed: false,
-      onRemoved,
       lang: 'en',
       ...given,
     }),
@@ -34,7 +32,6 @@ function memo(given: Partial<Parameters<typeof ActivityMemo>[0]> = {}) {
   return {
     html: String(drawn),
     row: drawn,
-    onRemoved,
     press: () => button.props.onClick(),
     /** Chooses from the menu of the note. */
     choose: (name: string) =>
@@ -116,24 +113,24 @@ test('F54-AC14: Given a note on slides that nobody can open, When it is copied, 
   await expect(memo({ closed: true }).choose('Copy')).resolves.toBeUndefined()
 })
 
-test('F54-AC14: Given the only note of a day, When it is deleted and then brought back, Then its slide is told of both, and one goes on from its day', () => {
+test('F54-AC14: Given the only note of a day, When it is deleted, Then one goes on from its day once it is away', () => {
   const store = { remove: vi.fn() }
   vi.mocked(pendingDeletes).mockReturnValue(store as never)
-  const { row, onRemoved, choose } = memo({ closed: true })
-  const [watched, id, show] = vi.mocked(watchRemoval).mock.lastCall!
-  expect([watched, id]).toEqual([store, 'n'])
+  const { row, choose } = memo({ closed: true })
+  expect(watchRemoval).toHaveBeenCalledExactlyOnceWith(
+    store,
+    'n',
+    expect.any(Function),
+  )
   const day = {}
   row.props.ref({ closest: () => day })
-  store.remove.mockImplementation(() => show(true))
   vi.mocked(goOnFrom).mockImplementation(() =>
     // Not to its own button.
-    expect(onRemoved).toHaveBeenLastCalledWith(true),
+    expect(store.remove).toHaveBeenCalledOnce(),
   )
   choose('Delete')
   expect(store.remove).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ id: 'n', page: null }),
   )
   expect(goOnFrom).toHaveBeenCalledExactlyOnceWith(day)
-  show(false)
-  expect(onRemoved).toHaveBeenLastCalledWith(false)
 })
