@@ -108,11 +108,17 @@ test('F54-AC14: Given notes on slides that nobody can read, When they are drawn,
 })
 
 test('F54-AC13: Given days that others follow, When asking for them fails and then works, Then the same are asked for again, and the last ones end it', async () => {
-  vi.stubGlobal('document', { activeElement: null })
+  const target = {}
+  vi.stubGlobal('document', { activeElement: target })
   const view = viewsOf({ notes: [noteOn('a', '2026-12-27 10:00')] }, false)
   const drawn = draw(view, { next: '2026-12-27' })
-  const button = [...elements(drawn)].find(({ props }) => props.onClick)!
-  const press = () => button.props.onClick({ currentTarget: {} })
+  const all = [...elements(drawn)]
+  const button = all.find(({ props }) => props.onClick)!
+  const press = () => button.props.onClick({ currentTarget: target })
+  const focus = vi.fn()
+  all
+    .find(({ props }) => props.ref)!
+    .props.ref({ children: [null, { querySelector: () => ({ focus }) }] })
   vi.mocked(loadDays).mockRejectedValueOnce(new Error('offline'))
   await press()
   expect(rememberDays).not.toHaveBeenCalled()
@@ -124,6 +130,8 @@ test('F54-AC13: Given days that others follow, When asking for them fails and th
   await press()
   answer.resolve({ days: older, next: null })
   await pressed
+  // One goes on from the day that came.
+  await vi.waitFor(() => expect(focus).toHaveBeenCalledOnce())
   // There is nothing after the last.
   await press()
   expect(vi.mocked(loadDays).mock.calls).toEqual([
@@ -132,7 +140,7 @@ test('F54-AC13: Given days that others follow, When asking for them fails and th
   ])
   expect(rememberDays).toHaveBeenCalledExactlyOnceWith(
     { ...query, days: 2 },
-    undefined,
+    expect.anything(),
   )
 })
 
@@ -146,12 +154,42 @@ test('F54-AC8, F54-AC11: Given a page that is narrowed, When its head is drawn, 
   expect(html).toContain('href="/my/activity?q=cat"')
   expect(html).toMatch(/href="\/my\/activity\?kind=notes"[^>]*>/)
   expect(html).toMatch(/<input[^>]* name="kind" value="notes"/)
-  const plain = [...elements(head({}))]
-  expect(String(plain[0])).not.toContain('name="kind"')
-  // The field has the focus once it is there.
-  const focus = vi.fn()
-  const field = plain.find(({ props }) => props.role === 'search')!
-  field.props.ref({ querySelector: () => ({ focus }) })
-  plain.find(({ props }) => props.onClick)!.props.onClick()
-  return vi.waitFor(() => expect(focus).toHaveBeenCalledOnce())
+  expect(String(head({}))).not.toContain('name="kind"')
+})
+
+test('F54-AC11: Given the search was opened, When it is closed before anything is searched for, Then what was typed goes and the page stays, and a search that was made is left by the link', async () => {
+  const parts = (raw: Parameters<typeof parseActivityQuery>[0]) => {
+    const drawn = [
+      ...elements(
+        createRoot(() =>
+          ActivityHead({ lang: 'en', query: parseActivityQuery(raw) }),
+        ),
+      ),
+    ]
+    const [head] = drawn
+    const seen: string[] = []
+    head!.props.ref({
+      querySelector: (selector: string) => ({
+        focus: () => seen.push(selector),
+        reset: () => seen.push('reset'),
+      }),
+    })
+    const [open, close] = drawn.filter(({ props }) => props.onClick)
+    const press = (part?: JSXNode) => {
+      const event = { preventDefault: vi.fn() }
+      part!.props.onClick(event)
+      return event.preventDefault
+    }
+    return { seen, open: () => press(open), close: () => press(close) }
+  }
+  const fresh = parts({ kind: 'notes' })
+  fresh.open()
+  await Promise.resolve()
+  expect(fresh.seen).toEqual(['input[name="q"]'])
+  expect(fresh.close()).toHaveBeenCalledOnce()
+  await Promise.resolve()
+  expect(fresh.seen.slice(1)).toEqual(['reset', '.activity-name button'])
+  const searched = parts({ q: 'cat' })
+  expect(searched.close()).not.toHaveBeenCalled()
+  expect(searched.seen).toEqual([])
 })
