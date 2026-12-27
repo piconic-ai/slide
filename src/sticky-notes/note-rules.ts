@@ -27,6 +27,9 @@ export const noteFits = (text: string) =>
 /** Up to here a memo is read whole on a note as wide as a cover (list.css). */
 const SHORT_MEMO_CODE_POINTS = 40
 
+/** How many lines of a memo the list shows at most (list.css). */
+export const MEMO_LINES = 5
+
 /** Whether a memo takes the room of two notes in the list. */
 export const isLongMemo = (memo: string) =>
   noteLength(memo) > SHORT_MEMO_CODE_POINTS

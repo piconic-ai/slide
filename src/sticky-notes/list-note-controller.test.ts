@@ -25,7 +25,11 @@ function editor(attach = true, browser = true) {
   const field = { value: '', focus: view.focusMemo, setSelectionRange: vi.fn() }
   const trigger = { focus: view.focusTrigger }
   let inside = false
-  const page = Object.assign(new EventTarget(), { setTimeout, clearTimeout })
+  const page = Object.assign(new EventTarget(), {
+    setTimeout,
+    clearTimeout,
+    innerWidth: 1280,
+  })
   const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' })
   const env = {
     window: browser ? page : undefined,
@@ -63,6 +67,8 @@ function editor(attach = true, browser = true) {
     dataset: { color: 'green' },
     closest: () => null,
     toggleAttribute: vi.fn(),
+    querySelector: () => null,
+    style: { removeProperty: vi.fn() },
   }
   const root = {
     contains: () => inside,
@@ -224,7 +230,7 @@ test('Focus moving outside without a pointer (Tab) ends editing and saves, once 
   await vi.runAllTimersAsync()
 })
 
-test('F48-AC98: Given a memo that cannot be saved, when pressing outside, then the note stays open until it can be saved; Escape still closes', async () => {
+test('F48-AC100: Given a memo that cannot be saved, when pressing outside, then the note stays open until it can be saved; Escape still closes', async () => {
   const { controller, doc, view, open, fetchImpl } = editor()
   controller.connect()
   const click = async () => {
@@ -255,7 +261,7 @@ test('F48-AC98: Given a memo that cannot be saved, when pressing outside, then t
   expect(view.focusTrigger).toHaveBeenCalledOnce()
 })
 
-test('F48-AC98: Given a press outside before the first save has answered, when the save fails, then the note stays open; the next press retries and closes it', async () => {
+test('F48-AC100: Given a press outside before the first save has answered, when the save fails, then the note stays open; the next press retries and closes it', async () => {
   const { controller, doc, open, view, fetchImpl } = editor()
   controller.connect()
   const click = async () => {
@@ -277,7 +283,7 @@ test('F48-AC98: Given a press outside before the first save has answered, when t
   await vi.runAllTimersAsync()
 })
 
-test('F48-AC98: Given a retry waiting to close the note, when the writer edits or presses inside, then the note stays open', async () => {
+test('F48-AC100: Given a retry waiting to close the note, when the writer edits or presses inside, then the note stays open', async () => {
   const { controller, doc, open, within, fetchImpl } = editor()
   controller.connect()
   const click = async () => {
@@ -369,17 +375,29 @@ test.each([401, 403, 404, 500, 'offline'] as const)(
   },
 )
 
-test('F48-AC94: Given a memo that grows past forty characters, when editing ends, then the note takes the room of two, and not before', async () => {
-  const { controller, entry } = editor()
+test('F48-AC100: Given a memo that grew past forty characters, when editing ends, then the note keeps its room, until the list is as wide as another screen', async () => {
+  const { controller, entry, page } = editor()
+  const disconnect = controller.connect()
   controller.show()
   controller.input('x'.repeat(41))
+  controller.close()
+  page.dispatchEvent(new Event('resize'))
   expect(entry.toggleAttribute).not.toHaveBeenCalled()
-  controller.close()
-  expect(entry.toggleAttribute).toHaveBeenLastCalledWith('data-long', true)
+  // Written again, it is as large as what the list shows, not as what is written.
   controller.show()
-  controller.input('x'.repeat(40))
+  controller.input('short')
+  page.innerWidth = 844
+  page.dispatchEvent(new Event('resize'))
+  expect(entry.toggleAttribute).toHaveBeenCalledExactlyOnceWith(
+    'data-long',
+    true,
+  )
   controller.close()
+  page.innerWidth = 390
+  page.dispatchEvent(new Event('resize'))
   expect(entry.toggleAttribute).toHaveBeenLastCalledWith('data-long', false)
+  expect(entry.style.removeProperty).toHaveBeenCalledWith('min-height')
+  disconnect?.()
   await vi.runAllTimersAsync()
 })
 

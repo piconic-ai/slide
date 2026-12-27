@@ -269,8 +269,8 @@ button.note-memo > span {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 5;
-  line-clamp: 5;
+  -webkit-line-clamp: var(--note-lines, 5);
+  line-clamp: var(--note-lines, 5);
 }
 .note-memo.note-muted {
   color: var(--muted-foreground);

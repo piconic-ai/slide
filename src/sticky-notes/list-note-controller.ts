@@ -1,6 +1,8 @@
 import { routeOf } from '@/zero/shared'
 import {
   focusListMemo,
+  freeNoteRoom,
+  holdNoteRoom,
   placeListEditor,
   placeListMenu,
   placeOpenNotes,
@@ -225,16 +227,18 @@ export function bindListNote(
 ) {
   let root: HTMLElement | undefined
   const entryOf = () => root?.closest<HTMLElement>('.note-entry')
+  // The memo as the list shows it, which is not what is being written.
+  let shown = props.note
   const controller = createListNoteController<number>(props, props.lang, {
     ...signals,
-    // The room that a memo takes follows it once it has been written, and not before.
     setOpen(open) {
-      const entry = entryOf()
-      if (open) placeListEditor(entry)
-      else entry?.toggleAttribute('data-long', isLongMemo(signals.memo()))
+      if (open) placeListEditor(entryOf())
+      else {
+        // It still has the size of what it showed before.
+        holdNoteRoom(entryOf())
+        shown = signals.memo()
+      }
       signals.setOpen(open)
-      // Another one may be open by now, and the row it is in another.
-      if (!open) placeOpenNotes(entry)
     },
     schedule: (callback, delay) => env.window.setTimeout(callback, delay),
     cancel: (timer) => env.window.clearTimeout(timer),
@@ -281,8 +285,16 @@ export function bindListNote(
     connect() {
       const { window: page } = env
       if (!page) return
+      let width = page.innerWidth
       const resized = () => {
-        if (signals.open()) placeListEditor(entryOf())
+        const entry = entryOf()
+        // A phone tells of its keyboard, too, which leaves the list as it is.
+        if (page.innerWidth !== width) {
+          width = page.innerWidth
+          freeNoteRoom(entry)
+          entry?.toggleAttribute('data-long', isLongMemo(shown))
+        }
+        if (signals.open()) placeListEditor(entry)
       }
       const ignore = controller.listen(page, env.document)
       page.addEventListener('resize', resized)
