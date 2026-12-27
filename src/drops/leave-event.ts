@@ -1,7 +1,7 @@
 /**
- * Sent from a frame before it does what ends on another page, or on this one read
- * anew. A part of this page that would lose something stops it, and calls the
- * `detail` once its author gave that up: then the frame asks again.
+ * Sent from a frame before it does what reads this page anew, or leaves it. A part
+ * of the page that would lose something stops it. Where a `detail` is given, what is
+ * stopped is over but for that: it is called once nothing is left to lose.
  */
 export const LEAVE_EVENT = 'slide-leave-page'
-export type LeaveEvent = CustomEvent<() => void>
+export type LeaveEvent = CustomEvent<(() => void) | undefined>

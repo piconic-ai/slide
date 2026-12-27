@@ -125,14 +125,17 @@ export function DropZone(props: DropZoneProps) {
       if (zone?.isConnected && view() === next) focus(selector)
     })
   }
-  /** Does what ends on another page, unless something here would be lost. */
-  const leaving = (go: () => void) => {
-    const asked = new CustomEvent(LEAVE_EVENT, {
-      bubbles: true,
-      cancelable: true,
-      detail: () => leaving(go),
-    })
-    if (zone?.dispatchEvent(asked)) go()
+  /** Whether nothing on this page would be lost by leaving it. */
+  const mayLeave = (later?: () => void) =>
+    zone?.dispatchEvent(
+      new CustomEvent(LEAVE_EVENT, {
+        bubbles: true,
+        cancelable: true,
+        detail: later,
+      }),
+    ) === true
+  const goTo = (path: string) => {
+    if (mayLeave(() => goTo(path))) location.assign(path)
   }
   const start = async (refresh = false) => {
     controller?.abort()
@@ -148,7 +151,7 @@ export function DropZone(props: DropZoneProps) {
       keeps,
       current.signal,
       change,
-      (path) => leaving(() => location.assign(path)),
+      goTo,
       refresh,
     )
     setMounted(true)
@@ -186,7 +189,7 @@ export function DropZone(props: DropZoneProps) {
     event.preventDefault()
     drag.end()
     const files = Array.from(event.dataTransfer?.files ?? [])
-    if (mounted()) leaving(() => void receiver.files(files))
+    if (mounted() && mayLeave()) void receiver.files(files)
   }
   const choose = () =>
     zone?.querySelector<HTMLInputElement>('[data-drop-input]')?.click()
@@ -194,12 +197,12 @@ export function DropZone(props: DropZoneProps) {
     const input = event.target as HTMLInputElement
     const files = Array.from(input.files ?? [])
     input.value = ''
-    if (ready()) leaving(() => void receiver.files(files))
+    if (ready() && mayLeave()) void receiver.files(files)
   }
   const again = () => {
     const state = view()
-    if (state.kind === 'retry')
-      leaving(() => void receiver.send(state.file, state.attempt))
+    if (state.kind === 'retry' && mayLeave())
+      void receiver.send(state.file, state.attempt)
   }
   const another = async () => {
     const current = controller

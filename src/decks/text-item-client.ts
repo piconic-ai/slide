@@ -34,14 +34,17 @@ export function bindTextItem(
   const { signal } = listeners
   // Of the same field, as the browser writes the ends of its lines in its own way.
   const isSaved = () => field.value === field.defaultValue
-  /** What was stopped for the sake of what is typed here, to go on without it. */
-  let stopped: (() => void) | undefined
   const typed = () => {
-    if (isSaved()) {
-      notSaved.hidden = true
-      stopped = undefined
-    }
+    if (isSaved()) notSaved.hidden = true
     tell(isSaved())
+  }
+  /** What is over, and waits to read the page anew until nothing is left to lose. */
+  let waiting: (() => void) | undefined
+  const goOn = () => {
+    const over = waiting
+    if (!over || !isSaved()) return
+    waiting = undefined
+    over()
   }
   const write = () => {
     item.open = true
@@ -55,21 +58,22 @@ export function bindTextItem(
     'click',
     (event) => {
       event.preventDefault()
-      if (item.open) item.open = false
-      else write()
+      if (!item.open) return write()
+      item.open = false
+      goOn()
     },
     { signal },
   )
+  field.addEventListener('blur', goOn, { signal })
   giveUp.addEventListener(
     'click',
     () => {
-      const goOn = stopped
       field.value = field.defaultValue
       // What follows the field hears of it as of anything typed.
       field.dispatchEvent(new Event('input', { bubbles: true }))
       item.open = false
       summary.focus()
-      goOn?.()
+      goOn()
     },
     { signal },
   )
@@ -96,7 +100,7 @@ export function bindTextItem(
   page.addEventListener(
     LEAVE_EVENT,
     (event) => {
-      if (saveFirst(event)) stopped = (event as LeaveEvent).detail
+      if (saveFirst(event)) waiting = (event as LeaveEvent).detail ?? waiting
     },
     { signal },
   )

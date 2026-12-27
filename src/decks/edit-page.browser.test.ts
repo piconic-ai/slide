@@ -24,7 +24,7 @@ const http = createServer(async (incoming, outgoing) => {
     new Request(new URL(incoming.url ?? '/', origin), {
       method: incoming.method,
       headers,
-      body: incoming.method === 'POST' ? Buffer.concat(chunks) : undefined,
+      body: chunks.length ? Buffer.concat(chunks) : undefined,
     }),
     { ...env, PUBLIC_ORIGIN: origin } as Env,
   )
@@ -206,6 +206,35 @@ test('F03-AC256, F03-AC257, F03-AC258: Given the editor, When the owner types a 
     await notSaved.waitFor()
     expect(new URL(page.url()).pathname).toBe('/my/slides/talk')
     await line('title').click()
+
+    // A version that arrives while something is typed waits for it, however that ends.
+    await line('title').click()
+    await page.getByRole('button', { name: 'やめる' }).click()
+    let arrive = () => {}
+    const arrived = new Promise<void>((resolve) => (arrive = resolve))
+    await page.route('**/api/**', async (route) => {
+      await arrived
+      await route.continue()
+    })
+    await page.locator('[data-drop-input]').setInputFiles({
+      name: 'index.html',
+      mimeType: 'text/html',
+      buffer: Buffer.from('<title>Dropped</title>'),
+    })
+    await page.locator('[data-drop-zone][data-busy]').waitFor()
+    await line('title').click()
+    await page.keyboard.type('!')
+    arrive()
+    await notSaved.waitFor()
+    expect(await page.locator('#deck-title').inputValue()).toBe('Talk!')
+    await page.keyboard.press('Backspace')
+    await Promise.all([
+      page.waitForEvent('load'),
+      page.locator('#deck-title').blur(),
+    ])
+    await page.getByRole('button', { name: 'この版を公開する' }).waitFor()
+    await expect.poll(ready).toBe(true)
+    await page.keyboard.type(' again')
 
     // Saved from the line of the description, with the title that was typed.
     await line('description').click()
