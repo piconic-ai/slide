@@ -317,10 +317,8 @@ describe('設定の「データを書き出す」', () => {
     await seedMany(3)
 
     const { html } = await page('/settings/export')
-    const frame = html.slice(
-      html.indexOf('id="export"'),
-      html.indexOf('id="leave"'),
-    )
+    const start = html.indexOf('id="export"')
+    const frame = html.slice(start, html.indexOf('</section>', start))
 
     expect(frame).not.toContain('<table')
     expect(frame).toContain('class="export-slides"')
