@@ -163,6 +163,13 @@ test('F54-AC6: Given an article made published in one write, or published before
     body: 'x',
     firstPublishedAt: null,
   })
+  // Stopped and published again, it has the time of that.
+  await run('unpublish', null)
+  await run('publish', 'y')
+  expect(await readArticle(db, 'talk')).toMatchObject({
+    body: 'y',
+    firstPublishedAt: 3,
+  })
 })
 
 test('F26-AC49: Given a published article, When the edit is autosaved, Then the revision grows with each write and the published text never moves', async () => {
