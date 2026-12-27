@@ -9,7 +9,6 @@ import {
 import { activityText } from '../src/activity/activity-text'
 import type { ActivityQuery } from '../src/activity/query'
 import type { Lang } from '../src/site/i18n'
-import { keepFocus } from '../src/site/more-focus-client'
 import { ActivityDay } from './ActivityDay'
 import { Button } from './ui/button'
 
@@ -33,11 +32,13 @@ export function ActivityDays(props: {
     try {
       const came = await loadDays(props.query, before.next)
       const days = [...before.days, ...came.days]
-      keepFocus(
-        button,
-        () => setShown({ days, next: came.next }),
-        () => list?.children[before.days.length]?.querySelector('h2'),
-      )
+      const held = document.activeElement === button
+      setShown({ days, next: came.next })
+      // One goes on from the first day that came, and not past all of them.
+      if (held)
+        queueMicrotask(() =>
+          list?.children[before.days.length]?.querySelector('h2')?.focus(),
+        )
       setState('ready')
       rememberDays({ ...props.query, days: days.length }, list)
     } catch {
