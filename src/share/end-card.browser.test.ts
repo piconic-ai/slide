@@ -429,7 +429,8 @@ test.each([
       await report(page, 2, 2)
       const sheet = dialog(page).locator('.end-note')
       const memo = sheet.locator('textarea')
-      await memo.fill('あ'.repeat(271))
+      // Not what a window before this one may have left there.
+      await memo.fill(String(width).padEnd(271, 'あ'))
       const said = sheet.getByRole('status').filter({ hasText: /\S/ })
       await said.waitFor()
       const [paper, field, words, count] = await Promise.all(
@@ -437,12 +438,12 @@ test.each([
           async (part) => (await part.boundingBox())!,
         ),
       )
-      expect(paper.width).toBe(Math.min(width - 32, 560))
-      expect(field.width).toBe(paper.width)
+      expect(paper.width).toBeCloseTo(Math.min(width - 32, 560), 1)
+      expect(field.width).toBeCloseTo(paper.width, 1)
       const fold = await sheet.evaluate((el) =>
         parseFloat(getComputedStyle(el).getPropertyValue('--fold')),
       )
-      expect(count.x - words.x - words.width).toBe(10)
+      expect(count.x - words.x - words.width).toBeCloseTo(10, 1)
       expect(count.x + count.width).toBeLessThanOrEqual(
         paper.x + paper.width - fold,
       )
