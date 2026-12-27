@@ -1,0 +1,92 @@
+import { routeOf } from '@/zero/shared'
+import { parseSharePath, sharePath } from '../share/path'
+import type { SESSION_HINT_KEY } from './account-menu-client'
+
+/**
+ * Which slides the reader has notes on, as far as this tab knows. Those stand
+ * elsewhere on their page, where they make room for the notes, and a cover that is
+ * pressed in a list goes there (F53-AC4). It is kept for the tab, and for one
+ * account: the page of the slides changes it, and the list that is gone back to
+ * reads it.
+ */
+export const NOTED_SLIDES = 'noted-slides'
+type Noted = Readonly<{ of: string; at: number; slides: readonly string[] }>
+
+const HINT: typeof SESSION_HINT_KEY = 'slide:session'
+/** After so long a list asks again: notes may come from another device. */
+const FRESH_MS = 10 * 60 * 1000
+
+/** Who is signed in, by what a page of the service was told last. */
+function reader() {
+  const told = JSON.parse(localStorage.getItem(HINT) ?? 'null')
+  return told?.signedIn === true ? String(told.login) : null
+}
+
+/** What is known of whoever is signed in now; null for nothing. */
+function known(): Noted | null {
+  const kept: Noted | null = JSON.parse(
+    sessionStorage.getItem(NOTED_SLIDES) ?? 'null',
+  )
+  return kept && kept.of === reader() ? kept : null
+}
+
+const keep = (noted: Noted) =>
+  sessionStorage.setItem(NOTED_SLIDES, JSON.stringify(noted))
+
+/** The slides that an address is of, whichever page it opens. */
+function slidesOf(href: string) {
+  const { pathname, search } = new URL(href, location.href)
+  const share = parseSharePath(pathname)
+  return share.kind === 'page'
+    ? sharePath(share.handle, share.slug)
+    : pathname + (share.kind === 'deck' ? '' : search)
+}
+
+export function isNoted(href: string) {
+  try {
+    return known()?.slides.includes(slidesOf(href)) ?? false
+  } catch {
+    // Where a tab can keep nothing, the slides move once more when they are there.
+    return false
+  }
+}
+
+/** The page of some slides tells whether there are notes on them now. */
+export function rememberNoted(href: string, hasNotes: boolean) {
+  try {
+    const of = reader()
+    if (of === null) return
+    // Nothing was asked yet: a list still has to.
+    const { at, slides } = known() ?? { at: 0, slides: [] }
+    const path = slidesOf(href)
+    const others = slides.filter((slide) => slide !== path)
+    keep({ of, at, slides: hasNotes ? [...others, path] : others })
+  } catch {}
+}
+
+/** Asks the service, where a list may need it and it was not asked lately. */
+export async function learnNoted() {
+  try {
+    const of = reader()
+    if (of === null || Date.now() - (known()?.at ?? 0) < FRESH_MS) return
+    const at = Date.now()
+    // One request at a time: this counts as asked.
+    keep({ of, at, slides: known()?.slides ?? [] })
+    const response = await fetch(routeOf('GET /api/sticky-notes/slides'), {
+      credentials: 'same-origin',
+      // Or the browser would not keep the list (unkept-middleware.ts).
+      cache: 'no-store',
+      headers: { 'Cache-Control': 'no-store' },
+    })
+    if (!response.ok) return
+    const { slides }: { slides: string[] } = await response.json()
+    if (of === reader()) keep({ of, at, slides })
+  } catch {}
+}
+
+/** Nobody is signed in any more, or somebody else. */
+export function forgetNoted() {
+  try {
+    sessionStorage.removeItem(NOTED_SLIDES)
+  } catch {}
+}

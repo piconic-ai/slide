@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import server from '../app/routes'
-import { deployments } from '../db/schema'
+import { decks, deployments } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
   INVITED_ID,
@@ -103,4 +103,18 @@ test('F48-AC113: Given an author with a note on their public slides, When they l
   const preview = await (await view('/@owner/talk?v=' + newer, author)).text()
   expect(preview).toContain('data-owner-launch')
   expect(preview).not.toMatch(/My own|class="papers"|data-notes/)
+})
+
+test('F53-AC4: Given a reader with notes on slides, When a list asks which have any, Then each is named once, until nobody can read it', async () => {
+  const noted = async () => {
+    const answer = await view('/api/sticky-notes/slides', reader)
+    expect(answer.headers.get('Cache-Control')).toContain('no-store')
+    return answer.json()
+  }
+  expect(await noted()).toEqual({ slides: ['/@owner/talk'] })
+  await drizzle(db)
+    .update(decks)
+    .set({ hidden_at: 40 })
+    .where(eq(decks.id, 'talk'))
+  expect(await noted()).toEqual({ slides: [] })
 })

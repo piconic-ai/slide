@@ -1,4 +1,5 @@
 import { readingPageCount } from '../share/reading-geometry'
+import { rememberNoted } from '../site/noted-slides-client'
 import type { InView } from './notes-in-view'
 import { formatStickyPages, notePages } from './sticky-page-data'
 import type { pendingDeletes } from './undo-store'
@@ -44,6 +45,8 @@ export function watchViewerNotes({
       else viewer.dataset.stickyPages = pages
       viewer.dispatchEvent(new Event('viewer-sticky-pages-changed'))
     }
+    // For the list that led here, and that its reader goes back to (F53-AC11).
+    rememberNoted(location.href, left.length > 0)
     show(left)
   }
   async function refresh() {
@@ -91,14 +94,18 @@ export function watchPageInView(
   show: (view: InView) => void,
 ) {
   let untold = opened
-  const read = () =>
-    show({
-      page:
-        reportedPage(viewer.dataset.currentSlide) ??
-        addressPage(location.pathname) ??
-        untold,
-      total: readingPageCount(viewer.dataset.slideTotal),
-    })
+  let last: InView | null = null
+  const read = () => {
+    const page =
+      reportedPage(viewer.dataset.currentSlide) ??
+      addressPage(location.pathname) ??
+      untold
+    const total = readingPageCount(viewer.dataset.slideTotal)
+    // Nothing moves for being told the same again.
+    if (last && page === last.page && total === last.total) return
+    last = { page, total }
+    show(last)
+  }
   const timer = window.setTimeout(() => {
     untold = null
     read()

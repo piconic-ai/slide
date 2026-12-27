@@ -5,6 +5,7 @@ import {
   PICTURE_WIDTH,
   type OpenedSlide,
 } from '../share/opened-slide'
+import { isNoted, learnNoted } from './noted-slides-client'
 import { POP, POP_MS, SET } from './springs'
 
 /**
@@ -66,6 +67,12 @@ function headerCopy() {
   return copy
 }
 
+/** Lays the page out as it is now: the slides make room for the notes on them. */
+const makeRoom = ({ link, over }: Pick<Opening, 'link' | 'over'>) =>
+  over
+    .querySelector('.slide-page')!
+    .toggleAttribute('data-notes', isNoted(link.href))
+
 /** As many pixels as a small cover has. */
 const DRAWN = { width: 960, height: 540 }
 
@@ -117,6 +124,7 @@ function draw(link: HTMLAnchorElement): Opening | null {
   const stage = over.querySelector<HTMLElement>('.stage')!
   const since = performance.now()
   const drawn: Opening = { link, face, over, stage, since, way: 'drawn' }
+  makeRoom(drawn)
   dress(drawn)
   return drawn
 }
@@ -257,6 +265,8 @@ export function mountOpenSlides() {
     mine.way = 'back'
     // What is under it can be pressed from here on.
     mine.over.inert = true
+    // The first note may have been stuck meanwhile, or the last one deleted.
+    makeRoom(mine)
     dress(mine)
     // Where it moves to, also when it had not come to rest yet.
     for (const move of mine.over.getAnimations({ subtree: true })) move.cancel()
@@ -327,6 +337,15 @@ export function mountOpenSlides() {
     event.stopImmediatePropagation()
   }
 
+  // Before a cover is pressed: once the list is there, and as one comes to it.
+  const near = ({ target }: Event) => {
+    if ((target as Element | null)?.closest?.('a.slide')) void learnNoted()
+  }
+  setTimeout(() => {
+    if (document.querySelector('a.slide')) void learnNoted()
+  }, 500)
+  window.addEventListener('pointerover', near, { passive: true })
+  window.addEventListener('focusin', near)
   window.addEventListener('click', pressed, true)
   window.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') return giveUp()

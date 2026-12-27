@@ -1,6 +1,7 @@
 import { routeOf } from '@/zero/shared'
 import { mayBeKept } from './kept-lists'
 import { conceal } from './kept-page-client'
+import { forgetNoted } from './noted-slides-client'
 import type { SessionView } from './session-view'
 
 export const SESSION_HINT_KEY = 'slide:session'
@@ -95,6 +96,7 @@ export function mountAccountMenu(
     try {
       host.localStorage.removeItem(SESSION_HINT_KEY)
     } catch {}
+    forgetNoted()
   }
   /**
    * The account that a page of the service read last in this browser, null when it
