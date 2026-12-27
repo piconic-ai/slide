@@ -25,8 +25,6 @@ export function ActivityMemo(props: {
   marked: boolean
   closed: boolean
   lang: Lang
-  /** It was taken away, or came back. */
-  onRemoved: (isRemoved: boolean) => void
 }) {
   const t = activityText[props.lang]
   const [marked, setMarked] = createSignal(props.marked)
@@ -56,16 +54,12 @@ export function ActivityMemo(props: {
       setSaid(t.copyFailed)
     }
   }
-  const show = (isRemoved: boolean) => {
-    setRemoved(isRemoved)
-    props.onRemoved(isRemoved)
-  }
   const remove = () => {
     const day = row?.closest('.day')
     pendingDeletes(deleteStickyNote).remove({
       id: props.id,
       page: null,
-      // Told to every row of it, below.
+      // Told to whatever shows it, as below.
       restore: () => {},
     })
     // Its button, which had the focus, went with it.
@@ -75,7 +69,11 @@ export function ActivityMemo(props: {
   onMount(() => {
     window.addEventListener('pagehide', saving.leave)
     if (props.closed)
-      unwatch = watchRemoval(pendingDeletes(deleteStickyNote), props.id, show)
+      unwatch = watchRemoval(
+        pendingDeletes(deleteStickyNote),
+        props.id,
+        setRemoved,
+      )
   })
   onCleanup(() => {
     window.removeEventListener('pagehide', saving.leave)

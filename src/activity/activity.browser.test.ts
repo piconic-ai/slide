@@ -164,6 +164,20 @@ test('F54-AC14: Given two notes on slides that are gone, When both are deleted f
     expect(await menu.count()).toBe(0)
     await expect.poll(focused).toBe('⋯')
 
+    // One of the two: where notes are counted, it is counted out until it is back.
+    const show = async (kind: string) =>
+      page.getByRole('link', { name: kind, exact: true }).click()
+    const counted = page.locator('.day-slide:has(.day-gone) .day-count')
+    await buttons.first().click()
+    await page.getByRole('menuitem', { name: '削除' }).click()
+    await show('すべて')
+    await expect.poll(() => counted.textContent()).toBe('付箋 1 枚')
+    expect(await counted.locator('i:visible').count()).toBe(1)
+    await page.getByRole('button', { name: '元に戻す' }).click()
+    await expect.poll(() => counted.textContent()).toBe('付箋 2 枚')
+    await show('付箋')
+    await expect.poll(() => buttons.count()).toBe(2)
+
     const day = page.locator('.day').last()
     const deleted = page.waitForResponse(
       (answer) => answer.request().method() === 'DELETE' && answer.ok(),
@@ -193,7 +207,7 @@ test('F54-AC14: Given two notes on slides that are gone, When both are deleted f
       .toContain('「Memo 1」を含むものはありません。')
     expect(await page.locator('.day:visible').count()).toBe(0)
     // Nor is it seen under another kind, until it is brought back.
-    await page.getByRole('link', { name: '付箋', exact: true }).click()
+    await show('付箋')
     await page.waitForURL(/kind=notes/)
     await expect.poll(() => page.locator('.day:visible').count()).toBe(0)
     await page.getByRole('button', { name: '元に戻す' }).click()
