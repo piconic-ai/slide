@@ -389,6 +389,10 @@ test('F48-AC107, F48-AC109, F48-AC110, F48-AC123: Given a wide screen, and a pho
 
       await page.keyboard.type('書きかけ')
       expect(await button.innerText()).toBe('貼る')
+      // It outlives the page, for the reader and the tab.
+      await page.reload()
+      await expect.poll(() => sheet.isVisible()).toBe(true)
+      expect(await memo.inputValue()).toBe('書きかけ')
       await next.click()
       await expect.poll(() => sheet.innerText()).toContain('3 ページ')
       // Only the sheet itself puts it away.

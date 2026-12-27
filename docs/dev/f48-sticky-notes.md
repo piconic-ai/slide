@@ -16,6 +16,7 @@
 | `src/sticky-notes/note-sheet-client.ts` | 紙の保存、キーの読み分け、キーボードを避ける計算 |
 | `src/sticky-notes/card-memo-controller.ts` | 読了カードのメモを、書いたそばから保存する |
 | `src/sticky-notes/end-card-controller.ts`、`end-card-browser-client.ts` | 読了カードを、いつ出すか。画面とのつなぎ |
+| `src/sticky-notes/note-draft-client.ts` | 書きかけのメモを、タブに残す |
 | `components/ViewerNotes.tsx`、`components/ViewerNote.tsx` | 付箋の場所と、1 枚の紙 |
 | `components/ViewerStickyNote.tsx` | 右下のボタンと、書く紙 |
 | `src/share/slide-notes-style.ts` | 紙の形、場所、書く紙の CSS |
@@ -57,6 +58,7 @@ registry から取った `components/ui/dropdown-menu`(ブラウザーの `popov
 - **ボタンを押しても、メモのフォーカスは動かさない。** 動くと、キーボードが閉じる。ページをめくって、そのまま書き続けられる。
 - **Enter。** 指で操作する端末では改行、それ以外では保存する。文字の変換を終える Enter では、保存しない。Safari は、変換を終えたあとでキーを伝えるので、`keyCode` の 229 も見る。
 - **やめたとき。** 書いたか、変えたものがあれば、5 秒のあいだ、元に戻せる(F48-AC110、F48-AC138)。
+- **書きかけは、タブに残す。** 1 文字ごとに、スライドごとの `sessionStorage`(`note-draft:`)に書き、貼るか、やめると消す。だれのものかを付けておき、サービスが「いまログインしている人」を答えてから(`src/site/told-session-client.ts`)、本人にだけ出す。ブラウザーが覚えている名前は、前の人のものかもしれないので、使わない。ログアウトと退会で全部を、別の人がログインすると前の人の分を消す(`account-menu-client.ts`)。セッションが切れただけのときは残すので、ログインし直すと、続きから書ける(F48-AC111)。
 - **読了カードが出ているとき。** 新しく書くときと、見ているページの付箋を編集するときは、紙を出さず、カードのメモへ移る。カードが、その付箋を持っているためである。
 - **同じページの 2 枚目。** データベースは、まだ 1 ページに 1 枚しか持てない([#1670](https://github.com/piconic-ai/slide/issues/1670))。紙は `sticky-note-ask` で、そのページの付箋を `connectNotes` に尋ねる。付箋のあるページでボタンを押すと、その付箋の編集になる。書いているあいだに付箋ができていたとき(「元に戻す」で書きかけを出したとき、削除に失敗したとき)は、保存せず、そのメモの後ろに書いたものを足して紙に出し、確かめてから保存してもらう。削除してから 5 秒たっていない付箋は、貼る前に削除を確定する。何枚でも貼れるようにしたら、どれもなくす。
 

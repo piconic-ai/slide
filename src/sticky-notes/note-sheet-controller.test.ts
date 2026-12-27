@@ -392,6 +392,25 @@ test('F48-AC139: Given another part of the page where one writes, When the butto
   expect(s.seen.focus).not.toHaveBeenCalled()
 })
 
+test('F48-AC111: Given a page that was left with a draft, When it is open again, Then that is on the sheet, unless something was written on it by now', async () => {
+  for (const [isOut, written, shown] of [
+    [false, '', 'A draft'],
+    // Back from signing in, the sheet is out for it.
+    [true, ' ', 'A draft'],
+    [true, 'Anew', 'Anew'],
+  ] as const) {
+    const s = sheetOn(8)
+    if (isOut) s.press()
+    s.write(written)
+    s.resume({ kind: 'new', page: 3 }, 'A draft')
+    expect(s.text()).toBe(shown)
+    expect(s.sheet()).toEqual({
+      kind: 'new',
+      page: isOut && shown === 'Anew' ? 8 : 3,
+    })
+  }
+})
+
 test('Given a draft that is offered, When the page ends, Then no timer is left', () => {
   const s = sheetOn()
   s.press()

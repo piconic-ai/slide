@@ -8,11 +8,13 @@ import {
   sends,
   tellWriting,
 } from '../src/sticky-notes/note-sheet-client'
+import { connectDraft } from '../src/sticky-notes/note-draft-client'
 import { pendingDeletes } from '../src/sticky-notes/undo-store'
 import { ViewerStickyNote } from './ViewerStickyNote'
 
 vi.mock('../src/sticky-notes/note-sheet-client')
 vi.mock('../src/sticky-notes/undo-store')
+vi.mock('../src/sticky-notes/note-draft-client')
 afterEach(() => {
   vi.resetAllMocks()
   vi.unstubAllGlobals()
@@ -29,11 +31,13 @@ function* elements(node: unknown): Generator<JSXNode> {
 
 const field = { value: '', focus: vi.fn(), setSelectionRange: vi.fn() }
 const button = { focus: vi.fn() }
+const draft = { write: vi.fn(), dispose: vi.fn() }
 const deletes = {
   isRemoved: vi.fn(),
   subscribe: vi.fn(),
 }
 beforeEach(() => {
+  vi.mocked(connectDraft).mockReturnValue(draft)
   field.value = ''
   vi.mocked(pendingDeletes).mockReturnValue(deletes as never)
   vi.stubGlobal('window', { setTimeout, clearTimeout })
@@ -79,6 +83,10 @@ function draw(
     giveUp: () => pressed[1]!.props.onClick(),
     undo: () => pressed[2]!.props.onClick(),
     key: (event: object) => written.props.onKeyDown(event),
+    write(text: string) {
+      field.value = text
+      written.props.onInput()
+    },
   }
 }
 
@@ -256,6 +264,47 @@ test('F48-AC108: Given slides that tell their page after the sheet came out, Whe
     { kind: 'new', page: 1 },
     'A memo',
   ])
+})
+
+test('F48-AC111: Given a sheet, When one writes on it and gives it up, Then the tab has what is written, and no more after that', () => {
+  const { press, write, giveUp, undo } = draw({
+    externalKey: 'https://a.example',
+  })
+  expect(connectDraft).toHaveBeenCalledExactlyOnceWith(
+    '/noteshttps://a.example',
+    expect.any(Function),
+  )
+  press()
+  expect(draft.write).toHaveBeenLastCalledWith(null)
+  write('A draft')
+  const written = { sheet: { kind: 'new', page: null }, text: 'A draft' }
+  expect(draft.write).toHaveBeenLastCalledWith(written)
+  giveUp()
+  expect(draft.write).toHaveBeenLastCalledWith(null)
+  undo()
+  expect(draft.write).toHaveBeenLastCalledWith(written)
+  write('  ')
+  expect(draft.write).toHaveBeenLastCalledWith(null)
+})
+
+test('F48-AC111: Given a tab with a draft, When its reader is back on the slides, Then it is on the sheet, but not what was kept as they left', () => {
+  const back = (text: string) => {
+    draw()
+    vi.mocked(connectDraft).mock.lastCall![1]({ kind: 'new', page: 3 }, text)
+  }
+  vi.mocked(noteThere).mockReturnValue({
+    id: 'a',
+    page: 3,
+    note: 'Kept',
+    marked: false,
+    createdAt: 1,
+  })
+  back('Kept ')
+  expect(tellWriting).not.toHaveBeenCalled()
+  expect(draft.write).toHaveBeenLastCalledWith(null)
+  back('A draft')
+  expect(tellWriting).toHaveBeenCalledExactlyOnceWith(expect.anything(), true)
+  expect(field.value).toBe('A draft')
 })
 
 test('F48-AC16: Given a session that ended, When a memo is sent, Then its reader is led to sign in, and back to this page', async () => {
