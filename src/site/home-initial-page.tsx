@@ -2,8 +2,26 @@
 import type { Context } from 'hono'
 import { RequestContext } from 'hono/jsx-renderer'
 import { homeContent, type HomeContent } from './home-content'
-import type { Lang } from './i18n'
+import { LANGS, langHref, type Lang } from './i18n'
 import { HOME_CONTENT_END, HOME_CONTENT_START } from './home-assets'
+import { withoutPresses } from './home-presses'
+
+/**
+ * The ways to other languages, which the shell has for the bare address, with what
+ * else was asked for (F03-AC251), but how much the page showed.
+ */
+function withWaysToLanguages(shell: string, url: URL) {
+  const asked = withoutPresses(url)
+  const bare = new URL('/', url)
+  return LANGS.reduce(
+    (written, lang) =>
+      written.replace(
+        `href="${langHref(bare, lang)}"`,
+        () => `href="${langHref(asked, lang).replaceAll('&', '&amp;')}"`,
+      ),
+    shell,
+  )
+}
 
 /** Puts the content into the shell built for its language (home-page.tsx). */
 export function withHomeContent(
@@ -25,7 +43,7 @@ export function withHomeContent(
     </RequestContext.Provider>
   )
   return (
-    shell.slice(0, first) +
+    withWaysToLanguages(shell.slice(0, first), new URL(c.req.url)) +
     String(written) +
     shell.slice(last + HOME_CONTENT_END.length)
   )

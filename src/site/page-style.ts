@@ -527,6 +527,9 @@ export const pageStyle = html`<style>
       justify-content: center;
       padding: 0;
     }
+    .site-header .language summary span {
+      display: none;
+    }
     /* It hangs from the right end of the header, not from the globe, which is
        too far to the left for it on a narrow phone. */
     .site-header .language .menu {
@@ -551,7 +554,7 @@ export const pageStyle = html`<style>
     .site-header .to-upload svg {
       margin: -1px 0 0;
     }
-    .site-header :is(.to-upload, .language summary) span {
+    .site-header .to-upload span {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -729,6 +732,7 @@ export const pageStyle = html`<style>
      and from the edge as what is drawn in it; no underline on a mark. */
   .site-footer a.github-link {
     flex: none;
+    align-self: flex-start;
     justify-content: center;
     min-width: 44px;
     margin-inline: -12px;

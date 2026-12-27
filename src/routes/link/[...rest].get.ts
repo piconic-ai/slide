@@ -31,9 +31,14 @@ import {
   C,
   refused,
   countNotFound,
-  sentRestOf,
   switchUrlOf,
 } from '../../links/link-page-shared-routes'
+
+/** What follows `/link/` as it was sent: `c.req.path` would decode it. */
+function sentRestOf(c: C): string {
+  const url = new URL(c.req.url)
+  return url.pathname.slice((routeOf('GET /link') + '/').length) + url.search
+}
 
 type Shown = Readonly<{
   title: string

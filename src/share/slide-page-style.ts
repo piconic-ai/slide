@@ -223,16 +223,23 @@ export const slidePageStyle = html`<style>
 
   /* What only the author is told, about the page as a whole (F03-AC236): a band
      that stays, in the row of the header, where it moves nothing. It keeps 16px
-     from the logo and the account. Where its longest sentence, 570px with the
+     from the logo and from the languages, which are 110px wide at most and 8px
+     before the 104px of the account. Where its longest sentence, 570px with the
      button, has room for that on both sides alike, it is in the middle. */
   .page.viewer:has(> .slide-page) > .viewer-notice:not(.viewer-notice-quiet) {
+    --before: 255px;
+    --after: 238px;
     position: absolute;
     top: -30px;
     right: calc(
       var(--page-edge) +
-        clamp(120px, 100% - 2 * var(--page-edge) - 255px - 570px, 255px)
+        clamp(
+          var(--after),
+          100% - 2 * var(--page-edge) - var(--before) - 570px,
+          var(--before)
+        )
     );
-    left: calc(var(--page-edge) + 255px);
+    left: calc(var(--page-edge) + var(--before));
     translate: 0 -50%;
     flex-wrap: nowrap;
     gap: 16px;
@@ -246,6 +253,43 @@ export const slidePageStyle = html`<style>
     background: var(--foreground);
     color: var(--background);
     font: 700 var(--text-note) / 1.4 var(--font-head);
+  }
+  /* Beside it a globe has to do on a screen that is not that wide, and on one
+     that is hardly wide the mark of the logo. */
+  @media (max-width: 1099px) {
+    .page.viewer:has(> .slide-page) > .viewer-notice:not(.viewer-notice-quiet) {
+      --after: 172px;
+    }
+    body:has(.slide-page):has(
+        .viewer > .viewer-notice:not(.viewer-notice-quiet)
+      )
+      > .site-header
+      .language
+      summary
+      span {
+      display: none;
+    }
+  }
+  @media (min-width: 761px) and (max-width: 860px) and (orientation: landscape) {
+    .page.viewer:has(> .slide-page) > .viewer-notice:not(.viewer-notice-quiet) {
+      --before: 60px;
+    }
+    body:has(.slide-page):has(
+        .viewer > .viewer-notice:not(.viewer-notice-quiet)
+      )
+      > .site-header
+      .brand {
+      width: 44px;
+      overflow: hidden;
+    }
+    body:has(.slide-page):has(
+        .viewer > .viewer-notice:not(.viewer-notice-quiet)
+      )
+      > .site-header
+      .logo {
+      flex: none;
+      max-width: none;
+    }
   }
   /* Why the author's own version does not show: over the slides that are not
      there, so it may push them down. */

@@ -102,13 +102,13 @@ test.each(PAGES)(
 
 test('F03-AC94: Given the footer at 375px and 1280px, When the link is drawn and reached by Tab, Then its target is at least 44px square, stays on screen and shows a focus outline', async () => {
   const page = await open('/help', 375)
-  for (const width of [375, 1280]) {
+  for (const width of [320, 375, 1280]) {
     await page.setViewportSize({ width, height: 800 })
     const box = await repositoryLink(page).boundingBox()
     expect(box?.width).toBeGreaterThanOrEqual(44)
     expect(box?.height).toBeGreaterThanOrEqual(44)
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width)
-    // It has no line to itself: words stand before it or after it.
+    // It has no line to itself: it ends the first line of words.
     const beside = page
       .locator('.site-footer a:not(.github-link)')
       .evaluateAll((links) => links.map((a) => a.getBoundingClientRect().y))

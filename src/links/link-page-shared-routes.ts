@@ -22,12 +22,6 @@ export const switchUrlOf = (c: C, rest: string | null) =>
     c.req.url,
   )
 
-/** What follows `/link/` as it was sent: `c.req.path` would decode it. */
-export function sentRestOf(c: C): string {
-  const url = new URL(c.req.url)
-  return url.pathname.slice((routeOf('GET /link') + '/').length) + url.search
-}
-
 /** A 404 counts as an error page shown by this route (F40-AC14). */
 export const countNotFound = (c: C) =>
   recordFrom(c, {

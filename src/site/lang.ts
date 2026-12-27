@@ -34,9 +34,9 @@ const detectAnywhere = languageDetector({
 /**
  * Whether the whole query belongs to another site's address: under `/link/` or the external document viewer
  * the path and query name a link, so `lang` there is the link's own
- * (F45-AC33). `/link` itself, where the footer's switch lands, is not one.
+ * (F45-AC33). `/link` itself, where the header's switch lands, is not one.
  */
-const queryIsALink = (c: Context) =>
+export const isQueryOfALink = (c: Context) =>
   c.req.path.startsWith(routeOf('GET /link') + '/') ||
   c.req.path.startsWith(routeOf('GET /view') + '/') ||
   (isSharePath(c.req.path) &&
@@ -51,7 +51,7 @@ const detectUnderLink = languageDetector({
 })
 
 const detect: MiddlewareHandler = (c, next) =>
-  (queryIsALink(c) ? detectUnderLink : detectAnywhere)(c, next)
+  (isQueryOfALink(c) ? detectUnderLink : detectAnywhere)(c, next)
 
 /**
  * Keeps an explicit switch. Lax, not Strict, so the choice also applies when
@@ -59,7 +59,7 @@ const detect: MiddlewareHandler = (c, next) =>
  */
 const remember: MiddlewareHandler = async (c, next) => {
   await next()
-  if (queryIsALink(c)) return
+  if (isQueryOfALink(c)) return
   // The same match the detector made, so `?lang=EN` is kept as `en`.
   const chosen = langOfTag(c.req.query(LANG_PARAM))
   if (chosen)

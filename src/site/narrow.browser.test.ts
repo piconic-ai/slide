@@ -257,10 +257,9 @@ test.each([
       const language = await globe.boundingBox()
       expect([language?.width, language?.height]).toEqual([44, 44])
       expect(await globe.getAttribute('aria-label')).toBe('表示言語: 日本語')
-      for (const hidden of ['.to-upload span', '.language summary span']) {
-        const word = await page.locator(hidden).boundingBox()
-        expect([word?.width, word?.height]).toEqual([1, 1])
-      }
+      const word = await page.locator('.to-upload span').boundingBox()
+      expect([word?.width, word?.height]).toEqual([1, 1])
+      expect(await globe.locator('span').isVisible()).toBe(false)
       expect(measured.brandRight).toBeLessThanOrEqual(language?.x ?? 0)
       expect((language?.x ?? 0) + 44).toBeLessThanOrEqual(upload?.x ?? 0)
       expect((upload?.x ?? 0) + 44).toBeLessThanOrEqual(
