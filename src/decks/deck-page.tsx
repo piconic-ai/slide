@@ -36,6 +36,7 @@ import type { DownloadLink } from '../site/download-links'
 import { coloursFrame, type ColoursView } from './colours-frame'
 import { editRow } from './edit-item'
 import type { OpeningItem } from './edit-items'
+import type { Publication } from '../publication/state'
 import { firstVersionHref, versionRowsOf } from './slide-frame'
 import { shareUrlFrame, urlNameNotice, type UrlName } from './share-url-frame'
 
@@ -44,8 +45,11 @@ const text = messages({
     back: '‹ スライドの管理',
     title: 'スライドの編集',
     publication: '公開',
-    publish: '公開する',
-    pause: '公開を止める',
+    publicationButtons: {
+      draft: '公開する',
+      public: '公開を止める',
+      paused: 'もう一度公開する',
+    },
     preview: '読む人に見えるところ',
     open: '見る',
     source: '配布元',
@@ -59,8 +63,11 @@ const text = messages({
     back: '‹ Your slides',
     title: 'Edit slide',
     publication: 'Publishing',
-    publish: 'Publish',
-    pause: 'Stop publishing',
+    publicationButtons: {
+      draft: 'Publish',
+      public: 'Stop publishing',
+      paused: 'Publish again',
+    },
     preview: 'What readers see',
     open: 'View',
     source: 'Source',
@@ -84,7 +91,13 @@ export type DeckPageView = Readonly<{
   frameWarning?: string | null
   /** Whether the author just proved the document theirs (F47-AC54). */
   authorshipVerified?: boolean
-  source: 'hosted' | { kind: 'external'; published: boolean; url: string }
+  source:
+    | 'hosted'
+    | {
+        kind: 'external'
+        state: Publication['kind']
+        url: string
+      }
   metadata: MetadataView
   name: string
   /** Its colours, and the cover they are shown around. */
@@ -120,7 +133,7 @@ function externalRows(
   lang: Lang,
 ) {
   const t = text[lang]
-  const kind = view.publication.state.publication.kind
+  const isPublic = source.state === 'public'
   return (
     <>
       {!view.publication.takedown &&
@@ -132,19 +145,19 @@ function externalRows(
           },
           <>
             <p class="edit-row-text">
-              <StatusChip state={source.published ? 'public' : kind}>
-                {panelText[lang].states[source.published ? 'public' : kind]}
+              <StatusChip state={source.state}>
+                {panelText[lang].states[source.state]}
               </StatusChip>
             </p>
             <form method="post" action={publicationAction(view.slug)}>
               {hiddenRevision(view.publication.state)}
               <PageButton
-                variant={source.published ? 'outline' : 'default'}
+                variant={isPublic ? 'outline' : 'default'}
                 type="submit"
                 name="action"
-                value={source.published ? 'pause_external' : 'publish_external'}
+                value={isPublic ? 'pause_external' : 'publish_external'}
               >
-                {source.published ? t.pause : t.publish}
+                {t.publicationButtons[source.state]}
               </PageButton>
             </form>
           </>,
@@ -157,7 +170,7 @@ function externalRows(
           </a>
         </p>,
       )}
-      {source.published &&
+      {isPublic &&
         view.shareUrl &&
         editRow(
           { frame: 'share-url', name: t.shareUrl },
@@ -221,7 +234,7 @@ export const deckPageBody = (
             {t.verified}
           </Notice>
         )}
-        {metadataNotices(view.metadata, open, lang)}
+        {metadataNotices(view.metadata, lang)}
         {urlNameNotice(view.urlName, lang)}
         {publicationNotices(view.publication, lang)}
         {view.frameWarning && <p role="status">{view.frameWarning}</p>}

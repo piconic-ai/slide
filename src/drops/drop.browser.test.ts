@@ -1574,7 +1574,9 @@ test('F47-AC9, F47-AC10, F47-AC36, F47-AC51, F47-AC46, F47-AC61, F03-AC235: Give
         /^\/reports\/authorship\//,
       )
       await stop.click()
-      await publish.waitFor()
+      await page
+        .getByRole('button', { name: 'もう一度公開する', exact: true })
+        .waitFor()
       expect((await reader.page.reload())?.status()).toBe(404)
     } finally {
       await reader.page.context().close()

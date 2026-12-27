@@ -558,6 +558,62 @@ test('F02-AC77: Given a paused slide, When the page opens, Then the reader view 
   expect(body).toContain(`href="/@owner/talk?v=${id}"`)
 })
 
+test('F03-AC256: Given publishing was stopped and a version with other words came after, When the page opens, Then the reader view has the words of the version that "公開" is about', async () => {
+  const [stopped, newer] = [
+    await seedDeployment(db, 'talk'),
+    await seedDeployment(db, 'talk'),
+  ]
+  for (const [id, title, readyAt] of [
+    [stopped, 'As given', 100],
+    [newer, 'Written anew', 200],
+  ] as const)
+    await db
+      .prepare(
+        'UPDATE deployments SET title = ?, description = ?, original_title = ?, original_description = ?, ready_at = ? WHERE id = ?',
+      )
+      .bind(title, `${title}, said`, title, `${title}, said`, readyAt, id)
+      .run()
+  await act({ action: 'publish', deploymentId: stopped })
+  await act({ action: 'pause' })
+  const body = await page()
+  expect(rowsOf(body)).toEqual(['stopped', 'newer'])
+  expect(lookOf(body)).toContain('As given, said')
+  expect(body).not.toContain('Written anew')
+})
+
+test.each([
+  ['title', '題名は 1〜200 文字にしてください。'],
+  ['description', '説明は 300 文字までにしてください。'],
+])(
+  'F03-AC258: Given a %s that was refused, When the page comes back, Then its line is open and says why under its field',
+  async (field, reason) => {
+    await seedDeployment(db, 'talk')
+    const response = await server.fetch(
+      new Request(
+        `${TEST_ORIGIN}/my/slides/talk?metadata=invalid&item=${field}`,
+        { headers: { Cookie: cookie } },
+      ),
+      env,
+    )
+    const body = await response.text()
+    const line = frameOf(body.replace(/\s+/g, ' '), field)
+    expect(line).toMatch(/^<details[^>]* open/)
+    expect(line).toMatch(
+      new RegExp(`id="deck-${field}-error"[^>]*>(?:<!--.*?-->)*${reason}`),
+    )
+    expect(line).toMatch(
+      new RegExp(
+        `aria-invalid="true" aria-describedby="deck-${field}-error deck-${field}-note"`,
+      ),
+    )
+    const above = body.slice(
+      body.indexOf('class="edit-notices"'),
+      body.indexOf('class="edit-columns"'),
+    )
+    expect(above).not.toContain(reason)
+  },
+)
+
 test('Given no content domain, When the page opens, Then no row has "見る"', async () => {
   await seedDeployment(db, 'talk')
   const response = await server.fetch(

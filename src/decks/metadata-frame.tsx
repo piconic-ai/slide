@@ -26,6 +26,7 @@ const text = messages({
     keptNote: '保存すると、新しい版を足しても変わりません。',
     none: 'まだありません',
     unsaved: '保存していません',
+    saveFirst: 'まだ保存していません。先に、保存するか、やめてください。',
     save: '保存する',
     cancel: 'やめる',
     original: '資料に書かれているもの：',
@@ -52,6 +53,7 @@ const text = messages({
     keptNote: 'Once saved, it stays when you add a new version.',
     none: 'Not written yet',
     unsaved: 'Not saved',
+    saveFirst: 'Not saved yet. Save it or cancel it first.',
     save: 'Save',
     cancel: 'Cancel',
     original: 'The document says: ',
@@ -83,34 +85,21 @@ export type MetadataView = Readonly<{
   manual: Readonly<Record<MetadataField, boolean>>
 }>
 
-const noticeTone = (notice: MetadataNotice) =>
-  (
-    {
-      saved: 'success',
-      reverted: 'success',
-      unchanged: 'warning',
-      invalid: 'danger',
-    } as const
-  )[notice]
-
-/** What the last save came to, and a title that nobody has given yet. */
-export const metadataNotices = (
-  view: MetadataView,
-  open: OpeningItem | null,
-  lang: Lang,
-) => {
+/**
+ * What the last save came to, and a title that nobody has given yet. What was
+ * refused is told in its line, which is open again.
+ */
+export const metadataNotices = (view: MetadataView, lang: Lang) => {
   const t = text[lang]
   const { notice } = view
   return (
     <>
-      {notice && (
+      {notice && notice !== 'invalid' && (
         <Notice
-          tone={noticeTone(notice)}
-          role={notice === 'invalid' ? 'alert' : 'status'}
+          tone={notice === 'unchanged' ? 'warning' : 'success'}
+          role="status"
         >
-          {notice === 'invalid'
-            ? t.invalid[open === 'description' ? 'description' : 'title']
-            : t.notices[notice]}
+          {t.notices[notice]}
         </Notice>
       )}
       {view.registeredTitle && notice !== 'invalid' && (
@@ -210,8 +199,9 @@ export const metadataItem = (
   const { metadata } = view
   const id = 'deck-' + field
   const saved = savedWords(view)[field]
+  const refused = metadata.notice === 'invalid' && open === field
   const words = {
-    ...fieldState(id, { note: true }),
+    ...fieldState(id, { note: true, error: refused }),
     form: WORDS_FORM,
     name: field,
     'aria-label': t.names[field],
@@ -236,7 +226,8 @@ export const metadataItem = (
       {field === 'title' ? (
         <PageInput
           {...words}
-          required
+          aria-required="true"
+          data-if-blank={t.invalid.title}
           maxlength={TITLE_MAX}
           autocomplete="off"
           value={saved}
@@ -246,6 +237,14 @@ export const metadataItem = (
           {saved}
         </PageTextarea>
       )}
+      {refused && (
+        <Notice tone="danger" role="alert" id={id + '-error'} fieldError>
+          {t.invalid[field]}
+        </Notice>
+      )}
+      <p class="field-error" role="alert" hidden data-not-saved>
+        {t.saveFirst}
+      </p>
       <p class="field-note" id={id + '-note'}>
         {t.notes[field]}
         {view.hosted && t.keptNote}

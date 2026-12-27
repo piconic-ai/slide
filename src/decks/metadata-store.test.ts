@@ -129,6 +129,7 @@ test('F47-AC37: Given a saved title, When the editor reads the metadata, Then it
     manual_title: 'Mine',
     manual_description: null,
     source: null,
+    title: 'Mine',
     original_title: 'First',
     original_description: 'About one',
   })

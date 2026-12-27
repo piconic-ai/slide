@@ -9,6 +9,7 @@ import { DROP_ACCEPT } from '../src/drops/accept'
 import { dragDepth } from '../src/drops/drag-depth'
 import { mark, stash } from '../src/drops/browser-client'
 import { receiveDrops, type DropView } from '../src/drops/receiver-client'
+import { TAKE_FILES_EVENT } from '../src/drops/take-files'
 import { resumeSource } from '../src/external-slides/pending-client'
 import { stashSignInPath } from '../src/drops/stash'
 import { dropText, formatBytes } from '../src/drops/text'
@@ -171,10 +172,14 @@ export function DropZone(props: DropZoneProps) {
     event.preventDefault()
     if (view().kind !== 'receiving') drag.enter()
   }
+  const mayTake = () =>
+    !!zone?.dispatchEvent(
+      new CustomEvent(TAKE_FILES_EVENT, { bubbles: true, cancelable: true }),
+    )
   const drop = (event: DragEvent) => {
     event.preventDefault()
     drag.end()
-    if (mounted())
+    if (mounted() && mayTake())
       void receiver.files(Array.from(event.dataTransfer?.files ?? []))
   }
   const choose = () =>
@@ -183,11 +188,12 @@ export function DropZone(props: DropZoneProps) {
     const input = event.target as HTMLInputElement
     const files = Array.from(input.files ?? [])
     input.value = ''
-    if (ready()) void receiver.files(files)
+    if (ready() && mayTake()) void receiver.files(files)
   }
   const again = () => {
     const state = view()
-    if (state.kind === 'retry') void receiver.send(state.file, state.attempt)
+    if (state.kind === 'retry' && mayTake())
+      void receiver.send(state.file, state.attempt)
   }
   const another = async () => {
     const current = controller

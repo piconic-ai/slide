@@ -22,6 +22,7 @@ export async function listOwnDecks(
       d.public_deployment_id,
       d.paused_at,
       d.hidden_at,
+      d.first_published_at,
       e.title AS external_title,
       e.frame_refusal AS frame_refusal,
       e.normalized_url AS external_url,

@@ -1,5 +1,6 @@
 import type { FrameRefusal } from '../external-slides/frame-policy'
 import { externalSharePath } from '../external-slides/share-path'
+import type { Publication } from '../publication/state'
 import { z } from 'zod'
 import { chosenColoursSchema } from './chosen-colours'
 import { coloursOf, type SlideColours } from './slide-colours'
@@ -32,6 +33,8 @@ export type OwnDeck =
         title: string
         frameRefusal: FrameRefusal | null
         normalizedUrl: string
+        /** Whether readers could open it once: then it is stopped, not a draft. */
+        wasPublic: boolean
       }
     }>
 
@@ -43,6 +46,7 @@ export const ownDeckRowSchema = z.object({
   public_deployment_id: z.string().nullable(),
   paused_at: z.number().nullable(),
   hidden_at: z.number().nullable(),
+  first_published_at: z.number().nullable(),
   shown_id: z.string().nullable(),
   shown_title: z.string().nullable(),
   shown_cover_path: z.string().nullable(),
@@ -72,6 +76,7 @@ export const toOwnDeck = (row: OwnDeckRow): OwnDeck => {
         title: row.external_title,
         frameRefusal: row.frame_refusal,
         normalizedUrl: row.external_url,
+        wasPublic: row.first_published_at !== null || row.paused_at !== null,
       },
     }
   }
@@ -97,6 +102,12 @@ export const toOwnDeck = (row: OwnDeckRow): OwnDeck => {
 /** A slide is named by its title, or by its URL name before it has one. */
 export const ownDeckName = (deck: OwnDeck) =>
   'external' in deck ? deck.external.title : (deck.shown?.title ?? deck.slug)
+
+/** Where publishing of an external slide stands, which has no versions. */
+export const externalStateOf = (
+  deck: Extract<OwnDeck, { external: unknown }>,
+): Publication['kind'] =>
+  deck.isPublic ? 'public' : deck.external.wasPublic ? 'paused' : 'draft'
 
 /** The registered address of an external slide; null for an uploaded one. */
 export const externalUrlOf = (deck: OwnDeck | undefined) =>

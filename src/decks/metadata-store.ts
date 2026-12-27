@@ -1,9 +1,10 @@
 import type { MetadataChanges, MetadataField } from './metadata-form'
 
 /**
- * The author's saved values, what the source says (the HTML of the same
- * published or latest ready version the editor names, or the external page),
- * and an external slide's source address.
+ * The author's saved values, what the source says, and an external slide's source
+ * address. The source is the external page, or the HTML of one version: the one
+ * publication points at (`pointed`), or else the newest received. `title` is what
+ * the slide is called with that version, while its author gave it no title.
  */
 export function readDeckMetadata(
   database: D1Database,
@@ -13,6 +14,7 @@ export function readDeckMetadata(
   return database
     .prepare(`
     SELECT d.manual_title, d.manual_description, x.source_url AS source,
+    CASE WHEN v.id IS NULL THEN x.title ELSE v.title END AS title,
     CASE WHEN v.id IS NULL THEN x.original_title ELSE v.original_title END AS original_title,
     CASE WHEN v.id IS NULL THEN x.original_description ELSE v.original_description END AS original_description
     FROM decks d
@@ -28,6 +30,7 @@ export function readDeckMetadata(
       manual_title: string | null
       manual_description: string | null
       source: string | null
+      title: string | null
       original_title: string | null
       original_description: string | null
     }>()

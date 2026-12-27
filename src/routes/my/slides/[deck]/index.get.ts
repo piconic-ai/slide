@@ -43,7 +43,6 @@ import {
 import { readTakedown } from '../../../../publication/takedown-store'
 import {
   deckPathSchema,
-  deckNameOf,
   OwnDeckSummary,
   sourceViewOf,
   shareUrlOf,
@@ -101,7 +100,7 @@ export default defineHandler({ param: deckPathSchema })(async (
     listDeckEvents(c.env.DB, deck.id),
     listShownLinks(c.env.DB, deck.id),
   ])
-  const name = metadata?.manual_title ?? deckNameOf(summary, deck.slug)
+  const name = metadata?.manual_title ?? metadata?.title ?? deck.slug
   return privatePage(
     c,
     deckPageTitle(lang),

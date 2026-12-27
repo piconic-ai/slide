@@ -88,7 +88,7 @@ test.each(['ja', 'en'])(
   },
 )
 
-test('Given the private editor without scripts, When the owner adds and removes a related link, Then the forms persist the title as text and the article section uses the shared sheet', async () => {
+test('Given the private editor without scripts, When the owner adds and removes a related link, Then the forms persist the title as text, the article section uses the shared sheet, and an empty title is told in its line', async () => {
   const page = await ownerPage('en')
   try {
     const article = page.locator('[data-deck-frame="article"]')
@@ -114,6 +114,17 @@ test('Given the private editor without scripts, When the owner adds and removes 
     await links.locator('.link-row button').click()
     await row.waitFor({ state: 'detached' })
     expect(await saved()).toBeNull()
+
+    // A title left empty is no silent end to saving another line.
+    const line = (name: string) => page.locator('#' + name)
+    await line('title').locator('summary').click()
+    await page.locator('#deck-title').fill('')
+    await line('description').locator('summary').click()
+    await line('description').getByRole('button', { name: 'Save' }).click()
+    await line('title').getByRole('alert').waitFor()
+    expect(await line('title').getByRole('alert').innerText()).toBe(
+      'Use a title of 1 to 200 characters.',
+    )
   } finally {
     await page.context().close()
   }
@@ -158,6 +169,27 @@ test('F03-AC256, F03-AC257, F03-AC258: Given the editor, When the owner types a 
     await expect.poll(() => seen.description.isVisible()).toBe(false)
     expect(await seen.title.innerText()).toBe('Talk again')
 
+    // Nothing else is done on the page while something would be lost with it.
+    const published = () =>
+      env.DB.prepare('SELECT public_deployment_id FROM decks WHERE slug = ?')
+        .bind('talk')
+        .first<string>('public_deployment_id')
+    const notSaved = page.locator('#title [data-not-saved]')
+    await page.getByRole('button', { name: '公開を止める' }).click()
+    await notSaved.waitFor()
+    expect(await openLines()).toEqual(['title'])
+    expect(await page.locator('#deck-title').inputValue()).toBe('Talk again')
+    expect(await published()).not.toBeNull()
+    await line('title').click()
+    await page.locator('[data-drop-input]').setInputFiles({
+      name: 'index.html',
+      mimeType: 'text/html',
+      buffer: Buffer.from('<title>Dropped</title>'),
+    })
+    await notSaved.waitFor()
+    expect(await page.locator('[data-drop-zone][data-busy]').count()).toBe(0)
+    await line('title').click()
+
     // A title left empty is asked for before anything is sent, wherever that is.
     await page.locator('#title > summary').click()
     await page.keyboard.press('ControlOrMeta+a')
@@ -174,6 +206,8 @@ test('F03-AC256, F03-AC257, F03-AC258: Given the editor, When the owner types a 
     await page.waitForURL('**/my/slides/talk?metadata=saved')
     expect(await line('title').innerText()).toContain('Talk again')
     expect(await line('description').innerText()).toContain('Written later')
+    await page.getByRole('button', { name: '公開を止める' }).click()
+    await expect.poll(published).toBeNull()
   } finally {
     await page.context().close()
   }

@@ -50,6 +50,23 @@ test.each([true, false])(
       const summary = frame.locator('summary')
       expect(await summary.innerText()).toContain('Grape')
       await summary.click()
+      // As many to a row as there is room for, and no name over the next.
+      for (const [width, columns] of [
+        [320, 3],
+        [961, 2],
+        [1280, 4],
+      ] as const) {
+        await page.setViewportSize({ width, height: 800 })
+        const names = await frame
+          .locator('.colour-name')
+          .evaluateAll((all) =>
+            all.map((name) => name.getBoundingClientRect().toJSON() as DOMRect),
+          )
+        const row = names.filter(({ top }) => top - names[0]!.top < 1)
+        expect(row).toHaveLength(columns)
+        for (const [n, next] of row.slice(1).entries())
+          expect(next.left).toBeGreaterThan(row[n]!.right)
+      }
       if (scripts) {
         // The script of the choices is on its way, and may never come.
         await pair('Ramune').click()
