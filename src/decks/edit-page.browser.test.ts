@@ -120,10 +120,14 @@ test('Given the private editor without scripts, When the owner adds and removes 
     await line('title').locator('summary').click()
     await page.locator('#deck-title').fill('')
     await line('description').locator('summary').click()
+    await page.locator('#deck-description').fill('Two lines,\nof one talk')
     await line('description').getByRole('button', { name: 'Save' }).click()
     await line('title').getByRole('alert').waitFor()
     expect(await line('title').getByRole('alert').innerText()).toBe(
       'Use a title of 1 to 200 characters.',
+    )
+    expect(await line('description').locator('summary').innerText()).toContain(
+      'Two lines,',
     )
   } finally {
     await page.context().close()
@@ -131,6 +135,11 @@ test('Given the private editor without scripts, When the owner adds and removes 
 })
 
 test('F03-AC256, F03-AC257, F03-AC258: Given the editor, When the owner types a title, goes to the description, gives one up and saves the other, Then the reader view follows, one line is open at a time and nothing typed is lost', async () => {
+  await env.DB.prepare(
+    "UPDATE decks SET manual_title = 'Talk', manual_description = ? WHERE slug = ?",
+  )
+    .bind('Two lines,\r\nof one talk', 'talk')
+    .run()
   const page = await ownerPage('ja', true)
   try {
     const seen = {
@@ -153,6 +162,8 @@ test('F03-AC256, F03-AC257, F03-AC258: Given the editor, When the owner types a 
       return false
     }
     await expect.poll(ready).toBe(true)
+    // What was saved with several lines is no change of its own.
+    expect(await page.locator('[data-unsaved]').count()).toBe(0)
 
     await page.keyboard.type(' again')
     expect(await seen.title.innerText()).toBe('Talk again')
@@ -160,13 +171,15 @@ test('F03-AC256, F03-AC257, F03-AC258: Given the editor, When the owner types a 
     await line('description').click()
     expect(await openLines()).toEqual(['description'])
     expect(await line('title').innerText()).toContain('保存していません')
-    await page.keyboard.type('What it was about')
+    await page.locator('#deck-description').fill('What it was about')
     expect(await seen.description.innerText()).toBe('What it was about')
 
     // Given up: the description alone goes back, and the title is still there.
     await page.getByRole('button', { name: 'やめる' }).click()
     expect(await openLines()).toEqual([])
-    await expect.poll(() => seen.description.isVisible()).toBe(false)
+    await expect
+      .poll(() => seen.description.innerText())
+      .toBe('Two lines, of one talk')
     expect(await seen.title.innerText()).toBe('Talk again')
 
     // Nothing else is done on the page while something would be lost with it.
@@ -189,19 +202,14 @@ test('F03-AC256, F03-AC257, F03-AC258: Given the editor, When the owner types a 
     await notSaved.waitFor()
     expect(await page.locator('[data-drop-zone][data-busy]').count()).toBe(0)
     await line('title').click()
+    await page.locator('[data-deck-frame="article"] a.button-secondary').click()
+    await notSaved.waitFor()
+    expect(new URL(page.url()).pathname).toBe('/my/slides/talk')
+    await line('title').click()
 
-    // A title left empty is asked for before anything is sent, wherever that is.
-    await page.locator('#title > summary').click()
-    await page.keyboard.press('ControlOrMeta+a')
-    await page.keyboard.press('Delete')
+    // Saved from the line of the description, with the title that was typed.
     await line('description').click()
-    await page.keyboard.type('Written later')
-    await page.getByRole('button', { name: '保存する' }).click()
-    await expect.poll(openLines).toEqual(['title'])
-    expect(new URL(page.url()).search).toBe('?lang=ja')
-
-    // Saved from the line of the title, with the description that was typed.
-    await page.locator('#deck-title').fill('Talk again')
+    await page.locator('#deck-description').fill('Written later')
     await page.getByRole('button', { name: '保存する' }).click()
     await page.waitForURL('**/my/slides/talk?metadata=saved')
     expect(await line('title').innerText()).toContain('Talk again')

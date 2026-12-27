@@ -55,6 +55,7 @@ function mount(
     keeps,
     controller.signal,
     (view) => views.push(view),
+    navigate,
     refresh,
   )
   return { client, views, controller, navigate }

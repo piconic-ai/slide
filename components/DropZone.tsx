@@ -9,7 +9,7 @@ import { DROP_ACCEPT } from '../src/drops/accept'
 import { dragDepth } from '../src/drops/drag-depth'
 import { mark, stash } from '../src/drops/browser-client'
 import { receiveDrops, type DropView } from '../src/drops/receiver-client'
-import { TAKE_FILES_EVENT } from '../src/drops/take-files'
+import { LEAVE_EVENT } from '../src/drops/leave-event'
 import { resumeSource } from '../src/external-slides/pending-client'
 import { stashSignInPath } from '../src/drops/stash'
 import { dropText, formatBytes } from '../src/drops/text'
@@ -125,6 +125,15 @@ export function DropZone(props: DropZoneProps) {
       if (zone?.isConnected && view() === next) focus(selector)
     })
   }
+  /** Does what ends on another page, unless something here would be lost. */
+  const leaving = (go: () => void) => {
+    const asked = new CustomEvent(LEAVE_EVENT, {
+      bubbles: true,
+      cancelable: true,
+      detail: () => leaving(go),
+    })
+    if (zone?.dispatchEvent(asked)) go()
+  }
   const start = async (refresh = false) => {
     controller?.abort()
     const current = new AbortController()
@@ -139,6 +148,7 @@ export function DropZone(props: DropZoneProps) {
       keeps,
       current.signal,
       change,
+      (path) => leaving(() => location.assign(path)),
       refresh,
     )
     setMounted(true)
@@ -172,15 +182,11 @@ export function DropZone(props: DropZoneProps) {
     event.preventDefault()
     if (view().kind !== 'receiving') drag.enter()
   }
-  const mayTake = () =>
-    !!zone?.dispatchEvent(
-      new CustomEvent(TAKE_FILES_EVENT, { bubbles: true, cancelable: true }),
-    )
   const drop = (event: DragEvent) => {
     event.preventDefault()
     drag.end()
-    if (mounted() && mayTake())
-      void receiver.files(Array.from(event.dataTransfer?.files ?? []))
+    const files = Array.from(event.dataTransfer?.files ?? [])
+    if (mounted()) leaving(() => void receiver.files(files))
   }
   const choose = () =>
     zone?.querySelector<HTMLInputElement>('[data-drop-input]')?.click()
@@ -188,12 +194,12 @@ export function DropZone(props: DropZoneProps) {
     const input = event.target as HTMLInputElement
     const files = Array.from(input.files ?? [])
     input.value = ''
-    if (ready() && mayTake()) void receiver.files(files)
+    if (ready()) leaving(() => void receiver.files(files))
   }
   const again = () => {
     const state = view()
-    if (state.kind === 'retry' && mayTake())
-      void receiver.send(state.file, state.attempt)
+    if (state.kind === 'retry')
+      leaving(() => void receiver.send(state.file, state.attempt))
   }
   const another = async () => {
     const current = controller

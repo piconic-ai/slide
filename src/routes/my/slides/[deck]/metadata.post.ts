@@ -39,15 +39,15 @@ export default defineHandler({ param: deckPathSchema })(
         return c.notFound()
       return back('reverted')
     }
-    // The line whose words were refused is open again, with the reason above.
-    if (form.kind === 'invalid')
-      return c.redirect(
-        itemPath(deck.slug, form.field, { metadata: 'invalid' }),
-        303,
-      )
     if (form.kind === 'unchanged') return back('unchanged')
     if (!(await saveDeckMetadata(c.env.DB, deck.id, owner, form.changes)))
       return c.notFound()
-    return back('saved')
+    // The line whose words were refused is open again, and says why.
+    return form.kind === 'invalid'
+      ? c.redirect(
+          itemPath(deck.slug, form.field, { metadata: 'invalid' }),
+          303,
+        )
+      : back('saved')
   },
 )

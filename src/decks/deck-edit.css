@@ -40,6 +40,8 @@
 .edit-look-head a {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-end;
+  min-width: 44px;
   min-height: 44px;
 }
 .edit-look-page {

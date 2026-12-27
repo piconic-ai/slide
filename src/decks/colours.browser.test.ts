@@ -62,10 +62,13 @@ test.each([true, false])(
           .evaluateAll((all) =>
             all.map((name) => name.getBoundingClientRect().toJSON() as DOMRect),
           )
-        const row = names.filter(({ top }) => top - names[0]!.top < 1)
-        expect(row).toHaveLength(columns)
-        for (const [n, next] of row.slice(1).entries())
-          expect(next.left).toBeGreaterThan(row[n]!.right)
+        for (let first = 0; first < names.length; first += columns) {
+          const row = names.slice(first, first + columns)
+          expect(new Set(row.map(({ top }) => Math.round(top))).size).toBe(1)
+          for (const [n, next] of row.slice(1).entries())
+            expect(next.left).toBeGreaterThan(row[n]!.right)
+        }
+        expect(names[columns]!.top).toBeGreaterThan(names[0]!.bottom)
       }
       if (scripts) {
         // The script of the choices is on its way, and may never come.

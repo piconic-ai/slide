@@ -35,6 +35,8 @@ export function receiveDrops(
   keeps: boolean,
   signal: AbortSignal,
   update: (next: DropView) => void,
+  /** Goes to the page of what was received. */
+  leave: (path: string) => void,
   refreshVisitor = false,
 ) {
   const words = dropText(lang)
@@ -124,7 +126,7 @@ export function receiveDrops(
       })
       signal.throwIfAborted()
       remembered = flow.rememberAfter(result, key, attempt)
-      if (result.ok) return location.assign(getDropDestination(result, target))
+      if (result.ok) return leave(getDropDestination(result, target))
       if (keeps && result.reason === 'sign_in') return await hold(file, attempt)
       await failed(file, given, result)
     } catch {

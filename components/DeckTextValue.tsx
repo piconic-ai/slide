@@ -18,23 +18,23 @@ interface DeckTextValueProps {
  * the line is opened, and closes it when its form is given up.
  */
 export function DeckTextValue(props: DeckTextValueProps) {
-  const [typed, setTyped] = createSignal(props.saved)
+  const [isSaved, setIsSaved] = createSignal(true)
   let root: HTMLElement | undefined
   let unbind: (() => void) | undefined
   onMount(() => {
     const item = root?.closest('details')
-    if (item) unbind = bindTextItem(item, props.field, setTyped)
+    if (item) unbind = bindTextItem(item, props.field, setIsSaved)
   })
   onCleanup(() => unbind?.())
   return (
     <span
-      data-none={typed() === props.saved && !props.saved ? '' : undefined}
-      data-unsaved={typed() === props.saved ? undefined : ''}
+      data-none={isSaved() && !props.saved ? '' : undefined}
+      data-unsaved={isSaved() ? undefined : ''}
       ref={(element: HTMLElement) => {
         root = element
       }}
     >
-      {typed() === props.saved ? props.saved || props.none : props.unsaved}
+      {isSaved() ? props.saved || props.none : props.unsaved}
     </span>
   )
 }

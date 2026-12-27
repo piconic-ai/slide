@@ -1,15 +1,29 @@
-import { TAKE_FILES_EVENT } from '../drops/take-files'
+import { LEAVE_EVENT, type LeaveEvent } from '../drops/leave-event'
 
 type TextField = HTMLInputElement | HTMLTextAreaElement
 
+/** Whether a press on a link leaves this page, and not for a file or a new tab. */
+const leavesByLink = (event: MouseEvent) => {
+  const link =
+    event.target instanceof Element &&
+    event.target.closest<HTMLAnchorElement>('a[href]')
+  return (
+    !!link &&
+    !link.target &&
+    link.dataset.bfRouter !== 'false' &&
+    !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
+  )
+}
+
 /**
- * A line of a slide's page around the one field it opens into. `tell` hears what
- * the field holds, now and after each change, until the answer is called.
+ * A line of a slide's page around the one field it opens into. `tell` hears
+ * whether the field holds what is saved, now and after each change, until the
+ * answer is called.
  */
 export function bindTextItem(
   item: HTMLDetailsElement,
   id: string,
-  tell: (typed: string) => void,
+  tell: (isSaved: boolean) => void,
 ) {
   const field = item.querySelector<TextField>('#' + id)
   const summary = item.querySelector('summary')
@@ -18,13 +32,16 @@ export function bindTextItem(
   if (!field || !summary || !giveUp || !notSaved) return () => {}
   const listeners = new AbortController()
   const { signal } = listeners
+  // Of the same field, as the browser writes the ends of its lines in its own way.
   const isSaved = () => field.value === field.defaultValue
+  /** What was stopped for the sake of what is typed here, to go on without it. */
+  let stopped: (() => void) | undefined
   const typed = () => {
-    if (isSaved()) notSaved.hidden = true
-    // The browser asks for it before anything is sent, in the words of the service.
-    const { ifBlank } = field.dataset
-    if (ifBlank) field.setCustomValidity(field.value.trim() ? '' : ifBlank)
-    tell(field.value)
+    if (isSaved()) {
+      notSaved.hidden = true
+      stopped = undefined
+    }
+    tell(isSaved())
   }
   const write = () => {
     item.open = true
@@ -46,31 +63,51 @@ export function bindTextItem(
   giveUp.addEventListener(
     'click',
     () => {
+      const goOn = stopped
       field.value = field.defaultValue
       // What follows the field hears of it as of anything typed.
       field.dispatchEvent(new Event('input', { bubbles: true }))
       item.open = false
       summary.focus()
+      goOn?.()
     },
     { signal },
   )
-  // Saved from another line: the browser shows what is wrong with this field, and
-  // can do so only where the field can be seen.
-  field.addEventListener('invalid', () => void (item.open = true), { signal })
-  // What else is sent from the page brings it back without what was typed here,
-  // and publishes the slide without it. So this comes first. Its own form saves
-  // it, and a button in its own line is there to replace it.
+
+  // What leaves the page, or reads it anew, would lose what was typed here, and
+  // publish the slide without it. So this comes first.
   const saveFirst = (event: Event) => {
-    if (event.defaultPrevented || isSaved()) return
-    if (event.target === field.form) return
-    if (event instanceof SubmitEvent && item.contains(event.submitter)) return
+    if (event.defaultPrevented || isSaved()) return false
     event.preventDefault()
     notSaved.hidden = false
-    write()
+    if (!field.matches(':focus')) write()
+    return true
   }
-  const editor = item.closest('[data-deck-editor]')
-  editor?.addEventListener('submit', saveFirst, { signal })
-  editor?.addEventListener(TAKE_FILES_EVENT, saveFirst, { signal })
+  const page = item.ownerDocument
+  page.addEventListener(
+    'submit',
+    (event) => {
+      // Its own form saves it, and a button in its own line is there to replace it.
+      if (event.target === field.form || item.contains(event.submitter)) return
+      saveFirst(event)
+    },
+    { signal },
+  )
+  page.addEventListener(
+    LEAVE_EVENT,
+    (event) => {
+      if (saveFirst(event)) stopped = (event as LeaveEvent).detail
+    },
+    { signal },
+  )
+  // Ahead of the router, which would follow the link inside the page.
+  page.addEventListener(
+    'click',
+    (event) => {
+      if (leavesByLink(event)) saveFirst(event)
+    },
+    { signal, capture: true },
+  )
   giveUp.hidden = false
   // A browser that comes back to the page has kept what was typed.
   typed()

@@ -227,7 +227,6 @@ export const metadataItem = (
         <PageInput
           {...words}
           aria-required="true"
-          data-if-blank={t.invalid.title}
           maxlength={TITLE_MAX}
           autocomplete="off"
           value={saved}
