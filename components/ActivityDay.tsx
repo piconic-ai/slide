@@ -23,7 +23,8 @@ export function ActivityDay(props: {
   return (
     <section className="day" aria-labelledby={id}>
       <div className="day-head">
-        <h2 id={id}>
+        {/* The first one that "show more" brings is where the focus goes on. */}
+        <h2 id={id} tabindex={-1}>
           <time datetime={props.day.key}>
             {props.day.date.before && <small>{props.day.date.before}</small>}
             <span>{props.day.date.day}</span>

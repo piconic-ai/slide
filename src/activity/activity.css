@@ -295,6 +295,9 @@ main:has(.day-slides) {
   .activity-kinds > a {
     padding-inline: 14px;
   }
+  .day-head {
+    display: block;
+  }
   .day-place {
     min-height: 0;
     padding-bottom: 4px;

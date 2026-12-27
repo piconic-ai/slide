@@ -36,7 +36,7 @@ export function ActivityDays(props: {
       keepFocus(
         button,
         () => setShown({ days, next: came.next }),
-        () => list?.children[before.days.length]?.querySelector('a'),
+        () => list?.children[before.days.length]?.querySelector('h2'),
       )
       setState('ready')
       rememberDays({ ...props.query, days: days.length }, list)

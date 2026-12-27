@@ -24,14 +24,17 @@ import {
   createStickyNote,
   updateStickyNote,
 } from '../../sticky-notes/store'
+import { dayKey } from '../../share/dates'
 import { getPlatformProxy } from '../../test-platform'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const env = testEnv(platform.env)
 const db = env.DB
 const DAY = 24 * 60 * 60
-/** Noon in Japan of a day in December 2026. */
-const noon = (day: number) => Date.UTC(2026, 11, day, 3) / 1000
+/** This year: the page says no other one with a date. */
+const YEAR = Number(dayKey(Date.now()).slice(0, 4))
+/** Noon in Japan of a day in December. */
+const noon = (day: number) => Date.UTC(YEAR, 11, day, 3) / 1000
 let cookie: string
 
 beforeAll(() => applyMigrations(db))
@@ -144,19 +147,19 @@ test('F54-AC13, F54-AC12: Given eleven days of notes, When the page is opened, T
       expect(res.headers.get('Cache-Control')).toBe('private, no-store')
     return { status: res.status, body: (await res.json()) as any }
   }
-  const { body } = await more('kind=notes&after=2026-12-11')
+  const { body } = await more('kind=notes&after=' + YEAR + '-12-11')
   expect(body.next).toBeNull()
   expect(dayViewSchema.array().parse(body.days)).toMatchObject([
     {
-      key: '2026-12-10',
+      key: `${YEAR}-12-10`,
       slides: [{ under: { kind: 'memos', memos: [{ id: 'note-0' }] } }],
     },
   ])
-  const { body: ten } = await more('kind=notes&after=2026-12-21')
+  const { body: ten } = await more('kind=notes&after=' + YEAR + '-12-21')
   expect(ten.days).toHaveLength(10)
-  expect(ten.next).toBe('2026-12-11')
+  expect(ten.next).toBe(`${YEAR}-12-11`)
   expect(
-    (await more('kind=notes&q=note-3&after=2026-12-21')).body.days,
+    (await more('kind=notes&q=note-3&after=' + YEAR + '-12-21')).body.days,
   ).toHaveLength(1)
   for (const wrong of ['', 'after=yesterday', 'after=2026-12-1'])
     expect((await more(wrong)).status).toBe(400)

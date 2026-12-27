@@ -84,11 +84,11 @@ test('F54-AC10, F54-AC12, F54-AC13, F54-AC17: Given eleven days of notes on a ph
     expect(await days(page)).toBe(10)
     await page.getByRole('button', { name: 'もっと見る' }).press('Enter')
     await expect.poll(() => days(page)).toBe(11)
-    // The button is gone with the last day, whose cover is the next to press.
+    // The button is gone with the last day, whose date is where one goes on from.
     await expect
       .poll(() =>
         page.evaluate(() =>
-          document.activeElement?.closest('.day')?.matches(':last-child'),
+          document.activeElement?.matches('.day:last-child h2'),
         ),
       )
       .toBe(true)
