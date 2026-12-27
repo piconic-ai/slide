@@ -8,6 +8,24 @@ import {
 /** Not a wide screen (DESIGN.md, "並べ方"). */
 const NARROW = ['(max-width: 760px)', ...EDGE_TO_EDGE].join(', ')
 
+/**
+ * The screens laid out as a phone's on which the slides and their pages come down to
+ * a button floating at the lower edge of the window: a phone held sideways, and a
+ * window that is low for its width. There, 200px of the page are not slides, and the
+ * button takes 82px.
+ */
+const FULL_OF_SLIDES = [
+  '(max-height: 480px)',
+  ...[
+    [353, 430],
+    [431, 600],
+    [601, 760],
+  ].map(
+    ([from, to]) =>
+      `(min-width: ${from}px) and (max-width: ${to}px) and (max-height: ${Math.ceil((to! * 9) / 16) + 282}px)`,
+  ),
+].join(', ')
+
 /** How many floats stand for the reader's disc beside the words. */
 export const CURVE_STEPS = 12
 
@@ -666,6 +684,17 @@ export const slidePageStyle = html`<style>
     .viewer-note .sticky-trigger {
       width: 66px;
       height: 66px;
+    }
+    /* It stands below them, on the disc that the words go around. */
+    @media ${raw(FULL_OF_SLIDES)} {
+      .slide-page > .viewer-note {
+        position: relative;
+        inset: auto;
+        grid-area: words;
+        align-self: start;
+        justify-self: end;
+        margin-top: 8px;
+      }
     }
     .slide-words {
       --slide: calc(100cqi + 2 * var(--pad));

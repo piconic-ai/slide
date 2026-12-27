@@ -484,26 +484,11 @@ test('F03-AC264: Given a screen that is not wide, When the viewer opens, Then th
   await close(page)
 }, 30_000)
 
-test('F48-AC106: Given screens of several sizes, When the viewer opens, Then the button of the note is a circle on the lower right of the window that covers neither the slides nor their pages, and it goes while the slides are out of the window', async () => {
+test('F48-AC106: Given screens of several sizes, When the viewer opens, Then the button of the note is a circle on the lower right of the window, or under the pages where the window is full of slides, covers neither of them, and goes while the slides are out of the window', async () => {
   const page = await openViewer('/@owner/talk')
   const button = page.locator('.viewer-note')
-  for (const [width, height, size, right, bottom] of [
-    [1280, 720, 72, 28, 26],
-    [1280, 640, 72, 28, 26],
-    [1920, 950, 72, 28, 26],
-    [1920, 500, 72, 28, 26],
-    [761, 700, 72, 28, 26],
-    [390, 664, 66, 16, 16],
-    [320, 568, 66, 16, 16],
-  ] as const) {
-    await page.setViewportSize({ width, height })
+  const apart = async (width: number, height: number) => {
     const b = await box(note(page))
-    expect(b, `${width}x${height}`).toEqual({
-      x: width - right - size,
-      y: height - bottom - size,
-      width: size,
-      height: size,
-    })
     for (const part of [slide(page), pageRow(page)]) {
       const p = await box(part)
       expect(
@@ -511,6 +496,46 @@ test('F48-AC106: Given screens of several sizes, When the viewer opens, Then the
         `${width}x${height}`,
       ).toBe(true)
     }
+    return b
+  }
+  for (const [width, height, size, right, bottom] of [
+    [1280, 720, 72, 28, 26],
+    [1280, 640, 72, 28, 26],
+    [1920, 950, 72, 28, 26],
+    [1920, 500, 72, 28, 26],
+    [761, 700, 72, 28, 26],
+    [820, 1180, 66, 16, 16],
+    [760, 711, 66, 16, 16],
+    [600, 621, 66, 16, 16],
+    [430, 525, 66, 16, 16],
+    [390, 664, 66, 16, 16],
+    [320, 568, 66, 16, 16],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    expect(await apart(width, height), `${width}x${height}`).toEqual({
+      x: width - right - size,
+      y: height - bottom - size,
+      width: size,
+      height: size,
+    })
+  }
+  expect(
+    await note(page).evaluate((mark) => getComputedStyle(mark).borderRadius),
+  ).toBe('9999px')
+  for (const [width, height] of [
+    [844, 390],
+    [667, 375],
+    [760, 710],
+    [600, 620],
+    [430, 524],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    const b = await apart(width, height)
+    const row = await box(pageRow(page))
+    near(b.x + b.width, row.x + row.width)
+    expect(b.y - row.y - row.height).toBeLessThan(40)
+    await note(page).click({ trial: true })
+    await page.evaluate(() => window.scrollTo(0, 0))
   }
   await article(page).scrollIntoViewIfNeeded()
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
