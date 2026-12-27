@@ -29,7 +29,7 @@ describe('the places that lead to the help', () => {
     },
   )
 
-  test('F36-AC41: Given the places of the table, When their articles are counted, Then every article is one a reader wants at that place', () => {
+  test('F36-AC58: Given the places of the table, When their articles are counted, Then every article is one a reader wants at that place', () => {
     expect(
       new Set(places.map((place) => FRAME_HELP[place].slug)).size,
     ).toBeGreaterThan(8)

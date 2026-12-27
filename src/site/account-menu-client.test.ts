@@ -19,6 +19,7 @@ test.each([
   ['/', '/login?to=top'],
   ['/upload', '/login?to=upload'],
   ['/settings', '/login?to=settings'],
+  ['/settings/export', '/login?to=%2Fsettings%2Fexport'],
   ['/@aki/post', '/login?to=%2F%40aki%2Fpost'],
   ['/my/communities', '/login?to=%2Fmy%2Fcommunities'],
   ['/help', '/login'],

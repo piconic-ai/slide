@@ -27,10 +27,15 @@ test('F50-AC30: Given an author on settings, When she stops translation and allo
     extraHTTPHeaders: { 'Accept-Language': 'ja' },
   })
   try {
-    const { page } = await openPage(browser, env, '/settings?lang=ja', {
-      cookie,
-      context,
-    })
+    const { page } = await openPage(
+      browser,
+      env,
+      '/settings/language?lang=ja',
+      {
+        cookie,
+        context,
+      },
+    )
     await pageReady(page)
     const allowed = page
       .locator('#translation')

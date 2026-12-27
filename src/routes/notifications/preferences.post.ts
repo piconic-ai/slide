@@ -27,7 +27,7 @@ export default defineHandler({
       throw new HTTPException(401, {
         res: c.json({ error: 'unauthorized' }, 401),
       })
-    return c.redirect(routeOf('GET /settings'), 303)
+    return c.redirect(routeOf('GET /settings/notifications'), 303)
   }
   const preference = preferenceSchema.safeParse(
     await c.req.parseBody({ all: true }),
@@ -41,5 +41,5 @@ export default defineHandler({
       res: c.json({ error: 'invalid_preference' }, 400),
     })
   }
-  return c.redirect(routeOf('GET /settings') + '#notifications', 303)
+  return c.redirect(routeOf('GET /settings/notifications'), 303)
 })

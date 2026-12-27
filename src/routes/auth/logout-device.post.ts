@@ -12,8 +12,7 @@ export default defineHandler(csrf(), async (c) => {
   // Only the person's own rows match; anything else ends nothing (F28-AC110).
   if (target) await endSession(c.env.DB, session.owner, target)
   return c.redirect(
-    routeOf('GET /settings', { query: { saved: 'signed-out-device' } }) +
-      '#account',
+    routeOf('GET /settings/account', { query: { saved: 'signed-out-device' } }),
     303,
   )
 })

@@ -19,9 +19,7 @@ export default defineArticle({
     body: (n) => (
       <>
         <ol>
-          <li>
-            「設定」を開き、「アカウント」の下の「データを書き出す」へ進みます。
-          </li>
+          <li>「設定」を開き、「データを書き出す」を押します。</li>
           <li>
             「アカウント」の「アカウントの情報(JSON)」を押して受け取ります。プロフィール画像を置いているときは、「プロフィール画像」も出ます。
           </li>
@@ -87,9 +85,7 @@ export default defineArticle({
     body: (n) => (
       <>
         <ol>
-          <li>
-            Open “Settings” and go to “Export your data”, under “Account”.
-          </li>
+          <li>Open “Settings” and press “Export your data”.</li>
           <li>
             Under “Account”, press “Account information (JSON)” to take it. If
             you have put up a profile picture, “Profile picture” is there too.

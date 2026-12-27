@@ -1,3 +1,4 @@
+import { SETTINGS_PATHS } from '../../site/settings-list'
 import { drizzle } from 'drizzle-orm/d1'
 import { parseDocument, DomUtils } from 'htmlparser2'
 import { decodeHTML } from 'entities'
@@ -445,13 +446,18 @@ test.each(['ja', 'en'])(
   'F21-AC13: Given Alice follows Bob, When she opens the settings in %s, Then no list of the people she follows is there, and the mutes and notifications stay',
   async (lang) => {
     expectRedirect(await post('/follows', fields), slide)
-    const page = await pageAt(`/settings?lang=${lang}`)
-    expect(page).not.toContain('id="following"')
-    expect(page).not.toMatch(/<h2>(フォローしている人|People you follow)<\/h2>/)
-    expect(page).not.toContain('/follows/')
-    expect(page).not.toContain('/@bob')
-    expect(page).toContain('id="mutes"')
-    expect(page).toContain('id="notifications"')
+    for (const path of ['/settings', ...Object.values(SETTINGS_PATHS)]) {
+      const page = await pageAt(`${path}?lang=${lang}`)
+      expect(page).not.toContain('id="following"')
+      expect(page).not.toMatch(
+        /<h2>(フォローしている人|People you follow)<\/h2>/,
+      )
+      expect(page).not.toContain('/follows/')
+      expect(page).not.toContain('/@bob')
+      if (path === '/settings/blocks') expect(page).toContain('id="mutes"')
+      if (path === '/settings/notifications')
+        expect(page).toContain('id="notifications"')
+    }
   },
 )
 
@@ -503,7 +509,7 @@ test('F21-AC5: Given Alice muted Bob, When she visits his profile and deck, Then
   expect(follow).toContain('data-following="false"')
   const confirm = await pageAt(confirmPath('bob', slide))
   expect(confirm).toContain('設定でミュートを解除してください。')
-  expect(confirm).toContain('href="/settings#mutes"')
+  expect(confirm).toContain('href="/settings/blocks#mutes"')
   expect(confirm).not.toContain('<form')
   expectRedirect(await post('/follows', fields), slide)
   expect(await pairs()).toEqual([])
@@ -604,14 +610,14 @@ test.each(['followed', 'followee_published'])(
     const path = '/notifications/preferences'
     expectRedirect(
       await post(path, { kind, receive: '0' }),
-      '/settings#notifications',
+      '/settings/notifications',
     )
     expect(await db.select().from(notificationOptOuts)).toEqual([
       { user_id: OWNER_ID, kind },
     ])
     expectRedirect(
       await post(path, { kind, receive: '1' }),
-      '/settings#notifications',
+      '/settings/notifications',
     )
     expect(await db.select().from(notificationOptOuts)).toEqual([])
   },

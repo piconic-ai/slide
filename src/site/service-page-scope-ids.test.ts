@@ -1,3 +1,4 @@
+import { SETTINGS_PATHS } from './settings-list'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
@@ -33,6 +34,7 @@ function scopeIds(html: string) {
 
 test.each([
   ['/settings', () => alice],
+  ...Object.values(SETTINGS_PATHS).map((path) => [path, () => alice] as const),
   ['/welcome', () => carol],
 ] as const)(
   'Given the page %s built by servicePage, When it is rendered twice, Then the scope ids are the same and none of them is random',
@@ -47,17 +49,22 @@ test.each([
     for (const id of ids) {
       expect(id).toMatch(/^[A-Z][A-Za-z]*_[a-z0-9_-]+(\.[A-Za-z0-9_.:-]+)?$/)
     }
-    if (path === '/settings') {
+    if (path === '/settings/agents') {
       // A client child adds a scope id with a slot suffix.
       expect(
         ids.filter((id) => /^CopyField_[a-z0-9-]+$/.test(id)),
       ).toHaveLength(1)
+      expect(ids).not.toContain('CopyField_mcp')
+    }
+    if (path === '/settings' || path === '/settings/profile') {
       expect(
         ids.filter((id) => /^ProfilePictureField_[a-z0-9-]+$/.test(id)),
       ).toHaveLength(1)
-      expect(ids).not.toContain('CopyField_mcp')
       expect(ids).not.toContain('ProfilePictureField_settings')
+    }
+    if (path === '/settings/notifications' || path === '/settings/language')
       expect(ids).toContainEqual(expect.stringMatching(/^PreferenceSwitch_/))
+    if (path !== '/welcome') {
       expect(ids).toContain('AccountMenu_header')
     } else {
       expect(ids).toContainEqual(expect.stringMatching(/^SignupConsent_/))

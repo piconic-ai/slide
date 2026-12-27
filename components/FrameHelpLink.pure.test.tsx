@@ -3,7 +3,7 @@ import { LANGS } from '../src/site/i18n'
 import { FrameHelpLink } from './FrameHelpLink'
 
 test.each(LANGS)(
-  'F36-AC41: Given a place in %s, When its link is drawn, Then it is one link in a note, tall enough to press',
+  'F36-AC58: Given a place in %s, When its link is drawn, Then it is one link in a note, tall enough to press',
   (lang) => {
     const html = String(<FrameHelpLink place="settings-leave" lang={lang} />)
     expect(html.match(/<a /g)).toHaveLength(1)
@@ -35,7 +35,7 @@ test.each([
     '<p class="field-note"><a class="help-link" href="/help/start/sign-up">More about signing up (help)</a></p>',
   ],
 ] as const)(
-  'F36-AC41: Given place %s in %s, When rendered, Then the HTML preserves the link markup',
+  'F36-AC58: Given place %s in %s, When rendered, Then the HTML preserves the link markup',
   (place, lang, expected) => {
     expect(String(<FrameHelpLink place={place} lang={lang} />)).toBe(expected)
   },

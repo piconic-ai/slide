@@ -3,9 +3,9 @@ import { downloadFrame } from '../decks/download-frame'
 import { jsx } from 'hono/jsx/jsx-runtime'
 import { DownloadLinks } from '@/components/DownloadLinks'
 import type { DownloadLink } from './download-links'
+import { settingsBody } from './settings-pages'
 import { settingsExportFrame } from './settings-export-frame'
 
-const url = new URL('https://slide.example/settings')
 const zip = { label: 'Published version (zip)', href: '/my/slides/talk/zip' }
 const info = { label: 'Slide information (JSON)', href: '/my/slides/talk/info' }
 
@@ -34,30 +34,42 @@ test('Given a label and a path with markup, When drawn, Then they are escaped', 
 })
 
 test.each(['ja', 'en'] as const)(
-  'Given no links, When the places are drawn in %s, Then neither shows anything',
-  (lang) => {
+  'Given no links, When the places are drawn in %s, Then neither shows a download list',
+  async (lang) => {
     expect(downloadFrame([], lang)).toBe('')
-    expect(settingsExportFrame(null, lang, url)).toBe('')
+    const frame = String(
+      await settingsExportFrame(
+        { account: [], slides: [], page: 1, lastPage: 1 },
+        lang,
+      ),
+    )
+    expect(frame).not.toContain('class="download-links"')
+    expect(frame).not.toContain('data-bf-router="false"')
   },
 )
 
 test.each([
-  ['ja', 'ダウンロード', 'データを書き出す'],
-  ['en', 'Download', 'Export your data'],
+  ['ja', 'ダウンロード', 'データを書き出す', 'アカウント', 'スライド'],
+  ['en', 'Download', 'Export your data', 'Account', 'Slides'],
 ] as const)(
   'Given links, When the places are drawn in %s, Then each has its heading and the links',
-  async (lang, deckHeading, settingsHeading) => {
+  async (lang, deckHeading, settingsHeading, account, slides) => {
     const deck = String(await downloadFrame([zip], lang))
     expect(deck).toContain(`<h2>${deckHeading}</h2>`)
     expect(deck).toContain(zip.href)
     const settings = String(
-      await settingsExportFrame(
-        { account: [zip, info], slides: [], page: 1, lastPage: 1 },
+      await settingsBody(
+        'export',
         lang,
-        url,
+        settingsExportFrame(
+          { account: [zip, info], slides: [], page: 1, lastPage: 1 },
+          lang,
+        ),
       ),
     )
-    expect(settings).toContain(`<h2>${settingsHeading}</h2>`)
+    expect(settings).toContain('<h1>' + settingsHeading + '</h1>')
+    expect(settings).toContain('<h2>' + account + '</h2>')
+    expect(settings).toContain('<h2>' + slides + '</h2>')
     expect(settings).toContain(info.href)
   },
 )

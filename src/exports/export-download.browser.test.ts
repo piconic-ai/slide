@@ -67,7 +67,7 @@ test.each([
     const page = await context.newPage()
     const path = `/my/slides/${slug}/export/published.zip`
     try {
-      await page.goto(`${origin}/settings?lang=${locale}`)
+      await page.goto(`${origin}/settings/export?lang=${locale}`)
       const link = page.locator(`a[href="${path}"]`)
       const lease = await acquireZipLease(
         env.UPLOADS,

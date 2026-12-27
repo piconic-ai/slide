@@ -50,6 +50,7 @@ export function accountLoginPath(path: string) {
   if (
     path === routeOf('GET /my/sticky-notes') ||
     path === routeOf('GET /my/communities') ||
+    path.startsWith(routeOf('GET /settings') + '/') ||
     path.startsWith('/@')
   )
     return routeOf('GET /login', { query: { to: path } })

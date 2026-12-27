@@ -9,7 +9,8 @@ export default defineArticle({
     title: 'AI エージェントの接続を取り消す',
     lead: () => (
       <>
-        「設定」の「接続済みのエージェント」で、取り消したいエージェントの「接続を取り消す」を押します。
+        「設定」の「AI
+        エージェント」を開き、「接続済みのエージェント」で、取り消したいエージェントの「接続を取り消す」を押します。
       </>
     ),
     body: () => (
@@ -22,8 +23,8 @@ export default defineArticle({
     title: 'Revoke an AI agent’s connection',
     lead: () => (
       <>
-        In “Settings”, under “Connected agents”, press “Disconnect” for the
-        agent.
+        In “Settings”, open “AI agents” and, under “Connected agents”, press
+        “Disconnect” for the agent.
       </>
     ),
     body: () => (

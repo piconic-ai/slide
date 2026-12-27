@@ -1,3 +1,4 @@
+import { SETTINGS_PATHS } from '../../site/settings-list'
 import { parseDocument, DomUtils } from 'htmlparser2'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
@@ -159,7 +160,7 @@ test.each([
     const page = await (await get(url)).text()
     const updated = menuOf(page)
     expect(controlText(updated, 'data-mute-status', '')).toBe(status)
-    expect(updated).toContain('href="/settings#mutes"')
+    expect(updated).toContain('href="/settings/blocks#mutes"')
     expect(updated).toContain(
       lang === 'ja'
         ? 'aria-label="@bob のミュートを解除"'
@@ -372,7 +373,7 @@ test.each([
 ])(
   'F19-AC5: Given Alice uses %s and has muted Bob and Carol, When she opens settings and releases them, Then their profile links and buttons disappear and Bob’s deck returns',
   async (lang, title, empty, release) => {
-    const url = `/settings?lang=${lang}`
+    const url = `/settings/blocks?lang=${lang}`
     for (const handle of ['bob', 'carol'])
       expectRedirect(await post('/mutes', { handle, slide }), slide)
     const page = withoutBfMarks(await (await get(url)).text())
@@ -393,10 +394,10 @@ test.each([
       )
     }
     await expectRecent([aliceSlide])
-    expectRedirect(await post('/mutes/bob/release', {}), '/settings')
+    expectRedirect(await post('/mutes/bob/release', {}), '/settings/blocks')
     expect(await pairs()).toEqual([{ muter: OWNER_ID, muted: carolId }])
     await expectRecent([slide, aliceSlide])
-    expectRedirect(await post('/mutes/carol/release', {}), '/settings')
+    expectRedirect(await post('/mutes/carol/release', {}), '/settings/blocks')
     const cleared = await (await get(url)).text()
     expect(cleared).toContain(`<p>${empty}</p>`)
     expect(cleared).not.toContain('/release"')
@@ -415,7 +416,7 @@ test.each([false, true])(
       )
     expectRedirect(
       await post('/mutes/carol/release', { muter: OWNER_ID }, bob),
-      '/settings',
+      '/settings/blocks',
     )
     expect(await pairs()).toEqual([{ muter: OWNER_ID, muted: carolId }])
   },
@@ -424,12 +425,19 @@ test.each([false, true])(
 test('F19-AC5: Given an existing mute, When a release lacks a matching origin or signed-in owner, Then it is refused and the row stays', async () => {
   expectRedirect(await post('/mutes', { handle: 'bob', slide }), slide)
   expect((await post('/mutes/bob/release', {}, alice, null)).status).toBe(403)
-  expectRedirect(await post('/mutes/bob/release', {}, ''), '/settings')
+  expectRedirect(await post('/mutes/bob/release', {}, ''), '/settings/blocks')
   expect(await pairs()).toEqual([aliceMutedBob])
 })
 
 async function bobsResponses() {
-  const paths = [slide, aliceSlide, '/@bob', '/settings', '/my/slides']
+  const paths = [
+    slide,
+    aliceSlide,
+    '/@bob',
+    '/settings',
+    ...Object.values(SETTINGS_PATHS),
+    '/my/slides',
+  ]
   return Promise.all(
     paths.map(async (path) => {
       const response = await get(path, bob)
@@ -449,7 +457,7 @@ async function bobsResponses() {
   )
 }
 
-test('F19-AC6: Given Bob can see both viewers, his profile, settings and slides, When Alice mutes him, Then all five of Bob’s responses remain identical', async () => {
+test('F19-AC6: Given Bob can see both viewers, his profile, settings and slides, When Alice mutes him, Then all of Bob’s responses remain identical', async () => {
   const before = await bobsResponses()
   expectRedirect(await post('/mutes', { handle: 'bob', slide }), slide)
   expect(await pairs()).toEqual([aliceMutedBob])
@@ -524,7 +532,7 @@ test('F19-AC1: Given a suspended viewer, When she opens another author’s slide
 test('F19-AC10: Given Alice muted Bob in one tab and released and followed him again elsewhere, When the stale tab releases with JSON, Then the answer reports the stored follow', async () => {
   const fields = { handle: 'bob', slide }
   expectRedirect(await post('/mutes', fields), slide)
-  expectRedirect(await post('/mutes/bob/release', {}), '/settings')
+  expectRedirect(await post('/mutes/bob/release', {}), '/settings/blocks')
   expectRedirect(await post('/follows', fields), slide)
   await expectJson(await postForState('/mutes/bob/release', fields), 200, {
     muted: false,

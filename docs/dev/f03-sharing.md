@@ -17,7 +17,7 @@ handle は変えない。渡した URL が切れないことを優先する。ha
 
 自分のものを管理する画面は `/my/` の下に置く。スライドの管理は `/my/slides`、スライドの編集とその form は `/my/slides/:deck/...`(`src/app/routes.tsx` で `deckForms`・`articleForms`・`publicationForms` を `/my/slides` に登録する)、コミュニティの管理は `/my/communities` である。2026-11-26 に `/slides` と `/communities/manage` から移した。古い URL には何も登録せず、404 になる。転送は置かない(F03-AC173、[コミュニティをつくる](../features/f30-communities.md) の F30-AC64)。API(`/api/slides/...`)は変えていない。`/robots.txt` は `/my/` をまとめて disallow する。
 
-`GET /settings` は作者の設定で、プロフィール設定（表示名、自己紹介、場所、Web サイト、SNS のリンク、プロフィール画像。[プロフィールとプロフィール画像の実装設計](f28-profile.md)）と、アカウント設定（ハンドルとメールアドレス、ログアウト、退会）を置く。ハンドルは変えられない。メールアドレスは自分にだけ見える。退会とログアウトは `/my/slides` の一覧から設定へ移した。未ログインでは 401 でログインを促す。
+作者の設定は、1 項目が 1 ページである(F03-AC253)。項目の順と path は `SETTINGS_PATHS`(`src/site/settings-list.ts`)が 1 か所で持ち、一覧、ログインの戻り先(`src/auth/landing.ts`)、メールアドレスの検査がそこから読む。`GET /settings` は一覧で、プロフィールも描く。広い画面では横に並べて出し、狭い画面では CSS で隠す(F03-AC254)。どのページも `settingsPage`(`src/site/settings-shared-routes.ts`)が枠を描き、そのページに要るものだけを読む。プロフィール（表示名、自己紹介、場所、Web サイト、SNS のリンク、プロフィール画像）は [プロフィールとプロフィール画像の実装設計](f28-profile.md) にある。「アカウント」には、ハンドルとメールアドレス、ログインしている端末、退会を置く。ハンドルは変えられない。メールアドレスは自分にだけ見える。未ログインでは 401 でログインを促し、ログインすると同じページに戻る(F03-AC255)。
 
 `GET /@handle` は作者のプロフィールで、本人が書いたプロフィール（[後述](#プロフィール)）と、その作者の一般公開中のスライドを、公開中の版を受け取った新しい順に最大 100 件並べる。名前の下の切り替えから、その人がフォローしている人(`/@handle/following`)とフォロワー(`/@handle/followers`)の一覧へ進める（[フォローの実装設計](f21-follow.md#フォロー中とフォロワーの一覧)）。トップページ（`/`）は、説明をしない。ページの見出し（`h1`）は、サービス名で、読み上げだけに出す。スライドを置く枠は、ファイルを重ねたときだけ出る（[トップに重ねて置く](f22-browser-drop.md#トップに重ねて置く)）。いつも見えるのは、集まりのポスター、「あたらしいスライド」、「あたらしい顔ぶれ」、「コミュニティ」である。どれも最初の HTML に載る(下の「トップページの共通部分は」の段落)。ポスターと「あたらしいスライド」に続きがあると、その下に「もっと見る」が出る。「あたらしいスライド」は、押すと、最後のカードの並びのキーで続きを最大 100 本読み、下に足す(`components/HomeSlides.tsx`、`src/site/home-slides.ts`。読み方は下の段落)。ポスターは、続きの HTML を受け取って、並びの後ろへ足す(`components/MorePosters.tsx`、`src/site/more-posters-client.ts`)。続きを読めなかったときは、出ているものを残し、ボタンの場所に失敗の文と「もう一度読み込む」を出す。作者の HTML はトップページで動かさない。表紙は 2 層で、題名を入れた面の上に [表紙の画像](#表紙の画像) の `<img data-cover>` を重ねる。画像が届くまでと、撮れなかったときだけ、題名の面が見える。枠は `aspect-ratio: 16 / 9` で大きさが決まるので、画像が届いても、カードの大きさは変わらない。読めなかった画像は `/share.js` が隠すので、題名の面が見え、壊れた画像の印は出ない。続きで足すスライドは応答の時点で決まらないため、CSP の `img-src` には `'self'` と配信ドメインの全ての版の origin（`https://*.<配信ドメイン>`）を許す。トップだけは、どのサイトの画像も許す(`https:`。縮められない表紙を、置いてある場所から読むため。F44-AC54、F44-AC57)。配信ドメインが未設定のときは、表紙は題名の文字だけになる。
 
@@ -104,8 +104,8 @@ viewer、スライドの編集、スライドの管理、設定、トップは�
 | スライドの編集 | 共有 URL と URL の名前 | `shareUrlFrame`(`src/decks/share-url-frame.tsx`) |
 | スライドの編集 | 削除 | `deletionFrame`(`src/decks/deletion-frame.tsx`) |
 | スライドの管理 | 一覧とドロップ枠 | `deckListBody`・`deckListDropFrame`(`src/decks/deck-list-page.ts`) |
-| 設定 | 全体の並び、プロフィール、ミュート、お知らせ、言語、アカウント、退会 | `settingsBody`(`src/site/settings-pages.tsx`) |
-| 設定 | AI エージェントから置く | `settingsAgentFrame`(`src/site/settings-agent-frame.tsx`) |
+| 設定 | 項目の一覧と、選んだ項目の枠 | `settingsBody`(`src/site/settings-pages.tsx`)。項目の中身は、`src/routes/settings/` の各ページが渡す |
+| 設定 | AI エージェント | `settingsAgentFrame`(`src/site/settings-agent-frame.tsx`) |
 | プロフィール | 全体の並びと、スライドの格子 | `profileBody`(`src/share/profile-page.tsx`) |
 | プロフィール | 切り替え「スライド / コミュニティ / フォロー中 / フォロワー / 引用した / 引用された」 | `profileTabs`(`src/profile/profile-tabs.tsx`) |
 | プロフィール | フォロー中とフォロワーの一覧 | `peopleListBody`(`src/follows/people-pages.tsx`) |

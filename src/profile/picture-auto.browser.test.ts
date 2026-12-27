@@ -166,7 +166,7 @@ async function settingsPage({
     )
   uploads.length = 0
   const page = await context.newPage()
-  await page.goto(`${origin}/settings`)
+  await page.goto(`${origin}/settings/profile`)
   return { page, context, uploads, outside }
 }
 
@@ -288,7 +288,7 @@ async function chooseAndWait(page: Page, chosen: ReturnType<typeof file>) {
   await pick(page).setInputFiles(chosen)
   await expect
     .poll(() => page.url(), SETTLE)
-    .toContain('/settings?saved=picture')
+    .toContain('/settings/profile?saved=picture')
   await expect
     .poll(
       () => page.getByText('プロフィール画像を変えました。').isVisible(),

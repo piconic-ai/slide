@@ -8,7 +8,6 @@ import { FrameHelpLink } from '@/components/FrameHelpLink'
 
 const text = messages({
   ja: {
-    heading: 'AI エージェントから置く',
     intro:
       'MCP に対応した AI エージェントにこの URL を登録すると、会話の中からスライドを置けます。置かれたスライドは、公開するまで自分だけが見られます。',
     url: 'MCP サーバーの URL',
@@ -25,7 +24,6 @@ const text = messages({
     },
   },
   en: {
-    heading: 'Put slides up from an AI agent',
     intro:
       'Register this URL with an AI agent that supports MCP, and it can put slides up from your conversation. Slides put up this way are visible only to you until you publish them.',
     url: 'MCP server URL',
@@ -67,7 +65,6 @@ export const settingsAgentFrame = (lang: Lang, view: AgentSettings) => {
   const t = text[lang]
   return (
     <section class="panel" id="agents" data-settings-frame="agents">
-      <h2>{t.heading}</h2>
       <p>{t.intro}</p>
       <FrameHelpLink place="settings-agents" lang={lang} />
       <label for="mcp-url">{t.url}</label>

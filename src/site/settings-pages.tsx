@@ -1,24 +1,19 @@
 /** @jsxImportSource hono/jsx */
+import type { Child } from 'hono/jsx'
 import { translationPreference } from '../translations/preference-page'
-import { notificationPreferences } from '../notifications/preference-page'
-import type { NotificationKind } from '../notifications/notification'
 import { accountDeletion } from '../decks/account-forms'
 import { LANG_NAMES, LANGS, langHref, messages, type Lang } from './i18n'
-import { settingsAgentFrame, type AgentSettings } from './settings-agent-frame'
 import {
   settingsAccountFrame,
-  type DeviceNotice,
-  type DeviceRow,
+  type AccountView,
 } from './settings-account-frame'
 import { settingsBlocksFrame } from './settings-blocks-frame'
 import {
-  settingsExportFrame,
-  type DataExportView,
-} from './settings-export-frame'
-import {
-  settingsProfileFrame,
-  type ProfileFormView,
-} from './settings-profile-frame'
+  SETTINGS_PARTS,
+  SETTINGS_PATHS,
+  settingsName,
+  type SettingsPart,
+} from './settings-list'
 import { SettingsPeopleList } from '@/components/SettingsPeopleList'
 import { routeOf } from '@/zero/shared'
 import { FrameHelpLink } from '@/components/FrameHelpLink'
@@ -26,6 +21,7 @@ import { FrameHelpLink } from '@/components/FrameHelpLink'
 const text = messages({
   ja: {
     title: '設定',
+    shown: '(表示中)',
     muted: 'ミュートしている人',
     noneMuted: 'ミュートしている人はいません。',
     release: {
@@ -37,6 +33,7 @@ const text = messages({
   },
   en: {
     title: 'Settings',
+    shown: '(shown)',
     muted: 'People you muted',
     noneMuted: 'You haven’t muted anyone.',
     release: {
@@ -48,49 +45,67 @@ const text = messages({
   },
 })
 
-export const settingsTitle = (lang: Lang) => text[lang].title
+/** The title of a page of the settings; null for the list of them. */
+export const settingsTitle = (part: SettingsPart | null, lang: Lang) =>
+  text[lang].title + (part ? ': ' + settingsName(part, lang) : '')
 
-type SettingsOwner = Readonly<{
-  login: string
-  handle: string
-  /** The address they sign in with; shown here and nowhere else. */
-  email: string
-  /** The devices signed in now, and what was just done to them. */
-  devices: readonly DeviceRow[]
-  deviceNotice: DeviceNotice
-  profileForm: ProfileFormView
-  blocked: readonly { handle: string }[]
-  muted: readonly { handle: string }[]
-  translationAllowed: boolean
-  optOuts: readonly NotificationKind[]
-  agents: AgentSettings
-  /** What the person can take out of the service; none shows no such place. */
-  dataExport?: DataExportView
-}>
+/**
+ * The names of all parts. At the settings' own address no page is the current
+ * one; what a wide screen shows beside the list is told in words, which a
+ * narrow one, where the list is alone, leaves out.
+ */
+const list = (part: SettingsPart | null, lang: Lang) => (
+  <nav class="settings-list" aria-label={text[lang].title}>
+    <ul role="list">
+      {SETTINGS_PARTS.map((name, index) => (
+        <li>
+          <a
+            href={SETTINGS_PATHS[name]}
+            aria-current={name === part ? 'page' : undefined}
+          >
+            {settingsName(name, lang)}
+            {!part && index === 0 && (
+              <span class="visually-hidden settings-shown">
+                {text[lang].shown}
+              </span>
+            )}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+)
 
-const mutesSection = (owner: SettingsOwner, lang: Lang) => {
-  const t = text[lang]
-  return (
-    <section class="panel" id="mutes">
-      <h2>{t.muted}</h2>
-      <FrameHelpLink place="settings-mutes" lang={lang} />{' '}
-      {owner.muted.length === 0 ? (
-        <p>{t.noneMuted}</p>
+/**
+ * A page of the settings: the list of all of them, and one beside it. On a
+ * narrow screen there is room for one of the two, which is the list at the
+ * settings' own address (`part` is null, and what a wide screen shows beside the
+ * list is the first of them) and the one that was chosen at any other.
+ */
+export const settingsBody = (
+  part: SettingsPart | null,
+  lang: Lang,
+  content: Child,
+) => (
+  <div class={part ? 'settings' : 'settings settings-top'}>
+    {part ? (
+      <p class="settings-title">
+        <a href={routeOf('GET /settings')}>{text[lang].title}</a>
+      </p>
+    ) : (
+      <h1 class="settings-title">{text[lang].title}</h1>
+    )}
+    {list(part, lang)}
+    <div class="settings-part">
+      {part ? (
+        <h1>{settingsName(part, lang)}</h1>
       ) : (
-        <SettingsPeopleList
-          rows={owner.muted.map(({ handle }) => ({
-            handle,
-            releaseName: t.release.name(handle),
-            releaseAction: routeOf('POST /mutes/:handle/release', {
-              params: { handle },
-            }),
-          }))}
-          releaseLabel={t.release.label}
-        />
+        <h2>{settingsName(SETTINGS_PARTS[0], lang)}</h2>
       )}
-    </section>
-  )
-}
+      {content}
+    </div>
+  </div>
+)
 
 /** The screen language: the current one pressed, the other a link. */
 const languageSection = (lang: Lang, url: URL) => (
@@ -117,47 +132,66 @@ const languageSection = (lang: Lang, url: URL) => (
   </section>
 )
 
-const leaveSection = (owner: SettingsOwner, lang: Lang) => (
-  <section class="panel" id="leave">
-    <h2>{text[lang].leave}</h2>
-    <FrameHelpLink place="settings-leave" lang={lang} />{' '}
-    {accountDeletion(
-      owner.login,
-      lang,
-      owner.dataExport
-        ? { exportHref: routeOf('GET /settings') + '#export' }
-        : {},
-    )}
-  </section>
+/**
+ * The language the person reads the service in, and whether their slides are
+ * translated for others. `url` is the page itself, which the choice reopens.
+ */
+export const languageSettings = (allowed: boolean, lang: Lang, url: URL) => (
+  <>
+    {languageSection(lang, url)}
+    {translationPreference(allowed, lang)}
+  </>
 )
 
+type People = readonly Readonly<{ handle: string }>[]
+
+const mutesSection = (muted: People, lang: Lang) => {
+  const t = text[lang]
+  return (
+    <section class="panel" id="mutes">
+      <h2>{t.muted}</h2>
+      {muted.length === 0 ? (
+        <p>{t.noneMuted}</p>
+      ) : (
+        <SettingsPeopleList
+          rows={muted.map(({ handle }) => ({
+            handle,
+            releaseName: t.release.name(handle),
+            releaseAction: routeOf('POST /mutes/:handle/release', {
+              params: { handle },
+            }),
+          }))}
+          releaseLabel={t.release.label}
+        />
+      )}
+    </section>
+  )
+}
+
 /**
- * The author's settings, each part a frame of its own: the profile, the
- * account with the place to export one's data under it (when there is
- * something to offer), putting slides up from an AI agent, the people
- * blocked, the people muted, notifications,
- * the language, the account, and last the way to leave the service. `url`
- * is the page itself, which the language choice reopens.
+ * The people blocked, and under them the people muted (F32-AC13), after the way
+ * to read what the two are.
  */
-export const settingsBody = (owner: SettingsOwner, lang: Lang, url: URL) => (
+export const peopleSettings = (blocked: People, muted: People, lang: Lang) => (
   <>
-    <h1>{text[lang].title}</h1>
-    {settingsProfileFrame(owner.profileForm, lang)}
-    {settingsAccountFrame(
-      {
-        handle: owner.handle,
-        email: owner.email,
-        devices: owner.devices,
-        notice: owner.deviceNotice,
-      },
-      lang,
-    )}
-    {settingsExportFrame(owner.dataExport ?? null, lang, url)}
-    {settingsAgentFrame(lang, owner.agents)}
-    {settingsBlocksFrame(owner.blocked, lang)} {mutesSection(owner, lang)}
-    {notificationPreferences(owner.optOuts, lang)}
-    {translationPreference(owner.translationAllowed, lang)}
-    {languageSection(lang, url)}
-    {leaveSection(owner, lang)}
+    <FrameHelpLink place="settings-blocks" lang={lang} />{' '}
+    {settingsBlocksFrame(blocked, lang)} {mutesSection(muted, lang)}
+  </>
+)
+
+/** Who the account is, and last the way to leave the service. */
+export const accountSettings = (
+  account: AccountView & Readonly<{ login: string }>,
+  lang: Lang,
+) => (
+  <>
+    {settingsAccountFrame(account, lang)}
+    <section class="panel" id="leave">
+      <h2>{text[lang].leave}</h2>
+      <FrameHelpLink place="settings-leave" lang={lang} />{' '}
+      {accountDeletion(account.login, lang, {
+        exportHref: SETTINGS_PATHS.export,
+      })}
+    </section>
   </>
 )

@@ -42,8 +42,7 @@ const text = messages({
     loopback:
       '戻り先は、このコンピューターで動いているアプリです。自分で始めた接続でなければ、許可しないでください。',
     signedInAs: (login: string) => `@${login} としてログイン中です。`,
-    revocable:
-      '接続は、設定の「AI エージェントから置く」で、いつでも取り消せます。',
+    revocable: '接続は、設定の「AI エージェント」で、いつでも取り消せます。',
     allow: '許可する',
     deny: '許可しない',
     failedTitle: '接続を始められません',
@@ -83,7 +82,7 @@ const text = messages({
       'That is an app running on this computer. If you did not start this connection yourself, do not allow it.',
     signedInAs: (login: string) => `Signed in as @${login}.`,
     revocable:
-      'You can end the connection at any time under “Put slides up from an AI agent” in the settings.',
+      'You can end the connection at any time under “AI agents” in the settings.',
     allow: 'Allow',
     deny: 'Don’t allow',
     failedTitle: 'The connection cannot start',

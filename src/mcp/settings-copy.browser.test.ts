@@ -25,7 +25,7 @@ test('Given the author’s settings, When copying the MCP URL, Then the clipboar
     permissions: ['clipboard-read', 'clipboard-write'],
   })
   try {
-    const { page } = await openPage(browser, env, '/settings?lang=en', {
+    const { page } = await openPage(browser, env, '/settings/agents?lang=en', {
       context,
       cookie,
     })

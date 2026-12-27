@@ -6,7 +6,7 @@ import { helpAimPath, helpArticlePath } from './paths'
  * Where the service sends a reader to an article of the help from a screen
  * that is easy to lose one's way on (D-52): the place, the article it leads
  * to, and the words of the link in each language. A place holds one link
- * only (F36-AC41). The table is the one list of them, so a test reads every
+ * only (F36-AC58). The table is the one list of them, so a test reads every
  * link and a change of an article's name is found here.
  */
 export const FRAME_HELP = {
@@ -35,12 +35,6 @@ export const FRAME_HELP = {
     en: 'More about running a community (help)',
   },
   'settings-blocks': {
-    aim: 'safety',
-    slug: 'block-vs-mute',
-    ja: 'ブロックとミュートの違い(ヘルプ)',
-    en: 'Blocking and muting compared (help)',
-  },
-  'settings-mutes': {
     aim: 'safety',
     slug: 'block-vs-mute',
     ja: 'ブロックとミュートの違い(ヘルプ)',

@@ -42,7 +42,7 @@ export const exportPageCount = (total: number): number =>
   Math.max(1, Math.ceil(total / EXPORT_SLIDES_PER_PAGE))
 
 /**
- * The page a `?export=` names, counted from 1. Anything but a plain number
+ * The page a `?page=` names, counted from 1. Anything but a plain number
  * names the first page; a number past the end names the last.
  */
 export function exportPageOf(input: string | undefined, total: number): number {
@@ -57,15 +57,8 @@ export const exportWindow = (page: number) => ({
   offset: (page - 1) * EXPORT_SLIDES_PER_PAGE,
 })
 
-/** The settings address of an export page, keeping the page's other query. */
-export function exportPageHref(url: URL, page: number): string {
-  const params = new URLSearchParams(url.search)
-  params.delete('saved')
-  if (page <= 1) params.delete('export')
-  else params.set('export', String(page))
-  const query = Object.fromEntries(params)
-  // A record can lose repeated keys or reorder integer keys.
-  if (new URLSearchParams(query).toString() !== params.toString())
-    return routeOf('GET /settings') + '?' + params.toString() + '#export'
-  return routeOf('GET /settings', { query }) + '#export'
-}
+/** The address of a page of the list. */
+export const exportPageHref = (page: number) =>
+  routeOf('GET /settings/export', {
+    query: page <= 1 ? {} : { page: String(page) },
+  })

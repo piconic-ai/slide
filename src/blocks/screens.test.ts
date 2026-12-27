@@ -1,3 +1,4 @@
+import { SETTINGS_PATHS } from '../site/settings-list'
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
@@ -124,7 +125,7 @@ test.each([
 
     const profile = profileMenu(await page(`/@bob?lang=${lang}`))
 
-    expect(profile).toEqual([{ href: '/settings#blocks', label: blocking }])
+    expect(profile).toEqual([{ href: '/settings/blocks', label: blocking }])
   },
 )
 
@@ -226,6 +227,7 @@ async function bobsResponses() {
     aliceSlide,
     '/@bob',
     '/settings',
+    ...Object.values(SETTINGS_PATHS),
     '/notifications',
     '/api/public/slides',
   ]
@@ -277,7 +279,7 @@ test('F32-AC10, F32-AC13: Given Alice blocked Bob and muted Carol, When she open
     created_at: 10,
   })
 
-  const html = withoutBfMarks(await page('/settings'))
+  const html = withoutBfMarks(await page('/settings/blocks'))
 
   const blocked =
     /<section class="panel" id="blocks">([\s\S]*?)<\/section>/.exec(
@@ -297,5 +299,7 @@ test('F32-AC10, F32-AC13: Given Alice blocked Bob and muted Carol, When she open
 })
 
 test('F32-AC13: Given Alice blocked nobody, When she opens the settings, Then the blocked list says so', async () => {
-  expect(await page('/settings')).toContain('ブロックしている人はいません。')
+  expect(await page('/settings/blocks')).toContain(
+    'ブロックしている人はいません。',
+  )
 })

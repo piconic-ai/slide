@@ -2,7 +2,6 @@
 import { routeOf } from '@/zero/shared'
 import { messages, type Lang } from './i18n'
 import { SettingsPeopleList } from '@/components/SettingsPeopleList'
-import { FrameHelpLink } from '@/components/FrameHelpLink'
 
 const text = messages({
   ja: {
@@ -41,7 +40,6 @@ export function settingsBlocksFrame(
     <section class="panel" id="blocks">
       <h2>{t.blocked}</h2>
       <p class="field-note">{t.blockedNote}</p>
-      <FrameHelpLink place="settings-blocks" lang={lang} />{' '}
       {blocked.length === 0 ? (
         <p>{t.noneBlocked}</p>
       ) : (

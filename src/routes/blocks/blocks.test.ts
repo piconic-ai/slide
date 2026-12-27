@@ -199,7 +199,7 @@ test('F32-AC12: Given a reader who is not signed in, When they send a block or a
   })
   expect(json.status).toBe(401)
   expect(await json.json()).toEqual({ error: 'sign_in' })
-  expectRedirect(await post('/blocks/bob/release', {}, ''), '/settings')
+  expectRedirect(await post('/blocks/bob/release', {}, ''), '/settings/blocks')
 
   expect(await blockPairs()).toEqual(before)
 })
@@ -246,7 +246,7 @@ test('F32-AC16: Given a block sent as JSON, When it arrives, Then it is refused 
 test('F32-AC10: Given Alice blocked Bob, When she unblocks him, Then she returns to the settings and the block is gone', async () => {
   await post('/blocks', { handle: 'bob', slide })
 
-  expectRedirect(await post('/blocks/bob/release', {}), '/settings#blocks')
+  expectRedirect(await post('/blocks/bob/release', {}), '/settings/blocks')
 
   expect(await blockPairs()).toEqual([])
 })

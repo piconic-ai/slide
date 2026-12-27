@@ -34,11 +34,6 @@ const text = messages({
   },
 })
 
-const headings = messages({
-  ja: { heading: 'データを書き出す' },
-  en: { heading: 'Export your data' },
-})
-
 /** Where "Export with an AI agent" leads: the article on exporting with an agent. */
 export const EXPORT_AGENT_HELP_PATH = helpArticlePath(
   'agent',
@@ -66,13 +61,13 @@ const slideRow = (row: ExportSlideRow, lang: Lang) => (
   </li>
 )
 
-const pager = (view: DataExportView, lang: Lang, url: URL) => {
+const pager = (view: DataExportView, lang: Lang) => {
   if (view.lastPage <= 1) return ''
   const t = text[lang]
   return (
     <nav class="export-pages" aria-label={t.pages}>
       {view.page > 1 ? (
-        <a href={exportPageHref(url, view.page - 1)} rel="prev">
+        <a href={exportPageHref(view.page - 1)} rel="prev">
           {t.previous}
         </a>
       ) : (
@@ -80,7 +75,7 @@ const pager = (view: DataExportView, lang: Lang, url: URL) => {
       )}
       <span aria-current="page">{t.page(view.page, view.lastPage)}</span>
       {view.page < view.lastPage ? (
-        <a href={exportPageHref(url, view.page + 1)} rel="next">
+        <a href={exportPageHref(view.page + 1)} rel="next">
           {t.next}
         </a>
       ) : (
@@ -91,41 +86,34 @@ const pager = (view: DataExportView, lang: Lang, url: URL) => {
 }
 
 /**
- * The place in settings for taking one's data out (02-PAGES 09). It sits in
- * the account part of the page, above leaving the service: what it holds, the
- * account's links, one row for each slide (not a table, so it reads the same
- * at 375px), and the way to export with an AI agent. With no view, settings
- * show nothing here.
+ * Where a person takes their data out (02-PAGES 09): what it holds, the way to
+ * export with an AI agent, the account's links, and one row for each slide (not
+ * a table, so it reads the same at 375px).
  */
-export const settingsExportFrame = (
-  view: DataExportView | null,
-  lang: Lang,
-  url: URL,
-) =>
-  view === null ? (
-    ''
-  ) : (
+export const settingsExportFrame = (view: DataExportView, lang: Lang) => {
+  const t = text[lang]
+  return (
     <section class="panel" id="export">
-      <h2>{headings[lang].heading}</h2>
-      <p>{text[lang].note}</p>
-      <h3>{text[lang].account}</h3>
+      <p>{t.note}</p>
+      <p>
+        <a class="export-help" href={EXPORT_AGENT_HELP_PATH}>
+          {t.agent}
+        </a>
+      </p>
+      <h2>{t.account}</h2>
       {view.account.length > 0 && <DownloadLinks links={view.account} />}
-      <h3>{text[lang].slides}</h3>
+      <h2>{t.slides}</h2>
       {view.slides.length === 0 ? (
-        <p class="field-note">{text[lang].none}</p>
+        <p class="field-note">{t.none}</p>
       ) : (
         <>
           {' '}
           <ul class="export-slides" role="list">
             {view.slides.map((row) => slideRow(row, lang))}
           </ul>
-          {pager(view, lang, url)}
+          {pager(view, lang)}
         </>
       )}
-      <p>
-        <a class="export-help" href={EXPORT_AGENT_HELP_PATH}>
-          {text[lang].agent}
-        </a>
-      </p>
     </section>
   )
+}

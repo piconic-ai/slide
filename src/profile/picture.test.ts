@@ -100,7 +100,7 @@ test('F28-AC41: Given the 256 by 256 PNG the page sends, When it is uploaded, Th
   const response = await upload(squarePng())
   expect(response.status).toBe(303)
   expect(response.headers.get('location')).toBe(
-    '/settings?saved=picture#profile',
+    '/settings/profile?saved=picture',
   )
   // The header reads the session, which names the picture.
   const session = (await (await get('/api/session')).json()) as {
@@ -128,7 +128,7 @@ test('F28-AC41: Given an uploaded picture, When a slide of the author is opened,
 
 test('F28-AC41: Given a settings page, When the picture is uploaded, Then the preview there is the new address, one that changes with each upload', async () => {
   await upload(squarePng())
-  const page = await (await get('/settings?saved=picture')).text()
+  const page = await (await get('/settings/profile?saved=picture')).text()
   expect(page).toMatch(new RegExp(`src="/avatars/${OWNER_ID}\\?v=u\\d+"`))
   expect(page).toContain('プロフィール画像を変えました。')
 })
@@ -144,7 +144,10 @@ async function faceAddresses() {
     header: session.avatarUrl,
     profile: src(await (await get('/@owner')).text(), 'portrait-image'),
     viewer: src(await (await get('/@owner/faces', null)).text(), 'data-cover'),
-    settings: src(await (await get('/settings')).text(), 'settings-face'),
+    settings: src(
+      await (await get('/settings/profile')).text(),
+      'settings-face',
+    ),
   }
 }
 
@@ -555,23 +558,25 @@ test('F28-AC46: Given an uploaded picture, When it is removed, Then the row and 
   )
   expect(removed.status).toBe(303)
   expect(removed.headers.get('location')).toBe(
-    '/settings?saved=picture-removed#profile',
+    '/settings/profile?saved=picture-removed',
   )
   expect(await stored()).toEqual([])
   expect(await db.select().from(profilePictures)).toEqual([])
   expect((await get(`/avatars/${OWNER_ID}`)).status).toBe(404)
-  const page = await (await get('/settings?saved=picture-removed')).text()
+  const page = await (
+    await get('/settings/profile?saved=picture-removed')
+  ).text()
   expect(page).toContain('アップロードしたプロフィール画像を外しました。')
   expect(page).not.toContain('アップロードしたプロフィール画像を外す</button>')
 })
 
 test('F28-AC46: Given no uploaded picture, When settings are opened, Then there is nothing to remove', async () => {
-  const page = await (await get('/settings')).text()
+  const page = await (await get('/settings/profile')).text()
   expect(page).not.toMatch(/<button\b[^>]*form="picture-remove"/)
 })
 
 test('F28-AC99: Given the settings page as served, When it is read before any script runs, Then the file field is disabled, no button sends the form, and the reason for scripts shows only without them', async () => {
-  const page = await (await get('/settings')).text()
+  const page = await (await get('/settings/profile')).text()
   const field = page.match(/<input\s[^>]*name="picture"[^>]*>/)?.[0] ?? ''
   expect(field).toMatch(/\sdisabled(?:="")?(?=[\s/>])/)
   expect(field).toContain('form="picture-upload"')
@@ -646,9 +651,9 @@ const getVia = (cache: FakeWorkersCache, path: string) =>
 test('F28-AC49: Given an uploaded picture behind the edge cache, When it is asked for twice, Then the edge is asked under one key and both answers carry the same bytes and headers', async () => {
   await upload(squarePng())
   const cache = new FakeWorkersCache()
-  const path = (await get('/settings', cookie).then((r) => r.text())).match(
-    /src="(\/avatars\/[^"]+)"/,
-  )![1]
+  const path = (
+    await get('/settings/profile', cookie).then((r) => r.text())
+  ).match(/src="(\/avatars\/[^"]+)"/)![1]
   const first = await getVia(cache, path)
   const second = await getVia(cache, path)
   expect(first.status).toBe(200)
@@ -796,7 +801,7 @@ test('F28-AC123: Given an uploaded picture, When the viewer, the profile and set
       `src="${path}"\\s+srcset="${path}&amp;s=96 96w, ${path} 256w"\\s+sizes="64px"`,
     ),
   )
-  for (const page of ['/@owner', '/settings']) {
+  for (const page of ['/@owner', '/settings/profile']) {
     const html = await (await get(page)).text()
     expect(html, page).toMatch(new RegExp(`src="${path}"`))
     expect(html, page).not.toContain('&amp;s=96')

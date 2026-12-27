@@ -82,7 +82,7 @@ const sessionIdOf = async (device: string) =>
     .where(eq(authSession.device, device))
     .get())!.id
 /** The settings' list of devices, as text with the tags taken out. */
-const devicesOn = async (cookie: string, path = '/settings') => {
+const devicesOn = async (cookie: string, path = '/settings/account') => {
   const page = await (await visit(path, cookie)).text()
   const list = page.match(/<ul class="device-list"[\s\S]*?<\/ul>/)?.[0] ?? ''
   return {
@@ -134,14 +134,14 @@ test('F28-AC109: Given the owner on three devices, When they sign out the iPhone
   )
   expect(out.status).toBe(303)
   expect(out.headers.get('location')).toBe(
-    '/settings?saved=signed-out-device#account',
+    '/settings/account?saved=signed-out-device',
   )
   expect(await signedIn(phone)).toBe(false)
   expect(await signedIn(mac)).toBe(true)
   expect(await signedIn(pc)).toBe(true)
   const { page, text } = await devicesOn(
     mac,
-    '/settings?saved=signed-out-device',
+    '/settings/account?saved=signed-out-device',
   )
   expect(page).toContain('その端末からログアウトしました。')
   expect(text).not.toContain('iPhone')
