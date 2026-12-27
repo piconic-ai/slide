@@ -10,6 +10,7 @@ import { NOTES_PATH } from '../sticky-notes/list'
 /** The pages that a sign-in names by their own path. */
 const LANDINGS: readonly string[] = [
   NOTES_PATH,
+  routeOf('GET /my/activity'),
   routeOf('GET /my/communities'),
   routeOf('GET /communities'),
   ...Object.values(SETTINGS_PATHS),

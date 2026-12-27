@@ -67,6 +67,11 @@ const RECORDED = {
     uses: ['fetch'],
   },
   // The browser. Requests go to the service, from the person’s own page.
+  'src/activity/activity-client.ts': {
+    runs: 'browser',
+    to: 'the same origin (markers and more days of the activity, F54)',
+    uses: ['fetch'],
+  },
   'src/articles/editor-session-client.ts': {
     runs: 'browser',
     to: 'the same origin (the article preview, F26)',

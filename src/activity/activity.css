@@ -1,0 +1,337 @@
+/*
+ * What one did, day by day (F54): each day is a poster, with its date for a name. The
+ * parts are components/Activity*.tsx; a cover is in src/site/poster-style.ts.
+ */
+.activity [hidden] {
+  display: none;
+}
+.activity-name,
+.activity-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  margin: 16px 0 10px;
+}
+.activity-head > .activity-search {
+  max-width: none;
+}
+.activity-name > h1 {
+  flex: 1;
+  margin: 0;
+}
+.activity-search > input[type='search'] {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+}
+/* The way out of the search stands beside it. */
+.activity-search > input::-webkit-search-cancel-button {
+  display: none;
+}
+.activity-head .round-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 44px;
+  min-height: 0;
+  height: 44px;
+  padding: 0;
+  border: var(--line) solid var(--foreground);
+  border-radius: 50%;
+  color: inherit;
+}
+.activity-head .round-button > svg {
+  width: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+}
+@media (hover: hover) {
+  .activity-head .round-button:hover {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+}
+/* One line, which alone moves sideways where it is longer than the screen. */
+.activity-kinds {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.activity-kinds > a {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding-inline: 18px;
+  border: var(--line) solid transparent;
+  border-radius: var(--radius-full);
+  color: inherit;
+  font: 700 var(--text-note) / 1.4 var(--font-head);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.activity-kinds > a[aria-current] {
+  border-color: var(--foreground);
+}
+/* The outline of the focus would be cut off by what moves. */
+.activity-kinds > a:focus-visible {
+  outline-offset: -5px;
+}
+.activity-none {
+  margin-top: 44px;
+}
+
+.day {
+  margin-top: clamp(44px, 5vw, 76px);
+}
+.day:first-child {
+  margin-top: clamp(26px, 2.6vw, 36px);
+}
+.day-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 clamp(18px, 2vw, 28px);
+  margin-bottom: 12px;
+}
+.day-head > h2 {
+  margin: 0;
+  font: 800 clamp(52px, 6.6vw, 92px) / 1.1 var(--font-head);
+  letter-spacing: -0.02em;
+}
+.day-head > h2 span {
+  white-space: nowrap;
+}
+/* The year, of a day that is not of this one. */
+.day-head > h2 small {
+  font-size: 0.42em;
+  letter-spacing: 0;
+}
+.day-place {
+  display: grid;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  color: inherit;
+  font: 800 var(--text-small) / 1.3 var(--font-head);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+  word-break: auto-phrase;
+}
+.day-place:hover {
+  text-decoration: underline;
+}
+.day-slides {
+  display: grid;
+  grid-template-columns: repeat(var(--wide), minmax(0, 1fr));
+  gap: 16px 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The discs of the last cover of a row reach past the screen. */
+main:has(.day-slides) {
+  overflow-x: clip;
+}
+.day-slide .slide {
+  z-index: auto;
+}
+.day-under > p,
+.day-follows > p {
+  margin: 0;
+  padding: 7px 0 0;
+  font: 700 var(--text-note) / 1.6 var(--font-head);
+  word-break: auto-phrase;
+}
+/* How many notes there are on it: as many small discs, of the one who reads it. */
+.day-under > .day-count {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 10px;
+}
+.day-count > i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--slide-reader);
+}
+
+/* The notes to be read, where the page asks for notes or for words. */
+.day-memos {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 34px 26px;
+}
+.day-under > ul {
+  margin: 0;
+  padding: 6px 0 0;
+  list-style: none;
+}
+.day-memo > button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 7px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 700 var(--text-label) / 1.75 var(--font-head);
+  text-align: start;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  word-break: auto-phrase;
+  cursor: pointer;
+}
+.day-memo > p {
+  margin: 0;
+  color: var(--destructive);
+  font-size: var(--text-note);
+}
+.day-memo > p:empty {
+  display: none;
+}
+.day-none {
+  color: var(--muted-foreground);
+}
+/* A marker drawn over the words, in the colour of the reader's disc (F48-AC120). */
+.marker {
+  padding: 0.14em 0.32em 0.18em;
+  margin-inline: -0.32em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+[aria-pressed='true'] > .marker {
+  background: var(--slide-reader);
+  color: var(--slide-reader-ink);
+}
+@media (hover: hover) {
+  [aria-pressed='false']:hover > .marker {
+    background: color-mix(in srgb, var(--slide-reader) 32%, transparent);
+  }
+}
+
+/* Slides that nobody can read any more: what they were called, in place of a cover,
+   and as tall as that needs. */
+.day-gone > .slide-face {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  box-sizing: border-box;
+  overflow: visible;
+  padding: 10px 14px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.day-gone p {
+  margin: 0;
+  font: 700 var(--text-note) / 1.4 var(--font-head);
+  overflow-wrap: anywhere;
+  word-break: auto-phrase;
+}
+
+/* People are discs, and stand apart from the slides. */
+.day-follows {
+  margin-top: 20px;
+}
+.day-follows > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 26px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.day-follows a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  font: 700 var(--text-label) / 1.35 var(--font-head);
+  text-decoration: none;
+}
+.day-follows a:hover > span:last-child {
+  text-decoration: underline;
+}
+.day-follows .community-logo {
+  position: relative;
+}
+.day-follows .community-logo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.days-more {
+  margin-top: clamp(44px, 5vw, 76px);
+}
+.days-more > p:empty {
+  display: none;
+}
+
+@media (max-width: 1099px) {
+  .day-slides:not(.day-memos) {
+    grid-template-columns: repeat(var(--middle), minmax(0, 1fr));
+  }
+}
+@media (max-width: 999px) {
+  .day-memos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .activity-kinds {
+    gap: 2px;
+    margin-inline: calc(-1 * var(--pad));
+    padding-inline: calc(var(--pad) - 14px);
+  }
+  .activity-kinds > a {
+    padding-inline: 14px;
+  }
+  .day-head {
+    display: block;
+  }
+  .day-place {
+    min-height: 0;
+    padding-bottom: 4px;
+  }
+  /* No more than three, for what stands under a cover to be read. */
+  .day-slides {
+    --narrow: 3;
+  }
+  .day-slides[data-few] {
+    --narrow: 2;
+  }
+  .day-slides:not(.day-memos) {
+    grid-template-columns: repeat(var(--narrow), minmax(0, 1fr));
+  }
+  .day-slides[data-lead]:not(.day-memos) > :first-child {
+    grid-column: span 2;
+  }
+  .day-count > i {
+    width: 12px;
+    height: 12px;
+  }
+  /* The memos go beside a small cover. */
+  .day-memos {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+  .day-memos .day-slide {
+    display: grid;
+    grid-template-columns: 116px minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+  .day-under > ul {
+    margin-top: -8px;
+    padding: 0;
+  }
+}

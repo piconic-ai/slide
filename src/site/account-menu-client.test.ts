@@ -22,6 +22,7 @@ test.each([
   ['/settings/export', '/login?to=%2Fsettings%2Fexport'],
   ['/@aki/post', '/login?to=%2F%40aki%2Fpost'],
   ['/my/communities', '/login?to=%2Fmy%2Fcommunities'],
+  ['/my/activity', '/login?to=%2Fmy%2Factivity'],
   ['/help', '/login'],
 ])('a visitor at %s can sign in at %s', (path, href) =>
   expect(accountLoginPath(path)).toBe(href),
