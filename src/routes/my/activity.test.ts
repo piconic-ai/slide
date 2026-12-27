@@ -197,6 +197,29 @@ test('F54-AC14, F54-AC15: Given a note on slides that were hidden and then came 
   ])
 })
 
+test('F54-AC16: Given a reader with one note, When it can go from the page of all they did, Then what the page is for is there for then, and under one kind the way to the others', async () => {
+  await createStickyNote(db, {
+    id: 'only',
+    userId: OWNER_ID,
+    deck: {
+      deckId: 'gone',
+      slug: 'gone',
+      title: 'Gone',
+      authorHandle: 'nobody',
+    },
+    input: { note: 'Only', page: 1, color: 'yellow' },
+    now: noon(20),
+  })
+  const after = async (query: string) =>
+    /class="days-none".*?<\/div>/s.exec(await page(query))![0]
+  const all = await after('')
+  expect(all).toContain('ここに残ります')
+  expect(all).toMatch(/href="\/"[^>]*>\s*スライドを見る/)
+  const notes = await after('?kind=notes')
+  expect(notes).toContain('付箋はまだありません。')
+  expect(notes).toContain('絞り込みを解除')
+})
+
 test('F54-AC16: Given somebody who did nothing yet, When the activity is opened, Then it says what is kept here and leads to the top page', async () => {
   const html = await page()
   expect(html).toContain(

@@ -175,6 +175,7 @@ test('F54-AC14: Given two notes on slides that are gone, When both are deleted f
     expect(await counted.locator('i:visible').count()).toBe(1)
     await page.getByRole('button', { name: '元に戻す' }).click()
     await expect.poll(() => counted.textContent()).toBe('付箋 2 枚')
+    expect(await counted.locator('i:visible').count()).toBe(2)
     await show('付箋')
     await expect.poll(() => buttons.count()).toBe(2)
 
