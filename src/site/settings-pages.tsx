@@ -21,6 +21,7 @@ import { FrameHelpLink } from '@/components/FrameHelpLink'
 const text = messages({
   ja: {
     title: '設定',
+    shown: '(表示中)',
     muted: 'ミュートしている人',
     noneMuted: 'ミュートしている人はいません。',
     release: {
@@ -32,6 +33,7 @@ const text = messages({
   },
   en: {
     title: 'Settings',
+    shown: '(shown)',
     muted: 'People you muted',
     noneMuted: 'You haven’t muted anyone.',
     release: {
@@ -47,16 +49,26 @@ const text = messages({
 export const settingsTitle = (part: SettingsPart | null, lang: Lang) =>
   text[lang].title + (part ? ': ' + settingsName(part, lang) : '')
 
+/**
+ * The names of all parts. At the settings' own address no page is the current
+ * one; what a wide screen shows beside the list is told in words, which a
+ * narrow one, where the list is alone, leaves out.
+ */
 const list = (part: SettingsPart | null, lang: Lang) => (
   <nav class="settings-list" aria-label={text[lang].title}>
     <ul role="list">
-      {SETTINGS_PARTS.map((name) => (
+      {SETTINGS_PARTS.map((name, index) => (
         <li>
           <a
             href={SETTINGS_PATHS[name]}
             aria-current={name === part ? 'page' : undefined}
           >
             {settingsName(name, lang)}
+            {!part && index === 0 && (
+              <span class="visually-hidden settings-shown">
+                {text[lang].shown}
+              </span>
+            )}
           </a>
         </li>
       ))}

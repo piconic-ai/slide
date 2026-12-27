@@ -1169,6 +1169,8 @@ test('F03-AC254: Given an author at 1280px and at 375px, When they open the sett
       const list = page.locator('.settings-list')
       expect(await list.isVisible()).toBe(true)
       expect(await page.locator('#profile').isVisible()).toBe(wide)
+      expect(await list.innerText()).toContain('お知らせ')
+      expect((await list.innerText()).includes('(表示中)')).toBe(wide)
 
       await list.getByRole('link', { name: 'お知らせ' }).click()
       const notices = page.locator('#notifications')

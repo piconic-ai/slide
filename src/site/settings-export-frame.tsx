@@ -86,15 +86,20 @@ const pager = (view: DataExportView, lang: Lang) => {
 }
 
 /**
- * Where a person takes their data out (02-PAGES 09): what it holds, the
- * account's links, one row for each slide (not a table, so it reads the same
- * at 375px), and the way to export with an AI agent.
+ * Where a person takes their data out (02-PAGES 09): what it holds, the way to
+ * export with an AI agent, the account's links, and one row for each slide (not
+ * a table, so it reads the same at 375px).
  */
 export const settingsExportFrame = (view: DataExportView, lang: Lang) => {
   const t = text[lang]
   return (
     <section class="panel" id="export">
       <p>{t.note}</p>
+      <p>
+        <a class="export-help" href={EXPORT_AGENT_HELP_PATH}>
+          {t.agent}
+        </a>
+      </p>
       <h2>{t.account}</h2>
       {view.account.length > 0 && <DownloadLinks links={view.account} />}
       <h2>{t.slides}</h2>
@@ -109,11 +114,6 @@ export const settingsExportFrame = (view: DataExportView, lang: Lang) => {
           {pager(view, lang)}
         </>
       )}
-      <p>
-        <a class="export-help" href={EXPORT_AGENT_HELP_PATH}>
-          {t.agent}
-        </a>
-      </p>
     </section>
   )
 }

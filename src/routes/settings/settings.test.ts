@@ -58,6 +58,28 @@ const FRAMES = {
   account: ['account', 'leave'],
 } as const satisfies Record<keyof typeof SETTINGS_PATHS, readonly string[]>
 
+/** What the list says, in its order. */
+const NAMES = {
+  ja: [
+    'プロフィール',
+    'お知らせ',
+    '言語と翻訳',
+    'ブロックとミュート',
+    'AI エージェント',
+    'データを書き出す',
+    'アカウント',
+  ],
+  en: [
+    'Profile',
+    'Notifications',
+    'Language and translation',
+    'Blocking and muting',
+    'AI agents',
+    'Export your data',
+    'Account',
+  ],
+}
+
 const frames = (page: Awaited<ReturnType<typeof open>>) =>
   page
     .find((element) => element.name === 'section' && hasClass('panel')(element))
@@ -76,9 +98,7 @@ test.each(SETTINGS_PARTS)(
       expect(links.map((link) => link.attribs.href)).toEqual(
         Object.values(SETTINGS_PATHS),
       )
-      expect(words(links)).toEqual(
-        SETTINGS_PARTS.map((name) => settingsName(name, lang)),
-      )
+      expect(words(links)).toEqual(NAMES[lang])
       expect(
         links
           .filter((link) => link.attribs['aria-current'] === 'page')
@@ -101,6 +121,11 @@ test('F03-AC254: Given an author, When the settings’ own address is opened, Th
   expect(words(page.find((element) => element.name === 'h1'))).toEqual(['設定'])
   expect(frames(page)).toEqual(['profile'])
   expect(page.find((element) => 'aria-current' in element.attribs)).toEqual([])
+  // Which one stands beside the list, for who does not see it is marked.
+  const [profile] = page.find(
+    (element) => element.attribs.href === SETTINGS_PATHS.profile,
+  )
+  expect(DomUtils.textContent(profile!)).toBe('プロフィール(表示中)')
 })
 
 test.each([
