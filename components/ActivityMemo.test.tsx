@@ -44,13 +44,25 @@ test('F54-AC10: Given a marker that cannot be saved, When the memo is pressed tw
   ])
 })
 
-test('F54-AC10: Given a memo that is pressed three times at once, When the first answer comes, Then only the last choice is sent after it', async () => {
-  const first = Promise.withResolvers<boolean>()
-  vi.mocked(saveMark).mockReturnValueOnce(first.promise).mockResolvedValue(true)
-  const { press } = memo()
-  for (let n = 0; n < 4; n++) press()
-  expect(vi.mocked(saveMark).mock.calls).toEqual([['n', true]])
-  first.resolve(true)
-  await vi.waitFor(() => expect(saveMark).toHaveBeenCalledTimes(2))
-  expect(saveMark).toHaveBeenLastCalledWith('n', false)
-})
+test.each([
+  [2, [true, false]],
+  [3, [true]],
+  [4, [true, false]],
+])(
+  'F54-AC10: Given a memo that is pressed %i times at once, When the first answer comes, Then only what the last press chose is sent after it, unless it is so already: %j',
+  async (presses, sent) => {
+    const first = Promise.withResolvers<boolean>()
+    vi.mocked(saveMark)
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValue(true)
+    const { press } = memo()
+    for (let n = 0; n < presses; n++) press()
+    expect(vi.mocked(saveMark).mock.calls).toEqual([['n', true]])
+    first.resolve(true)
+    // Past every answer that is there to come.
+    await new Promise(setImmediate)
+    expect(vi.mocked(saveMark).mock.calls).toEqual(
+      sent.map((marked) => ['n', marked]),
+    )
+  },
+)

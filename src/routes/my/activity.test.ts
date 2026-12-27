@@ -36,13 +36,14 @@ const YEAR = Number(dayKey(Date.now()).slice(0, 4))
 /** Noon in Japan of a day in December. */
 const noon = (day: number) => Date.UTC(YEAR, 11, day, 3) / 1000
 let cookie: string
+let version: string
 
 beforeAll(() => applyMigrations(db))
 beforeEach(async () => {
   await resetCommunities(db)
   cookie = await signIn(env, 'reader')
   await signIn(env, 'speaker', { id: INVITED_ID })
-  await seedPublic(db, 'talk', noon(1), 'The talk', INVITED_ID)
+  version = await seedPublic(db, 'talk', noon(1), 'The talk', INVITED_ID)
 })
 afterAll(() => platform.dispose())
 
@@ -187,6 +188,10 @@ test('F54-AC14, F54-AC15: Given a note on slides that were hidden and then came 
   expect(gone).not.toMatch(/The talk|speaker/)
   expect(days(gone)).toEqual([
     ['12月20日', { href: undefined, under: 'kept <b>&amp;' }],
+  ])
+  await set({ paused_at: null, public_deployment_id: version })
+  expect(days(await page('?kind=notes'))).toEqual([
+    ['12月20日', { href: '/@speaker/talk/3', under: 'kept <b>&amp;' }],
   ])
 })
 
