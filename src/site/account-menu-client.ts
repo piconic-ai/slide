@@ -138,6 +138,7 @@ export function mountAccountMenu(
         return
       }
       draw((told = view))
+      if (!view.signedIn) forgetNoted()
       try {
         host.localStorage.setItem(SESSION_HINT_KEY, JSON.stringify(view))
       } catch {}

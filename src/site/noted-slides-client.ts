@@ -16,6 +16,9 @@ const HINT: typeof SESSION_HINT_KEY = 'slide:session'
 /** After so long a list asks again: notes may come from another device. */
 const FRESH_MS = 10 * 60 * 1000
 
+const isPaths = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((path) => typeof path === 'string')
+
 /** Who is signed in, by what a page of the service was told last. */
 function reader() {
   const told = JSON.parse(localStorage.getItem(HINT) ?? 'null')
@@ -24,10 +27,11 @@ function reader() {
 
 /** What is known of whoever is signed in now; null for nothing. */
 function known(): Noted | null {
-  const kept: Noted | null = JSON.parse(
-    sessionStorage.getItem(NOTED_SLIDES) ?? 'null',
-  )
-  return kept && kept.of === reader() ? kept : null
+  const kept = JSON.parse(sessionStorage.getItem(NOTED_SLIDES) ?? 'null')
+  // The tab may hold that of an older service, or of someone else.
+  const isWhole =
+    typeof kept?.at === 'number' && isPaths(kept.slides) && kept.of === reader()
+  return isWhole ? kept : null
 }
 
 const keep = (noted: Noted) =>
@@ -78,9 +82,11 @@ export async function learnNoted() {
       cache: 'no-store',
       headers: { 'Cache-Control': 'no-store' },
     })
+    // Whoever it was of is signed out.
+    if (response.status === 401) return forgetNoted()
     if (!response.ok) return
-    const { slides }: { slides: string[] } = await response.json()
-    if (of === reader()) keep({ of, at, slides })
+    const { slides }: { slides?: unknown } = await response.json()
+    if (of === reader() && isPaths(slides)) keep({ of, at, slides })
   } catch {}
 }
 
