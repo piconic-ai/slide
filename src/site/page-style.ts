@@ -2241,7 +2241,7 @@ export const pageStyle = html`<style>
     place-items: center;
   }
   .dead-end-mark {
-    --unit: clamp(26px, min(3cqw, 100cqh / 15.5), 80px);
+    --unit: max(26px, min(3cqw, 100cqh / 15.5));
     position: relative;
     display: grid;
     place-items: center;
@@ -2270,15 +2270,16 @@ export const pageStyle = html`<style>
     text-wrap: balance;
   }
   .dead-end-sheet > h1 {
-    font-size: calc(1.5 * var(--unit));
+    font-size: min(1.5 * var(--unit), 120px);
     line-height: 1.18;
   }
   .dead-end-sheet > p {
     font-size: clamp(14px, 0.46 * var(--unit), 24px);
     line-height: 1.6;
   }
-  @media (min-width: 761px) {
-    /* As far as the footer is high. */
+  /* From where the links of the footer end before the disc begins, whatever the
+     height. It goes on as far as the footer is high. */
+  @media (min-width: 880px) {
     .page:has(> .dead-end) {
       margin-bottom: -116px;
     }
@@ -2299,7 +2300,7 @@ export const pageStyle = html`<style>
     }
     .dead-end-sheet {
       gap: calc(0.38 * var(--unit));
-      padding: 0 14px;
+      padding: 6px 14px;
     }
     .dead-end-sheet > h1 {
       font-size: calc(1.42 * var(--unit));

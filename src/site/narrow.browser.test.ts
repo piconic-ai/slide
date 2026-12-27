@@ -245,19 +245,20 @@ test('F03-AC261: Given addresses that lead nowhere on a 320px screen, When they 
         const { mark, sheet, words } = seen
         expect(seen.scrollWidth).toBe(320)
         // The mark is 34 by 27, and the slide in its middle 16 by 9. In a face with
-        // wide letters the sheet may be a line higher, and is as white there.
+        // wide letters the sheet may be a line or two higher, and is as white there.
         expect(sheet.left).toBeGreaterThanOrEqual(0)
         expect(sheet.left - mark.left).toBeCloseTo((mark.width * 9) / 34, 0)
         expect(sheet.width).toBeCloseTo((mark.width * 16) / 34, 0)
         const higher = sheet.height - mark.height / 3
         expect(higher).toBeGreaterThan(-1)
-        expect(higher).toBeLessThan(24)
+        expect(higher).toBeLessThan(40)
         expect(words).toHaveLength(3)
         for (const word of words) {
           expect(word.left).toBeGreaterThan(sheet.left)
           expect(word.right).toBeLessThan(sheet.right)
           expect(word.top).toBeGreaterThanOrEqual(sheet.top)
-          expect(word.bottom).toBeLessThanOrEqual(sheet.bottom)
+          // White is left between the button and the disc under it.
+          expect(word.bottom).toBeLessThan(sheet.bottom - 5)
         }
       }
   } finally {
