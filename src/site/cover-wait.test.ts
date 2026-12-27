@@ -11,15 +11,14 @@ test('F03-AC260: Given the styles of a slide that waits for its cover, When they
     'cover-waits',
     'cover-beats',
     'cover-names',
-    'cover-grounds',
     'cover-lands',
   ])
   for (const [, name, frames] of moving)
     for (const [, property] of frames!.matchAll(/^\s*([\w-]+):/gm))
       expect(property).toMatch(
-        name === 'cover-grounds'
-          ? /^background-color$/
-          : /^(transform|opacity|visibility|animation-timing-function)$/,
+        name === 'cover-names'
+          ? /^color$/
+          : /^(transform|opacity|animation-timing-function)$/,
       )
   const beats = [...css.matchAll(/cover-beats 1\.3s/g)]
   expect(beats).toHaveLength(1)

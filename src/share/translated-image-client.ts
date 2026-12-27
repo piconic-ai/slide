@@ -59,6 +59,15 @@ function loaded(image: HTMLImageElement) {
   return image.complete && image.naturalWidth > 0 && !image.hidden
 }
 
+/**
+ * Whether a cover has not come to rest: its slide comes forward with it first
+ * (src/site/cover-wait.css). Nobody says so where that script is not there.
+ */
+const isComing = ({ parentElement: holder }: HTMLImageElement) =>
+  holder?.dataset.holdName !== undefined &&
+  holder.dataset.loaded === undefined &&
+  document.documentElement.dataset.covers !== undefined
+
 function changed(state: State, record: MutationRecord) {
   const { original } = state
   if (record.type === 'childList')
@@ -330,15 +339,15 @@ export function watchTranslatedImages(
       layer.src = slot.url
       await layer.decode()
       if (!live(slot)) return
+      const cover = () => {
+        if (!live(slot)) return
+        const { original } = slot
+        if (isComing(original)) return void requestAnimationFrame(cover)
+        ;(original as ChildNode).after(layer)
+        states.set(original, { ...slot, kind: 'ready', layer })
+      }
       // Give even a cached original a chance to paint before covering it.
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          if (!live(slot)) return
-          const { original } = slot
-          ;(original as ChildNode).after(layer)
-          states.set(original, { ...slot, kind: 'ready', layer })
-        })
-      })
+      requestAnimationFrame(() => requestAnimationFrame(cover))
     } catch {
       if (live(slot))
         states.set(slot.original, {

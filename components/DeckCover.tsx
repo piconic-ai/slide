@@ -22,7 +22,8 @@ export function DeckCover(props: {
         <img
           data-cover=""
           src={props.coverUrl}
-          alt=""
+          alt={props.holdName ? props.name : ''}
+          aria-hidden={props.holdName ? 'true' : undefined}
           loading="lazy"
           referrerpolicy="no-referrer"
         />

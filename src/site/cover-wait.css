@@ -112,24 +112,19 @@
   > img[data-cover] {
   opacity: 0;
 }
-/* Without it, nothing would tell that a cover has failed: after 10s the name stands
-   there on the ground it is written for, under the cover if that has come. */
-:root:not([data-covers])
-  [data-hold-name]
-  > :is(.slide-title, .deck-cover-name) {
-  animation: cover-names 0s 10s forwards;
+/* Without it, nothing would tell that a cover has failed. Then the browser writes the
+   name in its place, which is seen after 10s: some write it already while the cover
+   is on its way. */
+[data-hold-name] > img[data-cover] {
+  color: transparent;
+  font: 700 clamp(9px, 9cqi, 26px) / 1.4 var(--font-sans);
 }
-:root:not([data-covers]) .deck-cover[data-hold-name] {
-  animation: cover-grounds 0s 10s forwards;
+:root:not([data-covers]) [data-hold-name] > img[data-cover] {
+  animation: cover-names 0s 10s forwards;
 }
 @keyframes cover-names {
   to {
-    visibility: visible;
-  }
-}
-@keyframes cover-grounds {
-  to {
-    background-color: var(--stage);
+    color: var(--foreground);
   }
 }
 

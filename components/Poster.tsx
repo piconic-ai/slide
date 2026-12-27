@@ -55,7 +55,8 @@ export function Poster(props: {
                   <img
                     data-cover=""
                     {...smallCoverSources(slide.cover, sizes)}
-                    alt=""
+                    alt={slide.title}
+                    aria-hidden="true"
                     loading={n < atOnce ? undefined : 'lazy'}
                     decoding="async"
                     referrerpolicy="no-referrer"
