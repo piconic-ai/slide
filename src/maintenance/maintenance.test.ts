@@ -144,6 +144,22 @@ test('F38-AC28: Given the English screen, When a page is asked for, Then the mai
   expect(page).toContain('The service is stopped for database maintenance.')
 })
 
+test.each([
+  ['/link/example.com/a?b=c&lang=ja', '/link'],
+  ['/view/slides.example/6?lang=ja', '/view'],
+  ['/@alice/slides.example/6?lang=ja', '/view'],
+])(
+  'F03-AC251, F45-AC59: Given maintenance and %s, whose query is the link’s own, When its other language is followed, Then the page is in that language and still leads back to the same link',
+  async (path, way) => {
+    const env = withoutData({ MAINTENANCE: HELD })
+    const page = await (await get(path, env)).text()
+    const english = /href="([^"]*)" lang="en"/.exec(page)?.[1]
+    const to = `${way}?${new URLSearchParams({ to: path, lang: 'en' })}`
+    expect(english).toBe(to.replaceAll('&', '&amp;'))
+    expect(await (await get(to, env)).text()).toContain('<html lang="en"')
+  },
+)
+
 test('F38-AC13 F38-AC23: Given the API, When it is asked for, Then the 503 is JSON with the end and the reason, and the same headers', async () => {
   const response = await get('/api/slides', withoutData({ MAINTENANCE: HELD }))
   expect(response.status).toBe(503)

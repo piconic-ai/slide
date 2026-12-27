@@ -8,10 +8,15 @@ import { LOGO_SVG } from '../src/site/logo'
 
 import { SIGN_IN_PATH } from '../src/site/header'
 import { UPLOAD_MARK } from '../src/site/upload-mark'
+import { LanguageMenu } from './LanguageMenu'
 
 /** Previously served document shells use the data attributes with their account script. */
 export function SiteHeader(props: {
   lang: Lang
+  /** The page as the reader has it, for the way to it in another language. */
+  url: URL
+  /** Whether the router brings the next page. */
+  routed?: boolean
   account?: 'shown' | 'none'
   /** The way to /upload, which its own page and the viewer do without. */
   upload?: 'shown' | 'none'
@@ -26,6 +31,7 @@ export function SiteHeader(props: {
           {logo}
         </a>
       </div>
+      <LanguageMenu lang={props.lang} url={props.url} routed={props.routed} />
       {props.account !== 'none' && props.upload !== 'none' && (
         <a className="button-primary to-upload" href={routeOf('GET /upload')}>
           <svg viewBox="0 0 28 28" aria-hidden="true">

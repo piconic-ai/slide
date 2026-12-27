@@ -292,13 +292,6 @@ window.slidePage = {
 }
 function pointLanguageLink(link, url) {
   const lang = link.getAttribute('hreflang')
-  // Under /link/ the whole query is the link's own, `lang` included, so
-  // the switch goes through /link, which keeps the choice and comes back.
-  if (url.pathname.startsWith('/link/')) {
-    const to = url.pathname + url.search
-    link.href = `/link?${new URLSearchParams({ to, lang })}`
-    return
-  }
   if (
     url.pathname.startsWith('/@') &&
     ['new', 'card'].includes(url.searchParams.get('sticky'))
@@ -307,23 +300,6 @@ function pointLanguageLink(link, url) {
   url.searchParams.set('lang', lang)
   link.href = url.pathname + url.search
 }
-// The language switcher in the footer stays through a move between pages,
-// so it is pointed at the page now on screen when it is used. Without
-// scripts its links already name the page they were drawn for.
-document.addEventListener(
-  'click',
-  (event) => {
-    const link = event.target.closest?.('a[hreflang]')
-    if (
-      !link ||
-      !link.closest('.site-footer') ||
-      link.closest('[data-language-links]')
-    )
-      return
-    pointLanguageLink(link, new URL(location.href))
-  },
-  true,
-)
 // Copies the value of the input that a [data-copy] button names, then shows
 // the button's copied face (its .copy-done text, in the page's language), for two
 // seconds. The same text goes to the status line the button names in
@@ -641,7 +617,9 @@ function followSlidesPage(main, page, total) {
   for (const link of document.querySelectorAll('a[data-slide-return]'))
     updateSlideReturn(link, path)
   const current = new URL(path + location.search, location.href)
-  for (const link of document.querySelectorAll('.site-footer a[hreflang]'))
+  for (const link of document.querySelectorAll(
+    '[data-language-links] a[hreflang]',
+  ))
     pointLanguageLink(link, current)
   // Some browsers refuse when slides turn pages faster than they allow.
   try {

@@ -15,7 +15,6 @@
 | `src/routes/link/[...rest].get.ts`、`src/routes/link/index.get.ts` | routes | `GET /link/*`、`GET /link` |
 | `src/links/link-page-store.ts` | store | 鍵からイベントを引く(`findEventIdsByKey`)、Luma の番号から名前への対応(`findAliasedKey`)、ページの読み出し(`readLinkPage`。イベントは `readEventPage`、イベントでないリンクは `readGatheredPage`)、番号から転送先を引く(`findShownEventUrl`)、一覧の行に最初の題名を足す SQL(`firstPublicTitle`)、1 本のスライドの関連リンクのうちページの出ているもの(`listShownLinks`) |
 | `src/links/link-missing-page.tsx` | pages | 「まだありません」のページ(F45-AC40、F45-AC29) |
-| `public/share.js` | ブラウザー | フッターの言語の切り替えの行き先を、`/link/…` では `/link?to=…` にする |
 | `src/links/link-page.tsx` | pages | ページ(`linkPageBody`、`linkPageTitle`) |
 | `src/links/link-heading.ts` | 純粋 | 見出し(`headingOf`)、サイト名(`siteNameOf`)、元のページへのリンクの文と行き先(`sourceLinkTextOf`、`sourceOf`) |
 | `src/routes/events/[id].get.ts` | routes | `GET /events/:id` の 301 |
@@ -107,7 +106,7 @@ SQL は `src/links/url-rules.ts` の規則を写したものである。`gathere
 
 `GET /link/*`(`src/routes/link/[...rest].get.ts`)は、次の順で答える(F45-AC13 の順)。
 
-1. `new URL(c.req.url)` の `pathname` と `search` から、`/link/` の後ろを取り、`parseLinkPath` で読む。断られたものは、共通の 404 のページ(`errorPage`)で答える。入れられた文字列は、本文にも href にも出さない。フッターの言語の切り替えは `/link?lang=…` を指す。
+1. `new URL(c.req.url)` の `pathname` と `search` から、`/link/` の後ろを取り、`parseLinkPath` で読む。断られたものは、共通の 404 のページ(`errorPage`)で答える。入れられた文字列は、本文にも href にも出さない。ヘッダーの言語の切り替えは `/link?lang=…` を指す。
 2. ほかのサイトの URL(イベントの形でないもの)は、転送の前に、書かれた URL の鍵(`eventKey`)でイベントを引く。一般公開中のスライドのあるイベントが見つかれば、届いた書き方が `eventRest` と違うときは `/link/<eventRest>` へ 301 し、同じならイベントのページを 200 で出す。見つからないとき(イベントが無い、一般公開中のスライドが無い)は、次へ進む。だれも入れていない URL と応答が同じになる。
 3. 届いた書き方が正規の形と違えば、`/link/<正規の形>` へ 301(F45-AC31)。
 4. イベントの形の URL で、`luma_event_aliases` に対応があれば、名前の URL の `/link/…` へ 301(F45-AC26)。
@@ -115,7 +114,7 @@ SQL は `src/links/url-rules.ts` の規則を写したものである。`gathere
 6. 集める鍵で、イベントでないリンクのページを引く(`readGatheredPage`。link7)。
 7. どれにも当たらなければ、「まだありません」のページを 404 で出す(F45-AC40)。URL は `<p>` の文字で出し、リンクにしない(F45-AC29)。
 
-- イベントのページのフッターの言語の切り替えは、`/link?to=/link/<eventRest>` を指す。`GET /link` は、`to` が `eventRest` の書き方ならそこへ、ほかは正規の形へ戻す。
+- イベントのページのヘッダーの言語の切り替えは、`/link?to=/link/<eventRest>` を指す。`GET /link` は、`to` が `eventRest` の書き方ならそこへ、ほかは正規の形へ戻す。
 - 404 は、どちらも `screen_error` として数える(F40-AC14。`screen` は `/link/*`、`/link`)。
 - 検索: `isIndexablePath` は `/link/` で始まる path を載せてよいとする(F45-AC36)。`noindexPrivate` は 200 と 304 だけを通すので、404 と 301 には `X-Robots-Tag: noindex, nofollow` が付く。
 - 予約語: `link` を `ROUTE_HANDLES` に足した(F30-AC74)。`events` は、経路が残るので、残している。
@@ -370,10 +369,10 @@ Pullfrog のレビューの指摘(#738、#741、#745、#746、#751、#752)を受
 
 `/link/…` のクエリは、`lang` を含めて、すべてリンク先の URL のものとして読む(F45-AC33)。`src/site/lang.ts` は、path が `/link/` で始まるとき、クエリを読まない検出(cookie、`Accept-Language` の順)を使い、cookie を書かない。[画面の言語](i18n.md)にも書いた。
 
-フッターの切り替えは `/link?to=<正規の path>&lang=…` を経由して戻る(F45-AC34)。
+ヘッダーの切り替えは `/link?to=<正規の path>&lang=…` を経由して戻る(F45-AC59)。
 
-- サーバーは、`servicePage` に渡すフッターの URL を `/link?to=…` にする。`langHref` と `SiteFooter`(`components/SiteFooter.tsx`)は変えていない。
-- `public/share.js` は、フッターの切り替えを押したとき、行き先を「いま開いているページに `lang` を付けたもの」に書き換える。`/link/…` では、これが `lang` をリンク先のクエリに足してしまう(別の URL のページになる)ので、`/link?to=<いまの path とクエリ>&lang=…` に書き換える。
+- サーバーは、`servicePage` に渡す切り替え用の URL(`languageSwitchUrl`)を `/link?to=…` にする。`langHref` と `LanguageMenu`(`components/LanguageMenu.tsx`)に、特例はない。
+- 画面を移ったときは、router が、切り替えのリンクも新しいページのものに差し替える。ブラウザーで行き先を組み立てない。組み立てると、`lang` をリンク先のクエリに足してしまう(別の URL のページになる)ためである。
 - `GET /link` は、言語の middleware が `?lang=` を cookie に書いたあと、`to` を `/link/` の後ろとして `parseLinkPath` で読み、その正規の path へ 302 で戻す。`to` が `/link/` で始まらない、または読めなければ、共通の 404。転送先は必ず `/link/<ホスト名>` で始まるので、ほかのサイトへは転送されない(`//evil.example`、`/link/../…`、`\\` は 404 か、このサイトの `/link/evil.example/…` になる)。
 - Hono では `/link/*` が `/link` にも当たるので、`/link` を先に登録している。
 

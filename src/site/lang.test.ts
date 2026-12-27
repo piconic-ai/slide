@@ -76,7 +76,7 @@ test.each([
   },
 )
 
-test('Given a path that reads as another host, When the footer links the other language, Then the link stays on this site', async () => {
+test('Given a path that reads as another host, When the header links the other language, Then the link stays on this site', async () => {
   const page = await (await get('//evil.example/x')).text()
   expect(page).toContain('href="/evil.example/x?lang=en"')
   expect(page).not.toContain('href="//')
@@ -126,12 +126,10 @@ test.each(['/terms', '/privacy', '/contact', '/missing'])(
   },
 )
 
-test('Given a page in Japanese, When the footer is shown, Then it links to the same page in English', async () => {
+test('Given a page in Japanese, When the header is shown, Then it marks Japanese and links to the same page in English', async () => {
   const page = withoutBfMarks(await (await get('/terms?x=1')).text())
   expect(page).toContain('href="/terms?x=1&amp;lang=en"')
-  expect(page).toMatch(
-    /<strong lang="ja" aria-current="true"\s*>日本語<\/strong/,
-  )
+  expect(page).toMatch(/<span lang="ja" aria-current="true"\s*>日本語<\/span/)
 })
 
 test.each([

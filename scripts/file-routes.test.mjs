@@ -148,7 +148,6 @@ const KNOWN = {
     '/api/session',
     '/auth/logout',
     '/follows',
-    '/link',
     '/login',
     '/mutes',
     '/my/communities',

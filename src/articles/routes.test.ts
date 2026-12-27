@@ -394,7 +394,7 @@ test('F26-AC27: Given another author’s slides and slides that do not exist, Wh
   expect(await answers('nothing')).toEqual([404, 404, 404, 404, 404, 404, 404])
   const foreign = await get('/my/slides/theirs/article')
   const unknown = await get('/my/slides/nothing/article')
-  // The pages differ only where the footer's language link names the address.
+  // The pages differ only where the header's language link names the address.
   const [a, b] = [
     (await foreign.text()).replaceAll('theirs', 'X'),
     (await unknown.text()).replaceAll('nothing', 'X'),

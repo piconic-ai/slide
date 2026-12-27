@@ -8,7 +8,7 @@ import {
 } from '../../links/link-page-shared-routes'
 
 /**
- * Where the footer's language switch of a page of links lands (F45-AC34).
+ * Where the header's language switch of a page of links lands (F45-AC59).
  * The language middleware has kept `?lang=`; this sends the reader back.
  * `to` is read as a page of links and answered with its one path, which
  * starts `/link/<host>`: nothing else, so no other site, is led to.

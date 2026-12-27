@@ -3,7 +3,7 @@ import { defineHandler } from '@/zero/server'
 import { externalDocumentKey } from '../../communities/external-document'
 import { parseExternalSharePath } from '../../external-slides/share-path'
 
-// The source owns the viewer query, so the footer changes language on /view.
+// The source owns the viewer query, so the header changes language on /view.
 export default defineHandler((c) => {
   const to = c.req.query('to')
   if (!to || !to.startsWith('/') || to.startsWith('//')) return c.notFound()

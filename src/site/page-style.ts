@@ -454,7 +454,7 @@ export const pageStyle = html`<style>
     max-width: 100%;
     height: auto;
   }
-  .site-header :is(.to-upload, .bell) svg {
+  .site-header :is(.to-upload, .bell, .language) svg {
     flex: none;
     fill: none;
     stroke: currentColor;
@@ -470,10 +470,74 @@ export const pageStyle = html`<style>
     margin: -2px -1px 0 -4px;
     stroke-width: 3.4;
   }
+  /* A globe, and beside it the name of the language on screen. */
+  .site-header .language {
+    flex: none;
+  }
+  .site-header .language summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 10px;
+    border-radius: var(--radius-full);
+    font: 700 var(--text-note) / 1.2 var(--font-head);
+    list-style: none;
+    cursor: pointer;
+  }
+  .site-header .language summary svg {
+    width: 28px;
+    height: 28px;
+    stroke-width: 2.6;
+  }
+  .site-header .language .menu-items {
+    margin: 0;
+    max-height: calc(100svh - 72px);
+    box-sizing: border-box;
+    overflow-y: auto;
+    list-style: none;
+  }
+  /* Each name in the face of the device: an English page would load the Japanese
+     file for the word 日本語, and the service has none for other scripts. */
+  .site-header .language .menu-items :is(a, span) {
+    padding-left: 38px;
+    font-family: var(--font-sans);
+  }
+  .site-header .language .menu-items span {
+    background: var(--secondary);
+    cursor: default;
+  }
+  .site-header .language .menu-items span::before {
+    content: '';
+    width: 7px;
+    height: 14px;
+    margin: -4px 11.4px 0 -21px;
+    border: solid currentColor;
+    border-width: 0 2.6px 2.6px 0;
+    rotate: 45deg;
+  }
   /* Only the mark shows; the word is still read out. */
   @media (max-width: 760px) {
     .site-header {
+      position: relative;
       gap: 4px;
+    }
+    .site-header .language summary {
+      width: 44px;
+      justify-content: center;
+      padding: 0;
+    }
+    .site-header .language summary span {
+      display: none;
+    }
+    /* It hangs from the right end of the header, not from the globe, which is
+       too far to the left for it on a narrow phone. */
+    .site-header .language .menu {
+      position: static;
+    }
+    .site-header .language .menu-items {
+      top: 60px;
+      right: var(--pad);
     }
     /* With the gap, what the logo needs around it. */
     .site-header .brand-room {
@@ -519,10 +583,10 @@ export const pageStyle = html`<style>
     gap: 8px;
     min-height: 44px;
   }
-  /* And the width of the wider of the two, the way to sign in, or the way to
-     upload would move once it is known who is here. */
+  /* And the width of the wider of the two, the way to sign in, or what stands
+     before it would move once it is known who is here. */
   @media (scripting: enabled) {
-    .site-header .to-upload ~ .account {
+    .site-header .account {
       justify-content: flex-end;
       min-width: 104px;
     }
@@ -595,7 +659,7 @@ export const pageStyle = html`<style>
     height: 100%;
     object-fit: cover;
   }
-  .site-header .avatar::-webkit-details-marker {
+  .site-header summary::-webkit-details-marker {
     display: none;
   }
   .site-header .menu {
@@ -618,6 +682,7 @@ export const pageStyle = html`<style>
     border-top: 1px solid var(--border);
   }
   .site-header .menu-items a,
+  .site-header .menu-items span,
   .site-header .menu-items button {
     display: flex;
     align-items: center;
@@ -638,28 +703,20 @@ export const pageStyle = html`<style>
   .site-header .menu-items button:hover {
     background: var(--secondary);
   }
-  /* Links in a row, the language choice at the row's right end. */
+  /* Links in a row, and in a second where they do not fit. The icon ends the
+     first, and never stands in a line alone. */
   .site-footer {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
     gap: 0 20px;
     margin-top: 24px;
     padding: 24px var(--pad);
     font: 700 var(--text-note) / 1.7 var(--font-head);
   }
-  /* The languages stay in the device's face: an English page would load the
-     Japanese file for the word 日本語. */
-  .site-footer p {
-    font: 400 var(--text-note) / 1.7 var(--font-sans);
-  }
   .site-footer nav {
     display: flex;
     flex-wrap: wrap;
     gap: 0 20px;
-  }
-  .site-footer p {
-    margin: 0 0 0 auto;
+    min-width: 0;
   }
   .site-footer a {
     display: inline-flex;
@@ -674,6 +731,8 @@ export const pageStyle = html`<style>
   /* The icon alone: a 44px square to press, which stands as far from the words
      and from the edge as what is drawn in it; no underline on a mark. */
   .site-footer a.github-link {
+    flex: none;
+    align-self: flex-start;
     justify-content: center;
     min-width: 44px;
     margin-inline: -12px;
@@ -681,12 +740,10 @@ export const pageStyle = html`<style>
   .site-footer a.github-link:hover {
     text-decoration: none;
   }
-  .site-footer strong {
-    color: var(--foreground);
-  }
-  @media (max-width: 599px) {
-    .site-footer p {
-      margin-left: 0;
+  @media (max-width: 760px) {
+    .site-footer,
+    .site-footer nav {
+      column-gap: 14px;
     }
   }
   .card-title {

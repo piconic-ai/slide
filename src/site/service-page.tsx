@@ -69,7 +69,11 @@ export async function servicePage(
           )}
         </head>
         <body data-colours={options.colours}>
-          {await serviceHeader(lang, options.account, options.upload)}
+          {await serviceHeader(lang, url, {
+            account: options.account,
+            upload: options.upload,
+            routed: !options.fullNavigation,
+          })}
           <main bf-region={options.fullNavigation ? undefined : 'page'}>
             <div
               class={['page', `page-${width}`, options.pageClass]
@@ -79,7 +83,7 @@ export async function servicePage(
               {await body}
             </div>
           </main>
-          <SiteFooter lang={lang} url={url} routed={!options.fullNavigation} />
+          <SiteFooter lang={lang} />
           <BfScripts />
         </body>
       </html>

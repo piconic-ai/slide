@@ -130,6 +130,21 @@ test('Given a shared visitor home, when another visitor requests its language or
   }
 })
 
+test('F03-AC251: Given a visitor who gets the page that all visitors share, When it is made and when it is there already, Then its way to the other language is one that they can follow, and back', async () => {
+  const cache = transport()
+  for (const kept of ['MISS', 'HIT']) {
+    const page = await cache.get()
+    expect(page.headers.get('X-Home-Cache')).toBe(kept)
+    const header = (await page.text()).split('</header>')[0]!
+    const links = [...header.matchAll(/href="([^"]*)" lang="[a-z]+" hreflang/g)]
+    expect(links.map(([, to]) => to)).toEqual(['/?lang=en'])
+  }
+  const english = await cache.get('/?lang=en')
+  expect(english.status).toBe(200)
+  const header = (await english.text()).split('</header>')[0]
+  expect(header).toContain('href="/?lang=ja"')
+})
+
 test('Given a deployment with a fresh build ID, when the visitor sends the previous validator, then the new HTML uses a different key and validator', async () => {
   const previous = transport()
   const first = await previous.get()

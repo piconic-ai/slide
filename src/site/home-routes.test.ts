@@ -52,6 +52,16 @@ test('Given the built top page, When it is requested, Then the initial HTML is s
     expect(page).not.toContain(gone)
 })
 
+test('F03-AC251: Given the top page asked for with a query, When it is opened, Then the way to the other language keeps the query, but not how much the page showed', async () => {
+  const response = await server.fetch(
+    new Request(`${TEST_ORIGIN}/?ref=a%26b&more=ps&lang=ja`),
+    env,
+  )
+  const header = (await response.text()).split('</header>')[0]
+  expect(header).toContain('href="/?ref=a%26b&amp;lang=en"')
+  expect(await (await get()).text()).toContain('href="/?lang=en"')
+})
+
 test('F03-AC242: Given the top page, When its address is shared, Then it is named after the service and shown by the picture of the logo', async () => {
   const page = await (await get()).text()
   const said = (property: string) =>

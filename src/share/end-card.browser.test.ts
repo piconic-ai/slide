@@ -258,7 +258,7 @@ test('F48-AC42: Given a visitor on the last page, when they press into the memo 
     await dialog(page).waitFor({ timeout: 500 })
     expect(
       await page
-        .locator('.site-footer a[hreflang]')
+        .locator('.language a[hreflang]')
         .evaluateAll((links) =>
           links.every((link) => !link.getAttribute('href')?.includes('sticky')),
         ),

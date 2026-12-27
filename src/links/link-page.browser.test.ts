@@ -125,10 +125,11 @@ test('F45-AC31: Given an address pasted whole after /link/, When a browser opens
   expect(page.url()).toBe(`${TEST_ORIGIN}/link/connpass.com/event/410635`)
 })
 
-test("F45-AC34: Given a /link/ page whose address has its own lang, When the footer's English is pressed, Then the same page is shown in English and the address keeps its query", async () => {
+test('F45-AC59: Given a /link/ page whose address has its own lang, When English is chosen in the header, Then the same page is shown in English and the address keeps its query', async () => {
   const path = '/link/example.com/a?b=%E3%81%82&lang=ja'
   const { page } = await open(path)
-  await page.locator('.site-footer a[hreflang="en"]').click()
+  await page.locator('.language summary').click()
+  await page.locator('.language a[hreflang="en"]').click()
   await expect
     .poll(() => page.locator('html').getAttribute('lang'), SETTLE)
     .toBe('en')
@@ -138,13 +139,14 @@ test("F45-AC34: Given a /link/ page whose address has its own lang, When the foo
   )
 })
 
-test('F45-AC34: Without JavaScript, the language link keeps the complete gathering address and omits a refused address', async () => {
+test('F45-AC59: Without JavaScript, the language link keeps the complete gathering address and omits a refused address', async () => {
   const path = '/link/example.com/a?b=%E3%81%82&lang=ja'
   const { page } = await open(path, { javaScriptEnabled: false })
-  const english = page.locator('.site-footer a[hreflang="en"]')
+  const english = page.locator('.language a[hreflang="en"]')
   expect(await english.getAttribute('href')).toBe(
     `/link?${new URLSearchParams({ to: path, lang: 'en' })}`,
   )
+  await page.locator('.language summary').click()
   await english.click()
   await expect
     .poll(() => page.locator('html').getAttribute('lang'), SETTLE)
@@ -157,7 +159,7 @@ test('F45-AC34: Without JavaScript, the language link keeps the complete gatheri
   })
   expect(
     await refused.page
-      .locator('.site-footer a[hreflang="en"]')
+      .locator('.language a[hreflang="en"]')
       .getAttribute('href'),
   ).toBe('/link?lang=en')
   await refused.page.context().close()
