@@ -15,33 +15,43 @@ type DeckSnapshot = {
   authorHandle: string
 }
 
+/**
+ * Adds a note, or changes the one this reader has there already, in one
+ * statement. It names none of the indexes that keep one note a page, as Drizzle
+ * would have it do: so it also runs on a database without them, and a later release
+ * can drop them (F48-AC101).
+ */
 async function saveNote(
   database: D1Database,
   values: typeof stickyNotes.$inferInsert,
 ) {
-  const deck = values.target_kind === 'deck'
-  const row = await drizzle(database)
-    .insert(stickyNotes)
-    .values(values)
-    .onConflictDoUpdate({
-      target: deck
-        ? [stickyNotes.user_id, stickyNotes.deck_id, sql`ifnull(page, 0)`]
-        : [stickyNotes.user_id, stickyNotes.external_url],
-      targetWhere: deck
-        ? sql`target_kind = 'deck'`
-        : sql`target_kind = 'external'`,
-      // The title and author are refreshed like a new note's snapshot.
-      set: {
-        note: values.note,
-        color: values.color,
-        slide_title: values.slide_title,
-        author_handle: values.author_handle,
-        slide_slug: values.slide_slug,
-        updated_at: values.updated_at,
-      },
-    })
-    .returning()
-    .get()
+  const row = await drizzle(database).get<
+    typeof stickyNotes.$inferSelect | undefined
+  >(sql`
+    INSERT INTO sticky_notes (
+      id, user_id, target_kind, deck_id, external_url, page, note, color,
+      slide_title, author_handle, slide_slug, created_at, updated_at
+    ) VALUES (
+      ${values.id}, ${values.user_id}, ${values.target_kind},
+      ${values.deck_id ?? null}, ${values.external_url ?? null},
+      ${values.page ?? null}, ${values.note}, ${values.color},
+      ${values.slide_title}, ${values.author_handle},
+      ${values.slide_slug ?? null}, ${values.created_at}, ${values.updated_at}
+    )
+    ON CONFLICT DO UPDATE SET
+      note = excluded.note,
+      color = excluded.color,
+      -- Refreshed like a new note's snapshot.
+      slide_title = excluded.slide_title,
+      author_handle = excluded.author_handle,
+      slide_slug = excluded.slide_slug,
+      updated_at = excluded.updated_at
+    WHERE user_id = excluded.user_id
+      AND deck_id IS excluded.deck_id
+      AND external_url IS excluded.external_url
+      AND page IS excluded.page
+    RETURNING *`)
+  if (!row) throw new Error('A sticky note was neither added nor changed')
   return toStickyNoteView(row)
 }
 
