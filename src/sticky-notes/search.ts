@@ -9,15 +9,18 @@ export const searchedWords = (typed: string | undefined) =>
 export function noteSays(words: string) {
   const sought = words.toLowerCase()
   const matches = (text: string) => text.toLowerCase().includes(sought)
-  // A handle is shown with its "@", so a word may carry it.
-  const handle = (text: string) =>
-    text !== '' && matches(text.replace(/^(?!@)/, '@'))
-  return ({ note, slide, look }: ListNote) =>
-    matches(note) ||
-    (slide.kind !== 'hidden' &&
-      (matches(slide.title) ||
-        // As the list names who spoke, which is more than their handle.
-        (look.kind === 'open' && matches(look.slide.under?.name ?? '')) ||
-        handle(slide.author) ||
-        ('handle' in slide && handle(slide.handle))))
+  return (row: ListNote) => {
+    const { note, slide, look } = row
+    if (matches(note)) return true
+    if (slide.kind === 'hidden') return false
+    return (
+      matches(slide.title) ||
+      // As the list names who spoke, which is more than their handle.
+      (look.kind === 'open' && matches(look.slide.under?.name ?? '')) ||
+      // A handle is shown with its "@", so a word may carry it. Of slides on
+      // another site it is what a community wrote, or has its "@" already.
+      matches(('deckId' in row ? '@' : '') + slide.author) ||
+      ('handle' in slide && matches('@' + slide.handle))
+    )
+  }
 }

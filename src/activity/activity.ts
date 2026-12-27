@@ -134,24 +134,27 @@ export function takeDays(days: readonly Day[], most: number, after?: string) {
 }
 
 /**
- * Where most of the slides that were noted on a day had been presented (F54-AC4).
- * Of two with as many, it is the one whose slide was noted first. A slide that
- * nobody can read any more counts for none.
+ * Where most of the slides that were noted on each day had been presented
+ * (F54-AC4). Of two with as many, it is the one whose slide was noted first. A
+ * slide that nobody can read any more counts for none.
  */
-export function gatheringOf(
+export function gatheringsByDay(
   notes: readonly ListNote[],
-  day: string,
   presentedAt: ReadonlyMap<string, PresentedAt>,
-): PresentedAt | null {
-  const places = notedSlides(notes)
-    .filter((slide) => dayOf(slide) === day)
+): ReadonlyMap<string, PresentedAt> {
+  const placed = notedSlides(notes)
     .toSorted(byTime)
-    .flatMap(({ notes: [{ look }] }) => {
+    .flatMap((slide) => {
+      const [{ look }] = slide.notes
       const deckId = look.kind === 'open' ? look.deckId : null
       const place = deckId === null ? undefined : presentedAt.get(deckId)
-      return place ? [place] : []
+      return place ? [{ at: slide.at, place }] : []
     })
-  const groups = [...Map.groupBy(places, ({ url }) => url).values()]
-  const most = Math.max(...groups.map((group) => group.length))
-  return groups.find((group) => group.length === most)?.[0] ?? null
+  return new Map(
+    Array.from(Map.groupBy(placed, dayOf), ([day, slides]) => {
+      const groups = [...Map.groupBy(slides, ({ place }) => place.url).values()]
+      const most = Math.max(...groups.map((group) => group.length))
+      return [day, groups.find((group) => group.length === most)![0]!.place]
+    }),
+  )
 }
