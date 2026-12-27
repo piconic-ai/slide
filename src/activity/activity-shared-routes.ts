@@ -1,7 +1,7 @@
 import type { Context } from 'hono'
 import type { Owner } from '../auth/owner-session'
 import { langOf } from '../site/lang'
-import { daysOf, gatheringOf, takeDays } from './activity'
+import { daysOf, gatheringsByDay, takeDays } from './activity'
 import { readDeeds } from './activity-store'
 import { dayView, showsMemos } from './day-view'
 import type { ActivityQuery } from './query'
@@ -19,13 +19,14 @@ export async function readDays<E extends { Bindings: Env }>(
     origin: c.env.PUBLIC_ORIGIN ?? new URL(c.req.url).origin,
   })
   const { days, more } = takeDays(daysOf(deeds, query), most, after)
+  const gatherings = gatheringsByDay(deeds.notes, presentedAt)
   const how = { memos: showsMemos(query), lang: langOf(c), now: Date.now() }
   return {
     deeds,
     days: days.map((day) =>
       dayView(day, {
         ...how,
-        place: gatheringOf(deeds.notes, day.key, presentedAt),
+        place: gatherings.get(day.key) ?? null,
       }),
     ),
     next: more ? days.at(-1)!.key : null,
