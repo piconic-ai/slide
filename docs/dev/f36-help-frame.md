@@ -254,7 +254,7 @@ H1 の枠に、このスコープで増えた機能の記事を足した。URL �
 | 設定「ブロックとミュート」 | `safety/block-vs-mute` |
 | 設定「アカウント」の退会 | `account/before-leaving` |
 | スライドの編集「ダウンロード」 | `account/export-slide` |
-| スライドの編集「公開」 | `slides/replace` |
+| スライドの編集「公開」 | `slides`(「スライドを置く・直す」の記事の一覧) |
 | スライドの編集(運営が非表示にしているとき) | `safety/hidden-slide` |
 | コミュニティの編集 | `community/community-admins` |
 | AI エージェントの接続の許可 | `agent/capabilities` |

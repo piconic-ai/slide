@@ -234,6 +234,7 @@
 }
 .deck-page .help-mark {
   position: static;
+  flex: none;
 }
 .edit-row-body {
   display: flex;
@@ -325,6 +326,14 @@
   }
   .edit-items {
     --name: 100px;
+  }
+  /* "Publishing" with its help beside it. */
+  .edit-items:lang(en) {
+    --name: 126px;
+  }
+  /* An address has the whole width, under its name. */
+  .edit-row:has(.copy-row) {
+    grid-template-columns: minmax(0, 1fr);
   }
   .edit-item > summary,
   .edit-row {
