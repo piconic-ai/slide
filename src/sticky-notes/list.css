@@ -104,7 +104,6 @@
 }
 .note-chip:not([data-color]) {
   width: auto;
-  height: 40px;
   margin-inline-end: 6px;
   padding-inline: 18px;
   border: var(--line) solid var(--foreground);
@@ -113,6 +112,16 @@
 .note-chip:not([data-color])[aria-current] {
   background: var(--primary);
   color: var(--primary-foreground);
+}
+/* A disc says nothing but its color, which stays where the system chooses the rest. */
+@media (forced-colors: active) {
+  .note-chip[data-color]::before {
+    forced-color-adjust: none;
+  }
+  .note-chip[data-color][aria-current]::before {
+    border-color: CanvasText;
+    box-shadow: inset 0 0 0 3px Canvas;
+  }
 }
 /* A paper reaches past its cover, and the screen does not begin to scroll
    sideways for one. */
@@ -181,8 +190,10 @@ main:has(.note-entries) {
   text-align: start;
   overflow-wrap: anywhere;
 }
+/* No lower than its shape, and as high as its lines, which end in "…" at the last. */
 .note-paper {
   display: grid;
+  grid-template-rows: max-content;
   align-content: start;
   align-self: end;
   justify-self: end;
@@ -190,10 +201,12 @@ main:has(.note-entries) {
   aspect-ratio: 178 / 96;
   margin: 0 -14px 12px 0;
   padding: 13px 15px;
-  outline: 1.5px solid var(--border);
-  outline-offset: -1.5px;
   word-break: auto-phrase;
   transform: rotate(2deg);
+}
+.note-paper:not(:focus-visible) {
+  outline: 1.5px solid var(--border);
+  outline-offset: -1.5px;
 }
 .note-entry:nth-child(even) > .note-sheet .note-paper {
   transform: rotate(-2.4deg);
@@ -210,7 +223,11 @@ main:has(.note-entries) {
   line-clamp: 5;
   white-space: pre-line;
 }
-/* A note that cannot be opened any more has to be read as it is: whole. */
+/* A note that cannot be opened any more has to be read as it is: whole, and under
+   the line which says why. */
+.note-gone + .note-sheet > .note-paper {
+  margin-top: 52px;
+}
 .note-gone + .note-sheet > .note-paper > span {
   display: block;
 }
@@ -238,15 +255,19 @@ button.note-paper {
 .note-paper[hidden] {
   display: none;
 }
+/* The title gives way first, down to a few letters; then the rest takes another line. */
 .note-of {
   grid-area: 2 / 1;
   display: flex;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 0 14px;
   min-width: 0;
   margin: 0;
   font: 700 var(--text-label) / 1.4 var(--font-head);
 }
 .note-of > strong {
+  flex: 1 1 6em;
+  max-width: max-content;
   overflow: hidden;
   font-weight: inherit;
   text-overflow: ellipsis;

@@ -192,10 +192,19 @@ test('F48-AC93 F48-AC94 F48-AC96 F48-AC97 F48-AC61: Given notes on the list, whe
         all.map((el) => el.getBoundingClientRect().toJSON() as DOMRect),
       )
     expect(new Set(chips.map(({ y, height }) => y + height / 2)).size).toBe(1)
-    for (const { width, right } of chips) {
+    for (const { width, height, right } of chips) {
       expect(width).toBeGreaterThanOrEqual(44)
+      expect(height).toBeGreaterThanOrEqual(44)
       expect(right).toBeLessThanOrEqual(320)
     }
+    // The colors are told apart where the system chooses all others.
+    await page.emulateMedia({ forcedColors: 'active' })
+    const discs = await page
+      .locator('.note-chip[data-color]')
+      .evaluateAll((all) =>
+        all.map((el) => getComputedStyle(el, '::before').backgroundColor),
+      )
+    expect(new Set(discs).size).toBe(5)
   } finally {
     await context.close()
   }
@@ -218,6 +227,16 @@ test('F48-AC96 F48-AC78: the preview menu can reopen the editor by keyboard and 
     const edit = entry.getByRole('menuitem', {
       name: /Edit text|テキストを編集/,
     })
+    // The keyboard goes from the cover to its paper, and shows that it is there.
+    const paper = entry.locator('button.note-paper')
+    const outline = () => paper.evaluate((el) => getComputedStyle(el).outline)
+    const usual = await outline()
+    await entry.locator('.note-image').focus()
+    await page.keyboard.press('Tab')
+    expect(await paper.evaluate((el) => el === document.activeElement)).toBe(
+      true,
+    )
+    expect(await outline()).not.toBe(usual)
     await trigger.click()
     await edit.click()
     await textarea.press('Escape')
@@ -242,6 +261,72 @@ test('F48-AC96 F48-AC78: the preview menu can reopen the editor by keyboard and 
     await expect
       .poll(() => entry.locator('button.note-paper').isVisible())
       .toBe(true)
+  } finally {
+    await context.close()
+  }
+})
+
+test('F48-AC28 F48-AC93: Given notes on slides that are gone, and one on a slide that is not, When they are read at any width, Then no memo is cut without “…”, those that cannot be opened are whole, and nothing lies over the words around them', async () => {
+  const short = '前半部分に書いたことはここまでで、後半の内容は重要です。'
+  const gone = [short, '1\n2\n3\n4\n5\n6\n7', 'あ'.repeat(300)]
+  const seed = (id: string, deckId: string, note: string, now: number) =>
+    createStickyNote(env.DB, {
+      id,
+      userId: OWNER_ID,
+      deck: {
+        deckId,
+        slug: deckId,
+        title: 'A title longer than the line it is on',
+        authorHandle: 'somebody-else',
+      },
+      input: { note, page: 12, color: 'red' },
+      now,
+    })
+  await seed('list-look-short', 'demo', short, 200)
+  for (const [i, note] of gone.entries())
+    await seed('list-look-gone-' + i, 'gone-' + i, note, 300 + i)
+  const context = await browser.newContext()
+  try {
+    const { page } = await openPage(
+      browser,
+      env,
+      '/my/sticky-notes?arrange=newest',
+      { context, cookie },
+    )
+    for (const width of [1280, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 })
+      const cut = await page.locator('.note-paper > span').evaluateAll((all) =>
+        all.filter((words) => {
+          const five = 5 * parseFloat(getComputedStyle(words).lineHeight)
+          const most = words.closest('.note-entry')!.querySelector('.note-gone')
+            ? Infinity
+            : five
+          return words.clientHeight + 1 < Math.min(words.scrollHeight, most)
+        }),
+      )
+      expect(cut).toEqual([])
+      const crossed = await page
+        .locator('.note-entry:has(.note-gone)')
+        .evaluateAll((entries) =>
+          entries.map((entry) => {
+            const box = (part: string) =>
+              entry.querySelector(part)!.getBoundingClientRect()
+            const why = document.createRange()
+            why.selectNodeContents(entry.querySelector('.note-gone')!)
+            return [
+              why.getBoundingClientRect().bottom > box('.note-paper').top,
+              box('.note-paper').bottom > box('.note-of').top,
+              [...entry.querySelectorAll('.note-of > *')].some(
+                (part) =>
+                  part.getBoundingClientRect().right >
+                  box('.note-sheet > form').left,
+              ),
+              box('.note-of > strong').width < 60,
+            ]
+          }),
+        )
+      expect(crossed).toEqual(gone.map(() => [false, false, false, false]))
+    }
   } finally {
     await context.close()
   }
