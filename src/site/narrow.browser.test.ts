@@ -1217,52 +1217,56 @@ test('F21-AC66: Given an older profile document, When the current shared script 
   }
 })
 
-test('F31-AC14: Given the communities tab on a 375px screen, When it settles, Then the recent slides of a community stand two by two in two rows, and the page does not run past the screen', async () => {
+test('F31-AC20: Given the communities tab on a 375px screen, When it settles, Then the newest slides of a community stand in one row, its name is no larger than that of the person, and the page does not run past the screen', async () => {
   const tab = await settled('/@owner/communities', 375, false)
-  const cards = await tab.evaluate(() =>
-    [...document.querySelectorAll('.followed-community .deck-card')].map(
-      (card) => {
-        const box = card.getBoundingClientRect()
-        return { left: Math.round(box.left), top: Math.round(box.top) }
-      },
+  const { tops, names } = await tab.evaluate(() => ({
+    tops: [...document.querySelectorAll('.poster-slides .slide')].map((slide) =>
+      Math.round(slide.getBoundingClientRect().top),
     ),
-  )
-  expect(cards).toHaveLength(4)
-  expect(new Set(cards.map((card) => card.left)).size).toBe(2)
-  expect(new Set(cards.map((card) => card.top)).size).toBe(2)
+    names: ['h1.poster-name > *', '.poster > .poster-name > *'].map((name) =>
+      parseFloat(getComputedStyle(document.querySelector(name)!).fontSize),
+    ),
+  }))
+  expect(tops).toHaveLength(4)
+  expect(new Set(tops).size).toBe(1)
+  expect(names[1]).toBeLessThanOrEqual(names[0]!)
   expect(await tab.evaluate(() => document.documentElement.scrollWidth)).toBe(
     375,
   )
   await tab.close()
 }, 20000)
 
-test.each([['the new communities', '/communities']])(
-  'F03-AC171, F30-AC53: Given the cards of %s at 1280px and 375px, When it settles, Then they stand three across or one across, every card as tall as the others, and nothing runs past the screen',
-  async (_name, path) => {
-    const page = await settled(path, 1280, false)
-    await atBothWidths(page, async (width) => {
-      const boxes = await page.evaluate(() =>
-        [...document.querySelectorAll('.community-card:not(.home-spare)')].map(
-          (card) => {
-            const box = card.getBoundingClientRect()
-            return {
-              left: Math.round(box.left),
-              height: Math.round(box.height),
-            }
-          },
-        ),
-      )
-      expect(boxes, `${width}`).toHaveLength(3)
-      const lefts = new Set(boxes.map((box) => box.left))
-      expect(lefts.size, `${width}`).toBe(width === 1280 ? 3 : 1)
-      expect(new Set(boxes.map((box) => box.height)).size, `${width}`).toBe(1)
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth),
-      ).toBe(width)
-    })
-  },
-  20000,
-)
+test('F03-AC171, F30-AC99: Given the list of communities at 1280px and 375px, When it settles, Then each is a line of its logo, its name and its "+", as large as the line has room for, and nothing runs past the screen', async () => {
+  const page = await settled('/communities', 1280, false)
+  await atBothWidths(page, async (width) => {
+    const lines = await page.evaluate(() =>
+      [...document.querySelectorAll('.community-names > li')].map((line) => {
+        const [logo, name, plus] = [
+          '.community-logo',
+          'a',
+          '.follow-offer',
+        ].map((part) => line.querySelector(part)!.getBoundingClientRect())
+        return {
+          top: Math.round(line.getBoundingClientRect().top),
+          inOrder: logo!.right <= name!.left && name!.right <= plus!.left,
+          size: parseFloat(getComputedStyle(line.querySelector('a')!).fontSize),
+          press: Math.min(plus!.width, plus!.height),
+        }
+      }),
+    )
+    expect(lines, `${width}`).toHaveLength(3)
+    expect(new Set(lines.map(({ top }) => top)).size).toBe(3)
+    for (const { inOrder, size, press } of lines) {
+      expect(inOrder).toBe(true)
+      expect(size).toBeGreaterThanOrEqual(24)
+      expect(size).toBeLessThanOrEqual(width === 1280 ? 62 : 34)
+      expect(press).toBeGreaterThanOrEqual(44)
+    }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width)
+  })
+}, 20000)
 
 test('F49-AC3 F49-AC4 F49-AC13 F49-AC60 F49-AC18: Given a narrow viewer, When reading opens and scrolls, Then the header stays fixed and either back action returns to the same URL', async () => {
   const page = await open('/@owner/talk', 375, false)

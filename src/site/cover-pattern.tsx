@@ -11,6 +11,19 @@ export type CommunityColor = (typeof COMMUNITY_COLORS)[number]
 /** The three shades of a color, as the suffixes of its tokens. */
 export const SHADES = ['-light', '', '-dark'] as const
 
+/** The rules that paint a square in each shade of each color, and a mark on it. */
+export const shadesCss = [
+  ...COMMUNITY_COLORS.flatMap((color) =>
+    SHADES.map(
+      (shade) =>
+        `.tone-${color}${shade} { background: var(--community-${color}${shade}); }`,
+    ),
+  ),
+  ...['background', 'foreground'].map(
+    (tone) => `.tone-text-${tone} { color: var(--${tone}); }`,
+  ),
+].join('\n')
+
 /** How many squares the pattern has: two rows of sixteen on a wide screen. */
 export const COVER_SQUARES = 32
 

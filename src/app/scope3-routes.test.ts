@@ -120,7 +120,7 @@ test('F30-AC3: Given a community and a person whose slides are named "edit", Whe
   expect(body).not.toContain(`/communities/${COMMUNITY_ID}/edit`)
 })
 
-test('F31-AC8: Given a person who follows a community, When /@handle/communities is opened, Then the profile tab lists it, not slides named so', async () => {
+test('F31-AC20: Given a person who follows a community, When /@handle/communities is opened, Then the profile tab lists it, not slides named so', async () => {
   const response = await open('/@alice/communities', '')
   expect(response.status).toBe(200)
   const body = await flat(response)

@@ -113,7 +113,7 @@ test('F44-AC27 F44-AC28: Given a card, When the mouse moves across a cover and t
   await page.close()
 })
 
-test.each(['/@meetup', '/link/meeting.example/2027'])(
+test.each(['/@meetup/slides', '/link/meeting.example/2027'])(
   'F44-AC27 F44-AC29: %s previews only the requested page and the linked slide opens by Enter',
   async (path) => {
     await seedPublic(database, 'slides', 102, 'Shared slides', OWNER_ID)

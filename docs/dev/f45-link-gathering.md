@@ -207,10 +207,10 @@ Pullfrog のレビューの指摘(#738、#741、#745、#746、#751、#752)を受
 
 ### コミュニティのタブ
 
-タブは「リンク n」「スライド n」「フォロワー n」(英語は Links、Slides、Followers。F30-AC67)。リンクのタブが空のときは「まだリンクはありません。」(No links yet.)を出す。1 件ごとの見出し、「スライド n 本」、横に送る枠(6 本までと「ほか n 本」)が出る(F30-AC68)。
+タブは「リンク n」「スライド n」「フォロワー n」(英語は Links、Slides、Followers。F30-AC97)。リンクのタブが空のときは「まだリンクはありません。」(No links yet.)を出す。リンクは 1 件ごとに、トップと同じポスター(`posterOf`、`components/Poster.tsx`)で出る(F30-AC98)。
 
 - タブの URL は変えていない。リンクのタブは `/@ハンドル`、ほかは `/@ハンドル/slides`、`/@ハンドル/followers` で、タブをクエリで選ぶ URL は無い。
-- コードの中のタブの名前は `'events'` から `'links'` に替えた(`COMMUNITY_TABS`、`CommunityTabView`)。読み出し(`readCommunityTalks` の `links`)と型(`CommunityLink`)も同じである。CSS のクラス(`community-event`)は、イベントの名前のまま残している。
+- コードの中のタブの名前は `'events'` から `'links'` に替えた(`COMMUNITY_TABS`、`CommunityTabView`)。読み出し(`readCommunityTalks` の `links`)と型(`CommunityLink`)も同じである。
 
 ### 1 本の管理の文と枠
 
@@ -299,7 +299,7 @@ Pullfrog のレビューの指摘(#738、#741、#745、#746、#751、#752)を受
 | 場所 | ファイル |
 | --- | --- |
 | コミュニティの「スライド」のタブとその数 | `src/communities/page-store.ts` の `listTalkRows` |
-| プロフィールのコミュニティのタブの最近のスライド(F31-AC8) | `src/profile/communities-store.ts` |
+| プロフィールのコミュニティのタブの最近のスライド(F31-AC20) | `src/profile/communities-store.ts` |
 | お知らせ | `src/notifications/store.ts` |
 
 コミュニティのページは、D1 の問い合わせの数を増やさないように(`src/cost/per-use.test.ts`、[規模と費用](scale-cost.md))、「リンク」のタブと「スライド」のタブを 1 つの問い合わせ(`listTalkRows`)で読む。スライドと、コミュニティに入ったそのスライドのリンクの組を読む(下の「コミュニティの「リンク」のタブ」)。

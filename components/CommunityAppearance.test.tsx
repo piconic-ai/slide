@@ -47,10 +47,10 @@ const props: Parameters<typeof CommunityAppearance>[0] = {
   cover: picture('cover'),
 }
 
-test('Given an invalid color submission and no image conversion APIs, When drawing the controls, Then the saved color previews both images and explains the unavailable upload', () => {
+test('Given an invalid color submission and no image conversion APIs, When drawing the controls, Then the saved color previews the cover, the initial has none, and the unavailable upload is explained', () => {
   createRoot((dispose) => {
     const html = CommunityAppearance(props).toString()
-    expect(html).toContain('community-logo-48 tone-red tone-text-white')
+    expect(html).toContain('class="community-logo community-logo-48"')
     expect(html).toContain('tone-red-dark')
     expect(html).toContain('Choose an available color')
     expect(html).toContain(

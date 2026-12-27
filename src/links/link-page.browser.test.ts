@@ -252,7 +252,7 @@ test('F45-AC30: Given scripts turned off, When the way to the address’s own pa
   await page.close()
 })
 
-test('F46-AC17 F46-AC21: Given a long external title on a 375px screen, When its cover is clicked, Then the document opens', async () => {
+test('F46-AC54 F46-AC21: Given a long external title on a 375px screen, When its cover is clicked, Then the document opens', async () => {
   const meetingUrl = 'https://group.example/meet'
   const url = 'https://slides.example/external'
   await seedCommunity(env.DB, {
@@ -296,8 +296,7 @@ test('F46-AC17 F46-AC21: Given a long external title on a 375px screen, When its
   await page.close()
 })
 
-test('F46-AC13 F46-AC14 F46-AC16 F46-AC21 F46-AC29 F46-AC46: Given community previews with supported players and plain links at 375px, When a reader follows a cover, Then its viewer opens the provider player', async () => {
-  const postUrl = 'https://social.example/@speaker/123'
+test('F46-AC13 F46-AC14 F46-AC16 F46-AC21 F46-AC54: Given the posters of a community with supported players and plain links at 375px, When a reader follows a cover, Then its viewer opens the provider player', async () => {
   const docs = 'https://www.docswell.com/slide/ZPG341/embed'
   const speaker =
     'https://speakerdeck.com/player/0123456789abcdef0123456789abcdef'
@@ -322,7 +321,6 @@ test('F46-AC13 F46-AC14 F46-AC16 F46-AC21 F46-AC29 F46-AC46: Given community pre
           url,
           title,
           presenter: '',
-          presenterPostUrl: title === 'Docswell' ? postUrl : undefined,
           communityId: 42,
           addedBy: OWNER_ID,
           playerUrl,
@@ -346,26 +344,10 @@ test('F46-AC13 F46-AC14 F46-AC16 F46-AC21 F46-AC29 F46-AC46: Given community pre
       .count(),
   ).toBe(0)
   expect(external).toEqual([])
-  const postLink = section.getByRole('link', { name: '発表者の投稿を見る ↗' })
-  expect(await postLink.count()).toBe(1)
-  const linkBox = (await postLink.boundingBox())!
-  expect(linkBox.height).toBeGreaterThanOrEqual(44)
-  expect(linkBox.x).toBeGreaterThanOrEqual(0)
-  expect(linkBox.x + linkBox.width).toBeLessThanOrEqual(375)
   const cover = section.getByRole('link', { name: 'Docswell', exact: true })
   expect(await cover.getAttribute('href')).toBe(
     '/view/docswell.com/s/person/ZPG341-talk',
   )
-  expect(await cover.locator('img[data-cover]').getAttribute('loading')).toBe(
-    'lazy',
-  )
-  await postLink.click()
-  const dialog = page.getByRole('dialog')
-  expect(await dialog.locator('[data-link-check-url]').textContent()).toBe(
-    postUrl,
-  )
-  expect(await section.locator('iframe').count()).toBe(0)
-  await page.keyboard.press('Escape')
   for (const [title, player] of [
     ['Docswell', docs],
     ['Speaker Deck', speaker],
@@ -387,7 +369,7 @@ test('F46-AC13 F46-AC14 F46-AC16 F46-AC21 F46-AC29 F46-AC46: Given community pre
   await page.close()
 })
 
-test('F46-AC19 F46-AC21: Given an external slide, When opening its more actions on either listing, Then the report link appears for that slide', async () => {
+test('F46-AC19 F46-AC21: Given an external slide, When opening its more actions on the page of its gathering, Then the report link appears for that slide', async () => {
   const meetingUrl = 'https://menu.connpass.com/event/512/'
   await seedCommunity(env.DB, {
     id: 43,
@@ -405,77 +387,22 @@ test('F46-AC19 F46-AC21: Given an external slide, When opening its more actions 
     now: 6,
   })
   if (added.kind !== 'added') throw new Error(added.kind)
-  for (const path of ['/link/connpass.com/event/512', '/@menu']) {
-    const { page } = await open(path, { width: 375, javaScriptEnabled: false })
-    const row = page
-      .getByRole('listitem')
-      .filter({ has: page.getByRole('link', { name: /Menu slide/ }) })
-    const report = row.getByRole('link', { name: '通報する' })
-    expect(await report.isVisible()).toBe(false)
-    await row.getByLabel('そのほかの操作').press('Enter')
-    expect(await report.isVisible()).toBe(true)
-    expect(await report.getAttribute('href')).toBe(
-      '/reports/external/' + added.id,
-    )
-    const box = (await report.boundingBox())!
-    expect(box.x).toBeGreaterThanOrEqual(0)
-    expect(box.x + box.width).toBeLessThanOrEqual(375)
-    await page.close()
-  }
-})
-
-test('F46-AC29: Given a presenter announcement on the community page, When the reader follows it with or without the link check, Then a new tab opens and the listing remains in place', async () => {
-  const postUrl = 'https://social.example/announcements/513'
-  await seedCommunity(env.DB, {
-    id: 44,
-    handle: 'announcements',
-    links: ['https://posts.connpass.com/'],
+  const { page } = await open('/link/connpass.com/event/512', {
+    width: 375,
+    javaScriptEnabled: false,
   })
-  const talk = await addExternalTalk(env.DB, {
-    meetingUrl: 'https://posts.connpass.com/event/513/',
-    url: 'https://slides.example/513',
-    title: 'Announcement slides',
-    presenter: '',
-    presenterPostUrl: postUrl,
-    communityId: 44,
-    addedBy: OWNER_ID,
-    playerUrl: null,
-    now: 1,
-  })
-  expect(talk.kind).toBe('added')
-  const path = '/@announcements'
-  for (const javaScriptEnabled of [true, false]) {
-    const { page } = await open(path, { javaScriptEnabled, width: 375 })
-    const context = page.context()
-    try {
-      await context.route(postUrl, (route) =>
-        route.fulfill({ contentType: 'text/html', body: 'Announcement' }),
-      )
-      const link = page.getByRole('link', { name: '発表者の投稿を見る ↗' })
-      let action = link
-      if (javaScriptEnabled) {
-        await link.click()
-        const dialog = page.getByRole('dialog')
-        expect(
-          await dialog.locator('[data-link-check-url]').textContent(),
-        ).toBe(postUrl)
-        expect(context.pages()).toHaveLength(1)
-        action = dialog.getByRole('link', { name: '開く' })
-        // The confirmation ignores presses while it is still appearing.
-        await page.waitForTimeout(600)
-      }
-      const [tab] = await Promise.all([
-        context.waitForEvent('page', { timeout: 3000 }),
-        action.click(),
-      ])
-      await tab.waitForURL(postUrl)
-      expect(await tab.locator('body').textContent()).toBe('Announcement')
-      expect(await tab.evaluate(() => window.opener)).toBe(null)
-      expect(page.url()).toBe(TEST_ORIGIN + path)
-      if (javaScriptEnabled)
-        await page.getByRole('dialog').waitFor({ state: 'hidden' })
-    } finally {
-      await context.close()
-    }
-  }
+  const row = page
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('link', { name: /Menu slide/ }) })
+  const report = row.getByRole('link', { name: '通報する' })
+  expect(await report.isVisible()).toBe(false)
+  await row.getByLabel('そのほかの操作').press('Enter')
+  expect(await report.isVisible()).toBe(true)
+  expect(await report.getAttribute('href')).toBe(
+    '/reports/external/' + added.id,
+  )
+  const box = (await report.boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(375)
+  await page.close()
 })

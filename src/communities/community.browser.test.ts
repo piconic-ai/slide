@@ -111,21 +111,15 @@ async function open(
   return page
 }
 
-test('Given a reader without JavaScript, when navigating from the community list across all tabs, then links, the current tab and the community colors work with only the external stylesheet', async () => {
+test('Given a reader without JavaScript, when navigating from the community list across all tabs, then links, the current tab and the logo work with only the external stylesheet', async () => {
   const page = await open('/communities', 375, false)
   try {
-    await page.locator('.community-grid a[href="/@kanagawapm"]').click()
+    await page.locator('.community-names a[href="/@kanagawapm"]').click()
     expect(await page.locator('style, [style]').count()).toBe(0)
     const logo = page.locator('.community-head .community-logo')
     expect(
       await logo.evaluate((el) => getComputedStyle(el).backgroundColor),
     ).not.toBe('rgba(0, 0, 0, 0)')
-    const menu = page.locator('details.more-menu').first()
-    await menu.locator('summary').click()
-    expect(await menu.getAttribute('open')).not.toBeNull()
-    expect(
-      await menu.locator('summary').getAttribute('aria-expanded'),
-    ).not.toBe('false')
     for (const suffix of ['slides', 'followers']) {
       await page
         .locator('.profile-tabs a[href="/@kanagawapm/' + suffix + '"]')
@@ -149,7 +143,7 @@ const overflow = (): number =>
   document.documentElement.scrollWidth - document.documentElement.clientWidth
 
 test('F44-AC27: Given a published slide on a community page, When the mouse moves across its cover and leaves, Then the page preview appears and hides again', async () => {
-  const page = await open('/@kanagawapm', 1280)
+  const page = await open('/@kanagawapm/slides', 1280)
   try {
     const cover = page.locator('a.compact-slide[href="/@owner/single"]')
     const preview = cover.locator('[data-preview-image]')
@@ -179,11 +173,12 @@ test('F44-AC27: Given a published slide on a community page, When the mouse move
 })
 
 test.each([1280, 375])(
-  'F30-AC41, F30-AC72: Given the community page and the page that makes one, When they settle at %ipx, Then nothing runs past the screen, and the link to the help is tall enough to press',
+  'F30-AC41, F30-AC72, F30-AC99: Given the pages of a community with a long name, the list of all and the page that makes one, When they settle at %ipx, Then nothing runs past the screen, and the link to the help is tall enough to press',
   async (width) => {
     for (const path of [
       '/@kanagawapm',
       '/@kanagawapm/slides',
+      '/communities',
       '/communities/new',
     ]) {
       const page = await open(path, width)
@@ -201,45 +196,38 @@ test.each([1280, 375])(
 )
 
 test.each([1280, 375])(
-  'F46-AC46: Given a mixed meeting at %ipx, When the community opens, Then native and external covers share a wrapping grid and the overflow link opens all slides',
+  'F30-AC97 F30-AC98 F46-AC54: Given a community with a long name at %ipx, When its page opens, Then no gathering has a larger name, each has the slides kept here before the others, and its name and its covers lead on',
   async (width) => {
     const page = await open('/@kanagawapm', width)
-    const meeting = page
-      .locator('.community-event')
+    const size = (selector: string) =>
+      page
+        .locator(selector)
+        .evaluateAll((names) =>
+          names.map((name) => parseFloat(getComputedStyle(name).fontSize)),
+        )
+    const [own] = await size('h1.poster-name > *')
+    const names = await size('.posters .poster-name > *')
+    expect(names).toHaveLength(2)
+    expect(Math.max(...names)).toBeLessThan(own!)
+
+    const many = page
+      .locator('.poster')
       .filter({ has: page.getByRole('heading', { name: 'Many', exact: true }) })
-    const cards = meeting.locator('ul.deck-grid > li.deck-card')
-    expect(await meeting.getByRole('list').count()).toBe(1)
-    expect(await cards.count()).toBe(9)
-    expect(
-      await cards
-        .last()
-        .getByRole('link', { name: 'External mixed 3', exact: true })
-        .getAttribute('href'),
-    ).toBe('/view/example.org/mixed/3')
-    expect(
-      await cards
-        .locator('a.compact-slide')
-        .evaluateAll((links) =>
-          links.map((link) => link.getAttribute('href')?.startsWith('/@')),
-        ),
-    ).toEqual([true, true, true, true, true, true, false, false, false])
-    const boxes = await cards.evaluateAll((items) =>
-      items.map((item) => ({
-        top: item.getBoundingClientRect().top,
-        width: item.getBoundingClientRect().width,
-      })),
+    const covers = many.locator('a.slide')
+    const slides = await covers.evaluateAll((links) =>
+      links.map((link) => link.getAttribute('href')),
     )
-    expect(Math.abs(boxes[0].width - boxes[6].width)).toBeLessThan(1)
-    expect(boxes[6].top).toBeGreaterThan(boxes[0].top)
-    expect(await meeting.getByRole('heading').count()).toBe(1)
-    expect(await page.evaluate(overflow)).toBe(0)
-    await cards.last().getByRole('link', { name: 'External mixed 3' }).click()
-    await page.waitForURL(TEST_ORIGIN + '/view/example.org/mixed/3')
+    expect(slides).toHaveLength(12)
+    expect(slides.map((href) => href?.startsWith('/@'))).toEqual(
+      Array.from({ length: 12 }, (_, n) => n < 8),
+    )
+    await covers.last().click()
+    await page.waitForURL(TEST_ORIGIN + '/view/example.org/mixed/4')
     expect(await page.getByRole('heading', { level: 1 }).textContent()).toBe(
-      'External mixed 3',
+      'External mixed 4',
     )
     await page.goBack()
-    await meeting.getByRole('link', { name: 'ほか 3 本' }).click()
+    await many.getByRole('link', { name: 'Many', exact: true }).click()
     await page.waitForURL(TEST_ORIGIN + '/link/connpass.com/event/1')
     expect(await page.locator('.slide-list > li').count()).toBe(12)
     await page.close()
@@ -250,11 +238,10 @@ const PICTURE =
   '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270"/>'
 
 test.each([
-  ['/@kanagawapm', 3, 'rgb(235, 235, 235)', 'rgb(0, 0, 0)'],
   // In a list of the new look the face is white all the time (F45-AC53).
   ['/link/connpass.com/event/1', 4, 'rgb(255, 255, 255)', 'rgb(255, 255, 255)'],
 ] as const)(
-  'F46-AC49, F46-AC52: Given external covers on %s, When their image is pending, fails or loads, Then the name shows only without an image',
+  'F46-AC49, F46-AC55: Given external covers on %s, When their image is pending, fails or loads, Then the name shows only without an image',
   async (path, listed, waiting, face) => {
     let asked = 0
     // While no cover is answered, the page may never be loaded: now and then
@@ -273,7 +260,7 @@ test.each([
     expect(await link(pending).locator('.deck-cover-name').isVisible()).toBe(
       false,
     )
-    // F46-AC52: a pulsing face stands in, not the black stage.
+    // F46-AC55: a pulsing face stands in, not the black stage.
     expect(
       await link(pending)
         .locator('.deck-cover')
@@ -342,40 +329,7 @@ test.each([
   30000,
 )
 
-test.each([
-  [1280, 16],
-  [375, 8],
-])(
-  'F30-AC23: Given a community with the default cover at %ipx, When it settles, Then two rows of %i whole squares show',
-  async (width, across) => {
-    const page = await open('/@kanagawapm', width)
-    const cover = page.getByRole('img', {
-      name: `${LONG.slice(0, 50)} のカバー画像`,
-    })
-    expect(await cover.count()).toBe(1)
-    const boxes = await page.evaluate(() =>
-      [...document.querySelectorAll('.cover-pattern > span')]
-        .filter((element) => element.checkVisibility())
-        .map((element) => element.getBoundingClientRect())
-        .map((box) => ({
-          top: Math.round(box.top),
-          right: box.right,
-          w: box.width,
-          h: box.height,
-        })),
-    )
-    expect(boxes).toHaveLength(across * 2)
-    expect(new Set(boxes.map((box) => box.top)).size).toBe(2)
-    for (const box of boxes) {
-      expect(Math.abs(box.w - box.h)).toBeLessThan(1)
-      expect(box.right).toBeLessThanOrEqual(width)
-    }
-    await page.close()
-  },
-  20000,
-)
-
-test('F46-AC51 F46-AC17 F46-AC21: Given a 375px screen, When a reader opens an external row and an admin opens the add form, Then the confirmation and form fit the screen', async () => {
+test('F46-AC54 F46-AC56 F46-AC21: Given a 375px screen, When a reader opens an external slide and an admin opens the add form, Then the confirmation and form fit the screen', async () => {
   const path = '/communities/3/external-talks/new'
   const url = 'https://docs.example/a'
   const title = 'x'.repeat(100)
@@ -403,20 +357,17 @@ test('F46-AC51 F46-AC17 F46-AC21: Given a 375px screen, When a reader opens an e
   expect(await page.getByRole('heading', { level: 1 }).textContent()).toBe(
     title,
   )
-  await page.goto(TEST_ORIGIN + '/@kanagawapm')
-  const card = page.getByRole('listitem').filter({ has: row })
-  await card.getByLabel('そのほかの操作').click()
-  const source = card.getByRole('link', { name: 'docs.example ↗' })
-  expect(await source.getAttribute('rel')).toBe('noopener nofollow ugc')
+  const source = page.getByRole('link', { name: '配信元で開く ↗' }).first()
+  expect(await source.getAttribute('rel')).toBe(
+    'noopener noreferrer nofollow ugc',
+  )
   await source.click()
   expect(
     await page.getByRole('dialog').getByRole('link').getAttribute('href'),
   ).toBe(url)
   expect(await page.evaluate(overflow)).toBe(0)
-  await page.goto(TEST_ORIGIN + '/@kanagawapm')
-  const addToExternalOnly = page
-    .locator('.community-event', { has: row })
-    .getByRole('link', { name: 'スライドを足す' })
+  await page.goto(TEST_ORIGIN + '/link/connpass.com/event/8')
+  const addToExternalOnly = page.getByRole('link', { name: 'スライドを足す' })
   expect(
     (await addToExternalOnly.boundingBox())?.height,
   ).toBeGreaterThanOrEqual(44)
@@ -456,50 +407,43 @@ test('F46-AC14: Given the add and edit forms, When the slide URL changes, Then t
   }
 })
 
-test('F46-AC36: Given a listed gathering with no external slides, When an admin adds its first one, Then the form preselects the gathering and returns to the community', async () => {
-  const page = await open('/@kanagawapm', 375)
-  const gathering = page.locator('.community-event', {
-    has: page.getByRole('heading', { name: 'Single', exact: true }),
-  })
-  expect(await gathering.getByRole('heading').count()).toBe(1)
-  const unlisted = page.getByRole('link', {
-    name: '一覧にない回にスライドを足す',
-  })
-  expect((await unlisted.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+test('F46-AC53: Given an admin on the page of a community and on that of a gathering, When they add a slide from each, Then the form is empty or knows the gathering, and saving leads back to where they were', async () => {
+  const community = '/@kanagawapm'
+  const gathering = '/link/connpass.com/event/2'
+  const meetingUrl = 'https://kanagawapm.connpass.com/event/2/'
+  const page = await open(community, 375)
   // The router shows the next page a moment before it changes the address,
   // so each move is complete only when the address is the new page's.
   const form = TEST_ORIGIN + '/communities/3/external-talks/new?'
-  await unlisted.click()
-  await page.waitForURL((url) => url.href.startsWith(form))
-  expect(await page.getByLabel('回の URL').inputValue()).toBe('')
-  await page.goBack()
-  await page.waitForURL(TEST_ORIGIN + '/@kanagawapm')
-  await gathering.getByRole('link', { name: 'スライドを足す' }).click()
-  await page.waitForURL(
-    (url) => url.href.startsWith(form) && url.searchParams.has('meetingUrl'),
-  )
-  const meetingUrl = await page.getByLabel('回の URL').inputValue()
-  expect(meetingUrl).toBe('https://kanagawapm.connpass.com/event/2/')
-  expect(await page.evaluate(overflow)).toBe(0)
-
-  const res = await server.fetch(
-    new Request(page.url(), {
-      method: 'POST',
-      headers: { Cookie: cookie, Origin: TEST_ORIGIN },
-      body: new URLSearchParams({
-        meetingUrl,
-        url: 'https://docs.example/first',
-        title: 'First external slide',
+  for (const [path, known] of [
+    [community, ''],
+    [gathering, meetingUrl],
+  ] as const) {
+    await page.goto(TEST_ORIGIN + path)
+    const add = page.getByRole('link', { name: 'スライドを足す' })
+    expect((await add.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await add.click()
+    await page.waitForURL((url) => url.href.startsWith(form))
+    expect(await page.getByLabel('回の URL').inputValue()).toBe(known)
+    expect(await page.evaluate(overflow)).toBe(0)
+    const title = 'Added from ' + path.split('/').at(-1)
+    const res = await server.fetch(
+      new Request(page.url(), {
+        method: 'POST',
+        headers: { Cookie: cookie, Origin: TEST_ORIGIN },
+        body: new URLSearchParams({
+          meetingUrl,
+          url: 'https://docs.example/' + encodeURIComponent(title),
+          title,
+        }),
       }),
-    }),
-    env,
-  )
-  expect(res.status).toBe(303)
-  expect(res.headers.get('location')).toBe('/@kanagawapm')
-  await page.goto(TEST_ORIGIN + '/@kanagawapm')
-  expect(
-    await gathering.getByRole('link', { name: 'First external slide' }).count(),
-  ).toBe(1)
+      env,
+    )
+    expect(res.status).toBe(303)
+    expect(res.headers.get('location')).toBe(path)
+    await page.goto(TEST_ORIGIN + path)
+    expect(await page.getByRole('link', { name: title }).count()).toBe(1)
+  }
   await page.close()
 })
 

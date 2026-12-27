@@ -1,11 +1,9 @@
 /** @jsxImportSource hono/jsx */
 import { routeOf } from '@/zero/shared'
 import { MoreMenu } from '@/components/MoreMenu'
-import { ExternalDocumentCard } from '@/components/ExternalDocumentCard'
 import { talkActionPath } from './external-talk-page'
 import { reportTitle } from '../reports/pages'
 import type { Lang } from '../site/i18n'
-import { siteNameOf } from '../links/link'
 import type { ExternalTalkFields } from './external-talk-input'
 
 export type ExternalTalkRow = Pick<
@@ -21,21 +19,10 @@ export function externalTalkMenu(
   talk: Pick<ShownExternalTalk, 'id' | 'managedCommunityId'>,
   lang: Lang,
   returnTo?: string,
-  source?: string,
 ) {
   const manage = talk.managedCommunityId
   return (
     <MoreMenu lang={lang}>
-      {source && (
-        <a
-          href={source}
-          rel="noopener nofollow ugc"
-          data-link-check=""
-          aria-haspopup="dialog"
-        >
-          {siteNameOf(source)} ↗
-        </a>
-      )}
       {manage !== null && (
         <>
           <a href={talkActionPath(manage, talk.id, 'edit', returnTo)}>
@@ -54,31 +41,5 @@ export function externalTalkMenu(
         {reportTitle(lang)}
       </a>
     </MoreMenu>
-  )
-}
-
-export function communityExternalCard(
-  talk: ShownExternalTalk,
-  lang: Lang,
-  returnTo: string,
-) {
-  return (
-    <ExternalDocumentCard talk={talk}>
-      {talk.presenterPostUrl && (
-        <a
-          class="external-presenter-post"
-          href={talk.presenterPostUrl}
-          target="_blank"
-          rel="noopener nofollow ugc"
-          data-link-check=""
-          aria-haspopup="dialog"
-        >
-          {lang === 'ja'
-            ? '発表者の投稿を見る ↗'
-            : 'View the presenter’s post ↗'}
-        </a>
-      )}
-      {externalTalkMenu(talk, lang, returnTo, talk.url)}
-    </ExternalDocumentCard>
   )
 }

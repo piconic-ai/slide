@@ -60,16 +60,15 @@ export function initialOf(name: string): string {
   return first.done ? '' : first.value.segment.toUpperCase()
 }
 
-/** The sizes a logo is drawn at: the community's page, a list, a line, a row. */
-export type LogoSize = 96 | 48 | 32 | 28
+/** The sizes a logo is drawn at: a list, the community's page, a line, a row. */
+export type LogoSize = 64 | 48 | 32 | 28
 
 /** A community's logo at a size: its uploaded one, or its initial. */
 export const logoInput = (
-  community: Pick<Community, 'id' | 'name' | 'color' | 'logoAt'>,
+  community: Pick<Community, 'id' | 'name' | 'logoAt'>,
   size: LogoSize,
 ) => ({
   name: community.name,
-  color: community.color,
   logoUrl:
     community.logoAt === null ? null : logoPath(community.id, community.logoAt),
   size,

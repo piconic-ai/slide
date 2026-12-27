@@ -102,7 +102,7 @@ test('F50-AC269 F50-AC162: Given a viewer list, When Show original is pressed, T
   checkList('.viewer', '[data-reader-lists] .deck-card a.card-title')
 })
 
-test.each(['.deck-grid', '.followed-community-list'])(
+test.each(['.deck-grid'])(
   'F50-AC140 F50-AC143: Given a translated %s, When Show original is pressed, Then the first card receives focus before the notice disappears',
   (list) => checkList(list, '.deck-card a.card-title'),
 )

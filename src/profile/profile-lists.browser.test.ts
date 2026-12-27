@@ -102,18 +102,14 @@ test.each([
         .locator('nav.profile-tabs a[href="/@alice/communities"]')
         .click()
       await page.waitForURL(TEST_ORIGIN + '/@alice/communities')
-      const row = page.locator('.followed-community')
+      const row = page.locator('.followed-communities .poster')
       expect(
         await row
           .getByRole('link', { name: 'Kanagawa.pm', exact: true })
           .getAttribute('href'),
       ).toBe('/@kanagawapm')
       expect(await row.locator('.admin-badge').textContent()).toBe('Admin')
-      expect(
-        await row
-          .locator('.admin-badge')
-          .evaluate((el) => getComputedStyle(el).display),
-      ).toBe('inline-flex')
+      expect(await row.locator('.admin-badge').isVisible()).toBe(true)
       expect(await page.locator('main style').count()).toBe(0)
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),

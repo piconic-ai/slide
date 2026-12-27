@@ -1,44 +1,10 @@
 /** @jsxImportSource hono/jsx */
 import { expect, test } from 'vitest'
-import { CommunityLogo } from '@/components/CommunityLogo'
 import { CoverArt } from '@/components/CoverArt'
 import { COVER_SQUARES } from '../site/cover-pattern'
 import { withoutBfMarks } from '../site/test-bf-marks'
 
 test('Given both forms of community art, When rendered, Then their HTML is recorded', () => {
-  expect(
-    withoutBfMarks(
-      String(
-        <CommunityLogo
-          {...{ name: '<k>', color: 'red', logoUrl: null, size: 96 }}
-        />,
-      ),
-    ),
-  ).toBe(
-    '<span class="community-logo community-logo-96 tone-red tone-text-background" aria-hidden="true">&lt;</span>',
-  )
-  expect(
-    withoutBfMarks(
-      String(
-        <CommunityLogo
-          {...{ name: '', color: 'yellow', logoUrl: null, size: 28 }}
-        />,
-      ),
-    ),
-  ).toBe(
-    '<span class="community-logo community-logo-28 tone-yellow tone-text-foreground" aria-hidden="true"></span>',
-  )
-  expect(
-    withoutBfMarks(
-      String(
-        <CommunityLogo
-          {...{ name: 'K', color: 'red', logoUrl: '/a?b=&<"', size: 48 }}
-        />,
-      ),
-    ),
-  ).toBe(
-    '<img class="community-logo community-logo-48" src="/a?b=&amp;&lt;&quot;" alt="" width="48" height="48"/>',
-  )
   expect(
     withoutBfMarks(
       String(
@@ -60,36 +26,6 @@ test('Given both forms of community art, When rendered, Then their HTML is recor
   ).toBe(
     '<img class="cover-image" src="/a?b=&amp;&lt;&quot;" alt="&lt;&amp;&quot;" referrerpolicy="no-referrer"/>',
   )
-})
-
-test('F30-AC24: Given no logo, When the logo is drawn, Then the initial stands on the middle shade, hidden from screen readers beside the name', () => {
-  const logo = withoutBfMarks(
-    String(
-      <CommunityLogo
-        {...{ name: '<k>', color: 'red', logoUrl: null, size: 96 }}
-      />,
-    ),
-  )
-  expect(logo).toContain('tone-red tone-text-background')
-  expect(logo).toContain('aria-hidden="true"')
-  expect(logo).toContain('>&lt;</span')
-})
-
-test('Given an uploaded logo, When it is drawn, Then the image shows at its size', () => {
-  const logo = withoutBfMarks(
-    String(
-      <CommunityLogo
-        {...{
-          name: 'K',
-          color: 'red',
-          logoUrl: '/communities/1/logo?v=2',
-          size: 48,
-        }}
-      />,
-    ),
-  )
-  expect(logo).toContain('src="/communities/1/logo?v=2"')
-  expect(logo).toContain('width="48"')
 })
 
 test('F30-AC23: Given a label with HTML, When the pattern is drawn, Then it is one image with the label escaped and squares hidden from readers', () => {

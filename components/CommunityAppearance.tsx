@@ -26,13 +26,10 @@ interface AppearanceProps {
   cover: CommunityPicture
 }
 
-/** One choice previews both the community's initial and the default cover. */
+/** The choice of a color previews the default cover. */
 export function CommunityAppearance(props: AppearanceProps) {
   const [chosen, choose] = createSignal(props.selected)
   const color = createMemo(() => chosen() ?? props.saved)
-  const tone = createMemo(
-    () => props.options.find((option) => option.value === color())!.tone,
-  )
   return (
     <div className="community-appearance">
       <fieldset
@@ -78,8 +75,6 @@ export function CommunityAppearance(props: AppearanceProps) {
           field={props.logo}
           logoUrl={props.logoUrl}
           initial={props.initial}
-          color={color()}
-          tone={tone()}
         />
       </div>
       <div className="field">

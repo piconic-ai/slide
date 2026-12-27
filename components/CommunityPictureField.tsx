@@ -28,8 +28,6 @@ export function CommunityPictureField(props: {
   field: CommunityPicture
   logoUrl?: string | null
   initial?: string
-  color?: string
-  tone?: string
 }) {
   const [supported, setSupported] = createSignal(false)
   const [problem, setProblem] = createSignal<PictureRefusal | null>(null)
@@ -62,7 +60,7 @@ export function CommunityPictureField(props: {
               />
             ) : (
               <span
-                className={`community-logo community-logo-48 tone-${props.color} tone-text-${props.tone}`}
+                className="community-logo community-logo-48"
                 aria-hidden="true"
               >
                 {props.initial}

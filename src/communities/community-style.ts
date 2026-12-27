@@ -12,16 +12,18 @@ export const communityStyle = html`<style>
     flex: none;
     box-sizing: border-box;
     border-radius: 22%;
+    background: var(--secondary);
+    color: var(--foreground);
     font-weight: 800;
     font-family: var(--font-head);
     line-height: 1;
     object-fit: cover;
     overflow: hidden;
   }
-  .community-logo-96 {
-    width: 96px;
-    height: 96px;
-    font-size: 44px;
+  .community-logo-64 {
+    width: 64px;
+    height: 64px;
+    font-size: 28px;
   }
   .community-logo-48 {
     width: 48px;
@@ -38,80 +40,129 @@ export const communityStyle = html`<style>
     height: 28px;
     font-size: var(--text-note);
   }
-  .community-head {
-    margin-top: 0;
+  /* Its own picture as a band over all of it, whatever its shape is. */
+  .community-page > .cover-image {
+    margin: 0 0 14px;
   }
-  .community-head .profile-body h1 {
-    overflow-wrap: anywhere;
+  .community-head {
+    padding-top: 12px;
+  }
+  .community-head > .gathering-ways {
+    margin-top: 16px;
+  }
+  .community-head > .poster-name {
+    margin-bottom: clamp(10px, 1.4vw, 20px);
   }
   .community-description {
-    margin: 8px 0 0;
+    margin: 0;
     max-width: 40em;
     white-space: pre-line;
     overflow-wrap: anywhere;
   }
-  .community-places {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 16px;
-    margin: 8px 0 0;
+  /* Communities are words, one under the other. A name is as large as the line has
+     room for, by its width in ems (name-width.ts). */
+  .community-names {
+    --logo: 64px;
+    --gap: 22px;
+    --most: 62px;
+    display: grid;
+    gap: clamp(14px, 2vw, 26px);
+    margin: 24px 0 0;
     padding: 0;
     list-style: none;
-    color: var(--muted-foreground);
-    font-size: var(--text-note);
   }
-  .community-places > li {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-  }
-  .community-places a {
-    color: var(--foreground);
-  }
-  .community-page > .cover-pattern,
-  .community-page > .cover-image {
-    margin-top: 40px;
-  }
-  .community-actions {
+  .community-names > li {
     display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .community-event {
-    padding: 24px 0;
-  }
-  .community-event + .community-event {
-    border-top: 1px solid var(--border);
-  }
-  .community-event-head {
-    display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px 16px;
-    margin-bottom: 16px;
+    gap: var(--gap);
+    min-width: 0;
   }
-  .community-event h2 {
-    margin: 0;
+  .community-names > li > a {
+    --ems: calc(
+      var(--tens, 0) * 10 + var(--ones, 0) + var(--tenths, 0) / 10 +
+        var(--hundredths, 0) / 100
+    );
+    min-width: 0;
+    color: inherit;
+    font: 800
+      clamp(
+        24px,
+        (
+            min(100vw, 1460px) - 2 * var(--pad) - var(--logo) - 44px - 2 *
+              var(--gap)
+          ) /
+          var(--ems),
+        var(--most)
+      ) /
+      1.12 var(--font-head);
+    letter-spacing: -0.012em;
     overflow-wrap: anywhere;
+    text-decoration: none;
   }
-  .community-event h2 a {
-    color: var(--foreground);
+  @media (max-width: 760px) {
+    .community-names {
+      --logo: 44px;
+      --gap: 12px;
+      --most: 34px;
+    }
+    .community-names .community-logo {
+      width: var(--logo);
+      height: var(--logo);
+      font-size: 20px;
+    }
   }
-  .community-add-external,
-  .community-add-unlisted a {
-    display: inline-flex;
+  /* The gatherings of a page that begins with a name of its own, which stays the
+     largest. */
+  .posters-under {
+    row-gap: clamp(44px, 4.4vw, 64px);
+  }
+  .posters.posters-under > .poster > .poster-name > * {
+    --least: 24px;
+    --most: 40px;
+  }
+  .community-head > .poster-name > * {
+    --least: 44px;
+  }
+  @media (max-width: 760px) {
+    .posters.posters-under > .poster > .poster-name > * {
+      --most: 28px;
+    }
+    .community-head > .poster-name > * {
+      --least: 32px;
+    }
+  }
+  /* All of them in twos, the first as well. */
+  .posters-even > .poster:first-child {
+    grid-column: auto;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    row-gap: clamp(8px, 1vw, 15px);
+  }
+  /* The newest slides of each are one row, also on the smallest phone. */
+  .posters-even > .poster > .poster-slides {
+    --narrow: 4;
+  }
+  @media (max-width: 379px) {
+    .posters.posters-even > .poster > .poster-slides[data-size] {
+      grid-template-columns: repeat(var(--narrow), minmax(0, 1fr));
+    }
+  }
+  .posters-even > .poster:first-child > .poster-slides {
+    grid-template-columns: repeat(var(--half), minmax(0, 1fr));
+  }
+  /* What else can be done stands at the end of the line of the name. */
+  .poster:has(> .poster-ways) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+  }
+  .poster:has(> .poster-ways) > .poster-slides {
+    grid-column: 1 / -1;
+  }
+  .poster-ways {
+    display: flex;
     align-items: center;
-    min-height: 44px;
-    font-size: var(--text-note);
-  }
-  .community-add-unlisted {
-    border-top: 1px solid var(--border);
-    padding-top: 16px;
-    text-align: end;
-  }
-  .community-event-more {
-    margin: 16px 0 0;
+    align-self: end;
+    gap: 8px;
   }
   /* The forms that make and edit a community. */
   .community-form-page {

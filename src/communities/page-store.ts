@@ -16,6 +16,7 @@ import {
   relatedLinkEvents,
   relatedLinks,
 } from '../db/schema'
+import { chosenColoursSchema } from '../decks/chosen-colours'
 import { deckSlugSchema } from '../decks/deck-id'
 import { linkTargetOf } from '../links/link-address'
 import { readMeetingHeadings } from './meeting-headings-store'
@@ -111,6 +112,8 @@ const slideColumns = {
   deploymentId: z.string(),
   coverPath: z.string().nullable(),
   avatarUrl: authorFaceColumns.transform(authorAvatarUrl),
+  authorName: z.string().nullable(),
+  colours: chosenColoursSchema,
 }
 /**
  * A slide of the community under one of its links in it: an event, or a
@@ -160,6 +163,8 @@ async function listTalkRows(
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,
       avatarUrl: authorFaceFields,
+      authorName: profiles.name,
+      colours: decks.colours,
     })
     .from(decks)
     .innerJoin(accounts, eq(accounts.user_id, decks.owner_user_id))
@@ -204,6 +209,8 @@ const talkOf = (row: TalkRow): CommunityTalk => ({
   deploymentId: row.deploymentId,
   coverPath: row.coverPath,
   avatarUrl: row.avatarUrl,
+  authorName: row.authorName,
+  colours: row.colours,
 })
 
 type Meeting = {

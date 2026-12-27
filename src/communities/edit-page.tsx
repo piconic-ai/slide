@@ -78,7 +78,7 @@ const text = messages({
       too_long: `説明は ${DESCRIPTION_MAX} 文字までです。`,
     } satisfies Record<DescriptionRefusal, string>,
     color: '色',
-    colorNote: '既定のカバー画像の模様と、ロゴの頭文字の地に使います。',
+    colorNote: '既定のカバー画像の模様に使います。',
     colorNames: {
       red: '赤',
       orange: '橙',
@@ -138,8 +138,7 @@ const text = messages({
       too_long: `A description is ${DESCRIPTION_MAX} characters at most.`,
     } satisfies Record<DescriptionRefusal, string>,
     color: 'Color',
-    colorNote:
-      'Used for the default cover pattern and behind the initial of the logo.',
+    colorNote: 'Used for the default cover pattern.',
     colorNames: {
       red: 'Red',
       orange: 'Orange',

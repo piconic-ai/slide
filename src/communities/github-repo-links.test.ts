@@ -62,7 +62,7 @@ test('F30-AC82: Given a repository as the link, When the form is sent, Then the 
   const page = await get('/@group')
   expect(page.status).toBe(200)
   const places = DomUtils.findOne(
-    (el) => el.attribs.class === 'community-places',
+    (el) => el.attribs.class === 'facts',
     parseDocument(await page.text()).children,
   )
   const links = DomUtils.findAll(

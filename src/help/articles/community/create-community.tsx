@@ -38,8 +38,7 @@ export default defineArticle({
             日たっていないハンドルは使えません。ハンドルはあとから変えられません。
           </li>
           <li>
-            作った人が管理者になり、コミュニティのページへ進みます。紐づけ用リンクに合う既存のスライドが、すでに並んでいます。カバー画像とロゴは、5
-            色から選ばれた色の既定の見た目になります。
+            作った人が管理者になり、コミュニティのページへ進みます。紐づけ用リンクに合う既存のスライドが、すでに並んでいます。ロゴは、名前の頭文字です。ロゴとカバー画像は、編集のページから上げられます。
           </li>
         </ol>
       </>
@@ -76,8 +75,9 @@ export default defineArticle({
           </li>
           <li>
             You become its admin and go to the community’s page. Existing slides
-            that match the links are already there. The cover and the logo take
-            a default look in one of five colors.
+            that match the links are already there. The logo is the first letter
+            of the name. You can add a logo and a cover image from the editing
+            page.
           </li>
         </ol>
       </>

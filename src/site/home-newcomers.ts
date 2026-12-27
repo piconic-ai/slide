@@ -1,4 +1,4 @@
-import type { ListedCommunity } from '../communities/community-card'
+import type { ListedCommunity } from '../communities/community'
 import { initialOf } from '../communities/logo'
 import type { Person } from '../follows/store'
 import { profilePath } from '../share/path'

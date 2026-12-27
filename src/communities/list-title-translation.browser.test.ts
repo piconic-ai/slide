@@ -23,12 +23,7 @@ const talks = [
   { handle: 'owner', slug: 'sky', title: original('冬の星空の観察方法', 1) },
   { handle: 'bob', slug: 'sea', title: original('海辺の生き物の観察方法', 2) },
 ]
-const forest = {
-  handle: 'bob',
-  slug: 'forest',
-  title: original('森の野鳥の観察方法', 3),
-}
-const cards = '.community-page .deck-grid .deck-card'
+const cards = '.community-page .slide-list > li'
 const url = TEST_ORIGIN + '/@kanagawapm/slides?lang=en'
 
 beforeAll(async () => {
@@ -40,19 +35,6 @@ beforeAll(async () => {
     id: 5,
     handle: 'kanagawapm',
     links: ['https://kanagawapm.connpass.com/'],
-  })
-  await seedCommunity(db, {
-    id: 6,
-    handle: 'hono',
-    links: ['https://hono.connpass.com/'],
-    now: 500,
-  })
-  await seedPublic(db, forest.slug, 10, forest.title, bob)
-  await seedTalkLink(db, {
-    deckId: forest.slug,
-    owner: bob,
-    // Connpass identifies events by number across all group subdomains.
-    url: 'https://hono.connpass.com/event/2/',
   })
   for (const [i, talk] of talks.entries()) {
     const owner = i === 0 ? OWNER_ID : bob
@@ -73,60 +55,46 @@ const positions = (page: Page) =>
     }),
   )
 
-const pairs = (page: Page, selector = cards) =>
+/** The words on each cover, and the name of the link that it is. */
+const pairs = (page: Page) =>
   page
-    .locator(selector)
+    .locator(cards)
     .evaluateAll((rows) =>
       rows.map((row) => [
-        row.querySelector('.deck-name')?.textContent,
         row.querySelector('.deck-cover-name')?.textContent,
+        row.querySelector('a.card-cover')?.getAttribute('aria-label'),
       ]),
     )
 
-test('F50-AC143 F50-AC146: Given two communities on a profile, When the reader opens the tab and chooses originals, Then one POST translates both groups and one notice restores every title', () =>
-  withReader('start', async (page, model, posts) => {
-    await page.setViewportSize({ width: 1280, height: 1200 })
-    await page.route('**/covers/**', (route) => route.abort())
-    model.open()
-    await page.goto(TEST_ORIGIN + '/@owner/communities?lang=en')
-    const selector = '.followed-community-list .deck-card'
-    expect(await page.locator('.followed-community').count()).toBe(2)
-    await expect
-      .poll(() => pairs(page, selector))
-      .toEqual([1, 2, 3].map((n) => [english(n), english(n)]))
-    const notice = page.locator(
-      '.followed-communities [data-viewer-translation]',
-    )
-    expect(await notice.count()).toBe(1)
-    expect(await notice.innerText()).toContain('Auto-translated')
-    await notice.getByRole('button', { name: 'Show original' }).click()
-    const items = [...talks, forest]
-    await expect
-      .poll(() => pairs(page, selector))
-      .toEqual(items.map(({ title }) => [title, title]))
-    expect(
-      posts.requests
-        .filter((request) => request.url().endsWith('/titles'))
-        .map((request) => request.postDataJSON()),
-    ).toEqual([{ target: 'en', items }])
-  }))
+/** Opens the slides whose covers all fail, before any title is asked for. */
+async function openWithoutCovers(page: Page) {
+  await page.route('**/covers/**', (route) => route.abort())
+  await page.clock.install({ time: 0 })
+  await page.clock.pauseAt(new Date(60_000))
+  const response = await page.goto(url)
+  await stylesApplied(page)
+  await page.evaluate(async () => {
+    await document.fonts.ready
+  })
+  await expect
+    .poll(() => page.locator(cards + ' img[data-cover][hidden]').count())
+    .toBe(talks.length)
+  await page.clock.runFor(1)
+  await page.clock.resume()
+  return response!.text()
+}
 
 for (const width of [390, 1280]) {
   test(`F50-AC143 F50-AC146 F50-AC138: Given two authors at ${width}px, When their titles translate in one POST and the reader chooses originals, Then one notice controls both cards without moving either`, () =>
     withReader('start', async (page, model, posts) => {
       await page.setViewportSize({ width, height: 844 })
-      await page.route('**/covers/**', (route) => route.abort())
       model.open()
       const gate = Promise.withResolvers<void>()
       await page.route('**/api/public/translations/titles', async (route) => {
         await gate.promise
         await route.fallback()
       })
-      await page.goto(url)
-      await stylesApplied(page)
-      await page.evaluate(async () => {
-        await document.fonts.ready
-      })
+      await openWithoutCovers(page)
       const batches = () =>
         posts.requests
           .filter((request) => request.url().endsWith('/titles'))
@@ -138,7 +106,7 @@ for (const width of [390, 1280]) {
       const button = page.getByRole('button', { name: 'Show original' })
       expect(await button.count()).toBe(0)
       // A later update could hide a split at the first text change.
-      const titles = page.locator(cards).locator('.deck-name, .deck-cover-name')
+      const titles = page.locator(cards).locator('.deck-cover-name')
       await titles.evaluateAll((nodes) => {
         const observer = new MutationObserver(() => {
           observer.disconnect()
@@ -154,7 +122,7 @@ for (const width of [390, 1280]) {
         await titles.evaluateAll((nodes) =>
           nodes.map((node) => node.getAttribute('data-first-title')),
         ),
-      ).toEqual([english(1), english(1), english(2), english(2)])
+      ).toEqual([english(1), english(2)])
       expect(await pairs(page)).toEqual([
         [english(1), english(1)],
         [english(2), english(2)],
@@ -176,8 +144,7 @@ for (const width of [390, 1280]) {
       await withReader('start', async (page, model, posts) => {
         await page.setViewportSize({ width, height: 844 })
         model.open()
-        const response = await page.goto(url)
-        const html = await response!.text()
+        const html = await openWithoutCovers(page)
         expect(html.match(/data-translation-hold/g)).toHaveLength(1)
         await expect
           .poll(() => pairs(page))

@@ -122,7 +122,7 @@ Access を通った運営者だけが利用できる。Access の未設定・拒
 | 管理 /terms、/privacy、/privacy/external | 法的文書を legalPage で表示。ja/en と保守時の公開を維持し、U10・U11 で固定本文を配信 | src/site/legal-pages.test.ts、F34 |
 | 管理 /contact | 問い合わせ先。ヘルプから来た場合に記事を記録するため、入口で参照元を読む | src/site/legal-pages.test.ts、F40-AC13 |
 | 管理 /goodbye | 退会後の文書。アカウント削除フォームから 303 で到達 | src/site/goodbye-page.ts、U12 |
-| 管理 /communities | 読者向けの新着コミュニティ一覧。トップの「コミュニティ」とは別にページを開ける | U11、F30-AC46・47・53 |
+| 管理 /communities | 読者向けの新着コミュニティ一覧。トップの「コミュニティ」とは別にページを開ける | U11、F30-AC47・99 |
 | 管理 /communities/new | 新規コミュニティの入力とエラー表示。リンク先を持ち込む場合もある | U12、src/communities/routes.test.ts |
 | 管理の未登録経路、例外を返す既存経路 | 404・サーバーエラーは app.notFound・onError が処理し計測。停止中の本人は専用 HTML を 403 で返す。API の停止応答は JSON | U12、F40-AC14、src/share/suspensions.test.ts |
 | 管理の保守対象経路 | 保守ミドルウェアが通常経路の手前で応答。法的文書・問い合わせ・ヘルプは先に登録されており閲覧可能 | U12、F38、src/app/routes.tsx |

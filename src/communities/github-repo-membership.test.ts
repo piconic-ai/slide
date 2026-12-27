@@ -2,6 +2,8 @@ import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
+import { gatheringSlides } from '../links/test-gathering-page'
+import { postersOf } from '../site/test-posters'
 import { events } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import type { LinkKind } from '../links/link'
@@ -102,7 +104,7 @@ test('F30-AC89: Given public links of every kind and two event spellings, When a
   for (const event of eventIds) expect(matches.get(event)?.id).toBe(id)
 
   const slides = await page('/@group/slides')
-  expect(slides.match(/class="deck-card"/g)).toHaveLength(4)
+  expect(gatheringSlides(slides)).toHaveLength(4)
   for (const path of [
     'owner/plain',
     'bob/article',
@@ -113,14 +115,11 @@ test('F30-AC89: Given public links of every kind and two event spellings, When a
   }
   const links = await page('/@group')
   // The plain and video links share the lower-case event's page.
-  const headings = [
-    ...links.matchAll(/<h2> ?<a href="[^"]*" ?>([^<]*)<\/a>/g),
-  ].map((match) => match[1])
-  expect(headings.sort()).toEqual([
-    'Link article',
-    'Link meeting',
-    'Link mixed',
-  ])
+  expect(
+    postersOf(links)
+      .map(({ name }) => name)
+      .sort(),
+  ).toEqual(['Link article', 'Link meeting', 'Link mixed'])
 })
 
 test('F30-AC89: Given another repository, the GitHub root and a gist, When a community holds a repository, Then none is in by host', async () => {
@@ -178,10 +177,10 @@ async function save(links: readonly string[]) {
 }
 
 async function expectListing(present: boolean) {
-  const links = await page('/@group')
+  const names = postersOf(await page('/@group')).map(({ name }) => name)
   const slides = await page('/@group/slides')
   for (const deck of ['article', 'meeting']) {
-    expect(links.includes(`>Link ${deck}</a>`)).toBe(present)
+    expect(names.includes(`Link ${deck}`)).toBe(present)
     expect(slides.includes(`href="/@owner/${deck}"`)).toBe(present)
   }
 }

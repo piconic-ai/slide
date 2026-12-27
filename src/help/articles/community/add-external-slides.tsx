@@ -17,11 +17,11 @@ export default defineArticle({
       <>
         <ol>
           <li>
-            「スライドを足す」を押します。担当するコミュニティの「リンク」タブでは回の見出しの横に、回のページでは見出しの上にあります。一覧にない回は、タブ末尾の「一覧にない回にスライドを足す」を押します。
+            「スライドを足す」を押します。担当するコミュニティのページでは名前の下に、回のページでは見出しの上にあります。まだスライドのない回には、コミュニティのページから足します。
           </li>
           <li>
             「回の URL」に、コミュニティの紐づけ用リンクに合う開催ページの URL
-            を入れます。各回の見出し横から開くと、その URL が入っています。
+            を入れます。回のページから開くと、その URL が入っています。
           </li>
           <li>
             「スライドの URL」を入れます。slide.community
@@ -29,14 +29,13 @@ export default defineArticle({
             URL も入れられます。
           </li>
           <li>
-            「スライドを足す」を押して保存します。回のページから追加したときは、その回に戻ります。
+            「スライドを足す」を押して保存します。回のページから足したときはその回に、コミュニティのページから足したときは「リンク」タブに戻ります。
           </li>
         </ol>
         <p>
           投稿の URL
-          を保存すると、コミュニティの「リンク」タブの資料の行に「発表者の投稿を見る
-          ↗」が表示されます。後から変えるには資料を編集し、新しい投稿の URL
-          を入れて保存します。空欄にして保存すると投稿へのリンクを外せます。
+          を保存すると、資料のビューアーに「発表者の投稿」が表示されます。後から変えるには資料を編集し、新しい投稿の
+          URL を入れて保存します。空欄にして保存すると投稿へのリンクを外せます。
         </p>
         <h2>エージェントに追加や訂正を頼む</h2>
         <p>
@@ -57,8 +56,8 @@ export default defineArticle({
         </p>
         <h2>掲載を手直しする</h2>
         <p>
-          回のページかコミュニティの「リンク」タブで、該当する資料の「⋯」を開きます。「編集」でスライドの
-          URL、題名、発表者名を直せます。「削除」では題名を確認して、この回から掲載を外せます。コミュニティでは各回の外部資料を最大3本表示します。残りの資料は、一覧の下にある件数のリンクから開けます。
+          回のページで、該当する資料の「⋯」を開きます。「編集」でスライドの
+          URL、題名、発表者名を直せます。「削除」では題名を確認して、この回から掲載を外せます。
         </p>
         <h2>資料を見る</h2>
         <p>
@@ -70,7 +69,7 @@ export default defineArticle({
         <h2>自分の発表資料の掲載を外してほしいとき</h2>
         <p>
           <a href="/contact">お問い合わせ</a>から運営に、回のページと資料の URL
-          を添えてご連絡ください。ログインしている方は、資料の行の「⋯」（そのほかの操作）を開き、「通報する」から理由を選んで知らせることもできます。
+          を添えてご連絡ください。ログインしている方は、回のページで資料の「⋯」（そのほかの操作）を開き、「通報する」から理由を選んで知らせることもできます。
         </p>
       </>
     ),
@@ -87,16 +86,14 @@ export default defineArticle({
       <>
         <ol>
           <li>
-            Choose “Add a slide” beside a gathering’s heading on your
-            community’s “Links” tab, or above the heading on the gathering page.
-            For a gathering that is missing from the list, choose “Add a slide
-            to an unlisted gathering” at the bottom of the tab.
+            Choose “Add a slide” under the name on your community’s page, or
+            above the heading on a gathering’s page. For a gathering that has no
+            slides yet, start from the community’s page.
           </li>
           <li>
             In “Gathering URL”, enter the event page’s address. It must match
             one of the links your community uses to gather talks. If you opened
-            the form beside a gathering’s heading, this field is already filled
-            in.
+            the form on a gathering’s page, this field is already filled in.
           </li>
           <li>
             Enter the “Slide URL”. For a public slide.community deck the form
@@ -105,23 +102,21 @@ export default defineArticle({
             own post announcing the talk.
           </li>
           <li>
-            Choose “Add a slide” to save. If you started on the gathering’s
-            page, you return there.
+            Choose “Add a slide” to save. You return to the gathering’s page if
+            you started there, and to the “Links” tab if you started on the
+            community’s page.
           </li>
         </ol>
         <p>
           When you save a post URL, readers can open the presenter’s post from
-          the slide’s row on the community’s “Links” tab. To change the link
-          later, edit the slide and replace the URL. Clear the field and save to
-          remove the link.
+          the slide’s viewer. To change the link later, edit the slide and
+          replace the URL. Clear the field and save to remove the link.
         </p>
         <h2>Correct or remove a listed slide</h2>
         <p>
-          On the gathering page or the community’s Links tab, open the slide’s
-          “⋯” menu. Choose “Edit” to correct the slide URL, title, or presenter.
-          Choose “Delete” to review the title and remove the listing. Each
-          gathering shows its first three external slides on the community page.
-          Open the link below the cards to see the rest.
+          On the gathering page, open the slide’s “⋯” menu. Choose “Edit” to
+          correct the slide URL, title, or presenter. Choose “Delete” to review
+          the title and remove the listing.
         </p>
         <h2>Ask an agent to add or correct slides</h2>
         <p>
@@ -154,8 +149,8 @@ export default defineArticle({
         <p>
           Use the <a href="/contact">contact page</a> to send the operator the
           gathering’s page URL and the slide URL. If you are signed in, you can
-          also open “⋯” (More actions) beside the slide, choose “Report”, and
-          select a reason.
+          also open “⋯” (More actions) of the slide on that page, choose
+          “Report”, and select a reason.
         </p>
       </>
     ),

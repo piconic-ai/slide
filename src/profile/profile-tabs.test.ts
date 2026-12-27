@@ -136,7 +136,6 @@ test('F21-AC65: Given the list of communities is open, When the profile is rende
         talks: new Map(),
         page: 2,
         reader: { kind: 'signed-out' },
-        contentBase: null,
       },
       {
         kind: 'reader',

@@ -6,6 +6,13 @@ import { externalStickyReturn } from '../share/external-return'
 import { returnToShare } from '../share/path'
 import { NOTES_PATH } from '../sticky-notes/list'
 
+/** The pages that a sign-in names by their own path. */
+const LANDINGS: readonly string[] = [
+  NOTES_PATH,
+  routeOf('GET /my/communities'),
+  routeOf('GET /communities'),
+]
+
 /**
  * Where a sign-in lands. `upload` is the page where a file picked before
  * signing in waits to be received; `drop` is the token of the press that began
@@ -25,10 +32,9 @@ export function landingOf(to: string | undefined, drop?: string): string {
   if (to === 'top') return routeOf('GET /')
   if (to && /^\/reports\/external\/[1-9]\d{0,15}$/u.test(to)) return to
   if (to && /^\/reports\/authorship\/[a-z0-9-]{1,64}$/u.test(to)) return to
-  if (to === NOTES_PATH) return to
   if (to === 'agent') return AUTHORIZE_PATH
   const community = newCommunityLanding(to)
   if (community !== null) return community
-  if (to === routeOf('GET /my/communities')) return to
+  if (to && LANDINGS.includes(to)) return to
   return to === 'settings' ? routeOf('GET /settings') : returnToShare(to)
 }
