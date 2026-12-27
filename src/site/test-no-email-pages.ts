@@ -1,11 +1,15 @@
 import { routeOf } from '@/zero/shared'
 import { HELP_CATALOG } from '../help/default-catalog'
 import { TEST_ORIGIN } from '../publication/test-support'
+import { SETTINGS_PATHS } from './settings-list'
 
 // The pages and answers the tests of F43 open to see that no address is in
 // them. The list is the one the test of the GET routes reads (F43-AC9): a
 // route that none of these reaches, and that is not a place an address may
 // show (src/privacy/email-exposure.ts), fails it.
+
+/** The settings show a person their own address on one page alone. */
+const { account: _, ...settings } = SETTINGS_PATHS
 
 /** Every page and public answer a signed-in author or a reader meets. */
 export const PAGES = [
@@ -21,6 +25,8 @@ export const PAGES = [
   '/my/slides/talk/article',
   '/my/sticky-notes',
   '/notifications',
+  routeOf('GET /settings'),
+  ...Object.values(settings),
   '/@owner',
   '/@owner/cited',
   '/@owner/citing',

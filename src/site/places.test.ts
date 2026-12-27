@@ -2,61 +2,51 @@ import { expect, test } from 'vitest'
 import { deckPageBody, type DeckPageView } from '../decks/deck-page'
 import type { DeckSlug } from '../decks/deck-id'
 import type { Handle } from '../share/handle'
-import { settingsBody } from './settings-pages'
+import { accountSettings } from './settings-pages'
+import { settingsExportFrame } from './settings-export-frame'
 
 const links = [
   { label: 'Published version (zip)', href: '/my/slides/talk/zip' },
 ]
 
-type Owner = Parameters<typeof settingsBody>[0]
-const owner = (patch: Partial<Owner> = {}): Owner => ({
-  login: 'owner',
-  handle: 'owner',
-  email: 'owner@example.com',
-  devices: [],
-  deviceNotice: 'none',
-  profileForm: {
-    fields: {
-      name: '',
-      bio: '',
-      location: '',
-      website: '',
-      links: [],
-      useGravatar: true,
-    },
-    problems: [],
-    saved: false,
-    picture: { src: '/face', uploaded: false, result: { kind: 'none' } },
-  },
-  blocked: [],
-  muted: [],
-  optOuts: [],
-  translationAllowed: true,
-  agents: { mcpUrl: 'https://slide.example/mcp', connections: [] },
-  ...patch,
-})
-const settings = async (patch: Partial<Owner>, lang: 'ja' | 'en' = 'ja') =>
+const accountPage = async () =>
   String(
-    await settingsBody(owner(patch), lang, new URL('https://slide.example/')),
+    await accountSettings(
+      {
+        login: 'owner',
+        handle: 'owner',
+        email: 'owner@example.com',
+        devices: [],
+        notice: 'none',
+      },
+      'ja',
+    ),
   )
 
-test('Given nothing to export, When settings are drawn, Then no export place appears', async () => {
-  const page = await settings({})
+test('Given account settings, When drawn, Then no export frame appears there', async () => {
+  const page = await accountPage()
   expect(page).not.toContain('id="export"')
-  expect(page).not.toContain('データを書き出す')
+  expect(page).not.toContain('<h1>データを書き出す</h1>')
+  expect(page).not.toContain('<h2>データを書き出す</h2>')
 })
 
-test('Given links to export, When settings are drawn, Then the place sits under the account and above leaving', async () => {
-  const page = await settings({
-    dataExport: { account: links, slides: [], page: 1, lastPage: 1 },
-  })
+test('Given links to export, When settings are drawn, Then the account links to the export frame before deletion is confirmed', async () => {
+  const page = await accountPage()
   const account = page.indexOf('id="account"')
-  const exported = page.indexOf('id="export"')
   const leave = page.indexOf('id="leave"')
+  const link = page.indexOf('href="/settings/export"')
   expect(account).toBeGreaterThan(0)
-  expect(exported).toBeGreaterThan(account)
-  expect(leave).toBeGreaterThan(exported)
-  expect(page.match(/id="export"/g)).toHaveLength(1)
+  expect(leave).toBeGreaterThan(account)
+  expect(link).toBeGreaterThan(leave)
+  expect(page.indexOf('id="leave-confirm"')).toBeGreaterThan(link)
+  const exported = String(
+    await settingsExportFrame(
+      { account: links, slides: [], page: 1, lastPage: 1 },
+      'ja',
+    ),
+  )
+  expect(exported.match(/id="export"/g)).toHaveLength(1)
+  expect(exported).toContain(links[0]!.href)
 })
 
 const deck = (patch: Partial<DeckPageView> = {}): DeckPageView => ({

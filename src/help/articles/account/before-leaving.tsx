@@ -18,14 +18,14 @@ export default defineArticle({
       <>
         <ol>
           <li>
-            「設定」の「退会」の枠の「退会の前に、データを書き出せます。」にある「データを書き出す」を押します。
+            「設定」の「アカウント」を開き、「退会」の「退会の前に、データを書き出せます。」にある「データを書き出す」を押します。
           </li>
           <li>
             「データを書き出す」で、アカウントの情報と、残したいスライドを受け取ります(
             <a href="/help/account/export-all">すべてのデータを書き出す</a>)。
           </li>
           <li>
-            受け取れたことを確かめてから、「退会」の枠の「確認のため、ハンドルを入力してください」に自分のハンドルを入力し、「退会する」を押します。
+            受け取れたことを確かめてから、「アカウント」に戻り、「退会」の「確認のため、ハンドルを入力してください」に自分のハンドルを入力し、「退会する」を押します。
           </li>
         </ol>
         <h2>知っておくこと</h2>
@@ -65,8 +65,9 @@ export default defineArticle({
       <>
         <ol>
           <li>
-            In “Settings”, in the frame for leaving, press “Export your data”
-            next to “Before you leave, you can export your data.”
+            In “Settings”, open “Account” and, under “Leave the service”, press
+            “Export your data” next to “Before you leave, you can export your
+            data.”
           </li>
           <li>
             On “Export your data”, take your account information and the slides
@@ -74,8 +75,8 @@ export default defineArticle({
             <a href="/help/account/export-all">Export all your data</a>).
           </li>
           <li>
-            Once you have them, type your handle under “To confirm, type your
-            handle” in that frame and press “Delete account”.
+            Once you have them, go back to “Account”, type your handle under “To
+            confirm, type your handle” and press “Delete account”.
           </li>
         </ol>
         <h2>Good to know</h2>

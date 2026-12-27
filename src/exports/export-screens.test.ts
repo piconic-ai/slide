@@ -147,17 +147,20 @@ describe('設定の「データを書き出す」', () => {
       )
   }
 
-  it('F35-AC14, F35-AC17: Given a person with a picture, When settings open, Then the frame sits under the account and above leaving, with the account information and the picture', async () => {
+  it('F35-AC45, F35-AC17: Given a person with a picture, When settings open, Then the account links to export before confirming deletion, with the account information and the picture', async () => {
     await orm
       .insert(profilePictures)
       .values({ user_id: OWNER_ID, uploaded_at: 5 })
 
-    const { status, html } = await page('/settings')
+    const { status, html } = await page('/settings/export')
 
     expect(status).toBe(200)
-    const account = html.indexOf('id="account"')
-    const exported = html.indexOf('id="export"')
-    const leave = html.indexOf('id="leave"')
+    const { html: accountPage } = await page('/settings/account')
+    const account = accountPage.indexOf('id="account"')
+    const exported = accountPage.indexOf('href="/settings/export"', account)
+    const leave = accountPage.indexOf('id="leave-confirm"')
+    expect(account).toBeGreaterThan(0)
+    expect(html).toContain('<h1>データを書き出す</h1>')
     expect(exported).toBeGreaterThan(account)
     expect(leave).toBeGreaterThan(exported)
     expect(hrefs(html, 'id="export"').slice(0, 2)).toEqual([
@@ -174,7 +177,7 @@ describe('設定の「データを書き出す」', () => {
       .values({ user_id: OWNER_ID, uploaded_at: 5 })
     await platform.env.UPLOADS.put(`avatars-small/${OWNER_ID}`, 'small')
     try {
-      const { html } = await page('/settings')
+      const { html } = await page('/settings/export')
       expect(hrefs(html, 'id="export"').slice(0, 3)).toEqual([
         '/account/export/account.json',
         '/account/export/picture',
@@ -184,7 +187,7 @@ describe('設定の「データを書き出す」', () => {
     } finally {
       await platform.env.UPLOADS.delete(`avatars-small/${OWNER_ID}`)
     }
-    const { html } = await page('/settings')
+    const { html } = await page('/settings/export')
     expect(hrefs(html, 'id="export"')).toContain('/account/export/picture')
     expect(hrefs(html, 'id="export"')).not.toContain(
       '/account/export/picture-small',
@@ -192,7 +195,7 @@ describe('設定の「データを書き出す」', () => {
   })
 
   it('F35-AC17: Given no uploaded picture, When settings open, Then there is no picture link', async () => {
-    const { html } = await page('/settings')
+    const { html } = await page('/settings/export')
 
     expect(hrefs(html, 'id="export"')).toEqual(['/account/export/account.json'])
   })
@@ -230,7 +233,7 @@ describe('設定の「データを書き出す」', () => {
       .where(eq(decks.id, 'hidden'))
     const draft = await placeFiles(env, alice, { 'index.html': 'draft' })
 
-    const { html } = await page('/settings')
+    const { html } = await page('/settings/export')
 
     const rows = html.split('class="export-slide"').slice(1)
     expect(rows).toHaveLength(4)
@@ -251,7 +254,7 @@ describe('設定の「データを書き出す」', () => {
   it("F35-AC15: Given another person's slides, When settings open, Then none is listed", async () => {
     await seedPublic(database, 'bobs', 1, 'Bobs talk', INVITED_ID, 'bobs')
 
-    const { html } = await page('/settings')
+    const { html } = await page('/settings/export')
 
     expect(html).not.toContain('Bobs talk')
     expect(html).not.toContain('/my/slides/bobs/')
@@ -260,16 +263,16 @@ describe('設定の「データを書き出す」', () => {
   it('F35-AC16: Given 45 slides, When settings open, Then the first page lists 20 and links to the next, and the last page lists the rest', async () => {
     await seedMany(45)
 
-    const first = await page('/settings')
-    const second = await page('/settings?export=2')
-    const last = await page('/settings?export=3')
+    const first = await page('/settings/export')
+    const second = await page('/settings/export?page=2')
+    const last = await page('/settings/export?page=3')
 
     const count = (html: string) =>
       html.split('class="export-slide"').length - 1
     expect([count(first.html), count(second.html), count(last.html)]).toEqual([
       20, 20, 5,
     ])
-    expect(first.html).toContain('href="/settings?lang=ja&amp;export=2#export"')
+    expect(first.html).toContain('href="/settings/export?page=2"')
     expect(first.html).not.toContain('rel="prev"')
     expect(second.html).toContain('rel="prev"')
     expect(second.html).toContain('rel="next"')
@@ -283,7 +286,7 @@ describe('設定の「データを書き出す」', () => {
       await seedMany(25)
 
       const { status, html } = await page(
-        `/settings?export=${encodeURIComponent(value)}`,
+        `/settings/export?page=${encodeURIComponent(value)}`,
       )
 
       expect(status).toBe(200)
@@ -294,7 +297,7 @@ describe('設定の「データを書き出す」', () => {
   it('F35-AC16: Given 20 slides exactly, When settings open, Then there is one page and no pager', async () => {
     await seedMany(20)
 
-    const { html } = await page('/settings')
+    const { html } = await page('/settings/export')
 
     expect(html.split('class="export-slide"').length - 1).toBe(20)
     expect(html).not.toContain('class="export-pages"')
@@ -303,9 +306,9 @@ describe('設定の「データを書き出す」', () => {
   it('F35-AC30: Given English, When settings open, Then the frame is in English', async () => {
     await seedMany(1)
 
-    const { html } = await page('/settings', alice, 'en')
+    const { html } = await page('/settings/export', alice, 'en')
 
-    expect(html).toContain('<h2>Export your data</h2>')
+    expect(html).toContain('<h1>Export your data</h1>')
     expect(html).toContain('Account information (JSON)')
     expect(html).toContain('Export with an AI agent')
   })
@@ -313,7 +316,7 @@ describe('設定の「データを書き出す」', () => {
   it('F35-AC31: Given a slide with a long name, When settings open, Then each slide is one group in a list, not a table', async () => {
     await seedMany(3)
 
-    const { html } = await page('/settings')
+    const { html } = await page('/settings/export')
     const frame = html.slice(
       html.indexOf('id="export"'),
       html.indexOf('id="leave"'),
@@ -331,7 +334,7 @@ describe('設定の「データを書き出す」', () => {
       suspended_by: 'op',
     })
 
-    const { status, html } = await page('/settings')
+    const { status, html } = await page('/settings/export')
 
     expect(status).toBe(403)
     expect(html).not.toContain('/account/export/')
@@ -340,17 +343,17 @@ describe('設定の「データを書き出す」', () => {
 
 describe('退会の前の案内', () => {
   it('F28-AC115: Given settings, When the leaving form is drawn, Then the sentence and the link to the export place are above the confirmation field', async () => {
-    const { html } = await page('/settings')
+    const { html } = await page('/settings/account')
 
     const sentence = html.indexOf('退会の前に、データを書き出せます。')
     const field = html.indexOf('id="leave-confirm"')
     expect(sentence).toBeGreaterThan(html.indexOf('id="leave"'))
     expect(sentence).toBeLessThan(field)
-    expect(html.slice(sentence, field)).toContain('href="/settings#export"')
+    expect(html.slice(sentence, field)).toContain('href="/settings/export"')
   })
 
   it('F28-AC115: Given English, When the leaving form is drawn, Then the sentence is in English', async () => {
-    const { html } = await page('/settings', alice, 'en')
+    const { html } = await page('/settings/account', alice, 'en')
 
     expect(html).toContain('Before you leave, you can export your data.')
   })

@@ -70,7 +70,7 @@ test.each([
       expect('hidden' in root.attribs).toBe(hidden)
       expect('hidden' in link.attribs).toBe(hidden)
       expect(link.attribs.href).toBe(
-        mute && active ? '/settings#mutes' : confirm,
+        mute && active ? '/settings/blocks#mutes' : confirm,
       )
       expect(link.attribs['aria-label']).toBe(
         active ? props.releaseName : props.label,

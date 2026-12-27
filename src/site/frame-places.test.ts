@@ -87,14 +87,23 @@ test('Given the viewer, When it is drawn, Then the events stand under the title 
   )
 })
 
-test('Given the settings, When they are drawn, Then the people blocked come right after the agents, before the people muted', async () => {
-  const page = await get('/settings', alice)
+test('Given settings, When the list and its pages are drawn, Then notifications, blocks and agents follow the list order and blocked people precede muted people', async () => {
   inOrder(
-    page,
-    'data-settings-frame="agents"',
+    await get('/settings', alice),
+    'href="/settings/notifications"',
+    'href="/settings/blocks"',
+    'href="/settings/agents"',
+  )
+  expect(await get('/settings/notifications', alice)).toContain(
+    'id="notifications"',
+  )
+  inOrder(
+    await get('/settings/blocks', alice),
     marker('settings-blocks'),
     'id="mutes"',
-    'id="notifications"',
+  )
+  expect(await get('/settings/agents', alice)).toContain(
+    'data-settings-frame="agents"',
   )
 })
 

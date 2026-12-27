@@ -36,7 +36,7 @@ test.each([
     '<p class="field-note"><a class="help-link" href="/help/slides/limits">More about the limits (help)</a></p>',
   ],
 ] as const)(
-  'F36-AC41: Given place %s in %s, When rendered, Then the HTML preserves the link markup',
+  'F36-AC58: Given place %s in %s, When rendered, Then the HTML preserves the link markup',
   (place, lang, expected) => {
     expect(
       withoutBfMarks(String(<FrameHelpLink place={place} lang={lang} />)),
@@ -96,7 +96,7 @@ test.each([
     '<p>A &amp; &lt;&quot;B&quot;&gt; <p class="field-note"><a class="help-link" href="/help/slides/limits">More about the limits (help)</a></p></p>',
   ],
 ] as const)(
-  'F36-AC41: Given prefix %s in %s, When rendered, Then the HTML preserves the preceding text and space',
+  'F36-AC58: Given prefix %s in %s, When rendered, Then the HTML preserves the preceding text and space',
   (prefix, lang, expected) => {
     expect(
       withoutBfMarks(

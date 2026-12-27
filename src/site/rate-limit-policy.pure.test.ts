@@ -30,6 +30,7 @@ test.each([
   ['/', 'viewer'],
   ['/start', 'viewer'],
   ['/settings', 'management'],
+  ['/settings/export', 'management'],
   ['/api/session', 'viewer'],
   // Every visitor of the top page may ask it, signed in or not.
   ['/api/home/posters', 'viewer'],

@@ -1,3 +1,4 @@
+import { SETTINGS_PATHS } from './settings-list'
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import server from '../app/routes'
@@ -78,20 +79,26 @@ test.each([
 ])(
   'F50-AC120: Given a signed-in author, When they open settings in $lang, Then the description lists the scope and explains that stopping translation prevents new and saved translations from appearing',
   async ({ lang, scope, effect }) => {
-    const response = await server.fetch(
-      new Request(new URL(`/settings?lang=${lang}`, TEST_ORIGIN), {
-        headers: { Cookie: cookie },
-      }),
-      env,
-    )
-    expect(response.status).toBe(200)
-    const section =
-      /<section\b[^>]*id="translation"[^>]*>([\s\S]*?)<\/section>/.exec(
-        await response.text(),
-      )?.[1]
-    const description = /<p>(.*?)<\/p>/.exec(section ?? '')?.[1]
-    for (const phrase of [...scope, effect]) {
-      expect(description).toContain(phrase)
+    for (const path of Object.values(SETTINGS_PATHS)) {
+      const response = await server.fetch(
+        new Request(new URL(`${path}?lang=${lang}`, TEST_ORIGIN), {
+          headers: { Cookie: cookie },
+        }),
+        env,
+      )
+      expect(response.status).toBe(200)
+      const section =
+        /<section\b[^>]*id="translation"[^>]*>([\s\S]*?)<\/section>/.exec(
+          await response.text(),
+        )?.[1]
+      if (path !== '/settings/language') {
+        expect(section).toBeUndefined()
+        continue
+      }
+      const description = /<p>(.*?)<\/p>/.exec(section ?? '')?.[1]
+      for (const phrase of [...scope, effect]) {
+        expect(description).toContain(phrase)
+      }
     }
   },
 )

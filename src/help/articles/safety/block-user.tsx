@@ -45,7 +45,7 @@ export default defineArticle({
         </ul>
         <h2>解除のしかた</h2>
         <p>
-          設定の「ブロックしている人」で、相手の「ブロックを解除」を押します。解除すると、相手のスライドと引用が、またあなたの画面に出ます。外れたフォローは戻りません。
+          設定の「ブロックとミュート」を開き、「ブロックしている人」で、相手の「ブロックを解除」を押します。解除すると、相手のスライドと引用が、またあなたの画面に出ます。外れたフォローは戻りません。
         </p>
       </>
     ),
@@ -100,9 +100,9 @@ export default defineArticle({
         </ul>
         <h2>How to unblock</h2>
         <p>
-          Under “People you blocked” in the settings, press “Unblock” for them.
-          Their slides and citations appear to you again. Follows that ended do
-          not come back.
+          In the settings, open “Blocking and muting” and, under “People you
+          blocked”, press “Unblock” for them. Their slides and citations appear
+          to you again. Follows that ended do not come back.
         </p>
       </>
     ),

@@ -16,7 +16,7 @@ export default defineArticle({
     body: () => (
       <ol>
         <li>
-          「設定」の「AI エージェントから置く」にある「MCP サーバーの
+          「設定」の「AI エージェント」にある「MCP サーバーの
           URL」を、エージェントに登録します。登録のしかたは、エージェントによって違います。
         </li>
         <li>
@@ -41,8 +41,8 @@ export default defineArticle({
     body: () => (
       <ol>
         <li>
-          Register the “MCP server URL” in “Settings”, under “Put slides up from
-          an AI agent”, with the agent. How to register it depends on the agent.
+          Register the “MCP server URL” in “Settings”, under “AI agents”, with
+          the agent. How to register it depends on the agent.
         </li>
         <li>
           The first time, a screen opens in the browser to allow the connection.

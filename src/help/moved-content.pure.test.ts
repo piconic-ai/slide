@@ -569,7 +569,7 @@ describe('what the help said before, now in its articles', () => {
         'Community follows stay as they are',
         'They are not told',
         'Muting ends only your follow of them',
-        'Under “People you blocked” in the settings, press “Unblock”',
+        'under “People you blocked”, press “Unblock”',
         'Follows that ended do not come back',
       ],
     ],

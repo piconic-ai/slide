@@ -139,7 +139,7 @@ export function notificationsBody(
         <h1>{t.title}</h1>
         <a
           class="button-secondary"
-          href={routeOf('GET /settings') + '#notifications'}
+          href={routeOf('GET /settings/notifications')}
         >
           {t.preferences}
         </a>

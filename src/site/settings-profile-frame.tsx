@@ -36,7 +36,6 @@ const urlRefusal = (lang: 'ja' | 'en') =>
 
 const text = messages({
   ja: {
-    heading: 'プロフィール',
     intro: 'プロフィールに出ます。',
     name: '表示名',
     bio: '自己紹介',
@@ -76,7 +75,6 @@ const text = messages({
     url: urlRefusal('ja'),
   },
   en: {
-    heading: 'Profile',
     intro: 'This is shown on your profile.',
     name: 'Display name',
     bio: 'Bio',
@@ -188,7 +186,6 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
   )
   return (
     <section class="panel" id="profile">
-      <h2>{t.heading}</h2>
       <p class="field-note">{t.intro}</p>
       <FrameHelpLink place="settings-profile" lang={lang} />{' '}
       {view.saved ? (

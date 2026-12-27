@@ -60,6 +60,7 @@ export function limitGroupOf(path: string): LimitGroup | null {
     path === '/my' ||
     path.startsWith('/my/') ||
     path === routeOf('GET /settings') ||
+    path.startsWith(routeOf('GET /settings') + '/') ||
     path.startsWith('/account/') ||
     path === '/follows' ||
     path.startsWith('/follows/') ||

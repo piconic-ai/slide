@@ -73,7 +73,12 @@ async function pageAt(path: string, cookie = alice) {
   return result.text()
 }
 
-test.each(['/settings', '/notifications'])(
+test.each([
+  '/settings',
+  '/settings/notifications',
+  '/settings/language',
+  '/notifications',
+])(
   'Given private page %s, When a member or a signed-out visitor opens it, Then its styles are shared and the response is private',
   async (path) => {
     for (const [cookie, status] of [
@@ -90,7 +95,10 @@ test.each(['/settings', '/notifications'])(
       const preferenceModules =
         html.match(/<script\b[^>]*src="[^"]*PreferenceSwitch[^"]*"/g) ?? []
       expect(preferenceModules).toHaveLength(
-        path === '/settings' && status === 200 ? 1 : 0,
+        (path === '/settings/notifications' || path === '/settings/language') &&
+          status === 200
+          ? 1
+          : 0,
       )
     }
   },
@@ -266,7 +274,7 @@ test.each(locales)(
     // Words of others are text, wherever they stand.
     expect(page).not.toContain(title)
     expect(page).toMatch(
-      new RegExp(`href="/settings#notifications"[^>]*>\\s*${t.choose}`),
+      new RegExp(`href="/settings/notifications"[^>]*>\\s*${t.choose}`),
     )
   },
 )
@@ -329,7 +337,7 @@ test.each(locales)(
     await joined()
     const main = (html: string) => /<main[\s\S]*<\/main>/.exec(html)?.[0] ?? ''
     const full = main(await pageAt(`/notifications?lang=${t.lang}`))
-    expect(full).toContain('href="/settings#notifications"')
+    expect(full).toContain('href="/settings/notifications"')
     expect(full).not.toContain('href="/my/slides"')
     expect(full).not.toMatch(/スライドの管理に戻る|Back to your slides/)
     await db.delete(notifications)
@@ -474,13 +482,14 @@ async function publishCitation(slug: string) {
 }
 
 async function preferenceRows(lang: 'ja' | 'en' = 'ja') {
-  const settings = await pageAt(`/settings?lang=${lang}`)
+  const settings = await pageAt(`/settings/notifications?lang=${lang}`)
   const section =
     /<section\b[^>]*\bid="notifications"[^>]*>([\s\S]*?)<\/section>/.exec(
       settings,
     )?.[1]
-  expect(section).toContain(
-    lang === 'ja' ? '<h2>お知らせ</h2>' : '<h2>Notifications</h2>',
+  expect(section).toBeDefined()
+  expect(settings).toContain(
+    lang === 'ja' ? '<h1>お知らせ</h1>' : '<h1>Notifications</h1>',
   )
   return [...(section ?? '').matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map(
     ([, row]) => row,
@@ -532,7 +541,7 @@ test('F20-AC7: Given all four kinds are received by default, When Alice turns ci
   )
   expectRedirect(
     await postPreference({ kind: 'cited', receive: '0' }),
-    '/settings#notifications',
+    '/settings/notifications',
   )
   const updated = await preferenceRows()
   expectPreference(updated, 'cited', citationLabel, false)
@@ -542,7 +551,7 @@ test('F20-AC7: Given all four kinds are received by default, When Alice turns ci
 
   expectRedirect(
     await postPreference({ kind: 'cited', receive: '1' }),
-    '/settings#notifications',
+    '/settings/notifications',
   )
   expectPreference(await preferenceRows(), 'cited', citationLabel, true)
   await publishCitation('delivered')
@@ -554,7 +563,7 @@ test('F20-AC7: Given all four kinds are received by default, When Alice turns ci
 test('F20-AC7: Given Alice reads English and receives all four kinds, When she disables follow notifications, Then only that preference changes', async () => {
   expectRedirect(
     await postPreference({ kind: 'followed', receive: '0' }),
-    '/settings#notifications',
+    '/settings/notifications',
   )
   const settings = await preferenceRows('en')
   expect(settings).toHaveLength(4)
@@ -586,9 +595,9 @@ test.each([
   async (fields) => {
     expectRedirect(
       await postPreference({ kind: 'followed', receive: '0' }),
-      '/settings#notifications',
+      '/settings/notifications',
     )
-    expectRedirect(await postPreference(fields), '/settings#notifications')
+    expectRedirect(await postPreference(fields), '/settings/notifications')
     expect(await db.select().from(notificationOptOuts)).toEqual([
       { user_id: OWNER_ID, kind: 'followed' },
     ])
@@ -630,7 +639,7 @@ test('F20-AC9: Given a signed-out visitor and an unread notification for Alice, 
   expect(page).not.toContain('使い始めました')
   expectRedirect(
     await postPreference({ kind: 'cited', receive: '0' }, ''),
-    '/settings',
+    '/settings/notifications',
   )
   expect(await db.select().from(notificationOptOuts)).toEqual([])
   expect(await bellCount()).toBe(1)

@@ -115,7 +115,7 @@ test('F36-AC29: Given every article at 375px, When it is drawn, Then none runs p
   await page.close()
 }, 60000)
 
-test('F36-AC41: Given the links on the entrance, When they are measured, Then each is at least 44px tall to press', async () => {
+test('F36-AC58: Given the links on the entrance, When they are measured, Then each is at least 44px tall to press', async () => {
   const page = await open('/help', 375)
   const heights = await page.evaluate(() =>
     [

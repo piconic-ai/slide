@@ -1,3 +1,4 @@
+import { SETTINGS_PATHS } from '../site/settings-list'
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { withoutBfMarks } from '../site/test-bf-marks'
 import { drizzle } from 'drizzle-orm/d1'
@@ -73,7 +74,7 @@ const headingOf = (page: string) =>
 test('F28-AC35: Given a profile written in settings, When it is saved and the profile is opened, Then every field shows there', async () => {
   const saved = await save(full)
   expect(saved.status).toBe(303)
-  expect(saved.headers.get('location')).toBe('/settings?saved=profile#profile')
+  expect(saved.headers.get('location')).toBe('/settings/profile?saved=profile')
   const page = await (await get('/@owner')).text()
   expect(headingOf(page)).toBe('Kenta Demo')
   expect(page).toContain('I write slides.')
@@ -130,7 +131,7 @@ test('F21-AC60: Given the location, website, links and bio were emptied, When th
 
 test('F28-AC35: Given a profile that was saved, When settings are opened, Then the form holds the saved values', async () => {
   await save(full)
-  const page = await (await get('/settings?saved=profile')).text()
+  const page = await (await get('/settings/profile?saved=profile')).text()
   expect(page).toContain('value="Kenta Demo"')
   expect(page).toContain('I write slides.</textarea>')
   expect(page).toContain('value="https://example.com/me"')
@@ -224,7 +225,7 @@ test('F28-AC40: Given a bio written as HTML, When the profile and settings are o
     ['name', 'N'],
     ['bio', bio],
   ])
-  for (const path of ['/@owner', '/settings']) {
+  for (const path of ['/@owner', '/settings/profile']) {
     const page = await (await get(path)).text()
     expect(page).not.toContain('<img src=x')
     expect(page).not.toContain('<script>alert(2)')
@@ -233,18 +234,22 @@ test('F28-AC40: Given a bio written as HTML, When the profile and settings are o
 })
 
 test('F28-AC53: Given settings, When they are opened, Then nothing offers a GitHub sync or says when one last ran', async () => {
-  const page = await (await get('/settings')).text()
-  expect(page).not.toMatch(/GitHub から同期|最後に同期|Sync again|Last synced/i)
-  expect(await (await get('/settings?lang=en')).text()).not.toMatch(/sync/i)
+  for (const path of ['/settings', ...Object.values(SETTINGS_PATHS)]) {
+    const page = await (await get(path)).text()
+    expect(page).not.toMatch(
+      /GitHub から同期|最後に同期|Sync again|Last synced/i,
+    )
+    expect(await (await get(path + '?lang=en')).text()).not.toMatch(/sync/i)
+  }
 })
 
 test('F28-AC54: Given settings, When the account part is read, Then the handle and email show, the handle noted as fixed and the email as visible only to the owner, in both languages', async () => {
-  const ja = await (await get('/settings')).text()
+  const ja = await (await get('/settings/account')).text()
   expect(ja).toContain('@owner')
   expect(ja).toContain('owner@mail.example')
   expect(ja).toContain('変えられません。')
   expect(ja).toContain('自分にだけ見えます。')
-  const en = await (await get('/settings?lang=en')).text()
+  const en = await (await get('/settings/account?lang=en')).text()
   expect(en).toContain('It cannot be changed.')
   expect(en).toContain('Only you can see it.')
 })
@@ -285,10 +290,10 @@ test('F28-AC35: Given a stored link that is not https (a row written by hand), W
 })
 
 test('Given settings, When the leaving note is read, Then it says slides, articles and share URLs go, in both languages', async () => {
-  expect(await (await get('/settings')).text()).toContain(
+  expect(await (await get('/settings/account')).text()).toContain(
     '<p>スライド、記事、共有 URL が消えます。</p>',
   )
-  expect(await (await get('/settings?lang=en')).text()).toContain(
+  expect(await (await get('/settings/account?lang=en')).text()).toContain(
     '<p>Your slides, articles and share URLs will be deleted.</p>',
   )
 })

@@ -17,6 +17,6 @@ export default defineHandler({ param: z.object({ id: z.string() }) })(
       param.id,
       Math.floor(Date.now() / 1000),
     )
-    return c.redirect(routeOf('GET /settings') + '#agents', 303)
+    return c.redirect(routeOf('GET /settings/agents'), 303)
   },
 )

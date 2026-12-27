@@ -195,22 +195,29 @@ import r165 from '../routes/reports/new.get'
 import r166 from '../routes/robots.txt.get'
 import { early as e166 } from '../routes/robots.txt.get'
 import r167 from '../routes/settings/index.get'
-import r168 from '../routes/settings/agents/[id]/revoke.post'
-import r169 from '../routes/settings/picture/index.post'
-import r170 from '../routes/settings/picture/remove.post'
-import r171 from '../routes/settings/profile.post'
-import r172 from '../routes/settings/translation.post'
-import r173 from '../routes/start.get'
-import r174 from '../routes/terms.get'
-import { early as e174 } from '../routes/terms.get'
-import r175 from '../routes/upload.get'
-import r176 from '../routes/uploads/[id].get'
-import r177 from '../routes/view/index.get'
-import r178 from '../routes/view/[...rest].get'
-import r179 from '../routes/welcome/index.get'
-import r180 from '../routes/welcome/index.post'
-import r181 from '../routes/welcome/leave.post'
-import r182 from '../routes/[...rest].get'
+import r168 from '../routes/settings/account.get'
+import r169 from '../routes/settings/agents/index.get'
+import r170 from '../routes/settings/agents/[id]/revoke.post'
+import r171 from '../routes/settings/blocks.get'
+import r172 from '../routes/settings/export.get'
+import r173 from '../routes/settings/language.get'
+import r174 from '../routes/settings/notifications.get'
+import r175 from '../routes/settings/picture/index.post'
+import r176 from '../routes/settings/picture/remove.post'
+import r177 from '../routes/settings/profile.get'
+import r178 from '../routes/settings/profile.post'
+import r179 from '../routes/settings/translation.post'
+import r180 from '../routes/start.get'
+import r181 from '../routes/terms.get'
+import { early as e181 } from '../routes/terms.get'
+import r182 from '../routes/upload.get'
+import r183 from '../routes/uploads/[id].get'
+import r184 from '../routes/view/index.get'
+import r185 from '../routes/view/[...rest].get'
+import r186 from '../routes/welcome/index.get'
+import r187 from '../routes/welcome/index.post'
+import r188 from '../routes/welcome/leave.post'
+import r189 from '../routes/[...rest].get'
 import m0 from '../routes/auth/_middleware'
 import m1 from '../routes/login/_middleware'
 import m2 from '../routes/reports/_middleware'
@@ -359,9 +366,16 @@ export type RouteKey =
   | 'GET /reports/new'
   | 'GET /robots.txt'
   | 'GET /settings'
+  | 'GET /settings/account'
+  | 'GET /settings/agents'
   | 'POST /settings/agents/:id/revoke'
+  | 'GET /settings/blocks'
+  | 'GET /settings/export'
+  | 'GET /settings/language'
+  | 'GET /settings/notifications'
   | 'POST /settings/picture'
   | 'POST /settings/picture/remove'
+  | 'GET /settings/profile'
   | 'POST /settings/profile'
   | 'POST /settings/translation'
   | 'GET /start'
@@ -1904,8 +1918,8 @@ export const fileRoutes = [
   },
   {
     app: 'main',
-    method: 'POST',
-    path: '/settings/agents/:id/revoke',
+    method: 'GET',
+    path: '/settings/account',
     handler: r168,
     constraints: null,
     early: false,
@@ -1913,8 +1927,8 @@ export const fileRoutes = [
   },
   {
     app: 'main',
-    method: 'POST',
-    path: '/settings/picture',
+    method: 'GET',
+    path: '/settings/agents',
     handler: r169,
     constraints: null,
     early: false,
@@ -1923,7 +1937,7 @@ export const fileRoutes = [
   {
     app: 'main',
     method: 'POST',
-    path: '/settings/picture/remove',
+    path: '/settings/agents/:id/revoke',
     handler: r170,
     constraints: null,
     early: false,
@@ -1931,8 +1945,8 @@ export const fileRoutes = [
   },
   {
     app: 'main',
-    method: 'POST',
-    path: '/settings/profile',
+    method: 'GET',
+    path: '/settings/blocks',
     handler: r171,
     constraints: null,
     early: false,
@@ -1940,8 +1954,8 @@ export const fileRoutes = [
   },
   {
     app: 'main',
-    method: 'POST',
-    path: '/settings/translation',
+    method: 'GET',
+    path: '/settings/export',
     handler: r172,
     constraints: null,
     early: false,
@@ -1950,7 +1964,7 @@ export const fileRoutes = [
   {
     app: 'main',
     method: 'GET',
-    path: '/start',
+    path: '/settings/language',
     handler: r173,
     constraints: null,
     early: false,
@@ -1959,16 +1973,16 @@ export const fileRoutes = [
   {
     app: 'main',
     method: 'GET',
-    path: '/terms',
+    path: '/settings/notifications',
     handler: r174,
     constraints: null,
-    early: e174,
+    early: false,
     onError: null,
   },
   {
     app: 'main',
-    method: 'GET',
-    path: '/upload',
+    method: 'POST',
+    path: '/settings/picture',
     handler: r175,
     constraints: null,
     early: false,
@@ -1976,8 +1990,8 @@ export const fileRoutes = [
   },
   {
     app: 'main',
-    method: 'GET',
-    path: '/uploads/:id',
+    method: 'POST',
+    path: '/settings/picture/remove',
     handler: r176,
     constraints: null,
     early: false,
@@ -1986,8 +2000,71 @@ export const fileRoutes = [
   {
     app: 'main',
     method: 'GET',
-    path: '/view',
+    path: '/settings/profile',
     handler: r177,
+    constraints: null,
+    early: false,
+    onError: null,
+  },
+  {
+    app: 'main',
+    method: 'POST',
+    path: '/settings/profile',
+    handler: r178,
+    constraints: null,
+    early: false,
+    onError: null,
+  },
+  {
+    app: 'main',
+    method: 'POST',
+    path: '/settings/translation',
+    handler: r179,
+    constraints: null,
+    early: false,
+    onError: null,
+  },
+  {
+    app: 'main',
+    method: 'GET',
+    path: '/start',
+    handler: r180,
+    constraints: null,
+    early: false,
+    onError: null,
+  },
+  {
+    app: 'main',
+    method: 'GET',
+    path: '/terms',
+    handler: r181,
+    constraints: null,
+    early: e181,
+    onError: null,
+  },
+  {
+    app: 'main',
+    method: 'GET',
+    path: '/upload',
+    handler: r182,
+    constraints: null,
+    early: false,
+    onError: null,
+  },
+  {
+    app: 'main',
+    method: 'GET',
+    path: '/uploads/:id',
+    handler: r183,
+    constraints: null,
+    early: false,
+    onError: null,
+  },
+  {
+    app: 'main',
+    method: 'GET',
+    path: '/view',
+    handler: r184,
     constraints: null,
     early: false,
     onError: null,
@@ -1996,7 +2073,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '/view/*',
-    handler: r178,
+    handler: r185,
     constraints: null,
     early: false,
     onError: null,
@@ -2005,7 +2082,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '/welcome',
-    handler: r179,
+    handler: r186,
     constraints: null,
     early: false,
     onError: null,
@@ -2014,7 +2091,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'POST',
     path: '/welcome',
-    handler: r180,
+    handler: r187,
     constraints: null,
     early: false,
     onError: null,
@@ -2023,7 +2100,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'POST',
     path: '/welcome/leave',
-    handler: r181,
+    handler: r188,
     constraints: null,
     early: false,
     onError: null,
@@ -2032,7 +2109,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '*',
-    handler: r182,
+    handler: r189,
     constraints: null,
     early: false,
     onError: null,

@@ -2,7 +2,6 @@
 import { PreferenceSwitch } from '@/components/PreferenceSwitch'
 import { routeOf } from '@/zero/shared'
 import { DELIVERED_KINDS, type NotificationKind } from './notification'
-import { notificationsTitle } from './pages'
 import { messages, type Lang } from '../site/i18n'
 const text = messages({
   ja: {
@@ -34,7 +33,6 @@ export function notificationPreferences(
   const t = text[lang]
   return (
     <section class="panel" id="notifications">
-      <h2>{notificationsTitle(lang)}</h2>
       <ul class="preference-list" role="list" aria-label={t.receiving}>
         {DELIVERED_KINDS.map((kind) => (
           <li>

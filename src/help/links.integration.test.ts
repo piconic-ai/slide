@@ -53,7 +53,7 @@ test.each(['ja', 'en'] as const)(
   },
 )
 
-test('F36-AC41: Given the shared page style, When a link to the help stands alone, Then it is at least 44px tall to press', async () => {
+test('F36-AC58: Given the shared page style, When a link to the help stands alone, Then it is at least 44px tall to press', async () => {
   const style = squash(String(await pageStyle))
   expect(style).toMatch(/\.help-link\{[^}]*min-height:44px/)
 })

@@ -240,7 +240,7 @@ H1 の枠に、このスコープで増えた機能の記事を足した。URL �
 
 ### 画面から記事へのリンク(作業 H2)
 
-迷いやすい画面から、対応する記事へ 1 回で行ける(D-52)。リンクの置き場と行き先は、`src/help/frame-places.ts` の表 `FRAME_HELP` が 1 か所で持つ。枠の中のリンクは `components/FrameHelpLink.tsx` の `<FrameHelpLink place lang />` が、枠の見出しか説明のすぐ下の注記として 1 つだけ描く(押せる高さ 44px の `help-link`)。1 つの枠に 1 つまで(F36-AC41)。
+迷いやすい画面から、対応する記事へ 1 回で行ける(D-52)。リンクの置き場と行き先は、`src/help/frame-places.ts` の表 `FRAME_HELP` が 1 か所で持つ。枠の中のリンクは `components/FrameHelpLink.tsx` の `<FrameHelpLink place lang />` が、枠の見出しか説明のすぐ下の注記として 1 つだけ描く(押せる高さ 44px の `help-link`)。1 つの枠に 1 つまで(F36-AC58)。
 
 スライドの 1 本の管理の「スライド」「記事」「関連リンク」「ダウンロード」の枠は、見出しの下のリンクではなく、枠の右上の `?` で行き先を示す。行き先は同じファイルの表 `FRAME_MARKS` が持ち、`components/FrameHelpMark.tsx` の `<FrameHelpMark mark lang />` が描く(見た目は 28px、押せる範囲は 44px の `help-mark`。置く枠は `panel-with-help`)。「スライド」は `/help/slides`、「記事」は `/help/articles`、「関連リンク」は `/help/articles/related-links`、「ダウンロード」は『スライドを書き出す』の記事へ行く。
 
@@ -249,10 +249,10 @@ H1 の枠に、このスコープで増えた機能の記事を足した。URL �
 | 設定「プロフィール」 | `account/edit-profile` |
 | 設定「アカウント」 | `account/change-email` |
 | 設定「データを書き出す」 | `agent/export-with-agent`(「AI エージェントで書き出す方法」。`EXPORT_AGENT_HELP_PATH`) |
-| 設定「AI エージェントから置く」 | `agent/connect` |
+| 設定「AI エージェント」 | `agent/connect` |
 | 設定「管理しているコミュニティ」 | `community/community-admins` |
-| 設定「ブロックしている人」「ミュートしている人」 | `safety/block-vs-mute` |
-| 設定「退会」 | `account/before-leaving` |
+| 設定「ブロックとミュート」 | `safety/block-vs-mute` |
+| 設定「アカウント」の退会 | `account/before-leaving` |
 | 1 本の管理「ダウンロード」 | `account/export-slide` |
 | スライドの編集の「スライド」の枠 | `slides/replace` |
 | 1 本の管理(運営が非表示にしているとき) | `safety/hidden-slide` |

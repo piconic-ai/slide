@@ -86,11 +86,21 @@ test('F03-AC36 F03-AC37: Given decks, When the deck list opens in English, Then 
 
 test('Given a signed-in author, When the settings open in English, Then the profile and the account, with the way to leave, are English', async () => {
   const cookie = await signIn(env)
-  const page = await expectEnglish(
+  const list = await expectEnglish(
     await request('GET', '/settings', { Cookie: cookie }),
     200,
   )
-  expect(page).toContain('<h1>Settings</h1>')
+  expect(list).toContain('<h1 class="settings-title">Settings</h1>')
+  const profile = await expectEnglish(
+    await request('GET', '/settings/profile', { Cookie: cookie }),
+    200,
+  )
+  expect(profile).toContain('<h1>Profile</h1>')
+  const page = await expectEnglish(
+    await request('GET', '/settings/account', { Cookie: cookie }),
+    200,
+  )
+  expect(page).toContain('<h1>Account</h1>')
   expect(page).toContain('<dd>@owner</dd>')
   expect(page).toContain('It cannot be changed.')
   expect(page).toContain('action="/auth/logout"')

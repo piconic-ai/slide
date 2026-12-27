@@ -27,7 +27,7 @@ test('F28-AC36: Given a multiline bio, When an owner opens settings and submits 
     viewport: { width: 390, height: 844 },
   })
   try {
-    const { page } = await openPage(browser, env, '/settings?lang=en', {
+    const { page } = await openPage(browser, env, '/settings/profile?lang=en', {
       cookie,
       context,
     })

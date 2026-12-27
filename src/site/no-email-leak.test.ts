@@ -144,7 +144,7 @@ const get = (path: string, cookie: string) =>
   )
 
 // Every page and public answer a signed-in author or a reader meets, but the
-// places an address may show: the settings page, which shows its owner their
+// places an address may show: the account settings page, which shows its owner their
 // own address, and the others the declaration lists (F43-AC6).
 const paths = PAGES
 
@@ -192,7 +192,7 @@ test('F43-AC7: Given the other pages that answer a GET, When each person opens t
  * place the declaration lists (F43-AC6).
  */
 const PROBES: Record<string, () => Promise<string>> = {
-  settings: async () => (await get('/settings', owner)).text(),
+  settings: async () => (await get('/settings/account', owner)).text(),
   'export-page': async () =>
     (await get('/account/export/account.json', owner)).text(),
   'export-agent': async () => {
@@ -294,7 +294,12 @@ test('F43-AC7 (F28-AC54): Given the pages of the fourth scope, When a signed-in 
 test('F43-AC8 (F40-AC15): Given the pages of the service opened by each person, When the counts written are read, Then not one holds an address or its hash', async () => {
   written.length = 0
   for (const cookie of [owner, bob, ''])
-    for (const path of [...paths, ...SCOPE4_PATHS, ...OTHER_PATHS])
+    for (const path of [
+      ...paths,
+      '/settings/account',
+      ...SCOPE4_PATHS,
+      ...OTHER_PATHS,
+    ])
       await (await get(path, cookie)).arrayBuffer()
   expect(written.length).toBeGreaterThan(5)
   expectNoSecrets('counts', JSON.stringify(written))

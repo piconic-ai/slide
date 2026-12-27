@@ -1248,7 +1248,7 @@ test('Given a cached viewer with inline reader lists, when muting its author, th
           contentType: 'text/html',
           body: `<!doctype html><html lang="en"><script src="/share.js" defer></script>
         <main class="viewer"><div><span data-mute-status hidden>Muted</span>
-        <a data-mute-handle="archived" data-muted="false" data-mute-href="${target}" data-release-href="/settings#mutes"
+        <a data-mute-handle="archived" data-muted="false" data-mute-href="${target}" data-release-href="/settings/blocks#mutes"
         data-release-label="Release" data-release-name="Release" href="${target}">Mute</a></div>
         <div data-reader-lists="cited-by"><a href="/@archived/related">Related title</a><span class="citations-more">1 more</span></div></main></html>`,
         }),
@@ -1369,7 +1369,7 @@ test('F19-AC9 / F19-AC10: Given a reader following the author on page three at 3
       await menu.getByText('ミュート中', { exact: true }).isVisible(),
     ).toBe(true)
     expect((await release.textContent())?.trim()).toBe('解除')
-    expect(await release.getAttribute('href')).toBe('/settings#mutes')
+    expect(await release.getAttribute('href')).toBe('/settings/blocks#mutes')
     expect(
       await release.evaluate((link) => link === document.activeElement),
     ).toBe(true)
@@ -1593,7 +1593,7 @@ test('F19-AC9: Given a reader on page three, When muting fails or release is ref
     )
     await page.locator('details.more-menu > summary').click()
     await page.getByRole('link', { name: '@panelist のミュートを解除' }).click()
-    await page.waitForURL(`${TEST_ORIGIN}/settings#mutes`)
+    await page.waitForURL(`${TEST_ORIGIN}/settings/blocks#mutes`)
   })
 }, 30000)
 

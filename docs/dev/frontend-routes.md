@@ -20,7 +20,7 @@
 | /@コミュニティ/followers?page=N | 読者から見えるフォロワー。不正なページは 404 | handle-routes、人数とページング | 共通 JSX 文書・ProfileTabs・ページ付き URL と件数を維持 | src/communities/routes.test.ts |
 | /login | 未ログインは登録方式・受付状態に応じた入口。登録途中は /welcome、登録済みは復帰先に 303 | loginPage、メール・Turnstile | U12。認証サービスへの送信、戻り先と下書きの引継ぎ | src/routes/login/ |
 | /welcome | 初回認証後に登録を完了。ログイン前と登録済みはそれぞれ 303 | welcomePage、登録停止とフォームエラー | U12。通常フォームと同意の検証 | src/routes/welcome/ |
-| /settings | 本人のみ。匿名は 401 | settingsPage、プロフィール・画像・端末の更新結果 | U12。入力エラー時に入力値を保持 | src/routes/settings/index.get.ts |
+| /settings、/settings/profile、/settings/notifications、/settings/language、/settings/blocks、/settings/agents、/settings/export、/settings/account | 本人のみ。匿名は 401 | settingsPage(1 項目 1 ページ)、プロフィール・画像・端末の更新結果 | U12。入力エラー時に入力値を保持 | src/routes/settings/ の `*.get.ts` |
 | /start | トップへ 303 | start-routes。HTML は遷移先で描画 | U06。既存の入口を維持 | src/site/start-routes.test.ts |
 
 ## 運営ホスト

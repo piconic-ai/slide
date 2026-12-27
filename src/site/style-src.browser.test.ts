@@ -283,9 +283,26 @@ test('Given a community admin on the edit page, When they pick pictures, add a l
 test('Given an author on settings, When they edit the profile, choose a picture, stop a notice and copy the MCP address, Then nothing inline is allowed or blocked', async () => {
   const seen = await visit('/settings', true)
   const { page } = seen
-  await page.getByRole('button', { name: 'コピー' }).click()
-  await page.getByRole('switch', { name: 'フォローされた' }).click()
-  await page.waitForLoadState('networkidle')
+  await expectNoInlineStyle(seen)
+  for (const part of [
+    'language',
+    'blocks',
+    'export',
+    'account',
+    'agents',
+    'notifications',
+    'profile',
+  ]) {
+    seen.styleSources.length = 0
+    const response = await page.goto(TEST_ORIGIN + '/settings/' + part)
+    expect(response?.status()).toBe(200)
+    await page.waitForLoadState('networkidle')
+    if (part === 'agents')
+      await page.getByRole('button', { name: 'コピー' }).click()
+    if (part === 'notifications')
+      await page.getByRole('switch', { name: 'フォローされた' }).click()
+    await expectNoInlineStyle(seen)
+  }
   await page.getByLabel('自己紹介').fill('Talks about HTML slides.')
   await page.getByRole('button', { name: '保存する' }).click()
   await expect.poll(() => page.url(), SETTLE).toContain('saved')
@@ -295,9 +312,9 @@ test('Given an author on settings, When they edit the profile, choose a picture,
   await input.setInputFiles(picture('face.png'))
   await expect
     .poll(() => page.url(), SETTLE)
-    .toContain('/settings?saved=picture')
+    .toContain('/settings/profile?saved=picture')
   await expectNoInlineStyle(seen)
-})
+}, 30000)
 
 test('Given an author on their slides, When they drop a file and it is received, Then nothing inline is allowed or blocked', async () => {
   const seen = await visit('/my/slides', true, false, false, withInvited(env))
@@ -359,7 +376,9 @@ test('Given an author on notifications, When they go to choose what they receive
   const seen = await visit('/notifications', true)
   const { page } = seen
   await page.getByRole('link', { name: '受け取るものを選ぶ' }).click()
-  await expect.poll(() => page.url(), SETTLE).toContain('/settings')
+  await expect
+    .poll(() => page.url(), SETTLE)
+    .toContain('/settings/notifications')
   await page.getByRole('switch', { name: 'フォローされた' }).click()
   await page.waitForLoadState('networkidle')
   await expectNoInlineStyle(seen)

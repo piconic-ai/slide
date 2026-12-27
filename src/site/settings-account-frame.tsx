@@ -8,7 +8,6 @@ import { FrameHelpLink } from '@/components/FrameHelpLink'
 
 const text = messages({
   ja: {
-    heading: 'アカウント',
     handle: 'ハンドル',
     handleNote: '変えられません。',
     email: 'メールアドレス',
@@ -24,7 +23,6 @@ const text = messages({
     signedOutDevice: 'その端末からログアウトしました。',
   },
   en: {
-    heading: 'Account',
     handle: 'Handle',
     handleNote: 'It cannot be changed.',
     email: 'Email address',
@@ -139,7 +137,6 @@ export const settingsAccountFrame = (account: AccountView, lang: Lang) => {
   const t = text[lang]
   return (
     <section class="panel" id="account">
-      <h2>{t.heading}</h2>
       <FrameHelpLink place="settings-account" lang={lang} />
       <dl class="account-facts">
         <div>

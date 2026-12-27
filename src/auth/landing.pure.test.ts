@@ -1,9 +1,17 @@
 import { expect, test } from 'vitest'
+import { SETTINGS_PATHS } from '../site/settings-list'
 import { landingOf } from './landing'
 
 test('Given the settings destination, When sign-in chooses a landing, Then it returns to settings', () => {
   expect(landingOf('settings')).toBe('/settings')
 })
+
+test.each(Object.values(SETTINGS_PATHS))(
+  'F03-AC255: Given the page %s of the settings, When sign-in chooses a landing, Then it returns to that page',
+  (path) => {
+    expect(landingOf(path)).toBe(path)
+  },
+)
 
 test('F22-AC10: Given the top page or the page to upload as the destination, When sign-in chooses a landing, Then it returns there, and with the token of a kept file to the page that receives it', () => {
   expect(landingOf('top')).toBe('/')
@@ -48,6 +56,9 @@ test.each([
   '',
   'slides',
   '/settings',
+  '/settings/',
+  '/settings/nothing',
+  '/settings/profile/',
   '/reports/new',
   '/reports/external/3?to=other',
   '/@Owner',

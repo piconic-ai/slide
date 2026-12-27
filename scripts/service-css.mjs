@@ -21,6 +21,7 @@ const inputs = [
   'src/embed/{embed-style,code}.ts',
   'src/communities/external-viewer-style.ts',
   'src/site/account-picker.css',
+  'src/site/settings.css',
   'src/auth/login.css',
   'src/decks/deck-list.css',
   'src/communities/manage.css',
@@ -66,6 +67,7 @@ export async function writeServiceCss(root, server) {
     notices,
     notes,
     picker,
+    settings,
     utilities,
   ] = await Promise.all([
     server.ssrLoadModule('/src/site/page-style.ts'),
@@ -87,6 +89,7 @@ export async function writeServiceCss(root, server) {
     readFile(resolve(root, 'src/notifications/list.css'), 'utf8'),
     readFile(resolve(root, 'src/sticky-notes/list.css'), 'utf8'),
     readFile(resolve(root, 'src/site/account-picker.css'), 'utf8'),
+    readFile(resolve(root, 'src/site/settings.css'), 'utf8'),
     readFile(resolve(root, 'public/uno.css'), 'utf8'),
   ])
   const [{ designTokensCss }, operatorRules] = await Promise.all([
@@ -122,6 +125,7 @@ export async function writeServiceCss(root, server) {
     notices,
     notes,
     picker,
+    settings,
     utilities,
   ].join('\n')
   const compact = await transformWithEsbuild(css, 'service.css', {

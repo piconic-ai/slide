@@ -91,7 +91,7 @@ test.each([
   async ({ stopped, state }) => {
     if (stopped) await setTranslationAllowed(env.DB, OWNER_ID, false, 1)
     const result = await server.fetch(
-      new Request(new URL('/settings?lang=ja', TEST_ORIGIN), {
+      new Request(new URL('/settings/language?lang=ja', TEST_ORIGIN), {
         headers: { Cookie: alice },
       }),
       env,

@@ -692,7 +692,7 @@ test('F03-AC55: Given a signed-in author, When they sign out, Then the page is l
 
 test('F03-AC55: Given the settings page, When the author sends the form that deletes the account, Then it is a page load of its own, not a move in the frame', async () => {
   await withPage(await newReaderSession(), async (page) => {
-    await page.goto(`${TEST_ORIGIN}/settings`)
+    await page.goto(`${TEST_ORIGIN}/settings/account`)
     await waitForHeader(page)
     await mark(page)
     const form = page.locator('form[action="/account/delete"]')

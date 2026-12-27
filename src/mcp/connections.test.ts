@@ -42,7 +42,7 @@ afterAll(() => platform.dispose())
 
 const settings = async (cookie = alice, lang = 'ja') => {
   const response = await server.fetch(
-    new Request(`${TEST_ORIGIN}/settings?lang=${lang}`, {
+    new Request(`${TEST_ORIGIN}/settings/agents?lang=${lang}`, {
       headers: { Cookie: cookie },
     }),
     env,
@@ -88,7 +88,7 @@ test('Given an author with no agent connected, When they open the settings, Then
     /<label\b[^>]*\sfor="mcp-url"[^>]*>(?:\s|<!--.*?-->)*MCP サーバーの URL/,
   )
   const frame = agentsOf(page)
-  expect(frame).toContain('AI エージェントから置く')
+  expect(page).toContain('<h1>AI エージェント</h1>')
   expect(frame).toContain('公開するまで自分だけが見られます。')
   expect(frame).toContain('接続済みのエージェントはありません。')
 })
@@ -136,7 +136,7 @@ test('F23-AC11: Given a listed agent, When the author disconnects it, Then it le
   const grant = await grantOf(OWNER_ID)
   const response = await revoke(grant?.id ?? '')
   expect(response.status).toBe(303)
-  expect(response.headers.get('location')).toBe('/settings#agents')
+  expect(response.headers.get('location')).toBe('/settings/agents')
   expect(agentsOf((await settings()).page)).not.toContain('Leaving')
   const next = await callMcp(env, bearer(tokens.access_token))
   expect(next.status).toBe(401)

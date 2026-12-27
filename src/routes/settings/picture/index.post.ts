@@ -13,10 +13,8 @@ import {
 } from '../../../profile/picture-png'
 import { savePicture } from '../../../profile/picture-store'
 import {
+  profilePage,
   signedOutPage,
-  settingsPage,
-  Outcome,
-  savedFields,
 } from '../../../site/settings-shared-routes'
 
 /** Room for the form around a picture's bytes. */
@@ -43,9 +41,9 @@ async function smallCopyOf(
  */
 export default defineHandler(csrf(), async (c) => {
   const owner = await currentOwner(c)
-  if (!owner) return signedOutPage(c)
+  if (!owner) return signedOutPage(c, 'profile')
   const refuse = (reason: PictureRefusal) =>
-    settingsPage(c, owner, { picture: { kind: 'refused', reason } }, 400)
+    profilePage(c, 'profile', { picture: { kind: 'refused', reason } }, 400)
   // A body far over the limit is refused before it is read.
   const declared = Number(c.req.header('Content-Length') ?? 0)
   if (
@@ -73,7 +71,7 @@ export default defineHandler(csrf(), async (c) => {
     },
   )
   return c.redirect(
-    routeOf('GET /settings', { query: { saved: 'picture' } }) + '#profile',
+    routeOf('GET /settings/profile', { query: { saved: 'picture' } }),
     303,
   )
 })

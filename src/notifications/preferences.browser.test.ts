@@ -47,8 +47,9 @@ test.each([true, false])(
         expect(new Set(tops).size).toBe(1)
       }
       await page.getByRole('link', { name: 'Choose what you receive' }).click()
+      await page.waitForURL('**/settings/notifications')
       await page
-        .getByRole('heading', { name: 'Settings', exact: true })
+        .getByRole('heading', { name: 'Notifications', level: 1, exact: true })
         .waitFor()
       expect(await page.locator('#notifications form').count()).toBe(4)
       const form = page
@@ -89,10 +90,15 @@ test.each([true, false])(
         .poll(() => readOptOuts(env.DB, OWNER_ID))
         .toEqual(['followed'])
       if (!javaScriptEnabled) {
-        const reopened = await openPage(browser, env, '/settings?lang=en', {
-          cookie,
-          context,
-        })
+        const reopened = await openPage(
+          browser,
+          env,
+          '/settings/notifications?lang=en',
+          {
+            cookie,
+            context,
+          },
+        )
         expect(
           await reopened.page
             .locator('form:has([value="followed"]) [name="receive"]')

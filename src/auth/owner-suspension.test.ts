@@ -1,3 +1,4 @@
+import { SETTINGS_PATHS } from '../site/settings-list'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { openTestBrowser } from '../test-open-browser'
@@ -147,7 +148,13 @@ test.each([
   },
 )
 
-test.each(['/my/slides', `/my/slides/${slug}`, '/settings', '/auth/owner'])(
+test.each([
+  '/my/slides',
+  `/my/slides/${slug}`,
+  '/settings',
+  ...Object.values(SETTINGS_PATHS),
+  '/auth/owner',
+])(
   'F17-AC32: Given a suspended owner, When opening %s, Then the same suspended page is returned',
   async (path) => {
     const response = await send(path)
@@ -338,7 +345,12 @@ test('F17-AC32: Given a suspended owner with an active session, When the suspens
 })
 
 test('F17-AC32: Given another owner who is not suspended, When reading their management pages and API, Then their normal access is unaffected', async () => {
-  for (const path of ['/my/slides', '/my/slides/public-talk', '/settings']) {
+  for (const path of [
+    '/my/slides',
+    '/my/slides/public-talk',
+    '/settings',
+    ...Object.values(SETTINGS_PATHS),
+  ]) {
     const response = await send(path, reader)
     expect(response.status).toBe(200)
     expect(await response.text()).not.toContain('アカウントは停止中です')
@@ -404,7 +416,7 @@ test.each(['ja', 'en'])(
           : 'Could not delete your account',
       )
       expect(await db.$count(accounts, eq(accounts.user_id, OWNER_ID))).toBe(1)
-      await page.locator('main a[href="/settings"]').click()
+      await page.locator('main a[href="/settings/account"]').click()
       await confirm.fill('owner')
       await confirm.press('Enter')
       await page.waitForURL(origin + '/goodbye')

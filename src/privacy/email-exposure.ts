@@ -266,20 +266,15 @@ export const ADDRESS_READERS: readonly AddressReader[] = [
       'The one function that reads a person’s address by their id, for their settings, their export and their picture.',
   },
   {
+    file: 'src/routes/settings/account.get.ts',
+    touches: ['auth_user.email'],
+    reason:
+      'Reads the person’s own address for the account page of their settings.',
+  },
+  {
     file: 'src/site/settings-account-frame.tsx',
     touches: ['.email'],
     reason: 'Shows a person their own address in their settings.',
-  },
-  {
-    file: 'src/site/settings-pages.tsx',
-    touches: ['.email'],
-    reason:
-      'Hands the person’s own address to the settings page’s account frame.',
-  },
-  {
-    file: 'src/site/settings-shared-routes.ts',
-    touches: ['auth_user.email'],
-    reason: 'Reads the person’s own address for their settings page.',
   },
 ]
 
@@ -341,7 +336,12 @@ export type Exposure = Readonly<{
 export const ADDRESS_EXPOSURES: readonly Exposure[] = [
   {
     id: 'settings',
-    where: { kind: 'page', host: 'site', method: 'GET', route: '/settings' },
+    where: {
+      kind: 'page',
+      host: 'site',
+      method: 'GET',
+      route: '/settings/account',
+    },
     reason:
       'A person sees their own address, to know which one they sign in with; nobody else does.',
     scene: {

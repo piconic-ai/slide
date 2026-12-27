@@ -1,3 +1,4 @@
+import { SETTINGS_PATHS } from './settings-list'
 import { openTestBrowser } from '../test-open-browser'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import type { Browser, Locator, Page } from 'playwright'
@@ -182,6 +183,11 @@ const PAGES: readonly [name: string, path: string, signedIn: boolean][] = [
   ['one public slide', '/my/slides/talk', true],
   ['one draft slide', '/my/slides/draft', true],
   ['the settings', '/settings', true],
+  ...Object.values(SETTINGS_PATHS).map((path): [string, string, boolean] => [
+    path,
+    path,
+    true,
+  ]),
 ]
 
 test.each(PAGES)(
@@ -699,6 +705,10 @@ function findShortLinks(): string[] {
 const ALONE_LINKS: readonly [path: string, signedIn: boolean][] = [
   ['/@owner', false],
   ['/settings', true],
+  ...Object.values(SETTINGS_PATHS).map((path): [string, boolean] => [
+    path,
+    true,
+  ]),
   ['/my/slides/talk', true],
   ['/@owner/following', false],
 ]
@@ -726,6 +736,11 @@ const FOOTER_PAGES: readonly [name: string, path: string, signedIn: boolean][] =
     ['a page that does not exist', '/no-such-page', false],
     ['the help, which scrolls', '/help', false],
     ['the settings', '/settings', true],
+    ...Object.values(SETTINGS_PATHS).map((path): [string, string, boolean] => [
+      path,
+      path,
+      true,
+    ]),
   ]
 
 test.each(FOOTER_PAGES)(
@@ -837,7 +852,7 @@ const gapUnder = (page: Page, label: string, field: string) =>
 test.each([1280, 375])(
   'F27-AC38: Given the add form of related links on a %ipx screen, When it settles, Then each label is as near its field as in the settings, and nothing runs past the screen',
   async (width) => {
-    const settings = await open('/settings', width, true)
+    const settings = await open('/settings/profile', width, true)
     const wanted = await gapUnder(
       settings,
       'label[for="profile-name"]',
@@ -1144,6 +1159,40 @@ async function withTabsState(page: Page, path: string, error: unknown) {
   if (error instanceof Error) error.message += `\ntabs: ${detail}`
   return error
 }
+
+test('F03-AC254: Given an author at 1280px and at 375px, When they open the settings, press a name in the list and go back, Then the list stands beside what is open, or each has the whole screen of the phone', async () => {
+  for (const width of [1280, 375]) {
+    const wide = width === 1280
+    const page = await settled('/settings', width, true)
+    try {
+      await stylesApplied(page)
+      const list = page.locator('.settings-list')
+      expect(await list.isVisible()).toBe(true)
+      expect(await page.locator('#profile').isVisible()).toBe(wide)
+
+      await list.getByRole('link', { name: 'お知らせ' }).click()
+      const notices = page.locator('#notifications')
+      await notices.waitFor()
+      await stylesApplied(page)
+      expect(new URL(page.url()).pathname).toBe('/settings/notifications')
+      expect(await list.isVisible()).toBe(wide)
+      if (wide) {
+        const [names, open] = await Promise.all([
+          list.boundingBox(),
+          notices.boundingBox(),
+        ])
+        expect(names!.x + names!.width).toBeLessThanOrEqual(open!.x)
+      }
+
+      await page.locator('.settings-title a').click()
+      await page.waitForURL(`${TEST_ORIGIN}/settings`)
+      await list.waitFor()
+      expect(await notices.count()).toBe(0)
+    } finally {
+      await page.close()
+    }
+  }
+}, 20000)
 
 test.each([375, 1280])(
   'F21-AC9, F21-AC66: Given a direct profile at %ipx, When a reader leaves and returns through the people tabs, Then the styled header, current link and cover fallback remain usable',
