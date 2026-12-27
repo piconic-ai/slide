@@ -95,7 +95,7 @@ async function controls(path: string) {
   expect(await guest.text()).toContain('data-login-prompt="sticky"')
 }
 
-test('F48-AC14 F48-AC15 F48-AC28 F48-AC54 Given a listed source, when claimed, withdrawn, removed and listed again, then both entrances retain the same private notes', async () => {
+test('F48-AC14 F48-AC15 F48-AC28 F48-AC93 Given a listed source, when claimed, withdrawn, removed and listed again, then both entrances retain the same private notes', async () => {
   const listingId = await listTalk()
   await controls(view)
   await controls('/view/www.SLIDES.example.org/talk/')
@@ -103,12 +103,11 @@ test('F48-AC14 F48-AC15 F48-AC28 F48-AC54 Given a listed source, when claimed, w
   expect(created.status).toBe(201)
   const { note: original } = await created.json<{ note: { id: string } }>()
   const looks = async () =>
-    (await listStickyNotesOfUser(env.DB, '222', TEST_ORIGIN, null)).map(
+    (await listStickyNotesOfUser(env.DB, '222', TEST_ORIGIN)).map(
       (row) => row.look,
     )
-  const cover = { kind: 'image', url: '/covers/external-talk/' + listingId }
   expect(await looks()).toEqual([
-    { kind: 'open', cover, pageImage: cover, author: { kind: 'initial' } },
+    { kind: 'open', cover: { kind: 'external-talk', id: listingId } },
   ])
   const lookup = await getNotes(source, '')
   expect(lookup.status).toBe(401)
@@ -151,18 +150,10 @@ test('F48-AC14 F48-AC15 F48-AC28 F48-AC54 Given a listed source, when claimed, w
   const rows = await db.select().from(stickyNotes)
   expect(rows.map((row) => row.external_url)).toEqual([source])
   const list = async () => (await request('/my/sticky-notes', reader)).text()
-  expect(await looks()).toEqual([
-    {
-      kind: 'open',
-      cover: { kind: 'title' },
-      pageImage: { kind: 'title' },
-      author: { kind: 'initial' },
-    },
-  ])
+  expect(await looks()).toEqual([{ kind: 'open', cover: null }])
   const claimedList = await list()
   expect(claimedList).toContain('href="' + author + '"')
-  expect(claimedList).toContain('<h2>Author title</h2>')
-  expect(claimedList).toContain('@writer')
+  expect(claimedList).toContain('<strong>Author title</strong>')
   await db
     .update(decks)
     .set({ hidden_at: 80 })

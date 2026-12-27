@@ -111,6 +111,13 @@ export const designTokensCss = `:root {
   --on: #ffd23c;
   --stage: ${stageColors.stage};
 
+  /* The paper of a sticky note, light enough for black words. */
+  --note-red: #ff8f8f;
+  --note-orange: #ffb36b;
+  --note-yellow: #ffdf5c;
+  --note-green: #8fdc9a;
+  --note-navy: #8fb8ff;
+
   /* Community colors (third scope, D-45): the cover pattern and the logo's
      initial only. Light, middle and dark of each. */
   --community-red-light: #e8848a;

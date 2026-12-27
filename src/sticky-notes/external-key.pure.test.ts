@@ -42,7 +42,7 @@ test('F48-AC28 Given a snapshot, when availability changes, then only readable n
   })
 })
 
-test('F48-AC15 Given two entrances and a deck with the same key text, when grouped, then external notes share one group in creation order', () => {
+test('F48-AC15 Given two entrances and a deck with the same key text, when arranged by slide, then the external notes stand together in the order they were made', () => {
   const url = 'https://example.org/a'
   const base = {
     page: null,
@@ -56,11 +56,11 @@ test('F48-AC15 Given two entrances and a deck with the same key text, when group
     { ...base, id: 'deck', createdAt: 8, deckId: url },
     { ...base, id: 'first', createdAt: 1, externalUrl: url },
   ]
-  expect(
-    arrangeNotes(rows, 'slide').groups.map((group) =>
-      group.notes.map((note) => note.id),
-    ),
-  ).toEqual([['first', 'last'], ['deck']])
+  expect(arrangeNotes(rows, 'slide').map(({ id }) => id)).toEqual([
+    'first',
+    'last',
+    'deck',
+  ])
 })
 
 test('F48-AC14 Given external sign-in destinations, when returning, then the original source query survives intact', () => {

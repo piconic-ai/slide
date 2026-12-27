@@ -6,7 +6,11 @@ import { listCopyText } from '../src/sticky-notes/copy-text'
 import { deleteStickyNote } from '../src/sticky-notes/delete-client'
 import type { Lang } from '../src/site/i18n'
 import { listText } from '../src/sticky-notes/list-text'
-import { noteLength, type StickyColor } from '../src/sticky-notes/note-rules'
+import {
+  noteLength,
+  paperClass,
+  type StickyColor,
+} from '../src/sticky-notes/note-rules'
 import { writeCardMemo } from '../src/sticky-notes/end-card-client'
 import { bindListNote } from '../src/sticky-notes/list-note-controller'
 import { stickyText } from '../src/sticky-notes/viewer-text'
@@ -74,12 +78,12 @@ export function StickyListNote(props: Props) {
     >
       <button
         type="button"
-        className={memo() ? 'note-memo' : 'note-memo note-muted'}
+        className={paperClass(memo())}
         aria-label={list.editMemo + ': ' + (memo() || list.noMemo)}
         hidden={open()}
         onClick={controller.show}
       >
-        {memo() || list.noMemo}
+        <span>{memo() || list.noMemo}</span>
       </button>
       <NoteCard
         name={'list-color-' + props.id}

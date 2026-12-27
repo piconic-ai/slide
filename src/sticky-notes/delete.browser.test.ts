@@ -68,16 +68,15 @@ test.each(['undo', 'expiry', 'leave'])(
       )
       const entry = page
         .locator('.note-entry')
-        .filter({ has: page.locator('button.note-memo', { hasText: slug }) })
-      const group = page.locator('.note-group').filter({ has: entry })
+        .filter({ has: page.locator('button.note-paper', { hasText: slug }) })
       const order = () =>
-        page.locator('.note-entry:visible button.note-memo').allTextContents()
+        page.locator('.note-entry:visible button.note-paper').allTextContents()
       const before = await order()
       const original = await notes(page, slug)
       expect(original).toMatchObject([
         { id: slug, createdAt: expect.any(Number) },
       ])
-      await entry.locator('button.note-memo').click()
+      await entry.locator('button.note-paper').click()
       await entry.locator('.note-actions-trigger').click()
       const remove = entry.getByRole('menuitem', {
         name: /Delete note|付箋を削除/,
@@ -96,13 +95,12 @@ test.each(['undo', 'expiry', 'leave'])(
       expect(bounds!.x).toBeGreaterThanOrEqual(0)
       expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390)
       expect(await toast.innerText()).toMatch(/Note deleted|付箋を削除しました/)
-      expect(await group.isVisible()).toBe(false)
       expect(await entry.isVisible()).toBe(false)
       expect(await notes(page, slug)).toEqual(original)
       if (slug === 'undo') {
         await toast.getByRole('button', { name: /Undo|元に戻す/ }).click()
         expect(await order()).toEqual(before)
-        expect(await group.isVisible()).toBe(true)
+        expect(await entry.isVisible()).toBe(true)
         expect(await notes(page, slug)).toEqual(original)
       } else {
         if (slug === 'expiry') await page.clock.fastForward(5000)

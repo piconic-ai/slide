@@ -1,70 +1,21 @@
 import { routeOf } from '@/zero/shared'
-import { coverShotPath, MAX_SHOT_PAGE, pageShotPath } from '../covers/shot'
-import { coverUrl } from '../share/cover'
+import type { CoverOf } from '../covers/small-cover-path'
 import { sharePath } from '../share/path'
 import type { Availability } from './availability'
 import { isStickyColor, STICKY_COLORS, type StickyColor } from './note-rules'
 
-export type NoteImage = { kind: 'image'; url: string } | { kind: 'title' }
-export type AuthorMark = { kind: 'picture'; url: string } | { kind: 'initial' }
-export type Look =
-  | { kind: 'closed' }
-  | { kind: 'open'; cover: NoteImage; pageImage: NoteImage; author: AuthorMark }
+/**
+ * What a note is stuck on: the cover of its slides, null where only their title can
+ * be shown, and nothing of slides that cannot be read.
+ */
+export type Look = { kind: 'closed' } | { kind: 'open'; cover: CoverOf | null }
 
-export type LookInput =
-  | { kind: 'gone' | 'hidden' }
-  | { kind: 'external'; listingId: number | null }
-  | {
-      kind: 'deck'
-      contentBase: URL | null
-      deploymentId: string
-      coverPath: string | null
-      page: number | null
-      avatarUrl: string | null
-    }
-
-export function noteLook(input: LookInput): Look {
-  switch (input.kind) {
-    case 'gone':
-    case 'hidden':
-      return { kind: 'closed' }
-    case 'external': {
-      const cover: NoteImage =
-        input.listingId === null
-          ? { kind: 'title' }
-          : {
-              kind: 'image',
-              url: routeOf('GET /covers/external-talk/:id', {
-                params: { id: String(input.listingId) },
-              }),
-            }
-      return {
-        kind: 'open',
-        cover,
-        pageImage: cover,
-        author: { kind: 'initial' },
-      }
-    }
-    case 'deck': {
-      const { contentBase, deploymentId, coverPath, page, avatarUrl } = input
-      const author: AuthorMark = avatarUrl
-        ? { kind: 'picture', url: avatarUrl }
-        : { kind: 'initial' }
-      // Only a cover the deck names needs the content origin; the generated
-      // cover and the page images are paths of this service.
-      const cover: NoteImage = contentBase
-        ? { kind: 'image', url: coverUrl(contentBase, deploymentId, coverPath) }
-        : coverPath === null
-          ? { kind: 'image', url: coverShotPath(deploymentId) }
-          : { kind: 'title' }
-      const pageImage: NoteImage =
-        page !== null && page <= MAX_SHOT_PAGE
-          ? { kind: 'image', url: pageShotPath(deploymentId, page) }
-          : cover
-      return { kind: 'open', cover, pageImage, author }
-    }
-  }
-}
+/** How wide a cover of the list is shown (list.css), to choose its image by. */
+export const NOTE_COVER_SIZES = [
+  '(min-width: 1001px) min((100vw - 130px) / 3, 437px)',
+  '(min-width: 641px) calc((100vw - 90px) / 2)',
+  'calc(100vw - 36px)',
+].join(', ')
 
 export type ListNote = {
   id: string
@@ -166,55 +117,28 @@ function slideGroups(rows: readonly ListNote[]) {
   )
 }
 
-export type Section<Key> = { key: Key; notes: ListNote[] }
-export type SlideArrangement = {
-  kind: 'slide'
-  groups: ReturnType<typeof slideGroups>
-}
-export type Arrangement =
-  | SlideArrangement
-  | { kind: 'color'; sections: Section<StickyColor>[] }
-  | { kind: 'newest' | 'oldest'; sections: Section<string>[] }
-
-const tokyoDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' })
-
-export function arrangeNotes(
-  notes: readonly ListNote[],
-  arrange: 'slide',
-): SlideArrangement
+/**
+ * The notes in the order that was asked for. By slide, the notes of one slide
+ * stand together, page after page, and the slide with the newest note is first.
+ */
 export function arrangeNotes(
   notes: readonly ListNote[],
   arrange: ListQuery['arrange'],
-): Arrangement
-export function arrangeNotes(
-  notes: readonly ListNote[],
-  arrange: ListQuery['arrange'],
-): Arrangement {
-  if (arrange === 'slide') return { kind: arrange, groups: slideGroups(notes) }
-  const ordered = [...notes].sort(
+): ListNote[] {
+  if (arrange === 'slide')
+    return slideGroups(notes).flatMap((group) => group.notes)
+  const byTime = [...notes].sort(
     (a, b) =>
       (arrange === 'oldest'
         ? a.createdAt - b.createdAt
         : b.createdAt - a.createdAt) || a.id.localeCompare(b.id),
   )
-  if (arrange === 'color') {
-    const sections = STICKY_COLORS.flatMap((key) => {
-      const notes = ordered.filter((note) => note.color === key)
-      return notes.length ? [{ key, notes }] : []
-    })
-    return { kind: arrange, sections }
-  }
-  const days = new Map<string, ListNote[]>()
-  for (const note of ordered) {
-    const key = tokyoDay.format(note.createdAt * 1000)
-    const day = days.get(key)
-    if (day) day.push(note)
-    else days.set(key, [note])
-  }
-  return {
-    kind: arrange,
-    sections: Array.from(days, ([key, notes]) => ({ key, notes })),
-  }
+  return arrange === 'color'
+    ? byTime.sort(
+        (a, b) =>
+          STICKY_COLORS.indexOf(a.color) - STICKY_COLORS.indexOf(b.color),
+      )
+    : byTime
 }
 
 /** The URL the copied text points at: the page's shared URL, or the external slide's. */

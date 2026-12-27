@@ -52,10 +52,9 @@ function createImageServer() {
       ],
       { stdio: 'pipe' },
     )
-    const png = Buffer.from(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
-      'base64',
-    )
+    // As wide as a small cover: a browser counts the pixels of one by that.
+    const image =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270"/>'
     return createServer(
       { key: readFileSync(key), cert: readFileSync(cert) },
       (request, response) => {
@@ -63,8 +62,8 @@ function createImageServer() {
           response.writeHead(404).end()
           return
         }
-        response.writeHead(200, { 'Content-Type': 'image/png' })
-        response.end(png)
+        response.writeHead(200, { 'Content-Type': 'image/svg+xml' })
+        response.end(image)
       },
     )
   } finally {
@@ -158,30 +157,28 @@ async function openList(context: BrowserContext, path: string) {
   return page
 }
 
-test('F48-AC54: Given an external cover redirected to an HTTPS image, When the notes list opens, Then the browser loads it under the served CSP', async () => {
+test('F48-AC93: Given an external cover redirected to an HTTPS image, When the notes list opens, Then the browser loads it under the served CSP', async () => {
   const context = await browser.newContext({ ignoreHTTPSErrors: true })
   try {
     const page = await openList(context, listPath)
-    const covers = page.locator('img[src^="/covers/external-talk/"]')
+    const covers = page.locator('img[src*="/external-talk/"]')
     await expect
       .poll(() =>
         covers.evaluateAll((imgs) =>
-          imgs.map((img) => (img as HTMLImageElement).naturalWidth),
+          imgs.map((img) => (img as HTMLImageElement).naturalWidth > 0),
         ),
       )
-      .toEqual([1, 1])
+      .toEqual([true])
   } finally {
     await context.close()
   }
 })
 
-test('F48-AC54: Given a list without external covers, When an HTTPS image is added, Then the served CSP blocks it', async () => {
+test('F48-AC93: Given a list without external covers, When an HTTPS image is added, Then the served CSP blocks it', async () => {
   const context = await browser.newContext({ ignoreHTTPSErrors: true })
   try {
     const page = await openList(context, `${listPath}?color=green`)
-    expect(
-      await page.locator('img[src^="/covers/external-talk/"]').count(),
-    ).toBe(0)
+    expect(await page.locator('img[src*="/external-talk/"]').count()).toBe(0)
     const width = await page.evaluate(async (url) => {
       const img = new Image()
       const violation = new Promise<void>((resolve) => {

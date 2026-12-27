@@ -25,6 +25,7 @@ export const listText = messages({
     all: 'すべて',
     gone: '読めなくなりました',
     remove: '削除',
+    page: (page: number) => `${page} ページ`,
     signIn: '付箋を見るにはログインしてください。',
   },
   en: {
@@ -52,6 +53,7 @@ export const listText = messages({
     all: 'All',
     gone: 'No longer available',
     remove: 'Delete',
+    page: (page: number) => `Page ${page}`,
     signIn: 'Sign in to see your notes.',
   },
 })

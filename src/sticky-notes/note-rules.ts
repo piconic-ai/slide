@@ -20,6 +20,17 @@ export const noteLength = (text: string) => [...text].length
 export const noteFits = (text: string) =>
   noteLength(text) <= NOTE_MAX_CODE_POINTS
 
+/** Up to here a memo is read whole on a paper of the narrower width. */
+const NARROW_PAPER_CODE_POINTS = 32
+
+/** The class of a memo in the list: how wide its paper is, and whether it says anything. */
+export function paperClass(memo: string) {
+  if (memo === '') return 'note-paper note-muted'
+  return noteLength(memo) > NARROW_PAPER_CODE_POINTS
+    ? 'note-paper note-paper-wide'
+    : 'note-paper'
+}
+
 /** The "271/300" under the memo: absent until near the limit, then red at it. */
 export function noteCount(length: number) {
   return {

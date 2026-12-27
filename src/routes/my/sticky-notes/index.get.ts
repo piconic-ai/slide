@@ -20,7 +20,6 @@ export default defineHandler(async (c) => {
     c.env.DB,
     owner.userId,
     c.env.PUBLIC_ORIGIN ?? new URL(c.req.url).origin,
-    contentBase,
   )
   const query = parseListQuery(c.req.query())
   return privatePage(

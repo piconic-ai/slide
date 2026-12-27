@@ -228,9 +228,8 @@ export function bindListNote(
     path: () => env.location.pathname + env.location.search,
     assign: (path) => env.location.assign(path),
     setColor(selected) {
-      root
-        ?.closest('.note-entry')
-        ?.classList.replace('note-' + signals.color(), 'note-' + selected)
+      const entry = root?.closest<HTMLElement>('.note-entry')
+      if (entry) entry.dataset.color = selected
       signals.setColor(selected)
     },
     focusMemo: () =>
@@ -239,7 +238,7 @@ export function bindListNote(
       }),
     focusTrigger: () =>
       env.queueMicrotask(() =>
-        root?.querySelector<HTMLButtonElement>('.note-memo')?.focus(),
+        root?.querySelector<HTMLButtonElement>('.note-paper')?.focus(),
       ),
     contains: (target) => !!target && !!root?.contains(target as Node),
   })

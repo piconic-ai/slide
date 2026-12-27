@@ -226,7 +226,7 @@ test('F48-AC78: Given a list note being edited, when its menu is rendered, then 
   }
 })
 
-test('F48-AC77: Given a list note in preview, when its menu opens and a color is chosen, then the selected color reaches the caller', () => {
+test('F48-AC96: Given a list note in preview, when its menu opens and a color is chosen, then the selected color reaches the caller', () => {
   const { all, props, dispose } = render({
     editor: { mode: 'preview', editLabel: 'Edit text', onEdit: vi.fn() },
   })

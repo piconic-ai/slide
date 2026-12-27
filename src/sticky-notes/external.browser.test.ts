@@ -163,9 +163,6 @@ test('F48-AC14/15/24/49/52/53/55/56/57/92: Given a signed-in reader on an extern
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBe(phoneWidth)
     }
-    expect(
-      await page.locator('.note-slide .card-author-face').textContent(),
-    ).toBe('🦊')
     const sort = page.getByRole('button', { name: '並び: スライドごと' })
     const selected = page.getByRole('menuitemradio', { checked: true })
     await openControl(sort, selected, 'ArrowDown')
@@ -309,7 +306,7 @@ test('F48-AC14/15/24/49/52/53/55/56/57/92: Given a signed-in reader on an extern
     await edit.click()
     expect(await row.getByRole('status').textContent()).toBe('')
     await memo.press('Escape')
-    expect(await row.getAttribute('class')).toContain('note-red')
+    expect(await row.getAttribute('data-color')).toBe('red')
     // Wait for the navigation, or the reload below can cancel it.
     await follow(
       page,

@@ -1,0 +1,322 @@
+/*
+ * The list of sticky notes: each stuck on the cover of its slides (F48-AC93). The card a note is written on elsewhere is in
+ * src/site/page-style.ts; here the paper takes its place.
+ */
+.notes-list {
+  margin-bottom: 40px;
+}
+.notes-controls {
+  position: relative;
+  margin-top: 16px;
+}
+.notes-heading,
+.notes-search,
+.note-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.notes-controls [hidden] {
+  display: none;
+}
+.notes-heading h1 {
+  margin: 0 auto 0 0;
+}
+.notes-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  border: var(--line) solid var(--input);
+  border-radius: var(--radius-full);
+  background: var(--background);
+  color: inherit;
+  font-size: 22px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.notes-icon svg {
+  width: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.notes-search input[type='search'] {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+}
+.notes-menu {
+  position: absolute;
+  z-index: 3;
+  inset: calc(100% + 6px) 0 auto auto;
+  min-width: 164px;
+  padding: 6px;
+  border: var(--line) solid var(--foreground);
+  border-radius: var(--radius);
+  background: var(--background);
+}
+.notes-menu a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 12px;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+  font: 700 var(--text-note) / 1.4 var(--font-head);
+  border-radius: var(--radius-sm);
+}
+.notes-menu a span {
+  width: 14px;
+}
+/* The five papers as discs, each within the 44px that are pressed. */
+.note-filters {
+  gap: 4px;
+  margin: 10px 0 clamp(18px, 2vw, 28px);
+}
+.note-chip {
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-full);
+  color: inherit;
+  text-decoration: none;
+}
+.note-chip[data-color]::before {
+  content: '';
+  box-sizing: border-box;
+  width: 34px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--note-color);
+}
+.note-chip[data-color][aria-current]::before {
+  border: var(--line) solid var(--foreground);
+  box-shadow: inset 0 0 0 3px var(--background);
+}
+.note-chip:not([data-color]) {
+  width: auto;
+  height: 40px;
+  margin-inline-end: 6px;
+  padding-inline: 18px;
+  border: var(--line) solid var(--foreground);
+  font: 700 var(--text-note) / 1.4 var(--font-head);
+}
+.note-chip:not([data-color])[aria-current] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+/* A paper reaches past its cover, and the screen does not begin to scroll
+   sideways for one. */
+main:has(.note-entries) {
+  overflow-x: clip;
+}
+.note-entries {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(24px, 2.6vw, 34px) clamp(30px, 3.1vw, 44px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The cover, the paper over its lower right corner, and one line under both. What
+   the note is made of (NoteCard) lies straight in this grid, so that the paper
+   and the line under it stay where they are while the note is written. */
+.note-entry {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+  align-items: center;
+}
+.note-entry[hidden],
+.notes-list:not(:has(.note-entry:not([hidden]))) > .note-matching {
+  display: none;
+}
+.note-entry:has(.note-menu:not([hidden])) {
+  z-index: 2;
+}
+.note-sheet,
+.list-note,
+.list-note .note-stack,
+.list-note .note-card,
+.list-note .note-card-row {
+  display: contents;
+}
+.list-note .note-card::before,
+.list-note .note-card::after {
+  content: none;
+}
+.note-image,
+.note-gone {
+  grid-area: 1 / 1 / 2 / -1;
+}
+.note-gone {
+  align-self: start;
+  box-sizing: border-box;
+  aspect-ratio: 16 / 9;
+  margin: 0;
+  padding: 16px 18px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font: 700 var(--text-label) / 1.4 var(--font-head);
+}
+.note-paper,
+.list-note .note-card textarea {
+  box-sizing: border-box;
+  grid-area: 1 / 1 / 2 / -1;
+  border: 0;
+  border-radius: 0;
+  background: var(--note-color);
+  color: var(--stage);
+  font: 700 17px / 1.45 var(--font-head);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.note-paper {
+  display: grid;
+  align-content: start;
+  align-self: end;
+  justify-self: end;
+  width: 46%;
+  aspect-ratio: 178 / 96;
+  margin: 0 -14px 12px 0;
+  padding: 13px 15px;
+  outline: 1.5px solid var(--border);
+  outline-offset: -1.5px;
+  word-break: auto-phrase;
+  transform: rotate(2deg);
+}
+.note-entry:nth-child(even) > .note-sheet .note-paper {
+  transform: rotate(-2.4deg);
+}
+.note-paper-wide {
+  width: 78%;
+  aspect-ratio: auto;
+}
+.note-paper > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+  white-space: pre-line;
+}
+/* A note that cannot be opened any more has to be read as it is: whole. */
+.note-gone + .note-sheet > .note-paper > span {
+  display: block;
+}
+.note-gone + .note-sheet > .note-paper-wide.note-paper {
+  transform: none;
+}
+/* Not the words of a memo, but that there are none. */
+.note-paper.note-muted > span {
+  opacity: 0.62;
+}
+button.note-paper {
+  cursor: pointer;
+}
+.list-note .note-card textarea {
+  position: relative;
+  align-self: stretch;
+  width: calc(100% + 14px);
+  min-height: 0;
+  max-width: none;
+  padding: 16px 18px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+.list-note .note-card textarea[hidden],
+.note-paper[hidden] {
+  display: none;
+}
+.note-of {
+  grid-area: 2 / 1;
+  display: flex;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  font: 700 var(--text-label) / 1.4 var(--font-head);
+}
+.note-of > strong {
+  overflow: hidden;
+  font-weight: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-of > :not(strong) {
+  flex: none;
+}
+/* While the note is written, this line tells how it is saved instead. */
+.note-entry:has(textarea:not([hidden])) .note-of > :not(strong) {
+  display: none;
+}
+.list-note .note-card-row > * {
+  grid-row: 2;
+}
+.list-note .note-card-row > [role='status'],
+.list-note .note-card-row > .note-count {
+  margin-inline-start: 12px;
+  color: var(--muted-foreground);
+  font-size: var(--text-note);
+}
+.list-note .note-card-row > .note-count-full {
+  color: var(--destructive);
+}
+/* What went wrong takes a line of its own. */
+.list-note .note-card-row > [role='alert'] {
+  grid-area: 3 / 1 / 4 / -1;
+}
+.list-note .note-actions {
+  grid-column: 4;
+  margin-inline: 4px -10px;
+}
+.list-note .note-actions-trigger {
+  background: none;
+  font-size: 22px;
+}
+.list-note .note-actions-trigger:is(:hover, [aria-expanded='true']) {
+  background: var(--muted);
+}
+.note-sheet > form {
+  grid-area: 2 / 4;
+  margin: 8px 0 0 14px;
+}
+@media (max-width: 1000px) {
+  .note-entries {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 370px) {
+  .note-filters {
+    gap: 0;
+    margin-inline-end: -5px;
+  }
+  .note-chip:not([data-color]) {
+    margin-inline-end: 0;
+    padding-inline: 14px;
+  }
+}
+@media (max-width: 640px) {
+  .note-entries {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .note-paper {
+    width: 50%;
+    margin-inline-end: -8px;
+  }
+  .note-paper-wide {
+    width: 84%;
+  }
+  .list-note .note-card textarea {
+    width: calc(100% + 8px);
+  }
+}

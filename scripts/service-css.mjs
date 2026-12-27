@@ -24,6 +24,7 @@ const inputs = [
   'src/auth/login.css',
   'src/communities/manage.css',
   'src/help/help.css',
+  'src/sticky-notes/list.css',
   'src/operator/operator.css',
   'uno.config.ts',
 ]
@@ -59,6 +60,7 @@ export async function writeServiceCss(root, server) {
     login,
     communityManagement,
     help,
+    notes,
     picker,
     utilities,
   ] = await Promise.all([
@@ -77,6 +79,7 @@ export async function writeServiceCss(root, server) {
     readFile(resolve(root, 'src/auth/login.css'), 'utf8'),
     readFile(resolve(root, 'src/communities/manage.css'), 'utf8'),
     readFile(resolve(root, 'src/help/help.css'), 'utf8'),
+    readFile(resolve(root, 'src/sticky-notes/list.css'), 'utf8'),
     readFile(resolve(root, 'src/site/account-picker.css'), 'utf8'),
     readFile(resolve(root, 'public/uno.css'), 'utf8'),
   ])
@@ -109,6 +112,7 @@ export async function writeServiceCss(root, server) {
     login,
     communityManagement,
     help,
+    notes,
     picker,
     utilities,
   ].join('\n')

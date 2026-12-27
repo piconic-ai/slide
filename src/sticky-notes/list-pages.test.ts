@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { availability } from './availability'
 import { listBody } from './list-pages'
-import { noteLook, type ListNote, type ListQuery } from './list'
+import type { ListNote, ListQuery } from './list'
 
 const query: ListQuery = { arrange: 'slide', words: '', color: null }
 const now = Date.UTC(2026, 11, 31, 15)
@@ -14,29 +14,36 @@ function external(author: string, listingId: number | null): ListNote {
     color: 'red',
     createdAt: now / 1000,
     slide: { kind: 'readable', title: 'Talk', author, path: '/talk' },
-    look: noteLook({ kind: 'external', listingId }),
+    look: {
+      kind: 'open',
+      cover:
+        listingId === null ? null : { kind: 'external-talk', id: listingId },
+    },
   }
 }
 
-test.each([
-  { listingId: 7, author: 'élise' },
-  { listingId: null, author: '' },
-])(
-  'An external talk with listing $listingId uses its available cover and presenter',
-  ({ listingId, author }) => {
+/** What stands under the picture of each note. */
+const lines = (html: string) =>
+  [...html.matchAll(/<p class="note-of">(.*?)<\/p>/g)].map(([, line]) =>
+    line
+      .replace(/<\/(strong|span)>/g, ' ')
+      .replace(/<[^>]*>/g, '')
+      .trim(),
+  )
+
+test.each([7, null])(
+  'F48-AC93: Given an external talk listed as %s, When the list is drawn, Then the note is on its cover, or on its title without one, and only the title stands under it',
+  (listingId) => {
     const html = String(
-      listBody([external(author, listingId)], query, 'en', now),
+      listBody([external('élise', listingId)], query, 'en', now),
     )
-    expect(html.match(/href="\/talk"/g)).toHaveLength(2)
+    expect(html.match(/href="\/talk"/g)).toHaveLength(1)
     expect(html).toContain('aria-label="Open Talk"')
-    expect(html).toContain('>Jan 1</time>')
-    if (listingId) {
-      expect(html.match(/src="\/covers\/external-talk\/7"/g)).toHaveLength(2)
-      expect(html).toContain('>É</span>élise</span>')
-    } else {
-      expect(html).not.toContain('<img')
-      expect(html).not.toContain('class="card-author"')
-    }
+    expect(html.match(/<img[^>]*src="([^"]*)"/)?.[1]).toBe(
+      listingId === null ? undefined : '/covers/small/480/external-talk/7',
+    )
+    expect(lines(html)).toEqual(['Talk'])
+    expect(html).not.toContain('élise')
   },
 )
 
@@ -58,12 +65,17 @@ test('An empty list offers browsing, while empty search or color results offer t
   }
 })
 
-test.each(['slide', 'color', 'oldest', 'newest'] as const)(
-  'Unavailable notes in %s preserve the remove query and show the appropriate heading',
-  (arrange) => {
+test.each([
+  ['slide', ['Former title Bo']],
+  ['color', ['Former title Bo']],
+  ['newest', ['Former title Bo Dec 31, 2026']],
+  ['oldest', ['Former title Bo Dec 31, 2026']],
+] as const)(
+  'F48-AC28 F48-AC29 F48-AC95: Given notes on slides that cannot be read, arranged by %s, When the list is drawn, Then each can only be removed, whose they were is told unless the service hid them, the query stays, and the day shows where it orders them',
+  (arrange, expected) => {
     const gone: ListNote = {
       ...external('', null),
-      slide: { kind: 'gone', title: 'Former title', author: '' },
+      slide: { kind: 'gone', title: 'Former title', author: 'Bo' },
       createdAt: now / 1000 - 1,
       look: { kind: 'closed' },
     }
@@ -85,26 +97,17 @@ test.each(['slide', 'color', 'oldest', 'newest'] as const)(
     expect(html).toContain('/note%2F1/remove?' + keep + 'q=idea&amp;color=red')
     expect(html).toContain('Notes containing “idea”')
     expect(html).not.toContain('class="note-image"')
-    if (arrange === 'slide') {
-      expect(html).toContain('<h2>Former title</h2>')
-      expect(html).toContain('<h2>No longer available</h2>')
-      expect(html.match(/<time\b/g)).toHaveLength(1)
-    } else if (arrange === 'color') {
-      expect(html).toMatch(/<h2>.*community-mark-red.*Red<\/h2>/)
-      expect(html.match(/<time\b/g)).toHaveLength(1)
-    } else {
-      expect(html).not.toContain('<time')
-      expect(html).toContain('<h2>Dec 31, 2026</h2>')
-    }
+    expect(html.match(/No longer available/g)).toHaveLength(2)
+    expect(lines(html)).toEqual(expected)
   },
 )
 
-test('A readable deck page names its position in the link and shows its author handle and picture', () => {
-  const row: ListNote = {
-    id: 'local',
+test('F48-AC93: Given notes on pages of a deck, When the list is drawn, Then each leads to its page, with the title and the page under it, and has a wider paper for a longer memo', () => {
+  const note = (page: number | null, memo: string): ListNote => ({
+    id: `on-${page}`,
     deckId: 'demo',
-    page: 2,
-    note: '',
+    page,
+    note: memo,
     color: 'red',
     createdAt: now / 1000,
     slide: availability(
@@ -119,18 +122,30 @@ test('A readable deck page names its position in the link and shows its author h
         title: 'Demo',
       },
     ),
-    look: noteLook({
-      kind: 'deck',
-      contentBase: null,
-      deploymentId: 'v1',
-      coverPath: null,
-      page: 2,
-      avatarUrl: '/face',
-    }),
-  }
-  const html = String(listBody([row], query, 'en', now))
+    look: { kind: 'open', cover: { kind: 'deployment', id: 'v1' } },
+  })
+  const html = String(
+    listBody(
+      [note(null, ''), note(2, 'a'.repeat(32)), note(3, '🌱'.repeat(33))],
+      query,
+      'en',
+      now,
+    ),
+  )
   expect(html).toContain('aria-label="Open this page of Demo"')
-  expect(html).toContain('href="/@alice/demo/2"')
-  expect(html).toContain('src="/face"')
-  expect(html).toContain('@alice</span>')
+  expect(
+    [...html.matchAll(/class="note-image" href="([^"]*)"/g)].map(
+      ([, href]) => href,
+    ),
+  ).toEqual(['/@alice/demo', '/@alice/demo/2', '/@alice/demo/3'])
+  expect(html.match(/src="\/covers\/small\/480\/v1\.webp"/g)).toHaveLength(3)
+  expect(lines(html)).toEqual(['Demo', 'Demo Page 2', 'Demo Page 3'])
+  expect(
+    [...html.matchAll(/class="(note-paper[^"]*)"/g)].map(([, name]) => name),
+  ).toEqual([
+    'note-paper note-muted',
+    'note-paper',
+    'note-paper note-paper-wide',
+  ])
+  expect(html).not.toContain('@alice<')
 })

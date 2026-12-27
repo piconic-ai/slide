@@ -27,14 +27,14 @@ export const slideListStyle = html`<style>
   main:has(.slide-list) {
     overflow-x: clip;
   }
-  .slide > .deck-cover {
+  :is(.slide, .note-image) > .deck-cover {
     /* What stands behind a cover: white here also once its image has failed. */
     --stage: var(--card);
     container-type: inline-size;
     margin: 0;
     background: var(--card);
   }
-  .slide > .deck-cover > .deck-cover-name {
+  :is(.slide, .note-image) > .deck-cover > .deck-cover-name {
     max-height: 100%;
     padding: 0 7cqi;
     -webkit-line-clamp: 4;

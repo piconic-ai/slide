@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { chromium, type Browser } from 'playwright'
+import { chromium, type Browser, type Locator } from 'playwright'
 import { getPlatformProxy } from '../test-platform'
 import { openPage } from '../drops/test-browser'
 import { applyMigrations } from '../db/test-migrations'
@@ -52,7 +52,11 @@ afterAll(async () => {
   await platform.dispose()
 })
 
-test('F48-AC75 F48-AC85 F48-AC77 F48-AC78 F48-AC58 F48-AC79: Given a list note, when editing and resizing, then its fold follows the color and its preview stacks on mobile', async () => {
+const boxOf = async (place: Locator) => (await place.boundingBox())!
+const colorOf = (place: Locator) =>
+  place.evaluate((el) => getComputedStyle(el).backgroundColor)
+
+test('F48-AC93 F48-AC94 F48-AC96 F48-AC97 F48-AC61: Given notes on the list, when one is written and colored in place, then nothing else moves, and it stays open until it is saved', async () => {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
   })
@@ -61,251 +65,143 @@ test('F48-AC75 F48-AC85 F48-AC77 F48-AC78 F48-AC58 F48-AC79: Given a list note, 
       context,
       cookie,
     })
-    const entry = page.locator('.note-entry').first()
+    const [entry, next] = [0, 1].map((n) => page.locator('.note-entry').nth(n))
     const image = entry.locator('.note-image')
-    const memo = entry.locator('button.note-memo')
-    const textarea = entry.locator('textarea')
-    const border = () => entry.evaluate((el) => getComputedStyle(el).border)
-    const fold = () =>
-      entry.evaluate((el) => getComputedStyle(el, '::after').backgroundImage)
-    const normal = await entry.evaluate((el) => {
-      const probe = document.createElement('span')
-      el.appendChild(probe)
-      probe.style.color = 'var(--border)'
-      const color = getComputedStyle(probe).color
-      probe.remove()
-      return color
-    })
-    const frame = await border()
-    expect(frame).toBe('1px solid ' + normal)
-    expect(
-      await entry.evaluate((el) => getComputedStyle(el, '::after').width),
-    ).toBe('20px')
-    expect((await image.boundingBox())?.width).toBe(208)
-    const green = await fold()
-    const day = entry.locator('time')
-    const dayBox = async () => {
-      const box = (await entry.boundingBox())!
-      const at = (await day.boundingBox())!
-      return {
-        top: at.y - box.y,
-        right: box.x + box.width - at.x - at.width,
-      }
-    }
-    const viewingDay = await dayBox()
+    const paper = entry.locator('button.note-paper')
+    const field = entry.locator('textarea')
     const actions = entry.locator('.note-actions-trigger')
-    const initial = (await actions.boundingBox())!
-    const card = (await entry.boundingBox())!
-    expect(initial.width).toBeGreaterThanOrEqual(44)
-    expect(initial.height).toBeGreaterThanOrEqual(44)
-    // The drawn circle is smaller than the press area: the fill stops at the
-    // content box, which is the press area less the padding.
-    expect(
-      await actions.evaluate((el) => {
-        const style = getComputedStyle(el)
-        return [
-          style.backgroundClip,
-          el.clientWidth -
-            parseFloat(style.paddingLeft) -
-            parseFloat(style.paddingRight),
-        ]
-      }),
-    ).toEqual(['content-box', 36])
-    expect(initial.y - card.y).toBeCloseTo(5, 0)
-    expect(card.x + card.width - initial.x - initial.width).toBeCloseTo(5, 0)
+    const title = entry.locator('.note-of > strong')
+
+    // The paper lies on the page of the slide, over its lower right corner.
+    const [picture, note] = [await boxOf(image), await boxOf(paper)]
+    expect(picture.width / picture.height).toBeCloseTo(16 / 9, 1)
+    expect(note.x).toBeGreaterThan(picture.x + picture.width / 3)
+    expect(note.x + note.width).toBeGreaterThan(picture.x + picture.width)
+    expect(note.y).toBeGreaterThan(picture.y + picture.height / 3)
+    expect(note.y + note.height).toBeLessThan(picture.y + picture.height)
+    const green = await colorOf(paper)
+    expect(green).toBe(
+      await page
+        .locator('.note-chip[data-color=green]')
+        .evaluate((el) => getComputedStyle(el, '::before').backgroundColor),
+    )
+
+    // The way to more is at the end of the line of the title, and opens a menu.
+    const rest = await Promise.all([actions, title, next].map(boxOf))
+    expect(rest[0].width).toBeGreaterThanOrEqual(44)
+    expect(rest[0].height).toBeGreaterThanOrEqual(44)
+    expect(rest[1].y).toBeGreaterThanOrEqual(picture.y + picture.height)
+    expect(rest[0].x).toBeGreaterThan(rest[1].x + rest[1].width)
     await actions.click()
-    expect(await textarea.isVisible()).toBe(false)
-    await entry
-      .getByRole('menuitem', { name: /Edit text|テキストを編集/ })
-      .click()
-    await expect
-      .poll(() => textarea.evaluate((el) => el === document.activeElement))
-      .toBe(true)
-    expect(
-      await textarea.evaluate((el: HTMLTextAreaElement) => [
-        el.selectionStart,
-        el.selectionEnd,
-      ]),
-    ).toEqual(Array(2).fill((await textarea.inputValue()).length))
-    expect(await entry.getByRole('menu').isVisible()).toBe(false)
-    expect(await actions.boundingBox()).toEqual(initial)
-    expect(await border()).toBe(frame)
-    expect(
-      await textarea.evaluate((el) => [
-        getComputedStyle(el).borderWidth,
-        getComputedStyle(el).backgroundImage,
-      ]),
-    ).toEqual(['0px', 'none'])
-    const beforeMenu = await entry.boundingBox()
-    await actions.click()
+    expect(await field.isVisible()).toBe(false)
     const menu = entry.getByRole('menu')
-    const menuBox = (await menu.boundingBox())!
-    const triggerBox = (await actions.boundingBox())!
-    expect(await entry.boundingBox()).toEqual(beforeMenu)
-    expect(menuBox.y).toBeCloseTo(triggerBox.y + triggerBox.height, 0)
-    expect(menuBox.x + menuBox.width).toBeCloseTo(
-      triggerBox.x + triggerBox.width,
-      0,
-    )
-    expect(menuBox.width).toBe(248)
-    await textarea.click()
-    expect(await menu.isVisible()).toBe(false)
-    expect(await actions.evaluate((el) => el === document.activeElement)).toBe(
-      true,
-    )
-    await actions.click()
-    const radio = (value: string) =>
-      entry.locator('input[value="' + value + '"]')
-    expect(green).toContain(
-      await radio('green').evaluate(
-        (el) => getComputedStyle(el).backgroundColor,
-      ),
-    )
-    await radio('red').check()
+    const menuBox = await boxOf(menu)
+    expect(menuBox.y).toBeCloseTo(rest[0].y + rest[0].height, 0)
+    expect(menuBox.x + menuBox.width).toBeCloseTo(rest[0].x + rest[0].width, 0)
+    await menu.getByRole('menuitem', { name: 'テキストを編集' }).click()
+
+    // The writing takes the place of the paper and of the page under it.
     await expect
-      .poll(fold)
-      .toContain(
-        await radio('red').evaluate(
-          (el) => getComputedStyle(el).backgroundColor,
-        ),
-      )
-    expect(await fold()).not.toBe(green)
-    // F48-AC79: the saved status is at the right end of the row, not the middle.
-    const status = entry.locator('.note-card [role=status]')
-    await expect.poll(() => status.innerText()).not.toBe('')
-    const row = (await entry.locator('.note-card-row').boundingBox())!
-    const saved = (await status.boundingBox())!
-    expect(Math.abs(saved.x + saved.width - row.x - row.width)).toBeLessThan(2)
-    // F48-AC61: the count shows past 90% of the limit and turns red at it.
+      .poll(() => field.evaluate((el) => el === document.activeElement))
+      .toBe(true)
+    const caret = await field.evaluate((el: HTMLTextAreaElement) => [
+      el.selectionStart,
+      el.selectionEnd,
+      el.value.length,
+    ])
+    expect(new Set(caret).size).toBe(1)
+    expect(await menu.isVisible()).toBe(false)
+    expect(await paper.isVisible()).toBe(false)
+    const written = await boxOf(field)
+    expect(written.x).toBeCloseTo(picture.x, 0)
+    expect(written.y).toBeCloseTo(picture.y, 0)
+    expect(written.height).toBeCloseTo(picture.height, 0)
+    expect(await colorOf(field)).toBe(green)
+    expect(await Promise.all([actions, title, next].map(boxOf))).toEqual(rest)
+
+    // Another color, on the note and in what is saved.
+    await actions.click()
+    await entry.locator('input[value=red]').check()
+    await expect.poll(() => colorOf(field)).not.toBe(green)
+    const status = entry.getByRole('status')
+    await expect.poll(() => status.innerText()).toBe('保存しました')
+
+    // The count shows past 90% of the limit, and turns red at it.
     const count = entry.locator('.note-count')
-    const countColor = () => count.evaluate((el) => getComputedStyle(el).color)
-    await textarea.fill('あ'.repeat(270))
+    await field.fill('あ'.repeat(270))
     await expect.poll(() => count.count()).toBe(0)
-    await textarea.fill('あ'.repeat(271))
+    await field.fill('あ'.repeat(271))
     await expect.poll(() => count.textContent()).toBe('271/300')
-    const normalCount = await countColor()
-    await textarea.fill('あ'.repeat(300))
+    const color = () => count.evaluate((el) => getComputedStyle(el).color)
+    const usual = await color()
+    await field.fill('あ'.repeat(300))
     await expect.poll(() => count.textContent()).toBe('300/300')
-    expect(await countColor()).not.toBe(normalCount)
-    expect(await countColor()).toBe(
+    expect(await color()).not.toBe(usual)
+    expect(await color()).toBe(
       await entry.evaluate((el) => {
-        const probe = document.createElement('span')
-        el.appendChild(probe)
+        const probe = el.appendChild(document.createElement('span'))
         probe.style.color = 'var(--destructive)'
-        const color = getComputedStyle(probe).color
+        const { color } = getComputedStyle(probe)
         probe.remove()
         return color
       }),
     )
-    // F48-AC79: a memo that cannot be saved holds the note open until it can.
-    await textarea.fill('あ'.repeat(301))
-    await expect
-      .poll(() => entry.locator('.note-card [role=alert]').textContent())
-      .toContain('300')
+
+    // What cannot be saved holds the note open: the press on the next one opens
+    // that one, and not until it is short enough does this one close.
+    await field.fill('あ'.repeat(301))
+    const alert = entry.getByRole('alert')
+    await expect.poll(() => alert.textContent()).toContain('300')
+    await next.locator('button.note-paper').click()
+    await expect.poll(() => next.locator('textarea').isVisible()).toBe(true)
+    expect(await field.isVisible()).toBe(true)
+    await field.fill('あ'.repeat(120))
     await page.mouse.click(2, 790)
-    await page.waitForTimeout(300)
-    expect(await textarea.isVisible()).toBe(true)
-    await textarea.fill('Question')
-    expect(await entry.locator('.note-close').count()).toBe(0)
-    // The day stays outside the frame throughout editing.
-    const editingDay = await dayBox()
-    expect(editingDay).toEqual(viewingDay)
-    const date = (await day.boundingBox())!
-    expect(date.x).toBeGreaterThan(card.x + card.width)
-    // F48-AC85: the frame and its days together reach the rule above (the
-    // list's right edge): the widest day on the page ends there, with only
-    // its own slack left over, and every frame has the same width.
-    const list = (await page.locator('.notes-list').boundingBox())!
-    const dayRights = await page
-      .locator('.note-entry time')
-      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().right))
-    const spare = list.x + list.width - Math.max(...dayRights)
-    // A font a little wider than the estimate may push the day 2px past it.
-    expect(spare).toBeGreaterThanOrEqual(-2)
-    expect(spare).toBeLessThan(16)
-    const frameRights = await page
-      .locator('.note-entry')
-      .evaluateAll((els) =>
-        els.map((el) => Math.round(el.getBoundingClientRect().right)),
-      )
-    expect(new Set(frameRights).size).toBe(1)
-    expect(date.y + date.height / 2).toBeCloseTo(
-      initial.y + initial.height / 2,
-      0,
-    )
-    expect((await textarea.boundingBox())!.height).toBeGreaterThanOrEqual(100)
-    // A press outside the note ends editing; no button is needed.
-    await page.mouse.click(2, 790)
-    await expect.poll(() => memo.isVisible()).toBe(true)
-    await expect.poll(() => textarea.isVisible()).toBe(false)
-    // Pressing another note's memo below the open one opens it on the first
-    // press: the open note must not shrink under the pointer before the click.
-    const below = page.locator('.note-entry').nth(1)
-    await memo.click()
-    await expect.poll(() => textarea.isVisible()).toBe(true)
-    await below.locator('button.note-memo').click()
-    await expect.poll(() => below.locator('textarea').isVisible()).toBe(true)
-    await expect.poll(() => textarea.isVisible()).toBe(false)
-    await page.mouse.click(2, 790)
-    await expect.poll(() => below.locator('textarea').isVisible()).toBe(false)
-    await memo.click()
-    for (const width of [800, 801]) {
+    await expect.poll(() => field.isVisible()).toBe(false)
+    await expect.poll(() => next.locator('textarea').isVisible()).toBe(false)
+
+    // Longer than its paper: cut there, inside the picture, and whole when open.
+    const wide = await boxOf(paper)
+    expect(wide.width).toBeGreaterThan(note.width * 1.4)
+    expect(wide.y).toBeGreaterThan(picture.y)
+    await paper.click()
+    expect(await field.inputValue()).toHaveLength(120)
+    await field.press('Escape')
+
+    // Fewer stand in a row on a narrower screen, and nothing reaches past it.
+    for (const [width, columns] of [
+      [1001, 3],
+      [1000, 2],
+      [641, 2],
+      [640, 1],
+      [320, 1],
+    ]) {
       await page.setViewportSize({ width, height: 800 })
       expect(
-        await textarea.evaluate((el) => el.getBoundingClientRect().width),
-      ).toBeGreaterThanOrEqual(300)
-      const box = (await entry.boundingBox())!
-      const date = (await day.boundingBox())!
-      if (width === 800) {
-        expect(date.y + date.height).toBeLessThan(box.y)
-        expect(date.x + date.width).toBeCloseTo(box.x + box.width - 1, 0)
-        // The narrow layout takes back the room beside the frame.
-        const rule = (await page.locator('.notes-list').boundingBox())!
-        expect(box.x + box.width).toBeCloseTo(rule.x + rule.width, 0)
-      } else {
-        expect(date.x).toBeGreaterThan(box.x + box.width)
-        const trigger = (await actions.boundingBox())!
-        expect(date.y + date.height / 2).toBeCloseTo(
-          trigger.y + trigger.height / 2,
-          0,
-        )
-      }
+        await page.evaluate(() => [
+          getComputedStyle(
+            document.querySelector('.note-entries')!,
+          ).gridTemplateColumns.split(' ').length,
+          document.documentElement.scrollWidth,
+        ]),
+      ).toEqual([columns, width])
     }
-    await textarea.press('Escape')
-    await page.setViewportSize({ width: 390, height: 800 })
-    const mobileViewingDay = await dayBox()
-    const mobileDate = (await day.boundingBox())!
-    const mobileCard = (await entry.boundingBox())!
-    expect(mobileDate.y + mobileDate.height).toBeLessThan(mobileCard.y)
-    expect(
-      Math.abs(
-        mobileDate.x + mobileDate.width - mobileCard.x - mobileCard.width,
-      ),
-    ).toBeLessThan(2)
-    const contentWidth = await entry.evaluate(
-      (el) =>
-        el.clientWidth -
-        parseFloat(getComputedStyle(el).paddingLeft) -
-        parseFloat(getComputedStyle(el).paddingRight),
-    )
-    const preview = (await image.boundingBox())!
-    expect(Math.abs(preview.width - contentWidth)).toBeLessThanOrEqual(1)
-    expect((await memo.boundingBox())!.y).toBeGreaterThanOrEqual(
-      preview.y + preview.height,
-    )
-    // Editing on a phone: the memo field sits under the image, not over it.
-    await memo.click()
-    await expect.poll(() => textarea.isVisible()).toBe(true)
-    expect(await dayBox()).toEqual(mobileViewingDay)
-    expect((await textarea.boundingBox())!.y).toBeGreaterThanOrEqual(
-      preview.y + preview.height,
-    )
+    const chips = await page
+      .locator('.note-chip')
+      .evaluateAll((all) =>
+        all.map((el) => el.getBoundingClientRect().toJSON() as DOMRect),
+      )
+    expect(new Set(chips.map(({ y, height }) => y + height / 2)).size).toBe(1)
+    for (const { width, right } of chips) {
+      expect(width).toBeGreaterThanOrEqual(44)
+      expect(right).toBeLessThanOrEqual(320)
+    }
   } finally {
     await context.close()
   }
 })
 
-test('F48-AC77 F48-AC78: the preview menu can reopen the editor by keyboard and delete and restore the note', async () => {
+test('F48-AC96 F48-AC78: the preview menu can reopen the editor by keyboard and delete and restore the note', async () => {
   const context = await browser.newContext()
   try {
     const { page } = await openPage(
@@ -344,7 +240,7 @@ test('F48-AC77 F48-AC78: the preview menu can reopen the editor by keyboard and 
     await expect.poll(() => entry.isVisible()).toBe(false)
     await page.getByRole('button', { name: /Undo|元に戻す/ }).click()
     await expect
-      .poll(() => entry.locator('button.note-memo').isVisible())
+      .poll(() => entry.locator('button.note-paper').isVisible())
       .toBe(true)
   } finally {
     await context.close()
