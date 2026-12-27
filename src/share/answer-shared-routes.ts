@@ -402,6 +402,20 @@ async function deckControls(
     : { controls: follow, followsYou }
 }
 
+/** What a reader noted on the slides: nothing without anyone signed in. */
+async function notesOf(
+  database: D1Database,
+  viewer: string | null,
+  deckId: string,
+) {
+  if (viewer === null) return []
+  const notes = await listStickyNotesOfDeck(database, {
+    userId: viewer,
+    deckId,
+  })
+  return notes.map(viewerNoteOf)
+}
+
 /** The canonical path, carrying the language the reader chose, if any. */
 const withChosenLang = (path: string, chosen: string | undefined) =>
   chosen ? `${path}?${LANG_PARAM}=${chosen}` : path
@@ -797,12 +811,7 @@ export async function answerShare(c: Context<ShareEnv>) {
       base,
     ),
     // An unpublished version has none: a note is stuck on what readers see.
-    viewer && !preview
-      ? listStickyNotesOfDeck(c.env.DB, {
-          userId: viewer,
-          deckId: shared.deckId,
-        })
-      : [],
+    preview ? [] : notesOf(c.env.DB, viewer, shared.deckId),
   ])
   const { author, links, events } = parts
   setViewerHeaders(c, { contentOrigin, base, preview, links, notes, url })
@@ -852,7 +861,7 @@ export async function answerShare(c: Context<ShareEnv>) {
         ),
         coverFace: null,
         offline: offlineOf(preview, base),
-        notes: notes.map(viewerNoteOf),
+        notes,
       },
       lang,
     ),
