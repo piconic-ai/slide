@@ -79,6 +79,7 @@ const deckText = messages({
     decks: 'スライドの管理へ',
     notFoundTitle: '見つかりません',
     notFound: 'スライドが見つかりません',
+    check: 'URL が正しいか確かめてください。',
     deleteFailedTitle: '削除できませんでした',
     deleteMismatch: '入力したスライド名が一致しません。何も削除していません。',
     backToDeck: 'スライドに戻る',
@@ -87,6 +88,7 @@ const deckText = messages({
     decks: 'Go to your slides',
     notFoundTitle: 'Not found',
     notFound: 'Slides not found',
+    check: 'Check that the URL is correct.',
     deleteFailedTitle: 'Could not delete',
     deleteMismatch:
       'The slide ID you typed does not match. Nothing was deleted.',

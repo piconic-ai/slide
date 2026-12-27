@@ -13,7 +13,7 @@ const text = messages({
  * what is wrong on the sheet between its discs, the slide that nobody drew.
  */
 export const deadEnd = (
-  page: Readonly<{ title: string; note?: string }>,
+  page: Readonly<{ title: string; note: string }>,
   lang: Lang,
   way: Readonly<{ href: string; name: string }> = {
     href: routeOf('GET /'),
@@ -27,7 +27,7 @@ export const deadEnd = (
       </svg>
       <div class="dead-end-sheet">
         <h1>{page.title}</h1>
-        {page.note && <p>{page.note}</p>}
+        <p>{page.note}</p>
         <a class="button-primary" href={way.href}>
           {way.name}
         </a>

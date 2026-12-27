@@ -2241,7 +2241,7 @@ export const pageStyle = html`<style>
     place-items: center;
   }
   .dead-end-mark {
-    --unit: clamp(26px, min(3cqw, 100cqh / 15.5), 46px);
+    --unit: clamp(26px, min(3cqw, 100cqh / 15.5), 80px);
     position: relative;
     display: grid;
     place-items: center;
@@ -2274,7 +2274,7 @@ export const pageStyle = html`<style>
     line-height: 1.18;
   }
   .dead-end-sheet > p {
-    font-size: max(14px, 0.46 * var(--unit));
+    font-size: clamp(14px, 0.46 * var(--unit), 24px);
     line-height: 1.6;
   }
   @media (min-width: 761px) {

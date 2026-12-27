@@ -249,6 +249,7 @@ test('F03-AC261: Given addresses that lead nowhere on a 320px screen, When they 
         })
         expect(seen.scrollWidth).toBe(320)
         expect(seen.slide.left).toBeGreaterThanOrEqual(0)
+        expect(seen.words).toHaveLength(3)
         for (const word of seen.words) {
           expect(word.left).toBeGreaterThan(seen.slide.left)
           expect(word.right).toBeLessThan(seen.slide.right)

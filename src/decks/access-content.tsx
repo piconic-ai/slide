@@ -25,10 +25,10 @@ export function loginContent(
 }
 
 export const missingDeckContent = (
-  text: Readonly<{ notFound: string; decks: string }>,
+  text: Readonly<{ notFound: string; check: string; decks: string }>,
   lang: Lang,
 ) =>
-  deadEnd({ title: text.notFound }, lang, {
+  deadEnd({ title: text.notFound, note: text.check }, lang, {
     href: routeOf('GET /my/slides'),
     name: text.decks,
   })
