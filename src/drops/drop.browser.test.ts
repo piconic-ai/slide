@@ -1196,7 +1196,7 @@ test('F47-AC36, F47-AC37, F47-AC38: Given an uploaded slide with HTML metadata, 
     await page.goto(TEST_ORIGIN + '/my/slides/original?item=title')
     await page.locator('#deck-title').fill('Author title')
     await page
-      .locator('form[data-metadata-form="title"]')
+      .locator('#title')
       .getByRole('button', { name: '保存する' })
       .click()
     await expect
@@ -1249,7 +1249,7 @@ test('F47-AC36, F47-AC37, F47-AC38: Given an uploaded slide with HTML metadata, 
           frame === page.mainFrame() && frame.url().includes('?metadata=saved'),
       ),
       page
-        .locator('form[data-metadata-form="description"]')
+        .locator('#description')
         .getByRole('button', { name: '保存する' })
         .click(),
     ])
@@ -1461,7 +1461,7 @@ test('F47-AC9, F47-AC10, F47-AC36, F47-AC51, F47-AC46, F47-AC61, F03-AC235: Give
       .waitFor()
     await page.locator('#deck-title').fill('External author title')
     await page
-      .locator('form[data-metadata-form="title"]')
+      .locator('#title')
       .getByRole('button', { name: '保存する' })
       .click()
     await expect
@@ -1480,7 +1480,7 @@ test('F47-AC9, F47-AC10, F47-AC36, F47-AC51, F47-AC46, F47-AC61, F03-AC235: Give
           frame === page.mainFrame() && frame.url().includes('?metadata=saved'),
       ),
       page
-        .locator('form[data-metadata-form="description"]')
+        .locator('#description')
         .getByRole('button', { name: '保存する' })
         .click(),
     ])

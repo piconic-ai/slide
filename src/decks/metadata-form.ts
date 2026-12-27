@@ -30,10 +30,10 @@ const textOf = (value: unknown) =>
 const lengthOf = (value: string) => [...value].length
 
 /**
- * Reads the form of either field, which sends both. Each is compared with the
- * value the page showed (`*_before`), so saving the title does not pin the
- * description the HTML gave, and the other way around. Lengths are checked on
- * the changed fields only.
+ * Reads the one form that holds both fields. Each field is compared with the
+ * value the page showed (`*_before`), so saving after editing only the title
+ * does not pin the description the HTML gave, and the other way around.
+ * Lengths are checked on the changed fields only.
  */
 export const METADATA_FIELDS = ['title', 'description'] as const
 export type MetadataField = (typeof METADATA_FIELDS)[number]

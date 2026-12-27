@@ -29,15 +29,11 @@ export function followFields(
   show: (look: HeldLook) => void,
 ) {
   const read = () => show(held(editor))
-  // A form has its first values back only after it said that it is reset.
-  const readLater = () => requestAnimationFrame(read)
   editor.addEventListener('input', read)
   editor.addEventListener('change', read)
-  editor.addEventListener('reset', readLater)
   read()
   return () => {
     editor.removeEventListener('input', read)
     editor.removeEventListener('change', read)
-    editor.removeEventListener('reset', readLater)
   }
 }

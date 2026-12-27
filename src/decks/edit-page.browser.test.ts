@@ -158,9 +158,18 @@ test('F03-AC256, F03-AC257, F03-AC258: Given the editor, When the owner types a 
     await expect.poll(() => seen.description.isVisible()).toBe(false)
     expect(await seen.title.innerText()).toBe('Talk again')
 
-    // Saved from the line of the description, with the title that was typed.
+    // A title left empty is asked for before anything is sent, wherever that is.
+    await page.locator('#title > summary').click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('Delete')
     await line('description').click()
     await page.keyboard.type('Written later')
+    await page.getByRole('button', { name: '保存する' }).click()
+    await expect.poll(openLines).toEqual(['title'])
+    expect(new URL(page.url()).search).toBe('?lang=ja')
+
+    // Saved from the line of the title, with the description that was typed.
+    await page.locator('#deck-title').fill('Talk again')
     await page.getByRole('button', { name: '保存する' }).click()
     await page.waitForURL('**/my/slides/talk?metadata=saved')
     expect(await line('title').innerText()).toContain('Talk again')

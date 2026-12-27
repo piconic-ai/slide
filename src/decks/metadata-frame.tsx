@@ -122,6 +122,53 @@ export const metadataNotices = (
   )
 }
 
+const WORDS_FORM = 'deck-words'
+const REVERT_FORM = 'deck-revert'
+
+type Words = Readonly<{
+  slug: string
+  name: string
+  hosted: boolean
+  metadata: MetadataView
+}>
+
+const savedWords = ({ name, metadata }: Words) => ({
+  title: name,
+  description: metadata.description,
+})
+
+/**
+ * The forms of the title and the description, whose fields are in lines of their
+ * own. One form sends both, as they were and as they are to be: whichever line
+ * is saved, nothing that was typed in the other is lost, and only what differs is
+ * kept as the author's own.
+ */
+export const metadataForms = (view: Words) => {
+  const saved = savedWords(view)
+  const action = routeOf('POST /my/slides/:deck/metadata', {
+    params: { deck: view.slug },
+  })
+  return (
+    <>
+      <form
+        id={WORDS_FORM}
+        method="post"
+        action={action}
+        hidden
+        data-metadata-form
+      >
+        <input type="hidden" name="title_before" value={saved.title} />
+        <input
+          type="hidden"
+          name="description_before"
+          value={saved.description}
+        />
+      </form>
+      <form id={REVERT_FORM} method="post" action={action} hidden />
+    </>
+  )
+}
+
 /**
  * What the source says under a field, and, once the author saved their own
  * value, the button that drops it. The button belongs to a form of its own,
@@ -139,7 +186,7 @@ const sourceNote = (
     {view.manual[field] && (
       <PageButton
         variant="outline"
-        form={`deck-${field}-revert`}
+        form={REVERT_FORM}
         name="revert"
         value={field}
       >
@@ -155,27 +202,20 @@ const sourceNote = (
  */
 export const metadataItem = (
   field: MetadataField,
-  view: Readonly<{
-    slug: string
-    name: string
-    hosted: boolean
-    metadata: MetadataView
-  }>,
+  view: Words,
   open: OpeningItem | null,
   lang: Lang,
 ) => {
   const t = text[lang]
   const { metadata } = view
   const id = 'deck-' + field
-  const saved = { title: view.name, description: metadata.description }
+  const saved = savedWords(view)[field]
   const words = {
     ...fieldState(id, { note: true }),
+    form: WORDS_FORM,
     name: field,
     'aria-label': t.names[field],
   }
-  const action = routeOf('POST /my/slides/:deck/metadata', {
-    params: { deck: view.slug },
-  })
   return editItem(
     {
       id: field,
@@ -183,7 +223,7 @@ export const metadataItem = (
       value: (
         <DeckTextValue
           field={id}
-          saved={saved[field]}
+          saved={saved}
           none={t.none}
           unsaved={t.unsaved}
         />
@@ -193,47 +233,31 @@ export const metadataItem = (
         (field === 'title' && open === null && metadata.registeredTitle),
     },
     <>
-      {/* It sends both, as they were and as they are to be: only what differs
-          is kept as the author's own. */}
-      <form method="post" action={action} data-metadata-form={field}>
-        <input type="hidden" name="title_before" value={saved.title} />
-        <input
-          type="hidden"
-          name="description_before"
-          value={saved.description}
+      {field === 'title' ? (
+        <PageInput
+          {...words}
+          required
+          maxlength={TITLE_MAX}
+          autocomplete="off"
+          value={saved}
         />
-        {field === 'title' ? (
-          <>
-            <input type="hidden" name="description" value={saved.description} />
-            <PageInput
-              {...words}
-              required
-              maxlength={TITLE_MAX}
-              autocomplete="off"
-              value={saved.title}
-            />
-          </>
-        ) : (
-          <>
-            <input type="hidden" name="title" value={saved.title} />
-            <PageTextarea {...words} rows={3} maxlength={DESCRIPTION_MAX}>
-              {saved.description}
-            </PageTextarea>
-          </>
-        )}
-        <p class="field-note" id={id + '-note'}>
-          {t.notes[field]}
-          {view.hosted && t.keptNote}
-        </p>
-        {sourceNote(metadata, field, t)}
-        <div class="edit-item-buttons">
-          <PageButton>{t.save}</PageButton>
-          <PageButton type="reset" variant="outline">
-            {t.cancel}
-          </PageButton>
-        </div>
-      </form>
-      <form id={id + '-revert'} method="post" action={action} />
+      ) : (
+        <PageTextarea {...words} rows={3} maxlength={DESCRIPTION_MAX}>
+          {saved}
+        </PageTextarea>
+      )}
+      <p class="field-note" id={id + '-note'}>
+        {t.notes[field]}
+        {view.hosted && t.keptNote}
+      </p>
+      {sourceNote(metadata, field, t)}
+      <div class="edit-item-buttons">
+        <PageButton form={WORDS_FORM}>{t.save}</PageButton>
+        {/* The script that closes the line shows it. */}
+        <PageButton type="button" variant="outline" hidden data-give-up>
+          {t.cancel}
+        </PageButton>
+      </div>
     </>,
   )
 }

@@ -10,6 +10,7 @@ import {
   publicationNotices,
   type PanelView,
 } from '../publication/panel'
+import { FrameHelpMark } from '@/components/FrameHelpMark'
 import { SlidePreview } from '@/components/SlidePreview'
 import { StatusChip } from '@/components/StatusChip'
 import { messages, type Lang } from '../site/i18n'
@@ -25,6 +26,7 @@ import type { StoredLink } from '../links/store'
 import type { DeckEvent } from '../events/deck-event'
 import { deletionFrame } from './deletion-frame'
 import {
+  metadataForms,
   metadataItem,
   metadataNotices,
   type MetadataView,
@@ -123,7 +125,11 @@ function externalRows(
     <>
       {!view.publication.takedown &&
         editRow(
-          { frame: 'publication', name: t.publication },
+          {
+            frame: 'publication',
+            name: t.publication,
+            help: <FrameHelpMark mark="deck-slide" lang={lang} />,
+          },
           <>
             <p class="edit-row-text">
               <StatusChip state={source.published ? 'public' : kind}>
@@ -155,23 +161,33 @@ function externalRows(
         view.shareUrl &&
         editRow(
           { frame: 'share-url', name: t.shareUrl },
-          <CopyField
-            __instanceId="CopyField_external"
-            id="external-share-url"
-            value={view.shareUrl}
-            label={t.copy}
-            copied={t.copied}
-          />,
+          <>
+            <label class="visually-hidden" for="external-share-url">
+              {t.shareUrl}
+            </label>
+            <CopyField
+              __instanceId="CopyField_external"
+              id="external-share-url"
+              value={view.shareUrl}
+              label={t.copy}
+              copied={t.copied}
+            />
+          </>,
         )}
     </>
   )
 }
 
-/** Where the slides are seen; an external one has its own address (F47-AC61). */
-const previewHref = (view: DeckPageView) =>
-  view.source === 'hosted'
+/**
+ * Where the slides are seen; an external one has its own address (F47-AC61). What
+ * the operator hid is not shown to its author either.
+ */
+const previewHref = (view: DeckPageView) => {
+  if (view.publication.takedown) return null
+  return view.source === 'hosted'
     ? firstVersionHref(view.slug, view.handle, view.publication)
     : view.shareUrl
+}
 
 /**
  * The page of one of the author's slides: what readers see at the top of its
@@ -210,6 +226,7 @@ export const deckPageBody = (
         {publicationNotices(view.publication, lang)}
         {view.frameWarning && <p role="status">{view.frameWarning}</p>}
       </div>
+      {metadataForms(words)}
       <div class="edit-columns">
         <SlidePreview
           __instanceId="SlidePreview_deck"
