@@ -696,7 +696,7 @@ test.each([
     },
   ],
 ] as const)(
-  'F03-AC235: Given %s, When its author opens the viewer in either language, Then “edit” leads to the slide’s editing page, and the band has no second way there',
+  'F03-AC265: Given %s, When its author opens the viewer in either language, Then “edit” leads to the slide’s editing page, and the band has no second way there',
   async (_state, given) => {
     const path = await given()
     for (const [lang, label] of [

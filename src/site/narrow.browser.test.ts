@@ -674,7 +674,7 @@ test.each([1280, 375])(
 )
 
 test.each([1280, 375])(
-  'F03-AC225, F03-AC237, F49-AC2: Given the viewer on a %ipx screen, When the reader uses the viewer actions, Then each menu opens alone, says so, stays on the screen, and closes on a press outside or Escape',
+  'F03-AC263, F03-AC264, F03-AC237, F49-AC2: Given the viewer on a %ipx screen, When the reader uses the viewer actions, Then each menu opens alone, says so, stays on the screen, and closes on a press outside or Escape',
   async (width) => {
     const page = await open('/@owner/talk', width, false)
     const actions = page.locator('.viewer-actions')
@@ -691,18 +691,19 @@ test.each([1280, 375])(
     expect(await screens.locator(hidden + ':visible').count()).toBe(0)
     const order = await page
       .locator(
-        '.viewer-screens > button:visible, .viewer-screens .viewer-reading > button:visible, .viewer-actions :is(.sticky-trigger, summary):visible',
+        '.viewer-actions summary:visible, .viewer-screens > button:visible, .viewer-screens .viewer-reading > button:visible, .sticky-trigger:visible',
       )
       .evaluateAll((elements) =>
         elements.map(
           (el) => el.getAttribute('aria-label') ?? el.textContent?.trim(),
         ),
       )
+    // What is done with the slides stands with their author, before them.
     expect(order).toEqual([
-      width === 375 ? '縦読み' : '全画面',
-      '付箋',
       '共有',
       'そのほかの操作',
+      width === 375 ? '縦読み' : '全画面',
+      '付箋',
     ])
     const expanded = (menu: typeof share) =>
       menu.locator('summary').getAttribute('aria-expanded')

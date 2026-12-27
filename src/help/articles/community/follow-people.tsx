@@ -17,7 +17,7 @@ export default defineArticle({
         <h2>フォローすると</h2>
         <ul>
           <li>
-            相手のプロフィールか、スライドの作者名のそばの「フォロー」を押します。ログインが必要です。自分自身はフォローできません。
+            相手のプロフィールの「フォロー」か、スライドのページで、作者の顔に付いた「+」を押します。ログインが必要です。自分自身はフォローできません。
           </li>
           <li>
             相手が新しいスライドを公開すると、ヘッダーのベルのお知らせに届きます。お知らせを押すと、そのスライドが開きます。
@@ -46,8 +46,9 @@ export default defineArticle({
         <h2>When you follow</h2>
         <ul>
           <li>
-            Press “Follow” on their profile or beside the author’s name on their
-            slides. You need to be signed in. You cannot follow yourself.
+            Press “Follow” on their profile, or the “+” on the author’s face on
+            the page of their slides. You need to be signed in. You cannot
+            follow yourself.
           </li>
           <li>
             When they publish new slides, it arrives in the bell’s

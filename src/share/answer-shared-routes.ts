@@ -386,15 +386,18 @@ async function deckControls(
   database: D1Database,
   viewer: string | null,
   author: string,
-): Promise<ViewerAuthorState> {
-  if (viewer === null) return 'signed-out'
+): Promise<{ controls: ViewerAuthorState; followsYou: boolean }> {
+  if (viewer === null) return { controls: 'signed-out', followsYou: false }
   const reader = await activeReader(database, viewer, author)
-  if (reader === null) return 'none'
-  const [muted, follow] = await Promise.all([
+  if (reader === null) return { controls: 'none', followsYou: false }
+  const [muted, follow, followsYou] = await Promise.all([
     hasMuted(database, { muter: reader, muted: author }),
     followState(database, reader, author),
+    isFollowing(database, { follower: author, followee: reader }),
   ])
-  return muted ? 'muted' : follow
+  return muted
+    ? { controls: 'muted', followsYou: false }
+    : { controls: follow, followsYou }
 }
 
 /** The canonical path, carrying the language the reader chose, if any. */
@@ -774,7 +777,7 @@ export async function answerShare(c: Context<ShareEnv>) {
   if (!shared) return unavailable()
   const contentOrigin = deploymentOrigin(base, shared.id)
   const page = path.kind === 'page' ? path.page : null
-  const [controls, parts, article] = await Promise.all([
+  const [relation, parts, article] = await Promise.all([
     deckControls(c.env.DB, viewer, shared.ownerUserId),
     // Whoever may open this page may read the links: it is public, or it is
     // the author's own preview.
@@ -817,7 +820,7 @@ export async function answerShare(c: Context<ShareEnv>) {
           page === null ? `${contentOrigin}/` : `${contentOrigin}/#${page}`,
         launch: preview?.launch ?? null,
         preview: preview?.notice ?? null,
-        controls,
+        ...relation,
         // Only the author's own session gets the way to editing.
         editPath:
           viewer === shared.ownerUserId

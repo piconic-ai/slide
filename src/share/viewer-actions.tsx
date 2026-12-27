@@ -146,7 +146,7 @@ const viewerMoreMenu = (view: ViewerActionsView, lang: Lang, mute: Child) => (
   </MoreMenu>
 )
 
-/** The way to the editing page, for the author alone (F03-AC235). */
+/** The way to the editing page, for the author alone (F03-AC265). */
 export const viewerEditLink = (editPath: string | null, lang: Lang) =>
   editPath && (
     <a class="viewer-edit" href={editPath}>
@@ -191,40 +191,16 @@ export const viewerScreens = (view: ViewerActionsView, lang: Lang) => {
 }
 
 /**
- * What a reader does with the slides, on their disc: a note on the page, share,
- * and the rest. Slides that are not public yet have none of it.
+ * What is done with the slides, on the disc of their author: share, and the rest
+ * (F03-AC263). Slides that are not public yet have none of it.
  */
 export const viewerActions = (
   view: ViewerActionsView,
   lang: Lang,
   mute: Child,
-) => {
-  if (view.preview) return null
-  return (
+) =>
+  !view.preview && (
     <div class="viewer-actions" role="group" aria-label={text[lang].actions}>
-      {view.stickySlug &&
-        (view.controls === 'signed-out' ? (
-          <a
-            class="button-secondary sticky-trigger"
-            aria-haspopup="dialog"
-            data-slide-return=""
-            data-login-prompt="sticky"
-            href={stickyLoginHref(view.slide)}
-          >
-            <StickyMark />
-            <span>{stickyText[lang].label}</span>
-          </a>
-        ) : (
-          <ViewerStickyNote
-            title={view.title}
-            __instanceId="ViewerStickyNote_viewer"
-            lang={lang}
-            slide={view.slide}
-            endpoint={routeOf('GET /api/sticky-notes/:handle/:slug', {
-              params: { handle: view.handle, slug: view.stickySlug },
-            })}
-          />
-        ))}
       <ViewerShareMenu
         __instanceId="ViewerShareMenu_viewer"
         title={view.title}
@@ -235,4 +211,33 @@ export const viewerActions = (
       {viewerMoreMenu(view, lang, mute)}
     </div>
   )
-}
+
+/** A note on the page, on the disc of the reader. */
+export const viewerNote = (view: ViewerActionsView, lang: Lang) =>
+  !view.preview &&
+  view.stickySlug && (
+    <div class="viewer-note">
+      {view.controls === 'signed-out' ? (
+        <a
+          class="button-secondary sticky-trigger"
+          aria-haspopup="dialog"
+          data-slide-return=""
+          data-login-prompt="sticky"
+          href={stickyLoginHref(view.slide)}
+        >
+          <StickyMark />
+          <span>{stickyText[lang].label}</span>
+        </a>
+      ) : (
+        <ViewerStickyNote
+          title={view.title}
+          __instanceId="ViewerStickyNote_viewer"
+          lang={lang}
+          slide={view.slide}
+          endpoint={routeOf('GET /api/sticky-notes/:handle/:slug', {
+            params: { handle: view.handle, slug: view.stickySlug },
+          })}
+        />
+      )}
+    </div>
+  )

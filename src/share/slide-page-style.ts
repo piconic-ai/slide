@@ -20,7 +20,7 @@ const curveSteps = () =>
   }).join('\n  ')
 
 /**
- * The page of a slide (F03-AC224 to F03-AC239): src/share/pages.tsx has its
+ * The page of a slide (F03-AC229 to F03-AC239, F03-AC263 to F03-AC268): src/share/pages.tsx has its
  * parts in the order they are read, and here they are laid out.
  *
  * Nothing on the way to the frames of the slides, the last-page card and full
@@ -149,19 +149,22 @@ export const slidePageStyle = html`<style>
     background: var(--slide-reader);
   }
 
-  /* The author, on their disc. In a low window a name of many lines goes on
-     below it: that does not make the row of the slides higher, and the words
-     take the colour of the disc with them. */
+  /* The author, on their disc, and what is done with the slides, whose menus
+     lie over them. In a low window a name of many lines goes on below the disc:
+     that does not make the row of the slides higher, and the words take the colour
+     of the disc with them. */
   .slide-page > .viewer-author {
     --behind-words: var(--slide-author);
+    --face: 64px;
     grid-area: author;
     position: absolute;
+    /* Its menus open over the slides, and all that lies on them. */
+    z-index: 6;
     inset: 50px 12px auto var(--page-edge);
     display: grid;
     align-content: start;
     justify-items: start;
     gap: 12px;
-    margin: 0;
     color: var(--slide-author-ink);
   }
   .slide-page > .viewer-author .author-link {
@@ -177,18 +180,28 @@ export const slidePageStyle = html`<style>
     background: var(--behind-words);
   }
   .slide-page > .viewer-author .author-face {
-    width: 64px;
-    height: 64px;
+    width: var(--face);
+    height: var(--face);
     font-size: 28px;
   }
-  .slide-page > .viewer-author a.viewer-edit,
-  .slide-page
-    > .viewer-author
-    a:is(
-      [data-viewer-relation='follow'],
-      [data-follow-handle],
-      [data-login-prompt='follow']
-    ) {
+  /* The "+", as on the faces of the top page: on the edge of the face, with a ring
+     of what is behind it. */
+  .slide-page > .viewer-author > .follow-face {
+    position: absolute;
+    top: calc(var(--face) - 32px);
+    left: calc(var(--face) - 30px);
+  }
+  .slide-page > .viewer-author .plus > svg {
+    width: 30px;
+    height: 30px;
+    padding: 7px;
+    outline: 3px solid var(--behind-words);
+  }
+  /* The way to the editing page puts them lower. */
+  .slide-page > .viewer-author:has(> .viewer-edit) .menu-items {
+    max-height: max(180px, calc(100svh - 356px));
+  }
+  .slide-page > .viewer-author a.viewer-edit {
     display: inline-flex;
     align-items: center;
     box-sizing: border-box;
@@ -202,23 +215,76 @@ export const slidePageStyle = html`<style>
     text-decoration: none;
     white-space: nowrap;
   }
-  .slide-page > .viewer-author a[data-following='true'] {
-    border-color: var(--foreground);
-    background: var(--on);
-    color: var(--foreground);
-  }
   @media (hover: hover) {
-    .slide-page > .viewer-author a.viewer-edit:hover,
-    .slide-page
-      > .viewer-author
-      a:is(
-        [data-viewer-relation='follow'],
-        [data-follow-handle],
-        [data-login-prompt='follow']
-      ):not([data-following='true']):hover {
+    .slide-page > .viewer-author a.viewer-edit:hover {
       background: var(--foreground);
       color: var(--background);
     }
+  }
+
+  /* What is done with the slides: a mark and its word. */
+  .slide-page .viewer-actions {
+    position: relative;
+    display: flex;
+    margin-left: -8px;
+    border-radius: var(--radius-sm);
+    background: var(--behind-words);
+  }
+  .slide-page .viewer-actions summary,
+  .slide-page > .viewer-note .sticky-trigger {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: inherit;
+    font: 700 13px / 1 var(--font-head);
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .slide-page .viewer-actions summary {
+    width: 48px;
+    height: 56px;
+    min-height: 0;
+  }
+  /* Its dots stand beside the other mark, not beside its word. */
+  .slide-page .viewer-actions .more-menu > summary {
+    align-content: start;
+    padding-top: 6px;
+  }
+  .slide-page .viewer-actions .more-menu > summary > span {
+    width: auto;
+    height: auto;
+    background: none;
+    font-size: 28px;
+  }
+  .slide-page :is(.sticky-mark, .share-mark) {
+    width: 28px;
+    height: 28px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  /* A menu opens beside the marks, over the slide. It ends in the window with
+     every address that could not be copied. */
+  .slide-page .viewer-actions .action-menu {
+    position: static;
+  }
+  .slide-page .viewer-actions .menu-items {
+    inset: 0 auto auto calc(100% + 6px);
+    box-sizing: border-box;
+    width: max-content;
+    max-width: none;
+    max-height: max(180px, calc(100svh - 300px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    color: var(--foreground);
   }
 
   /* What only the author is told, about the page as a whole (F03-AC236): a band
@@ -335,73 +401,25 @@ export const slidePageStyle = html`<style>
     flex: none;
   }
 
-  /* What a reader does with the slide, on their disc: a mark and its word. Its
-     menus lie over the slide, and on a phone it lies over the words' column. */
-  .slide-page > .viewer-actions {
+  /* The note of the reader, on their disc. */
+  .slide-page > .viewer-note {
     position: relative;
     z-index: 1;
     grid-area: marks;
     align-self: end;
     justify-self: center;
-    display: grid;
     margin-right: calc(var(--page-edge) - var(--pad));
     color: var(--slide-reader-ink);
   }
-  .slide-page > .viewer-actions :is(.sticky-trigger, summary) {
-    display: grid;
-    place-content: center;
-    justify-items: center;
-    gap: 6px;
-    box-sizing: border-box;
+  .slide-page > .viewer-note .sticky-trigger {
     width: 76px;
     min-height: 66px;
-    padding: 0;
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: none;
-    color: inherit;
-    font: 700 13px / 1 var(--font-head);
-    text-decoration: none;
-    cursor: pointer;
   }
-  .slide-page > .viewer-actions .more-menu > summary > span {
-    width: auto;
-    height: auto;
-    background: none;
-    font-size: 28px;
-  }
-  .slide-page > .viewer-actions :is(.sticky-mark, .share-mark) {
-    width: 28px;
-    height: 28px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2.6;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .slide-page > .viewer-actions [data-has-note] .sticky-sheet {
+  .slide-page > .viewer-note [data-has-note] .sticky-sheet {
     fill: currentColor;
   }
-  .slide-page > .viewer-actions [data-has-note] .sticky-fold {
+  .slide-page > .viewer-note [data-has-note] .sticky-fold {
     stroke: var(--slide-reader);
-  }
-  /* A menu opens beside the marks, over the slide, and ends where they end. It is
-     no higher than the slide and most of the header over it, so it stays in the
-     window with every address that could not be copied. */
-  .slide-page > .viewer-actions .action-menu {
-    position: static;
-  }
-  .slide-page > .viewer-actions .menu-items {
-    inset: auto calc(100% - 6px) 0 auto;
-    box-sizing: border-box;
-    width: max-content;
-    max-width: none;
-    max-height: calc(
-      min((100vw - 2 * var(--beside)) * 9 / 16, 100svh - 196px) + 60px
-    );
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    color: var(--foreground);
   }
 
   /*
@@ -554,8 +572,10 @@ export const slidePageStyle = html`<style>
     }
     .slide-page > .viewer-author {
       --behind-words: none;
-      position: static;
-      grid-template-columns: auto minmax(0, 1fr) auto;
+      --face: 52px;
+      position: relative;
+      inset: auto;
+      display: flex;
       align-items: center;
       margin: 0 0 20px;
       border-radius: var(--radius-full);
@@ -563,38 +583,79 @@ export const slidePageStyle = html`<style>
       color: var(--foreground);
     }
     .slide-page > .viewer-author .author-link {
-      grid-column: 1 / 3;
+      flex: 1;
+      min-width: 0;
       grid-template-columns: auto minmax(0, 1fr);
       align-items: center;
     }
     .slide-page > .viewer-author .author-face {
-      width: 52px;
-      height: 52px;
       font-size: 24px;
     }
-    /* Beside the words, close enough together to stay on the disc. */
-    .slide-page > .viewer-actions {
+    /* The face stands in the middle of a name of many lines. */
+    .slide-page > .viewer-author > .follow-face {
+      top: calc(50% + var(--face) / 2 - 32px);
+    }
+    .slide-page > .viewer-author .plus > svg {
+      outline-color: var(--slide-author);
+    }
+    .slide-page > .viewer-author a.viewer-edit {
+      flex: none;
+    }
+    /* A short name keeps to one line, so that the slides stand where their cover
+       from a list has come to (F53-AC4). */
+    @media (max-width: 374px) {
+      .slide-page > .viewer-author {
+        gap: 6px;
+      }
+      .slide-page > .viewer-author .author-link {
+        gap: 8px;
+      }
+      .slide-page > .viewer-author a.viewer-edit {
+        padding: 0 8px;
+        font-size: 13px;
+      }
+    }
+    /* At the end of the author's row. Their words are read out alone. */
+    .slide-page .viewer-actions {
+      flex: none;
+      margin: 0 -10px 0 -4px;
+    }
+    .slide-page .viewer-actions summary {
+      width: 44px;
+      height: 44px;
+    }
+    .slide-page .viewer-actions .more-menu > summary {
+      align-content: center;
+      padding-top: 0;
+    }
+    .slide-page .viewer-actions .share-trigger > span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    /* It hangs from the row, over the slide, and never past the screen. */
+    .slide-page .viewer-actions .menu-items {
+      inset: calc(100% + 4px) 10px auto auto;
+      max-width: calc(100vw - 2 * var(--pad));
+      max-height: none;
+    }
+    /* Beside the words, close enough to stay on the disc. */
+    .slide-page > .viewer-note {
       grid-area: words;
       align-self: start;
       justify-self: end;
       margin: 4px -16px 0 0;
     }
-    /* Over the words here, from the mark down, and never past the screen. */
-    .slide-page > .viewer-actions .action-menu {
-      position: relative;
-    }
-    .slide-page > .viewer-actions .menu-items {
-      inset: 0 calc(100% - 6px) auto auto;
-      max-width: calc(100vw - 96px);
-      max-height: none;
-    }
-    .slide-page > .viewer-actions :is(.sticky-trigger, summary) {
+    .slide-page > .viewer-note .sticky-trigger {
       gap: 3px;
       width: 68px;
       min-height: 44px;
       font-size: 12px;
     }
-    .slide-page > .viewer-actions :is(.sticky-mark, .share-mark) {
+    .slide-page > .viewer-note .sticky-mark {
       width: 24px;
       height: 24px;
     }

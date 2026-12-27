@@ -6,6 +6,8 @@ export type RelationshipView = {
   state: Relationship
   slide: string
   pending: RelationshipAction | null
+  /** Whether the author follows the reader, once a release of a mute has told. */
+  followsYou?: boolean
 }
 
 /** The path a request to follow, mute, or release goes to. */
@@ -25,15 +27,19 @@ function changePath(
 
 const sessions = new WeakMap<HTMLElement, ReturnType<typeof session>>()
 
-function storedState(
+/**
+ * What the answer says is stored now, or null when it is not what was asked for.
+ * That the author follows the reader is only told once they are not muted.
+ */
+function storedChange(
   action: RelationshipAction,
   wanted: boolean,
   data: unknown,
-) {
+): Pick<RelationshipView, 'state' | 'followsYou'> | null {
   if (!data || typeof data !== 'object') return null
   if (action === 'follow') {
     if (!('following' in data) || data.following !== wanted) return null
-    return wanted ? 'following' : 'can-follow'
+    return { state: wanted ? 'following' : 'can-follow' }
   }
   if (
     !('muted' in data) ||
@@ -42,8 +48,11 @@ function storedState(
     typeof data.following !== 'boolean'
   )
     return null
-  if (wanted) return data.following ? null : 'muted'
-  return data.following ? 'following' : 'can-follow'
+  if (wanted) return data.following ? null : { state: 'muted' }
+  return {
+    state: data.following ? 'following' : 'can-follow',
+    followsYou: 'followsYou' in data && data.followsYou === true,
+  }
 }
 
 function session(viewer: HTMLElement, initial: RelationshipView) {
@@ -87,7 +96,7 @@ function session(viewer: HTMLElement, initial: RelationshipView) {
     // Also where the page is left before the answer.
     if (action === 'mute') noteWrite(window)
     else noteFollow(window)
-    let state: Relationship | null = null
+    let stored: ReturnType<typeof storedChange> = null
     try {
       // Only a non-redirected 200 may confirm a change. See frontend-migration.md.
       const response = await window.fetch(path, {
@@ -99,7 +108,7 @@ function session(viewer: HTMLElement, initial: RelationshipView) {
         signal: request.signal,
       })
       if (response.status === 200)
-        state = storedState(action, wanted, await response.json())
+        stored = storedChange(action, wanted, await response.json())
     } catch {}
     if (active !== request) return
     if (!viewer.isConnected || !viewer.contains(link)) {
@@ -107,12 +116,12 @@ function session(viewer: HTMLElement, initial: RelationshipView) {
       update({ pending: null })
       return
     }
-    if (state === null) {
+    if (stored === null) {
       location.assign(link.href)
       return
     }
     active = null
-    update({ state, pending: null })
+    update({ ...stored, pending: null })
     if (action === 'mute')
       viewer.dispatchEvent(new Event('viewer-lists-changed'))
   }

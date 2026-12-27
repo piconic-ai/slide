@@ -8,6 +8,7 @@ import { resolvedWorker } from '../test-worker-config'
 import { rateLimitOf } from '../worker-config'
 import server from '../app/routes'
 import { applyMigrations } from '../db/test-migrations'
+import { viewerAuthorIn, viewerFollowIn } from './test-viewer-author'
 import { isIndexablePath } from '../site/indexing'
 import { limitGroupOf } from '../site/rate-limit-policy'
 import {
@@ -420,7 +421,7 @@ test('Given the same published version, when the reader opens its viewer twice, 
   expect(await listsAnchor()).toBe(await listsAnchor())
 })
 
-test('F03-AC225, F03-AC226, F03-AC228, F03-AC231: Given a public deck, When its viewer is opened, Then its author, the slides, the row of pages, the marks, the title, the description and the places for citations come in that order, in the colours of the slides, which are not chosen here', async () => {
+test('F03-AC263, F03-AC264, F03-AC267, F03-AC231: Given a public deck, When its viewer is opened, Then its author with the marks, the slides, the row of pages, the note, the title, the description and the places for citations come in that order, in the colours of the slides, which are not chosen here', async () => {
   const id = await seedDeployment(db, 'talk')
   await act({ action: 'publish', deploymentId: id })
   await db
@@ -432,9 +433,10 @@ test('F03-AC225, F03-AC226, F03-AC228, F03-AC231: Given a public deck, When its 
 
   const order = [
     'class="viewer-author"',
+    'class="viewer-actions"',
     '<iframe',
     'class="viewer-nav"',
-    'class="viewer-actions"',
+    'class="viewer-note"',
     '<h1>Good talk</h1>',
     'class="viewer-description"',
     'data-reader-lists="cites"',
@@ -445,12 +447,14 @@ test('F03-AC225, F03-AC226, F03-AC228, F03-AC231: Given a public deck, When its 
   // Full screen ends the row of pages.
   expect(
     page
-      .slice(order[2], order[3])
+      .slice(order[3], order[4])
       .match(/<button\b[^>]*data-viewer-fullscreen="deck"/g),
   ).toHaveLength(1)
-  // Three marks: a note, share, and the rest.
-  const actions = page.slice(order[3], order[4])
-  expect(actions).toContain('data-login-prompt="sticky"')
+  expect(page.slice(order[4], order[5])).toContain('data-login-prompt="sticky"')
+  // With the author stand the "+", share, and the rest.
+  const actions = viewerAuthorIn(page)
+  expect(viewerFollowIn(page)?.label).toBe('@owner をフォローする')
+  expect(actions).not.toContain('sticky')
   expect(actions.match(/<summary\b/g)).toHaveLength(2)
   expect(actions).toMatch(
     /<summary class="button-primary share-trigger"[^>]*>[\s\S]*?>共有(?:<!--[^>]*-->)?<\/span\s*>\s*<\/summary>/,
@@ -466,7 +470,7 @@ test('F03-AC225, F03-AC226, F03-AC228, F03-AC231: Given a public deck, When its 
   expect(page).not.toContain('class="langs"')
 })
 
-test('F03-AC225: Given a reader signed in as someone else, When the viewer is opened, Then the “more” menu leads to reporting and to muting the author', async () => {
+test('F03-AC263: Given a reader signed in as someone else, When the viewer is opened, Then the “more” menu leads to reporting and to muting the author', async () => {
   const id = await seedDeployment(db, 'talk')
   await act({ action: 'publish', deploymentId: id })
   const invited = withInvited(env)
@@ -514,13 +518,13 @@ const viewerAs = async (
   return response.text()
 }
 
-test('F03-AC235, F03-AC30: Given the author opens the viewer of their own public slides, When it is drawn, Then “edit” stands with their name, where a reader follows, and opens the slides’ editing page', async () => {
+test('F03-AC265, F03-AC30: Given the author opens the viewer of their own public slides, When it is drawn, Then “edit” stands with their name, where a reader follows, and opens the slides’ editing page', async () => {
   await act({
     action: 'publish',
     deploymentId: await seedDeployment(db, 'talk'),
   })
   const page = await viewerAs(owner)
-  const author = /<p class="viewer-author">[\s\S]*?<\/p>/.exec(page)?.[0] ?? ''
+  const author = viewerAuthorIn(page)
   expect(author).toMatch(
     /<a class="viewer-edit" href="\/my\/slides\/talk"\s*>編集する<\/a/,
   )
