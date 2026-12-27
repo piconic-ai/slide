@@ -102,16 +102,18 @@ test.each([
       ['2026-12-25', 'wrote mine'],
     ],
   ],
-  ['@me', 3],
+  [
+    '@me',
+    [
+      ['2026-12-26', 'published mine', 'published unwritten'],
+      ['2026-12-25', 'wrote mine'],
+    ],
+  ],
   ['@frie', [['2026-12-24', '@friend']]],
   ['nowhere', []],
 ])(
   'F54-AC11: Given deeds of every kind, When %s is searched for, Then only what has it is left',
-  (q, days) => {
-    const found = told(ask(all, { q }))
-    if (typeof days === 'number') expect(found.flat(2)).toHaveLength(5)
-    else expect(found).toEqual(days)
-  },
+  (q, days) => expect(told(ask(all, { q }))).toEqual(days),
 )
 
 test('F54-AC8, F54-AC11: Given marked notes, When a word is searched for among them, Then both narrow what is left', () => {

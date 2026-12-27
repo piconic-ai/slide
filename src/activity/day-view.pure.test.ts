@@ -45,7 +45,7 @@ test.each([
     })
     expect(slides).toEqual([
       {
-        key: 'deck:talk',
+        key: 'noted:talk 2026-12-27 10:00',
         colours: 'mikan',
         slide: {
           kind: 'open',
@@ -94,8 +94,14 @@ test('F54-AC14: Given notes on slides that nobody can read, When the day is show
     { kind: 'gone', title: 'Old title', author: '@gone-author' },
     { kind: 'hidden' },
   ])
-  expect(JSON.stringify(slides)).not.toMatch(/Title of|speaker/)
-  expect(JSON.stringify(slides)).toContain('two')
+  const { deckId: _, ...hidden } = noteOn('x', '2026-12-27 12:00', {
+    id: 'three',
+    ...hiddenSlide,
+  }) as ReturnType<typeof noteOn> & { deckId: string }
+  const outside = { ...hidden, externalUrl: 'https://slides.example/secret' }
+  const said = JSON.stringify([slides, view({ notes: [outside] })])
+  expect(said).not.toMatch(/Title of|speaker|secret/)
+  expect(said).toContain('two')
 })
 
 test('F54-AC7, F54-AC19: Given a slide with an article and a follow, When their day is shown, Then the slide stands for each of the two, and the follow has a face to press', () => {

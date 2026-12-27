@@ -23,7 +23,8 @@ export async function externalNoteDocument(
   if (!source) return { kind: 'gone' } as const
   const key = normalizedUrlOf(source)
   const claim = await readClaimedDocument(db, source, key)
-  if (claim.kind === 'unavailable') return { kind: 'hidden' } as const
+  if (claim.kind === 'unavailable')
+    return { kind: claim.takenDown ? 'hidden' : 'gone' } as const
   if (claim.kind === 'public') {
     const doc = claim.document
     const key = externalNoteKey(doc.source, doc.title, '@' + doc.handle)

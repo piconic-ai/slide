@@ -30,6 +30,7 @@ function documentQuery(database: D1Database) {
       coverExpires: externalSlides.cover_expires_at,
       published: sql<number>`${published}`,
       visible: sql<number>`${visible}`,
+      takenDown: sql<number>`${decks.hidden_at} IS NOT NULL`,
       // Readers once saw it: stopping it makes it paused, not a draft.
       everPublished: sql<number>`${decks.first_published_at} IS NOT NULL OR ${decks.paused_at} IS NOT NULL`,
       revision: decks.revision,
@@ -68,7 +69,8 @@ export async function readClaimedDocument(
   if (outcome === 'organizer')
     return { kind: row ? 'draft' : 'missing' } as const
   if (outcome === 'withheld' || row?.slug == null)
-    return { kind: 'unavailable' } as const
+    // Else its author was suspended.
+    return { kind: 'unavailable', takenDown: !!row?.takenDown } as const
   return { kind: 'public', document: { ...row, slug: row.slug } } as const
 }
 

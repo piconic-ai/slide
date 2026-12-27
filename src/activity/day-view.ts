@@ -128,7 +128,8 @@ function slideView(shown: DaySlide, memos: boolean): DaySlideView {
   const { notes } = shown
   const [first] = notes
   return {
-    key: groupKey(first),
+    // Not what the notes are on: an address may name slides that are hidden.
+    key: 'noted:' + first.id,
     colours:
       first.look.kind === 'open'
         ? first.look.slide.colours

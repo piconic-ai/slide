@@ -14,6 +14,7 @@ import {
   communities,
   decks,
   events,
+  externalSlides,
   profiles,
   suspensions,
 } from '../db/schema'
@@ -26,7 +27,7 @@ import {
   seedPublic,
   TEST_ORIGIN,
 } from '../publication/test-support'
-import { createStickyNote } from '../sticky-notes/store'
+import { createExternalNote, createStickyNote } from '../sticky-notes/store'
 import { getPlatformProxy } from '../test-platform'
 import { readDeeds } from './activity-store'
 
@@ -172,4 +173,54 @@ test('F54-AC4: Given noted slides of other people, When their links name events,
   expect([...presentedAt]).toEqual([
     ['first', { name: 'Night 2', url: expect.stringContaining('event/2') }],
   ])
+})
+
+test('F54-AC4, F54-AC14: Given a note on slides that an author registered from another site, When the author is suspended and then the slides are hidden, Then the gathering is known, the note first keeps what the slides were called and then nothing', async () => {
+  const url = 'https://slides.example/talk.html'
+  await seedDeck(db, 'registered', INVITED_ID)
+  await orm.insert(externalSlides).values({
+    deck_id: 'registered',
+    source_url: url,
+    normalized_url: url,
+    title: 'Elsewhere',
+    published_at: 1,
+  })
+  await seedTalkLink(db, {
+    deckId: 'registered',
+    owner: INVITED_ID,
+    url: 'https://club.connpass.com/event/4/',
+  })
+  await orm.update(events).set({ name: 'Night 4' })
+  await createExternalNote(
+    db,
+    OWNER_ID,
+    'outside',
+    { url, title: 'Old title', author: '@old-handle' },
+    { note: 'Memo', color: 'yellow' },
+    50,
+  )
+  const seen = async () => {
+    const { deeds, presentedAt } = await read()
+    const { slide, look } = deeds.notes[0]!
+    const deckId = look.kind === 'open' && look.deckId
+    return { slide, place: deckId && presentedAt.get(deckId)?.name }
+  }
+  expect(await seen()).toMatchObject({
+    slide: { kind: 'readable', title: 'Elsewhere', author: '@speaker' },
+    place: 'Night 4',
+  })
+  await orm.insert(suspensions).values({
+    user_id: INVITED_ID,
+    reason: 'test',
+    suspended_at: 1,
+    suspended_by: 'operator',
+  })
+  expect(await seen()).toEqual({
+    slide: { kind: 'gone', title: 'Old title', author: '@old-handle' },
+    place: false,
+  })
+  await orm
+    .update(decks)
+    .set({ hidden_at: 1, hidden_by: 'operator', hidden_reason: 'test' })
+  expect(await seen()).toEqual({ slide: { kind: 'hidden' }, place: false })
 })

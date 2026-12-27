@@ -14,7 +14,7 @@ export type Kind = (typeof KINDS)[number]
 /** How many days come at once (F54-AC13). */
 export const DAYS_STEP = 10
 /** The most days that an address asks for. */
-export const DAYS_KEPT = 200
+export const DAYS_KEPT = 1000
 
 export type ActivityQuery = Readonly<{
   kind: Kind

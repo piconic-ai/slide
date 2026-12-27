@@ -12,7 +12,7 @@ test.each([
   [{ days: '0' }, { days: 10 }],
   [{ days: '-20' }, { days: 10 }],
   [{ days: '1e3' }, { days: 10 }],
-  [{ days: '9999' }, { days: 200 }],
+  [{ days: '9999' }, { days: 1000 }],
   [{ days: '99999' }, { days: 10 }],
 ])(
   'F54-AC8, F54-AC12: Given the address says %j, When it is read, Then the page is asked for %j',
