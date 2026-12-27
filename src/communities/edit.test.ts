@@ -105,7 +105,6 @@ const fullForm = (over: Record<string, string> = {}) =>
   [
     ['name', over.name ?? 'Kanagawa.pm 2'],
     ['description', over.description ?? 'Perl の勉強会'],
-    ['color', over.color ?? 'red'],
     ['link', over.link ?? 'https://kanagawapm.connpass.com/'],
     ['site', over.site ?? 'https://kanagawa.pm/'],
     ['site', ''],
@@ -113,7 +112,7 @@ const fullForm = (over: Record<string, string> = {}) =>
   ] as const
 
 describe('the editing page', () => {
-  test('F30-AC69: Given an admin, When opening the form directly, Then the initial document links its stylesheet and loads the picker once', async () => {
+  test('F30-AC102: Given an admin, When opening the form directly, Then the initial document links its stylesheet and loads the picker once', async () => {
     const response = await request('/@kanagawapm/edit?lang=en')
     const body = await response.text()
     expect(response.status).toBe(200)
@@ -131,11 +130,10 @@ describe('the editing page', () => {
     expect(body).toContain('<html lang="en">')
   })
 
-  test('F30-AC69: Given an admin, When they save the name, description, other links and links, Then the community shows them', async () => {
+  test('F30-AC102: Given an admin, When they save the name, description, other links and links, Then the community shows them', async () => {
     const response = await save([
       ['name', 'Kanagawa.pm 2'],
       ['description', 'Perl の勉強会 https://example.com/'],
-      ['color', 'red'],
       ['link', 'https://kanagawapm.connpass.com/'],
       ['link', 'https://kanagawa.doorkeeper.jp/'],
       ['site', 'https://kanagawa.pm/'],
@@ -158,7 +156,7 @@ describe('the editing page', () => {
     ])
   })
 
-  test('F30-AC69: Given four other links, When saved, Then the fourth is refused and nothing changes', async () => {
+  test('F30-AC102: Given four other links, When saved, Then the fourth is refused and nothing changes', async () => {
     const response = await save([
       ...fullForm().filter(([k]) => k !== 'site'),
       ['site', 'https://a.example/'],
@@ -254,8 +252,7 @@ describe('the editing page', () => {
     async (_who, cookieOf) => {
       const cookie = cookieOf()
       expect(
-        (await save(fullForm({ name: 'Taken over', color: 'navy' }), cookie))
-          .status,
+        (await save(fullForm({ name: 'Taken over' }), cookie)).status,
       ).toBe(404)
       expect((await upload('logo', png(256, 256), cookie)).status).toBe(404)
       expect(
@@ -267,106 +264,8 @@ describe('the editing page', () => {
       const row = await orm.select().from(communities).get()
       expect(row).toMatchObject({
         name: 'Kanagawa.pm',
-        color: 'red',
         logo_at: null,
       })
-    },
-  )
-})
-
-describe('the color', () => {
-  const colorOf = async () =>
-    (await orm.select().from(communities).where(eq(communities.id, ID)).get())
-      ?.color
-
-  test.each([
-    ['ja', '色', ['赤', '橙', '黄', '緑', '紺']],
-    ['en', 'Color', ['Red', 'Orange', 'Yellow', 'Green', 'Navy']],
-  ] as const)(
-    'Given a red community, When its editing page opens in %s, Then five color radios are named by their colors and red is checked',
-    async (lang, legend, names) => {
-      const body = await flat(await request(`/@kanagawapm/edit?lang=${lang}`))
-      const root = parseDocument(body)
-      const field = DomUtils.findOne(
-        (el) => el.attribs.class === 'community-colors',
-        root.children,
-      )!
-      expect(
-        DomUtils.textContent(
-          DomUtils.findOne((el) => el.name === 'legend', field.children)!,
-        ),
-      ).toBe(legend)
-      const labels = DomUtils.findAll(
-        (el) => el.name === 'label',
-        field.children,
-      )
-      expect(labels.map((label) => DomUtils.textContent(label).trim())).toEqual(
-        names,
-      )
-      const radios = DomUtils.findAll(
-        (el) =>
-          el.name === 'input' &&
-          el.attribs.type === 'radio' &&
-          el.attribs.name === 'color',
-        field.children,
-      )
-      expect(radios.map((radio) => radio.attribs.value)).toEqual([
-        'red',
-        'orange',
-        'yellow',
-        'green',
-        'navy',
-      ])
-      expect(
-        radios
-          .filter((radio) => 'checked' in radio.attribs)
-          .map((radio) => radio.attribs.value),
-      ).toEqual(['red'])
-    },
-  )
-
-  test('F30-AC22: Given an admin, When they choose navy and save, Then the form comes back with it', async () => {
-    const response = await save(fullForm({ color: 'navy' }))
-    expect(response.status).toBe(303)
-    expect(await colorOf()).toBe('navy')
-    const edit = await flat(await request('/@kanagawapm/edit'))
-    expect(edit).toContain('value="navy" checked')
-    expect(edit).not.toContain('value="red" checked')
-  })
-
-  test.each([
-    ['a color not among the five', [['color', 'purple']]],
-    ['a color written in capitals', [['color', 'NAVY']]],
-    ['a color with a space', [['color', 'navy ']]],
-    ['no color at all', []],
-    [
-      'two colors at once',
-      [
-        ['color', 'green'],
-        ['color', 'navy'],
-      ],
-    ],
-  ] as const)(
-    'Given %s, When saved, Then the reason shows, no color is checked and nothing changes',
-    async (_name, color) => {
-      const response = await save([
-        ...fullForm({ name: 'Renamed' }).filter(([k]) => k !== 'color'),
-        ...color,
-      ])
-      expect(response.status).toBe(400)
-      const body = await flat(response)
-      expect(body).toContain('5 色の見本から 1 つを選んでください。')
-      expect(body).toContain(
-        'aria-describedby="community-color-note community-color-error"',
-      )
-      expect(body).not.toMatch(/name="color" value="[a-z]+" checked/)
-      expect(
-        await orm
-          .select()
-          .from(communities)
-          .where(eq(communities.id, ID))
-          .get(),
-      ).toMatchObject({ name: 'Kanagawa.pm', color: 'red' })
     },
   )
 })
@@ -402,9 +301,9 @@ describe('the logo and the cover', () => {
     async (width, height) => {
       expect((await upload('cover', png(width, height))).status).toBe(303)
       const row = await orm.select().from(communities).get()
-      expect(await flat(await request('/@kanagawapm'))).toContain(
-        `src="/communities/${ID}/cover?v=${row?.cover_at}"`,
-      )
+      const src = `src="/communities/${ID}/cover?v=${row?.cover_at}"`
+      expect(await flat(await request('/@kanagawapm'))).toContain(src)
+      expect(await flat(await request('/@kanagawapm/edit'))).toContain(src)
     },
   )
 
@@ -440,15 +339,34 @@ describe('the logo and the cover', () => {
     },
   )
 
-  test('F30-AC31: Given a logo and a cover, When "back to the initial" and "back to the default pattern" are pressed, Then the initial and the pattern show and the pictures are gone', async () => {
+  test('F30-AC101: Given a community without pictures, When its editing page opens, Then there is none to take away, and no color to choose', async () => {
+    const page = await flat(await request('/@kanagawapm/edit'))
+    expect(page).toContain('画像をアップロード')
+    expect(page).not.toMatch(/頭文字に戻す|カバー画像を削除する/)
+    expect(page).not.toContain('name="color"')
+  })
+
+  test('F30-AC101: Given a logo and a cover, When "back to the initial" and "remove cover image" are pressed, Then the initial shows and the pictures are gone', async () => {
     expect((await upload('logo', png(256, 256))).status).toBe(303)
     expect((await upload('cover', png(1600, 400))).status).toBe(303)
-    expect((await postForm(`/communities/${ID}/logo/remove`, [])).status).toBe(
-      303,
+    const all = DomUtils.findAll(
+      () => true,
+      parseDocument(await flat(await request('/@kanagawapm/edit'))).children,
     )
-    expect((await postForm(`/communities/${ID}/cover/remove`, [])).status).toBe(
-      303,
-    )
+    for (const [label, image] of [
+      ['頭文字に戻す', 'logo'],
+      ['カバー画像を削除する', 'cover'],
+    ]) {
+      const button = all.find(
+        (el) =>
+          el.name === 'button' && DomUtils.textContent(el).trim() === label,
+      )
+      const form = all.find(
+        (el) => el.name === 'form' && el.attribs.id === button?.attribs.form,
+      )
+      expect(form?.attribs.action).toBe(`/communities/${ID}/${image}/remove`)
+      expect((await postForm(form!.attribs.action!, [])).status).toBe(303)
+    }
     const page = await flat(await request('/@kanagawapm'))
     expect(page).not.toContain('class="cover-image"')
     expect(withoutBfMarks(page)).toContain(

@@ -163,7 +163,7 @@ test('F30-AC90: Given communities holding neighboring repository names, When the
 })
 
 async function save(links: readonly string[]) {
-  const fields = new URLSearchParams({ name: 'Group', color: 'red' })
+  const fields = new URLSearchParams({ name: 'Group' })
   for (const url of links) fields.append('link', url)
   const response = await server.fetch(
     new Request(`${TEST_ORIGIN}/communities/${id}/edit`, {

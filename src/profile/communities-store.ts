@@ -20,7 +20,6 @@ import { deckSlugSchema } from '../decks/deck-id'
 import { notMutedBy } from '../mutes/store'
 import { notHidden } from '../publication/takedown-store'
 import { handleSchema, type Handle } from '../share/handle'
-import { COMMUNITY_COLORS, type CommunityColor } from '../site/cover-pattern'
 
 /** Whose communities are read, and who reads them. */
 export type ProfileCommunitiesQuery = Readonly<{
@@ -34,7 +33,6 @@ export type ProfileCommunity = Readonly<{
   id: number
   handle: Handle
   name: string
-  color: CommunityColor
   logoAt: number | null
   /** Whether the author runs it, which the key beside its name says. */
   admin: boolean
@@ -102,7 +100,6 @@ const profileCommunityRow = z.object({
   id: z.number().int().positive(),
   handle: handleSchema,
   name: z.string(),
-  color: z.enum(COMMUNITY_COLORS),
   logoAt: z.number().int().nullable(),
   admin: z.number().int(),
   followedByViewer: z.number().int(),
@@ -133,7 +130,6 @@ export async function listProfileCommunities(
       id: communities.id,
       handle: handles.handle,
       name: communities.name,
-      color: communities.color,
       logoAt: communities.logo_at,
       admin: sql<number>`${ownAdmin.user_id} IS NOT NULL`,
       followedByViewer:

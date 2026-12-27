@@ -14,10 +14,10 @@ migration は 0056(`migrations/0056_communities.sql`)。足すだけで、既存
 | `community_repo_links` | `id`、`community_id`、`url`(一意)、`created_at` | 紐づけ用リンクのうち GitHub のリポジトリ。`url` は `https://github.com/<owner>/<repo>` の小文字で、1 つのリポジトリを 1 つのコミュニティに限る(F30-AC91)。`community_links` には入れない |
 | `community_feed_events` | `link_id`、`event_key`、`added_at` | Luma のカレンダーの配信に並ぶイベントの鍵。作業 L が書く |
 
-- `id` は、作る経路が乱数で選ぶ(`crypto.getRandomValues` で 1〜2^53-1)。ハンドルを取る batch で、コミュニティの行より先に `handles` の行を書くため、自動の番号は使えない。`id` は既定のカバー画像の模様の種でもある(D-46 の「コミュニティの番号から決まる乱数」)。
-- `color` は作るときに 5 色(`red`、`orange`、`yellow`、`green`、`navy`)から乱数で選ぶ(D-45、F30-AC22)。変える経路は編集のフォームだけで、`readEditForm` が 5 色のどれかに解析し、`updateCommunity` がほかの値と同じ更新で書く(F30-AC45)。列の `CHECK` も 5 色に限る。
+- `id` は、作る経路が乱数で選ぶ(`crypto.getRandomValues` で 1〜2^53-1)。ハンドルを取る batch で、コミュニティの行より先に `handles` の行を書くため、自動の番号は使えない。
+- `color` は、使っていない。2026-12-27 に、コミュニティの色をなくした(F30-AC22)。1 つ前の版の Worker が読むので、列は残し、新しい行には決まった値(`navy`)を書く。`INSERT` が `color` を名指しするので、列を消すのは、列があってもなくても作れる版を本番に出したあとである([#1656](https://github.com/piconic-ai/slide/issues/1656))。
 - `sites` は「ほかのリンク」(D-37)の JSON の配列で、3 つまで(CHECK)。読むときに zod で解析する。
-- `logo_at`、`cover_at` は、アップロードした画像を置いた時刻(ミリ秒)。画像の URL の版にする。NULL なら頭文字と既定の模様。
+- `logo_at`、`cover_at` は、アップロードした画像を置いた時刻(ミリ秒)。画像の URL の版にする。NULL なら、ロゴは頭文字になり、カバー画像は出ない。
 - リンクとコミュニティの対応は、表に書き写さない。読むときに、紐づけ用リンクのホスト名と、関連リンクに書かれたホスト名(イベントのリンクは `related_link_events.host`、ほかのリンクは `related_links.link_host`)を突き合わせる(下の「照らし合わせ」)。紐づけ用リンクを足しても外しても、イベントが後から作られても、対応を作り直す処理が要らない(D-35)。照らし合わせのために、`related_link_events.host` に索引を足す。
 
 ## 紐づけ用リンクの判定
@@ -132,7 +132,7 @@ F30-AC87 の予約語は、`GITHUB_RESERVED_OWNERS`(`src/communities/github-rese
 - 変更の経路(編集、画像、管理者、削除)は、どれも最初に `community_admins` で、ログイン中の人が管理者かを確かめる。ログインしていない人と、管理者でない人は、同じく 404 にする(コミュニティの有無と、管理者かどうかを外から区別させない)。`/@ハンドル/edit` も同じ。
 - 管理者を外す処理は、1 つの文で「外したあとに 1 人以上残る」ことを条件にする。2 人が同時に互いを外しても、最後の 1 人は残る(F30-AC28)。
 - 編集のページの管理者の一覧(`adminsPanel`、`src/communities/admin-page.tsx`)は、一覧に 1 人しかいないとき、その人の「管理者から外れる」を `disabled` で描き、理由の行を `aria-describedby` でつなぐ(F30-AC52)。一覧は、ハンドルのある管理者だけを数えるので、外す処理の数え方と合う。押せない状態は案内で、拒否はサーバーの条件が受け持つ。
-- 管理者が直せるのは、名前、説明、色、ロゴ、カバー画像、ほかのリンク、紐づけ用リンクである(F30-AC69、F30-AC70)。イベント名(リンクのページの見出し)を直す経路は、2026-11-27 に消した(F45-AC20)。
+- 管理者が直せるのは、名前、説明、ロゴ、カバー画像、ほかのリンク、紐づけ用リンクである(F30-AC102、F30-AC70)。イベント名(リンクのページの見出し)を直す経路は、2026-11-27 に消した(F45-AC20)。
 
 ## コミュニティの管理
 
@@ -150,17 +150,15 @@ F30-AC87 の予約語は、`GITHUB_RESERVED_OWNERS`(`src/communities/github-rese
 2. ブラウザが、カバーは中央を 4:1 に切り抜いて横 1600px(元が狭ければその幅)に、ロゴは中央の正方形を 256px に描き直し、PNG にして送る(F30-AC30)。描き直すので、元の画像のメタデータは残らない。元の画像は送らない。
 3. サービスは、送られたものが決まった大きさの PNG であることを、`src/profile/picture-png.ts` と同じ読み方で確かめる(先頭のバイト、チャンクごとの長さと CRC、IHDR の幅と高さ)。カバーは幅 1〜1600、高さが幅の 1/4(四捨五入)。ロゴは 256 × 256。ほかは断る。表示に要るチャンクだけを残して、R2 に置く。
 4. R2 の鍵は `communities/<id>/logo` と `communities/<id>/cover`。配る経路は `/communities/<id>/logo?v=<時刻>`、`/communities/<id>/cover?v=<時刻>` で、顔写真と同じヘッダー(`nosniff`、`sandbox` の CSP)を付ける。
-5. 「頭文字に戻す」「既定の模様に戻す」は、行の時刻を NULL にしてから、R2 の物を消す(F30-AC31)。
+5. 「頭文字に戻す」「カバー画像を削除する」は、行の時刻を NULL にしてから、R2 の物を消す(F30-AC101)。
 
 送るときに縮めるので、2 MB を超える元のファイルを断るのはブラウザである。サービスは、縮めた後の PNG が大きさの上限(カバー 4 MB、ロゴ 512 KB)を超えるものを断る。どちらも、PNG でないものは断る。
 
-## 色と既定の見た目
+## ロゴとカバー画像の見た目
 
-- 5 色の値は `src/site/design-tokens.ts` の `--community-*`(作業 B が足した)。色の名前は `src/site/cover-pattern.tsx` の `COMMUNITY_COLORS`。
-- 既定のカバー画像は、`CoverArt`(`components/CoverArt.tsx`)が、色と種(`seed`)から 32 マスの模様として描く(D-46、F30-AC23)。アップロードした画像と既定の模様のどちらを描くかは、`communityCoverOf`(`src/communities/community.ts`)が選び、`CoverArt` が描く。いまは、編集のページの見本だけが使う。コミュニティのページは、アップロードした画像があるときだけ、名前の上に出す(`communityCover`、`src/communities/community-page.tsx`)。アップロードした画像には `referrerpolicy="no-referrer"` が付く。
+- カバー画像は、アップロードした画像があるときだけ、コミュニティのページの名前の上に出す(`communityCover`、`src/communities/community-page.tsx`)。編集のページにも、いまの画像が出る。どちらの画像にも `referrerpolicy="no-referrer"` が付く。
 - ロゴは、`logoInput`(`src/communities/logo.tsx`)が、アップロードしたロゴの URL か頭文字かを選んで props にし、`CommunityLogo`(`components/CommunityLogo.tsx`)が描く。コミュニティのページ、`/communities` の一覧、集まりのページ、お知らせ、viewer のイベントの行は、どれも `logoInput` を使う。プロフィールのコミュニティのタブは、名前のポスターなので、ロゴを出さない。
 - ロゴの頭文字は、名前の最初の 1 文字(書記素)を大文字にして、灰色の地に黒で出す(F30-AC100)。
-- `CommunityAppearance` が選んだ色を持ち、ラジオボタンと、既定のカバーの見本を、その場で更新する。ロゴの頭文字は、色を選んでも変わらない。アップロード済みの画像はそのまま表示し、保存ボタンを押すまで D1 の色は変わらない。
 
 ## 削除
 

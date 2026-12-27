@@ -7,8 +7,11 @@ import { sharePath } from '../share/path'
 import type { DeckSlug } from '../decks/deck-id'
 import type { Handle } from '../share/handle'
 
-/** See SLIDE_INFO_SCHEMA_VERSION; the two files are versioned separately. */
-export const ACCOUNT_INFO_SCHEMA_VERSION = 1
+/**
+ * See SLIDE_INFO_SCHEMA_VERSION; the two files are versioned separately. The
+ * second has no `color` of a managed community any more.
+ */
+export const ACCOUNT_INFO_SCHEMA_VERSION = 2
 
 type Since = Readonly<{ handle: string; at: number }>
 
@@ -56,7 +59,6 @@ export type AccountInfoInput = Readonly<{
     handle: string
     name: string
     description: string
-    color: string
     sites: readonly string[]
     links: readonly Readonly<{ kind: string; url: string }>[]
     adminSince: number

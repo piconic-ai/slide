@@ -346,7 +346,7 @@ describe('the information of the account', () => {
     const info = JSON.parse(text)
 
     expect(response.status).toBe(200)
-    expect(info.schemaVersion).toBe(1)
+    expect(info.schemaVersion).toBe(2)
     expect(info.account).toMatchObject({
       handle: 'alice',
       email: emailOf('alice'),
@@ -376,6 +376,7 @@ describe('the information of the account', () => {
       handle: 'kanagawapm',
       name: 'Kanagawa.pm',
     })
+    expect(info.managedCommunities[0]).not.toHaveProperty('color')
     expect(info.managedCommunities[0].links[0].url).toContain(
       'kanagawapm.connpass.com',
     )

@@ -25,7 +25,6 @@ import { notBlockedBy } from '../blocks/store'
 import { notMutedBy } from '../mutes/store'
 import { notHidden } from '../publication/takedown-store'
 import { handleSchema } from '../share/handle'
-import { COMMUNITY_COLORS } from '../site/cover-pattern'
 import { storedSites } from './community-input'
 import type { Community, CommunityLink, CommunityTalk } from './community'
 import { linkInCommunity, listCommunityLinks } from './store'
@@ -35,7 +34,6 @@ const communityRow = z.object({
   handle: handleSchema,
   name: z.string(),
   description: z.string(),
-  color: z.enum(COMMUNITY_COLORS),
   sites: z.string(),
   logoAt: z.number().int().nullable(),
   coverAt: z.number().int().nullable(),
@@ -56,7 +54,6 @@ export async function findCommunity(
         handle: handles.handle,
         name: communities.name,
         description: communities.description,
-        color: communities.color,
         sites: communities.sites,
         logoAt: communities.logo_at,
         coverAt: communities.cover_at,

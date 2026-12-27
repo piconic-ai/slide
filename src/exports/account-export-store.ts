@@ -110,7 +110,6 @@ async function readAccountRows(database: D1Database, userId: string) {
         handle: handles.handle,
         name: communities.name,
         description: communities.description,
-        color: communities.color,
         sites: communities.sites,
         adminSince: communityAdmins.added_at,
       })

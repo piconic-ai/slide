@@ -14,7 +14,7 @@ import {
 
 export const constraints = { image: '(?:logo|cover)' }
 
-/** Back to the initial, or to the default pattern (F30-AC31). */
+/** Back to the initial, or to no cover (F30-AC101). */
 export default defineHandler({ param: imagePathSchema })(
   csrf(),
   async (c, { param }) => {

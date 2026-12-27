@@ -6,15 +6,17 @@ import { PageTextarea } from '@/components/ui/textarea/server'
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
-import { CommunityAppearance } from '@/components/CommunityAppearance'
-import type { CommunityPicture } from '../../components/CommunityPictureField'
+import {
+  CommunityPictureField,
+  type CommunityPicture,
+} from '@/components/CommunityPictureField'
 import { ModeratorPanel } from '@/components/ModeratorPanel'
 import type { Moderator } from './moderator-store'
 import type { ModeratorNotice } from './moderator-text'
 import { profilePath } from '../share/path'
 import { messages, type Lang } from '../site/i18n'
 import { SERVICE_NAME } from '../site/service'
-import { communityCoverOf, logoPath, type Community } from './community'
+import { coverPath, logoPath, type Community } from './community'
 import { adminNoticeText, adminsPanel, deletePanel } from './admin-page'
 import { isRefusal, type AdminNotice } from './admin-notice'
 import {
@@ -26,12 +28,7 @@ import {
   type SiteRefusal,
 } from './community-input'
 import type { CommunityAdmin } from './admin-store'
-import { initialOf, letterTone } from './logo'
-import {
-  COMMUNITY_COLORS,
-  coverShades,
-  type CommunityColor,
-} from '../site/cover-pattern'
+import { initialOf } from './logo'
 import type { EditCommunityForm } from './edit-form'
 import {
   IMAGE_MAX_SIDE,
@@ -77,21 +74,11 @@ const text = messages({
     descriptionProblem: {
       too_long: `説明は ${DESCRIPTION_MAX} 文字までです。`,
     } satisfies Record<DescriptionRefusal, string>,
-    color: '色',
-    colorNote: '既定のカバー画像の模様に使います。',
-    colorNames: {
-      red: '赤',
-      orange: '橙',
-      yellow: '黄',
-      green: '緑',
-      navy: '紺',
-    } satisfies Record<CommunityColor, string>,
-    colorProblem: '5 色の見本から 1 つを選んでください。',
     logo: 'ロゴ',
     cover: 'カバー画像',
     upload: '画像をアップロード',
     resetLogo: '頭文字に戻す',
-    resetCover: '既定の模様に戻す',
+    resetCover: 'カバー画像を削除する',
     coverNote: '横 1600 × 縦 400 を目安に。PNG、JPEG、WebP、2 MB まで。',
     logoNote: 'PNG、JPEG、WebP、1 MB まで。正方形に切り抜きます。',
     sites: `ほかのリンク(Web サイト、X など。${MAX_SITES} つまで)`,
@@ -117,7 +104,7 @@ const text = messages({
       logo: 'ロゴを変えました。',
       cover: 'カバー画像を変えました。',
       'logo-removed': 'ロゴを頭文字に戻しました。',
-      'cover-removed': 'カバー画像を既定の模様に戻しました。',
+      'cover-removed': 'カバー画像を削除しました。',
       'image-refused':
         '画像を受け取れませんでした。PNG、JPEG、WebP の画像を選び直してください。',
     } satisfies Record<Exclude<EditNotice, null>, string>,
@@ -137,21 +124,11 @@ const text = messages({
     descriptionProblem: {
       too_long: `A description is ${DESCRIPTION_MAX} characters at most.`,
     } satisfies Record<DescriptionRefusal, string>,
-    color: 'Color',
-    colorNote: 'Used for the default cover pattern.',
-    colorNames: {
-      red: 'Red',
-      orange: 'Orange',
-      yellow: 'Yellow',
-      green: 'Green',
-      navy: 'Navy',
-    } satisfies Record<CommunityColor, string>,
-    colorProblem: 'Choose one of the five colors.',
     logo: 'Logo',
     cover: 'Cover image',
     upload: 'Upload an image',
     resetLogo: 'Back to the initial',
-    resetCover: 'Back to the default pattern',
+    resetCover: 'Remove cover image',
     coverNote: 'About 1600 × 400. PNG, JPEG or WebP, up to 2 MB.',
     logoNote: 'PNG, JPEG or WebP, up to 1 MB. Cropped to a square.',
     sites: `Other links (a website, X and so on; up to ${MAX_SITES})`,
@@ -177,7 +154,7 @@ const text = messages({
       logo: 'The logo was changed.',
       cover: 'The cover image was changed.',
       'logo-removed': 'The logo is back to the initial.',
-      'cover-removed': 'The cover image is back to the default pattern.',
+      'cover-removed': 'The cover image was removed.',
       'image-refused':
         'The image could not be taken. Please choose a PNG, JPEG or WebP image again.',
     } satisfies Record<Exclude<EditNotice, null>, string>,
@@ -261,8 +238,8 @@ function siteRows(form: EditCommunityForm, lang: Lang) {
 }
 
 /**
- * A community's editing page (F30-AC69), for its admins only: its handle
- * (shown, not changed), name, links, description, color, logo, cover and other
+ * A community's editing page (F30-AC102), for its admins only: its handle
+ * (shown, not changed), name, links, description, logo, cover and other
  * links, then "save" and "cancel"; and, below,
  * the parts the admins and deletion add.
  */
@@ -281,7 +258,6 @@ export function editPageBody(
 ) {
   const t = text[lang]
   const { community, form } = input
-  const cover = communityCoverOf(community)
   const path = profilePath(community.handle)
   const id = String(community.id)
   return (
@@ -371,41 +347,40 @@ export function editPageBody(
             {form.description}
           </PageTextarea>
         </PageField>
-        <CommunityAppearance
-          selected={form.color}
-          saved={community.color}
-          options={COMMUNITY_COLORS.map((value) => ({
-            value,
-            label: t.colorNames[value],
-            tone: letterTone(value),
-          }))}
-          colorsLabel={t.color}
-          colorsNote={t.colorNote}
-          colorsError={form.problems.color ? t.colorProblem : null}
-          logoLabel={t.logo}
-          logoUrl={
-            community.logoAt === null
-              ? null
-              : logoPath(community.id, community.logoAt)
-          }
-          initial={initialOf(community.name)}
-          logo={pictureField(community, 'logo', lang)}
-          coverLabel={t.cover}
-          coverAlt={
-            lang === 'ja'
-              ? community.name + ' のカバー画像'
-              : 'Cover image of ' + community.name
-          }
-          coverUrl={cover.kind === 'image' ? cover.url : null}
-          shades={
-            cover.kind === 'pattern'
-              ? coverShades(cover.seed).map(
-                  (shade) => ['-light', '', '-dark'][shade]!,
-                )
-              : []
-          }
-          cover={pictureField(community, 'cover', lang)}
-        />
+        <div class="community-appearance">
+          <div class="field">
+            <p class="field-label">{t.logo}</p>
+            <CommunityPictureField
+              field={pictureField(community, 'logo', lang)}
+              logoUrl={
+                community.logoAt === null
+                  ? null
+                  : logoPath(community.id, community.logoAt)
+              }
+              initial={initialOf(community.name)}
+            />
+          </div>
+          <div class="field">
+            <p class="field-label">{t.cover}</p>
+            {community.coverAt !== null ? (
+              <div class="community-cover-preview">
+                <img
+                  class="cover-image"
+                  src={coverPath(community.id, community.coverAt)}
+                  alt={
+                    lang === 'ja'
+                      ? community.name + ' のカバー画像'
+                      : 'Cover image of ' + community.name
+                  }
+                  referrerpolicy="no-referrer"
+                />
+              </div>
+            ) : null}
+            <CommunityPictureField
+              field={pictureField(community, 'cover', lang)}
+            />
+          </div>
+        </div>
         {siteRows(form, lang)}
         <div class="flex flex-wrap gap-2">
           <PageButton type="submit">{t.save}</PageButton>

@@ -2,7 +2,6 @@ import { html, raw } from 'hono/html'
 import { READING_TRANSLATION_HOLD_MS } from '../share/reading-translation'
 import { HOLD_ANIMATION } from '../share/viewer-translation-hold'
 import { STICKY_COLORS } from '../sticky-notes/note-rules'
-import { shadesCss } from './cover-pattern'
 import { designTokensCssRaw } from './design-tokens'
 
 /** The paper of a note in each of its colours, and the choice of them. */
@@ -2383,28 +2382,6 @@ export const pageStyle = html`<style>
     .link-rows .link-row > .link-row-body {
       grid-column: 1 / -1;
       grid-row: 2;
-    }
-  }
-  /* The default cover of a community or an event (D-46): rounded squares in
-     two rows, sixteen across, eight on a screen 600px wide or less. */
-  .cover-pattern {
-    display: grid;
-    grid-template-columns: repeat(16, minmax(0, 1fr));
-    gap: clamp(4px, 0.8vw, 8px);
-    margin: 0 0 32px;
-  }
-  .cover-pattern > span {
-    aspect-ratio: 1;
-    border-radius: 18%;
-  }
-  ${raw(shadesCss)}
-  @media (max-width: 600px) {
-    .cover-pattern {
-      grid-template-columns: repeat(8, minmax(0, 1fr));
-    }
-    .cover-pattern > span:nth-child(n + 9):nth-child(-n + 16),
-    .cover-pattern > span:nth-child(n + 25) {
-      display: none;
     }
   }
   .cover-image {

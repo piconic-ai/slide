@@ -48,7 +48,6 @@ export async function seedCommunity(
     id: input.id,
     handle: input.handle as Handle,
     name: input.name ?? input.handle,
-    color: 'red',
     links: links.links,
     creator: input.creator ?? '722500',
     now: input.now ?? 1000,

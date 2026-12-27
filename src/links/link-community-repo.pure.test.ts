@@ -9,7 +9,6 @@ const community: EventCommunityView = {
   id: 1,
   name: 'Readers',
   handle: handleSchema.parse('readers'),
-  color: 'red',
   logoAt: null,
   coverAt: null,
 }
