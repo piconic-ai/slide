@@ -48,7 +48,7 @@ type Opening = {
 /** The parts of the page of a slide that say where the slide and the discs are. */
 const ROOM = `<div class="opening-veil"></div>
 <div class="opening-room"><div class="page viewer"><div class="slide-page">
-<p class="viewer-author"><span class="author-link"><span class="author-face"></span></span></p>
+<div class="viewer-author"><span class="author-link"><span class="author-face"></span></span></div>
 <div class="stage"><i class="opening-disc"></i><i class="opening-disc"></i><span class="slide-face"><span class="slide-title"></span></span></div>
 </div></div></div>`
 

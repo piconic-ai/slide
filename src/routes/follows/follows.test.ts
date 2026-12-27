@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../../test-platform'
 import server from '../../app/routes'
 import { withoutBfMarks } from '../../site/test-bf-marks'
+import { viewerAuthorIn, viewerFollowIn } from '../../share/test-viewer-author'
 import {
   follows,
   mutes,
@@ -129,16 +130,6 @@ async function pageAt(path: string, cookie = alice) {
   return response.text()
 }
 
-function confirmLink(html: string, label: string) {
-  const link = DomUtils.findOne(
-    (element) =>
-      element.name === 'a' && element.attribs.href?.startsWith('/follows/new?'),
-    parseDocument(html).children,
-  )
-  expect(link && DomUtils.textContent(link).trim()).toBe(label)
-  return link?.attribs.href ?? ''
-}
-
 function submittedForm(html: string, action: string, label: string) {
   const forms = [
     ...html.matchAll(
@@ -166,24 +157,30 @@ function submittedForm(html: string, action: string, label: string) {
 }
 
 test.each([
-  ['ja', 'フォロー', 'フォローする', 'フォロー中', 'フォローを解除する'],
-  ['en', 'Follow', 'Follow', 'Following', 'Unfollow'],
+  [
+    'ja',
+    '@bob をフォローする',
+    'フォロー',
+    'フォローする',
+    'フォローを解除する',
+  ],
+  ['en', 'Follow @bob', 'Follow', 'Follow', 'Unfollow'],
 ])(
-  'F21-AC1: Given Alice is reading Bob’s slide in %s, When she confirms a follow and then a release beside Bob’s name, Then both forms return to that page and her link changes',
-  async (lang, start, follow, following, unfollow) => {
+  'F21-AC1, F21-AC72: Given Alice is reading Bob’s slide in %s, When she confirms a follow and then a release on Bob’s face, Then both forms return to that page and the “+” says whether it is on',
+  async (lang, label, title, follow, unfollow) => {
     const url = `${slide}?lang=${lang}`
     const original = await get(url)
     expect(original.status).toBe(200)
     const html = await original.text()
-    const author = /<p class="viewer-author">([\s\S]*?)<\/p>/.exec(html)?.[1]
-    expect(author).toContain('@bob')
+    expect(viewerAuthorIn(html)).toContain('@bob')
     expect(original.headers.get('Content-Security-Policy')).toContain(
       "form-action 'none'",
     )
-    const link = confirmLink(author ?? '', start)
-    expect(link).toBe(confirmPath('bob', slide))
+    const link = confirmPath('bob', slide)
+    const off = { href: link, label, pressed: 'false', hidden: false }
+    expect(viewerFollowIn(html)).toEqual(off)
     const confirm = withoutBfMarks(await pageAt(`${link}&lang=${lang}`))
-    expect(confirm).toContain(`<title>${start} - slide.community</title>`)
+    expect(confirm).toContain(`<title>${title} - slide.community</title>`)
     if (lang === 'ja')
       expect(confirm).toContain(
         '@bob さんが新しいスライドを公開すると、お知らせに届きます。相手には、あなたがフォローしたことが伝わります。フォローは、自分のプロフィールの「フォロー中」で解除できます。',
@@ -197,9 +194,8 @@ test.each([
     const followedViewer = await pageAt(url)
     expect(html).toContain('class="end-follow"')
     expect(followedViewer).not.toContain('class="end-follow"')
-    const again = confirmLink(followedViewer, following)
-    expect(again).toBe(link)
-    const confirmation = withoutBfMarks(await pageAt(`${again}&lang=${lang}`))
+    expect(viewerFollowIn(followedViewer)).toEqual({ ...off, pressed: 'true' })
+    const confirmation = withoutBfMarks(await pageAt(`${link}&lang=${lang}`))
     expect(confirmation).toContain(
       lang === 'ja'
         ? '<title>フォローの解除 - slide.community</title>'
@@ -215,7 +211,7 @@ test.each([
     expect(release.values.slide).toBe(slide)
     expectRedirect(await post(release.action, release.values), slide)
     expect(await pairs()).toEqual([])
-    expect(confirmLink(await pageAt(url), start)).toBe(link)
+    expect(viewerFollowIn(await pageAt(url))).toEqual(off)
   },
 )
 
@@ -497,16 +493,30 @@ test('Given the session ended on the confirmation page, When the release is subm
   expect(await pairs()).toEqual([aliceFollowsBob])
 })
 
+test('F21-AC72, F21-AC69: Given Bob follows Alice, When she opens his slides, Then his “+” is to follow back until she does, and a visitor is not told', async () => {
+  expectRedirect(await post('/follows', { handle: 'alice', slide }, bob), slide)
+  expect(viewerFollowIn(await pageAt(slide))).toMatchObject({
+    label: '@bob をフォローバックする',
+    pressed: 'false',
+  })
+  const visited = viewerFollowIn(await pageAt(slide, ''))
+  expect(visited?.label).toBe('@bob をフォローする')
+  expectRedirect(await post('/follows', fields), slide)
+  expect(viewerFollowIn(await pageAt(slide))).toMatchObject({
+    label: '@bob をフォローする',
+    pressed: 'true',
+  })
+})
+
 test('F21-AC5: Given Alice muted Bob, When she visits his profile and deck, Then both hide the follow control, the confirmation explains the mute, and a direct POST stores nothing', async () => {
   expectRedirect(await post('/mutes', fields), slide)
   expect(await pageAt(profile)).not.toMatch(followControl)
   const viewer = await pageAt(slide)
   expect(viewer).toContain('<a class="author-link" href="/@bob">')
-  const follow = /<a\b[^>]*\bdata-viewer-relation="follow"[^>]*>/.exec(
-    viewer,
-  )?.[0]
-  expect(follow).toMatch(/\shidden(?:[\s=>])/)
-  expect(follow).toContain('data-following="false"')
+  expect(viewerFollowIn(viewer)).toMatchObject({
+    pressed: 'false',
+    hidden: true,
+  })
   const confirm = await pageAt(confirmPath('bob', slide))
   expect(confirm).toContain('設定でミュートを解除してください。')
   expect(confirm).toContain('href="/settings/blocks#mutes"')
@@ -668,11 +678,13 @@ test('F21-AC43: Given a visitor on Alice’s followers list, When the page opens
   expect(promptOf(page)).toContain('href="/login?to=%2F%40bob%2Ffollowers"')
 })
 
-test('F21-AC44: Given a visitor, When Bob’s slides open, Then the author row has a follow link and a prompt that returns to the slides', async () => {
+test('F21-AC73: Given a visitor, When Bob’s slides open, Then his face has a “+” and a prompt that returns to the slides', async () => {
   const page = await pageAt(slide, '')
-  expect(promptLink.exec(page)?.[0]).toContain(
-    'href="/follows/new?handle=bob&amp;slide=%2F%40bob%2Ftalk%2F3"',
-  )
+  expect(promptLink.exec(page)?.[0]).toContain('class="plus"')
+  expect(viewerFollowIn(page)).toMatchObject({
+    href: confirmPath('bob', slide),
+    label: '@bob をフォローする',
+  })
   expect(page).not.toMatch(/<a\b[^>]*data-viewer-relation="follow"/)
   expect(promptOf(page)).toContain('href="/login?to=%2F%40bob%2Ftalk%2F3"')
 })

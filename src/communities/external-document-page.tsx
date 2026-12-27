@@ -127,9 +127,11 @@ function documentStage(view: DocumentView, lang: Lang) {
 const presenterOf = ({ author }: DocumentView) =>
   'presenter' in author ? author.presenter : '@' + author.handle
 
-function stickyControls(view: DocumentView, lang: Lang) {
-  if (!view.sticky) return null
-  const { slide, signedIn } = view.sticky
+function stickyControls(
+  view: DocumentView,
+  { slide, signedIn }: NonNullable<DocumentView['sticky']>,
+  lang: Lang,
+) {
   if (!signedIn)
     return (
       <>
@@ -159,17 +161,16 @@ function stickyControls(view: DocumentView, lang: Lang) {
   )
 }
 
-/** What a reader does with the document. An unpublished one has none of it. */
-function documentMarks(view: DocumentView, lang: Lang) {
-  if (!view.sticky && !view.shareUrl) return null
+/** What is done with the document. One that readers cannot open has none of it. */
+function documentActions(view: DocumentView, lang: Lang) {
+  // Slides readers cannot open have nothing to share (F02-AC21).
+  if (!view.shareUrl && !view.disputePath) return null
   return (
     <div
       class="viewer-actions"
       role="group"
       aria-label={lang === 'ja' ? '操作' : 'Actions'}
     >
-      {stickyControls(view, lang)}
-      {/* Slides readers cannot open have nothing to share (F02-AC21). */}
       {view.shareUrl && (
         <ViewerShareMenu
           __instanceId="ViewerShareMenu_external"
@@ -242,9 +243,16 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
         author:
           'presenter' in author
             ? viewerPresenter(author.presenter)
-            : viewerAuthor(author, viewerEditLink(view.editPath ?? null, lang)),
+            : viewerAuthor(author, {
+                edit: viewerEditLink(view.editPath ?? null, lang),
+                actions: documentActions(view, lang),
+              }),
         stage: <div class="stage">{documentStage(view, lang)}</div>,
-        marks: documentMarks(view, lang),
+        note: view.sticky && (
+          <div class="viewer-note">
+            {stickyControls(view, view.sticky, lang)}
+          </div>
+        ),
         words: (
           <>
             <div class="viewer-title">
