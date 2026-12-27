@@ -580,10 +580,10 @@ export const pageStyle = html`<style>
     gap: 8px;
     min-height: 44px;
   }
-  /* And the width of the wider of the two, the way to sign in, or the way to
-     upload would move once it is known who is here. */
+  /* And the width of the wider of the two, the way to sign in, or what stands
+     before it would move once it is known who is here. */
   @media (scripting: enabled) {
-    .site-header .to-upload ~ .account {
+    .site-header .account {
       justify-content: flex-end;
       min-width: 104px;
     }
