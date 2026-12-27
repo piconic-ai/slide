@@ -7,10 +7,10 @@ import { errorResponse } from '../site/errors'
 export type C = Context<{ Bindings: Env }>
 
 /**
- * What the footer's language switch reopens. Under `/link/` the query is
+ * What the header's language switch reopens. Under `/link/` the query is
  * the link's own, `lang` included (F45-AC33), so the switch goes through
  * `/link?to=<path>&lang=…`, which keeps the choice and comes back
- * (F45-AC34). Without a page to come back to, it is `/link` alone.
+ * (F45-AC59). Without a page to come back to, it is `/link` alone.
  */
 export const switchUrlOf = (c: C, rest: string | null) =>
   new URL(

@@ -72,7 +72,7 @@ export const maintenancePage = (
         <style>{maintenanceStyle}</style>
       </head>
       <body>
-        <SiteHeader lang={lang} account="none" />
+        <SiteHeader lang={lang} url={url} routed={false} account="none" />
         <main>
           <h1>{t.title}</h1>
           <p>{t.message}</p>
@@ -103,7 +103,7 @@ export const maintenancePage = (
             </li>
           </ul>
         </main>
-        <SiteFooter lang={lang} url={url} routed={false} />
+        <SiteFooter lang={lang} />
       </body>
     </html>
   )

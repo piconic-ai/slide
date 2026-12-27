@@ -141,7 +141,7 @@ test('F45-AC36: Given an event with a public slide, When its /link/ page opens, 
   )
   expect(compactCardNames(body)).toContain('Owner talk')
   expect(body).toContain('href="https://kanagawapm.connpass.com/event/410635/"')
-  // F45-AC34: the switch comes back to this page.
+  // F45-AC59: the switch comes back to this page.
   expect(body).toContain(
     'href="/link?to=%2Flink%2Fconnpass.com%2Fevent%2F410635&amp;lang=en"',
   )
@@ -253,7 +253,7 @@ test("F45-AC8: Given a /link/ address with a query, When opened, Then the whole 
   expect(body).toContain('https://example.com/a?lang=en&amp;to=/x&amp;v=2</p>')
 })
 
-test("F45-AC34: Given the footer's switch of a /link/ page, When followed, Then the choice is kept in the cookie and the reader is sent back to the page", async () => {
+test('F45-AC59: Given the language switch of a /link/ page, When followed, Then the choice is kept in the cookie and the reader is sent back to the page', async () => {
   const response = await open(
     `/link?to=${encodeURIComponent('/link/example.com/a?b=1&lang=ja')}&lang=en`,
   )
@@ -264,7 +264,7 @@ test("F45-AC34: Given the footer's switch of a /link/ page, When followed, Then 
   expect(response.headers.get('Set-Cookie')).toMatch(/^language=en;/)
 })
 
-test("F45-AC34: Given the footer's switch of the page of an event of another site kept with www., When followed, Then the reader is sent back to that event's page, www. and all", async () => {
+test("F45-AC59: Given the language switch of the page of an event of another site kept with www., When followed, Then the reader is sent back to that event's page, www. and all", async () => {
   const response = await open(
     `/link?to=${encodeURIComponent('/link/www.example.com/conf')}&lang=en`,
   )
@@ -292,7 +292,7 @@ test.each([
   '?to=/link/user@evil.example',
   '?to=%5C%5Cevil.example',
 ])(
-  'F45-AC34: Given /link%s, which names no page of links to go back to, When opened, Then it is not found and leads nowhere',
+  'F45-AC59: Given /link%s, which names no page of links to go back to, When opened, Then it is not found and leads nowhere',
   async (query) => {
     const response = await open(`/link${query}`)
     expect(response.status).toBe(404)
@@ -307,7 +307,7 @@ test.each([
   ['/link/https://evil.example', '/link/evil.example/'],
   ['/link/%2F%2Fevil.example', '/link/evil.example/'],
 ])(
-  'F45-AC34: Given /link?to=%s, written to pass for a way out, When opened, Then the reader stays on this site, at the page of links of that address',
+  'F45-AC59: Given /link?to=%s, written to pass for a way out, When opened, Then the reader stays on this site, at the page of links of that address',
   async (to, location) => {
     const response = await open(`/link?to=${to}`)
     expect(response.status).toBe(302)
@@ -434,7 +434,7 @@ test.each([
   },
 )
 
-test('F45-AC34: Given the switch of the page of an event of another site, When followed, Then the reader comes back to the address as written', async () => {
+test('F45-AC59: Given the switch of the page of an event of another site, When followed, Then the reader comes back to the address as written', async () => {
   const response = await open(
     `/link?to=${encodeURIComponent('/link/www.example.com/conf')}&lang=en`,
   )

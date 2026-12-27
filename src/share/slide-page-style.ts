@@ -53,7 +53,9 @@ export const slidePageStyle = html`<style>
     background: none;
     color: var(--slide-author-ink);
   }
-  :is(body:has(> main .slide-page), .opening) > .site-header > .account {
+  :is(body:has(> main .slide-page), .opening)
+    > .site-header
+    > :is(.account, .language) {
     color: var(--foreground);
   }
 

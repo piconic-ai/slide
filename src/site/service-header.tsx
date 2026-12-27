@@ -7,12 +7,16 @@ import type { Lang } from './i18n'
 // into AccountMenu's global effects. Pass its ID by hand until instance IDs are removed.
 export const serviceHeader = (
   lang: Lang,
-  account: 'shown' | 'none' = 'shown',
-  upload: 'shown' | 'none' = 'shown',
+  url: URL,
+  options: Readonly<{
+    account?: 'shown' | 'none'
+    upload?: 'shown' | 'none'
+    routed?: boolean
+  }> = {},
 ) => (
-  <SiteHeader lang={lang} account={account} upload={upload}>
-    {account === 'shown' ? (
+  <SiteHeader lang={lang} url={url} {...options}>
+    {options.account === 'none' ? undefined : (
       <AccountMenu __instanceId="AccountMenu_header" lang={lang} />
-    ) : undefined}
+    )}
   </SiteHeader>
 )

@@ -53,6 +53,7 @@ test('F38-AC12 F38-AC18 F38-AC28: Given a held service with Assets down, When a 
     expect(await page.locator('html').evaluate((el) => el.scrollWidth)).toBe(
       390,
     )
+    await page.locator('.language summary').click()
     await page.getByRole('link', { name: 'English' }).click()
     expect(await page.locator('h1').textContent()).toBe('Under maintenance')
     expect(await page.locator('html').getAttribute('lang')).toBe('en')

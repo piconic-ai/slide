@@ -134,7 +134,7 @@ test('Given a page as written, When no script has run, Then the header link is e
   expect(page).toContain('<noscript><a href="/login">ログイン</a></noscript>')
 })
 
-test('F03-AC6: Given the shared footer, When a page is opened in Japanese, Then it links the help, the terms and the privacy policy, and offers the other language', async () => {
+test('F03-AC6, F03-AC250: Given the shared header and footer, When a page is opened in Japanese, Then the footer links the help, the terms and the privacy policy, and the header alone offers the other language', async () => {
   const page = await (
     await server.fetch(new Request(`${TEST_ORIGIN}/help`), env)
   ).text()
@@ -144,7 +144,10 @@ test('F03-AC6: Given the shared footer, When a page is opened in Japanese, Then 
   expect(footer).toContain('<a href="/help">ヘルプ</a>')
   expect(footer).toContain('<a href="/terms">規約</a>')
   expect(footer).toContain('<a href="/privacy">プライバシー</a>')
-  expect(footer).toContain('href="/help?lang=en"')
+  expect(footer).not.toContain('hreflang')
+  expect(page.slice(0, page.indexOf('</header>'))).toContain(
+    'href="/help?lang=en"',
+  )
 })
 
 test.each(PAGES)(
@@ -175,7 +178,7 @@ test.each(PAGES)(
 const MOVING_PAGES = PAGES.filter(([, path]) => !path.startsWith('/uploads/'))
 
 test.each(MOVING_PAGES)(
-  'F03-AC233: Given %s, When it is opened, Then only the page and the footer language links are replaced, with the header and footer around the main',
+  'F03-AC233: Given %s, When it is opened, Then only the page and the header’s language links are replaced, with the header and footer around the main',
   async (_name, path, signedIn) => {
     const response = await server.fetch(
       new Request(`${TEST_ORIGIN}${path}`, {
@@ -186,12 +189,12 @@ test.each(MOVING_PAGES)(
     const page = await response.text()
     expect(
       [...page.matchAll(/bf-region="([^"]+)"/g)].map((match) => match[1]),
-    ).toEqual(['page', 'language'])
-    const footer = page.slice(
-      page.indexOf('<footer'),
-      page.indexOf('</footer>'),
+    ).toEqual(['language', 'page'])
+    const header = page.slice(
+      page.indexOf('<header'),
+      page.indexOf('</header>'),
     )
-    expect(footer).toMatch(/<p [^>]*bf-region="language"[^>]*>/)
+    expect(header).toMatch(/<div class="language"[^>]*bf-region="language"/)
     expect(count(page, /<main bf-region="page">/g)).toBe(1)
     const region = page.slice(
       page.search(/<main bf-region/),

@@ -14,6 +14,7 @@ export const stageColors = {
 
 /** What the page of a planned stop, which has no stylesheet, shares with the rest. */
 export const frameColors = {
+  secondary: '#ebebeb',
   background: '#ffffff',
   foreground: '#000000',
   border: '#0000001f',
@@ -91,7 +92,7 @@ export const designTokensCss = `:root {
   --primary: #000000;
   --primary-foreground: #ffffff;
   --primary-hover: #3d3d3d;
-  --secondary: #ebebeb;
+  --secondary: ${frameColors.secondary};
   --secondary-foreground: #000000;
   --muted: #ebebeb;
   --muted-foreground: #595959;
@@ -165,12 +166,6 @@ export const designTokensCss = `:root {
     --text-body: 16px;
     --pad: 18px;
   }
-}
-
-/* The language now shown, in the footer. */
-footer strong[aria-current='true'] {
-  color: var(--foreground);
-  font-weight: 700;
 }
 
 @media (prefers-reduced-motion: no-preference) {
