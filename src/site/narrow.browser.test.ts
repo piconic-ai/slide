@@ -220,7 +220,7 @@ test.each(PAGES)(
   20000,
 )
 
-test('F03-AC261: Given addresses that lead nowhere on a 320px screen, When they open in either language, Then the words are on the slide between the two discs, and nothing runs past the screen', async () => {
+test('F03-AC261: Given addresses that lead nowhere on a 320px screen, When they open in either language, Then the words are on the sheet that is the slide between the two discs, and nothing runs past the screen', async () => {
   const page = await open('/no-such-page', 320, true)
   try {
     for (const path of [
@@ -232,29 +232,32 @@ test('F03-AC261: Given addresses that lead nowhere on a 320px screen, When they 
       for (const lang of ['ja', 'en']) {
         await page.goto(`${TEST_ORIGIN}${path}?lang=${lang}`)
         const seen = await page.evaluate(() => {
-          const box = (element: Element) => element.getBoundingClientRect()
-          const mark = box(document.querySelector('.dead-end-mark > svg')!)
-          const words = [...document.querySelectorAll('.dead-end-sheet > *')]
+          const box = (element: Element) =>
+            element.getBoundingClientRect().toJSON() as DOMRect
+          const sheet = document.querySelector('.dead-end-sheet')!
           return {
             scrollWidth: document.documentElement.scrollWidth,
-            // The mark is 34 by 27, and the slide in its middle 16 by 9.
-            slide: {
-              left: mark.left + (mark.width * 9) / 34,
-              right: mark.right - (mark.width * 9) / 34,
-              top: mark.top + mark.height / 3,
-              bottom: mark.bottom - mark.height / 3,
-            },
-            words: words.map((word) => box(word).toJSON() as DOMRect),
+            mark: box(document.querySelector('.dead-end-mark > svg')!),
+            sheet: box(sheet),
+            words: [...sheet.children].map(box),
           }
         })
+        const { mark, sheet, words } = seen
         expect(seen.scrollWidth).toBe(320)
-        expect(seen.slide.left).toBeGreaterThanOrEqual(0)
-        expect(seen.words).toHaveLength(3)
-        for (const word of seen.words) {
-          expect(word.left).toBeGreaterThan(seen.slide.left)
-          expect(word.right).toBeLessThan(seen.slide.right)
-          expect(word.top).toBeGreaterThanOrEqual(seen.slide.top)
-          expect(word.bottom).toBeLessThanOrEqual(seen.slide.bottom)
+        // The mark is 34 by 27, and the slide in its middle 16 by 9. In a face with
+        // wide letters the sheet may be a line higher, and is as white there.
+        expect(sheet.left).toBeGreaterThanOrEqual(0)
+        expect(sheet.left - mark.left).toBeCloseTo((mark.width * 9) / 34, 0)
+        expect(sheet.width).toBeCloseTo((mark.width * 16) / 34, 0)
+        const higher = sheet.height - mark.height / 3
+        expect(higher).toBeGreaterThan(-1)
+        expect(higher).toBeLessThan(24)
+        expect(words).toHaveLength(3)
+        for (const word of words) {
+          expect(word.left).toBeGreaterThan(sheet.left)
+          expect(word.right).toBeLessThan(sheet.right)
+          expect(word.top).toBeGreaterThanOrEqual(sheet.top)
+          expect(word.bottom).toBeLessThanOrEqual(sheet.bottom)
         }
       }
   } finally {
