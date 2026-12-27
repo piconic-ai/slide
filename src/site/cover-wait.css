@@ -1,0 +1,161 @@
+/*
+ * A slide whose cover is on its way (F03-AC260). Where it will be, the mark of the
+ * service beats, small and grey: two discs, and between them the slide that nobody
+ * drew. When the cover is there, the discs take the colours of the slide and all of
+ * it comes forward, until the sheet between them, which is the cover, is as large as
+ * its place. The script says when (src/site/cover-fallback-client.ts); a cover that
+ * is there within 0.3s is shown at once.
+ *
+ * Only `transform` and `opacity` move, so that many slides can do it together.
+ */
+[data-hold-name] {
+  background: var(--card);
+}
+/* The mark at the size it has in the end: a sheet as large as the slide, and on two
+   of its corners a disc with the height of the slide as its radius. */
+[data-hold-name]::before {
+  content: '';
+  position: absolute;
+  inset: -100% -56.25%;
+  background:
+    linear-gradient(var(--card) 0 0) center / 47.06% 33.34%,
+    radial-gradient(
+        closest-side,
+        var(--mark-author, var(--waiting)) 99.6%,
+        transparent
+      )
+      0 0 / 52.94% 66.67%,
+    radial-gradient(
+        closest-side,
+        var(--mark-reader, var(--waiting)) 99.6%,
+        transparent
+      )
+      100% 100% / 52.94% 66.67%;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transform: scale(0.11);
+  pointer-events: none;
+  animation: cover-waits 9.7s 0.3s;
+}
+@keyframes cover-waits {
+  from,
+  to {
+    opacity: 1;
+  }
+}
+@keyframes cover-beats {
+  0% {
+    transform: scale(0.1);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  12% {
+    transform: scale(0.138);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+  }
+  25% {
+    transform: scale(0.108);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  36% {
+    transform: scale(0.126);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.5, 1);
+  }
+  58%,
+  100% {
+    transform: scale(0.1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-hold-name]::before {
+    animation:
+      cover-waits 9.7s 0.3s,
+      cover-beats 1.3s calc(0.3s + var(--beat, 0) * 45ms) infinite;
+  }
+}
+/* The beat goes through a list, one slide after the other. */
+.poster-slides > :nth-child(8n + 2),
+.slide-list > :nth-child(8n + 2) {
+  --beat: 1;
+}
+.poster-slides > :nth-child(8n + 3),
+.slide-list > :nth-child(8n + 3) {
+  --beat: 2;
+}
+.poster-slides > :nth-child(8n + 4),
+.slide-list > :nth-child(8n + 4) {
+  --beat: 3;
+}
+.poster-slides > :nth-child(8n + 5),
+.slide-list > :nth-child(8n + 5) {
+  --beat: 4;
+}
+.poster-slides > :nth-child(8n + 6),
+.slide-list > :nth-child(8n + 6) {
+  --beat: 5;
+}
+.poster-slides > :nth-child(8n + 7),
+.slide-list > :nth-child(8n + 7) {
+  --beat: 6;
+}
+.poster-slides > :nth-child(8n + 8),
+.slide-list > :nth-child(8n + 8) {
+  --beat: 7;
+}
+
+/* With the script there, the mark waits as long as it takes, and a cover is not
+   shown before all of it has come. */
+:root[data-covers] [data-hold-name]::before {
+  animation-iteration-count: infinite;
+}
+:root[data-covers]
+  [data-hold-name]:not([data-loaded], [data-landing])
+  > img[data-cover] {
+  opacity: 0;
+}
+/* Without it, nothing would tell that a cover has failed: after 10s the name stands
+   there, under the cover if that has come. */
+:root:not([data-covers])
+  [data-hold-name]
+  > :is(.slide-title, .deck-cover-name) {
+  animation: cover-names 0s 10s forwards;
+}
+@keyframes cover-names {
+  to {
+    visibility: visible;
+  }
+}
+
+/* There: it comes forward. */
+[data-hold-name][data-landing]::before {
+  --mark-author: var(--slide-author, var(--waiting));
+  --mark-reader: var(--slide-reader, var(--waiting));
+  opacity: 1;
+}
+:root [data-hold-name][data-landing]::before,
+[data-hold-name][data-landing] > img[data-cover] {
+  animation: cover-lands var(--landing-time) var(--landing) both;
+}
+@keyframes cover-lands {
+  from {
+    transform: scale(0.11);
+  }
+  to {
+    transform: none;
+  }
+}
+/* There and at rest, or failed: a name is black on white, or white on the black of
+   a stage. */
+.deck-cover[data-hold-name]:is([data-loaded], :has(> img[data-cover][hidden])) {
+  background: var(--stage);
+}
+[data-hold-name]:is([data-loaded], :has(> img[data-cover][hidden]))::before {
+  display: none;
+}
+@media (scripting: none) {
+  .deck-cover[data-hold-name] {
+    background: var(--stage);
+  }
+  [data-hold-name]::before {
+    display: none;
+  }
+}

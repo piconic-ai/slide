@@ -44,7 +44,10 @@ export function Poster(props: {
               aria-label={slide.title}
               data-colours={slide.colours}
             >
-              <span className="slide-face">
+              <span
+                className="slide-face"
+                data-hold-name={slide.cover ? '' : undefined}
+              >
                 <span className="slide-title" aria-hidden="true">
                   {slide.title}
                 </span>
