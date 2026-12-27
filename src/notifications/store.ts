@@ -21,6 +21,8 @@ import {
   follows,
   handles,
   mutes,
+  profilePictures,
+  profiles,
   relatedLinks,
   notificationOptOuts,
   notifications,
@@ -29,6 +31,7 @@ import {
 import { notBlocking } from '../blocks/store'
 import { deckInCommunity, linkInCommunity } from '../communities/store'
 import { noticeWindowStart, retentionCutoffs } from './limits'
+import { authorFaceFields } from '../profile/author-face-store'
 import { notHidden } from '../publication/takedown-store'
 import {
   notificationKindSchema,
@@ -264,15 +267,22 @@ export async function listNotifications(
       at: notifications.created_at,
       readAt: notifications.read_at,
       actorHandle: accounts.handle,
+      actorName: profiles.name,
+      actorAvatar: authorFaceFields,
       deckSlug: decks.slug,
       deckTitle: deployments.title,
+      deploymentId: deployments.id,
       targetSlug: target.slug,
       targetTitle: targetVersion.title,
+      communityId: communities.id,
       communityHandle: handles.handle,
       communityName: communities.name,
+      communityLogoAt: communities.logo_at,
     })
     .from(notifications)
     .innerJoin(accounts, eq(accounts.user_id, notifications.actor_user_id))
+    .leftJoin(profiles, eq(profiles.user_id, accounts.user_id))
+    .leftJoin(profilePictures, eq(profilePictures.user_id, accounts.user_id))
     .leftJoin(decks, eq(decks.id, notifications.deck_id))
     .leftJoin(target, eq(target.id, notifications.target_deck_id))
     .leftJoin(deployments, eq(deployments.id, publicVersionOf(decks)))

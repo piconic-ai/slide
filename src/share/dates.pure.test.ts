@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { dayFormats, noteDate } from './dates'
+import { dayFormats, noteDate, timeAgo } from './dates'
 
 // 2026-11-19T15:30:00Z is already the 20th in Tokyo.
 const LATE = Date.UTC(2026, 10, 19, 15, 30)
@@ -33,3 +33,27 @@ test('F48-AC57: Given midnight on New Year’s Day in Tokyo, only the preceding 
   expect(noteDate('en', now - 1, now)).toBe('Dec 31, 2026')
   expect(noteDate('en', now, now)).toBe('Jan 1')
 })
+
+const NOW = Date.parse('2026-12-27T21:00:00+09:00')
+const MINUTE = 60_000
+const HOUR = 60 * MINUTE
+
+test.each([
+  [-5 * MINUTE, '1 分前', '1 minute ago'],
+  [0, '1 分前', '1 minute ago'],
+  [59 * MINUTE + 59_999, '59 分前', '59 minutes ago'],
+  [HOUR, '1 時間前', '1 hour ago'],
+  [24 * HOUR - 1, '23 時間前', '23 hours ago'],
+  [24 * HOUR, '昨日', 'yesterday'],
+  // The day before in Tokyo, from its first moment on.
+  [45 * HOUR, '昨日', 'yesterday'],
+  [45 * HOUR + 1, '12月25日', 'Dec 25'],
+  [360 * 24 * HOUR, '1月1日', 'Jan 1'],
+  [361 * 24 * HOUR, '2025年12月31日', 'Dec 31, 2025'],
+])(
+  'F20-AC22: Given something %i ms ago, When it is told, Then the last day is told in minutes and hours, then yesterday, and then the day',
+  (ago, ja, en) => {
+    expect(timeAgo('ja', NOW - ago, NOW)).toBe(ja)
+    expect(timeAgo('en', NOW - ago, NOW)).toBe(en)
+  },
+)

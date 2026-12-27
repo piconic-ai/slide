@@ -1,17 +1,11 @@
 /** @jsxImportSource hono/jsx */
-import { FaceImage } from '@/components/FaceImage'
-import { FACE_SHOWN } from '../profile/face-size'
+import { PersonFace } from '@/components/PersonFace'
 import type { Handle } from '../share/handle'
 import { peoplePath, profilePath, type PeopleList } from '../share/path'
 import { messages, type Lang } from '../site/i18n'
 import { FollowsYouBadge } from '@/components/FollowsYouBadge'
 import { followForm, followsYouLabel } from './pages'
-import {
-  initialOf,
-  neighbourPages,
-  rowFollowState,
-  type PeopleReader,
-} from './people'
+import { neighbourPages, rowFollowState, type PeopleReader } from './people'
 import type { Person } from './store'
 
 const text = messages({
@@ -38,20 +32,6 @@ const text = messages({
 })
 
 /**
- * A person's picture, or the first letter of their name where they have
- * none. The letter stays under the picture, so it also shows when the
- * picture cannot be read: /share.js hides an image that fails.
- */
-const face = (person: Person) => (
-  <span class="person-face" aria-hidden="true">
-    {initialOf(person.name ?? person.handle)}
-    {person.avatarUrl && (
-      <FaceImage src={person.avatarUrl} shown={FACE_SHOWN.list} />
-    )}
-  </span>
-)
-
-/**
  * One person: the whole row leads to their profile, but for the button
  * that follows or unfollows them, which returns to the list at `back`.
  */
@@ -67,7 +47,10 @@ const personRow = (
     person.followsViewer && (state === 'can-follow' || state === 'following')
   return (
     <li>
-      {face(person)}
+      <PersonFace
+        name={person.name ?? person.handle}
+        avatarUrl={person.avatarUrl}
+      />
       <span class="person-names">
         <a class="person-name" href={profilePath(person.handle)}>
           {person.name ?? `@${person.handle}`}

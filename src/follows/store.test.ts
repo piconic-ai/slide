@@ -55,7 +55,7 @@ test('F20-AC6: Given Alice follows Bob, When she repeats the follow, unfollows a
       at: 10,
       kind: 'followed',
       unread: true,
-      actor: { handle: 'alice' },
+      actor: { handle: 'alice', name: 'alice', avatarUrl: '/avatars/1?v=g' },
     },
   ])
   expect(await follow(database, { ...pair, now: 20 })).toBe(false)
