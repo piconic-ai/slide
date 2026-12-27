@@ -13,6 +13,7 @@ import {
   articles,
   communities,
   decks,
+  deployments,
   events,
   externalSlides,
   profiles,
@@ -91,6 +92,8 @@ test('F54-AC19: Given slides with and without an article, When some are taken ba
   await seedDeck(db, 'unpublished', OWNER_ID)
   await article('written', 'published', 120)
   await article('written', 'published', 140)
+  // A version that came later changes no day.
+  await orm.update(deployments).set({ ready_at: 500 })
   await article('drafted', 'draft', 120)
   await article('unpublished', 'published', 120)
   await orm

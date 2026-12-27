@@ -10,7 +10,8 @@ export function noteSays(words: string) {
   const sought = words.toLowerCase()
   const matches = (text: string) => text.toLowerCase().includes(sought)
   // A handle is shown with its "@", so a word may carry it.
-  const handle = (text: string) => matches(text.replace(/^(?!@)/, '@'))
+  const handle = (text: string) =>
+    text !== '' && matches(text.replace(/^(?!@)/, '@'))
   return ({ note, slide, look }: ListNote) =>
     matches(note) ||
     (slide.kind !== 'hidden' &&
