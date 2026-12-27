@@ -1,14 +1,7 @@
 import { html, raw } from 'hono/html'
 import { READING_TRANSLATION_HOLD_MS } from '../share/reading-translation'
 import { HOLD_ANIMATION } from '../share/viewer-translation-hold'
-import { STICKY_COLORS } from '../sticky-notes/note-rules'
 import { designTokensCssRaw } from './design-tokens'
-
-/** The paper of a note in each of its colours, and the choice of them. */
-const noteColours = STICKY_COLORS.map(
-  (name) =>
-    `:where([data-color='${name}']),.sticky-colors input[value='${name}']{--note-color:var(--note-${name})}`,
-).join('')
 
 /** The styles every service page shares: the frame, type, controls and parts. */
 export const pageStyle = html`<style>
@@ -1907,149 +1900,6 @@ export const pageStyle = html`<style>
     background: var(--slide-reader);
     color: var(--slide-reader-ink);
   }
-  /* The one note card, shared by the end card and the page note dialog so
-     that both look and lay out the same. */
-  .note-card {
-    box-sizing: border-box;
-    width: 100%;
-    flex: none;
-    display: flex;
-    flex-direction: column;
-    padding: 16px;
-    color: var(--card-foreground);
-    border: 1px solid transparent;
-    position: relative;
-    isolation: isolate;
-  }
-  .note-card::before {
-    content: '';
-    position: absolute;
-    inset: -1px;
-    z-index: -1;
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 12px 12px 0 12px;
-    /* The corner past the fold is cut away, so what lies behind shows there. */
-    clip-path: polygon(
-      0 0,
-      100% 0,
-      100% calc(100% - var(--fold, 20px)),
-      calc(100% - var(--fold, 20px)) 100%,
-      0 100%
-    );
-  }
-  .note-card::after {
-    content: '';
-    position: absolute;
-    right: -1px;
-    bottom: -1px;
-    width: var(--fold, 20px);
-    height: var(--fold, 20px);
-    background: linear-gradient(
-      to bottom right,
-      var(--note-color, var(--muted-foreground)) 0 calc(50% - 1px),
-      var(--border) calc(50% - 1px) 50%,
-      transparent 50% 100%
-    );
-    pointer-events: none;
-  }
-  @media (forced-colors: active) {
-    .note-card::after {
-      background: linear-gradient(
-        to bottom right,
-        CanvasText 0 calc(50% - 1px),
-        CanvasText calc(50% - 1px) 50%,
-        transparent 50% 100%
-      );
-    }
-  }
-  .note-card textarea {
-    flex: 1;
-    /* The page's textarea is capped at 28em; the card's memo uses its width. */
-    max-width: none;
-    /* About six lines: a memo at its limit fits at the card's full width. */
-    min-height: 10em;
-    width: 100%;
-    box-sizing: border-box;
-    display: block;
-    resize: none;
-    border: none;
-    border-radius: 0;
-    padding: 0;
-    color: inherit;
-    font: 16px/1.6 var(--font-sans);
-    background: none;
-  }
-  /* The caret shows focus. */
-  .note-card textarea:focus {
-    outline: none;
-  }
-  .note-card-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    color: var(--muted-foreground);
-    font-size: var(--text-note);
-  }
-  /* The status, the error and the count gather at the right end, under the
-     memo's last line, whichever of them show. */
-  .note-card-row [role='status'] {
-    margin-inline-start: auto;
-  }
-  .note-actions {
-    position: relative;
-    margin-inline-start: 8px;
-  }
-  .note-actions-trigger {
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: var(--muted);
-    color: var(--foreground);
-    font-size: var(--text-small);
-    cursor: pointer;
-  }
-  .note-menu {
-    box-sizing: border-box;
-    position: absolute;
-    z-index: 2;
-    top: 100%;
-    right: 0;
-    width: 248px;
-    padding: 6px;
-    background: var(--card);
-    color: var(--card-foreground);
-    border: var(--line) solid var(--foreground);
-    border-radius: var(--radius);
-  }
-  .note-menu hr {
-    border: 0;
-    border-top: 1px solid var(--border);
-    margin: 4px 0;
-  }
-  .note-menu :is(button, a) {
-    display: block;
-    box-sizing: border-box;
-    width: 100%;
-    padding: 10px 12px;
-    text-decoration: none;
-    text-align: start;
-    background: transparent;
-    color: inherit;
-    border: 0;
-    font: 700 var(--text-note) / 1.4 var(--font-head);
-    cursor: pointer;
-    min-height: 44px;
-    border-radius: var(--radius-sm);
-  }
-  .note-menu button.note-delete {
-    color: var(--destructive);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
   .note-undo-toast:not([hidden]) {
     position: fixed;
     z-index: 100;
@@ -2078,86 +1928,10 @@ export const pageStyle = html`<style>
     text-decoration: underline;
     cursor: pointer;
   }
-  .note-menu :is(button, a):is(:hover, :focus-visible) {
-    background: var(--muted);
-  }
-  .note-count {
-    margin-inline-start: auto;
-    font-variant-numeric: tabular-nums;
-  }
-  /* Beside the status in the card's row; the status already takes the free space. */
-  .note-card-row .note-count {
-    margin-inline-start: 12px;
-  }
   /* At the limit; also past it for a note that predates the limit. */
   .note-count-full {
     color: var(--destructive);
     font-weight: 700;
-  }
-  .sticky-colors label {
-    width: 44px;
-    height: 44px;
-    display: grid;
-    place-items: center;
-    cursor: pointer;
-  }
-  .sticky-colors input {
-    appearance: none;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    border: 1px solid var(--muted-foreground);
-    background: var(--note-color);
-  }
-  ${raw(noteColours)} .sticky-colors input:checked {
-    outline: 2px solid var(--foreground);
-    outline-offset: 2px;
-  }
-  .sticky-colors input:focus-visible {
-    outline: 4px solid var(--ring);
-    outline-offset: 3px;
-  }
-  .note-stack {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 16px;
-  }
-  /* Quieter than the share buttons: the same 44px circle, with a fainter,
-     thinner outline. The cross is drawn, so it sits at the circle's centre
-     whatever the font. */
-  .note-close {
-    flex: none;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    color: var(--primary-foreground);
-    border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
-    border-radius: 50%;
-    cursor: pointer;
-    opacity: 0.8;
-  }
-  .note-close:hover,
-  .note-close:focus-visible {
-    opacity: 1;
-  }
-  .note-close svg {
-    display: block;
-    width: 14px;
-    height: 14px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.5;
-    stroke-linecap: round;
-  }
-  .sticky-colors {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px;
-  }
-  .note-card:has(.note-menu:not([hidden])) {
-    z-index: 2;
   }
   /* The question before blocking someone: one column, at most 480px. */
   .block-confirm {

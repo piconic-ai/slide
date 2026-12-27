@@ -18,7 +18,6 @@ beforeEach(() => vi.resetAllMocks())
 const noteOn = (page: number | null, given: Partial<Note> = {}): Note => ({
   id: String(page),
   page,
-  color: 'yellow',
   marked: false,
   note: `On ${page}`,
   createdAt: 1,

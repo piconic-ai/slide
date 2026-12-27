@@ -4,19 +4,19 @@ import { routeOf } from '@/zero/shared'
 import { FaceImage } from './FaceImage'
 
 import { createSignal, onMount, onCleanup } from '@barefootjs/client'
-import { endCardCopyText } from '../src/sticky-notes/copy-text'
 import type { Lang } from '../src/site/i18n'
 import { postPrefixes, postUrl } from '../src/share/share-links'
 import { viewerShareText } from '../src/share/viewer-share-text'
+import type { CardSaid } from '../src/sticky-notes/card-memo-controller'
+import { deleteStickyNote } from '../src/sticky-notes/delete-client'
 import { createBackdropPress } from '../src/sticky-notes/end-card-press'
 import { bindEndCard } from '../src/sticky-notes/end-card-browser-client'
 import { cardText } from '../src/sticky-notes/end-card-text'
-import { stickyText } from '../src/sticky-notes/viewer-text'
-import type { StickyColor } from '../src/sticky-notes/note-rules'
-import { setNoteMenuLift } from '../src/sticky-notes/note-menu-dom'
+import { noteCount } from '../src/sticky-notes/note-rules'
 import { pendingDeletes } from '../src/sticky-notes/undo-store'
-import { deleteStickyNote } from '../src/sticky-notes/delete-client'
-import { NoteCard } from './NoteCard'
+import { stickyText } from '../src/sticky-notes/viewer-text'
+import { Button } from './ui/button'
+import { Textarea } from './ui/textarea'
 
 interface ViewerEndCardProps {
   lang: Lang
@@ -34,42 +34,22 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
   const notes = stickyText[props.lang]
   const share = viewerShareText[props.lang]
   const post = postPrefixes(props.title)
-  const [ready, setReady] = createSignal(false)
   const [open, setOpen] = createSignal(false)
-  const [color, setColor] = createSignal<StickyColor>('yellow')
   const [url, setUrl] = createSignal(props.url)
   const [slide, setSlide] = createSignal(props.slide)
   const [following, setFollowing] = createSignal(false)
-  const [error, setError] = createSignal('')
-  const [saved, setSaved] = createSignal(false)
+  const [said, setSaid] = createSignal<CardSaid | null>(null)
   const [length, setLength] = createSignal(0)
-  const [hasNote, setHasNote] = createSignal(false)
   let root: HTMLElement | undefined
   const card = bindEndCard(
     { url: props.url, endpoint: props.endpoint, handle: props.handle },
     () => root,
-    {
-      deletes: () => pendingDeletes(deleteStickyNote),
-      open,
-      setOpen,
-      setReady,
-      setHasNote,
-      setColor,
-      setUrl,
-      setSlide,
-      setSaved,
-      setError: (key) => setError(key ? notes[key] : ''),
-    },
-    setFollowing,
-    setLength,
+    () => pendingDeletes(deleteStickyNote),
+    { open, setOpen, setUrl, setSlide, setFollowing, setLength, setSaid },
   )
-  function copyText() {
-    return endCardCopyText(
-      props,
-      root!.querySelector('textarea')!.value,
-      card.notePage(),
-      url(),
-    )
+  const failure = () => {
+    const what = said()
+    return what && what !== 'savedShort' ? notes[what] : ''
   }
   const backdrop = createBackdropPress(
     (event: MouseEvent) => event.target === root,
@@ -137,35 +117,39 @@ export function ViewerEndCard(props: ViewerEndCardProps) {
           </a>
         </div>
       </div>
-      <NoteCard
-        onDelete={card.remove}
-        onMenuLift={(px: number) => setNoteMenuLift(root, px)}
-        className="end-note"
-        name="end-color"
-        color={color()}
-        disabled={Boolean(props.endpoint) && !ready()}
-        readonly={!props.endpoint}
-        memoLabel={t.memo}
-        placeholder={t.memo}
-        hasNote={hasNote()}
-        menuLabels={notes}
-        copyText={copyText}
-        palette={notes.palette}
-        colorNames={notes.colors}
-        memoLength={length()}
-        status={saved() ? t.saved : ''}
-        error={error()}
-        closeLabel={notes.close}
-        closeClass="end-close"
-        onMemoInput={(event: Event) => card.input(event, color())}
-        onMemoBlur={card.flush}
-        onMemoClick={card.requireLogin}
-        onMemoKeyDown={card.memoKey}
-        onColor={card.input}
-        onColorPress={card.requireLogin}
-        onColorKeyDown={card.colorKey}
-        onClose={card.close}
-      />
+      <div className="paper end-note">
+        <Textarea
+          aria-label={t.memo}
+          placeholder={t.memo}
+          readonly={!props.endpoint}
+          onInput={card.written}
+          onBlur={card.keep}
+          onClick={card.requireLogin}
+          onKeyDown={card.memoKey}
+        />
+        <p className="paper-row">
+          <span role="alert">{failure()}</span>
+          <span role="status">
+            {said() === 'savedShort' ? notes.savedShort : ''}
+          </span>
+          <span
+            className={noteCount(length()).full ? 'note-count-full' : undefined}
+          >
+            {noteCount(length()).text}
+          </span>
+        </p>
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        className="end-close"
+        aria-label={notes.close}
+        onClick={card.close}
+      >
+        <svg viewBox="0 0 28 28" aria-hidden="true">
+          <path d="M7 7l14 14M21 7 7 21" />
+        </svg>
+      </Button>
       {!props.endpoint && (
         <a
           hidden

@@ -1,8 +1,6 @@
 import { expect, test } from 'vitest'
 import { returnToShare } from '../share/path'
-import { createStickyNoteSchema } from './note'
-import { addressPage, createMemoBody, reportedPage } from './viewer-note'
-import { checkNewNote } from './note-rules'
+import { addressPage, reportedPage } from './viewer-note'
 
 test.each([
   [undefined, null],
@@ -16,17 +14,6 @@ test.each([
     expect(reportedPage(path)).toBe(page)
   },
 )
-
-test('F48-AC71/AC3/AC4: Given a page note, when validating the memo and color, then blank and full-length memos are valid', () => {
-  for (const note of ['', '😀'.repeat(300)]) {
-    expect(checkNewNote(note, 'navy', 7)).toMatchObject({
-      success: true,
-      data: { note, color: 'navy', page: 7 },
-    })
-  }
-  expect(checkNewNote('😀'.repeat(301), 'red', null).success).toBe(false)
-  expect(checkNewNote('', 'blue', null).success).toBe(false)
-})
 
 test.each(['/@alice/talk', '/@alice/talk/4'])(
   'F48-AC16: Given %s, when returning with the sticky marker, then the exact destination survives',
@@ -61,33 +48,3 @@ test.each([
     expect(addressPage(path)).toBe(page)
   },
 )
-
-test.each([
-  ['', 'yellow', null],
-  ['ok', 'red', 1],
-  ['ok', 'navy', 9999],
-  ['ok', 'red', 0],
-  ['ok', 'red', 10000],
-  ['ok', 'red', 1.5],
-  ['ok', 'blue', 3],
-  ['😀'.repeat(300), 'green', 2],
-  ['😀'.repeat(301), 'green', 2],
-  [42, 'green', 2],
-  [null, 'green', 2],
-] as const)(
-  'F48-AC71: Given note %j, color %s and page %s, When the form and the server both check it, Then they agree',
-  (note, color, page) => {
-    expect(checkNewNote(note, color, page).success).toBe(
-      createStickyNoteSchema.safeParse({ note, color, page }).success,
-    )
-  },
-)
-
-test('Given one character, when creating a deck or external memo, then only its target is sent', () => {
-  const memo = { note: 'a', color: 'green' } as const
-  expect(createMemoBody({ ...memo, page: 2 })).toEqual({ ...memo, page: 2 })
-  expect(createMemoBody({ ...memo, page: null }, 'external')).toEqual({
-    ...memo,
-    key: 'external',
-  })
-})

@@ -11,7 +11,6 @@ function actions() {
   const note: ViewerNote = {
     id: 'a',
     page: 3,
-    color: 'yellow',
     marked: false,
     note: 'Memo',
     createdAt: 1,

@@ -15,6 +15,8 @@ export type SheetError =
   | 'gone'
 export type SheetResult =
   | Readonly<{ kind: 'saved'; note: ViewerNote }>
+  /** Nothing was sent: the page has a note already, which a new one would replace. */
+  | Readonly<{ kind: 'there'; note: ViewerNote }>
   | Readonly<{ kind: 'login' | 'forbidden' | 'gone' | 'failed' }>
 
 const AWAY: Sheet = { kind: 'away' }
@@ -104,6 +106,12 @@ export function createNoteSheet<Timer>(deps: {
         if (given?.sheet.kind === 'edit' && given.sheet.id === result.note.id)
           withdraw()
         return deps.saved(result.note)
+      case 'there': {
+        // Both are on the sheet now, for its reader to see before they are kept.
+        const { id, page, note } = result.note
+        const both = `${note}\n${deps.memo.get().trim()}`
+        return take({ kind: 'edit', id, page, was: note }, both)
+      }
       case 'login':
         return deps.login()
       case 'gone':
@@ -151,8 +159,10 @@ export function createNoteSheet<Timer>(deps: {
     },
     /** The slides tell their page only now: it is where the sheet came out. */
     place(page: number | null) {
-      if (sheet.kind === 'new' && sheet.page === null && page !== null)
-        show({ ...sheet, page })
+      if (sheet.kind !== 'new' || sheet.page !== null || page === null) return
+      // One writes on a note that is there, if nothing was written yet.
+      const isEmpty = !deps.memo.get().trim()
+      if (!isEmpty || !deps.isTaken(page)) show({ ...sheet, page })
     },
     /** With a note that is deleted goes what was being changed of it. */
     drop(isRemoved: (id: string) => boolean) {

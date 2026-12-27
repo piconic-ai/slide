@@ -946,13 +946,21 @@ export const viewerStyle = html`<style>
     clip-path: inset(50%);
     overflow: hidden;
   }
+  /* A sheet of the reader's: as high as there is room for between the rest. */
   .end-note {
-    width: min(880px, calc(100% - 28px));
-    margin-bottom: calc(2 * var(--note-lift, 0px));
-    pointer-events: none;
+    --fold: 26px;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    flex: 0 1 216px;
+    box-sizing: border-box;
+    width: min(560px, 100%);
+    min-height: 92px;
   }
-  .end-note > * {
-    pointer-events: auto;
+  .end-note > .paper-row {
+    justify-content: flex-end;
+  }
+  .end-note > .paper-row > :last-child {
+    margin-left: 0;
   }
   .end-actions,
   .end-follow,
@@ -991,14 +999,32 @@ export const viewerStyle = html`<style>
     height: 44px;
     flex: none;
   }
-  .end-posts a {
+  .end-posts a,
+  .end-card > .end-close {
     width: 44px;
+  }
+  .end-card > .end-close {
+    flex: none;
+    height: 44px;
+    min-height: 0;
+    padding: 0;
+    border: var(--line) solid currentColor;
+    border-radius: var(--radius-full);
+    color: inherit;
+  }
+  .end-close > svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
   }
   .end-posts svg {
     width: 19px;
     fill: currentColor;
   }
-  .end-card .note-card,
+  .end-note,
   .end-actions {
     animation: end-rise 0.2s ease-out;
   }
@@ -1012,9 +1038,8 @@ export const viewerStyle = html`<style>
       opacity: 0;
     }
   }
-  /* The card, its buttons and its close button are 356px high. The slides are
-     383px in a window 961px wide and 405px in one 601px high; in a smaller one
-     the card takes the whole screen (F48-AC88). */
+  /* In a smaller window the slides have no room for it, and the card takes the whole
+     screen (F48-AC125). */
   @media (max-width: 960px), (max-height: 600px) {
     .end-card {
       position: fixed;
@@ -1022,14 +1047,13 @@ export const viewerStyle = html`<style>
       flex-direction: column;
       justify-content: flex-start;
       gap: 16px;
-      padding: 16px 16px
-        calc(max(28px, env(safe-area-inset-bottom)) + var(--note-lift, 0px));
+      padding: 16px 16px max(28px, env(safe-area-inset-bottom));
     }
     /* A short but wide window also lands here: keep a column rather than stretch
        the card across the screen. */
     .end-actions {
       margin-top: auto;
-      width: min(880px, 100%);
+      width: min(560px, 100%);
       align-self: center;
       flex: none;
       flex-direction: row;
@@ -1047,13 +1071,7 @@ export const viewerStyle = html`<style>
     .end-posts {
       gap: 8px;
     }
-    .end-note {
-      margin-bottom: 0;
-      width: min(880px, 100%);
-      align-self: center;
-      flex: none;
-    }
-    .end-card .note-card,
+    .end-note,
     .end-actions,
     .end-close {
       animation: end-mobile-rise 0.2s ease-out;
@@ -1071,7 +1089,7 @@ export const viewerStyle = html`<style>
   }
   @media (prefers-reduced-motion: reduce) {
     .end-card,
-    .end-card .note-card,
+    .end-note,
     .end-actions,
     .end-close {
       animation: none;

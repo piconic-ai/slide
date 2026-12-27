@@ -10,7 +10,6 @@ test.each([
     '@alice をフォロー',
     'X に投稿',
     'Bluesky に投稿',
-    ['赤', '橙', '黄', '緑', '青'],
   ],
   [
     'en',
@@ -19,11 +18,10 @@ test.each([
     'Follow @alice',
     'Post to X',
     'Post to Bluesky',
-    ['Red', 'Orange', 'Yellow', 'Green', 'Blue'],
   ],
 ] as const)(
-  'F48-AC88/39/40/41: Given a %s viewer, when rendered, then its hidden named card has a memo, five swatches and named links',
-  (lang, title, memo, follow, x, bluesky, colors) => {
+  'F48-AC125, F48-AC126: Given a %s viewer, when rendered, then its hidden named card has a memo and named links, and no colours',
+  (lang, title, memo, follow, x, bluesky) => {
     const url = 'https://slide.example/@alice/talk'
     const html = String(
       ViewerEndCard({
@@ -44,12 +42,8 @@ test.each([
       expect(html).toContain('aria-label="' + label + '"')
     for (const prefix of Object.values(postPrefixes('Talk')))
       expect(html).toContain(postUrl(prefix, url).replaceAll('&', '&amp;'))
-    const radios = html.match(/<input[^>]+type="radio"[^>]*>/g) ?? []
-    expect(radios).toHaveLength(5)
-    for (const [index, radio] of radios.entries()) {
-      expect(radio).toContain('aria-label="' + colors[index] + '"')
-      expect(radio.includes('checked')).toBe(radio.includes('value="yellow"'))
-    }
+    expect(html).toMatch(/<div class="paper end-note"/)
+    expect(html).not.toMatch(/type="radio"|role="menu/)
     expect(html).not.toMatch(/<h[1-6]\b|最初から読む/)
   },
 )

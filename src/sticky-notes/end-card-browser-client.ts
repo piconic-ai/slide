@@ -1,30 +1,62 @@
-import { requestSettled } from './sticky-settle'
 import { connectRelationship } from '../share/viewer-relationship-client'
+import { createCardMemo, type CardSaid } from './card-memo-controller'
 import {
   createEndCardController,
   type EndCardView,
 } from './end-card-controller'
-import { loadCardMemo, writeCardMemo } from './end-card-client'
-import { noteLength, type StickyColor } from './note-rules'
+import { noteLength } from './note-rules'
+import { keepNote, noteThere } from './note-sheet-client'
+import { requestSettled } from './sticky-settle'
+import type { pendingDeletes } from './undo-store'
 
+/** The card of the last page, on the page that it is part of. */
 export function bindEndCard(
   props: { url: string; endpoint: string | null; handle: string },
   root: () => HTMLElement | undefined,
-  view: EndCardView,
-  setFollowing: (value: boolean) => void,
-  setLength: (value: number) => void,
+  deletes: () => ReturnType<typeof pendingDeletes>,
+  view: EndCardView & {
+    setFollowing(value: boolean): void
+    setLength(value: number): void
+    setSaid(what: CardSaid | null): void
+  },
 ) {
   let viewer: HTMLElement | null = null
   let relation: ReturnType<typeof connectRelationship>
-  const memo = () => root()?.querySelector('textarea')!
+  let unfollow: (() => void) | undefined
+  const field = () => root()!.querySelector('textarea')!
+  const timers = {
+    schedule: (run: () => void, delay: number) => window.setTimeout(run, delay),
+    cancel: (timer: number | undefined) => window.clearTimeout(timer),
+  }
+  const memo = createCardMemo<number>({
+    ...timers,
+    memo: {
+      get: () => field().value,
+      set(text) {
+        field().value = text
+        view.setLength(noteLength(text))
+      },
+    },
+    there: (page) => noteThere(viewer, page),
+    save: (sheet, text) =>
+      keepNote({ endpoint: props.endpoint! }, viewer, deletes(), sheet, text),
+    async remove({ id, page }) {
+      deletes().remove({ id, page })
+      return (await deletes().commitNow(id)) !== 'failed'
+    },
+    saved: (note) =>
+      viewer?.dispatchEvent(
+        new CustomEvent('sticky-note-saved', { detail: { note } }),
+      ),
+    login: () => controller.login(),
+    say: view.setSaid,
+  })
   const controller = createEndCardController<number>({
     ...view,
+    ...timers,
+    memo,
     url: props.url,
-    endpoint: props.endpoint,
-    write: writeCardMemo,
-    load: loadCardMemo,
-    schedule: (callback, delay) => window.setTimeout(callback, delay),
-    cancel: (timer) => window.clearTimeout(timer),
+    isSignedIn: props.endpoint !== null,
     href: () => location.href,
     replace: (address) => history.replaceState(history.state, '', address),
     assign: (path) => location.assign(path),
@@ -33,17 +65,9 @@ export function bindEndCard(
       root()
         ?.querySelector<HTMLAnchorElement>('[data-login-prompt="card"]')
         ?.click(),
-    notifySaved: () =>
-      root()?.dispatchEvent(
-        new CustomEvent('sticky-note-saved', { bubbles: true }),
-      ),
     markOpen(value) {
       viewer?.toggleAttribute('data-end-card-open', value)
       viewer?.dispatchEvent(new Event('viewer-end-card-changed'))
-    },
-    setMemo: (value) => {
-      memo().value = value
-      setLength(noteLength(value))
     },
     captureFocus: () => {
       const previous = document.activeElement
@@ -58,16 +82,22 @@ export function bindEndCard(
       document.documentElement.classList.contains('reading-fullscreen') ||
       viewer?.querySelector('[data-pseudo-fullscreen]') != null,
     settled: () => (viewer ? requestSettled(viewer) : Promise.resolve()),
-    dialogOpen: () =>
-      document.querySelector('dialog[open], .slide-page[data-writing]') != null,
+    dialogOpen: () => document.querySelector('dialog[open]') != null,
+    isSheetOut: () =>
+      document.querySelector('.slide-page[data-writing]') != null,
+    isOffered: () => document.querySelector('.of-draft:not([hidden])') != null,
     listen(refresh, escape, path) {
       viewer = root()?.closest<HTMLElement>('.viewer') ?? null
+      if (props.endpoint) {
+        const store = deletes()
+        unfollow = store.subscribe(() => memo.follow(store.isRemoved))
+      }
       const link = root()?.querySelector<HTMLAnchorElement>('.end-follow a')
       if (link && props.endpoint)
         relation = connectRelationship(
           link,
           { state: 'can-follow', slide: path, pending: null },
-          (value) => setFollowing(value.state !== 'can-follow'),
+          (value) => view.setFollowing(value.state !== 'can-follow'),
         )
       viewer?.addEventListener('viewer-page-changed', refresh)
       viewer?.addEventListener('viewer-writing-changed', refresh)
@@ -87,6 +117,7 @@ export function bindEndCard(
           attributeFilter: ['data-pseudo-fullscreen'],
         })
       return () => {
+        unfollow?.()
         viewer?.removeEventListener('viewer-page-changed', refresh)
         viewer?.removeEventListener('viewer-writing-changed', refresh)
         document.removeEventListener('keydown', escape)
@@ -100,30 +131,20 @@ export function bindEndCard(
   const { requireLogin } = controller
   return {
     ...controller,
+    /** What is written is kept now, and not after a pause. */
+    keep: () => void (props.endpoint && memo.keep()),
     follow: (event: MouseEvent) =>
       relation?.activate(event, 'follow', props.handle),
-    input(event: Event, color: StickyColor) {
-      setLength(noteLength(memo().value))
-      if (!requireLogin(event)) controller.edit(memo().value, color)
+    written(event: Event) {
+      view.setLength(noteLength(field().value))
+      if (!requireLogin(event)) memo.written()
     },
+    /** A guest who begins to write is told to sign in. */
     memoKey(event: KeyboardEvent) {
       if (
         event.key.length === 1 ||
         event.key === 'Enter' ||
         event.key === 'Backspace'
-      )
-        requireLogin(event)
-    },
-    colorKey(event: KeyboardEvent) {
-      if (
-        [
-          ' ',
-          'Enter',
-          'ArrowLeft',
-          'ArrowRight',
-          'ArrowUp',
-          'ArrowDown',
-        ].includes(event.key)
       )
         requireLogin(event)
     },

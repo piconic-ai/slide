@@ -26,7 +26,7 @@ export function createBackdropPress<Press>(
 
 /**
  * One writes on the card of the last page while it is there, and not on a sheet beside
- * it (F48-AC128). Says whether the card took over.
+ * it (F48-AC139). Says whether the card took over.
  */
 export function handOffToEndCard(
   viewer:

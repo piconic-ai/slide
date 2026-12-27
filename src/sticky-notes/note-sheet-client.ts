@@ -1,5 +1,7 @@
 import { routeOf } from '@/zero/shared'
 import type { OpenSheet, SheetResult } from './note-sheet-controller'
+import type { NoteAsked } from './notes-beside-client'
+import type { pendingDeletes } from './undo-store'
 import { readViewerNotes } from './viewer-list'
 
 /**
@@ -21,9 +23,42 @@ export function comesBackToWrite(isExternal: boolean) {
 /** How long the service has to answer before one may try again. */
 const PATIENCE_MS = 15_000
 
+type Target = Readonly<{ endpoint: string; externalKey?: string | undefined }>
+type Viewer = EventTarget | null | undefined
+
+/**
+ * The note that a page has already, while it holds no more than one (#1670). The notes
+ * beside the slides know.
+ */
+export function noteThere(viewer: Viewer, page: number | null) {
+  const detail: NoteAsked = { page }
+  viewer?.dispatchEvent(new CustomEvent('sticky-note-ask', { detail }))
+  return detail.note
+}
+
+/** Keeps what was written, unless a new note would replace the one of its page. */
+export async function keepNote(
+  target: Target,
+  viewer: Viewer,
+  deletes: Pick<
+    ReturnType<typeof pendingDeletes>,
+    'pendingOnPage' | 'commitNow'
+  >,
+  sheet: OpenSheet,
+  text: string,
+): Promise<SheetResult> {
+  if (sheet.kind === 'edit') return saveSheet(target, sheet, text)
+  // What is being deleted there would take the new one along.
+  const going = deletes.pendingOnPage(sheet.page)
+  if (going) await deletes.commitNow(going.id)
+  // It may be back, or another one there by now.
+  const note = noteThere(viewer, sheet.page)
+  return note ? { kind: 'there', note } : saveSheet(target, sheet, text)
+}
+
 /** Keeps what the sheet says: a new note, or the memo of one that is there. */
 export async function saveSheet(
-  { endpoint, externalKey }: { endpoint: string; externalKey?: string },
+  { endpoint, externalKey }: Target,
   sheet: OpenSheet,
   note: string,
 ): Promise<SheetResult> {

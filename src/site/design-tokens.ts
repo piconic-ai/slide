@@ -113,14 +113,6 @@ export const designTokensCss = `:root {
   --on: #ffd23c;
   --stage: ${stageColors.stage};
 
-  /* The colors of a sticky note, at its folded corner alone, and its edge. */
-  --note-edge: #d0d0d0;
-  --note-red: #ff8f8f;
-  --note-orange: #ffb36b;
-  --note-yellow: #ffdf5c;
-  --note-green: #8fdc9a;
-  --note-navy: #8fb8ff;
-
   /* Type — headings, names and buttons in the faces of the service, what is
      read or written in the device's own. */
   --font-head: ${HEAD_FONTS};

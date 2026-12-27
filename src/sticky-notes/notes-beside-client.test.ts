@@ -96,7 +96,6 @@ test('F48-AC112: Given the first note or the last, When it comes or goes, Then t
 const note: ViewerNote = {
   id: 'a',
   page: 9,
-  color: 'yellow',
   marked: false,
   note: 'Memo',
   createdAt: 1,

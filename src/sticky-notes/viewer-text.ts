@@ -6,7 +6,6 @@ const tabEn = (page: number) => 'To the note on page ' + page
 export const stickyText = messages({
   ja: {
     actions: '付箋の操作',
-    copy: 'テキストをコピー',
     copied: 'コピーしました',
     copyFailed: 'コピーできませんでした',
     tab: tabJa,
@@ -22,11 +21,9 @@ export const stickyText = messages({
     copyNote: 'コピー',
     noMemo: 'メモのない付箋',
     remove: '削除',
-    deleteNote: '付箋を削除',
     noteDeleted: '付箋を削除しました',
     undo: '元に戻す',
     deleteFailed: '付箋を削除できませんでした。',
-    loadError: '付箋を読み込めませんでした。',
     changeError: '変更を保存できませんでした。',
     label: '付箋',
     stick: '貼る',
@@ -37,8 +34,6 @@ export const stickyText = messages({
     title: (page: number | null) =>
       page === null ? 'このスライドに付箋を貼る' : page + ' ページに付箋を貼る',
     placeholder: '付箋に自分だけのメモ',
-    palette: '付箋の色',
-    colors: { red: '赤', orange: '橙', yellow: '黄', green: '緑', navy: '青' },
     memoLabel: 'メモ',
     close: '閉じる',
     savedShort: '保存しました',
@@ -50,7 +45,6 @@ export const stickyText = messages({
   },
   en: {
     actions: 'Note actions',
-    copy: 'Copy text',
     copied: 'Copied',
     copyFailed: 'Could not copy text',
     tab: tabEn,
@@ -66,11 +60,9 @@ export const stickyText = messages({
     copyNote: 'Copy',
     noMemo: 'A note without a memo',
     remove: 'Delete',
-    deleteNote: 'Delete note',
     noteDeleted: 'Note deleted',
     undo: 'Undo',
     deleteFailed: 'Could not delete the note.',
-    loadError: 'Could not load notes.',
     changeError: 'Could not save the change.',
     label: 'Note',
     stick: 'Stick',
@@ -83,14 +75,6 @@ export const stickyText = messages({
         ? 'Stick a note on these slides'
         : 'Stick a note on page ' + page,
     placeholder: 'Write a private memo',
-    palette: 'Note color',
-    colors: {
-      red: 'Red',
-      orange: 'Orange',
-      yellow: 'Yellow',
-      green: 'Green',
-      navy: 'Blue',
-    },
     memoLabel: 'Memo',
     close: 'Close',
     savedShort: 'Saved',

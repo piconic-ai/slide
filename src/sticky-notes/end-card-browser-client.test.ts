@@ -1,7 +1,15 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { answerSettled } from './sticky-settle'
 import { bindEndCard } from './end-card-browser-client'
+import { deleteFixture } from './test-pending-delete'
 
+const view = () => ({
+  setUrl: vi.fn(),
+  setSlide: vi.fn(),
+  setFollowing: vi.fn(),
+  setLength: vi.fn(),
+  setSaid: vi.fn(),
+})
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
@@ -54,22 +62,13 @@ test('F48-AC33/38/42/74: Given a signed-out viewer, when events open and dismiss
   const card = bindEndCard(
     { url, endpoint: null, handle: 'alice' },
     () => root as unknown as HTMLElement,
-    {
-      deletes: vi.fn(),
-      open: () => open,
-      setOpen: (value) => {
-        open = value
-      },
-      setColor: vi.fn(),
-      setReady: vi.fn(),
-      setHasNote: vi.fn(),
-      setSaved: vi.fn(),
-      setUrl: vi.fn(),
-      setSlide: vi.fn(),
-      setError: vi.fn(),
-    },
     vi.fn(),
-    setLength,
+    {
+      ...view(),
+      open: () => open,
+      setOpen: (value) => (open = value),
+      setLength,
+    },
   )
   card.mount()
   await vi.advanceTimersByTimeAsync(1000)
@@ -84,7 +83,8 @@ test('F48-AC33/38/42/74: Given a signed-out viewer, when events open and dismiss
   await vi.advanceTimersByTimeAsync(0)
   expect(open).toBe(true)
   expect(root.focus).toHaveBeenCalledOnce()
-  expect(memo.value).toBe('')
+  // A guest has no memo to show.
+  expect(memo.value).toBe('previous')
   expect(viewer.toggleAttribute).toHaveBeenLastCalledWith(
     'data-end-card-open',
     true,
@@ -94,16 +94,14 @@ test('F48-AC33/38/42/74: Given a signed-out viewer, when events open and dismiss
       key,
     }) as KeyboardEvent
   card.memoKey(key('Tab'))
-  card.colorKey(key('Tab'))
   expect(prompt.click).not.toHaveBeenCalled()
   card.memoKey(key('a'))
   card.memoKey(key('Enter'))
   card.memoKey(key('Backspace'))
-  card.colorKey(key('ArrowRight'))
-  expect(prompt.click).toHaveBeenCalledTimes(4)
+  expect(prompt.click).toHaveBeenCalledTimes(3)
   // Typing keeps the count under the memo current, even when it asks to log in.
   memo.value = '😀a'
-  card.input(new Event('input', { cancelable: true }), 'red')
+  card.written(new Event('input', { cancelable: true }))
   expect(setLength).toHaveBeenLastCalledWith(2)
   doc.dispatchEvent(key('Escape'))
   expect(open).toBe(false)
@@ -163,22 +161,8 @@ test('F48-AC38: Given an open end card, When reading fullscreen starts and ends,
   const card = bindEndCard(
     { url, endpoint: null, handle: 'alice' },
     () => root as unknown as HTMLElement,
-    {
-      deletes: vi.fn(),
-      open: () => open,
-      setOpen: (value) => {
-        open = value
-      },
-      setColor: vi.fn(),
-      setReady: vi.fn(),
-      setHasNote: vi.fn(),
-      setSaved: vi.fn(),
-      setUrl: vi.fn(),
-      setSlide: vi.fn(),
-      setError: vi.fn(),
-    },
     vi.fn(),
-    vi.fn(),
+    { ...view(), open: () => open, setOpen: (value) => (open = value) },
   )
   card.mount()
   await vi.advanceTimersByTimeAsync(1000)
@@ -193,4 +177,94 @@ test('F48-AC38: Given an open end card, When reading fullscreen starts and ends,
   expect(open).toBe(true)
   card.cleanup()
   expect(classChanged).toBeUndefined()
+})
+
+test('F48-AC124, F48-AC119: Given a signed-in reader on the last page, When they write on the card and empty it, Then the notes beside the slides are told of the note, and of its deletion the way they hear of all others, and the card hears of theirs', async () => {
+  vi.useFakeTimers()
+  const field = { value: 'of before' }
+  const viewer = Object.assign(new EventTarget(), {
+    dataset: { currentSlide: '/talk', slideTotal: '1' },
+    querySelector: () => null,
+    toggleAttribute: vi.fn(),
+  })
+  const root = {
+    closest: () => viewer,
+    querySelector: (selector: string) =>
+      selector === 'textarea' ? field : null,
+    focus: vi.fn(),
+  }
+  vi.stubGlobal(
+    'MutationObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
+  vi.stubGlobal('HTMLElement', class {})
+  vi.stubGlobal(
+    'document',
+    Object.assign(new EventTarget(), {
+      documentElement: { classList: { contains: () => false } },
+      querySelector: () => null,
+    }),
+  )
+  vi.stubGlobal('window', globalThis)
+  vi.stubGlobal('location', { href: 'https://example.org/talk' })
+  const fetched = vi.fn(async (_url: string, init: RequestInit) =>
+    Response.json({
+      note: {
+        ...JSON.parse(String(init.body)),
+        id: 'one',
+        kind: 'deck',
+        page: 1,
+        marked: false,
+        createdAt: 1,
+      },
+    }),
+  )
+  vi.stubGlobal('fetch', fetched)
+  const { store, commit } = deleteFixture()
+  const gone = new Set<string>()
+  store.subscribe((id) => id && gone.add(id))
+  const isRemoved = (id: string) => store.isPending(id) || gone.has(id)
+  const told = vi.fn()
+  viewer.addEventListener('sticky-note-saved', (event) =>
+    told((event as CustomEvent).detail.note.note),
+  )
+  let open = false
+  const seen = { ...view(), open: () => open }
+  const card = bindEndCard(
+    { url: 'https://example.org/talk', endpoint: '/notes', handle: 'alice' },
+    () => root as unknown as HTMLElement,
+    () => ({ ...store, isRemoved }) as never,
+    { ...seen, setOpen: (value) => void (open = value) },
+  )
+  card.mount()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(open).toBe(true)
+  expect(field.value).toBe('')
+  field.value = 'A memo'
+  card.written(new Event('input'))
+  await vi.advanceTimersByTimeAsync(700)
+  expect(told.mock.calls).toEqual([['A memo']])
+  expect(seen.setSaid).toHaveBeenLastCalledWith('savedShort')
+  field.value = ''
+  card.written(new Event('input'))
+  card.keep()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(commit).toHaveBeenCalledExactlyOnceWith('one', { keepalive: true })
+  expect(fetched).toHaveBeenCalledOnce()
+
+  field.value = 'Another'
+  card.written(new Event('input'))
+  card.keep()
+  await vi.advanceTimersByTimeAsync(0)
+  gone.clear()
+  store.remove({ id: 'one', page: 1 })
+  expect(field.value).toBe('')
+  store.undo('one')
+  expect(field.value).toBe('Another')
+  card.cleanup()
+  store.remove({ id: 'one', page: 1 })
+  expect(field.value).toBe('Another')
 })

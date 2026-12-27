@@ -29,7 +29,7 @@ test.each([
   [true, 'card', true],
   [false, 'memo', false],
 ] as const)(
-  'F48-AC128: Given the card of the last page open %s with its %s to write on, When the button of the note is pressed, Then the card takes the focus: %s',
+  'F48-AC139: Given the card of the last page open %s with its %s to write on, When the button of the note is pressed, Then the card takes the focus: %s',
   (isOpen, there, taken) => {
     const focus = vi.fn()
     const viewer = {
