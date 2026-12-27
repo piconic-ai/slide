@@ -482,6 +482,7 @@ erDiagram
         INTEGER updated_at
         TEXT draft_body "CHECK"
         INTEGER revision "CHECK"
+        INTEGER first_published_at
     }
     citations {
         TEXT deployment_id PK, FK

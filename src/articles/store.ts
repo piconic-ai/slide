@@ -12,6 +12,7 @@ const rowSchema = z.object({
   status: z.enum(['draft', 'published']),
   createdAt: z.number().int(),
   updatedAt: z.number().int(),
+  firstPublishedAt: z.number().int().nullable(),
 })
 
 /** The article under a deck. */
@@ -30,6 +31,7 @@ export async function readArticle(
       status: articles.status,
       createdAt: articles.created_at,
       updatedAt: articles.updated_at,
+      firstPublishedAt: articles.first_published_at,
     })
     .from(articles)
     .where(eq(articles.deck_id, deckId))
@@ -82,7 +84,8 @@ async function replaceCitations(
 /**
  * Keeps the article's text in the given state and holds no pending edit: a
  * draft, or a publication with these links (a draft holds none). The first
- * write makes the article; later ones keep when it was made.
+ * write makes the article; later ones keep when it was made, and when it was
+ * published for the first time.
  *
  * Every write is one statement that names the deck and holds only while the
  * deck is not deleted, so a deletion that lands first leaves no row. With
@@ -120,6 +123,9 @@ export async function keepArticle(
             status: sql<string>`${status}`.as('status'),
             created_at: sql<number>`${now}`.as('created_at'),
             updated_at: sql<number>`${now}`.as('updated_at'),
+            first_published_at: sql<
+              number | null
+            >`${status === 'published' ? now : null}`.as('first_published_at'),
           })
           .from(decks)
           .where(and(liveDeckOf(deckId), creating ? undefined : sql`0`)),
@@ -133,6 +139,10 @@ export async function keepArticle(
         status,
         updated_at: now,
         revision: sql`${articles.revision} + 1`,
+        // One that readers saw already was published at a time nobody kept.
+        ...(status === 'published' && {
+          first_published_at: sql`CASE WHEN ${articles.status} = 'draft' THEN coalesce(${articles.first_published_at}, ${now}) ELSE ${articles.first_published_at} END`,
+        }),
       })
       .where(
         and(
@@ -189,6 +199,9 @@ export async function autosaveArticle(
             status: sql<string>`'draft'`.as('status'),
             created_at: sql<number>`${now}`.as('created_at'),
             updated_at: sql<number>`${now}`.as('updated_at'),
+            first_published_at: sql<number | null>`NULL`.as(
+              'first_published_at',
+            ),
           })
           .from(decks)
           .where(liveDeckOf(deckId)),

@@ -843,6 +843,8 @@ export const articles = sqliteTable(
       .default('draft'),
     created_at: integer().notNull(),
     updated_at: integer().notNull(),
+    /** Null as well for one published before migrations/0099. */
+    first_published_at: integer(),
   },
   (table) => [
     check('article_body_length', sql`length(${table.body}) <= 50000`),

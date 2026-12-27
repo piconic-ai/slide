@@ -121,6 +121,43 @@ test.each([
   },
 )
 
+test('F54-AC6: Given an article, When it is drafted, published, edited, updated, stopped and published again, Then it keeps when it was first published', async () => {
+  const at = async () => (await readArticle(db, 'talk'))?.firstPublishedAt
+  const keep = async (status: 'draft' | 'published', now: number) =>
+    keepArticle(db, {
+      deckId: 'talk',
+      body: 'p' + now,
+      status,
+      citations: [],
+      now,
+      expectedRevision: (await readArticle(db, 'talk'))?.revision ?? null,
+    })
+  const known = async () => (await readArticle(db, 'talk'))!.revision
+  await autosaveArticle(db, { deckId: 'talk', body: 'a', known: null, now: 1 })
+  expect(await at()).toBeNull()
+  await keep('published', 10)
+  expect(await at()).toBe(10)
+  await autosaveArticle(db, {
+    deckId: 'talk',
+    body: 'e',
+    known: await known(),
+    now: 20,
+  })
+  await keep('published', 30)
+  expect(await at()).toBe(10)
+  await unpublishArticle(db, { deckId: 'talk', known: await known(), now: 40 })
+  await keep('published', 50)
+  expect(await at()).toBe(10)
+})
+
+test('F54-AC6: Given an article made published in one write, or published before its first day was kept, When it is read and updated, Then the first has its day and the other none', async () => {
+  await setUp('published')
+  expect((await readArticle(db, 'talk'))?.firstPublishedAt).toBe(1)
+  await orm.update(articles).set({ first_published_at: null })
+  await run('update', 'x')
+  expect((await readArticle(db, 'talk'))?.firstPublishedAt).toBeNull()
+})
+
 test('F26-AC49: Given a published article, When the edit is autosaved, Then the revision grows with each write and the published text never moves', async () => {
   await setUp('published')
   const first = await readArticle(db, 'talk')

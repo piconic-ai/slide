@@ -212,6 +212,7 @@ export async function readSlideInfo(
     events: facts.events,
     article: facts.article && {
       status: facts.article.status,
+      firstPublishedAt: facts.article.firstPublishedAt,
       updatedAt: facts.article.updatedAt,
       hasUnpublishedEdit: facts.article.draftBody !== null,
     },

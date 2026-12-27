@@ -23,6 +23,7 @@ const input = (patch: Partial<SlideInfoInput> = {}): SlideInfoInput => ({
   events: [{ service: 'connpass', name: 'Meetup', ref: '123' }],
   article: {
     status: 'published',
+    firstPublishedAt: 1_700_000_100,
     updatedAt: 1_700_000_200,
     hasUnpublishedEdit: true,
   },
