@@ -274,14 +274,20 @@ test('F53-AC4: Given a cover that the list shows translated, When its slide is p
 test.each([
   [
     'comes back to the list as the browser kept it',
-    () =>
-      window.dispatchEvent(
-        new PageTransitionEvent('pageshow', { persisted: true }),
-      ),
+    () => {
+      const tell = (name: string) =>
+        window.dispatchEvent(new PageTransitionEvent(name, { persisted: true }))
+      tell('pagehide')
+      // Safari on a phone has it at the top as it is shown again.
+      window.scrollTo(0, 0)
+      tell('pageshow')
+    },
   ],
   [
     'stops the browser from leaving',
-    () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })),
+    () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    },
   ],
 ] as const)(
   'F53-AC8, F53-AC11: Given a slide that was opened from a list scrolled down, When the reader %s, Then the slide goes back to its cover, and the list is where and as it was',
@@ -302,13 +308,15 @@ test.each([
     expect(
       await page.locator('.opening').evaluate((over) => {
         const slide = over.querySelector('.stage')!
-        const ends = slide.getAnimations()[0]!.effect as KeyframeEffect
-        return [
-          (over as HTMLElement).inert,
-          ends.getKeyframes().at(-1)!.transform,
-        ]
+        const cover = document.querySelectorAll('a.slide')[1]!
+        slide.getAnimations()[0]!.finish()
+        const [ends, at] = [slide, cover.firstElementChild!].map((part) => {
+          const { left, top, width, height } = part.getBoundingClientRect()
+          return [left, top, width, height].map(Math.round)
+        })
+        return [(over as HTMLElement).inert, String(ends) === String(at)]
       }),
-    ).toEqual([true, expect.stringMatching(/^translate\(.+\) scale\(.+\)$/)])
+    ).toEqual([true, true])
     await expect.poll(() => away(page), POLL).toEqual(nothing)
     expect(await card.boundingBox()).toEqual(before)
     expect(await page.evaluate(() => window.scrollY)).toBe(300)

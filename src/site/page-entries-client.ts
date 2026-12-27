@@ -67,13 +67,21 @@ const takeOver = () => {
 }
 if (isOurs()) window.scrollTo(0, placeHere())
 let isReadAnew = false
+/** How the document was left, for when the browser shows it again as it is. */
+let leftBehind = { place: 0, wasOurs: false }
 window.addEventListener('pagehide', () => {
+  leftBehind = { place: window.scrollY, wasOurs: isOurs() }
   if (!isOurs() || isReadAnew) return
   keepPlace()
   history.scrollRestoration = 'auto'
 })
+// Safari on a phone puts the page back to its place only once it has drawn it at
+// the top, and not at all where the document takes over meanwhile. So it is put
+// there at once, before a slide goes back to its cover (open-slide-client.ts).
 window.addEventListener('pageshow', ({ persisted }) => {
-  if (persisted) takeOver()
+  if (!persisted) return
+  window.scrollTo(0, leftBehind.place)
+  if (leftBehind.wasOurs) takeOver()
 })
 // A phone may drop a page that is out of sight without another word.
 document.addEventListener('visibilitychange', () => {
@@ -98,6 +106,12 @@ export function readAnew() {
   isReadAnew = true
   takeOver()
   location.reload()
+}
+
+/** The same for a page that the browser kept, at the place where it was left. */
+export function readKeptAnew() {
+  keepPlace()
+  readAnew()
 }
 
 /** Where the page on screen was when the one asked for had come. */
