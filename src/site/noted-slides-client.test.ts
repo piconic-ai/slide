@@ -20,12 +20,12 @@ const signIn = (login: string | null) =>
     'slide:session',
     JSON.stringify(login ? { signedIn: true, login } : { signedIn: false }),
   )
-const answering = (...answers: (string[] | null)[]) => {
+const answering = (...answers: (unknown[] | number)[]) => {
   const fetched = vi.fn(async (_url: string) => {
-    const slides = answers.shift()
-    return slides
-      ? Response.json({ slides })
-      : new Response(null, { status: 503 })
+    const answer = answers.shift()
+    return typeof answer === 'number'
+      ? new Response(null, { status: answer })
+      : Response.json({ slides: answer })
   })
   vi.stubGlobal('fetch', fetched)
   return fetched
@@ -74,7 +74,7 @@ test('F53-AC11: Given slides that were opened from a list, When the first note i
 })
 
 test('Given what was asked a moment ago, When a list asks again, Then the service is spared for ten minutes, also where it did not answer, and not when only the page of some slides told of theirs', async () => {
-  const fetched = answering(null, ['/@speaker/talk'])
+  const fetched = answering(503, ['/@speaker/talk'])
   rememberNoted('/@speaker/other', true)
   await learnNoted()
   await learnNoted()
@@ -127,4 +127,57 @@ test('Given a tab that can keep nothing, When any of it is done, Then nothing is
   forgetNoted()
   expect(isNoted('/@speaker/talk')).toBe(false)
   expect(fetched).not.toHaveBeenCalled()
+})
+
+test('F53-AC13: Given a session that ended elsewhere, When a list asks, Then what the tab knew is gone, but not what it knows of somebody who signed in meanwhile', async () => {
+  const fetched = answering(['/@speaker/talk'], 401)
+  await learnNoted()
+  vi.advanceTimersByTime(10 * 60 * 1000)
+  await learnNoted()
+  expect(sessionStorage.getItem(NOTED_SLIDES)).not.toContain('/@speaker')
+  // Every cover that is pointed at would ask again.
+  await learnNoted()
+  expect(fetched).toHaveBeenCalledTimes(2)
+  vi.advanceTimersByTime(10 * 60 * 1000)
+  const late = Promise.withResolvers<Response>()
+  fetched.mockReturnValueOnce(late.promise)
+  const asked = learnNoted()
+  signIn('rin')
+  rememberNoted('/@speaker/other', true)
+  late.resolve(new Response(null, { status: 401 }))
+  await asked
+  expect(isNoted('/@speaker/other')).toBe(true)
+})
+
+const whole = { of: 'mei', at: Date.now(), slides: ['/@speaker/talk'] }
+test.each([
+  ['no JSON', '{'],
+  ['nothing of it', '{}'],
+  ['another kind of thing', '3'],
+  ['words in place of the slides', { ...whole, slides: '/@speaker/talk-2' }],
+  ['no time', { ...whole, at: undefined }],
+  ['slides without an address', { ...whole, slides: ['/@speaker/talk', 3] }],
+  ['those of nobody', { ...whole, of: null }],
+])(
+  'Given a tab that holds %s, When a slide is looked for, Then nothing is known, and the service is asked',
+  async (_, held) => {
+    sessionStorage.setItem(
+      NOTED_SLIDES,
+      typeof held === 'string' ? held : JSON.stringify(held),
+    )
+    expect(isNoted('/@speaker/talk')).toBe(false)
+    signIn(null)
+    expect(isNoted('/@speaker/talk')).toBe(false)
+    signIn('mei')
+    const fetched = answering(['/@speaker/talk'])
+    await learnNoted()
+    expect(fetched).toHaveBeenCalledOnce()
+    expect(isNoted('/@speaker/talk')).toBe(true)
+  },
+)
+
+test('Given an answer that is no list of slides, When it comes, Then it is not kept', async () => {
+  answering([1])
+  await learnNoted()
+  expect(JSON.parse(sessionStorage.getItem(NOTED_SLIDES)!).slides).toEqual([])
 })

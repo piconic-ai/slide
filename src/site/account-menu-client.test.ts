@@ -6,6 +6,7 @@ import {
   readSession,
   SESSION_HINT_KEY,
 } from './account-menu-client'
+import { NOTED_SLIDES } from './noted-slides-client'
 
 afterEach(() => vi.unstubAllGlobals())
 const member = {
@@ -122,6 +123,20 @@ test('on a refused read, keeps the previous account, and offers sign-in after a 
     )
     h.dispose()
   }
+})
+test('F53-AC13: Given a session that ended elsewhere, When the service says so, Then what the tab knew of the notes is gone, and it stays while the reader is signed in', async () => {
+  const removeItem = vi.fn()
+  vi.stubGlobal('sessionStorage', { removeItem })
+  const h = header(JSON.stringify(member))
+  h.read.resolve(member)
+  await h.host.slideSession
+  expect(removeItem).not.toHaveBeenCalled()
+  h.dispose()
+  const ended = header(JSON.stringify(member))
+  ended.read.resolve({ signedIn: false })
+  await ended.host.slideSession
+  expect(removeItem).toHaveBeenCalledExactlyOnceWith(NOTED_SLIDES)
+  ended.dispose()
 })
 test('ending a session suppresses duplicate submissions and late reads, then forgets the hint and reloads the page', async () => {
   const h = header(JSON.stringify(member))
