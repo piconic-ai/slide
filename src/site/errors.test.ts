@@ -45,6 +45,36 @@ test('Given an unknown page, When requested, Then a strict, uncached 404 page is
   )
 })
 
+test.each([
+  ['/no-such-page', 'ページが見つかりません', '/', 'トップページへ'],
+  ['/@nobody', 'このページは見つかりません', '/', 'トップページへ'],
+  ['/@nobody/talk', 'この資料は公開されていません', '/', 'トップページへ'],
+  [
+    '/my/slides/none',
+    'スライドが見つかりません',
+    '/my/slides',
+    'スライドの管理へ',
+  ],
+])(
+  'F03-AC261: Given %s, which leads nowhere, When it is opened, Then the mark has "%s" on its slide, and one way on',
+  async (path, title, href, name) => {
+    const cookie = await signIn(env)
+    const response = await server.fetch(
+      new Request(TEST_ORIGIN + path, { headers: { Cookie: cookie } }),
+      env,
+    )
+    expect(response.status).toBe(404)
+    const page = await response.text()
+    const poster = page
+      .slice(page.indexOf('class="dead-end"'))
+      .split('</main>')[0]!
+    expect(poster).toContain(`<h1>${title}</h1>`)
+    expect(poster.match(/<a [^>]*>[^<]*<\/a>/g)).toEqual([
+      `<a class="button-primary" href="${href}">${name}</a>`,
+    ])
+  },
+)
+
 test('Given an unknown API path, When requested, Then the 404 is JSON', async () => {
   const response = await get('/api/no-such-thing')
   expect(response.status).toBe(404)

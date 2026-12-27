@@ -220,6 +220,47 @@ test.each(PAGES)(
   20000,
 )
 
+test('F03-AC261: Given addresses that lead nowhere on a 320px screen, When they open in either language, Then the words are on the slide between the two discs, and nothing runs past the screen', async () => {
+  const page = await open('/no-such-page', 320, true)
+  try {
+    for (const path of [
+      '/no-such-page',
+      '/@nobody',
+      '/@owner/none',
+      '/my/slides/none',
+    ])
+      for (const lang of ['ja', 'en']) {
+        await page.goto(`${TEST_ORIGIN}${path}?lang=${lang}`)
+        const seen = await page.evaluate(() => {
+          const box = (element: Element) => element.getBoundingClientRect()
+          const mark = box(document.querySelector('.dead-end-mark > svg')!)
+          const words = [...document.querySelectorAll('.dead-end-sheet > *')]
+          return {
+            scrollWidth: document.documentElement.scrollWidth,
+            // The mark is 34 by 27, and the slide in its middle 16 by 9.
+            slide: {
+              left: mark.left + (mark.width * 9) / 34,
+              right: mark.right - (mark.width * 9) / 34,
+              top: mark.top + mark.height / 3,
+              bottom: mark.bottom - mark.height / 3,
+            },
+            words: words.map((word) => box(word).toJSON() as DOMRect),
+          }
+        })
+        expect(seen.scrollWidth).toBe(320)
+        expect(seen.slide.left).toBeGreaterThanOrEqual(0)
+        for (const word of seen.words) {
+          expect(word.left).toBeGreaterThan(seen.slide.left)
+          expect(word.right).toBeLessThan(seen.slide.right)
+          expect(word.top).toBeGreaterThanOrEqual(seen.slide.top)
+          expect(word.bottom).toBeLessThanOrEqual(seen.slide.bottom)
+        }
+      }
+  } finally {
+    await page.close()
+  }
+}, 20000)
+
 test('F03-AC38 F03-AC252: Given a row of the list of slides at 1280px and 375px, When it settles, Then the name and “edit” are each at least 44px tall to press, and stand with the state in the line of the cover, or on a phone beside it one under the other', async () => {
   const page = await settled('/my/slides', 1280, true)
   await atBothWidths(page, async (width) => {

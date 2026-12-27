@@ -76,7 +76,7 @@ export const signInPrompt = (lang: Lang, to?: string) =>
 
 const deckText = messages({
   ja: {
-    decks: 'スライド一覧',
+    decks: 'スライドの管理へ',
     notFoundTitle: '見つかりません',
     notFound: 'スライドが見つかりません',
     deleteFailedTitle: '削除できませんでした',
@@ -84,7 +84,7 @@ const deckText = messages({
     backToDeck: 'スライドに戻る',
   },
   en: {
-    decks: 'Your slides',
+    decks: 'Go to your slides',
     notFoundTitle: 'Not found',
     notFound: 'Slides not found',
     deleteFailedTitle: 'Could not delete',
@@ -97,4 +97,5 @@ const deckText = messages({
 /** Page titles of the deck pages. */
 export const deckTitles = (lang: Lang) => deckText[lang]
 
-export const notFoundBody = (lang: Lang) => missingDeckContent(deckText[lang])
+export const notFoundBody = (lang: Lang) =>
+  missingDeckContent(deckText[lang], lang)

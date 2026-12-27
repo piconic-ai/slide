@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { routeOf } from '@/zero/shared'
+import { deadEnd } from './dead-end'
 import { messages, type Lang } from './i18n'
 
 /**
@@ -24,37 +24,28 @@ const apiMessages: Readonly<Record<ErrorKind, string>> = {
   server_error: 'Internal error; retry later',
 }
 
-type ErrorText = Readonly<{ title: string; message: string }>
+type ErrorText = Readonly<{ title: string; note: string }>
 
-const text = messages<{
-  pages: Readonly<Record<ErrorKind, ErrorText>>
-  top: string
-}>({
+const text = messages<Readonly<Record<ErrorKind, ErrorText>>>({
   ja: {
-    pages: {
-      not_found: {
-        title: 'ページが見つかりません',
-        message: 'URL が正しいか確かめてください。',
-      },
-      server_error: {
-        title: 'エラーが発生しました',
-        message: '時間をおいて、もう一度お試しください。',
-      },
+    not_found: {
+      title: 'ページが見つかりません',
+      note: 'URL が正しいか確かめてください。',
     },
-    top: 'トップページへ',
+    server_error: {
+      title: 'エラーが発生しました',
+      note: '時間をおいて、もう一度お試しください。',
+    },
   },
   en: {
-    pages: {
-      not_found: {
-        title: 'Page not found',
-        message: 'Check that the URL is correct.',
-      },
-      server_error: {
-        title: 'Something went wrong',
-        message: 'Please wait a moment and try again.',
-      },
+    not_found: {
+      title: 'Page not found',
+      note: 'Check that the URL is correct.',
     },
-    top: 'Go to the top page',
+    server_error: {
+      title: 'Something went wrong',
+      note: 'Please wait a moment and try again.',
+    },
   },
 })
 
@@ -66,20 +57,6 @@ export const errorJson = (kind: ErrorKind) => ({
 })
 
 export function errorContent(kind: ErrorKind, lang: Lang) {
-  const t = text[lang]
-  const { title, message } = t.pages[kind]
-  return {
-    title,
-    body: (
-      <div class="error-block">
-        <h1>{title}</h1>
-        <p>{message}</p>
-        <p>
-          <a class="button-primary" href={routeOf('GET /')}>
-            {t.top}
-          </a>
-        </p>
-      </div>
-    ),
-  }
+  const page = text[lang][kind]
+  return { title: page.title, body: deadEnd(page, lang) }
 }
