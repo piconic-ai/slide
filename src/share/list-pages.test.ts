@@ -156,8 +156,13 @@ test('Given no public decks, When the recent decks are requested, Then the list 
   expect((await recentDecks()).decks).toEqual([])
 })
 
-test('F21-AC71: Given slides of two authors, When the profile of one is opened, Then theirs that are public stand there as covers, the newest first', async () => {
-  await seedPublic(db, 'old', 100, 'Old talk')
+test('F21-AC71: Given slides of two authors, When the profile of one is opened, Then theirs that are public stand there as covers, the one last made public first', async () => {
+  // It was mended after the newer one was published, and keeps its place.
+  await seedPublic(db, 'old', 300, 'Old talk')
+  await orm
+    .update(decks)
+    .set({ first_published_at: 100 })
+    .where(eq(decks.id, 'old'))
   await seedPublic(db, 'theirs', 150, 'Theirs', OTHER_ID)
   const version = await seedPublic(db, 'new', 200, 'New talk')
   await seedHidden()
