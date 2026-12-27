@@ -3,6 +3,7 @@ import { routeOf } from '@/zero/shared'
 import { ActivityDays } from '@/components/ActivityDays'
 import { ActivityHead } from '@/components/ActivityHead'
 import { EmptyState } from '@/components/EmptyState'
+import { NoteUndoToast } from '@/components/NoteUndoToast'
 import { accountText } from '../site/account-text'
 import type { Lang } from '../site/i18n'
 import type { MoreDays } from './activity-client'
@@ -74,10 +75,13 @@ export function activityBody(
           query={query}
           first={days}
           memos={showsMemos(query)}
-        />
+        >
+          {noneOfThem(query, lang)}
+        </ActivityDays>
       ) : (
         noneOfThem(query, lang)
       )}
+      <NoteUndoToast lang={lang} />
     </div>
   )
 }

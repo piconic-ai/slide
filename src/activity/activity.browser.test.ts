@@ -7,6 +7,7 @@ import {
   OWNER_ID,
   seedPublic,
   signIn,
+  TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
 import { createStickyNote } from '../sticky-notes/store'
@@ -18,12 +19,13 @@ const env = testEnv(platform.env)
 const DAY = 24 * 60 * 60
 let browser: Browser
 let cookie: string
+let other: string
 
 /** Eleven days with a note on each, and three slides on the newest. */
 beforeAll(async () => {
   await applyMigrations(env.DB)
   cookie = await signIn(env)
-  await signIn(env, 'speaker', { id: INVITED_ID })
+  other = await signIn(env, 'speaker', { id: INVITED_ID })
   const newest = Math.floor(Date.now() / 1000)
   for (const [n, deckId] of ['one', 'two', 'three'].entries())
     await seedPublic(env.DB, deckId, n + 1, `Slides ${deckId}`, INVITED_ID)
@@ -44,6 +46,16 @@ beforeAll(async () => {
     )
   await note('two', 1, 0, '')
   await note('three', 1, 0, 'ひとこと')
+  // Another person's: two on slides that are gone, on a day of their own, and one
+  // that can be opened.
+  for (const [n, deckId] of ['gone', 'gone', 'one'].entries())
+    await createStickyNote(env.DB, {
+      id: `other-${n}`,
+      userId: INVITED_ID,
+      deck: { deckId, slug: deckId, title: 'Gone', authorHandle: 'nobody' },
+      input: { note: `Memo ${n}`, page: n + 1, color: 'yellow' },
+      now: newest - (deckId === 'gone' ? 2 * DAY : 0),
+    })
   browser = await openTestBrowser(chromium)
 }, 60_000)
 afterAll(async () => {
@@ -109,6 +121,69 @@ test('F54-AC10, F54-AC12, F54-AC13, F54-AC17: Given eleven days of notes on a ph
     await expect.poll(() => days(page)).toBe(11)
     await expect.poll(place).toBe(before)
     expect(await pressed()).toBe('true')
+  } finally {
+    await context.close()
+  }
+}, 60_000)
+
+test('F54-AC14: Given two notes on slides that are gone, When both are deleted from their menus and then brought back, Then the menu stands over the page by its button, their day goes with the last and comes back, and what is not brought back stays away', async () => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 640 },
+  })
+  try {
+    const { page } = await openPage(browser, env, '/my/activity?kind=notes', {
+      context,
+      cookie: other,
+    })
+    const buttons = page.getByRole('button', { name: '付箋の操作' })
+    const menu = page.locator('.dropdown-menu:popover-open')
+    const focused = () =>
+      page.evaluate(() => document.activeElement?.textContent)
+    expect(await buttons.count()).toBe(2)
+    await buttons.last().scrollIntoViewIfNeeded()
+    await buttons.last().click()
+    await expect.poll(focused).toBe('コピー')
+    const [box, by] = [
+      (await menu.boundingBox())!,
+      (await buttons.last().boundingBox())!,
+    ]
+    expect(Math.round(box.x + box.width)).toBe(Math.round(by.x + by.width))
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.y + box.height).toBeLessThanOrEqual(640)
+    await page.keyboard.press('End')
+    expect(await focused()).toBe('削除')
+    await page.keyboard.press('Escape')
+    expect(await menu.count()).toBe(0)
+    await expect.poll(focused).toBe('⋯')
+
+    const day = page.locator('.day').last()
+    const deleted = page.waitForResponse(
+      (answer) => answer.request().method() === 'DELETE' && answer.ok(),
+    )
+    for (let left = 2; left > 0; left--) {
+      expect(await day.isVisible()).toBe(true)
+      await buttons.first().click()
+      await page.getByRole('menuitem', { name: '削除' }).click()
+      await expect.poll(() => buttons.count()).toBe(left - 1)
+    }
+    expect(await day.isVisible()).toBe(false)
+    expect(await page.locator('.activity-none').isVisible()).toBe(false)
+    // On from the day that is left.
+    expect(await page.locator('.day h2:focus').count()).toBe(1)
+    await page.getByRole('button', { name: '元に戻す' }).click()
+    await expect.poll(() => day.isVisible()).toBe(true)
+    expect(await buttons.count()).toBe(1)
+    // The time to bring the other one back is over.
+    await deleted
+    await page.goto(TEST_ORIGIN + '/my/activity?q=Memo+1')
+    await expect.poll(() => buttons.count()).toBe(1)
+    // The one that was brought back is the last that the words find.
+    await buttons.click()
+    await page.getByRole('menuitem', { name: '削除' }).click()
+    await expect
+      .poll(() => page.locator('.activity').innerText())
+      .toContain('「Memo 1」を含むものはありません。')
+    expect(await page.locator('.day:visible').count()).toBe(0)
   } finally {
     await context.close()
   }

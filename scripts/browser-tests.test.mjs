@@ -21,7 +21,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
  */
 const KNOWN = {
   'scripts/preview.browser.test.ts': 1,
-  'src/activity/activity.browser.test.ts': 1,
+  'src/activity/activity.browser.test.ts': 2,
   'src/articles/article-frame-notice.browser.test.ts': 1,
   'src/articles/article-frame-stream.browser.test.ts': 4,
   'src/articles/article-frame-translation.browser.test.ts': 1,
