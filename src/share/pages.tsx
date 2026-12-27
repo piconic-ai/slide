@@ -1,6 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
+import { deadEnd } from '../site/dead-end'
 import { loginPrompt } from '../site/login-prompt'
 import type { Context } from 'hono'
 import { servicePage } from '../site/service-page'
@@ -767,15 +768,18 @@ export type UnavailableKind = 'deck' | 'profile'
  * for an account an operator suspended.
  */
 export const unavailablePage = (c: Context, kind: UnavailableKind = 'deck') => {
-  const t = text[langOf(c)]
+  const lang = langOf(c)
+  const t = text[lang]
   const profile = kind === 'profile'
   return servicePage(
     c,
     profile ? t.profileMissingTitle : t.unavailableTitle,
-    <>
-      <h1>{profile ? t.profileMissingHeading : t.unavailableHeading}</h1>
-      <p>{profile ? t.profileMissingHint : t.unavailableHint}</p>
-    </>,
+    deadEnd(
+      profile
+        ? { title: t.profileMissingHeading, note: t.profileMissingHint }
+        : { title: t.unavailableHeading, note: t.unavailableHint },
+      lang,
+    ),
     'narrow',
   )
 }

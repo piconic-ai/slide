@@ -2176,6 +2176,93 @@ export const pageStyle = html`<style>
   .error-block {
     margin-top: 40px;
   }
+  /*
+   * An address that leads nowhere (F03-AC261): the mark as large as the window
+   * lets it be, cut where the window ends, and the words on the sheet between its
+   * discs. The sheet is 16 units wide and 9 high, and each disc 9 from its middle
+   * to its edge. On a wide screen the lower one goes on under the footer.
+   */
+  main:has(.dead-end),
+  .page:has(> .dead-end) {
+    display: grid;
+    max-width: none;
+    padding: 0;
+  }
+  .dead-end {
+    container-type: size;
+    display: grid;
+    /* Not as large as the mark, which goes past it on every side. */
+    grid-template: 100% / 100%;
+    min-height: 540px;
+    overflow: clip;
+    place-items: center;
+  }
+  .dead-end-mark {
+    --unit: max(26px, min(3cqw, 100cqh / 15.5));
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: calc(34 * var(--unit));
+    height: calc(27 * var(--unit));
+  }
+  .dead-end-mark > svg {
+    position: absolute;
+    inset: 0;
+    fill: currentColor;
+  }
+  .dead-end-sheet {
+    position: relative;
+    box-sizing: border-box;
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: calc(0.5 * var(--unit));
+    width: calc(16 * var(--unit));
+    min-height: calc(9 * var(--unit));
+    padding: 0 calc(1.1 * var(--unit));
+    background: var(--background);
+  }
+  .dead-end-sheet > * {
+    margin: 0;
+    text-wrap: balance;
+  }
+  .dead-end-sheet > h1 {
+    font-size: min(1.5 * var(--unit), 120px);
+    line-height: 1.18;
+  }
+  .dead-end-sheet > p {
+    font-size: clamp(14px, 0.46 * var(--unit), 24px);
+    line-height: 1.6;
+  }
+  /* From where the links of the footer end before the disc begins, whatever the
+     height. It goes on as far as the footer is high. */
+  @media (min-width: 880px) {
+    .page:has(> .dead-end) {
+      margin-bottom: -116px;
+    }
+    main:has(.dead-end) + .site-footer {
+      position: relative;
+    }
+  }
+  @media (max-width: 760px) {
+    /* As wide as the window. Where that is higher than there is room, it is cut at
+       the top alone, by four units at the most. */
+    .dead-end {
+      min-height: calc(23 * min(28px, (100vw - 24px) / 16));
+      align-items: end;
+    }
+    .dead-end-mark {
+      --unit: min(28px, (100cqw - 24px) / 16);
+      margin-bottom: max(0px, (100cqh - 27 * var(--unit)) / 2);
+    }
+    .dead-end-sheet {
+      gap: calc(0.38 * var(--unit));
+      padding: 6px 14px;
+    }
+    .dead-end-sheet > h1 {
+      font-size: calc(1.42 * var(--unit));
+    }
+  }
   .status-chip {
     display: inline-block;
     width: fit-content;

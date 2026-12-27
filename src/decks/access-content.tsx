@@ -1,5 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import { routeOf } from '@/zero/shared'
+import { deadEnd } from '../site/dead-end'
+import type { Lang } from '../site/i18n'
 import { SERVICE_NAME } from '../site/service'
 
 export function loginContent(
@@ -22,15 +24,11 @@ export function loginContent(
   )
 }
 
-export function missingDeckContent(
-  text: Readonly<{ notFound: string; decks: string }>,
-) {
-  return (
-    <>
-      <h1>{text.notFound}</h1>
-      <p>
-        <a href={routeOf('GET /my/slides')}>{text.decks}</a>
-      </p>
-    </>
-  )
-}
+export const missingDeckContent = (
+  text: Readonly<{ notFound: string; check: string; decks: string }>,
+  lang: Lang,
+) =>
+  deadEnd({ title: text.notFound, note: text.check }, lang, {
+    href: routeOf('GET /my/slides'),
+    name: text.decks,
+  })
