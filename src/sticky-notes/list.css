@@ -238,6 +238,8 @@
 }
 .list-note {
   display: grid;
+  /* The second row is for what went wrong, and has no height until then. */
+  grid-template-rows: 1fr auto;
   height: 100%;
 }
 .note-memo,

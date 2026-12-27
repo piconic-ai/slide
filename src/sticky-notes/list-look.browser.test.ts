@@ -203,7 +203,11 @@ test('F48-AC98 F48-AC94 F48-AC61: Given notes at both ends of a row, When one is
       expect(before.map(({ says }) => says)).toContain(words)
       const cell = Math.min(...before.map(({ width }) => width))
       const entry = noteOf(id)
-      await entry.locator('button.note-memo').click()
+      // All of the paper opens it, below a short memo too.
+      const paper = (await entry.boundingBox())!
+      await entry.click({
+        position: { x: paper.width / 2, y: paper.height - 14 },
+      })
       const field = entry.locator('textarea')
       await expect
         .poll(() => field.evaluate((el) => el === document.activeElement))
