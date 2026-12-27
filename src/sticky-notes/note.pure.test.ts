@@ -55,31 +55,47 @@ test.each([0, 300, 301])(
   },
 )
 
-test.each([{}, { note: undefined }, { note: '', page: null }])(
+test.each([{ marked: true }, { marked: false }, { marked: true, note: 'x' }])(
+  'F48-AC120: Given patch %o, when updating, then the marker is changed with or without the memo',
+  (patch) => expect(updateStickyNoteSchema.parse(patch)).toEqual(patch),
+)
+
+test.each([
+  {},
+  { note: undefined },
+  { marked: undefined },
+  { marked: 'true' },
+  { note: '', page: null },
+])(
   'Given patch %o, when updating, then empty or immutable fields are rejected',
   (patch) =>
     expect(updateStickyNoteSchema.safeParse(patch).success).toBe(false),
 )
 
-test('Given an external row, when projected, then its view omits the page', () => {
-  const row = {
-    id: 'external',
-    target_kind: 'external',
-    page: null,
-    note: 'memo',
-    color: 'green',
-    created_at: 2,
-    updated_at: 3,
-  } as const
-  expect(toStickyNoteView(row)).toStrictEqual({
-    id: 'external',
-    kind: 'external',
-    note: 'memo',
-    color: 'green',
-    createdAt: 2,
-    updatedAt: 3,
-  })
-})
+test.each([null, 9])(
+  'Given an external row marked at %s, when projected, then its view omits the page and says whether it is marked',
+  (marked_at) => {
+    const row = {
+      id: 'external',
+      target_kind: 'external',
+      page: null,
+      note: 'memo',
+      color: 'green',
+      marked_at,
+      created_at: 2,
+      updated_at: 3,
+    } as const
+    expect(toStickyNoteView(row)).toStrictEqual({
+      id: 'external',
+      kind: 'external',
+      note: 'memo',
+      color: 'green',
+      marked: marked_at !== null,
+      createdAt: 2,
+      updatedAt: 3,
+    })
+  },
+)
 
 test.each([
   [0, '', false],

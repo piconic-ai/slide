@@ -2,7 +2,6 @@ import { MAX_SEARCH_CHARS } from '../sticky-notes/list'
 import { z } from 'zod'
 import { MAX_ARTICLE_CHARS } from '../articles/markdown'
 import { LINK_KINDS, MAX_TITLE_LENGTH, MAX_URL_LENGTH } from '../links/link'
-import { STICKY_COLORS } from '../sticky-notes/note-rules'
 import { MAX_CURSOR_LENGTH } from './files-page'
 import type { Scope } from './scope'
 
@@ -36,7 +35,7 @@ const getPayload = z.union([
   z
     .strictObject({
       object: z.literal('sticky_notes'),
-      color: z.enum(STICKY_COLORS).optional(),
+      marked: z.literal(true).optional(),
       words: z
         .string()
         .refine((text) => [...text].length <= MAX_SEARCH_CHARS)
@@ -45,7 +44,7 @@ const getPayload = z.union([
       cursor: z.string().max(MAX_CURSOR_LENGTH).optional(),
     })
     .describe(
-      `Read your own sticky notes newest first. Filter by color (navy is shown as blue) and words (up to ${MAX_SEARCH_CHARS} characters), and continue with nextCursor using the same filters.`,
+      `Read your own sticky notes newest first. With marked true, only those the author marked, on looking back, as still good. Filter by words (up to ${MAX_SEARCH_CHARS} characters), and continue with nextCursor using the same filters.`,
     ),
   z
     .strictObject({ object: z.literal('slide'), slide: slide.optional() })

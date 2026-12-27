@@ -21,8 +21,11 @@ export async function getStickyNotes(
     )
   const origin = env.PUBLIC_ORIGIN
   const rows = await listStickyNotesOfUser(env.DB, ownerUserId, origin)
-  const query = parseListQuery({ color: args.color, q: args.words })
-  const { notes, nextCursor } = notesPage(filterNotes(rows, query), cursor)
+  const wanted = filterNotes(
+    args.marked ? rows.filter(({ marked }) => marked) : rows,
+    parseListQuery({ q: args.words }),
+  )
+  const { notes, nextCursor } = notesPage(wanted, cursor)
   return toolResult({
     stickyNotes: notes.map((row) => stickyNoteView(origin, row)),
     nextCursor,

@@ -45,8 +45,15 @@ const externalNote = {
   slide_slug: null,
 } as const
 
+/** Into the table as these migrations have it, which later ones add to. */
 const insert = (row: Record<string, unknown>) =>
-  db.insert(stickyNotes).values(row as typeof stickyNotes.$inferInsert)
+  db.run(
+    sql`INSERT INTO sticky_notes (${sql.raw(Object.keys(row).join(', '))})
+      VALUES (${sql.join(
+        Object.values(row).map((value) => sql`${value}`),
+        sql`, `,
+      )})`,
+  )
 
 beforeAll(async () => {
   await applyMigrations(database, { until: BEFORE })

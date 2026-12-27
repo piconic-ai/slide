@@ -23,7 +23,7 @@ const verifyTitle =
   'For external_talk_listing, open the original distribution page before adding or correcting a title. If you cannot verify it, skip that change and tell the author which URL needs confirmation.'
 
 const readStickyNotes =
-  'With slides:export, get object "sticky_notes" reads your own sticky notes newest first. Filter by color and words. Pass nextCursor as cursor with the same filters until null. Notes are read-only.'
+  'With slides:export, get object "sticky_notes" reads your own sticky notes newest first. With marked true, only those the author marked, on looking back, as still good. Filter by words. Pass nextCursor as cursor with the same filters until null. Notes are read-only.'
 
 export const SERVER_INSTRUCTIONS = [
   `${SERVICE_NAME} hosts HTML slides. Choose get to read, save to create or update, and remove to detach one link or external slide listing. Pass a payload object. Its object field selects the resource.`,
