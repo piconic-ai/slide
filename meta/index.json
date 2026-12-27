@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-26T06:13:35.237Z",
+  "generatedAt": "2026-12-27T18:16:15.479Z",
   "components": [
     {
       "name": "button",
@@ -17,6 +17,79 @@
       "description": "What is agreed to or chosen before a form is sent, from the BarefootJS registry and drawn as DESIGN.md says. It is the browser's own box, so a form takes it with it and it works without scripts. Put it first in a `label.choice`, before its words.",
       "tags": [],
       "stateful": false
+    },
+    {
+      "name": "dropdown-menu",
+      "title": "Dropdown Menu",
+      "category": "overlay",
+      "description": "DropdownMenu Components An action menu triggered by a button, avatar, or any element. Inspired by shadcn/ui DropdownMenu with CSS variable theming support. State management uses createContext/useContext for parent-child communication. Root DropdownMenu manages open state, children consume via context. Features: - ESC key to close - Arrow key navigation - Accessibility (role=\"menu\", role=\"menuitem\") - Submenu support with hover/keyboard navigation - CheckboxItem for multi-select - RadioGroup/RadioItem for single-select - Destructive variant for dangerous actions",
+      "tags": [
+        "stateful",
+        "multi-component",
+        "portal",
+        "context",
+        "aria"
+      ],
+      "stateful": false,
+      "subComponents": [
+        "DropdownMenuTrigger",
+        "DropdownMenuContent",
+        "DropdownMenuItem",
+        "DropdownMenuCheckboxItem",
+        "DropdownMenuRadioGroup",
+        "DropdownMenuRadioItem",
+        "DropdownMenuSub",
+        "DropdownMenuSubTrigger",
+        "DropdownMenuSubContent",
+        "DropdownMenuLabel",
+        "DropdownMenuSeparator",
+        "DropdownMenuShortcut",
+        "DropdownMenuGroup"
+      ]
+    },
+    {
+      "name": "icon",
+      "title": "Icon",
+      "category": "display",
+      "description": "Icon Components SVG icons based on Lucide icon definitions. Each icon component directly returns an SVG element. Based on lucide-static v0.562.0 icon definitions.",
+      "tags": [
+        "aria"
+      ],
+      "stateful": false,
+      "subComponents": [
+        "ChevronDownIcon",
+        "ChevronUpIcon",
+        "ChevronLeftIcon",
+        "ChevronRightIcon",
+        "XIcon",
+        "PlusIcon",
+        "MinusIcon",
+        "SunIcon",
+        "MoonIcon",
+        "MonitorIcon",
+        "CopyIcon",
+        "ClipboardIcon",
+        "ClipboardCheckIcon",
+        "MenuIcon",
+        "ArrowLeftIcon",
+        "ArrowRightIcon",
+        "ArrowUpDownIcon",
+        "EllipsisIcon",
+        "GitHubIcon",
+        "SettingsIcon",
+        "GlobeIcon",
+        "LogOutIcon",
+        "CircleHelpIcon",
+        "SearchIcon",
+        "CircleCheckIcon",
+        "CircleXIcon",
+        "TriangleAlertIcon",
+        "InfoIcon",
+        "CalendarIcon",
+        "GripVerticalIcon",
+        "LoaderCircleIcon",
+        "PanelLeftIcon"
+      ]
     },
     {
       "name": "input",
