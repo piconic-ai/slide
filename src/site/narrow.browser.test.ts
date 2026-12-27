@@ -229,6 +229,18 @@ test('F03-AC38 F03-AC252: Given a row of the list of slides at 1280px and 375px,
     )
     expect(name.height).toBeGreaterThanOrEqual(44)
     expect(edit.height).toBeGreaterThanOrEqual(44)
+    // A name of one letter is as wide to press.
+    const short = await page
+      .locator('.deck-row-name a')
+      .first()
+      .evaluate((link) => {
+        const whole = link.textContent
+        link.textContent = 'あ'
+        const { width } = link.getBoundingClientRect()
+        link.textContent = whole
+        return width
+      })
+    expect(short).toBeGreaterThanOrEqual(44)
     for (const { left } of [name, state, edit])
       expect(left).toBeGreaterThan(cover.right)
     if (width === 1280) {
