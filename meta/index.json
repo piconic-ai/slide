@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-26T06:13:35.237Z",
+  "generatedAt": "2026-12-27T18:37:58.209Z",
   "components": [
     {
       "name": "button",
@@ -17,6 +17,21 @@
       "description": "What is agreed to or chosen before a form is sent, from the BarefootJS registry and drawn as DESIGN.md says. It is the browser's own box, so a form takes it with it and it works without scripts. Put it first in a `label.choice`, before its words.",
       "tags": [],
       "stateful": false
+    },
+    {
+      "name": "dropdown-menu",
+      "title": "Dropdown Menu",
+      "category": "overlay",
+      "description": "The button of a menu of things to do, from the BarefootJS registry and drawn as DESIGN.md says. The menu is a native popover, so the browser holds whether it is open, and neither a position nor a layer of the page cuts it off.",
+      "tags": [
+        "multi-component",
+        "aria"
+      ],
+      "stateful": false,
+      "subComponents": [
+        "DropdownMenuContent",
+        "DropdownMenuItem"
+      ]
     },
     {
       "name": "input",

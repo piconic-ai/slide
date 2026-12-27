@@ -1,5 +1,6 @@
 'use client'
 
+import { createSignal } from '@barefootjs/client'
 import { activityText } from '../src/activity/activity-text'
 import type { DaySlideView } from '../src/activity/day-view'
 import type { Lang } from '../src/site/i18n'
@@ -26,8 +27,14 @@ export function ActivitySlide(props: {
   )
   const memos =
     props.shown.under.kind === 'memos' ? props.shown.under.memos : []
+  // It goes with the last of its notes, and comes back with one of them.
+  const [removed, setRemoved] = createSignal(0)
   return (
-    <li className="day-slide" data-colours={props.shown.colours}>
+    <li
+      className="day-slide"
+      data-colours={props.shown.colours}
+      hidden={memos.length > 0 && removed() === memos.length}
+    >
       {props.shown.slide.kind === 'open' ? (
         <CompactSlideCover
           href={props.shown.slide.href}
@@ -73,7 +80,11 @@ export function ActivitySlide(props: {
               id={memo.id}
               text={memo.text}
               marked={memo.marked}
+              closed={props.shown.slide.kind !== 'open'}
               lang={props.lang}
+              onRemoved={(isRemoved) =>
+                setRemoved(removed() + (isRemoved ? 1 : -1))
+              }
             />
           ))}
         </ul>

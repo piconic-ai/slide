@@ -187,7 +187,8 @@ test('F54-AC14, F54-AC15: Given a note on slides that were hidden and then came 
   expect(gone).toContain('@old-author')
   expect(gone).not.toMatch(/The talk|speaker/)
   expect(days(gone)).toEqual([
-    ['12月20日', { href: undefined, under: 'kept <b>&amp;' }],
+    // With the menu that such a note has.
+    ['12月20日', { href: undefined, under: 'kept <b>&amp;⋯コピー削除' }],
   ])
   await set({ paused_at: null, public_deployment_id: version })
   expect(days(await page('?kind=notes'))).toEqual([

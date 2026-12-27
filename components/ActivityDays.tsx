@@ -9,6 +9,7 @@ import {
 import { activityText } from '../src/activity/activity-text'
 import type { ActivityQuery } from '../src/activity/query'
 import type { Lang } from '../src/site/i18n'
+import type { Child } from '../types'
 import { ActivityDay } from './ActivityDay'
 import { Button } from './ui/button'
 
@@ -19,6 +20,8 @@ export function ActivityDays(props: {
   first: MoreDays
   /** Whether the notes are read here, and not only counted. */
   memos: boolean
+  /** What is said once the last of them was taken away. */
+  children?: Child
 }) {
   const t = activityText[props.lang]
   const [shown, setShown] = createSignal<MoreDays>(props.first)
@@ -61,6 +64,9 @@ export function ActivityDays(props: {
             memos={props.memos}
           />
         ))}
+      </div>
+      <div className="days-none" hidden={shown().next !== null}>
+        {props.children}
       </div>
       <div className="days-more" hidden={shown().next === null}>
         <p role="status">{state() === 'failed' ? t.moreFailed : ''}</p>

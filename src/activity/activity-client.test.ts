@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { loadDays, rememberDays, saveMark } from './activity-client'
+import { goOnFrom, loadDays, rememberDays, saveMark } from './activity-client'
 import { parseActivityQuery } from './query'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -80,3 +80,28 @@ test('F54-AC12: Given more days on the page, When they are remembered, Then the 
   })
   expect(() => rememberDays(query, list)).not.toThrow()
 })
+
+test.each([
+  ['the day itself', [1, 1, 1], 1, 1],
+  ['the next one', [1, 0, 1], 1, 2],
+  ['the one after a day that went before it', [1, 0, 0, 1], 1, 3],
+  ['the one before, where none is after it', [1, 0, 0], 2, 0],
+  ['nowhere, where no day is left', [0, 0], 1, null],
+])(
+  'F54-AC14: Given days of which some are seen, When a note is taken away, Then one goes on from %s: %j',
+  (_, seen, from, to) => {
+    const focused: number[] = []
+    const days = seen.map((isSeen, n) => ({
+      getClientRects: () => (isSeen ? [{}] : []),
+      querySelector: () => ({ focus: () => focused.push(n) }),
+      get nextElementSibling() {
+        return days[n + 1] ?? null
+      },
+      get previousElementSibling(): unknown {
+        return days[n - 1] ?? null
+      },
+    })) as unknown as (Element & { focused: number })[]
+    goOnFrom(days[from])
+    expect(focused).toEqual(to === null ? [] : [to])
+  },
+)

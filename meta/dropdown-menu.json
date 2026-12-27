@@ -1,0 +1,62 @@
+{
+  "name": "dropdown-menu",
+  "title": "Dropdown Menu",
+  "category": "overlay",
+  "description": "The button of a menu of things to do, from the BarefootJS registry and drawn as DESIGN.md says. The menu is a native popover, so the browser holds whether it is open, and neither a position nor a layer of the page cuts it off.",
+  "tags": [
+    "multi-component",
+    "aria"
+  ],
+  "stateful": false,
+  "props": [
+    {
+      "name": "menu",
+      "type": "string",
+      "required": true,
+      "description": "The ID of the menu that it opens."
+    },
+    {
+      "name": "className",
+      "type": "string",
+      "required": false,
+      "description": ""
+    },
+    {
+      "name": "children",
+      "type": "Child",
+      "required": false,
+      "description": ""
+    }
+  ],
+  "subComponents": [
+    {
+      "name": "DropdownMenuContent",
+      "description": "",
+      "props": []
+    },
+    {
+      "name": "DropdownMenuItem",
+      "description": "",
+      "props": []
+    }
+  ],
+  "examples": [],
+  "accessibility": {
+    "role": "menu, menuitem",
+    "ariaAttributes": [
+      "aria-haspopup"
+    ],
+    "dataAttributes": []
+  },
+  "dependencies": {
+    "internal": [
+      "dropdown-menu-client"
+    ],
+    "external": []
+  },
+  "related": [
+    "popover",
+    "select"
+  ],
+  "source": "components/ui/dropdown-menu/index.tsx"
+}

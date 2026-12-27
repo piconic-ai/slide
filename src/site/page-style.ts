@@ -1845,6 +1845,45 @@ export const pageStyle = html`<style>
       white-space: normal;
     }
   }
+  /*
+   * A menu of components/ui/dropdown-menu, over everything else. Its script puts it
+   * by its button, and counts on items of 44px (dropdown-menu-client.ts).
+   */
+  .dropdown-menu:popover-open {
+    position: fixed;
+    inset: auto;
+    box-sizing: border-box;
+    min-width: 10em;
+    max-width: calc(100vw - 2 * var(--pad));
+    margin: 0;
+    padding: 6px;
+    border: var(--line) solid var(--foreground);
+    border-radius: var(--radius);
+    background: var(--card);
+    color: var(--foreground);
+  }
+  .dropdown-menu > button {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: inherit;
+    font: 700 var(--text-note) / 1.4 var(--font-head);
+    text-align: start;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .dropdown-menu > button:is(:hover, :focus-visible) {
+    background: var(--secondary);
+  }
+  .dropdown-menu > [data-variant='destructive'] {
+    color: var(--destructive);
+  }
   /* The one note card, shared by the end card and the page note dialog so
      that both look and lay out the same. */
   .note-card {

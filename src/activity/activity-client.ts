@@ -56,3 +56,21 @@ export function rememberDays(query: ActivityQuery, list: Element | undefined) {
     // A browser may limit how often: the page then comes back with less.
   }
 }
+
+/**
+ * Where one goes on from a day whose note was taken away: from the day itself, or
+ * from the next one that is still seen, or else from one before it.
+ */
+export function goOnFrom(day: Element | null | undefined) {
+  const seen = (
+    from: Element | null | undefined,
+    step: 'nextElementSibling' | 'previousElementSibling',
+  ) => {
+    let one = from
+    while (one && one.getClientRects().length === 0) one = one[step]
+    return one
+  }
+  const on =
+    seen(day, 'nextElementSibling') ?? seen(day, 'previousElementSibling')
+  on?.querySelector('h2')?.focus({ preventScroll: true })
+}

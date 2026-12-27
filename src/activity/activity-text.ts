@@ -23,6 +23,11 @@ export const activityText = messages({
     gone: '読めなくなりました',
     mark: 'マーカー',
     markFailed: 'マーカーを保存できませんでした。もう一度押してください。',
+    noteActions: '付箋の操作',
+    copy: 'コピー',
+    copied: 'コピーしました',
+    copyFailed: 'コピーできませんでした',
+    remove: '削除',
     empty: 'スライドに付箋を貼ると、貼った日ごとに、ここに残ります。',
     browse: 'スライドを見る',
     none: {
@@ -62,6 +67,11 @@ export const activityText = messages({
     gone: 'No longer available',
     mark: 'Marker',
     markFailed: 'The marker could not be saved. Press again.',
+    noteActions: 'Note actions',
+    copy: 'Copy',
+    copied: 'Copied',
+    copyFailed: 'Could not copy text',
+    remove: 'Delete',
     empty: 'Notes you add to slides are kept here, by the day you added them.',
     browse: 'Browse slides',
     none: {
