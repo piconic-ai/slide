@@ -6,7 +6,7 @@ import { activityText } from '../src/activity/activity-text'
 import type { Lang } from '../src/site/i18n'
 import { savingInTurn } from '../src/site/save-in-turn'
 import { deleteStickyNote } from '../src/sticky-notes/delete-client'
-import { pendingDeletes } from '../src/sticky-notes/undo-store'
+import { pendingDeletes, watchRemoval } from '../src/sticky-notes/undo-store'
 import {
   DropdownMenuContent,
   DropdownMenuItem,
@@ -62,17 +62,25 @@ export function ActivityMemo(props: {
   }
   const remove = () => {
     const day = row?.closest('.day')
-    show(true)
-    // Its button, which had the focus, went with it.
-    goOnFrom(day)
     pendingDeletes(deleteStickyNote).remove({
       id: props.id,
       page: null,
-      restore: () => show(false),
+      // Told to every row of it, below.
+      restore: () => {},
     })
+    // Its button, which had the focus, went with it.
+    goOnFrom(day)
   }
-  onMount(() => window.addEventListener('pagehide', saving.leave))
-  onCleanup(() => window.removeEventListener('pagehide', saving.leave))
+  let unwatch: (() => void) | undefined
+  onMount(() => {
+    window.addEventListener('pagehide', saving.leave)
+    if (props.closed)
+      unwatch = watchRemoval(pendingDeletes(deleteStickyNote), props.id, show)
+  })
+  onCleanup(() => {
+    window.removeEventListener('pagehide', saving.leave)
+    unwatch?.()
+  })
   return (
     <li
       className="day-memo"
