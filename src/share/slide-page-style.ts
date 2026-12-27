@@ -603,8 +603,8 @@ export const slidePageStyle = html`<style>
       --edge: var(--pad);
       --clear: 12px;
     }
-    /* Beside the disc there is room for seven letters of this size, and so for most
-       phrases: a larger title is cut within them. */
+    /* On most phones there is room beside the disc for seven letters of this size,
+       and so for most phrases: a larger title is cut within them. */
     .slide-words .viewer-title h1 {
       font-size: 21px;
       line-height: 1.4;
