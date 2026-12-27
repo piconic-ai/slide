@@ -100,7 +100,12 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   const controller = createStickyDialog<number>({
     deletes: () => pendingDeletes(deleteStickyNote),
     close: () => dialog().close(),
-    handOff: () => handOffToEndCard(viewer()),
+    // The card has the note of the page in view. One that was stuck to a page which
+    // the slides no longer have stands beside it as well.
+    handOff: (given) =>
+      (given === undefined ||
+        given === reportedPage(viewer()?.dataset.currentSlide)) &&
+      handOffToEndCard(viewer()),
     page(given) {
       refresh()
       if (given !== undefined) setPage(given)
