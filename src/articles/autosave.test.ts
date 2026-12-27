@@ -122,32 +122,36 @@ test.each([
 )
 
 test('F54-AC6: Given an article, When it is drafted, published, edited, updated, stopped and published again, Then it keeps when it was first published', async () => {
-  const at = async () => (await readArticle(db, 'talk'))?.firstPublishedAt
-  const keep = async (status: 'draft' | 'published', now: number) =>
-    keepArticle(db, {
+  const row = async () => (await readArticle(db, 'talk'))!
+  const published = async (now: number) => {
+    const known = (await row()).revision
+    const kept = await keepArticle(db, {
       deckId: 'talk',
       body: 'p' + now,
-      status,
+      status: 'published',
       citations: [],
       now,
-      expectedRevision: (await readArticle(db, 'talk'))?.revision ?? null,
+      expectedRevision: known,
     })
-  const known = async () => (await readArticle(db, 'talk'))!.revision
+    expect(kept).toBe('kept')
+    return row()
+  }
+  const at = { updatedAt: 0, firstPublishedAt: 10, status: 'published' }
   await autosaveArticle(db, { deckId: 'talk', body: 'a', known: null, now: 1 })
-  expect(await at()).toBeNull()
-  await keep('published', 10)
-  expect(await at()).toBe(10)
+  expect(await row()).toMatchObject({ status: 'draft', firstPublishedAt: null })
+  expect(await published(10)).toMatchObject({ ...at, updatedAt: 10 })
+  const { revision } = await row()
   await autosaveArticle(db, {
     deckId: 'talk',
     body: 'e',
-    known: await known(),
+    known: revision,
     now: 20,
   })
-  await keep('published', 30)
-  expect(await at()).toBe(10)
-  await unpublishArticle(db, { deckId: 'talk', known: await known(), now: 40 })
-  await keep('published', 50)
-  expect(await at()).toBe(10)
+  expect(await published(30)).toMatchObject({ ...at, updatedAt: 30 })
+  const known = (await row()).revision
+  await unpublishArticle(db, { deckId: 'talk', known, now: 40 })
+  expect(await row()).toMatchObject({ ...at, status: 'draft', updatedAt: 40 })
+  expect(await published(50)).toMatchObject({ ...at, updatedAt: 50 })
 })
 
 test('F54-AC6: Given an article made published in one write, or published before its first day was kept, When it is read and updated, Then the first has its day and the other none', async () => {
@@ -155,7 +159,10 @@ test('F54-AC6: Given an article made published in one write, or published before
   expect((await readArticle(db, 'talk'))?.firstPublishedAt).toBe(1)
   await orm.update(articles).set({ first_published_at: null })
   await run('update', 'x')
-  expect((await readArticle(db, 'talk'))?.firstPublishedAt).toBeNull()
+  expect(await readArticle(db, 'talk')).toMatchObject({
+    body: 'x',
+    firstPublishedAt: null,
+  })
 })
 
 test('F26-AC49: Given a published article, When the edit is autosaved, Then the revision grows with each write and the published text never moves', async () => {
