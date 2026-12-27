@@ -1,9 +1,10 @@
 /* What happened since, one under the other (F20-AC22). */
+/* The way to the settings goes under the heading where both do not fit in a line. */
 .notices-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 8px 16px;
   margin-top: 16px;
 }
 .notices-head > h1 {
@@ -11,6 +12,7 @@
 }
 .notices-head > a {
   flex: none;
+  margin-inline-start: auto;
 }
 .notices {
   margin: 16px 0 0;
@@ -84,7 +86,7 @@
   -webkit-line-clamp: 4;
   line-clamp: 4;
   color: var(--foreground);
-  font: 800 10cqi / 1.3 var(--font-head);
+  font: 700 var(--text-note) / 1.3 var(--font-head);
   text-align: left;
 }
 @media (max-width: 760px) {
@@ -112,5 +114,9 @@
   }
   .notice-slide {
     grid-column: 3;
+  }
+  .notice-slide .deck-cover-name {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 }

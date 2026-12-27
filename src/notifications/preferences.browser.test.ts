@@ -23,7 +23,7 @@ afterAll(async () => {
 })
 
 test.each([true, false])(
-  'F20-AC7: Given settings with JavaScript %s, When a reader changes a preference, Then only their selected kind changes in D1',
+  'F20-AC7 F20-AC22: Given settings with JavaScript %s, When a reader goes there from their notifications on a phone and changes a preference, Then the way there breaks no heading, and only their selected kind changes in D1',
   async (javaScriptEnabled) => {
     await setReceive(env.DB, OWNER_ID, 'followed', true)
     const context = await browser.newContext({
@@ -37,6 +37,15 @@ test.each([true, false])(
       })
       const module = 'script[type="module"][src*="PreferenceSwitch"]'
       expect(await page.locator(module).count()).toBe(0)
+      for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 700 })
+        const tops = await page.locator('h1').evaluate((heading) => {
+          const words = document.createRange()
+          words.selectNodeContents(heading)
+          return Array.from(words.getClientRects(), ({ top }) => top)
+        })
+        expect(new Set(tops).size).toBe(1)
+      }
       await page.getByRole('link', { name: 'Choose what you receive' }).click()
       await page
         .getByRole('heading', { name: 'Settings', exact: true })
