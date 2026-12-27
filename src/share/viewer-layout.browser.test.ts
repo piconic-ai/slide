@@ -433,7 +433,7 @@ test('F03-AC263: Given a wide screen, also one that is low for its width, When t
   await close(page)
 }, 30_000)
 
-test('F03-AC264: Given a screen that is not wide, When the viewer opens, Then the slides go from edge to edge, the row above them begins with the author and ends with the marks, and the note stands on the disc below', async () => {
+test('F03-AC264: Given a screen that is not wide, When the viewer opens, Then the slides go from edge to edge, the row above them begins with the author and ends with the marks, the note stands on the disc below, and the “+” keeps to the face beside a long name', async () => {
   const page = await openViewer('/@owner/talk', { width: 375 })
   for (const [width, height] of [
     [375, 800],
@@ -480,6 +480,18 @@ test('F03-AC264: Given a screen that is not wide, When the viewer opens, Then th
       await mark.click({ trial: true })
     await page.evaluate(() => window.scrollTo(0, 0))
   }
+  // Beside a name of many lines the “+” stays on the lower right of the face.
+  await page.setViewportSize({ width: 320, height: 640 })
+  await author(page)
+    .locator('.author-link > span:last-child')
+    .evaluate((name) => {
+      name.textContent = 'A name that goes on. '.repeat(6)
+    })
+  const face = await box(author(page).locator('.author-face'))
+  expect((await box(author(page))).height).toBeGreaterThan(face.height + 20)
+  const plus = await box(follow(page).locator('svg'))
+  near(plus.x + plus.width / 2, face.x + face.width - 8)
+  near(plus.y + plus.height / 2, face.y + face.height - 10)
   await close(page)
 }, 30_000)
 

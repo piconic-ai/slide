@@ -35,7 +35,13 @@ test.each([
 ] as const)(
   'F21-AC72: Given the reader’s state is %s, when the viewer opens without hydration, then the “+” is a link to the page that asks first, and says whether it is on',
   (state, pressed, mark, hidden) => {
-    const props = { state, handle: 'bob', slide, label: '@bob をフォローする' }
+    const props = {
+      state,
+      handle: 'bob',
+      slide,
+      label: '@bob をフォローする',
+      backLabel: '@bob をフォローバックする',
+    }
     for (const Component of [ViewerFollow, BuiltFollow]) {
       const { root, link } = partsOf((<Component {...props} />).toString())
       expect('hidden' in root.attribs).toBe(hidden)
@@ -43,7 +49,8 @@ test.each([
         class: 'plus',
         role: 'button',
         href: confirm('/follows/new'),
-        'aria-label': props.label,
+        // Nobody is asked to follow back whom they follow.
+        'aria-label': state === 'following' ? props.label : props.backLabel,
         'aria-pressed': pressed,
         'data-viewer-relation': 'follow',
       })

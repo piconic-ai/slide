@@ -449,7 +449,7 @@ test('F48-AC43, F03-AC216: Given the end card, a drag from the memo keeps it ope
   })
 })
 
-test('F48-AC43: Given the end card on screen, when the sticky button is pressed then no second card opens and the end card memo takes focus', async () => {
+test('F48-AC43, F03-AC263: Given the end card on screen, when the sticky button is pressed then no second card opens and the end card memo takes focus, and the menus beside the slides open over the card', async () => {
   await withViewer(true, async (page) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await report(page, 2, 2)
@@ -465,6 +465,15 @@ test('F48-AC43: Given the end card on screen, when the sticky button is pressed 
         () => document.activeElement?.matches('.end-card textarea') ?? false,
       ),
     ).toBe(true)
+    for (const menu of ['.share-menu', '.more-menu']) {
+      await page.locator(`${menu} > summary`).click()
+      // The first and the last thing in it can be pressed.
+      const items = page.locator(
+        `${menu} .menu-items > :is(a, button, .mute-item):visible`,
+      )
+      await items.first().click({ trial: true })
+      await items.last().click({ trial: true })
+    }
   })
 })
 test('F48-AC43, F03-AC216: Given a wide viewer, when the sticky card opens then it sits over the middle of the slide and a press outside closes it', async () => {

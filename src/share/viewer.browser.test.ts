@@ -1629,9 +1629,17 @@ test('F21-AC7, F21-AC72: Given a signed-in reader on page three at 390px, When t
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(390)
 
-    // A button takes the space bar too.
-    await follow.press('Space')
+    // A button takes the space bar too, and once however long it is held.
+    const sent: string[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'POST')
+        sent.push(new URL(request.url()).pathname)
+    })
+    await follow.focus()
+    for (let held = 0; held < 3; held++) await page.keyboard.down('Space')
+    await page.keyboard.up('Space')
     await isFollowed(follow, false)
+    expect(sent).toEqual(['/follows/presenter/release'])
     expect(page.url()).toBe(slide)
     expect(await viewer.evaluate((original) => original === document)).toBe(
       true,

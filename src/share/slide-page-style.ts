@@ -158,8 +158,8 @@ export const slidePageStyle = html`<style>
     --face: 64px;
     grid-area: author;
     position: absolute;
-    /* Above all that lies on the slides but the card of the last page. */
-    z-index: 3;
+    /* Its menus open over the slides, and all that lies on them. */
+    z-index: 6;
     inset: 50px 12px auto var(--page-edge);
     display: grid;
     align-content: start;
@@ -591,10 +591,12 @@ export const slidePageStyle = html`<style>
     .slide-page > .viewer-author .author-face {
       font-size: 24px;
     }
-    /* The row brings its own ground on a dark disc, and has none on another. */
+    /* The face stands in the middle of a name of many lines. */
+    .slide-page > .viewer-author > .follow-face {
+      top: calc(50% + var(--face) / 2 - 32px);
+    }
     .slide-page > .viewer-author .plus > svg {
       outline-color: var(--slide-author);
-      background-clip: border-box;
     }
     .slide-page > .viewer-author a.viewer-edit {
       flex: none;

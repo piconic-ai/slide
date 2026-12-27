@@ -20,8 +20,9 @@ export function ViewerFollow(props: {
   state: Relationship
   handle: string
   slide: string
-  /** Its name, which stays the same while it is on or off. */
   label: string
+  /** What it is called while the author follows a reader who does not follow them. */
+  backLabel?: string
 }) {
   const initial: RelationshipView = {
     state: props.state,
@@ -37,11 +38,13 @@ export function ViewerFollow(props: {
     session = connectRelationship(link, initial, setView)
   })
   onCleanup(() => session?.dispose())
-  const keyDown = (event: KeyboardEvent) => {
-    // A link follows Enter alone, and a button the space bar too.
+  const label = () => (following() ? undefined : props.backLabel) ?? props.label
+  // A link follows Enter alone. A button also takes the space bar, once it is let
+  // go, and the page does not scroll by it.
+  const spaceBar = (event: KeyboardEvent) => {
     if (event.key !== ' ') return
     event.preventDefault()
-    link.click()
+    if (event.type === 'keyup') link.click()
   }
   return (
     <span className="follow-face" hidden={view().state === 'muted'}>
@@ -54,16 +57,17 @@ export function ViewerFollow(props: {
         data-slide-return=""
         data-viewer-relation="follow"
         aria-pressed={following() ? 'true' : 'false'}
-        aria-label={props.label}
+        aria-label={label()}
         aria-busy={saving() ? 'true' : undefined}
-        title={props.label}
+        title={label()}
         href={routeOf('GET /follows/new', {
           query: { handle: props.handle, slide: view().slide },
         })}
         onClick={(event: MouseEvent) =>
           session?.activate(event, 'follow', props.handle)
         }
-        onKeyDown={keyDown}
+        onKeyDown={spaceBar}
+        onKeyUp={spaceBar}
       >
         <svg viewBox="0 0 28 28" aria-hidden="true">
           <path d={following() ? FOLLOWED_MARK : PLUS_MARK} />

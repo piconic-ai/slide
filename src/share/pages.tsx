@@ -8,7 +8,7 @@ import { servicePage } from '../site/service-page'
 import { html } from 'hono/html'
 import {
   signedOutFollowLink,
-  viewerFollowLabel,
+  viewerFollowLabels,
   type ViewerAuthorState,
 } from '../follows/pages'
 import { messages, type Lang } from '../site/i18n'
@@ -504,11 +504,7 @@ function followControl(
       state={controls}
       handle={handle}
       slide={slide}
-      label={viewerFollowLabel(
-        handle,
-        Boolean(followsYou) && controls === 'can-follow',
-        lang,
-      )}
+      {...viewerFollowLabels(handle, Boolean(followsYou), lang)}
     />
   )
 }
