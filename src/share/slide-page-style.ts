@@ -16,13 +16,9 @@ const NARROW = ['(max-width: 760px)', ...EDGE_TO_EDGE].join(', ')
  */
 const FULL_OF_SLIDES = [
   '(max-height: 480px)',
-  ...[
-    [353, 430],
-    [431, 600],
-    [601, 760],
-  ].map(
-    ([from, to]) =>
-      `(min-width: ${from}px) and (max-width: ${to}px) and (max-height: ${Math.ceil((to! * 9) / 16) + 282}px)`,
+  ...[430, 600, 760].map(
+    (width) =>
+      `(max-width: ${width}px) and (max-height: ${Math.ceil((width * 9) / 16) + 282}px)`,
   ),
 ].join(', ')
 
