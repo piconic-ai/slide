@@ -104,21 +104,10 @@ async function expectMemo(page: Page, n: number, color: string) {
     .toBe(color)
 }
 
-async function painted(page: Page) {
-  const button = page.locator('.sticky-trigger[data-has-note]')
-  await button.waitFor()
-  expect(
-    await button
-      .locator('.sticky-sheet')
-      .evaluate((el) => getComputedStyle(el).fill),
-  ).toBe(await button.evaluate((el) => getComputedStyle(el).color))
-}
-
 test.each(['ja', 'en'] as const)(
-  'F48-AC63: positioned and localized note tabs open the saved page (%s)',
+  'F48-AC121: positioned and localized tabs turn the slides to the page of a note, and open nothing (%s)',
   async (lang) => {
     await withPage('handwritten/3', lang, reader, async (page) => {
-      await painted(page)
       const tabs = page.locator('.viewer-seek-tab')
       await expect.poll(() => tabs.count()).toBe(3)
       const track = await page.getByRole('slider').boundingBox()
@@ -133,9 +122,7 @@ test.each(['ja', 'en'] as const)(
       for (const n of [3, 12, 18]) {
         const tab = page.getByRole('button', {
           name:
-            lang === 'ja'
-              ? n + ' ページの付箋を開く'
-              : 'Open the note on page ' + n,
+            lang === 'ja' ? n + ' ページの付箋へ' : 'To the note on page ' + n,
           exact: true,
         })
         const bounds = await tab.boundingBox()
@@ -179,12 +166,12 @@ test.each(['ja', 'en'] as const)(
         .poll(() => page.locator('.viewer-page-label').innerText())
         .toBe('12 / 24')
       expect(new URL(page.url()).pathname).toBe('/@owner/handwritten/12')
-      await expectMemo(page, 12, 'navy')
+      expect(await page.locator('dialog[open]').count()).toBe(0)
     })
   },
 )
 
-test('F48-AC63: Given the current page has a tab, When the page changes, Then the thumb and the tab share one position', async () => {
+test('F48-AC121: Given the current page has a tab, When the page changes, Then the thumb and the tab share one position', async () => {
   await withPage('handwritten/3', 'ja', reader, async (page) => {
     const tab = page.locator('.viewer-seek-tab[data-current]')
     await tab.waitFor()
@@ -201,7 +188,7 @@ test('F48-AC63: Given the current page has a tab, When the page changes, Then th
   })
 })
 
-test('F48-AC63: Given a note tab, When it is pressed, Then it stays where it is until released', async () => {
+test('F48-AC121: Given a note tab, When it is pressed, Then it stays where it is until released', async () => {
   await withPage('handwritten/3', 'ja', reader, async (page) => {
     const tab = page.locator('.viewer-seek-tab').nth(1)
     await tab.waitFor()
@@ -222,12 +209,12 @@ test('F48-AC63: Given a note tab, When it is pressed, Then it stays where it is 
   })
 })
 
-test('F48-AC63: adjacent notes regroup on resize and open the first saved page', async () => {
+test('F48-AC121: adjacent notes regroup on resize and lead to the first of their pages', async () => {
   await withPage('adjacent', 'ja', reader, async (page) => {
     const tabs = page.locator('.viewer-seek-tab')
     await expect.poll(() => tabs.count()).toBe(2)
     await page.setViewportSize({ width: 390, height: 800 })
-    const merged = page.getByRole('button', { name: '3・4 ページの付箋を開く' })
+    const merged = page.getByRole('button', { name: '3・4 ページの付箋へ' })
     await merged.waitFor()
     expect(await tabs.count()).toBe(1)
     expect(await merged.getAttribute('data-merged')).toBe('')
@@ -235,13 +222,14 @@ test('F48-AC63: adjacent notes regroup on resize and open the first saved page',
     await expect.poll(() => tabs.count()).toBe(2)
     await page.setViewportSize({ width: 390, height: 800 })
     await merged.press('Enter')
-    await expectMemo(page, 3, 'green')
-    expect(new URL(page.url()).pathname).toBe('/@owner/adjacent/3')
+    await expect
+      .poll(() => new URL(page.url()).pathname)
+      .toBe('/@owner/adjacent/3')
   })
 })
 
 test.each(['uncounted', 'unmarked'])(
-  'F48-AC90: unknown total shows only the current note on the trigger (%s)',
+  'F48-AC114, F48-AC121: unknown total shows no tabs, and the note of the page in view beside the slides (%s)',
   async (slug) => {
     await withPage(slug, 'ja', reader, async (page) => {
       await page.locator('.viewer[data-sticky-pages]').waitFor()
@@ -249,12 +237,10 @@ test.each(['uncounted', 'unmarked'])(
         .poll(() => page.locator('.viewer-page-label').innerText())
         .toBe('12')
       expect(await page.locator('.viewer-seek-tab').count()).toBe(0)
-      if (slug === 'unmarked')
-        expect(
-          await page.locator('.sticky-trigger[data-has-note]').count(),
-        ).toBe(0)
+      const here = page.locator('.papers > [data-here]')
+      if (slug === 'unmarked') expect(await here.count()).toBe(0)
       else {
-        await painted(page)
+        expect(await here.innerText()).toBe('Memo 12')
         await page.locator('.sticky-trigger').click()
         await expectMemo(page, 12, 'navy')
       }
@@ -282,9 +268,9 @@ test.each(['anonymous', 'other'])(
             all.map((tab) => tab.getAttribute('data-page')),
           ),
         ).toEqual(identity === 'other' ? ['20'] : [])
-        expect(
-          await page.locator('.sticky-trigger[data-has-note]').count(),
-        ).toBe(0)
+        expect(await page.locator('.papers > li').allInnerTexts()).toEqual(
+          identity === 'other' ? ['Mine'] : [],
+        )
       },
     )
   },

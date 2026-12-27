@@ -25,6 +25,8 @@ import { externalSharePath } from './share-path'
 import { langOf } from '../site/lang'
 import { SERVICE_NAME } from '../site/service'
 import { servicePage } from '../site/service-page'
+import { viewerNotesOn } from '../sticky-notes/store'
+import type { ViewerNote } from '../sticky-notes/viewer-list'
 import type {
   readClaimedDocument,
   readOwnUnpublishedDocument,
@@ -97,7 +99,7 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
 ) {
   const canonical = externalSharePath(shown.handle, shown.key)
   const shareUrl = new URL(canonical, c.env.PUBLIC_ORIGIN).href
-  const [{ head: cover, doc }, article] = await Promise.all([
+  const [{ head: cover, doc }, article, notes] = await Promise.all([
     externalCoverHead(c.env, shown),
     articleFor(
       c,
@@ -110,6 +112,7 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
       },
       contentBaseOf(c.env),
     ),
+    viewerNotesOn(c.env.DB, viewer, shown.source),
   ])
   // The card a shared link shows, as for a hosted slide (F47-AC42); the
   // description tags come with the page itself.
@@ -120,7 +123,7 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
     <meta property="og:url" content="${shareUrl}" />`
   return externalDocumentPage(c, doc, {
     head,
-    sticky: { signedIn: viewer !== null, slide: canonical },
+    sticky: { slide: canonical, notes },
     editPath:
       viewer === doc.owner
         ? routeOf('GET /my/slides/:deck', { params: { deck: doc.slug } })
@@ -140,7 +143,7 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
   c: Context<E>,
   doc: Document,
   view: {
-    sticky?: { signedIn: boolean; slide: string }
+    sticky?: { slide: string; notes: readonly ViewerNote[] | null }
     article: Child
     editPath?: string
     disputePath?: string

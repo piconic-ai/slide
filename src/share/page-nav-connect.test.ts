@@ -229,12 +229,7 @@ test('Given a handle not yet connected, When its handlers run, Then nothing happ
     contentWindow: { postMessage },
   }
   handle.connect(viewer, frame as unknown as HTMLIFrameElement, sinks, track)
-  const opened = vi.fn()
-  viewer.addEventListener('sticky-note-open', (event) =>
-    opened((event as CustomEvent).detail),
-  )
   handle.openNote(click)
-  expect(opened).toHaveBeenCalledExactlyOnceWith({ page: 2 })
   expect(navigation.open).toHaveBeenCalledExactlyOnceWith(2, true)
   handle.next()
   expect(postMessage).toHaveBeenCalledWith(

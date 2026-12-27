@@ -16,8 +16,6 @@ import {
   reportedPage,
   stickyLoginHref,
 } from '../src/sticky-notes/viewer-note'
-import { watchExternalNoteMarker } from '../src/sticky-notes/external-note-marker-client'
-import { connectStickyPages } from '../src/sticky-notes/viewer-pages-client'
 import { stickyText } from '../src/sticky-notes/viewer-text'
 import { setNoteMenuLift } from '../src/sticky-notes/note-menu-dom'
 import { pendingDeletes } from '../src/sticky-notes/undo-store'
@@ -55,9 +53,7 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
   const [length, setLength] = createSignal(0)
   const [ready, setReady] = createSignal(false)
   const [hasNote, setHasNote] = createSignal(false)
-  const [pageHasNote, setPageHasNote] = createSignal(false)
   let stopAnswering: (() => void) | undefined
-  let disconnectPages: (() => void) | undefined
   let root: HTMLElement | undefined
   const dialog = () => root!.querySelector('dialog')!
   const memo = () => dialog().querySelector('textarea')!
@@ -162,22 +158,6 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
     // The page the dialog is for follows the page the slide reports.
     if (!props.externalKey)
       deck?.addEventListener('viewer-page-changed', refresh)
-    if (deck && props.externalKey)
-      disconnectPages = watchExternalNoteMarker({
-        viewer: deck,
-        endpoint: props.endpoint,
-        key: props.externalKey,
-        deletes: pendingDeletes(deleteStickyNote),
-        setHasNote: setPageHasNote,
-      })
-    if (deck && !props.externalKey)
-      disconnectPages = connectStickyPages(
-        deck,
-        props.endpoint,
-        setPageHasNote,
-        controller.open,
-        pendingDeletes(deleteStickyNote),
-      )
     const url = new URL(location.href)
     if (
       props.externalKey
@@ -197,7 +177,6 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
       ?.removeEventListener('close', controller.closed)
     viewer()?.removeEventListener('viewer-page-changed', refresh)
     stopAnswering?.()
-    disconnectPages?.()
     removeEventListener('resize', place)
     removeEventListener('scroll', place)
   })
@@ -212,7 +191,6 @@ export function ViewerStickyNote(props: ViewerStickyNoteProps) {
         type="button"
         variant="outline"
         className="sticky-trigger"
-        data-has-note={pageHasNote() ? '' : undefined}
         aria-haspopup="dialog"
         onClick={() => controller.open()}
       >

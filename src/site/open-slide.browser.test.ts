@@ -14,6 +14,7 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
+import { createStickyNote } from '../sticky-notes/store'
 import { openTestBrowser } from '../test-open-browser'
 import { stylesApplied } from '../test-page-ready'
 import { getPlatformProxy } from '../test-platform'
@@ -29,9 +30,11 @@ const env = {
 const POLL = { timeout: 10_000 }
 
 let browser: Browser
+let reader: string
 beforeAll(async () => {
   await applyMigrations(db)
   await signIn(env)
+  reader = await signIn(env, 'reader', { id: 'reader' })
   await seedCommunity(db, {
     id: 1,
     handle: 'meetup',
@@ -83,10 +86,12 @@ async function list(
   size: Readonly<{ width: number; height: number }>,
   hold?: Promise<void>,
   covers = 2,
+  cookie = '',
 ) {
   const context = await browser.newContext({ locale: 'ja-JP', viewport: size })
   const { page } = await openPage(browser, env, path, {
     context,
+    cookie,
     hold: (_method, path) =>
       /^\/(@[^/]+|view\/[^/]+)\/[^/]+$/.test(path) ? hold : undefined,
   })
@@ -211,6 +216,57 @@ test.each([
       near(disc, there.discs[n]!, `disc ${n}`)
     expect(rest.colours).toEqual(there.colours)
     await page.context().close()
+  },
+)
+
+test.each([
+  { width: 1280, height: 720 },
+  { width: 390, height: 844 },
+])(
+  'F53-AC4, F48-AC113: Given a reader with a note on the first slide of a list, in a window of %o, When it is pressed and its page comes late, Then its cover comes to rest where that page has the slide beside the note, and without one where it always does',
+  async (size) => {
+    const at = async (note: boolean) => {
+      const late = Promise.withResolvers<void>()
+      const page = await list('/', size, late.promise, 2, reader)
+      const slide = await page.locator('a.slide').first().getAttribute('href')
+      const deckId = slide!.split('/').at(-1)!
+      if (note)
+        await createStickyNote(db, {
+          id: 'note',
+          userId: 'reader',
+          deck: {
+            deckId,
+            slug: deckId,
+            title: deckId,
+            authorHandle: 'owner',
+          },
+          input: { note: 'Memo', page: 1, color: 'yellow' },
+          now: 1,
+        })
+      // What the list was told before is of no use here.
+      await page.evaluate(() => sessionStorage.clear())
+      await page.locator('a.slide').first().hover()
+      await expect
+        .poll(
+          () => page.evaluate(() => sessionStorage.getItem('noted-slides')),
+          POLL,
+        )
+        .toContain(note ? slide! : '"slides":[]')
+      const { rest } = await pressed(page)
+      late.resolve()
+      await page.locator('main .slide-page').waitFor()
+      await stylesApplied(page)
+      const there = await laid(page)
+      near(rest.slide, there.slide, `the slide, with a note: ${note}`)
+      for (const [n, disc] of rest.discs.entries())
+        near(disc, there.discs[n]!, `disc ${n}, with a note: ${note}`)
+      await page.context().close()
+      return rest.slide.width
+    }
+    const without = await at(false)
+    const beside = await at(true)
+    await db.prepare('DELETE FROM sticky_notes').run()
+    expect(beside < without).toBe(size.width === 1280)
   },
 )
 

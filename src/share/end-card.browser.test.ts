@@ -516,7 +516,7 @@ test('F48-AC43, F03-AC216: Given a wide viewer, when the sticky card opens then 
       .toBe(false)
   })
 })
-test.each([1280, 390])(
+test.each([1600, 390])(
   'F48-AC71/AC43: Given width %i, when the end card and the page note dialog each show a saved memo, then their note cards lay out and look the same',
   async (width) => {
     await withViewer(true, async (page) => {

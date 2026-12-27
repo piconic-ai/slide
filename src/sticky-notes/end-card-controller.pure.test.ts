@@ -251,6 +251,7 @@ test('F48-AC66: Given a saved final-page memo, when editing and reopening the ca
     page: 2,
     note: 'saved',
     color: 'green',
+    marked: false,
     createdAt: 1,
   } as const
   deps.load.mockResolvedValue({ kind: 'loaded', note })
@@ -332,7 +333,14 @@ describe.each(['undo', 'failure'] as const)('restore via %s', (outcome) => {
       const { card, store, commit, deps, advance } = fixture()
       deps.load.mockResolvedValue({
         kind: 'loaded',
-        note: { id: 'old', note: 'saved', color: 'red', page: 2, createdAt: 1 },
+        note: {
+          id: 'old',
+          note: 'saved',
+          color: 'red',
+          page: 2,
+          marked: false,
+          createdAt: 1,
+        },
       })
       await advance(1000)
       await Promise.resolve()
@@ -396,6 +404,7 @@ test('deleting while a PATCH is in flight discards its queued follow-up edit', a
       page: 2,
       note: 'original',
       color: 'green',
+      marked: false,
       createdAt: 1,
     },
   })
@@ -420,7 +429,14 @@ test('typing during a failed delete patches the restored id with the latest memo
   const { card, deps, advance, commit } = fixture()
   deps.load.mockResolvedValue({
     kind: 'loaded',
-    note: { id: 'old', note: 'original', color: 'red', page: 2, createdAt: 1 },
+    note: {
+      id: 'old',
+      note: 'original',
+      color: 'red',
+      page: 2,
+      marked: false,
+      createdAt: 1,
+    },
   })
   await advance(1000)
   await Promise.resolve()
@@ -464,6 +480,7 @@ test('Given a replacement draft awaiting DELETE, when the card is disposed befor
       note: 'original',
       color: 'green',
       page: 2,
+      marked: false,
       createdAt: 1,
     },
   })
@@ -494,7 +511,14 @@ test('F48-AC74: Given a pending save, when it settles then the card opens with t
   expect(deps.load).not.toHaveBeenCalled()
   deps.load.mockResolvedValue({
     kind: 'loaded',
-    note: { id: 'new', page: 2, note: 'latest', color: 'red', createdAt: 1 },
+    note: {
+      id: 'new',
+      page: 2,
+      note: 'latest',
+      color: 'red',
+      marked: false,
+      createdAt: 1,
+    },
   })
   save.resolve()
   await vi.waitFor(() =>

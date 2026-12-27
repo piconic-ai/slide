@@ -1,0 +1,98 @@
+'use client'
+
+import { createEffect, createSignal, onCleanup } from '@barefootjs/client'
+import type { Lang } from '../src/site/i18n'
+import { deleteStickyNote } from '../src/sticky-notes/delete-client'
+import {
+  bringIntoView,
+  connectNotes,
+  showPlace,
+} from '../src/sticky-notes/notes-beside-client'
+import {
+  isInView,
+  pageOfNote,
+  type InView,
+} from '../src/sticky-notes/notes-in-view'
+import { pendingDeletes } from '../src/sticky-notes/undo-store'
+import type { ViewerNote as Note } from '../src/sticky-notes/viewer-list'
+import { stickyText } from '../src/sticky-notes/viewer-text'
+import { ViewerNote } from './ViewerNote'
+
+/**
+ * What a reader noted on the slides, in the order of the pages (F48-AC112): on their
+ * disc beside the slides, or under the title those of the page in view (F48-AC115).
+ */
+export function ViewerNotes(props: {
+  lang: Lang
+  /** The share path of the slides; null for slides that turn their own pages. */
+  slide: string | null
+  /** The page they open on. */
+  page: number | null
+  first: Note[]
+  endpoint: string
+  externalKey?: string
+}) {
+  const t = stickyText[props.lang]
+  const [notes, setNotes] = createSignal<Note[]>(props.first)
+  const [view, setView] = createSignal<InView>({
+    page: props.page,
+    total: null,
+  })
+  const [isCovered, setCovered] = createSignal(false)
+  const [isOut, setOut] = createSignal(props.first.length > 0)
+  const hrefOf = (page: number | null) =>
+    props.slide === null || page === null ? null : props.slide + '/' + page
+  let list: HTMLElement | undefined
+  let connection: ReturnType<typeof connectNotes> | undefined
+  let isDrawn = false
+  const mount = (element: HTMLElement) => {
+    list = element
+    connection = connectNotes(
+      element,
+      {
+        slide: props.slide,
+        page: props.page,
+        first: props.first,
+        endpoint: props.endpoint,
+        externalKey: props.externalKey,
+      },
+      pendingDeletes(deleteStickyNote),
+      { notes: setNotes, view: setView, card: setCovered },
+    )
+  }
+  const go = (page: number) => connection?.go(page)
+  createEffect(() => {
+    const has = notes().length > 0
+    // The slides stay as they are under a card that one writes on (F48-AC136).
+    if (!isCovered()) setOut(has)
+  })
+  createEffect(() => {
+    const out = isOut()
+    notes()
+    view()
+    // Once the notes are drawn.
+    queueMicrotask(() => {
+      if (!list) return
+      showPlace(list, out)
+      if (isDrawn) bringIntoView(list, false)
+      isDrawn = true
+    })
+  })
+  onCleanup(() => connection?.dispose())
+  return (
+    <ul className="papers" aria-label={t.yours} hidden={!isOut()} ref={mount}>
+      {notes().map((note) => (
+        <ViewerNote
+          key={note.id}
+          lang={props.lang}
+          text={note.note}
+          marked={note.marked}
+          isHere={isInView(note, view())}
+          page={pageOfNote(note, view().total)}
+          href={hrefOf(pageOfNote(note, view().total))}
+          onGo={go}
+        />
+      ))}
+    </ul>
+  )
+}

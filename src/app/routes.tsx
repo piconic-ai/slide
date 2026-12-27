@@ -54,13 +54,14 @@ import { cachedEntrypointsOf } from './cached-entrypoints'
 import { CRON_TASKS, runScheduled } from './cron-routes'
 
 export const app = new Hono<{ Bindings: Env }>()
+// Around all others: it reads what they say of being kept.
+app.use(unkept)
 // Include responses that maintenance or rate limiting returns before the API.
 app.use('/api/sticky-notes/*', async (c, next) => {
   await next()
   c.header('Cache-Control', 'private, no-store')
 })
 app.use(
-  unkept,
   carrySessionRenewal,
   siteHeaders,
   noindexPrivate,

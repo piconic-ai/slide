@@ -18,7 +18,6 @@ test.each([
     expect(markup).toMatch(
       new RegExp('<button[^>]+sticky-trigger(?:(?!</button).)*>' + label, 's'),
     )
-    expect(markup).not.toMatch(/<button[^>]*data-has-note/)
     expect(markup).toContain('<dialog')
     expect(markup).toMatch(
       new RegExp(

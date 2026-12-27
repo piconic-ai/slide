@@ -3,7 +3,6 @@ import type { DeleteResult } from './pending-delete'
 import { afterEach, expect, test, vi } from 'vitest'
 import {
   createBackdropPress,
-  createOpenAtPage,
   createNotePlacement,
   createStickyDialog,
   focusUnlessMoved,
@@ -266,6 +265,7 @@ const existing = {
   note: 'original',
   color: 'green',
   page: 2,
+  marked: false,
   createdAt: 1,
 } as const
 
@@ -494,73 +494,6 @@ test('F48-AC43: Given the end card memo still loading, when the sticky button is
   }
   expect(handOffToEndCard(viewer)).toBe(true)
   expect(card.focus).toHaveBeenCalledOnce()
-})
-
-function openRequest() {
-  vi.useFakeTimers()
-  let page: number | null = null
-  const open = vi.fn(() => page)
-  const controller = createOpenAtPage({
-    currentPage: () => page,
-    open,
-    schedule: (callback, delay) => setTimeout(callback, delay),
-    cancel: (timer: ReturnType<typeof setTimeout>) => clearTimeout(timer),
-  })
-  function report(next: number) {
-    page = next
-    controller.pageChanged()
-  }
-  return { ...controller, report, open }
-}
-
-test('F48-AC63: opens immediately on the reported page', () => {
-  const c = openRequest()
-  c.report(3)
-  c.request(3)
-  expect(c.open).toHaveReturnedWith(3)
-  expect(vi.getTimerCount()).toBe(0)
-})
-
-test('F48-AC63: waits through other page reports and opens once on arrival', () => {
-  const c = openRequest()
-  c.request(12)
-  c.report(4)
-  vi.advanceTimersByTime(2999)
-  expect(c.open).not.toHaveBeenCalled()
-  c.report(12)
-  c.report(12)
-  expect(c.open).toHaveReturnedWith(12)
-  expect(c.open).toHaveBeenCalledOnce()
-  expect(vi.getTimerCount()).toBe(0)
-})
-
-test('F48-AC63: a report after the timeout does not open the note', () => {
-  const c = openRequest()
-  c.request(12)
-  vi.advanceTimersByTime(3000)
-  c.report(12)
-  expect(c.open).not.toHaveBeenCalled()
-})
-
-test('F48-AC63: a newer request replaces the target and starts its own timeout', () => {
-  const c = openRequest()
-  c.request(3)
-  vi.advanceTimersByTime(2900)
-  c.request(12)
-  c.report(3)
-  vi.advanceTimersByTime(100)
-  expect(c.open).not.toHaveBeenCalled()
-  c.report(12)
-  expect(c.open).toHaveReturnedWith(12)
-})
-
-test('F48-AC63: disposal cancels the timeout and pending open', () => {
-  const c = openRequest()
-  c.request(3)
-  c.dispose()
-  expect(vi.getTimerCount()).toBe(0)
-  c.report(3)
-  expect(c.open).not.toHaveBeenCalled()
 })
 
 test.each(['undo', 'failure'] as const)(

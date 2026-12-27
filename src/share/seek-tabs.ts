@@ -20,8 +20,9 @@ export function seekTabs({
     width <= 0
   )
     return []
-  const sorted = [...new Set(pages)]
-    .filter((p) => Number.isInteger(p) && p >= 1 && p <= total)
+  // A note past the end is one of the last page (F48-AC129).
+  const sorted = [...new Set(pages.map((p) => Math.min(p, total)))]
+    .filter((p) => Number.isInteger(p) && p >= 1)
     .sort((a, b) => a - b)
   const groups: number[][] = []
   let previous = 0

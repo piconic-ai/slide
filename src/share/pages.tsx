@@ -21,6 +21,7 @@ import { oembedUrl } from '../embed/oembed'
 import {
   viewerActions,
   viewerNote,
+  viewerNotes,
   viewerEditLink,
   viewerScreens,
   type ViewerActionsView,
@@ -30,6 +31,7 @@ import {
 import { viewerAuthor } from './viewer-author'
 import { slidePageFrame } from './slide-page-frame'
 import type { ViewerArticle } from '../articles/viewer-article'
+import type { ViewerNote } from '../sticky-notes/viewer-list'
 import { viewerArticleFrame } from './viewer-article-frame'
 import { relatedFrameSources, xPostId } from './x-post'
 import { NoteUndoToast } from '@/components/NoteUndoToast'
@@ -369,6 +371,8 @@ type ViewerPageData = {
   events: readonly ViewerEvent[]
   /** The article under the slides, as this reader may see it; null for none. */
   article: ViewerArticle | null
+  /** What this reader noted on the slides, in the order of the pages. */
+  notes: readonly ViewerNote[]
 }
 
 function endCard(
@@ -654,8 +658,8 @@ function viewerLists(view: ViewerPageData, lang: Lang, publicDeck: boolean) {
   )
 }
 
-/** What is read under the slides: the title, what it is about, and the article. */
-const viewerWords = (
+/** The title, under the line that says that it is translated. */
+const viewerHeading = (
   view: ViewerPageData,
   name: string,
   lang: Lang,
@@ -667,8 +671,14 @@ const viewerWords = (
       <h1 data-translation-hold={holdsTitle(view, lang) ? '' : undefined}>
         {name}
       </h1>
-      {viewerEventsFrame(view.events, lang)}
     </div>
+  </>
+)
+
+/** What is read under the title: where it was shown, what it is about, the article. */
+const viewerWords = (view: ViewerPageData, lang: Lang, publicDeck: boolean) => (
+  <>
+    {viewerEventsFrame(view.events, lang)}
     {view.description && (
       <p
         class="viewer-description"
@@ -746,7 +756,14 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
         ),
         pages: pageNavRow(view, actions, lang),
         note: viewerNote(actions, lang),
-        words: viewerWords(view, name, lang, publicDeck),
+        head: (
+          <>
+            {viewerHeading(view, name, lang, publicDeck)}
+            {viewerNotes(actions, view.notes, lang)}
+          </>
+        ),
+        hasNotes: view.notes.length > 0,
+        words: viewerWords(view, lang, publicDeck),
         lists: (
           <>
             {viewerLists(view, lang, publicDeck)}

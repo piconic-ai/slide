@@ -37,7 +37,10 @@ export function bindEndCard(
       root()?.dispatchEvent(
         new CustomEvent('sticky-note-saved', { bubbles: true }),
       ),
-    markOpen: (value) => viewer?.toggleAttribute('data-end-card-open', value),
+    markOpen(value) {
+      viewer?.toggleAttribute('data-end-card-open', value)
+      viewer?.dispatchEvent(new Event('viewer-end-card-changed'))
+    },
     setMemo: (value) => {
       memo().value = value
       setLength(noteLength(value))

@@ -1,0 +1,145 @@
+import { createRoot } from '@barefootjs/client'
+import { isValidElement, type JSXNode } from 'hono/jsx'
+import { beforeEach, expect, test, vi } from 'vitest'
+import {
+  bringIntoView,
+  connectNotes,
+  showPlace,
+} from '../src/sticky-notes/notes-beside-client'
+import { pendingDeletes } from '../src/sticky-notes/undo-store'
+import type { ViewerNote as Note } from '../src/sticky-notes/viewer-list'
+import { ViewerNote } from './ViewerNote'
+import { ViewerNotes } from './ViewerNotes'
+
+vi.mock('../src/sticky-notes/notes-beside-client')
+vi.mock('../src/sticky-notes/undo-store')
+beforeEach(() => vi.resetAllMocks())
+
+const noteOn = (page: number | null, given: Partial<Note> = {}): Note => ({
+  id: String(page),
+  page,
+  color: 'yellow',
+  marked: false,
+  note: `On ${page}`,
+  createdAt: 1,
+  ...given,
+})
+
+/** The notes as the page has them from the start. */
+const draw = (
+  first: Note[],
+  given: Partial<Parameters<typeof ViewerNotes>[0]> = {},
+) =>
+  createRoot(() =>
+    ViewerNotes({
+      lang: 'en',
+      slide: '/@owner/talk',
+      page: 3,
+      first,
+      endpoint: '/notes',
+      ...given,
+    }),
+  ) as unknown as JSXNode
+const notes = (...given: Parameters<typeof draw>) => String(draw(...given))
+const items = (html: string) => html.match(/<li[^>]*>.*?<\/li>/gs) ?? []
+
+test('F48-AC112, F48-AC113, F48-AC114: Given notes on three pages, When the slides open on one of them, Then all are there, that one is in view, and the others lead to their pages', () => {
+  const [two, three, four] = items(notes([noteOn(2), noteOn(3), noteOn(4)]))
+  expect(three).toMatch(/<li[^>]*data-here="page"/)
+  expect(three).toMatch(/<a[^>]*hidden/)
+  for (const [html, page] of [
+    [two, 2],
+    [four, 4],
+  ] as const) {
+    expect(html).not.toMatch(/<li[^>]*data-here/)
+    expect(html).not.toMatch(/<a[^>]*hidden/)
+    expect(html).toContain(`href="/@owner/talk/${page}"`)
+    expect(html).toContain(`aria-label="To the note on page ${page}"`)
+  }
+})
+
+test('F48-AC104, F48-AC105: Given notes without a page, or slides of another site, When they are drawn, Then all are in view, and lead nowhere', () => {
+  for (const html of [
+    notes([noteOn(null)]),
+    notes([noteOn(null), noteOn(null, { id: 'b' })], {
+      slide: null,
+      page: null,
+    }),
+  ])
+    for (const item of items(html)) {
+      expect(item).toMatch(/<li[^>]*data-here="always"/)
+      expect(item).toMatch(/<a[^>]*hidden/)
+      expect(item).not.toContain('href')
+    }
+})
+
+test('F48-AC103, F48-AC120: Given a marked note, and one without a memo, When they are drawn, Then both can be seen and heard', () => {
+  const [marked, none] = items(
+    notes([noteOn(3, { marked: true }), noteOn(4, { note: '' })]),
+  )
+  expect(marked).toMatch(/Marked<.*data-marked/s)
+  expect(none).not.toContain('data-marked')
+  expect(none).toContain('A note without a memo')
+})
+
+test('F48-AC113: Given a reader without notes, When the page is drawn, Then the place is there for the first one, and is not seen', () => {
+  expect(notes([])).toMatch(/<ul[^>]*hidden/)
+  expect(notes([noteOn(1)])).not.toMatch(/<ul[^>]*hidden/)
+})
+
+test('F48-AC112, F48-AC114: Given the place for the notes, When the page starts, Then it hears of the notes and of the page in view, and makes room', async () => {
+  const first = [noteOn(2), noteOn(3)]
+  const list = {} as HTMLElement
+  const deletes = {}
+  vi.mocked(pendingDeletes).mockReturnValue(deletes as never)
+  const place = draw(first)
+  place.props.ref(list)
+  expect(connectNotes).toHaveBeenCalledExactlyOnceWith(
+    list,
+    {
+      slide: '/@owner/talk',
+      page: 3,
+      first,
+      endpoint: '/notes',
+      externalKey: undefined,
+    },
+    deletes,
+    {
+      notes: expect.any(Function),
+      view: expect.any(Function),
+      card: expect.any(Function),
+    },
+  )
+  await Promise.resolve()
+  expect(showPlace).toHaveBeenCalledExactlyOnceWith(list, true)
+  // As it opens, the place itself sees to where its notes are.
+  expect(bringIntoView).not.toHaveBeenCalled()
+})
+
+const press = (keys: Partial<MouseEvent> = {}, page: number | null = 4) => {
+  const onGo = vi.fn()
+  const drawn = createRoot(() =>
+    ViewerNote({
+      lang: 'en',
+      text: 'Memo',
+      marked: false,
+      isHere: false,
+      page,
+      href: '/@owner/talk/4',
+      onGo,
+    }),
+  ) as unknown as JSXNode
+  const link = drawn.children.flat().find((child) => {
+    return isValidElement(child) && child.tag === 'a'
+  }) as unknown as JSXNode
+  const preventDefault = vi.fn()
+  link.props.onClick({ ...keys, preventDefault })
+  return { went: onGo.mock.calls, stayed: preventDefault.mock.calls }
+}
+
+test('F48-AC114: Given a note of another page, When it is pressed, Then the slides turn to its page, and with a key of the browser the page opens as that key says', () => {
+  expect(press()).toEqual({ went: [[4]], stayed: [[]] })
+  for (const key of ['metaKey', 'ctrlKey', 'shiftKey', 'altKey'])
+    expect(press({ [key]: true })).toEqual({ went: [], stayed: [] })
+  expect(press({}, null)).toEqual({ went: [], stayed: [] })
+})

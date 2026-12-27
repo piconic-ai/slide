@@ -107,24 +107,25 @@ test.each([
     await withPage(slug, width, async (page) => {
       const trigger = page.locator('.sticky-trigger')
       const tab = page.locator('.viewer-seek-tab')
+      const beside = page.locator('.papers > li')
       const dialog = page.locator('.sticky-dialog')
       const toast = page.locator('.note-undo-toast')
       const original = await notes(page, slug)
       expect(original).toMatchObject([
         { id: slug, createdAt: expect.any(Number) },
       ])
-      await tab.click()
+      await trigger.click()
       await remove(dialog)
       await dialog.waitFor({ state: 'hidden' })
       await tab.waitFor({ state: 'hidden' })
-      expect(await trigger.getAttribute('data-has-note')).toBeNull()
+      expect(await beside.count()).toBe(0)
       await toast.waitFor()
       const box = await toast.boundingBox()
       expect(box!.x).toBeGreaterThanOrEqual(0)
       expect(box!.x + box!.width).toBeLessThanOrEqual(width)
       await toast.getByRole('button', { name: 'Undo' }).click()
       await tab.waitFor()
-      expect(await trigger.getAttribute('data-has-note')).toBe('')
+      expect(await beside.innerText()).toBe('Original')
       expect(await dialog.isVisible()).toBe(false)
       expect(await notes(page, slug)).toEqual(original)
       await trigger.click()
@@ -137,7 +138,7 @@ test.each([
 )
 test('F48-AC91: pagehide commits a pending dialog deletion', async () => {
   await withPage('leave', 1280, async (page) => {
-    await page.locator('.viewer-seek-tab').click()
+    await page.locator('.sticky-trigger').click()
     await remove(page.locator('.sticky-dialog'))
     await page.evaluate(() =>
       window.dispatchEvent(new PageTransitionEvent('pagehide')),

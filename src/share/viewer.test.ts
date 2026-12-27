@@ -390,6 +390,7 @@ test.each([
         links: [],
         events: [],
         article: null,
+        notes: [],
       },
       'ja',
     )

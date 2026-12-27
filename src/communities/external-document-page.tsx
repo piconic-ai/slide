@@ -2,7 +2,9 @@
 import { routeOf } from '@/zero/shared'
 import { NoteUndoToast } from '@/components/NoteUndoToast'
 import { StickyMark } from '@/components/StickyMark'
+import { ViewerNotes } from '@/components/ViewerNotes'
 import { ViewerStickyNote } from '@/components/ViewerStickyNote'
+import type { ViewerNote } from '../sticky-notes/viewer-list'
 import { stickyLoginHref } from '../sticky-notes/viewer-note'
 import { stickyText } from '../sticky-notes/viewer-text'
 import { loginPrompt } from '../site/login-prompt'
@@ -27,7 +29,8 @@ import { xPostId } from '../share/x-post'
 import { ViewerPostFrames } from '@/components/ViewerPostFrames'
 
 type DocumentView = {
-  sticky?: { signedIn: boolean; slide: string }
+  /** Where notes are kept for these slides; null for a reader who is not signed in. */
+  sticky?: { slide: string; notes: readonly ViewerNote[] | null }
   description?: string | null
   title: string
   /** Who made the slides: an account here, or the name they are listed with. */
@@ -127,12 +130,18 @@ function documentStage(view: DocumentView, lang: Lang) {
 const presenterOf = ({ author }: DocumentView) =>
   'presenter' in author ? author.presenter : '@' + author.handle
 
+/** Where the notes of these slides are, for the parts of the page that show them. */
+const notesOf = (view: DocumentView) => ({
+  endpoint: routeOf('GET /api/sticky-notes/external'),
+  externalKey: externalNoteKey(view.source, view.title, presenterOf(view)).url,
+})
+
 function stickyControls(
   view: DocumentView,
-  { slide, signedIn }: NonNullable<DocumentView['sticky']>,
+  { slide, notes }: NonNullable<DocumentView['sticky']>,
   lang: Lang,
 ) {
-  if (!signedIn)
+  if (!notes)
     return (
       <>
         <a
@@ -147,16 +156,13 @@ function stickyControls(
         {loginPrompt('sticky', slide, lang)}
       </>
     )
-  const key = externalNoteKey(view.source, view.title, presenterOf(view)).url
-  const endpoint = routeOf('GET /api/sticky-notes/external')
   return (
     <ViewerStickyNote
       title={view.title}
       __instanceId="ViewerStickyNote_external"
       lang={lang}
       slide={slide}
-      endpoint={endpoint}
-      externalKey={key}
+      {...notesOf(view)}
     />
   )
 }
@@ -236,6 +242,7 @@ function documentLinks(view: DocumentView, lang: Lang) {
 
 export function externalDocumentBody(view: DocumentView, lang: Lang) {
   const { author } = view
+  const notes = view.sticky?.notes
   return (
     <>
       {view.previewBand}
@@ -253,11 +260,26 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
             {stickyControls(view, view.sticky, lang)}
           </div>
         ),
-        words: (
+        head: (
           <>
             <div class="viewer-title">
               <h1>{view.title}</h1>
             </div>
+            {notes && (
+              <ViewerNotes
+                __instanceId="ViewerNotes_external"
+                lang={lang}
+                slide={null}
+                page={null}
+                first={[...notes]}
+                {...notesOf(view)}
+              />
+            )}
+          </>
+        ),
+        hasNotes: Boolean(notes?.length),
+        words: (
+          <>
             {view.description && (
               <p class="viewer-description">{view.description}</p>
             )}
@@ -270,7 +292,7 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
         ),
         lists: view.related,
       })}
-      {view.sticky?.signedIn && (
+      {notes && (
         <NoteUndoToast __instanceId="NoteUndoToast_external" lang={lang} />
       )}
       {linkCheckPrompt(lang)}

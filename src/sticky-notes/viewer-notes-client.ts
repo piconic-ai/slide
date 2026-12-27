@@ -1,0 +1,119 @@
+import { readingPageCount } from '../share/reading-geometry'
+import { rememberNoted } from '../site/noted-slides-client'
+import type { InView } from './notes-in-view'
+import { formatStickyPages, notePages } from './sticky-page-data'
+import type { pendingDeletes } from './undo-store'
+import { readViewerNotes, type ViewerNote } from './viewer-list'
+import { addressPage, reportedPage, viewerNotesUrl } from './viewer-note'
+
+type Viewer = EventTarget & { dataset: DOMStringMap }
+/** Which notes are being deleted on this page, or were. */
+export type NoteDeletes = Pick<
+  ReturnType<typeof pendingDeletes>,
+  'subscribe' | 'isRemoved'
+>
+
+/**
+ * Keeps the notes of a reader on some slides as the service has them: those that
+ * came with the page, and then whatever a part of the page saves or deletes. The row
+ * of the pages is told which of them have one (`data-sticky-pages`).
+ */
+export function watchViewerNotes({
+  viewer,
+  endpoint,
+  externalKey,
+  first,
+  deletes,
+  show,
+  fetchNotes = fetch,
+}: {
+  viewer: Viewer
+  endpoint: string
+  externalKey?: string | undefined
+  first: readonly ViewerNote[]
+  deletes: NoteDeletes
+  show: (notes: ViewerNote[]) => void
+  fetchNotes?: typeof fetch
+}) {
+  let notes = first
+  let version = 0
+  function publish() {
+    const left = notes.filter((note) => !deletes.isRemoved(note.id))
+    const pages = formatStickyPages(notePages(left))
+    if (viewer.dataset.stickyPages !== pages) {
+      if (pages === undefined) delete viewer.dataset.stickyPages
+      else viewer.dataset.stickyPages = pages
+      viewer.dispatchEvent(new Event('viewer-sticky-pages-changed'))
+    }
+    // For the list that led here, and that its reader goes back to (F53-AC11).
+    rememberNoted(location.href, left.length > 0)
+    show(left)
+  }
+  async function refresh() {
+    const request = ++version
+    try {
+      const response = await fetchNotes(viewerNotesUrl(endpoint, externalKey), {
+        credentials: 'same-origin',
+      })
+      // Signed out since: they are for nobody who is here now.
+      const isGone = response.status === 401
+      if (!response.ok && !isGone) return
+      const loaded = isGone
+        ? []
+        : readViewerNotes(await response.json(), externalKey !== undefined)
+      if (request !== version) return
+      notes = loaded
+      publish()
+    } catch {
+      // What is shown stays until something is saved again.
+    }
+  }
+  // Another page may have changed them since the browser kept this one.
+  const back = ({ persisted }: PageTransitionEvent) => {
+    if (persisted) void refresh()
+  }
+  const unsubscribe = deletes.subscribe(publish)
+  viewer.addEventListener('sticky-note-saved', refresh)
+  window.addEventListener('pageshow', back)
+  publish()
+  return () => {
+    version++
+    unsubscribe()
+    viewer.removeEventListener('sticky-note-saved', refresh)
+    window.removeEventListener('pageshow', back)
+  }
+}
+
+/** How long slides have to tell their page before it counts as not known. */
+const UNTOLD_MS = 4000
+
+/** Tells which page is in view: the one the slides opened on until they tell it. */
+export function watchPageInView(
+  viewer: Viewer,
+  opened: number | null,
+  show: (view: InView) => void,
+) {
+  let untold = opened
+  let last: InView | null = null
+  const read = () => {
+    const page =
+      reportedPage(viewer.dataset.currentSlide) ??
+      addressPage(location.pathname) ??
+      untold
+    const total = readingPageCount(viewer.dataset.slideTotal)
+    // Nothing moves for being told the same again.
+    if (last && page === last.page && total === last.total) return
+    last = { page, total }
+    show(last)
+  }
+  const timer = window.setTimeout(() => {
+    untold = null
+    read()
+  }, UNTOLD_MS)
+  viewer.addEventListener('viewer-page-changed', read)
+  read()
+  return () => {
+    window.clearTimeout(timer)
+    viewer.removeEventListener('viewer-page-changed', read)
+  }
+}

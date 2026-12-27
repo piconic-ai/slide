@@ -96,7 +96,22 @@ async function controls(path: string) {
   expect(await guest.text()).toContain('data-login-prompt="sticky"')
 }
 
-test('F48-AC14 F48-AC15 F48-AC28 F48-AC93 Given a listed source, when claimed, withdrawn, removed and listed again, then both entrances retain the same private notes', async () => {
+/** The page has the note of who wrote it, and nobody else's. */
+async function holdsNote(path: string) {
+  for (const cookie of [reader, writer, '']) {
+    const html = await (await request(path, cookie)).text()
+    const isTheirs = cookie === reader
+    expect(html.includes('reader memo')).toBe(isTheirs)
+    expect(/slide-page"[^>]*data-notes/.test(html)).toBe(isTheirs)
+    // A list that leads here opens it beside the note (F53-AC4).
+    const noted = await request('/api/sticky-notes/slides', cookie)
+    if (cookie)
+      expect(await noted.json()).toEqual({ slides: isTheirs ? [path] : [] })
+    else expect(noted.status).toBe(401)
+  }
+}
+
+test('F48-AC105 F48-AC113 F48-AC14 F48-AC15 F48-AC28 F48-AC93 Given a listed source, when claimed, withdrawn, removed and listed again, then both entrances retain the same private notes', async () => {
   const listingId = await listTalk()
   await controls(view)
   await controls('/view/www.SLIDES.example.org/talk/')
@@ -118,6 +133,7 @@ test('F48-AC14 F48-AC15 F48-AC28 F48-AC93 Given a listed source, when claimed, w
   expect(lookup.headers.get('Cache-Control')).toBe('private, no-store')
   expect(await lookup.json()).toEqual({ error: 'Sign in as the owner' })
   expect(await (await getNotes(source, writer)).json()).toEqual({ notes: [] })
+  await holdsNote(view)
   await seedDeck(env.DB, 'registered')
   await db.insert(externalSlides).values({
     deck_id: 'registered',
@@ -131,6 +147,7 @@ test('F48-AC14 F48-AC15 F48-AC28 F48-AC93 Given a listed source, when claimed, w
   })
   expect((await request(view, reader)).headers.get('Location')).toBe(author)
   await controls(author)
+  await holdsNote(author)
   const updated = await post(source, {
     note: 'revised reader memo',
     color: 'green',
