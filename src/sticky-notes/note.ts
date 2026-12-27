@@ -26,16 +26,17 @@ export const externalStickyNoteSchema = createStickyNoteSchema
   .extend({ key: z.string().max(2000) })
 export type CreateStickyNote = z.infer<typeof createStickyNoteSchema>
 
-export const updateStickyNoteSchema = z
-  .strictObject({
-    note: noteText.optional(),
-    color: stickyColorSchema.optional(),
-    marked: z.boolean().optional(),
-  })
-  .refine(
-    ({ note, color, marked }) => (note ?? color ?? marked) !== undefined,
-    'Nothing to change',
-  )
+const changes = {
+  note: noteText.optional(),
+  color: stickyColorSchema.optional(),
+  marked: z.boolean().optional(),
+}
+/** One of them at least: a patch that changes nothing is none. */
+export const updateStickyNoteSchema = z.union([
+  z.strictObject({ ...changes, note: noteText }),
+  z.strictObject({ ...changes, color: stickyColorSchema }),
+  z.strictObject({ ...changes, marked: z.boolean() }),
+])
 export type UpdateStickyNote = z.infer<typeof updateStickyNoteSchema>
 
 // The shape of a note the API returns. Responses are checked against it, so it
