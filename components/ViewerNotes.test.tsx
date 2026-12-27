@@ -45,7 +45,7 @@ const items = (html: string) => html.match(/<li[^>]*>.*?<\/li>/gs) ?? []
 
 test('F48-AC112, F48-AC113, F48-AC114: Given notes on three pages, When the slides open on one of them, Then all are there, that one is in view, and the others lead to their pages', () => {
   const [two, three, four] = items(notes([noteOn(2), noteOn(3), noteOn(4)]))
-  expect(three).toMatch(/<li[^>]*data-here/)
+  expect(three).toMatch(/<li[^>]*data-here="page"/)
   expect(three).toMatch(/<a[^>]*hidden/)
   for (const [html, page] of [
     [two, 2],
@@ -67,7 +67,7 @@ test('F48-AC104, F48-AC105: Given notes without a page, or slides of another sit
     }),
   ])
     for (const item of items(html)) {
-      expect(item).toMatch(/<li[^>]*data-here/)
+      expect(item).toMatch(/<li[^>]*data-here="always"/)
       expect(item).toMatch(/<a[^>]*hidden/)
       expect(item).not.toContain('href')
     }
@@ -87,7 +87,7 @@ test('F48-AC113: Given a reader without notes, When the page is drawn, Then the 
   expect(notes([noteOn(1)])).not.toMatch(/<ul[^>]*hidden/)
 })
 
-test('F48-AC112, F48-AC114: Given the place for the notes, When the page starts, Then it hears of the notes and of the page in view, makes room, and brings the notes of that page to where they are seen', async () => {
+test('F48-AC112, F48-AC114: Given the place for the notes, When the page starts, Then it hears of the notes and of the page in view, and makes room', async () => {
   const first = [noteOn(2), noteOn(3)]
   const list = {} as HTMLElement
   const deletes = {}
@@ -112,7 +112,8 @@ test('F48-AC112, F48-AC114: Given the place for the notes, When the page starts,
   )
   await Promise.resolve()
   expect(showPlace).toHaveBeenCalledExactlyOnceWith(list, true)
-  expect(bringIntoView).toHaveBeenCalledExactlyOnceWith(list, true)
+  // As it opens, the place itself sees to where its notes are.
+  expect(bringIntoView).not.toHaveBeenCalled()
 })
 
 const press = (keys: Partial<MouseEvent> = {}, page: number | null = 4) => {

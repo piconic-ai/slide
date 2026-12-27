@@ -136,6 +136,21 @@ test('Given a page that the browser kept, When its reader is back, Then the serv
   expect(seen).toEqual([[2], [3]])
 })
 
+test('F48-AC8: Given a page that the browser kept, When its reader has signed out since, Then no notes are left on it', async () => {
+  const { seen, told } = watch(
+    [noteOn(2)],
+    vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(null, { status: 401 })),
+  )
+  window.dispatchEvent(
+    Object.assign(new Event('pageshow'), { persisted: true }),
+  )
+  await vi.advanceTimersByTimeAsync(0)
+  expect(seen).toEqual([[2], []])
+  expect(told).toEqual(['2', undefined])
+})
+
 test.each([
   ['the slides', '/@owner/talk', 1],
   ['a page of them', '/@owner/talk/3', 3],

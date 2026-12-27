@@ -44,7 +44,7 @@ export function ViewerNotes(props: {
     props.slide === null || page === null ? null : props.slide + '/' + page
   let list: HTMLElement | undefined
   let connection: ReturnType<typeof connectNotes> | undefined
-  let isOpening = true
+  let isDrawn = false
   const mount = (element: HTMLElement) => {
     list = element
     connection = connectNotes(
@@ -74,8 +74,8 @@ export function ViewerNotes(props: {
     queueMicrotask(() => {
       if (!list) return
       showPlace(list, out)
-      bringIntoView(list, isOpening)
-      isOpening = false
+      if (isDrawn) bringIntoView(list, false)
+      isDrawn = true
     })
   })
   onCleanup(() => connection?.dispose())

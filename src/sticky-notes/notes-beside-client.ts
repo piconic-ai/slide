@@ -35,10 +35,14 @@ export function connectNotes(
 ) {
   const viewer = list.closest<HTMLElement>('.viewer')
   if (!viewer) return null
+  // Also when it opens, and when the window gets another size.
+  const observer = new ResizeObserver(() => bringIntoView(list, true))
+  observer.observe(list)
   const readCard = () => show.card(viewer.hasAttribute('data-end-card-open'))
   viewer.addEventListener('viewer-end-card-changed', readCard)
   readCard()
   const stops = [
+    () => observer.disconnect(),
     () => viewer.removeEventListener('viewer-end-card-changed', readCard),
     watchViewerNotes({
       ...notes,
@@ -72,16 +76,16 @@ export function showPlace(list: HTMLElement, isOut: boolean) {
 /**
  * Scrolls the notes, and nothing else, so that those of the page in view are seen:
  * all of them where there is room, or else from the first on (F48-AC114). They move
- * there once the page turns, and not while it opens.
+ * there once the page turns, and are there at once where all of it changes.
  */
-export function bringIntoView(list: HTMLElement, isOpening: boolean) {
-  const here = list.querySelectorAll<HTMLElement>('[data-here]')
+export function bringIntoView(list: HTMLElement, isAtOnce: boolean) {
+  const here = list.querySelectorAll<HTMLElement>('[data-here="page"]')
   const [first, last] = [here[0], here[here.length - 1]]
   if (!first || !last || list.scrollHeight <= list.clientHeight) return
   const from = first.offsetTop - EDGE
   const to = last.offsetTop + last.offsetHeight + EDGE - list.clientHeight
   const top = Math.min(from, Math.max(list.scrollTop, to))
   const still =
-    isOpening || matchMedia('(prefers-reduced-motion: reduce)').matches
+    isAtOnce || matchMedia('(prefers-reduced-motion: reduce)').matches
   list.scrollTo({ top, behavior: still ? 'auto' : 'smooth' })
 }

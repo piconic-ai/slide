@@ -52,11 +52,12 @@ export function watchViewerNotes({
       const response = await fetchNotes(viewerNotesUrl(endpoint, externalKey), {
         credentials: 'same-origin',
       })
-      if (!response.ok) return
-      const loaded = readViewerNotes(
-        await response.json(),
-        externalKey !== undefined,
-      )
+      // Signed out since: they are for nobody who is here now.
+      const isGone = response.status === 401
+      if (!response.ok && !isGone) return
+      const loaded = isGone
+        ? []
+        : readViewerNotes(await response.json(), externalKey !== undefined)
       if (request !== version) return
       notes = loaded
       publish()

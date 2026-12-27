@@ -26,7 +26,12 @@ export function ViewerNote(props: {
     props.onGo(props.page)
   }
   return (
-    <li className="paper" data-here={props.isHere ? '' : undefined}>
+    <li
+      className="paper"
+      data-here={
+        props.isHere ? (props.page === null ? 'always' : 'page') : undefined
+      }
+    >
       <p>
         <span className="visually-hidden">{props.marked ? t.marked : ''}</span>
         <span className="marker" data-marked={props.marked ? '' : undefined}>

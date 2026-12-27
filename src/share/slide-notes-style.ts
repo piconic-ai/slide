@@ -108,21 +108,20 @@ export const slideNotesStyle = html`<style>
   /*
    * Beside the slides, from where the disc is wide enough for them down to where it is
    * no more, or to the button of the note. The disc has its centre on the corner of
-   * the slides. How far down its edge is there would be the root of a length, which
-   * browsers do not take yet: these lines are within a few pixels of it.
+   * the slides. How far from there its edge is above their right side would be a root
+   * of squares of lengths, which CSS has only by way of angles.
    */
   .papers {
     --radius: 56.25cqi;
-    --from: min(
-      118px,
-      max(198px - 0.2 * var(--radius), 112px - 0.066 * var(--radius))
-    );
     --gap: clamp(18px, 2vw, 26px);
+    --wide: min(262px, var(--notes) - 2.2 * var(--gap), 0.7 * var(--radius));
+    --out: tan(atan2(var(--gap) + var(--wide), var(--radius)));
+    --from: calc(var(--radius) * (1 - sin(acos(min(0.95, var(--out))))));
     position: absolute;
     top: calc(var(--from) - var(--radius) - var(--below));
     left: calc(100% + var(--gap));
     box-sizing: border-box;
-    width: min(262px, var(--notes) - 2.2 * var(--gap));
+    width: var(--wide);
     max-height: min(
       2 * (var(--radius) - var(--from)),
       100svh - 196px - var(--from)

@@ -115,6 +115,7 @@ test('F48-AC112, F48-AC113, F48-AC115, F48-AC130, F03-AC268: Given a reader with
       [1280, 720, 800],
       // Rounded up to a whole pixel, as the frame of the slides is.
       [1280, 640, 790],
+      [1280, 500, 541],
       [1024, 768, 612],
       [1920, 1080, 1440],
     ] as const) {
@@ -131,11 +132,11 @@ test('F48-AC112, F48-AC113, F48-AC115, F48-AC130, F03-AC268: Given a reader with
       }
       expect(Math.abs(p.radius - p.slides.height), at).toBeLessThan(1)
       expect(p.place.x, at).toBeGreaterThan(corner.x)
-      // The one furthest from the centre of the disc: 8px of it may be past the edge.
+      // The one furthest from the centre of the disc, on its edge.
       expect(
         Math.hypot(p.place.x + p.place.width - corner.x, corner.y - p.place.y),
         at,
-      ).toBeLessThan(p.radius + 8)
+      ).toBeCloseTo(p.radius, 0)
       expect(p.place.y + p.place.height, at).toBeLessThanOrEqual(p.button.y)
       expect(p.row.y + p.row.height, at).toBeLessThanOrEqual(height)
       // That of the page in view is seen, however many there are before it.
@@ -145,6 +146,10 @@ test('F48-AC112, F48-AC113, F48-AC115, F48-AC130, F03-AC268: Given a reader with
       )
       expect(await pastTheWindow(page), at).toBeLessThanOrEqual(0)
     }
+    // The colour of the disc, which the ground takes the place of.
+    const readers = await page
+      .locator('.slide-discs')
+      .evaluate((cell) => getComputedStyle(cell, '::after').backgroundColor)
     for (const [width, height] of [
       [390, 664],
       [320, 568],
@@ -169,6 +174,19 @@ test('F48-AC112, F48-AC113, F48-AC115, F48-AC130, F03-AC268: Given a reader with
       const ground = await box(head)
       expect([ground.x, ground.width], at).toEqual([0, width])
       expect(ground.y + ground.height, at).toBeGreaterThan(n.y + n.height)
+      const colours = await page.evaluate(() =>
+        ['.viewer-nav', '.slide-head', '.slide-discs'].map(
+          (part, n) =>
+            getComputedStyle(
+              document.querySelector(part)!,
+              n === 2 ? '::before' : undefined,
+            ).backgroundColor,
+        ),
+      )
+      // Not that of the author's disc, which is still there.
+      expect(colours[0], at).toBe(colours[1])
+      expect(colours[1], at).not.toBe(colours[2])
+      expect(colours[1], at).toBe(readers)
       const button = await box(page.locator('.sticky-trigger'))
       expect(n.x + n.width, at).toBeLessThanOrEqual(button.x)
       expect(await pastTheWindow(page), at).toBeLessThanOrEqual(0)

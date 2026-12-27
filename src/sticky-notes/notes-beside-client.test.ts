@@ -22,7 +22,8 @@ function listOf(notes: number, here: number[], scrollTop = 0) {
   }))
   const scrollTo = vi.fn()
   const list = {
-    querySelectorAll: () => here.map((n) => all[n]),
+    querySelectorAll: (selector: string) =>
+      selector === '[data-here="page"]' ? here.map((n) => all[n]) : [],
     scrollTop,
     clientHeight: 200,
     scrollHeight: notes * 70 - 10,
@@ -102,8 +103,28 @@ function connect(slide: string | null, hasFrame: boolean) {
   })
   const show = { notes: vi.fn(), view: vi.fn(), card: vi.fn() }
   const deletes = { subscribe: vi.fn(), isRemoved: vi.fn() }
+  const list = {
+    closest: () => viewer,
+    querySelectorAll: () => [{ offsetTop: 300, offsetHeight: 60 }],
+    scrollTop: 0,
+    clientHeight: 200,
+    scrollHeight: 900,
+    scrollTo: vi.fn(),
+  }
+  let resized = () => {}
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = vi.fn()
+      disconnect = () => stop('size')
+      constructor(callback: () => void) {
+        resized = callback
+      }
+    },
+  )
+  vi.stubGlobal('matchMedia', () => ({ matches: false }))
   const connection = connectNotes(
-    { closest: () => viewer } as unknown as HTMLElement,
+    list as unknown as HTMLElement,
     { slide, page: 3, first: [], endpoint: '/notes' },
     deletes,
     show,
@@ -112,7 +133,17 @@ function connect(slide: string | null, hasFrame: boolean) {
     isOpen = next
     viewer.dispatchEvent(new Event('viewer-end-card-changed'))
   }
-  return { connection, viewer, deletes, show, open, stop, card }
+  return {
+    connection,
+    viewer,
+    deletes,
+    show,
+    open,
+    stop,
+    card,
+    list,
+    resized: () => resized(),
+  }
 }
 
 test('F48-AC112, F48-AC114: Given slides that turn their pages here, When their notes are shown, Then the page in view is followed, a note leads to its page, and all of it ends with the page', () => {
@@ -131,7 +162,16 @@ test('F48-AC112, F48-AC114: Given slides that turn their pages here, When their 
   connection.go(5)
   expect(open).toHaveBeenCalledExactlyOnceWith(5, true)
   connection.dispose()
-  expect(stop.mock.calls.flat()).toEqual(['notes', 'page', 'frame'])
+  expect(stop.mock.calls.flat()).toEqual(['size', 'notes', 'page', 'frame'])
+})
+
+test('F48-AC114: Given a page that gets another size, When its notes stand elsewhere then, Then those of the page in view are there at once', () => {
+  const { list, resized } = connect('/@owner/talk', true)
+  resized()
+  expect(list.scrollTo).toHaveBeenCalledExactlyOnceWith({
+    top: 172,
+    behavior: 'auto',
+  })
 })
 
 test('F48-AC136: Given the card of the last page, When it opens and closes, Then the notes hear of it, until the page ends', () => {
@@ -153,7 +193,7 @@ test.each([
     expect(watchPageInView).not.toHaveBeenCalled()
     expect(connection.go(5)).toBeUndefined()
     connection.dispose()
-    expect(stop.mock.calls.flat()).toEqual(['notes'])
+    expect(stop.mock.calls.flat()).toEqual(['size', 'notes'])
   },
 )
 
