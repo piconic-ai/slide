@@ -186,6 +186,7 @@ test('F19-AC9: Given Alice follows Bob, When she mutes him twice and releases wi
     await expectJson(await postForState(path, fields), 200, {
       muted,
       following: false,
+      followsYou: false,
     })
     expect(await pairs()).toEqual(muted ? [aliceMutedBob] : [])
     expect(await db.select().from(follows)).toEqual([])
@@ -275,7 +276,7 @@ test('F19-AC7: Given Alice is on her own deck, When she opens the menu or submit
   await expectJson(
     await postForState('/mutes', { handle: 'alice', slide: aliceSlide }),
     200,
-    { muted: false, following: false },
+    { muted: false, following: false, followsYou: false },
   )
   expectRedirect(
     await post('/mutes', { handle: 'alice', slide: aliceSlide }),
@@ -512,6 +513,7 @@ test('F17-AC29: Given Carol is suspended, When a reader opens or posts the mute 
     await expectJson(await postForState('/mutes', { handle, slide }), 200, {
       muted: false,
       following: false,
+      followsYou: false,
     })
   }
   expect(await pairs()).toEqual([])
@@ -537,7 +539,26 @@ test('F19-AC10: Given Alice muted Bob in one tab and released and followed him a
   await expectJson(await postForState('/mutes/bob/release', fields), 200, {
     muted: false,
     following: true,
+    followsYou: false,
   })
+})
+
+test('F21-AC69: Given Bob follows Alice, When she releases his mute with JSON, Then she is told that he follows her, and not while he is muted', async () => {
+  const fields = { handle: 'bob', slide }
+  const told = async (path: string, muted: boolean) =>
+    expectJson(await postForState(path, fields), 200, {
+      muted,
+      following: false,
+      followsYou: !muted,
+    })
+  await told('/mutes', true)
+  await db.insert(follows).values({
+    follower_user_id: INVITED_ID,
+    followee_user_id: OWNER_ID,
+    created_at: 1,
+  })
+  await told('/mutes', true)
+  await told('/mutes/bob/release', false)
 })
 
 const promptTemplate = (page: string, kind: string) =>

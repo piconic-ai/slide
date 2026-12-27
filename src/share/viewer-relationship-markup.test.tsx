@@ -41,6 +41,7 @@ test.each([
       slide,
       label: '@bob をフォローする',
       backLabel: '@bob をフォローバックする',
+      followsYou: true,
     }
     for (const Component of [ViewerFollow, BuiltFollow]) {
       const { root, link } = partsOf((<Component {...props} />).toString())

@@ -76,21 +76,14 @@ export const followTitle = (lang: Lang, following = false) =>
   following ? text[lang].releaseTitle : text[lang].follow
 
 /** What the "+" of the viewer is called (F21-AC72), as that of the top page. */
-export const viewerFollowLabels = (
-  handle: string,
-  followsYou: boolean,
-  lang: Lang,
-) => {
-  const { followOf, followBackOf } = homeText[lang]
-  return {
-    label: followOf('@' + handle),
-    ...(followsYou && { backLabel: followBackOf('@' + handle) }),
-  }
-}
+export const viewerFollowLabels = (handle: string, lang: Lang) => ({
+  label: homeText[lang].followOf('@' + handle),
+  backLabel: homeText[lang].followBackOf('@' + handle),
+})
 
 /** The same "+" for a reader who has to sign in first (F21-AC73). */
 export function signedOutFollowLink(handle: string, slide: string, lang: Lang) {
-  const { label } = viewerFollowLabels(handle, false, lang)
+  const { label } = viewerFollowLabels(handle, lang)
   return (
     <span class="follow-face">
       <a

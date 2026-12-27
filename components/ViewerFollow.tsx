@@ -22,14 +22,15 @@ export function ViewerFollow(props: {
   slide: string
   label: string
   /** What it is called while the author follows a reader who does not follow them. */
-  backLabel?: string
+  backLabel: string
+  followsYou: boolean
 }) {
   const initial: RelationshipView = {
     state: props.state,
     slide: props.slide,
     pending: null,
   }
-  const [view, setView] = createSignal(initial)
+  const [view, setView] = createSignal<RelationshipView>(initial)
   const saving = () => view().pending === 'follow'
   const following = () => (view().state === 'following') !== saving()
   let link: HTMLAnchorElement
@@ -38,13 +39,19 @@ export function ViewerFollow(props: {
     session = connectRelationship(link, initial, setView)
   })
   onCleanup(() => session?.dispose())
-  const label = () => (following() ? undefined : props.backLabel) ?? props.label
+  const label = () =>
+    !following() && (view().followsYou ?? props.followsYou)
+      ? props.backLabel
+      : props.label
   // A link follows Enter alone. A button also takes the space bar, once it is let
   // go, and the page does not scroll by it.
+  let held = false
   const spaceBar = (event: KeyboardEvent) => {
     if (event.key !== ' ') return
     event.preventDefault()
-    if (event.type === 'keyup') link.click()
+    const pressed = held && event.type === 'keyup'
+    held = event.type === 'keydown'
+    if (pressed) link.click()
   }
   return (
     <span className="follow-face" hidden={view().state === 'muted'}>
