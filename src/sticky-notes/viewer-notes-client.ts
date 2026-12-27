@@ -37,6 +37,8 @@ export function watchViewerNotes({
 }) {
   let notes = first
   let version = 0
+  /** The last request that is over, whatever came of it. */
+  let answered = 0
   // The markers that were chosen here. They hold over what the service answers to a
   // request from before it had them, which is none later than `asked`.
   const marks = new Map<string, { marked: boolean; asked: number }>()
@@ -62,13 +64,16 @@ export function watchViewerNotes({
     const kept = (event as CustomEvent<{ note?: ViewerNote } | null>).detail
       ?.note
     if (!kept) return void refresh()
-    // An answer that is on its way does not know of it.
+    // An answer that is on its way may not know of it, but of others: it is asked anew.
+    const isAsking = answered < version
     version++
+    answered = version
     // Its memo was written, and not its marker, which may be on its way too.
     const { marked } = current().find(({ id }) => id === kept.id) ?? kept
     const others = notes.filter(({ id }) => id !== kept.id)
     notes = [...others, { ...kept, marked }].sort(byPage)
     publish()
+    if (isAsking) void refresh()
   }
   async function refresh() {
     const request = ++version
@@ -88,6 +93,8 @@ export function watchViewerNotes({
       publish()
     } catch {
       // What is shown stays until something is saved again.
+    } finally {
+      answered = Math.max(answered, request)
     }
   }
   // Another page may have changed them since the browser kept this one.

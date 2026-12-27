@@ -113,22 +113,43 @@ test('F48-AC112: Given two saves that are answered the wrong way round, When the
   expect(fetchNotes).toHaveBeenCalledTimes(3)
 })
 
-test('F48-AC108, F48-AC117: Given notes, When one more is stuck, or one edited, and the page is told which, Then it stands in its place at once, and an answer that is on its way does not take it back', async () => {
+test('F48-AC108, F48-AC117: Given notes, When one more is stuck, or one edited, and the page is told which, Then it stands in its place at once, without asking, and an answer that is on its way does not take it back', async () => {
   const late = Promise.withResolvers<Response>()
-  const fetchNotes = vi.fn<typeof fetch>().mockReturnValueOnce(late.promise)
+  const fetchNotes = vi
+    .fn<typeof fetch>()
+    .mockReturnValueOnce(late.promise)
+    .mockRejectedValue(new TypeError('offline'))
   const { viewer, seen, watched } = watch([noteOn(2), noteOn(9)], fetchNotes)
   const saved = (detail?: object) =>
     viewer.dispatchEvent(new CustomEvent('sticky-note-saved', { detail }))
-  saved()
   saved({ note: noteOn(4) })
   expect(seen.at(-1)).toEqual([2, 4, 9])
+  expect(fetchNotes).not.toHaveBeenCalled()
+  saved()
   saved({ note: { ...noteOn(4), note: 'Other words' } })
   expect(seen.at(-1)).toEqual([2, 4, 9])
   expect(watched.find('4')?.note).toBe('Other words')
   late.resolve(answer(2, 9))
   await vi.advanceTimersByTimeAsync(0)
   expect(seen.at(-1)).toEqual([2, 4, 9])
-  expect(fetchNotes).toHaveBeenCalledOnce()
+})
+
+test('F48-AC124: Given a note of the card of the last page that is being asked for, When one more is stuck, Then both are shown', async () => {
+  const late = Promise.withResolvers<Response>()
+  const fetchNotes = vi
+    .fn<typeof fetch>()
+    .mockReturnValueOnce(late.promise)
+    .mockResolvedValueOnce(answer(4, 9))
+  const { viewer, seen } = watch([], fetchNotes)
+  viewer.dispatchEvent(new Event('sticky-note-saved'))
+  viewer.dispatchEvent(
+    new CustomEvent('sticky-note-saved', { detail: { note: noteOn(4) } }),
+  )
+  expect(seen.at(-1)).toEqual([4])
+  late.resolve(answer(9))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(seen.at(-1)).toEqual([4, 9])
+  expect(fetchNotes).toHaveBeenCalledTimes(2)
 })
 
 test('F48-AC107: Given a page with a note, When it is asked for, Then it is that one, until it is deleted', () => {
