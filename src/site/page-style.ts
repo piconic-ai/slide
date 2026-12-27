@@ -58,11 +58,13 @@ export const pageStyle = html`<style>
     margin: 32px 0 8px;
     font: 700 var(--text-label) / 1.5 var(--font-head);
   }
-  /* Japanese breaks between phrases where the browser can, not in a word. */
+  /* Japanese breaks between phrases where the browser can, not in a word. Where a
+     word has to be broken, no line begins with the end of a sound (ー, ャ). */
   h1,
   h2,
   h3 {
     word-break: auto-phrase;
+    line-break: strict;
   }
   /* Latin letters need less air between the lines, and stand closer together
      when they are large. */
@@ -1408,56 +1410,11 @@ export const pageStyle = html`<style>
     > .deck-cover-name {
     visibility: visible;
   }
-  /*
-   * While the held image is on its way the cover shows a pale face that
-   * breathes, not the black stage with a name that the image would replace.
-   * The image paints over it as soon as it arrives, and the script marks a
-   * loaded cover (data-loaded) so the pulse stops behind a transparent image
-   * and the stage shows there as before. A failed image gives the black face
-   * and the name back.
-   */
-  .deck-cover[data-hold-name] {
-    background: var(--secondary);
-  }
-  .deck-cover[data-hold-name]::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: var(--border);
-    opacity: 0;
-  }
-  .deck-cover[data-hold-name]:is(
-      [data-loaded],
-      :has(> img[data-cover][hidden])
-    ) {
-    background: var(--stage);
-  }
-  .deck-cover[data-hold-name]:is(
-      [data-loaded],
-      :has(> img[data-cover][hidden])
-    )::before {
-    display: none;
-  }
-  /* Without script a failed image cannot be seen, so the name stays shown. */
+  /* What stands there while the image is on its way is in cover-wait.css. Without
+     script a failed image cannot be seen, so the name stays shown. */
   @media (scripting: none) {
-    .deck-cover[data-hold-name] {
-      background: var(--stage);
-    }
-    .deck-cover[data-hold-name]::before {
-      display: none;
-    }
     .deck-cover[data-hold-name] > .deck-cover-name {
       visibility: visible;
-    }
-  }
-  @keyframes cover-pulse {
-    50% {
-      opacity: 1;
-    }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .deck-cover[data-hold-name]::before {
-      animation: cover-pulse 1.6s ease-in-out infinite;
     }
   }
   .deck-cover img {
@@ -2218,6 +2175,93 @@ export const pageStyle = html`<style>
   }
   .error-block {
     margin-top: 40px;
+  }
+  /*
+   * An address that leads nowhere (F03-AC261): the mark as large as the window
+   * lets it be, cut where the window ends, and the words on the sheet between its
+   * discs. The sheet is 16 units wide and 9 high, and each disc 9 from its middle
+   * to its edge. On a wide screen the lower one goes on under the footer.
+   */
+  main:has(.dead-end),
+  .page:has(> .dead-end) {
+    display: grid;
+    max-width: none;
+    padding: 0;
+  }
+  .dead-end {
+    container-type: size;
+    display: grid;
+    /* Not as large as the mark, which goes past it on every side. */
+    grid-template: 100% / 100%;
+    min-height: 540px;
+    overflow: clip;
+    place-items: center;
+  }
+  .dead-end-mark {
+    --unit: max(26px, min(3cqw, 100cqh / 15.5));
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: calc(34 * var(--unit));
+    height: calc(27 * var(--unit));
+  }
+  .dead-end-mark > svg {
+    position: absolute;
+    inset: 0;
+    fill: currentColor;
+  }
+  .dead-end-sheet {
+    position: relative;
+    box-sizing: border-box;
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: calc(0.5 * var(--unit));
+    width: calc(16 * var(--unit));
+    min-height: calc(9 * var(--unit));
+    padding: 0 calc(1.1 * var(--unit));
+    background: var(--background);
+  }
+  .dead-end-sheet > * {
+    margin: 0;
+    text-wrap: balance;
+  }
+  .dead-end-sheet > h1 {
+    font-size: min(1.5 * var(--unit), 120px);
+    line-height: 1.18;
+  }
+  .dead-end-sheet > p {
+    font-size: clamp(14px, 0.46 * var(--unit), 24px);
+    line-height: 1.6;
+  }
+  /* From where the links of the footer end before the disc begins, whatever the
+     height. It goes on as far as the footer is high. */
+  @media (min-width: 880px) {
+    .page:has(> .dead-end) {
+      margin-bottom: -116px;
+    }
+    main:has(.dead-end) + .site-footer {
+      position: relative;
+    }
+  }
+  @media (max-width: 760px) {
+    /* As wide as the window. Where that is higher than there is room, it is cut at
+       the top alone, by four units at the most. */
+    .dead-end {
+      min-height: calc(23 * min(28px, (100vw - 24px) / 16));
+      align-items: end;
+    }
+    .dead-end-mark {
+      --unit: min(28px, (100cqw - 24px) / 16);
+      margin-bottom: max(0px, (100cqh - 27 * var(--unit)) / 2);
+    }
+    .dead-end-sheet {
+      gap: calc(0.38 * var(--unit));
+      padding: 6px 14px;
+    }
+    .dead-end-sheet > h1 {
+      font-size: calc(1.42 * var(--unit));
+    }
   }
   .status-chip {
     display: inline-block;

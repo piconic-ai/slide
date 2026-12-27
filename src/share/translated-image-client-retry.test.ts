@@ -15,7 +15,7 @@ function setup(lang: string) {
     hidden: false,
     complete: true,
     naturalWidth: 100,
-    parentElement: {},
+    parentElement: { dataset: {} },
     after: vi.fn(),
     matches: (query: string) => query === selector,
     closest: (query: string) =>

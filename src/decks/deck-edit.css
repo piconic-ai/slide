@@ -354,7 +354,6 @@
   .version-line .status-chip {
     display: table;
     margin-bottom: 2px;
-    white-space: nowrap;
   }
   .edit-item-buttons > button {
     width: auto;

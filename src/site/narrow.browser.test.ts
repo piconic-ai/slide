@@ -238,6 +238,52 @@ test.each(PAGES)(
   20000,
 )
 
+test('F03-AC261: Given addresses that lead nowhere on a 320px screen, When they open in either language, Then the words are on the sheet that is the slide between the two discs, and nothing runs past the screen', async () => {
+  const page = await open('/no-such-page', 320, true)
+  try {
+    for (const path of [
+      '/no-such-page',
+      '/@nobody',
+      '/@owner/none',
+      '/my/slides/none',
+    ])
+      for (const lang of ['ja', 'en']) {
+        await page.goto(`${TEST_ORIGIN}${path}?lang=${lang}`)
+        const seen = await page.evaluate(() => {
+          const box = (element: Element) =>
+            element.getBoundingClientRect().toJSON() as DOMRect
+          const sheet = document.querySelector('.dead-end-sheet')!
+          return {
+            scrollWidth: document.documentElement.scrollWidth,
+            mark: box(document.querySelector('.dead-end-mark > svg')!),
+            sheet: box(sheet),
+            words: [...sheet.children].map(box),
+          }
+        })
+        const { mark, sheet, words } = seen
+        expect(seen.scrollWidth).toBe(320)
+        // The mark is 34 by 27, and the slide in its middle 16 by 9. In a face with
+        // wide letters the sheet may be a line or two higher, and is as white there.
+        expect(sheet.left).toBeGreaterThanOrEqual(0)
+        expect(sheet.left - mark.left).toBeCloseTo((mark.width * 9) / 34, 0)
+        expect(sheet.width).toBeCloseTo((mark.width * 16) / 34, 0)
+        const higher = sheet.height - mark.height / 3
+        expect(higher).toBeGreaterThan(-1)
+        expect(higher).toBeLessThan(40)
+        expect(words).toHaveLength(3)
+        for (const word of words) {
+          expect(word.left).toBeGreaterThan(sheet.left)
+          expect(word.right).toBeLessThan(sheet.right)
+          expect(word.top).toBeGreaterThanOrEqual(sheet.top)
+          // White is left between the button and the disc under it.
+          expect(word.bottom).toBeLessThan(sheet.bottom - 5)
+        }
+      }
+  } finally {
+    await page.close()
+  }
+}, 20000)
+
 test('F03-AC38 F03-AC252: Given a row of the list of slides at 1280px and 375px, When it settles, Then the name and “edit” are each at least 44px tall to press, and stand with the state in the line of the cover, or on a phone beside it one under the other', async () => {
   const page = await settled('/my/slides', 1280, true)
   await atBothWidths(page, async (width) => {
@@ -928,7 +974,7 @@ const boxOf = (page: Page, selector: string) =>
       : null
   }, selector)
 
-test('F02-AC74 and F02-AC79: Given a draft, When editing on desktop and phone, Then publication contains the state, date and one publish button, and the desktop drop zone is at most 96px tall', async () => {
+test('F02-AC74 and F02-AC79: Given a draft, When editing on desktop and phone, Then publication contains the state, date and one publish button, the desktop drop zone is at most 96px tall, and on the narrowest phone the longest words, the help and an address have their room', async () => {
   const page = await open('/my/slides/draft', 1280, true)
   await atBothWidths(page, async (width) => {
     const row = page.locator(
@@ -955,6 +1001,57 @@ test('F02-AC74 and F02-AC79: Given a draft, When editing on desktop and phone, T
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width)
   })
+
+  // The longest words, and an address, on the narrowest phone.
+  const at = async (path: string) => {
+    const narrow = await open(path, 320, true)
+    const scrollWidth = () =>
+      narrow.evaluate(() => document.documentElement.scrollWidth)
+    return { narrow, scrollWidth }
+  }
+  await seedPublic(db, 'stopped', 1, 'Stopped')
+  await db
+    .prepare(
+      "UPDATE decks SET paused_at = 5, resume_deployment_id = public_deployment_id, public_deployment_id = NULL WHERE id = 'stopped'",
+    )
+    .run()
+  await seedDeck(db, 'elsewhere')
+  await db
+    .prepare(
+      "INSERT INTO external_slides (deck_id, source_url, normalized_url, title, published_at) VALUES ('elsewhere', 'https://slides.example/talk', 'https://slides.example/talk', 'Elsewhere', 5)",
+    )
+    .run()
+  try {
+    const stopped = await at('/my/slides/stopped?lang=en')
+    expect(
+      await stopped.narrow
+        .locator('[data-deck-frame="publication"] .status-chip')
+        .innerText(),
+    ).toBe('Publishing is stopped')
+    expect(await stopped.scrollWidth()).toBe(320)
+    const help = await stopped.narrow
+      .locator('[data-deck-frame="publication"] .help-mark')
+      .boundingBox()
+    expect([help?.width, help?.height]).toEqual([44, 44])
+    await stopped.narrow.close()
+
+    const elsewhere = await at('/my/slides/elsewhere')
+    const address = elsewhere.narrow.locator('[data-deck-frame="share-url"]')
+    await address.getByRole('button').waitFor()
+    expect(
+      await address.locator('input').evaluate((field) => field.clientWidth),
+    ).toBeGreaterThan(100)
+    expect(await elsewhere.scrollWidth()).toBe(320)
+    await elsewhere.narrow.close()
+  } finally {
+    for (const id of ['stopped', 'elsewhere'])
+      await db
+        .prepare(
+          'UPDATE decks SET deleted_at = 1, resume_deployment_id = NULL, paused_at = NULL WHERE id = ?',
+        )
+        .bind(id)
+        .run()
+  }
 }, 20000)
 
 test.each([1280, 375])(
