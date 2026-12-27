@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-27T18:16:15.479Z",
+  "generatedAt": "2026-12-27T18:37:58.209Z",
   "components": [
     {
       "name": "button",
@@ -22,73 +22,15 @@
       "name": "dropdown-menu",
       "title": "Dropdown Menu",
       "category": "overlay",
-      "description": "DropdownMenu Components An action menu triggered by a button, avatar, or any element. Inspired by shadcn/ui DropdownMenu with CSS variable theming support. State management uses createContext/useContext for parent-child communication. Root DropdownMenu manages open state, children consume via context. Features: - ESC key to close - Arrow key navigation - Accessibility (role=\"menu\", role=\"menuitem\") - Submenu support with hover/keyboard navigation - CheckboxItem for multi-select - RadioGroup/RadioItem for single-select - Destructive variant for dangerous actions",
+      "description": "The button of a menu of things to do, from the BarefootJS registry and drawn as DESIGN.md says. The menu is a native popover, so the browser holds whether it is open, and neither a position nor a layer of the page cuts it off.",
       "tags": [
-        "stateful",
         "multi-component",
-        "portal",
-        "context",
         "aria"
       ],
       "stateful": false,
       "subComponents": [
-        "DropdownMenuTrigger",
         "DropdownMenuContent",
-        "DropdownMenuItem",
-        "DropdownMenuCheckboxItem",
-        "DropdownMenuRadioGroup",
-        "DropdownMenuRadioItem",
-        "DropdownMenuSub",
-        "DropdownMenuSubTrigger",
-        "DropdownMenuSubContent",
-        "DropdownMenuLabel",
-        "DropdownMenuSeparator",
-        "DropdownMenuShortcut",
-        "DropdownMenuGroup"
-      ]
-    },
-    {
-      "name": "icon",
-      "title": "Icon",
-      "category": "display",
-      "description": "Icon Components SVG icons based on Lucide icon definitions. Each icon component directly returns an SVG element. Based on lucide-static v0.562.0 icon definitions.",
-      "tags": [
-        "aria"
-      ],
-      "stateful": false,
-      "subComponents": [
-        "ChevronDownIcon",
-        "ChevronUpIcon",
-        "ChevronLeftIcon",
-        "ChevronRightIcon",
-        "XIcon",
-        "PlusIcon",
-        "MinusIcon",
-        "SunIcon",
-        "MoonIcon",
-        "MonitorIcon",
-        "CopyIcon",
-        "ClipboardIcon",
-        "ClipboardCheckIcon",
-        "MenuIcon",
-        "ArrowLeftIcon",
-        "ArrowRightIcon",
-        "ArrowUpDownIcon",
-        "EllipsisIcon",
-        "GitHubIcon",
-        "SettingsIcon",
-        "GlobeIcon",
-        "LogOutIcon",
-        "CircleHelpIcon",
-        "SearchIcon",
-        "CircleCheckIcon",
-        "CircleXIcon",
-        "TriangleAlertIcon",
-        "InfoIcon",
-        "CalendarIcon",
-        "GripVerticalIcon",
-        "LoaderCircleIcon",
-        "PanelLeftIcon"
+        "DropdownMenuItem"
       ]
     },
     {

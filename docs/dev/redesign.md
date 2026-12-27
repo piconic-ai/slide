@@ -93,6 +93,8 @@ GitHub は、HTML を、制限のある枠の中に出す(2026-12-25 に、表�
 
 **`dialog` と `alert-dialog`。** registry の作りは `<div role="dialog">` で、開いている間に後ろを操作できなくする働きと、閉じたあとにフォーカスを元へ戻す働きがない([#1022 の試行](https://github.com/piconic-ai/slide/issues/1022))。取り込んだうえで、部品の名前と使い方は残し、中身をネイティブの `<dialog>` と `showModal()` に替える。いまの確認の画面のテスト(F27-AC53、F27-AC58 など)は、期待を変えない。
 
+**`dropdown-menu`。** registry の作りは、開いているかどうかを使う側が持ち、中身を `<body>` の下へ移して、位置を自分で追う。一覧の行ごとに置くと、行が消えたあとに中身が `<body>` に残る。中身をネイティブの `popover` に替え、開け閉め、Escape、外を押したとき、重なりの順はブラウザーに任せた。自分で行うのは、ボタンのわきへ置くこと、矢印のキー、閉じたあとにフォーカスをボタンへ戻すことである(`src/site/dropdown-menu-client.ts`)。取り込んだのは、ボタン、中身、項目の 3 つだけである。
+
 **registry にないもの。** スライドの表紙とポスターは、slide だけの部品として書く。アップロードの枠は、registry の `button`、`input`、`progress` を組み合わせて作る。ui.barefootjs.dev の [file-upload](https://ui.barefootjs.dev/components/file-upload) は、取り込めないドキュメントの例なので、並びと言葉の参考にする。
 
 **検査。** 画面のファイルに、生の `<button>`、`<input>`(`type="hidden"` を除く)、`<textarea>`、`<select>`、`<progress>` が増えたら、CI が落ちる(`scripts/raw-elements.test.mjs`)。まだ置き換えていない分は、そのファイルの「既知の一覧」にあり、減らすだけにする。`components/ui/` の中は数えない。押すと移るリンクは `<a>` のままにし、ボタンと同じクラス(`button-primary`、`button-secondary`、`button-danger`)を付ける。

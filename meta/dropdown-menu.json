@@ -2,302 +2,57 @@
   "name": "dropdown-menu",
   "title": "Dropdown Menu",
   "category": "overlay",
-  "description": "DropdownMenu Components An action menu triggered by a button, avatar, or any element. Inspired by shadcn/ui DropdownMenu with CSS variable theming support. State management uses createContext/useContext for parent-child communication. Root DropdownMenu manages open state, children consume via context. Features: - ESC key to close - Arrow key navigation - Accessibility (role=\"menu\", role=\"menuitem\") - Submenu support with hover/keyboard navigation - CheckboxItem for multi-select - RadioGroup/RadioItem for single-select - Destructive variant for dangerous actions",
+  "description": "The button of a menu of things to do, from the BarefootJS registry and drawn as DESIGN.md says. The menu is a native popover, so the browser holds whether it is open, and neither a position nor a layer of the page cuts it off.",
   "tags": [
-    "stateful",
     "multi-component",
-    "portal",
-    "context",
     "aria"
   ],
   "stateful": false,
   "props": [
     {
-      "name": "open",
-      "type": "boolean",
-      "required": false,
-      "description": "Whether the dropdown menu is open"
+      "name": "menu",
+      "type": "string",
+      "required": true,
+      "description": "The ID of the menu that it opens."
     },
     {
-      "name": "onOpenChange",
-      "type": "(open: boolean) => void",
+      "name": "className",
+      "type": "string",
       "required": false,
-      "description": "Callback when open state should change"
+      "description": ""
     },
     {
       "name": "children",
       "type": "Child",
       "required": false,
-      "description": "DropdownMenuTrigger and DropdownMenuContent"
+      "description": ""
     }
   ],
   "subComponents": [
     {
-      "name": "DropdownMenuTrigger",
-      "description": "Props for DropdownMenuTrigger component.",
-      "props": [
-        {
-          "name": "disabled",
-          "type": "boolean",
-          "required": false,
-          "description": "Whether disabled"
-        },
-        {
-          "name": "asChild",
-          "type": "boolean",
-          "required": false,
-          "description": "Render the child element as the trigger instead of DropdownMenuTrigger's own `<button>`. Required whenever `children` is itself an interactive element (e.g. `<Button>`) — without it, the nested `<button>` gets auto-closed by the HTML parser and the menu silently never opens."
-        },
-        {
-          "name": "children",
-          "type": "Child",
-          "required": false,
-          "description": "Trigger content (any element: button, avatar, icon, etc.)"
-        }
-      ]
-    },
-    {
       "name": "DropdownMenuContent",
-      "description": "Props for DropdownMenuContent component.",
-      "props": [
-        {
-          "name": "children",
-          "type": "Child",
-          "required": false,
-          "description": "DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator components"
-        },
-        {
-          "name": "align",
-          "type": "'start' | 'end'",
-          "required": false,
-          "description": "Alignment relative to trigger"
-        }
-      ]
-    },
-    {
-      "name": "DropdownMenuItem",
-      "description": "Props for DropdownMenuItem component.",
-      "props": [
-        {
-          "name": "disabled",
-          "type": "boolean",
-          "required": false,
-          "description": "Whether disabled"
-        },
-        {
-          "name": "onSelect",
-          "type": "() => void",
-          "required": false,
-          "description": "Callback when item is selected (menu auto-closes)"
-        },
-        {
-          "name": "variant",
-          "type": "'default' | 'destructive'",
-          "required": false,
-          "description": "Visual variant"
-        },
-        {
-          "name": "children",
-          "type": "Child",
-          "required": false,
-          "description": "Item content (text, icons, shortcuts)"
-        }
-      ]
-    },
-    {
-      "name": "DropdownMenuCheckboxItem",
-      "description": "Props for DropdownMenuCheckboxItem component.",
-      "props": [
-        {
-          "name": "checked",
-          "type": "boolean",
-          "required": false,
-          "description": "Whether the checkbox is checked"
-        },
-        {
-          "name": "onCheckedChange",
-          "type": "(checked: boolean) => void",
-          "required": false,
-          "description": "Callback when checked state changes"
-        },
-        {
-          "name": "disabled",
-          "type": "boolean",
-          "required": false,
-          "description": "Whether disabled"
-        },
-        {
-          "name": "children",
-          "type": "Child",
-          "required": false,
-          "description": "Item content"
-        }
-      ]
-    },
-    {
-      "name": "DropdownMenuRadioGroup",
-      "description": "Props for DropdownMenuRadioGroup component.",
-      "props": [
-        {
-          "name": "value",
-          "type": "string",
-          "required": false,
-          "description": "Currently selected value"
-        },
-        {
-          "name": "onValueChange",
-          "type": "(value: string) => void",
-          "required": false,
-          "description": "Callback when value changes"
-        },
-        {
-          "name": "children",
-          "type": "Child",
-          "required": false,
-          "description": "RadioItem children"
-        }
-      ]
-    },
-    {
-      "name": "DropdownMenuRadioItem",
-      "description": "Props for DropdownMenuRadioItem component.",
-      "props": [
-        {
-          "name": "value",
-          "type": "string",
-          "required": true,
-          "description": "Value for this radio item"
-        },
-        {
-          "name": "disabled",
-          "type": "boolean",
-          "required": false,
-          "description": "Whether disabled"
-        },
-        {
-          "name": "children",
-          "type": "Child",
-          "required": false,
-          "description": "Item content"
-        }
-      ]
-    },
-    {
-      "name": "DropdownMenuSub",
-      "description": "Props for DropdownMenuSub component.",
-      "props": [
-        {
-          "name": "children",
-          "type": "Child",
-          "required": false,
-          "description": "SubTrigger and SubContent"
-        }
-      ]
-    },
-    {
-      "name": "DropdownMenuSubTrigger",
-      "description": "Props for DropdownMenuSubTrigger component.",
-      "props": [
-        {
-          "name": "disabled",
-          "type": "boolean",
-          "required": false,
-          "description": "Whether disabled"
-        },
-        {
-          "name": "children",
-          "type": "Child",
-          "required": false,
-          "description": "Trigger content"
-        }
-      ]
-    },
-    {
-      "name": "DropdownMenuSubContent",
-      "description": "Props for DropdownMenuSubContent component.",
-      "props": [
-        {
-          "name": "children",
-          "type": "Child",
-          "required": false,
-          "description": "SubContent items"
-        }
-      ]
-    },
-    {
-      "name": "DropdownMenuLabel",
-      "description": "Props for DropdownMenuLabel component.",
-      "props": [
-        {
-          "name": "children",
-          "type": "Child",
-          "required": false,
-          "description": "Label text"
-        }
-      ]
-    },
-    {
-      "name": "DropdownMenuSeparator",
-      "description": "Props for DropdownMenuSeparator component.",
+      "description": "",
       "props": []
     },
     {
-      "name": "DropdownMenuShortcut",
-      "description": "Props for DropdownMenuShortcut component.",
-      "props": [
-        {
-          "name": "children",
-          "type": "Child",
-          "required": false,
-          "description": "Shortcut text (e.g., \"Ctrl+Q\")"
-        }
-      ]
-    },
-    {
-      "name": "DropdownMenuGroup",
-      "description": "Props for DropdownMenuGroup component.",
-      "props": [
-        {
-          "name": "children",
-          "type": "Child",
-          "required": false,
-          "description": "Grouped menu items"
-        }
-      ]
+      "name": "DropdownMenuItem",
+      "description": "",
+      "props": []
     }
   ],
-  "examples": [
-    {
-      "title": "Basic dropdown menu",
-      "code": "const [open, setOpen] = createSignal(false)\n\n<DropdownMenu open={open()} onOpenChange={setOpen}>\n  <DropdownMenuTrigger>\n    <span>Open Menu</span>\n  </DropdownMenuTrigger>\n  <DropdownMenuContent>\n    <DropdownMenuLabel>My Account</DropdownMenuLabel>\n    <DropdownMenuSeparator />\n    <DropdownMenuItem onSelect={() => {}}>Settings</DropdownMenuItem>\n    <DropdownMenuItem onSelect={() => {}}>Log out</DropdownMenuItem>\n  </DropdownMenuContent>\n</DropdownMenu>"
-    },
-    {
-      "title": "Styled trigger (asChild)",
-      "code": "// Wrapping a <Button> inside DropdownMenuTrigger requires asChild. Without it,\n// DropdownMenuTrigger renders its OWN <button>, the HTML parser auto-closes the\n// nested <button>, and the menu silently never opens.\n<DropdownMenuTrigger asChild>\n  <Button variant=\"outline\">Open Menu</Button>\n</DropdownMenuTrigger>"
-    }
-  ],
+  "examples": [],
   "accessibility": {
-    "role": "menu, menuitem, button, menuitemcheckbox, group, menuitemradio, separator",
+    "role": "menu, menuitem",
     "ariaAttributes": [
-      "aria-expanded",
-      "aria-haspopup",
-      "aria-disabled",
-      "aria-checked"
+      "aria-haspopup"
     ],
-    "dataAttributes": [
-      "data-slot",
-      "data-state"
-    ]
+    "dataAttributes": []
   },
   "dependencies": {
     "internal": [
-      "track-position",
-      "clamp-dropdown-menu-position",
-      "icon"
+      "dropdown-menu-client"
     ],
-    "external": [
-      "@barefootjs/client"
-    ]
+    "external": []
   },
   "related": [
     "popover",
