@@ -158,9 +158,9 @@ F30-AC87 の予約語は、`GITHUB_RESERVED_OWNERS`(`src/communities/github-rese
 
 - 5 色の値は `src/site/design-tokens.ts` の `--community-*`(作業 B が足した)。色の名前は `src/site/cover-pattern.tsx` の `COMMUNITY_COLORS`。
 - 既定のカバー画像は、`CoverArt`(`components/CoverArt.tsx`)が、色と種(`seed`)から 32 マスの模様として描く(D-46、F30-AC23)。アップロードした画像と既定の模様のどちらを描くかは、`communityCoverOf`(`src/communities/community.ts`)が選び、`CoverArt` が描く。いまは、編集のページの見本だけが使う。コミュニティのページは、アップロードした画像があるときだけ、名前の上に出す(`communityCover`、`src/communities/community-page.tsx`)。アップロードした画像には `referrerpolicy="no-referrer"` が付く。
-- ロゴは、`logoInput`(`src/communities/logo.tsx`)が、アップロードしたロゴの URL か頭文字かを選んで props にし、`CommunityLogo`(`components/CommunityLogo.tsx`)が描く。コミュニティのページ、プロフィールのコミュニティのタブ、viewer のイベントの行は、どれも `logoInput` を使う。
+- ロゴは、`logoInput`(`src/communities/logo.tsx`)が、アップロードしたロゴの URL か頭文字かを選んで props にし、`CommunityLogo`(`components/CommunityLogo.tsx`)が描く。コミュニティのページ、`/communities` の一覧、集まりのページ、viewer のイベントの行は、どれも `logoInput` を使う。プロフィールのコミュニティのタブは、名前のポスターなので、ロゴを出さない。
 - ロゴの頭文字は、名前の最初の 1 文字(書記素)を大文字にして、灰色の地に黒で出す(F30-AC100)。
-- `CommunityAppearance` が選んだ色を持ち、ラジオボタン、ロゴの頭文字と既定のカバーをその場で更新する（F30-AC51）。アップロード済みの画像はそのまま表示し、保存ボタンを押すまで D1 の色は変わらない。
+- `CommunityAppearance` が選んだ色を持ち、ラジオボタンと、既定のカバーの見本を、その場で更新する。ロゴの頭文字は、色を選んでも変わらない。アップロード済みの画像はそのまま表示し、保存ボタンを押すまで D1 の色は変わらない。
 
 ## 削除
 
