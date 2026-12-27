@@ -32,7 +32,7 @@ const marker = (present: boolean) => (present ? '' : undefined)
 
 const CLASSES = {
   upload: 'drop-zone drop-zone-large',
-  list: 'drop-zone',
+  list: 'drop-zone drop-zone-row',
   first: 'drop-zone drop-zone-first',
   replace: 'drop-zone drop-zone-low',
 }

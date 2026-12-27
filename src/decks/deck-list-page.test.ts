@@ -25,7 +25,7 @@ test('F03-AC38: Given a public slide, When its row is drawn, Then the cover and 
 test('F03-AC37: Given a slide, When its row is drawn, Then it has “edit” to the editing page, and no “manage”', () => {
   const row = rowOf([deck()], 'owner')
   expect(row).toMatch(
-    /class="deck-row-edit"\s+href="\/my\/slides\/talk"\s+aria-label="Good talk を編集する"\s*>編集する<\/a/,
+    /class="button-secondary deck-row-edit"\s+href="\/my\/slides\/talk"\s+aria-label="Good talk を編集する"\s*>編集する<\/a/,
   )
   expect(row).not.toContain('管理する')
 })

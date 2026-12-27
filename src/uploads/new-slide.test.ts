@@ -594,7 +594,7 @@ const listed = async () => {
   // One edit link per row.
   return (
     (await response.text()).match(
-      /class="deck-row-edit"\s+href="\/my\/slides\/[a-z0-9-]+"/g,
+      /class="button-secondary deck-row-edit"\s+href="\/my\/slides\/[a-z0-9-]+"/g,
     ) ?? []
   )
 }

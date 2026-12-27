@@ -70,7 +70,7 @@ const communityRow = (community: ManagedCommunity, lang: Lang) => {
         <p class="card-meta">@{community.handle}</p>
       </div>
       <a
-        class="deck-row-edit"
+        class="button-secondary deck-row-edit"
         href={page + '/edit'}
         aria-label={t.editNamed(community.name)}
       >

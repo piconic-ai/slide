@@ -2703,6 +2703,29 @@ export const pageStyle = html`<style>
   [data-deck-frame='slide'] .drop-zone {
     margin: 16px 0 0;
   }
+  /* Over a list the frame is one line, for the list to begin near the top. */
+  @media (min-width: 761px) {
+    .drop-zone-row .drop-frame {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px 18px;
+      padding: 26px 60px;
+    }
+    .drop-zone-row .drop-title {
+      font-size: var(--text-small);
+    }
+    .drop-zone-row
+      :is(.drop-refusal, .drop-picked, .drop-note, .progress, .drop-status) {
+      flex-basis: 100%;
+      max-width: none;
+    }
+    /* What was wrong is told first, for the line under it to stay whole. */
+    .drop-zone-row .drop-refusal {
+      order: -1;
+    }
+  }
   .drop-zone-low .drop-frame {
     display: flex;
     flex-wrap: wrap;
@@ -2814,51 +2837,6 @@ export const pageStyle = html`<style>
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-  }
-  /* The author's slides, one row each. */
-  .deck-rows {
-    list-style: none;
-    margin: 40px 0 0;
-    padding: 0;
-    border-top: 1px solid var(--border);
-  }
-  .deck-row {
-    display: grid;
-    grid-template-columns: 128px minmax(0, 1fr) auto auto;
-    gap: 8px 16px;
-    align-items: center;
-    padding: 16px 0;
-    border-bottom: 1px solid var(--border);
-  }
-  .deck-row-cover {
-    display: block;
-  }
-  .deck-row .deck-cover {
-    margin: 0;
-  }
-  .deck-row p {
-    margin: 0;
-  }
-  .deck-row-name {
-    font-weight: 700;
-    font-family: var(--font-head);
-    line-height: 1.5;
-  }
-  .deck-row-name a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    color: inherit;
-    text-decoration: none;
-  }
-  .deck-row-name a:hover {
-    text-decoration: underline;
-  }
-  .deck-row-edit {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    white-space: nowrap;
   }
   /* The profile form: fields 20px apart, the social links stacked. */
   .profile-form .field {
@@ -2997,19 +2975,6 @@ export const pageStyle = html`<style>
     width: 100%;
     height: 100%;
     object-fit: cover;
-  }
-  @media (max-width: 599px) {
-    .deck-row {
-      grid-template-columns: 96px minmax(0, 1fr);
-    }
-    .deck-row .slide-state {
-      grid-column: 1;
-      justify-self: start;
-    }
-    .deck-row-edit {
-      grid-column: 2;
-      justify-self: end;
-    }
   }
   @media (max-width: 599px) {
     .button-primary,

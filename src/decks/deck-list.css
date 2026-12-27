@@ -1,0 +1,59 @@
+/*
+ * What an author keeps here, one row each (F03-AC252): their slides, with covers
+ * large enough to know them by, and the communities they run. Nothing but space
+ * stands between the rows.
+ */
+.deck-rows {
+  display: grid;
+  gap: clamp(26px, 2.6vw, 36px);
+  list-style: none;
+  margin: 48px 0 0;
+  padding: 0;
+}
+.deck-row {
+  display: grid;
+  grid-template-columns: clamp(118px, 15vw, 190px) minmax(0, 1fr) auto auto;
+  gap: 4px 24px;
+  align-items: center;
+}
+.deck-row-cover {
+  display: block;
+}
+.deck-row .deck-cover {
+  margin: 0;
+}
+.deck-row p {
+  margin: 0;
+}
+.deck-row-name {
+  font: 700 clamp(17px, 1.5vw, 20px) / 1.45 var(--font-head);
+}
+.deck-row-name a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+.deck-row-name a:hover {
+  text-decoration: underline;
+}
+.deck-row > .slide-state,
+.deck-row-edit {
+  white-space: nowrap;
+}
+/* On a phone all of it stands beside the cover. */
+@media (max-width: 599px) {
+  .deck-row {
+    grid-template-columns: 38vw minmax(0, 1fr);
+    gap: 4px 16px;
+    align-items: start;
+  }
+  .deck-row-cover {
+    grid-row: 1 / span 3;
+  }
+  .deck-row > :is(.deck-row-text, .slide-state, .deck-row-edit) {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

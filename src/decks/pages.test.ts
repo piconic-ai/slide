@@ -59,7 +59,7 @@ test.each([
 test('F03-AC37: given a slide, when the list of slides renders, then its row says Edit and not Manage', async () => {
   const body = await (await page('/my/slides')).text()
   expect(body).toMatch(
-    /class="deck-row-edit"\s+href="\/my\/slides\/talk"[^>]*>編集する<\/a/,
+    /class="button-secondary deck-row-edit"\s+href="\/my\/slides\/talk"[^>]*>編集する<\/a/,
   )
   expect(body).not.toContain('管理する')
 })
