@@ -15,33 +15,49 @@ type DeckSnapshot = {
   authorHandle: string
 }
 
+/**
+ * Adds a note, or changes the one this reader has there already. It names none of
+ * the indexes that keep one note a page: this code also runs on a database without
+ * them, so that a later release can drop them (F48-AC101).
+ */
 async function saveNote(
   database: D1Database,
   values: typeof stickyNotes.$inferInsert,
 ) {
-  const deck = values.target_kind === 'deck'
-  const row = await drizzle(database)
-    .insert(stickyNotes)
-    .values(values)
-    .onConflictDoUpdate({
-      target: deck
-        ? [stickyNotes.user_id, stickyNotes.deck_id, sql`ifnull(page, 0)`]
-        : [stickyNotes.user_id, stickyNotes.external_url],
-      targetWhere: deck
-        ? sql`target_kind = 'deck'`
-        : sql`target_kind = 'external'`,
+  const db = drizzle(database)
+  const add = () =>
+    db
+      .insert(stickyNotes)
+      .values(values)
+      .onConflictDoNothing()
+      .returning()
+      .get()
+  const change = () =>
+    db
+      .update(stickyNotes)
       // The title and author are refreshed like a new note's snapshot.
-      set: {
+      .set({
         note: values.note,
         color: values.color,
         slide_title: values.slide_title,
         author_handle: values.author_handle,
         slide_slug: values.slide_slug,
         updated_at: values.updated_at,
-      },
-    })
-    .returning()
-    .get()
+      })
+      .where(
+        and(
+          eq(stickyNotes.user_id, values.user_id),
+          eq(stickyNotes.target_kind, values.target_kind),
+          sql`${stickyNotes.deck_id} IS ${values.deck_id ?? null}`,
+          sql`${stickyNotes.external_url} IS ${values.external_url ?? null}`,
+          sql`${stickyNotes.page} IS ${values.page ?? null}`,
+        ),
+      )
+      .returning()
+      .get()
+  // Once more for a note that was removed between the two.
+  const row = (await add()) ?? (await change()) ?? (await add())
+  if (!row) throw new Error('A sticky note was neither added nor changed')
   return toStickyNoteView(row)
 }
 
