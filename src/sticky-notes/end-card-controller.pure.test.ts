@@ -322,6 +322,20 @@ test('F48-AC43: Given the sticky dialog opened during the wait, when the second 
   expect(deps.open()).toBe(true)
 })
 
+test('F48-AC128: Given the last page in view for half a second, When the sheet comes out and goes away, Then the card comes a second after that', async () => {
+  const { card, deps, advance } = fixture()
+  await advance(500)
+  deps.dialogOpen.mockReturnValue(true)
+  card.refresh()
+  await advance(100)
+  deps.dialogOpen.mockReturnValue(false)
+  card.refresh()
+  await advance(999)
+  expect(deps.open()).toBe(false)
+  await advance(1)
+  expect(deps.open()).toBe(true)
+})
+
 describe.each(['undo', 'failure'] as const)('restore via %s', (outcome) => {
   test.each([
     { edit: 'color', note: 'saved', color: 'green', body: { color: 'green' } },

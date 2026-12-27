@@ -284,6 +284,10 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
       deps.cancel(arm)
       arm = undefined
       hide()
+    } else if (phase === 'arm' && deps.dialogOpen()) {
+      // The second is counted once that is away (F48-AC128).
+      deps.cancel(arm)
+      arm = undefined
     } else if (phase === 'arm' && arm === undefined) {
       if (returning) show(page)
       else arm = deps.schedule(() => void showUncovered(page), 1000)
