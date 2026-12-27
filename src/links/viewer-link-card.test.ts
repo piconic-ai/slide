@@ -102,7 +102,7 @@ test('F45-AC45: Given an event in a community, When the viewer opens, Then its r
   expect(section).toMatch(/>Readers<[^]*>Reading meetup<[^]*<\/a>/)
 })
 
-test('F45-AC46: Given a community with no logo, When a logo is added, Then the card replaces its initial with the logo image', async () => {
+test('F30-AC100: Given a community with no logo, When a logo is added, Then the card replaces its initial with the logo image', async () => {
   await community()
   await sharedArticle()
   expect(await viewerLinks()).toMatch(

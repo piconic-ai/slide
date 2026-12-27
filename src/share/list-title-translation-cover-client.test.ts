@@ -140,7 +140,7 @@ function setup(hasImage: boolean, second?: ReturnType<typeof makeCover>) {
   }
 }
 
-test('F50-AC147 F50-AC150: Given a cover without an image, When translated and restored, Then the fallback and link label change together', async () => {
+test('F50-AC147 F50-AC275: Given a cover without an image, When translated and restored, Then the fallback and link label change together', async () => {
   const view = setup(false)
   view.animation.currentTime = 3000
   view.start()
@@ -209,7 +209,7 @@ test('F50-AC147: Given two pending covers, When both fail before the scheduled r
   ])
 })
 
-test('F50-AC147 F50-AC150: Given a translated cover whose image then loads, When another fallback is translated, Then the notice reappears', async () => {
+test('F50-AC147 F50-AC275: Given a translated cover whose image then loads, When another fallback is translated, Then the notice reappears', async () => {
   const second = makeCover(true, 'moon', '月')
   const view = setup(true, second)
   view.start()

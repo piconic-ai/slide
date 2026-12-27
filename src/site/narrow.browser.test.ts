@@ -1241,16 +1241,18 @@ test('F03-AC171, F30-AC99: Given the list of communities at 1280px and 375px, Wh
   await atBothWidths(page, async (width) => {
     const lines = await page.evaluate(() =>
       [...document.querySelectorAll('.community-names > li')].map((line) => {
-        const [logo, name, plus] = [
-          '.community-logo',
+        const words = line.querySelector('a > :last-child')!
+        const [link, logo, plus] = [
           'a',
+          '.community-logo',
           '.follow-offer',
         ].map((part) => line.querySelector(part)!.getBoundingClientRect())
+        const name = words.getBoundingClientRect()
         return {
           top: Math.round(line.getBoundingClientRect().top),
-          inOrder: logo!.right <= name!.left && name!.right <= plus!.left,
-          size: parseFloat(getComputedStyle(line.querySelector('a')!).fontSize),
-          press: Math.min(plus!.width, plus!.height),
+          inOrder: logo!.right <= name.left && name.right <= plus!.left,
+          size: parseFloat(getComputedStyle(words).fontSize),
+          press: Math.min(plus!.width, plus!.height, link!.width, link!.height),
         }
       }),
     )

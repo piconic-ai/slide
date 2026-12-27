@@ -85,7 +85,7 @@ async function openWithoutCovers(page: Page) {
 }
 
 for (const width of [390, 1280]) {
-  test(`F50-AC143 F50-AC146 F50-AC138: Given two authors at ${width}px, When their titles translate in one POST and the reader chooses originals, Then one notice controls both cards without moving either`, () =>
+  test(`F50-AC272 F50-AC146 F50-AC138: Given two authors at ${width}px, When their titles translate in one POST and the reader chooses originals, Then one notice controls both cards without moving either`, () =>
     withReader('start', async (page, model, posts) => {
       await page.setViewportSize({ width, height: 844 })
       model.open()

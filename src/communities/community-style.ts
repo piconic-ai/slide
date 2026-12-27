@@ -71,19 +71,22 @@ export const communityStyle = html`<style>
     padding: 0;
     list-style: none;
   }
-  .community-names > li {
+  .community-names :is(li, a) {
     display: flex;
     align-items: center;
     gap: var(--gap);
     min-width: 0;
   }
-  .community-names > li > a {
+  .community-names a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .community-names a > :last-child {
     --ems: calc(
       var(--tens, 0) * 10 + var(--ones, 0) + var(--tenths, 0) / 10 +
         var(--hundredths, 0) / 100
     );
     min-width: 0;
-    color: inherit;
     font: 800
       clamp(
         24px,
@@ -97,7 +100,6 @@ export const communityStyle = html`<style>
       1.12 var(--font-head);
     letter-spacing: -0.012em;
     overflow-wrap: anywhere;
-    text-decoration: none;
   }
   @media (max-width: 760px) {
     .community-names {
@@ -112,23 +114,17 @@ export const communityStyle = html`<style>
     }
   }
   /* The gatherings of a page that begins with a name of its own, which stays the
-     largest. */
+     largest: theirs end below the smallest that it may be. */
   .posters-under {
     row-gap: clamp(44px, 4.4vw, 64px);
   }
   .posters.posters-under > .poster > .poster-name > * {
     --least: 24px;
-    --most: 40px;
-  }
-  .community-head > .poster-name > * {
-    --least: 44px;
+    --most: 32px;
   }
   @media (max-width: 760px) {
     .posters.posters-under > .poster > .poster-name > * {
-      --most: 28px;
-    }
-    .community-head > .poster-name > * {
-      --least: 32px;
+      --most: 25px;
     }
   }
   /* All of them in twos, the first as well. */

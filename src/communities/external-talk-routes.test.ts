@@ -141,7 +141,7 @@ test('Given a moderator for one community, When curating its listings and then l
   expect(remaining.url).toBe('https://speaker.example/second')
 })
 
-test('F46-AC29: Given an external slide and its presenter’s post, When an admin adds, edits or clears the post, Then the reader’s link follows the saved value and old forms preserve it', async () => {
+test('F46-AC57: Given an external slide and its presenter’s post, When an admin adds, edits or clears the post, Then the reader’s link follows the saved value and old forms preserve it', async () => {
   const first = 'https://social.example/@speaker/1'
   const next = 'http://speaker.example/notice'
   const page = externalDocumentPath(fields.url)
@@ -1234,6 +1234,13 @@ test('F46-AC14 F46-AC15: Given a saved Speaker Deck player, When the admin edits
   expect(community.headers.get('Content-Security-Policy')).not.toContain(
     'frame-src',
   )
+  // A cover without a small copy is read from the site of the slides themselves.
+  const images = (page: Response) =>
+    /img-src ([^;]*)/.exec(page.headers.get('Content-Security-Policy')!)![1]
+  expect(images(community).split(' ')).toContain('https:')
+  expect(images(await get('/@team/slides', '')).split(' ')).not.toContain(
+    'https:',
+  )
   expect(await community.text()).toContain(
     `href="${externalDocumentPath(url)}"`,
   )
@@ -1284,7 +1291,7 @@ test('F46-AC1: Given a return URL outside the gathering pages, When the slide is
   )
 })
 
-test('F46-AC32 F46-AC54: Given four listed slides, When the gathering and its community open, Then both have all four, and on the gathering alone everyone can report one and only the listing admin edit or delete it', async () => {
+test('F46-AC58 F46-AC54: Given four listed slides, When the gathering and its community open, Then both have all four, and on the gathering alone everyone can report one and only the listing admin edit or delete it', async () => {
   const gathering = '/link/connpass.com/event/123'
   for (const title of ['One', 'Two', 'Three', 'Four'])
     expect(
@@ -1346,7 +1353,7 @@ test('F46-AC32 F46-AC54: Given four listed slides, When the gathering and its co
   ])
 })
 
-test('F46-AC32: Given a gathering containing only one external slide, When the admin removes it, Then they return to the community', async () => {
+test('F46-AC58: Given a gathering containing only one external slide, When the admin removes it, Then they return to the community', async () => {
   await post()
   const row = (await db.select().from(externalTalks).get())!
   const base = `/communities/1/external-talks/${row.id}`

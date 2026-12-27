@@ -272,7 +272,7 @@ const paintsWith = (page: Page, color: string) =>
     { color },
   )
 
-test('F30-AC51: F30-AC45: Given the color swatches, When an arrow key moves from red, Then the default cover turns orange at once, nothing is saved until the form is, and each swatch is at least 44px to press', async () => {
+test('Given the color swatches, When an arrow key moves from red, Then the default cover turns orange at once, nothing is saved until the form is, and each swatch is at least 44px to press', async () => {
   const page = await openEdit()
   const red = page.getByRole('radio', { name: '赤' })
   expect(await red.isChecked()).toBe(true)

@@ -155,7 +155,7 @@ const labels = (page: Page, selector = cards) =>
     )
 
 for (const width of [390, 1280]) {
-  test(`F50-AC147 F50-AC148 F50-AC149 F50-AC150: Given mixed covers at ${width}px, When a cover fails and the reader chooses originals, Then one POST translates only its fallback and one notice restores both names without moving cards`, () =>
+  test(`F50-AC147 F50-AC148 F50-AC274 F50-AC275: Given mixed covers at ${width}px, When a cover fails and the reader chooses originals, Then one POST translates only its fallback and one notice restores both names without moving cards`, () =>
     withReader('start', async (page, model, posts) => {
       await page.setViewportSize({ width, height: 844 })
       await page.route('**/covers/**', (route) =>

@@ -49,12 +49,9 @@ const communityName = (
   lang: Lang,
 ) => (
   <li>
-    <CommunityLogo {...logoInput(community, 64)} />
-    <a
-      href={profilePath(community.handle)}
-      {...widthDigits(nameWidth(community.name))}
-    >
-      {community.name}
+    <a href={profilePath(community.handle)}>
+      <CommunityLogo {...logoInput(community, 64)} />
+      <span {...widthDigits(nameWidth(community.name))}>{community.name}</span>
     </a>
     {reader.kind !== 'stopped' && (
       <FollowOffer

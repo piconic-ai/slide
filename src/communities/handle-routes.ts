@@ -114,6 +114,22 @@ function gatheringPoster(
 }
 
 /**
+ * What the page may load. The cover of a slide elsewhere that has no small copy
+ * comes from its own site.
+ */
+const communityPolicy = (
+  contentBase: URL | null,
+  gatherings: readonly CommunityLink[],
+) =>
+  homePagePolicy(contentBase).replace(
+    "style-src 'unsafe-inline'",
+    "style-src 'self'",
+  ) +
+  (gatherings.some(({ externalTalks }) => externalTalks.length > 0)
+    ? ' https:'
+    : '')
+
+/**
  * What `/@handle` and the paths under it show when a community holds the
  * handle (docs/dev/f30-handles.md): the community's page and its tabs.
  * The talks of people the viewer muted or blocked are left out of the lists
@@ -202,10 +218,7 @@ export async function showCommunity<E extends { Bindings: Env }>(
   c.header('Referrer-Policy', 'no-referrer')
   c.header(
     'Content-Security-Policy',
-    homePagePolicy(contentBase).replace(
-      "style-src 'unsafe-inline'",
-      "style-src 'self'",
-    ),
+    communityPolicy(contentBase, at.tab === 'links' ? talks.links : []),
   )
   return c.html(
     await servicePage(

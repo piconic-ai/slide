@@ -80,7 +80,7 @@ const offers = (html: string) => {
 const hrefs = async (response: Response) =>
   [
     ...withoutBfMarks(await response.text()).matchAll(
-      /<li>\s*<span class="community-logo[^>]*>[^<]*<\/span>\s*<a[^>]*? href="\/@([a-z0-9-]+)"/g,
+      /<li>\s*<a[^>]*? href="\/@([a-z0-9-]+)"[^>]*>\s*<span class="community-logo/g,
     ),
   ].map((match) => match[1])
 
