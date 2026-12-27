@@ -5,6 +5,7 @@
 import { startRouter, type RouterOptions } from '@barefootjs/router'
 import { BF_HOST, BF_SCOPE } from '@barefootjs/shared'
 import type { SESSION_HINT_KEY } from './account-menu-client'
+import { showCoversThere } from './cover-fallback-client'
 import { moveName, noteName } from './heading-motion-client'
 import { lastChange, mountKeptPage } from './kept-page-client'
 import { mountOpenSlides } from './open-slide-client'
@@ -184,6 +185,7 @@ const options: RouterOptions = {
   // loaded only when the page that moved in has components.
   loadModule: async (script) => askFor(new URL(script).pathname),
   rehydrate: async (region) => {
+    showCoversThere(region)
     const move = moves
     // Once for all the regions of a page: by the second, the reader may be on
     // their way back, on the entry of another page.

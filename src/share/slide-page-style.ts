@@ -609,6 +609,10 @@ export const slidePageStyle = html`<style>
       font-size: 21px;
       line-height: 1.4;
     }
+    /* Higher up, where the disc is widest. */
+    .slide-page:not(:has(> .viewer-nav)) > .slide-words {
+      --clear: 8px;
+    }
     /* It would begin a line of its own. */
     .slide-words .viewer-event-dot {
       display: none;

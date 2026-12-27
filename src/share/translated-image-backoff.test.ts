@@ -13,7 +13,7 @@ function card(id = 1) {
     top: 0,
     complete: true,
     naturalWidth: 100,
-    parentElement: {},
+    parentElement: { dataset: {} },
     after: vi.fn(),
     matches: () => true,
     closest: () => null,
