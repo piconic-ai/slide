@@ -1,5 +1,5 @@
-import { filterNotes, parseListQuery } from '../sticky-notes/list'
 import { listStickyNotesOfUser } from '../sticky-notes/list-store'
+import { noteSays, searchedWords } from '../sticky-notes/search'
 import type { GetPayload } from './object-tools'
 import {
   decodeNoteCursor,
@@ -21,10 +21,8 @@ export async function getStickyNotes(
     )
   const origin = env.PUBLIC_ORIGIN
   const rows = await listStickyNotesOfUser(env.DB, ownerUserId, origin)
-  const wanted = filterNotes(
-    args.marked ? rows.filter(({ marked }) => marked) : rows,
-    parseListQuery({ q: args.words }),
-  )
+  const says = noteSays(searchedWords(args.words))
+  const wanted = rows.filter((row) => (row.marked || !args.marked) && says(row))
   const { notes, nextCursor } = notesPage(wanted, cursor)
   return toolResult({
     stickyNotes: notes.map((row) => stickyNoteView(origin, row)),

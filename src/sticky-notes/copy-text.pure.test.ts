@@ -3,7 +3,6 @@ import {
   buildCopyText,
   dialogCopyText,
   endCardCopyText,
-  listCopyText,
   type CopySource,
 } from './copy-text'
 
@@ -77,14 +76,4 @@ test('Given a viewer dialog, when copied, then its reported page path or externa
   expect(
     dialogCopyText({ ...source, externalKey }, 'draft', null, path, origin),
   ).toBe('draft\n— Slides ' + externalKey)
-})
-
-test('Given a list row, when copied, then its page and URL accompany the current draft', () => {
-  expect(
-    listCopyText(
-      { ...source, page: 4, url: '/deck/4' },
-      'edited',
-      'https://slides.test',
-    ),
-  ).toBe('edited\n— Slides 4 ページ https://slides.test/deck/4')
 })

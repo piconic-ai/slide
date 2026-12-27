@@ -56,7 +56,7 @@ export function ActivitySlide(props: {
             {props.shown.slide.kind === 'gone' && (
               <p>{props.shown.slide.title}</p>
             )}
-            {props.shown.slide.kind === 'gone' && (
+            {props.shown.slide.kind === 'gone' && props.shown.slide.author && (
               <p>{props.shown.slide.author}</p>
             )}
           </div>

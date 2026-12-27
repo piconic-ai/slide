@@ -170,56 +170,54 @@ import r144 from '../routes/my/slides/[deck]/links/[link]/delete.post'
 import r145 from '../routes/my/slides/[deck]/metadata.post'
 import r146 from '../routes/my/slides/[deck]/publication.post'
 import r147 from '../routes/my/slides/[deck]/slug.post'
-import r148 from '../routes/my/sticky-notes/index.get'
-import r149 from '../routes/my/sticky-notes/new.get'
-import r150 from '../routes/my/sticky-notes/[id]/remove.post'
-import r151 from '../routes/notifications/index.get'
-import r152 from '../routes/notifications/preferences.post'
-import r153 from '../routes/oauth/authorize.get'
-import r154 from '../routes/oauth/authorize.post'
-import r155 from '../routes/oauth/register.post'
-import r156 from '../routes/oauth/token.post'
-import r157 from '../routes/oembed.get'
-import r158 from '../routes/privacy/index.get'
-import { early as e158 } from '../routes/privacy/index.get'
-import r159 from '../routes/privacy/external.get'
-import { early as e159 } from '../routes/privacy/external.get'
-import r160 from '../routes/reports/index.post'
-import r161 from '../routes/reports/authorship/[deck]/index.get'
-import r162 from '../routes/reports/authorship/[deck]/check.post'
-import r163 from '../routes/reports/authorship/[deck]/code.post'
-import r164 from '../routes/reports/authorship/[deck]/request.post'
-import r165 from '../routes/reports/external/[id].get'
-import { constraints as c165 } from '../routes/reports/external/[id].get'
-import r166 from '../routes/reports/external/[id].post'
-import { constraints as c166 } from '../routes/reports/external/[id].post'
-import r167 from '../routes/reports/new.get'
-import r168 from '../routes/robots.txt.get'
-import { early as e168 } from '../routes/robots.txt.get'
-import r169 from '../routes/settings/index.get'
-import r170 from '../routes/settings/account.get'
-import r171 from '../routes/settings/agents/index.get'
-import r172 from '../routes/settings/agents/[id]/revoke.post'
-import r173 from '../routes/settings/blocks.get'
-import r174 from '../routes/settings/export.get'
-import r175 from '../routes/settings/language.get'
-import r176 from '../routes/settings/notifications.get'
-import r177 from '../routes/settings/picture/index.post'
-import r178 from '../routes/settings/picture/remove.post'
-import r179 from '../routes/settings/profile.get'
-import r180 from '../routes/settings/profile.post'
-import r181 from '../routes/settings/translation.post'
-import r182 from '../routes/start.get'
-import r183 from '../routes/terms.get'
-import { early as e183 } from '../routes/terms.get'
-import r184 from '../routes/upload.get'
-import r185 from '../routes/uploads/[id].get'
-import r186 from '../routes/view/index.get'
-import r187 from '../routes/view/[...rest].get'
-import r188 from '../routes/welcome/index.get'
-import r189 from '../routes/welcome/index.post'
-import r190 from '../routes/welcome/leave.post'
-import r191 from '../routes/[...rest].get'
+import r148 from '../routes/my/sticky-notes/new.get'
+import r149 from '../routes/notifications/index.get'
+import r150 from '../routes/notifications/preferences.post'
+import r151 from '../routes/oauth/authorize.get'
+import r152 from '../routes/oauth/authorize.post'
+import r153 from '../routes/oauth/register.post'
+import r154 from '../routes/oauth/token.post'
+import r155 from '../routes/oembed.get'
+import r156 from '../routes/privacy/index.get'
+import { early as e156 } from '../routes/privacy/index.get'
+import r157 from '../routes/privacy/external.get'
+import { early as e157 } from '../routes/privacy/external.get'
+import r158 from '../routes/reports/index.post'
+import r159 from '../routes/reports/authorship/[deck]/index.get'
+import r160 from '../routes/reports/authorship/[deck]/check.post'
+import r161 from '../routes/reports/authorship/[deck]/code.post'
+import r162 from '../routes/reports/authorship/[deck]/request.post'
+import r163 from '../routes/reports/external/[id].get'
+import { constraints as c163 } from '../routes/reports/external/[id].get'
+import r164 from '../routes/reports/external/[id].post'
+import { constraints as c164 } from '../routes/reports/external/[id].post'
+import r165 from '../routes/reports/new.get'
+import r166 from '../routes/robots.txt.get'
+import { early as e166 } from '../routes/robots.txt.get'
+import r167 from '../routes/settings/index.get'
+import r168 from '../routes/settings/account.get'
+import r169 from '../routes/settings/agents/index.get'
+import r170 from '../routes/settings/agents/[id]/revoke.post'
+import r171 from '../routes/settings/blocks.get'
+import r172 from '../routes/settings/export.get'
+import r173 from '../routes/settings/language.get'
+import r174 from '../routes/settings/notifications.get'
+import r175 from '../routes/settings/picture/index.post'
+import r176 from '../routes/settings/picture/remove.post'
+import r177 from '../routes/settings/profile.get'
+import r178 from '../routes/settings/profile.post'
+import r179 from '../routes/settings/translation.post'
+import r180 from '../routes/start.get'
+import r181 from '../routes/terms.get'
+import { early as e181 } from '../routes/terms.get'
+import r182 from '../routes/upload.get'
+import r183 from '../routes/uploads/[id].get'
+import r184 from '../routes/view/index.get'
+import r185 from '../routes/view/[...rest].get'
+import r186 from '../routes/welcome/index.get'
+import r187 from '../routes/welcome/index.post'
+import r188 from '../routes/welcome/leave.post'
+import r189 from '../routes/[...rest].get'
 import m0 from '../routes/auth/_middleware'
 import m1 from '../routes/login/_middleware'
 import m2 from '../routes/reports/_middleware'
@@ -348,9 +346,7 @@ export type RouteKey =
   | 'POST /my/slides/:deck/metadata'
   | 'POST /my/slides/:deck/publication'
   | 'POST /my/slides/:deck/slug'
-  | 'GET /my/sticky-notes'
   | 'GET /my/sticky-notes/new'
-  | 'POST /my/sticky-notes/:id/remove'
   | 'GET /notifications'
   | 'POST /notifications/preferences'
   | 'GET /oauth/authorize'
@@ -1743,7 +1739,7 @@ export const fileRoutes = [
   {
     app: 'main',
     method: 'GET',
-    path: '/my/sticky-notes',
+    path: '/my/sticky-notes/new',
     handler: r148,
     constraints: null,
     early: false,
@@ -1752,7 +1748,7 @@ export const fileRoutes = [
   {
     app: 'main',
     method: 'GET',
-    path: '/my/sticky-notes/new',
+    path: '/notifications',
     handler: r149,
     constraints: null,
     early: false,
@@ -1761,7 +1757,7 @@ export const fileRoutes = [
   {
     app: 'main',
     method: 'POST',
-    path: '/my/sticky-notes/:id/remove',
+    path: '/notifications/preferences',
     handler: r150,
     constraints: null,
     early: false,
@@ -1770,7 +1766,7 @@ export const fileRoutes = [
   {
     app: 'main',
     method: 'GET',
-    path: '/notifications',
+    path: '/oauth/authorize',
     handler: r151,
     constraints: null,
     early: false,
@@ -1779,26 +1775,8 @@ export const fileRoutes = [
   {
     app: 'main',
     method: 'POST',
-    path: '/notifications/preferences',
+    path: '/oauth/authorize',
     handler: r152,
-    constraints: null,
-    early: false,
-    onError: null,
-  },
-  {
-    app: 'main',
-    method: 'GET',
-    path: '/oauth/authorize',
-    handler: r153,
-    constraints: null,
-    early: false,
-    onError: null,
-  },
-  {
-    app: 'main',
-    method: 'POST',
-    path: '/oauth/authorize',
-    handler: r154,
     constraints: null,
     early: false,
     onError: null,
@@ -1807,7 +1785,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'POST',
     path: '/oauth/register',
-    handler: r155,
+    handler: r153,
     constraints: null,
     early: false,
     onError: null,
@@ -1816,7 +1794,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'POST',
     path: '/oauth/token',
-    handler: r156,
+    handler: r154,
     constraints: null,
     early: false,
     onError: null,
@@ -1825,7 +1803,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '/oembed',
-    handler: r157,
+    handler: r155,
     constraints: null,
     early: false,
     onError: null,
@@ -1834,25 +1812,25 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '/privacy',
-    handler: r158,
+    handler: r156,
     constraints: null,
-    early: e158,
+    early: e156,
     onError: null,
   },
   {
     app: 'main',
     method: 'GET',
     path: '/privacy/external',
-    handler: r159,
+    handler: r157,
     constraints: null,
-    early: e159,
+    early: e157,
     onError: null,
   },
   {
     app: 'main',
     method: 'POST',
     path: '/reports',
-    handler: r160,
+    handler: r158,
     constraints: null,
     early: false,
     onError: null,
@@ -1861,7 +1839,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '/reports/authorship/:deck',
-    handler: r161,
+    handler: r159,
     constraints: null,
     early: false,
     onError: null,
@@ -1870,7 +1848,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'POST',
     path: '/reports/authorship/:deck/check',
-    handler: r162,
+    handler: r160,
     constraints: null,
     early: false,
     onError: null,
@@ -1879,7 +1857,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'POST',
     path: '/reports/authorship/:deck/code',
-    handler: r163,
+    handler: r161,
     constraints: null,
     early: false,
     onError: null,
@@ -1888,7 +1866,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'POST',
     path: '/reports/authorship/:deck/request',
-    handler: r164,
+    handler: r162,
     constraints: null,
     early: false,
     onError: null,
@@ -1897,8 +1875,8 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '/reports/external/:id',
-    handler: r165,
-    constraints: c165,
+    handler: r163,
+    constraints: c163,
     early: false,
     onError: null,
   },
@@ -1906,8 +1884,8 @@ export const fileRoutes = [
     app: 'main',
     method: 'POST',
     path: '/reports/external/:id',
-    handler: r166,
-    constraints: c166,
+    handler: r164,
+    constraints: c164,
     early: false,
     onError: null,
   },
@@ -1915,7 +1893,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '/reports/new',
-    handler: r167,
+    handler: r165,
     constraints: null,
     early: false,
     onError: null,
@@ -1924,16 +1902,16 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '/robots.txt',
-    handler: r168,
+    handler: r166,
     constraints: null,
-    early: e168,
+    early: e166,
     onError: null,
   },
   {
     app: 'main',
     method: 'GET',
     path: '/settings',
-    handler: r169,
+    handler: r167,
     constraints: null,
     early: false,
     onError: null,
@@ -1942,7 +1920,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '/settings/account',
-    handler: r170,
+    handler: r168,
     constraints: null,
     early: false,
     onError: null,
@@ -1951,7 +1929,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '/settings/agents',
-    handler: r171,
+    handler: r169,
     constraints: null,
     early: false,
     onError: null,
@@ -1960,7 +1938,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'POST',
     path: '/settings/agents/:id/revoke',
-    handler: r172,
+    handler: r170,
     constraints: null,
     early: false,
     onError: null,
@@ -1969,7 +1947,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '/settings/blocks',
-    handler: r173,
+    handler: r171,
     constraints: null,
     early: false,
     onError: null,
@@ -1978,7 +1956,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '/settings/export',
-    handler: r174,
+    handler: r172,
     constraints: null,
     early: false,
     onError: null,
@@ -1987,7 +1965,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '/settings/language',
-    handler: r175,
+    handler: r173,
     constraints: null,
     early: false,
     onError: null,
@@ -1996,7 +1974,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '/settings/notifications',
-    handler: r176,
+    handler: r174,
     constraints: null,
     early: false,
     onError: null,
@@ -2005,7 +1983,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'POST',
     path: '/settings/picture',
-    handler: r177,
+    handler: r175,
     constraints: null,
     early: false,
     onError: null,
@@ -2014,7 +1992,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'POST',
     path: '/settings/picture/remove',
-    handler: r178,
+    handler: r176,
     constraints: null,
     early: false,
     onError: null,
@@ -2023,7 +2001,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '/settings/profile',
-    handler: r179,
+    handler: r177,
     constraints: null,
     early: false,
     onError: null,
@@ -2032,7 +2010,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'POST',
     path: '/settings/profile',
-    handler: r180,
+    handler: r178,
     constraints: null,
     early: false,
     onError: null,
@@ -2041,7 +2019,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'POST',
     path: '/settings/translation',
-    handler: r181,
+    handler: r179,
     constraints: null,
     early: false,
     onError: null,
@@ -2050,7 +2028,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '/start',
-    handler: r182,
+    handler: r180,
     constraints: null,
     early: false,
     onError: null,
@@ -2059,16 +2037,16 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '/terms',
-    handler: r183,
+    handler: r181,
     constraints: null,
-    early: e183,
+    early: e181,
     onError: null,
   },
   {
     app: 'main',
     method: 'GET',
     path: '/upload',
-    handler: r184,
+    handler: r182,
     constraints: null,
     early: false,
     onError: null,
@@ -2077,7 +2055,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '/uploads/:id',
-    handler: r185,
+    handler: r183,
     constraints: null,
     early: false,
     onError: null,
@@ -2086,7 +2064,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '/view',
-    handler: r186,
+    handler: r184,
     constraints: null,
     early: false,
     onError: null,
@@ -2095,7 +2073,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '/view/*',
-    handler: r187,
+    handler: r185,
     constraints: null,
     early: false,
     onError: null,
@@ -2104,7 +2082,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '/welcome',
-    handler: r188,
+    handler: r186,
     constraints: null,
     early: false,
     onError: null,
@@ -2113,7 +2091,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'POST',
     path: '/welcome',
-    handler: r189,
+    handler: r187,
     constraints: null,
     early: false,
     onError: null,
@@ -2122,7 +2100,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'POST',
     path: '/welcome/leave',
-    handler: r190,
+    handler: r188,
     constraints: null,
     early: false,
     onError: null,
@@ -2131,7 +2109,7 @@ export const fileRoutes = [
     app: 'main',
     method: 'GET',
     path: '*',
-    handler: r191,
+    handler: r189,
     constraints: null,
     early: false,
     onError: null,

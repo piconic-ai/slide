@@ -117,7 +117,7 @@ export function AccountMenu(props: { lang: Lang }) {
               )}
               <a href={routeOf('GET /my/slides')}>{t.decks}</a>
               <a href={routeOf('GET /my/communities')}>{t.communities}</a>
-              <a href={routeOf('GET /my/sticky-notes')}>{t.notes}</a>
+              <a href={routeOf('GET /my/activity')}>{t.activity}</a>
               <a href={routeOf('GET /settings')}>{t.settings}</a>
               <form method="post" action={routeOf('POST /auth/logout')}>
                 <button type="submit">{t.logout}</button>

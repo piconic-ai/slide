@@ -5,11 +5,9 @@ import { newCommunityLanding } from '../communities/new-landing'
 import { externalStickyReturn } from '../share/external-return'
 import { returnToShare } from '../share/path'
 import { SETTINGS_PATHS } from '../site/settings-list'
-import { NOTES_PATH } from '../sticky-notes/list'
 
 /** The pages that a sign-in names by their own path. */
 const LANDINGS: readonly string[] = [
-  NOTES_PATH,
   routeOf('GET /my/activity'),
   routeOf('GET /my/communities'),
   routeOf('GET /communities'),

@@ -257,7 +257,7 @@ const KNOWN = {
     '/mutes',
     '/my/communities',
     '/my/slides',
-    '/my/sticky-notes',
+    '/my/sticky-notes/new',
     '/notifications',
     '/oembed',
     '/privacy',

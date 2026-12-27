@@ -56,17 +56,3 @@ export function dialogCopyText(
     url,
   })
 }
-
-export function listCopyText(
-  row: Pick<CopySource, 'lang' | 'title' | 'page' | 'url'>,
-  memo: string,
-  origin: string,
-) {
-  return buildCopyText({
-    lang: row.lang,
-    title: row.title,
-    page: row.page,
-    memo,
-    url: new URL(row.url, origin).href,
-  })
-}

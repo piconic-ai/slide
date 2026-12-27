@@ -253,3 +253,9 @@ test('F54-AC5: Given a note on a slide of another site, When the activity is ope
     { href: expect.stringMatching(/^\/view\//), under: '付箋 1 枚' },
   ])
 })
+
+test('F54-AC18: Given the address of the list of notes that was there before, When it is opened, Then it is not found, and the way back from a sign-in to a slide is', async () => {
+  expect((await request('/my/sticky-notes')).status).toBe(404)
+  const back = await request('/my/sticky-notes/new?slide=%2F%40speaker%2Ftalk')
+  expect(back.status).toBe(303)
+})
