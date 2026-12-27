@@ -16,6 +16,7 @@
 | `src/sticky-notes/note-sheet-client.ts` | 紙の保存、キーの読み分け、キーボードを避ける計算 |
 | `src/sticky-notes/card-memo-controller.ts` | 読了カードのメモを、書いたそばから保存する |
 | `src/sticky-notes/end-card-controller.ts`、`end-card-browser-client.ts` | 読了カードを、いつ出すか。画面とのつなぎ |
+| `src/sticky-notes/notes-away-client.ts`、`components/NotesAway.tsx` | 付箋をしまう、出す |
 | `src/sticky-notes/note-draft-client.ts` | 書きかけのメモを、タブに残す |
 | `components/ViewerNotes.tsx`、`components/ViewerNote.tsx` | 付箋の場所と、1 枚の紙 |
 | `components/ViewerStickyNote.tsx` | 右下のボタンと、書く紙 |
@@ -36,6 +37,15 @@
 - **丸の縁。** 一覧の右上の角が、ちょうど丸の縁に来る高さから始める。高さは、半径と、付箋の右端までの距離の 2 乗から決まるが、CSS は長さの 2 乗と平方根を計算できない。`atan2` は 2 つの長さから角度を返すので、角度で求める(`--from`)。
 - **広い画面でないとき。** 一覧は、題名のすぐ下に、そのまま並ぶ。見ているページの付箋だけを出す。ページの行と `.slide-head` の地を、右下の丸の上から、同じ色で塗る。高さは、スマホの丸と同じか、260px より低くしないので、付箋のないページへめくっても、下の文章が動かない。題名は、付箋がないときと同じところで折れる(丸の形の `float` は、そのまま残す)。タブレットの縦では、丸の続きが地の下に見える。
 - **読了カード。** 読了カードが出ているあいだに、はじめての付箋が保存されても、場所は空けない。書いている途中でスライドが縮むためである。カードが閉じたら空ける(F48-AC136。`viewer-end-card-changed`)。
+
+## しまう
+
+しまったことは、`localStorage`(`notes-away`)に残す。サーバーは知らないので、付箋のある HTML を返す。
+
+- **ページが出る前に、場所を閉じる。** 付箋のあるページでは、`<head>` の最初の、ページを待たせるスクリプト(`src/share/opened-slide-client.ts`。一覧の表紙を出すものと同じ)が、`.slide-page` が読み込まれたところで `data-notes` を外す。部品が動き始めてから外すと、一度縮んだスライドが広がって見える。
+- **⋯ のないページでは、しまわない。** 出す手立てがないためである。サーバーが `data-notes="stay"` と書き、スクリプトも部品も外さない(F47-AC64)。
+- **また出すとき。** メニューの「付箋を出す」、新しく貼ったとき、アクティビティから付箋のある日の表紙を押したとき(`data-leads-to-notes`。`open-slide-client.ts`)。紙が出ているあいだは、しまっていても場所を空ける。
+- 一覧の表紙が動く先も、しまっていれば、付箋のない場所にする(`isNoted`)。
 
 ## ⋯ のメニュー
 

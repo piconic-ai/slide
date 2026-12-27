@@ -1,5 +1,6 @@
 import { readingPageCount } from '../share/reading-geometry'
 import { rememberNoted } from '../site/noted-slides-client'
+import { putAway } from './notes-away-client'
 import type { InView } from './notes-in-view'
 import { formatStickyPages, notePages } from './sticky-page-data'
 import type { pendingDeletes } from './undo-store'
@@ -55,6 +56,9 @@ export function watchViewerNotes({
       else viewer.dataset.stickyPages = pages
       viewer.dispatchEvent(new Event('viewer-sticky-pages-changed'))
     }
+    viewer.dispatchEvent(
+      new CustomEvent('viewer-notes-changed', { detail: left.length }),
+    )
     // For the list that led here, and that its reader goes back to (F53-AC11).
     rememberNoted(location.href, left.length > 0)
     show(left)
@@ -67,10 +71,13 @@ export function watchViewerNotes({
     version++
     answered = version
     // Its memo was written, and not its marker, which may be on its way too.
-    const { marked } = current().find(({ id }) => id === kept.id) ?? kept
+    const known = current().find(({ id }) => id === kept.id)
+    const { marked } = known ?? kept
     const others = notes.filter(({ id }) => id !== kept.id)
     notes = [...others, { ...kept, marked }].sort(byPage)
     publish()
+    // One that is stuck is to be seen (F48-AC122).
+    if (!known) putAway(false)
     if (isAsking) void refresh()
   }
   /** One was deleted on another device: saving it has told. */

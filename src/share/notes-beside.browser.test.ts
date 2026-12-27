@@ -90,6 +90,8 @@ const box = async (part: Locator) => {
   if (!found) throw new Error('Not on screen')
   return found
 }
+const widthOf = async (page: Page) =>
+  Math.round((await box(page.locator('.stage'))).width)
 const notes = (page: Page) => page.locator('.papers > li')
 const here = (page: Page) => page.locator('.papers > [data-here]')
 const label = (page: Page) => page.locator('.viewer-page-label').innerText()
@@ -248,7 +250,7 @@ test('F48-AC112, F48-AC137, F48-AC115, F48-AC130, F03-AC268: Given a reader with
   })
 }, 60_000)
 
-test('F48-AC114, F48-AC119, F48-AC137: Given notes on many pages, or none yet, When one of another page is pressed, the slides are turned, and the first note is stuck and deleted, Then the page and the notes follow each other, and the slides make room and take it back', async () => {
+test('F48-AC114, F48-AC119, F48-AC122, F48-AC137: Given notes on many pages, or none yet, When one of another page is pressed, the slides are turned, all are put away, and the first note is stuck and deleted, Then the page and the notes follow each other, and the slides make room and take it back', async () => {
   await withPage('noted/3', [1280, 720], async (page) => {
     await expect.poll(() => label(page)).toBe('3 / 24')
     expect(await here(page).innerText()).toContain('3 ページのメモ')
@@ -261,10 +263,39 @@ test('F48-AC114, F48-AC119, F48-AC137: Given notes on many pages, or none yet, W
     // Between two pages with a note there is one without any.
     await page.getByRole('button', { name: '次のページ' }).click()
     await expect.poll(() => here(page).count()).toBe(0)
+
+    // Put away, they leave their room to the slides, on the next page from its first
+    // frame on.
+    const choose = async (name: string) => {
+      await page.locator('.more-menu > summary').click()
+      await page.getByRole('button', { name }).click()
+    }
+    await choose('付箋をしまう')
+    await expect.poll(() => widthOf(page)).toBe(932)
+    expect(await page.locator('.papers').isVisible()).toBe(false)
+    await page.addInitScript(() => {
+      const seen = new Set<number>()
+      Object.assign(window, { widthsSeen: seen })
+      const look = () => {
+        const slides = document.querySelector('.stage')
+        if (slides) seen.add(Math.round(slides.getBoundingClientRect().width))
+        requestAnimationFrame(look)
+      }
+      requestAnimationFrame(look)
+    })
+    await page.reload()
+    await expect.poll(() => label(page)).toBe('8 / 24')
+    expect(
+      await page.evaluate(() => [
+        ...(window as unknown as { widthsSeen: Set<number> }).widthsSeen,
+      ]),
+    ).toEqual([932])
+    await choose('付箋を出す')
+    await expect.poll(() => widthOf(page)).toBe(800)
+    expect(await page.locator('.papers').isVisible()).toBe(true)
   })
   await withPage('plain/3', [1280, 720], async (page) => {
-    const width = async () =>
-      Math.round((await box(page.locator('.stage'))).width)
+    const width = () => widthOf(page)
     await expect.poll(() => label(page)).toBe('3 / 24')
     expect(await width()).toBe(932)
     // They make room for the sheet already, and take it back where it is given up.

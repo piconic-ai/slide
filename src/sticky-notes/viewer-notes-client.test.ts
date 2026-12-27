@@ -2,9 +2,11 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { deleteFixture } from './test-pending-delete'
 import type { ViewerNote } from './viewer-list'
 import { rememberNoted } from '../site/noted-slides-client'
+import { putAway } from './notes-away-client'
 import { watchPageInView, watchViewerNotes } from './viewer-notes-client'
 
 vi.mock('../site/noted-slides-client')
+vi.mock('./notes-away-client')
 beforeEach(() => {
   vi.useFakeTimers()
   vi.stubGlobal('location', { href: 'https://slide.example/@owner/talk' })
@@ -161,6 +163,21 @@ test('F48-AC108, F48-AC117: Given notes, When one more is stuck, or one edited, 
   late.resolve(answer(2, 9))
   await vi.advanceTimersByTimeAsync(0)
   expect(seen.at(-1)).toEqual([2, 4, 9])
+})
+
+test('F48-AC122: Given notes that are put away, When one more is stuck, Then all come out, but not when one is edited, and the menu hears how many there are', () => {
+  const { viewer, store } = watch([noteOn(2)])
+  const counts: number[] = []
+  viewer.addEventListener('viewer-notes-changed', (event) =>
+    counts.push((event as CustomEvent<number>).detail),
+  )
+  keep(viewer, { ...noteOn(2), note: 'Other words' })
+  expect(putAway).not.toHaveBeenCalled()
+  keep(viewer, noteOn(4))
+  expect(putAway).toHaveBeenCalledExactlyOnceWith(false)
+  store.remove({ id: '2', page: 2 })
+  store.remove({ id: '4', page: 4 })
+  expect(counts).toEqual([1, 2, 1, 0])
 })
 
 test('F48-AC112: Given a page that asks for what was stuck elsewhere, When one more is stuck on it, Then both are shown', async () => {

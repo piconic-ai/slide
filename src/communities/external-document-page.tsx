@@ -14,6 +14,7 @@ import type { EventCommunityView } from './community'
 import { communityCard, viewerLinkPage } from '../share/viewer-links-frame'
 import { ViewerShareMenu } from '@/components/ViewerShareMenu'
 import { MoreMenu } from '@/components/MoreMenu'
+import { NotesAway } from '@/components/NotesAway'
 import { slidePageFrame } from '../share/slide-page-frame'
 import { viewerEditLink } from '../share/viewer-actions'
 import {
@@ -84,10 +85,20 @@ const fallbackText = {
   },
 }
 
-function disputeMenu(path: string | undefined, lang: Lang) {
+/** Its notes can be put away where there is this menu, and else they stay (F48-AC122). */
+const hasMenu = (view: DocumentView) => Boolean(view.disputePath)
+
+function disputeMenu({ disputePath: path, sticky }: DocumentView, lang: Lang) {
   if (!path) return null
   return (
     <MoreMenu lang={lang}>
+      {sticky?.notes && (
+        <NotesAway
+          __instanceId="NotesAway_external"
+          lang={lang}
+          hasNotes={sticky.notes.length > 0}
+        />
+      )}
       <a href={path}>
         {lang === 'ja'
           ? 'この資料の作者として異議を申し立てる'
@@ -185,7 +196,7 @@ function documentActions(view: DocumentView, lang: Lang) {
           lang={lang}
         />
       )}
-      {disputeMenu(view.disputePath, lang)}
+      {disputeMenu(view, lang)}
     </div>
   )
 }
@@ -272,12 +283,14 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
                 slide={null}
                 page={null}
                 first={[...notes]}
+                canPutAway={hasMenu(view)}
                 {...notesOf(view)}
               />
             )}
           </>
         ),
         hasNotes: Boolean(notes?.length),
+        canPutAway: hasMenu(view),
         words: (
           <>
             {view.description && (

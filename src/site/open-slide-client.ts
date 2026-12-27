@@ -5,6 +5,7 @@ import {
   PICTURE_WIDTH,
   type OpenedSlide,
 } from '../share/opened-slide'
+import { putAway } from '../sticky-notes/notes-away-client'
 import { isNoted, learnNoted } from './noted-slides-client'
 import { POP, POP_MS, SET } from './springs'
 
@@ -321,6 +322,8 @@ export function mountOpenSlides() {
       return
     }
     const link = target?.closest<HTMLAnchorElement>('a[href]')
+    // From a day on which they were stuck it leads to the notes (F54-AC5).
+    if (link?.closest('[data-leads-to-notes]')) putAway(false)
     if (!link || link === passing || !follows(event, link)) return
     // As Enter does when it is held down.
     const again = link === opening?.link && opening.way !== 'back'

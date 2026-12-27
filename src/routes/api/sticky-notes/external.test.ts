@@ -103,6 +103,11 @@ async function holdsNote(path: string) {
     const isTheirs = cookie === reader
     expect(html.includes('reader memo')).toBe(isTheirs)
     expect(/slide-page"[^>]*data-notes/.test(html)).toBe(isTheirs)
+    // Slides that only a community has listed have no menu to put notes away with,
+    // and those of somebody have one for all but them.
+    const isListed = path.startsWith('/view/')
+    expect(html.includes('data-notes="stay"')).toBe(isTheirs && isListed)
+    expect(html.includes('class="notes-away"')).toBe(isTheirs && !isListed)
     // A list that leads here opens it beside the note (F53-AC4).
     const noted = await request('/api/sticky-notes/slides', cookie)
     if (cookie)

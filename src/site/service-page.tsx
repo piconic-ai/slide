@@ -36,6 +36,8 @@ export async function servicePage(
     colours?: SlideColours
     /** Whether a list may lead here by the cover of a slide (F53-AC4). */
     opened?: 'slide'
+    /** Whether its reader may have put away what the slides make room for. */
+    hasNotes?: boolean
     languageSwitchUrl?: URL
     fullNavigation?: boolean
   } = {},
@@ -45,8 +47,9 @@ export async function servicePage(
   const url = options.languageSwitchUrl ?? new URL(context.req.url)
   if (options.opened) context.header('Vary', 'Sec-Fetch-Site', { append: true })
   const opened =
-    options.opened !== undefined &&
-    context.req.header('Sec-Fetch-Site') === 'same-origin'
+    options.hasNotes ||
+    (options.opened !== undefined &&
+      context.req.header('Sec-Fetch-Site') === 'same-origin')
   const document = (
     <RequestContext.Provider value={context}>
       <html lang={lang}>

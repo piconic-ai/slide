@@ -96,7 +96,8 @@ export const slideNotesStyle = html`<style>
     padding: 0;
     list-style: none;
   }
-  .papers[hidden] {
+  .papers[hidden],
+  .slide-page:not([data-notes]) .papers {
     display: none;
   }
   .papers > .paper {
