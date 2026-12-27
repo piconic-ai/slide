@@ -1,5 +1,8 @@
 import { framePageNavigation } from '../share/frame-page-navigation-client'
-import type { InView } from './notes-in-view'
+import type { Lang } from '../site/i18n'
+import { buildCopyText } from './copy-text'
+import { createNoteActions, type NoteSaid } from './note-actions-client'
+import { pageOfNote, type InView } from './notes-in-view'
 import type { ViewerNote } from './viewer-list'
 import {
   watchPageInView,
@@ -9,6 +12,8 @@ import {
 
 /** What the page of some slides says of the notes on them. */
 export type NotesOf = Readonly<{
+  lang: Lang
+  title: string
   /** The share path of the slides; null for slides that turn their own pages. */
   slide: string | null
   /** The page they open on. */
@@ -24,13 +29,15 @@ export type NotesOf = Readonly<{
  */
 export function connectNotes(
   list: HTMLElement,
-  { slide, page, ...notes }: NotesOf,
+  { lang, title, slide, page, ...notes }: NotesOf,
   deletes: NoteDeletes,
   show: {
     notes: (notes: ViewerNote[]) => void
     view: (view: InView) => void
     /** Whether the card of the last page lies over the slides. */
     card: (isOpen: boolean) => void
+    /** What the note with the ID says of itself; null for none. */
+    said: (said: { id: string; what: NoteSaid } | null) => void
   },
 ) {
   const viewer = list.closest<HTMLElement>('.viewer')
@@ -41,23 +48,62 @@ export function connectNotes(
   const readCard = () => show.card(viewer.hasAttribute('data-end-card-open'))
   viewer.addEventListener('viewer-end-card-changed', readCard)
   readCard()
+  const watched = watchViewerNotes({
+    ...notes,
+    viewer,
+    deletes,
+    show: show.notes,
+  })
+  let total: number | null = null
+  let saying: number | undefined
+  const { act, leave } = createNoteActions({
+    find: watched.find,
+    showMark: watched.mark,
+    settleMark: watched.settleMark,
+    edit: ({ page }) =>
+      viewer.dispatchEvent(
+        new CustomEvent('sticky-note-edit', { detail: { page } }),
+      ),
+    remove({ id, page }) {
+      // Whatever shows it hears of it, and of its coming back.
+      deletes.remove({ id, page, restore: () => {} })
+      // Its button had the focus, and went with it.
+      viewer.querySelector<HTMLElement>('.sticky-trigger')?.focus()
+    },
+    quote(note) {
+      const page = pageOfNote(note, total)
+      const path = (slide ?? '') + (page === null ? '' : '/' + page)
+      const url = notes.externalKey ?? location.origin + path
+      return buildCopyText({ lang, title, memo: note.note, page, url })
+    },
+    say(id, what) {
+      window.clearTimeout(saying)
+      show.said(what && { id, what })
+      if (what) saying = window.setTimeout(() => show.said(null), 5000)
+    },
+  })
+  window.addEventListener('pagehide', leave)
   const stops = [
     () => observer.disconnect(),
     () => viewer.removeEventListener('viewer-end-card-changed', readCard),
-    watchViewerNotes({
-      ...notes,
-      viewer,
-      deletes,
-      show: show.notes,
-    }),
+    () => window.removeEventListener('pagehide', leave),
+    () => window.clearTimeout(saying),
+    watched.dispose,
   ]
   const frame = viewer.querySelector<HTMLIFrameElement>(
     'iframe#deck[data-share]',
   )
   const navigation = slide !== null && frame ? framePageNavigation(frame) : null
   if (navigation)
-    stops.push(watchPageInView(viewer, page, show.view), navigation.dispose)
+    stops.push(
+      watchPageInView(viewer, page, (view) => {
+        total = view.total
+        show.view(view)
+      }),
+      navigation.dispose,
+    )
   return {
+    act,
     go: (page: number) => navigation?.open(page, true),
     dispose() {
       for (const stop of stops) stop()

@@ -227,7 +227,7 @@ function dialogFixture() {
   const deps = {
     deletes: () => store,
     close,
-    handOff: vi.fn(() => false),
+    handOff: vi.fn((_given?: number | null) => false),
     page: () => 2,
     load,
     write: (action: Parameters<typeof writeCardMemo>[1]) =>
@@ -364,6 +364,9 @@ test('F48-AC43: Given the end card on screen, when the sticky button is pressed,
   expect(deps.isOpen()).toBe(false)
   expect(deps.load).not.toHaveBeenCalled()
   expect(deps.setMemo).not.toHaveBeenCalled()
+  // Whether it keeps a note that was chosen depends on where that is.
+  await dialog.open(27)
+  expect(deps.handOff.mock.calls).toEqual([[undefined], [27]])
 })
 
 test.each([

@@ -3,6 +3,7 @@
 import { createEffect, createSignal, onCleanup } from '@barefootjs/client'
 import type { Lang } from '../src/site/i18n'
 import { deleteStickyNote } from '../src/sticky-notes/delete-client'
+import type { NoteSaid } from '../src/sticky-notes/note-actions-client'
 import {
   bringIntoView,
   connectNotes,
@@ -24,6 +25,7 @@ import { ViewerNote } from './ViewerNote'
  */
 export function ViewerNotes(props: {
   lang: Lang
+  title: string
   /** The share path of the slides; null for slides that turn their own pages. */
   slide: string | null
   /** The page they open on. */
@@ -38,10 +40,17 @@ export function ViewerNotes(props: {
     page: props.page,
     total: null,
   })
+  const [said, setSaid] = createSignal<{ id: string; what: NoteSaid } | null>(
+    null,
+  )
   const [isCovered, setCovered] = createSignal(false)
   const [isOut, setOut] = createSignal(props.first.length > 0)
   const hrefOf = (page: number | null) =>
     props.slide === null || page === null ? null : props.slide + '/' + page
+  const wordsOf = (id: string) => {
+    const last = said()
+    return last?.id === id ? t[last.what] : ''
+  }
   let list: HTMLElement | undefined
   let connection: ReturnType<typeof connectNotes> | undefined
   let isDrawn = false
@@ -50,6 +59,8 @@ export function ViewerNotes(props: {
     connection = connectNotes(
       element,
       {
+        lang: props.lang,
+        title: props.title,
         slide: props.slide,
         page: props.page,
         first: props.first,
@@ -57,7 +68,7 @@ export function ViewerNotes(props: {
         externalKey: props.externalKey,
       },
       pendingDeletes(deleteStickyNote),
-      { notes: setNotes, view: setView, card: setCovered },
+      { notes: setNotes, view: setView, card: setCovered, said: setSaid },
     )
   }
   const go = (page: number) => connection?.go(page)
@@ -85,12 +96,15 @@ export function ViewerNotes(props: {
         <ViewerNote
           key={note.id}
           lang={props.lang}
+          id={note.id}
           text={note.note}
           marked={note.marked}
           isHere={isInView(note, view())}
           page={pageOfNote(note, view().total)}
           href={hrefOf(pageOfNote(note, view().total))}
+          said={wordsOf(note.id)}
           onGo={go}
+          onAct={(what) => connection?.act(what, note.id)}
         />
       ))}
     </ul>

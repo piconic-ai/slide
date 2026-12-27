@@ -240,7 +240,7 @@ test.each(['uncounted', 'unmarked'])(
       const here = page.locator('.papers > [data-here]')
       if (slug === 'unmarked') expect(await here.count()).toBe(0)
       else {
-        expect(await here.innerText()).toBe('Memo 12')
+        expect(await here.locator('.marker').innerText()).toBe('Memo 12')
         await page.locator('.sticky-trigger').click()
         await expectMemo(page, 12, 'navy')
       }
@@ -268,7 +268,7 @@ test.each(['anonymous', 'other'])(
             all.map((tab) => tab.getAttribute('data-page')),
           ),
         ).toEqual(identity === 'other' ? ['20'] : [])
-        expect(await page.locator('.papers > li').allInnerTexts()).toEqual(
+        expect(await page.locator('.papers .marker').allInnerTexts()).toEqual(
           identity === 'other' ? ['Mine'] : [],
         )
       },

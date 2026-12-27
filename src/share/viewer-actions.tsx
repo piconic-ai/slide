@@ -227,6 +227,7 @@ export function viewerNotes(
     <ViewerNotes
       __instanceId="ViewerNotes_viewer"
       lang={lang}
+      title={view.title}
       slide={new URL(view.shareUrl).pathname}
       page={reportedPage(view.slide)}
       first={[...notes]}

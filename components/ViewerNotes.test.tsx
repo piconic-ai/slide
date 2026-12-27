@@ -33,6 +33,7 @@ const draw = (
   createRoot(() =>
     ViewerNotes({
       lang: 'en',
+      title: 'Talk',
       slide: '/@owner/talk',
       page: 3,
       first,
@@ -97,6 +98,8 @@ test('F48-AC112, F48-AC114: Given the place for the notes, When the page starts,
   expect(connectNotes).toHaveBeenCalledExactlyOnceWith(
     list,
     {
+      lang: 'en',
+      title: 'Talk',
       slide: '/@owner/talk',
       page: 3,
       first,
@@ -108,6 +111,7 @@ test('F48-AC112, F48-AC114: Given the place for the notes, When the page starts,
       notes: expect.any(Function),
       view: expect.any(Function),
       card: expect.any(Function),
+      said: expect.any(Function),
     },
   )
   await Promise.resolve()
@@ -116,30 +120,79 @@ test('F48-AC112, F48-AC114: Given the place for the notes, When the page starts,
   expect(bringIntoView).not.toHaveBeenCalled()
 })
 
-const press = (keys: Partial<MouseEvent> = {}, page: number | null = 4) => {
+/** One note by itself, and what a press on it or on its menu asks for. */
+function one(given: Partial<Parameters<typeof ViewerNote>[0]> = {}) {
   const onGo = vi.fn()
+  const onAct = vi.fn()
   const drawn = createRoot(() =>
     ViewerNote({
-      lang: 'en',
+      lang: 'ja',
+      id: 'a',
       text: 'Memo',
       marked: false,
       isHere: false,
-      page,
+      page: 4,
       href: '/@owner/talk/4',
+      said: '',
       onGo,
+      onAct,
+      ...given,
     }),
-  ) as unknown as JSXNode
-  const link = drawn.children.flat().find((child) => {
-    return isValidElement(child) && child.tag === 'a'
-  }) as unknown as JSXNode
-  const preventDefault = vi.fn()
-  link.props.onClick({ ...keys, preventDefault })
-  return { went: onGo.mock.calls, stayed: preventDefault.mock.calls }
+  )
+  return { all: [...elements(drawn)], html: String(drawn), onGo, onAct }
+}
+
+/** Every element of what was drawn, the outer ones first. */
+function* elements(node: unknown): Generator<JSXNode> {
+  if (Array.isArray(node)) for (const child of node) yield* elements(child)
+  else if (isValidElement(node)) {
+    yield node
+    yield* elements(node.children)
+  }
 }
 
 test('F48-AC114: Given a note of another page, When it is pressed, Then the slides turn to its page, and with a key of the browser the page opens as that key says', () => {
+  const press = (
+    keys: Partial<MouseEvent> = {},
+    page: number | null | undefined = 4,
+  ) => {
+    const { all, onGo } = one({ page })
+    const preventDefault = vi.fn()
+    all
+      .find(({ tag }) => tag === 'a')!
+      .props.onClick({
+        ...keys,
+        preventDefault,
+      })
+    return { went: onGo.mock.calls, stayed: preventDefault.mock.calls }
+  }
   expect(press()).toEqual({ went: [[4]], stayed: [[]] })
   for (const key of ['metaKey', 'ctrlKey', 'shiftKey', 'altKey'])
     expect(press({ [key]: true })).toEqual({ went: [], stayed: [] })
   expect(press({}, null)).toEqual({ went: [], stayed: [] })
+})
+
+test('F48-AC116: Given a note of the page in view, When its menu is drawn, Then it can be edited, marked, copied and deleted, in this order, and the note of another page has no way to it', () => {
+  const { all, html, onAct } = one({ isHere: true })
+  expect(html).toMatch(/<button[^>]*aria-label="付箋の操作"/)
+  const items = all.filter(({ props }) => props.onSelect)
+  expect(items.map(({ children }) => children.at(-1))).toEqual([
+    '編集',
+    'マーカーを引く',
+    'コピー',
+    '削除',
+  ])
+  expect(items.map(({ props }) => props.variant)).toEqual([
+    undefined,
+    undefined,
+    undefined,
+    'destructive',
+  ])
+  for (const { props } of items) props.onSelect()
+  expect(onAct.mock.calls).toEqual([['edit'], ['mark'], ['copy'], ['remove']])
+  expect(one({ isHere: true, marked: true }).html).toContain('マーカーを外す')
+  const trigger = (isHere: boolean) =>
+    /<button[^>]*aria-label="付箋の操作"[^>]*>/.exec(one({ isHere }).html)![0]
+  expect(trigger(true)).not.toContain('hidden')
+  expect(trigger(false)).toContain('hidden')
 })

@@ -1,6 +1,6 @@
 import { routeOf } from '@/zero/shared'
 import type { ViewerDeletes } from './pending-delete'
-import { cardPhase, cardSaveEvent, freshCard } from './end-card'
+import { cardPhase, cardSaveEvent, freshCard, type SavedMemo } from './end-card'
 import type { loadCardMemo, writeCardMemo } from './end-card-client'
 import type { StickyColor } from './note-rules'
 
@@ -54,10 +54,13 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
   let arm: Timer | undefined
   let debounce: Timer | undefined
   let disconnect: (() => void) | undefined
+  let unfollow: (() => void) | undefined
   let pending: Promise<void> | undefined
   let ready = false
   let card = { paused: false, state: freshCard(1) }
   let replacement: typeof card | undefined
+  /** The note that the card had, while it is being deleted. */
+  let taken: { id: string; giveBack(): void } | undefined
   function requireLogin(event: Pick<Event, 'preventDefault'>) {
     if (deps.endpoint) return false
     event.preventDefault()
@@ -163,30 +166,44 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
     setSaved(false)
     setError('')
   }
-  function remove() {
-    const { page, saved, draft } = card.state
-    if (!ready || !saved) return
+  function takeOut(saved: SavedMemo) {
+    const { page, draft } = card.state
     deps.cancel(debounce)
     card.paused = true
     const empty = { paused: false, state: freshCard(page) }
     card = empty
     showMemo()
-    deps.deletes().remove({
-      id: saved.id,
-      page,
-      restore() {
-        if (card !== empty) return
-        const restored = freshCard(page, saved)
-        restored.draft =
-          empty === replacement
-            ? { note: empty.state.draft.note, color: saved.color }
-            : draft
-        empty.state = restored
-        showMemo()
-        // A replacement edit already has a save waiting for the deletion.
-        if (empty !== replacement) pending = drain()
-      },
-    })
+    function giveBack() {
+      if (card !== empty) return
+      const restored = freshCard(page, saved)
+      restored.draft =
+        empty === replacement
+          ? { note: empty.state.draft.note, color: saved.color }
+          : draft
+      empty.state = restored
+      showMemo()
+      // A replacement edit already has a save waiting for the deletion.
+      if (empty !== replacement) pending = drain()
+    }
+    taken = { id: saved.id, giveBack }
+  }
+  /**
+   * The note of the card is deleted here, or from its menu beside the slides. Either
+   * way the card goes empty, and has the note again if that comes back.
+   */
+  function followDeletes(committedId?: string) {
+    const store = deps.deletes()
+    const { saved } = card.state
+    if (saved && store.isPending(saved.id)) return takeOut(saved)
+    if (!taken || store.isPending(taken.id)) return
+    const { id, giveBack } = taken
+    taken = undefined
+    if (id !== committedId) giveBack()
+  }
+  function remove() {
+    const { page, saved } = card.state
+    if (!ready || !saved) return
+    deps.deletes().remove({ id: saved.id, page, restore: () => {} })
   }
   function hide() {
     if (!open()) return
@@ -216,6 +233,8 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
     setColor(session.state.draft.color)
     ready = true
     deps.setReady(true)
+    // It may have been deleted while it was on its way.
+    followDeletes()
   }
   function show(page: number) {
     returning = false
@@ -286,6 +305,7 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
       deps.replace(address)
     }
     disconnect = deps.listen(refresh, escape, address.pathname)
+    if (deps.endpoint) unfollow = deps.deletes().subscribe(followDeletes)
     refresh()
   }
   function cleanup() {
@@ -295,6 +315,7 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
     arm = undefined
     deps.cancel(debounce)
     deps.markOpen(false)
+    unfollow?.()
     disconnect?.()
   }
   return {

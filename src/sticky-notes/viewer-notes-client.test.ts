@@ -42,7 +42,7 @@ function watch(first: ViewerNote[], fetchNotes = vi.fn<typeof fetch>()) {
   viewer.addEventListener('viewer-sticky-pages-changed', () =>
     told.push(viewer.dataset.stickyPages),
   )
-  const stop = watchViewerNotes({
+  const watched = watchViewerNotes({
     viewer,
     endpoint: '/notes',
     first,
@@ -53,7 +53,7 @@ function watch(first: ViewerNote[], fetchNotes = vi.fn<typeof fetch>()) {
     show: (notes) => seen.push(notes.map(({ page }) => page)),
     fetchNotes,
   })
-  return { viewer, store, fetchNotes, seen, told, stop }
+  return { viewer, store, fetchNotes, seen, told, watched }
 }
 
 test('F48-AC113, F48-AC121: Given the notes that came with the page, When it starts, Then they are shown without asking again, and the row of pages is told of them', () => {
@@ -96,7 +96,7 @@ test('F48-AC112: Given two saves that are answered the wrong way round, When the
     .mockReturnValueOnce(older.promise)
     .mockResolvedValueOnce(answer(5))
     .mockReturnValueOnce(late.promise)
-  const { viewer, seen, stop } = watch([], fetchNotes)
+  const { viewer, seen, watched } = watch([], fetchNotes)
   const saved = () => viewer.dispatchEvent(new Event('sticky-note-saved'))
   saved()
   saved()
@@ -105,12 +105,68 @@ test('F48-AC112: Given two saves that are answered the wrong way round, When the
   await vi.advanceTimersByTimeAsync(0)
   expect(seen).toEqual([[], [5]])
   saved()
-  stop()
+  watched.dispose()
   late.resolve(answer(6))
   await vi.advanceTimersByTimeAsync(0)
   saved()
   expect(seen).toEqual([[], [5]])
   expect(fetchNotes).toHaveBeenCalledTimes(3)
+})
+
+test('F48-AC120: Given a note, When its marker is drawn here, Then it is shown at once, and the others stay as they are', () => {
+  const { watched } = watch([noteOn(2), noteOn(4)])
+  watched.mark('4', true)
+  expect(watched.find('4')).toEqual({ ...noteOn(4), marked: true })
+  expect(watched.find('2')).toEqual(noteOn(2))
+  expect(watched.find('9')).toBeUndefined()
+})
+
+test('F48-AC120: Given a marker that is drawn here, When the service answers, Then it holds over what was asked before it was saved, and no longer', async () => {
+  const late = Promise.withResolvers<Response>()
+  const fetchNotes = vi
+    .fn<typeof fetch>()
+    .mockReturnValueOnce(late.promise)
+    // Another screen has taken it away since.
+    .mockImplementation(async () => answer(2, 4))
+  const { viewer, watched } = watch([noteOn(2), noteOn(4)], fetchNotes)
+  const ask = () => viewer.dispatchEvent(new Event('sticky-note-saved'))
+  const isMarked = () => watched.find('4')?.marked
+  ask()
+  watched.mark('4', true)
+  watched.settleMark('4')
+  watched.settleMark('2')
+  late.resolve(answer(2, 4))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(isMarked()).toBe(true)
+  watched.mark('4', true)
+  ask()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(isMarked()).toBe(true)
+  watched.settleMark('4')
+  ask()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(isMarked()).toBe(false)
+})
+
+test('F48-AC120: Given the notes are asked for again, When a marker is drawn before the answer, Then the answer does not take it away, and once the reader was elsewhere it is as the service has it', async () => {
+  const late = Promise.withResolvers<Response>()
+  const { viewer, watched } = watch(
+    [noteOn(2)],
+    vi
+      .fn<typeof fetch>()
+      .mockReturnValueOnce(late.promise)
+      .mockResolvedValueOnce(answer(2)),
+  )
+  viewer.dispatchEvent(new Event('sticky-note-saved'))
+  watched.mark('2', true)
+  late.resolve(answer(2))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(watched.find('2')?.marked).toBe(true)
+  window.dispatchEvent(
+    Object.assign(new Event('pageshow'), { persisted: true }),
+  )
+  await vi.advanceTimersByTimeAsync(0)
+  expect(watched.find('2')?.marked).toBe(false)
 })
 
 test('F48-AC119: Given two notes, When one is deleted, brought back and deleted for good, Then it goes, returns and goes, and the last of a page takes its tab along', async () => {

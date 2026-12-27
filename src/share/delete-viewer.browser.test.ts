@@ -125,7 +125,7 @@ test.each([
       expect(box!.x + box!.width).toBeLessThanOrEqual(width)
       await toast.getByRole('button', { name: 'Undo' }).click()
       await tab.waitFor()
-      expect(await beside.innerText()).toBe('Original')
+      expect(await beside.locator('.marker').innerText()).toBe('Original')
       expect(await dialog.isVisible()).toBe(false)
       expect(await notes(page, slug)).toEqual(original)
       await trigger.click()

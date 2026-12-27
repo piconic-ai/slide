@@ -368,6 +368,70 @@ describe.each(['undo', 'failure'] as const)('restore via %s', (outcome) => {
   )
 })
 
+const loaded = {
+  id: 'old',
+  note: 'original',
+  color: 'green',
+  page: 2,
+  marked: false,
+  createdAt: 1,
+} as const
+const beside = { id: 'old', page: 2, restore: () => {} }
+
+test('F48-AC119: Given the card open on a note, When that is deleted from its menu beside the slides, Then the card goes empty, has it again when it comes back, and else what is written next is a new note', async () => {
+  const { store, card, deps, advance } = fixture()
+  deps.load.mockResolvedValue({ kind: 'loaded', note: loaded })
+  await advance(1000)
+  await Promise.resolve()
+  store.remove(beside)
+  expect(deps.open()).toBe(true)
+  expect(deps.setMemo).toHaveBeenLastCalledWith('')
+  expect(deps.setHasNote).toHaveBeenLastCalledWith(false)
+  store.undo('old')
+  expect(deps.setMemo).toHaveBeenLastCalledWith('original')
+  expect(deps.setHasNote).toHaveBeenLastCalledWith(true)
+  store.remove(beside)
+  await store.commitNow('old')
+  expect(deps.setMemo).toHaveBeenLastCalledWith('')
+  card.edit('another', 'yellow')
+  await card.flush()
+  expect(deps.write.mock.calls).toEqual([
+    [
+      '/notes',
+      { kind: 'create', body: { page: 2, note: 'another', color: 'yellow' } },
+    ],
+  ])
+})
+
+test('F48-AC119: Given the card with its note still on the way, or with none, When the note of a page is deleted beside the slides, Then only that one is not in the card', async () => {
+  const { store, deps, advance } = fixture()
+  const answer =
+    Promise.withResolvers<Awaited<ReturnType<typeof loadCardMemo>>>()
+  deps.load.mockReturnValue(answer.promise)
+  await advance(1000)
+  await Promise.resolve()
+  store.remove({ ...beside, id: 'other', page: 1 })
+  store.remove(beside)
+  answer.resolve({ kind: 'loaded', note: loaded })
+  await vi.waitFor(() => expect(deps.setReady).toHaveBeenLastCalledWith(true))
+  expect(deps.setMemo).toHaveBeenLastCalledWith('')
+  store.undo('other')
+  expect(deps.setMemo).toHaveBeenLastCalledWith('')
+  store.undo('old')
+  expect(deps.setMemo).toHaveBeenLastCalledWith('original')
+})
+
+test('Given a page that ends, When a note is deleted after it, Then its card does nothing', async () => {
+  const { store, card, deps, advance } = fixture()
+  deps.load.mockResolvedValue({ kind: 'loaded', note: loaded })
+  await advance(1000)
+  await Promise.resolve()
+  card.cleanup()
+  deps.setMemo.mockClear()
+  store.remove(beside)
+  expect(deps.setMemo).not.toHaveBeenCalled()
+})
+
 test('opening and then typing on a pending page wait for DELETE before load and create', async () => {
   const { card, store, commit, deps, advance } = fixture()
   const first = Promise.withResolvers<DeleteResult>()

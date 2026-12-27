@@ -137,6 +137,11 @@ const RECORDED = {
     to: 'the same origin (the note on the end card, F48)',
     uses: ['fetch'],
   },
+  'src/sticky-notes/mark-client.ts': {
+    runs: 'browser',
+    to: 'the same origin (the marker of the reader’s own note, F48-AC120)',
+    uses: ['fetch'],
+  },
   'src/site/noted-slides-client.ts': {
     runs: 'browser',
     to: 'the same origin (which slides the reader has notes on, F53-AC4)',

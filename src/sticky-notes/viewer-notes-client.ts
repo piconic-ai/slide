@@ -10,7 +10,7 @@ type Viewer = EventTarget & { dataset: DOMStringMap }
 /** Which notes are being deleted on this page, or were. */
 export type NoteDeletes = Pick<
   ReturnType<typeof pendingDeletes>,
-  'subscribe' | 'isRemoved'
+  'subscribe' | 'isRemoved' | 'remove'
 >
 
 /**
@@ -31,14 +31,22 @@ export function watchViewerNotes({
   endpoint: string
   externalKey?: string | undefined
   first: readonly ViewerNote[]
-  deletes: NoteDeletes
+  deletes: Pick<NoteDeletes, 'subscribe' | 'isRemoved'>
   show: (notes: ViewerNote[]) => void
   fetchNotes?: typeof fetch
 }) {
   let notes = first
   let version = 0
+  // The markers that were chosen here. They hold over what the service answers to a
+  // request from before it had them, which is none later than `asked`.
+  const marks = new Map<string, { marked: boolean; asked: number }>()
+  const current = () =>
+    notes.map((note) => ({
+      ...note,
+      marked: marks.get(note.id)?.marked ?? note.marked,
+    }))
   function publish() {
-    const left = notes.filter((note) => !deletes.isRemoved(note.id))
+    const left = current().filter((note) => !deletes.isRemoved(note.id))
     const pages = formatStickyPages(notePages(left))
     if (viewer.dataset.stickyPages !== pages) {
       if (pages === undefined) delete viewer.dataset.stickyPages
@@ -63,6 +71,7 @@ export function watchViewerNotes({
         : readViewerNotes(await response.json(), externalKey !== undefined)
       if (request !== version) return
       notes = loaded
+      for (const [id, { asked }] of marks) if (request > asked) marks.delete(id)
       publish()
     } catch {
       // What is shown stays until something is saved again.
@@ -70,17 +79,32 @@ export function watchViewerNotes({
   }
   // Another page may have changed them since the browser kept this one.
   const back = ({ persisted }: PageTransitionEvent) => {
-    if (persisted) void refresh()
+    if (!persisted) return
+    marks.clear()
+    void refresh()
   }
   const unsubscribe = deletes.subscribe(publish)
   viewer.addEventListener('sticky-note-saved', refresh)
   window.addEventListener('pageshow', back)
   publish()
-  return () => {
-    version++
-    unsubscribe()
-    viewer.removeEventListener('sticky-note-saved', refresh)
-    window.removeEventListener('pageshow', back)
+  return {
+    find: (id: string) => current().find((note) => note.id === id),
+    /** Shows a note with its marker, or without: the reader changed it here. */
+    mark(id: string, marked: boolean) {
+      marks.set(id, { marked, asked: Infinity })
+      publish()
+    },
+    /** The service has the marker of a note as it is shown. */
+    settleMark(id: string) {
+      const mark = marks.get(id)
+      if (mark) mark.asked = version
+    },
+    dispose() {
+      version++
+      unsubscribe()
+      viewer.removeEventListener('sticky-note-saved', refresh)
+      window.removeEventListener('pageshow', back)
+    },
   }
 }
 
