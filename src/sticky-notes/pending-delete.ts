@@ -103,5 +103,5 @@ export function createPendingDeletes<Timer>(deps: Dependencies<Timer>) {
 
 export type ViewerDeletes = Pick<
   ReturnType<typeof createPendingDeletes>,
-  'remove' | 'pendingOnPage' | 'commitNow'
+  'remove' | 'pendingOnPage' | 'commitNow' | 'isPending' | 'subscribe'
 >
