@@ -77,7 +77,7 @@ const deckRow = (
         tabindex={-1}
         aria-hidden="true"
       >
-        <DeckCover name={name} coverUrl={cover} />
+        <DeckCover name={name} coverUrl={cover} holdName />
       </a>
       <div class="deck-row-text">
         <p class="deck-row-name">

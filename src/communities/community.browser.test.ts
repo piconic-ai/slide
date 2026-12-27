@@ -286,8 +286,30 @@ test.each([
       )
       .toEqual({ background: waiting, mark: '1', beats: true })
     // F03-AC260: its cover comes, and the slide comes forward out of the mark.
+    const seen = pending.waitForFunction(() => {
+      const face = document.querySelector('.deck-cover[data-landing]')
+      const image = face?.querySelector('img[data-cover]')
+      if (!face || !image) return null
+      const slide = face.closest('.slide')!
+      return {
+        moves: getComputedStyle(image).animationName,
+        mark: getComputedStyle(face, '::before').animationName,
+        coloured:
+          getComputedStyle(face, '::before').getPropertyValue(
+            '--mark-author',
+          ) === getComputedStyle(slide).getPropertyValue('--slide-author'),
+        small:
+          image.getBoundingClientRect().width <
+          face.getBoundingClientRect().width,
+      }
+    })
     await answer()
-    await link(pending).locator('.deck-cover[data-landing]').waitFor()
+    expect(await (await seen).jsonValue()).toEqual({
+      moves: 'cover-lands',
+      mark: 'cover-lands',
+      coloured: true,
+      small: true,
+    })
     await link(pending).locator('.deck-cover[data-loaded]').waitFor()
     await pending.close()
 

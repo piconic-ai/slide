@@ -72,33 +72,33 @@
       cover-beats 1.3s calc(0.3s + var(--beat, 0) * 45ms) infinite;
   }
 }
-/* The beat goes through a list, one slide after the other. */
-.poster-slides > :nth-child(8n + 2),
-.slide-list > :nth-child(8n + 2) {
+/* The beat goes through a list, one slide after the other, eight at a time. */
+:is(.poster-slides, .slide-list, .deck-rows, .deck-grid, .notices)
+  > :nth-child(8n + 2) {
   --beat: 1;
 }
-.poster-slides > :nth-child(8n + 3),
-.slide-list > :nth-child(8n + 3) {
+:is(.poster-slides, .slide-list, .deck-rows, .deck-grid, .notices)
+  > :nth-child(8n + 3) {
   --beat: 2;
 }
-.poster-slides > :nth-child(8n + 4),
-.slide-list > :nth-child(8n + 4) {
+:is(.poster-slides, .slide-list, .deck-rows, .deck-grid, .notices)
+  > :nth-child(8n + 4) {
   --beat: 3;
 }
-.poster-slides > :nth-child(8n + 5),
-.slide-list > :nth-child(8n + 5) {
+:is(.poster-slides, .slide-list, .deck-rows, .deck-grid, .notices)
+  > :nth-child(8n + 5) {
   --beat: 4;
 }
-.poster-slides > :nth-child(8n + 6),
-.slide-list > :nth-child(8n + 6) {
+:is(.poster-slides, .slide-list, .deck-rows, .deck-grid, .notices)
+  > :nth-child(8n + 6) {
   --beat: 5;
 }
-.poster-slides > :nth-child(8n + 7),
-.slide-list > :nth-child(8n + 7) {
+:is(.poster-slides, .slide-list, .deck-rows, .deck-grid, .notices)
+  > :nth-child(8n + 7) {
   --beat: 6;
 }
-.poster-slides > :nth-child(8n + 8),
-.slide-list > :nth-child(8n + 8) {
+:is(.poster-slides, .slide-list, .deck-rows, .deck-grid, .notices)
+  > :nth-child(8n + 8) {
   --beat: 7;
 }
 
@@ -113,15 +113,23 @@
   opacity: 0;
 }
 /* Without it, nothing would tell that a cover has failed: after 10s the name stands
-   there, under the cover if that has come. */
+   there on the ground it is written for, under the cover if that has come. */
 :root:not([data-covers])
   [data-hold-name]
   > :is(.slide-title, .deck-cover-name) {
   animation: cover-names 0s 10s forwards;
 }
+:root:not([data-covers]) .deck-cover[data-hold-name] {
+  animation: cover-grounds 0s 10s forwards;
+}
 @keyframes cover-names {
   to {
     visibility: visible;
+  }
+}
+@keyframes cover-grounds {
+  to {
+    background-color: var(--stage);
   }
 }
 
