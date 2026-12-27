@@ -301,21 +301,21 @@ PR2a では、[外への通信](outbound-requests.md#workers-ai)と設定ペー�
 
 ## プロフィールの一覧の題名を訳す設計
 
-PR3b はプロフィールのスライドタブで、サーバーが描画する 1 作者の一覧だけを扱う(F50-AC134〜AC141)。引用、集まりの題名の例、表紙だけのカード、動的な追加、複数作者の一覧は含めない。
+PR3b はプロフィールのスライドタブで、サーバーが描画する 1 作者の一覧だけを扱う(F50-AC134〜AC141)。引用、集まりの題名の例、動的な追加、複数作者の一覧は含めない。2026-12-27 に、この一覧は表紙と集まりの名前だけになった(`SlideCard`。F21-AC71)。通常の題名はないので、訳すのは、表紙がないか読めず、題名が表紙に出ているときである(PR3d と同じ)。
 
-- **対象印**　`showProfile` は `parseTranslationLimits` と作者ごとに 1 回の `readTranslationAllowed` で有効な上限を決める。`listProfileDecks` が `readyListedVersion` で公開版を照合済みなので、外部資料(`deploymentId === null`)を除く。`profile-page.tsx` は `deckName()` で slug を補う前の原題を `viewerTextRequest` に渡す。正規化前後の量と `worthAsking` の文字種の判定を通り、単独で送れるカードだけ、`DeckCard` の親要素 `.deck-card` に handle、slug と保留印を付ける。HTML には原文を残す。
-- **保留**　`DeckCover.holdName` は画像の読み込み用で、画像がないと効かず、通常の題名も隠せない。翻訳には別の印(`HOLD_ATTRIBUTE`)を使い、最初の描画から `.deck-name` と `.deck-cover-name` を同時に透明にする。画像は隠さず、表紙の背景を薄い色にする。既存の `translation-hold-release` が戻すのは透明度と filter だけなので、背景も別に CSS で同時に戻す。通常の題名は 2 行分、案内は折り返しを含む高さを先に確保する。
+- **対象印**　`showProfile` は `parseTranslationLimits` と作者ごとに 1 回の `readTranslationAllowed` で有効な上限を決める。`listProfileDecks` が `readyListedVersion` で公開版を照合済みなので、外部資料(`deploymentId === null`)を除く。`profile-page.tsx` は `deckName()` で slug を補う前の原題を `viewerTextRequest` に渡す。正規化前後の量と `worthAsking` の文字種の判定を通り、単独で送れるカードだけ、`SlideCard` の `<li>` に handle、slug と保留印を付ける。HTML には原文を残す。
+- **保留**　`DeckCover.holdName` は画像の読み込み用で、画像がないと効かず、通常の題名も隠せない。翻訳には別の印(`HOLD_ATTRIBUTE`)を使い、最初の描画から `.deck-cover-name`(`DeckCard` を使う一覧では `.deck-name` も)を透明にする。画像は隠さず、表紙の背景を薄い色にする。既存の `translation-hold-release` が戻すのは透明度と filter だけなので、背景も別に CSS で同時に戻す。案内は、折り返しを含む高さを先に確保する。
 - **接近と送信**　一覧用の client は初回に位置を測り、遠方の初期保留をすぐ解く。上下各 1 画面までの接近を IntersectionObserver で追い、resize で範囲を更新し、急な移動は scroll でも補う。未表示のカードだけ接近時に保留する。送信直前に位置を測り直し、範囲内の未送信分を画面内(距離 0)から近い順にまとめる。`createTranslationSource` は文の列を送るため、一覧では上記の入口に `{target, items}` を送る。新しい純粋層が対象選択、`withinCaps` と `maxBodyBytes` による組分け、送信順と応答件数の照合を担う。原題は正規化せず送る。
 - **解除と復元**　保留の開始から `READING_TRANSLATION_HOLD_MS` (4 秒)で CSS とタイマーが表示を戻す。一覧の保留時間と `@keyframes translation-hold-release` は閲覧モードと共有しているため、変更は両方に効く。接近の再通知で延ばさない。失敗と拒否は即解除し、各項目の訳は `singleTranslation` で検査する。期限後も一覧への所属、原題、要求、自動の選択が同じなら、両方の文字ノードの `data` を一緒に更新する。原文を選ぶと全件の保留を解き、保存した原題に戻し、未送信分を止め、応答待ちの要求を無効にする。離脱時に監視とタイマーを片付ける。
-- **案内**　候補があれば `.deck-grid` の直前に `ListTitleTranslation` を 1 個置く。`createTranslationChoice` を一覧専用に 1 個持ち、最初の訳を反映してから原文を選ぶまで案内とボタンを出す。それ以外は場所だけ残し、読み上げとフォーカスから外す。選択は viewer と共有せず、再読み込み後に持ち越さない。
+- **案内**　候補があれば、一覧(`[data-list-panel]`)の直前に `ListTitleTranslation` を 1 個置く。`createTranslationChoice` を一覧専用に 1 個持ち、最初の訳を反映してから原文を選ぶまで案内とボタンを出す。それ以外は場所だけ残し、読み上げとフォーカスから外す。選択は viewer と共有せず、再読み込み後に持ち越さない。
 
 ## 複数の作者が並ぶコミュニティの一覧の題名を訳す設計
 
-PR3c はコミュニティのスライド一覧とプロフィールのコミュニティタブにある `DeckCard` を扱う(F50-AC142〜AC146)。どちらも既存の一覧で読者に見せるカードだけを使う。
+PR3c はコミュニティの「スライド」タブを扱う(F50-AC142、AC144、AC146、AC272、AC273)。既存の一覧で読者に見せるスライドだけを使う。表紙と名前だけの一覧(`SlideCard`)なので、訳すのは、表紙がないか読めず、題名が表紙に出ているときである(次の PR3d と同じ)。プロフィールの「コミュニティ」のタブは、集まりと同じポスターになったので、許可を照会せず、題名も訳さない(F50-AC271)。
 
-- **許可の照会**　翻訳設定が有効なら、一覧全体の公開版 ID を集めて `readTitleEligibility` に渡す。プロフィールでは 1 ページの最大 50 団体 × 4 枚をまとめる。重複を除いた ID を 1 個の JSON 配列にして D1 の `json_each` に渡すと、カードの数に応じてバインド変数や照会回数が増えない。空なら照会しない。
+- **許可の照会**　翻訳設定が有効なら、一覧全体の公開版 ID を集めて `readTitleEligibility` に渡す。重複を除いた ID を 1 個の JSON 配列にして D1 の `json_each` に渡すと、カードの数に応じてバインド変数や照会回数が増えない。空なら照会しない。
 - **公開版と作者**　`readSharedDeployment` と同じく、`readyListedVersion` で同じスライドの現在の公開版が ready であることを確かめ、`notHidden` で非表示と作者の利用停止を除く。`translationOptOuts` を作者で左結合し、公開版 ID ごとに停止の行がなければ true、あれば false を返す。一覧では Map の値が true のときだけ `allowed` を真として `listTitleRequest` に渡す。描画後の変更にも対応するため、送信先の `publicDeck` は引き続き `readSharedDeployment` で各項目を確かめる。
-- **一覧の単位**　サーバーは原題を残し、対象にだけ PR3b と同じ印を付ける。候補があれば一覧の親に `ListTitleTranslation` を 1 個置く。団体ごとのグリッドに置くと案内と原文の選択が分かれ、隣り合う別の団体の題名も別送になる。親で選択と監視を共有し、`listTitleBatches` で作者や団体をまたいで近い順にまとめる。
+- **一覧の単位**　サーバーは原題を残し、対象にだけ PR3b と同じ印を付ける。候補があれば一覧の直前に `ListTitleTranslation` を 1 個置き、`listTitleBatches` で作者をまたいで近い順にまとめる。
 
 ## 表紙だけのカードで題名を訳す設計(PR3d)
 
