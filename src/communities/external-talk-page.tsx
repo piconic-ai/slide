@@ -11,9 +11,8 @@ export function externalAddEntry(
     fromGathered: boolean
     communityName?: string
     returnTo: string
-    appearance?: 'text'
   }>,
-): Readonly<{ href: string; label: string; appearance: 'text' | 'button' }> {
+): Readonly<{ href: string; label: string }> {
   const query: Record<string, string> = {}
   if (entry) {
     query.meetingUrl = entry.meetingUrl
@@ -28,7 +27,6 @@ export function externalAddEntry(
     label:
       externalAddTitle(lang) +
       (entry?.communityName ? ` (${entry.communityName})` : ''),
-    appearance: entry?.appearance ?? 'button',
   }
 }
 

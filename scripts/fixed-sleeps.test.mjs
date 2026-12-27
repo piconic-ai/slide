@@ -22,7 +22,6 @@ const KNOWN = {
   'src/exports/slide-export.test.ts': 3,
   'src/feeds/luma-client.test.ts': 1,
   'src/feeds/reader.test.ts': 1,
-  'src/links/link-page.browser.test.ts': 1,
   'src/offline/version-offline.browser.test.ts': 4,
   'src/offline/viewer-offline.browser.test.ts': 1,
   'src/pages/gesture.browser.test.ts': 9,

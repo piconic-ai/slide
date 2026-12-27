@@ -579,7 +579,7 @@ test('F46-AC28: Given a reported row with a placeholder title, When the agent co
   expect(await reports()).toEqual(beforeReports)
 })
 
-test('F46-AC29: Given a listed slide with a report, When an agent sets, replaces or explicitly clears its announcement, Then only the post link changes', async () => {
+test('F46-AC57: Given a listed slide with a report, When an agent sets, replaces or explicitly clears its announcement, Then only the post link changes', async () => {
   const meetingUrl = 'https://study.connpass.com/event/489/'
   const gatheringUrl = TEST_ORIGIN + '/link/connpass.com/event/489'
   const { listingId: id } = await add({ meetingUrl })

@@ -89,7 +89,7 @@ test.each([
     })
     const logo = /<(?:span|img) class="community-logo[^>]*>/.exec(body)![0]
     expect(logo).toContain(
-      initial ? 'tone-green' : 'src="/communities/77/logo?v=4321"',
+      initial ? '<span ' : 'src="/communities/77/logo?v=4321"',
     )
     expect(body.indexOf(logo)).toBeLessThan(body.indexOf('<h1'))
     expect(body).not.toMatch(/cover-pattern|cover-image|\/cover\?v=/)
@@ -298,7 +298,7 @@ test('F30-AC16: Given a connpass address without a group, kept as an event or as
   expect(checkCommunityLinks(['https://connpass.com/']).ok).toBe(false)
 })
 
-test('F30-AC21: F30-AC68: Given one slide with links to two events of a community and links that are no event, When the community is read, Then each link is listed as its page gathers it, the newest first, and the slide once among the slides', async () => {
+test('F30-AC21: F30-AC98: Given one slide with links to two events of a community and links that are no event, When the community is read, Then each link is listed as its page gathers it, the newest first, and the slide once among the slides', async () => {
   await seedCommunity(db, {
     id: 77,
     handle: 'kanagawapm',

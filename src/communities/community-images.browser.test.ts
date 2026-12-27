@@ -240,12 +240,11 @@ test('F30-AC32: Given the deletion at the bottom of the editing page, When the h
   await page.close()
 }, 20000)
 
-/** Compare computed paint with the design tokens, including all three cover shades. */
-const paintsWith = (page: Page, color: string, tone: string) =>
+/** Compare the computed paint of the cover with the design tokens, all three shades. */
+const paintsWith = (page: Page, color: string) =>
   page.evaluate(
-    ({ color, tone }) => {
+    ({ color }) => {
       const section = document.querySelector('.community-appearance')!
-      const logo = section.querySelector('.community-logo')!
       const tiles = [...section.querySelectorAll('.cover-pattern span')]
       const tokens = getComputedStyle(document.documentElement)
       const canvas = document.createElement('canvas').getContext('2d')!
@@ -259,10 +258,6 @@ const paintsWith = (page: Page, color: string, tone: string) =>
         token('community-' + color + suffix),
       )
       return {
-        logo:
-          hex(getComputedStyle(logo).backgroundColor) ===
-          token('community-' + color),
-        letter: hex(getComputedStyle(logo).color) === token(tone),
         shades:
           [
             ...new Set(
@@ -274,10 +269,10 @@ const paintsWith = (page: Page, color: string, tone: string) =>
         inline: section.querySelectorAll('[style]').length,
       }
     },
-    { color, tone },
+    { color },
   )
 
-test('F30-AC51: F30-AC45: Given the color swatches, When an arrow key moves from red, Then the logo and the default cover turn orange at once, nothing is saved until the form is, and each swatch is at least 44px to press', async () => {
+test('Given the color swatches, When an arrow key moves from red, Then the default cover turns orange at once, nothing is saved until the form is, and each swatch is at least 44px to press', async () => {
   const page = await openEdit()
   const red = page.getByRole('radio', { name: '赤' })
   expect(await red.isChecked()).toBe(true)
@@ -286,18 +281,14 @@ test('F30-AC51: F30-AC45: Given the color swatches, When an arrow key moves from
     expect(box?.width, name).toBeGreaterThanOrEqual(44)
     expect(box?.height, name).toBeGreaterThanOrEqual(44)
   }
-  expect(await paintsWith(page, 'red', 'background')).toEqual({
-    logo: true,
-    letter: true,
+  expect(await paintsWith(page, 'red')).toEqual({
     shades: true,
     inline: 0,
   })
   await red.focus()
   await page.keyboard.press('ArrowRight')
   expect(await page.getByRole('radio', { name: '橙' }).isChecked()).toBe(true)
-  expect(await paintsWith(page, 'orange', 'foreground')).toEqual({
-    logo: true,
-    letter: true,
+  expect(await paintsWith(page, 'orange')).toEqual({
     shades: true,
     inline: 0,
   })

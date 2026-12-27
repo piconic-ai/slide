@@ -155,7 +155,7 @@ const labels = (page: Page, selector = cards) =>
     )
 
 for (const width of [390, 1280]) {
-  test(`F50-AC147 F50-AC148 F50-AC149 F50-AC150: Given mixed covers at ${width}px, When a cover fails and the reader chooses originals, Then one POST translates only its fallback and one notice restores both names without moving cards`, () =>
+  test(`F50-AC147 F50-AC148 F50-AC274 F50-AC275: Given mixed covers at ${width}px, When a cover fails and the reader chooses originals, Then one POST translates only its fallback and one notice restores both names without moving cards`, () =>
     withReader('start', async (page, model, posts) => {
       await page.setViewportSize({ width, height: 844 })
       await page.route('**/covers/**', (route) =>
@@ -260,47 +260,6 @@ for (const width of [390, 1280]) {
       expect(batches()).toEqual([{ target: 'en', items: [failed] }])
     }))
 }
-
-test('F50-AC150: Given two meetings sharing a public deck on the Links tab, When both covers fail, Then one POST and one notice serve both meetings and Show original restores both', () =>
-  withReader('start', async (page, model, posts) => {
-    await page.setViewportSize({ width: 1280, height: 1600 })
-    await page.route('**/covers/**', (route) =>
-      covered(route.request())
-        ? route.fulfill({ contentType: 'image/svg+xml', body: picture })
-        : route.abort(),
-    )
-    model.open()
-    // Let both image failures reach the list before its queued send runs.
-    await page.clock.install({ time: 0 })
-    await page.clock.pauseAt(new Date(60_000))
-    const response = await page.goto(TEST_ORIGIN + '/@readers')
-    expect(markedSlugs(await response!.text())).toEqual(['sea', 'sky', 'sky'])
-    const shared = '.community-event .deck-card[data-translation-slug="sky"]'
-    expect(await page.locator('.community-event').count()).toBe(2)
-    await expect
-      .poll(() => page.locator(shared).locator(failedCover).count())
-      .toBe(2)
-    await page.clock.runFor(1)
-    await page.clock.resume()
-    const pairs = (title: string) => [
-      [title, title],
-      [title, title],
-    ]
-    await expect.poll(() => labels(page, shared)).toEqual(pairs(english(1)))
-    const notice = page.locator('.community-page [data-viewer-translation]')
-    expect(await notice.count()).toBe(1)
-    expect(await notice.innerText()).toContain('Auto-translated')
-    await notice.getByRole('button', { name: 'Show original' }).click()
-    await expect.poll(() => labels(page, shared)).toEqual(pairs(failed.title))
-    expect(
-      await page.locator('.community-event [data-translation-hold]').count(),
-    ).toBe(0)
-    expect(
-      posts.requests
-        .filter((request) => request.url().endsWith('/titles'))
-        .map((request) => request.postDataJSON()),
-    ).toEqual([{ target: 'en', items: [failed, failed] }])
-  }))
 
 test('F50-AC148: Given related slides on an external document, When both covers fail, Then only the public slide is marked and requested', () =>
   withReader('start', async (page, model, posts) => {

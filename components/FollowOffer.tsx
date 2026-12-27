@@ -17,6 +17,8 @@ export function FollowOffer(props: {
   following: boolean
   followsYou: boolean
   signedIn: boolean
+  /** The sign-in that comes back to this page; that of the top page without it. */
+  signIn?: string
 }) {
   return (
     <span className="follow-offer">
@@ -32,7 +34,7 @@ export function FollowOffer(props: {
       ) : (
         <a
           className="plus"
-          href={HOME_SIGN_IN_PATH}
+          href={props.signIn ?? HOME_SIGN_IN_PATH}
           data-login-prompt={followPromptKind(props.kind)}
           aria-haspopup="dialog"
           aria-label={homeText[props.lang].followOf(props.name)}

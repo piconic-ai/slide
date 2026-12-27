@@ -1,10 +1,11 @@
+import { DomUtils, parseDocument } from 'htmlparser2'
 import { eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { block } from '../blocks/store'
-import { communities, handles } from '../db/schema'
+import { communities, handles, suspensions } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
   OWNER_ID,
@@ -12,6 +13,8 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
+import { withoutBfMarks } from '../site/test-bf-marks'
+import { followCommunity } from './follow-store'
 import { listNewCommunities } from './list-store'
 import { resetCommunities, seedCommunity } from './test-communities'
 
@@ -24,6 +27,7 @@ let bob = ''
 beforeAll(() => applyMigrations(db))
 beforeEach(async () => {
   await resetCommunities(db)
+  await drizzle(db).delete(suspensions)
   await signIn(env)
   bob = await signIn(env, 'bob', { id: BOB })
 })
@@ -58,10 +62,24 @@ const open = (path: string, cookie = '') =>
     }),
     env,
   )
+/** The "+" of each community, by how it is called, and whether it is pressed. */
+const offers = (html: string) => {
+  const list = DomUtils.findOne(
+    ({ attribs }) => attribs.class === 'community-names',
+    parseDocument(html).children,
+  )
+  return DomUtils.findAll(
+    ({ attribs }) => attribs.class === 'plus',
+    list?.children ?? [],
+  ).map(({ attribs }) => ({
+    name: attribs['aria-label'],
+    followed: attribs['aria-pressed'] === 'true',
+  }))
+}
 const hrefs = async (response: Response) =>
   [
-    ...(await response.text()).matchAll(
-      /<li class="community-card">\s*<a href="\/@([a-z0-9-]+)"/g,
+    ...withoutBfMarks(await response.text()).matchAll(
+      /<li>\s*<a[^>]*? href="\/@([a-z0-9-]+)"[^>]*>\s*<span class="community-logo/g,
     ),
   ].map((match) => match[1])
 
@@ -144,16 +162,37 @@ test('F30-AC47: Given a community being deleted, which holds no handle, When /co
   expect(row?.count).toBe(2)
 })
 
-test('F30-AC46: Given a community with a description, When it is listed, Then its card shows the name and description and no follow button', async () => {
-  await seedMany(1)
+test('F30-AC99: Given communities, one of which the reader follows, When they open the list, Then each has its name alone and the way to follow it, and the followed one is marked', async () => {
+  await seedMany(2)
   await drizzle(db)
     .update(communities)
-    .set({ description: 'Meetups in Yokohama' })
-  const body = (await (await open('/communities', bob)).text()).replace(
-    /\s+/g,
-    ' ',
-  )
-  expect(body).toContain('Community 1')
-  expect(body).toContain('Meetups in Yokohama')
-  expect(body).not.toContain('action="/communities/follows')
+    .set({ name: '<b>Tea</b>', description: 'Meetups in Yokohama' })
+    .where(eq(communities.id, 1))
+  await followCommunity(db, { userId: BOB, communityId: 1, now: 9 })
+  const body = await (await open('/communities', bob)).text()
+  expect(body).toContain('&lt;b&gt;Tea&lt;/b&gt;')
+  expect(body).not.toContain('<b>Tea</b>')
+  expect(body).not.toContain('Meetups in Yokohama')
+  expect(offers(body)).toEqual([
+    { name: 'Community 2 をフォローする', followed: false },
+    { name: '<b>Tea</b> をフォローする', followed: true },
+  ])
+  // Whoever is not signed in is asked to, and comes back to this list.
+  const visitor = await (await open('/communities')).text()
+  expect(offers(visitor).map(({ followed }) => followed)).toEqual([
+    false,
+    false,
+  ])
+  expect(visitor).toContain('/login?to=%2Fcommunities')
+})
+
+test('F30-AC99: Given a reader who is suspended, When they open the list, Then each has its name, and nothing they could not use', async () => {
+  await seedMany(2)
+  await drizzle(db)
+    .insert(suspensions)
+    .values({ user_id: BOB, reason: 'x', suspended_at: 1, suspended_by: 'op' })
+  const response = await open('/communities', bob)
+  const body = await response.clone().text()
+  expect(offers(body)).toEqual([])
+  expect(await hrefs(response)).toEqual(['c2', 'c1'])
 })

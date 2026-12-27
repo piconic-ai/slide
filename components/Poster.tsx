@@ -1,5 +1,6 @@
 import { smallCoverSources } from '../src/covers/small-cover-path'
 import type { Poster as Gathered } from '../src/site/home-posters'
+import type { Child } from '../types'
 import {
   coversAtOnce,
   coverSizes,
@@ -19,6 +20,8 @@ export function Poster(props: {
   place: PosterPlace
   /** What its slides are, where the name alone does not say it. */
   label?: string
+  /** What else can be done, at the end of the line of the name. */
+  children?: Child
 }) {
   const poster = props.poster
   const slides = poster.slides
@@ -31,6 +34,7 @@ export function Poster(props: {
           <span>{poster.title}</span>
         </a>
       </h2>
+      {props.children}
       <ul className="poster-slides" data-size={posterSize(slides.length)}>
         {slides.map((slide, n) => (
           <li key={slide.href}>

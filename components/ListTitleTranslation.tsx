@@ -34,7 +34,7 @@ export function ListTitleTranslation(props: {
     if (
       !props.viewer &&
       !timeline &&
-      !grid.matches('.deck-grid, .followed-community-list, .citation-list') &&
+      !grid.matches('.deck-grid, .citation-list') &&
       !grid.querySelector('.deck-card a.card-cover.compact-slide')
     )
       return

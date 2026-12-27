@@ -14,6 +14,7 @@ import {
 import { listPosters } from '../site/home-gatherings-store'
 import { gatheringSlides } from '../links/test-gathering-page'
 import { compactCardNames } from '../site/test-compact-cards'
+import { postersOf } from '../site/test-posters'
 import { seedCommunity, seedTalkLink } from './test-communities'
 import { addExternalTalk, listManagedMeetingTalks } from './external-talk-store'
 
@@ -60,7 +61,7 @@ beforeAll(async () => {
 })
 afterAll(() => platform.dispose())
 
-test('F47-AC20, F47-AC22, F47-AC45: Given a gathering, event and community tab listing one external document, When another author registers, publishes, pauses and deletes it, Then all three show the organizer row with its controls except while the slide is public', async () => {
+test('F47-AC20, F47-AC22, F47-AC45: Given a gathering, event and community tab listing one external document, When another author registers, publishes, pauses and deletes it, Then all three show the organizer row except while the slide is public, and the two gatherings its controls', async () => {
   const pages = [
     '/link/meet.example/show',
     '/link/connpass.com/event/321',
@@ -90,11 +91,23 @@ test('F47-AC20, F47-AC22, F47-AC45: Given a gathering, event and community tab l
     expect(response.status, at).toBe(200)
     const html = await response.text()
     expect(html.includes('Curated title'), at).toBe(state === 'curated')
-    expect(html.includes('Curated speaker'), at).toBe(state === 'curated')
     expect(html.includes('Author keynote'), at).toBe(state === 'author')
     expect(html.includes('href="' + canonical + '"'), at).toBe(
       state === 'author',
     )
+    if (path === '/@organizers') {
+      // The slide is on the poster of both meetings, which has no controls.
+      const shown = state === 'author' ? 'Author keynote' : 'Curated title'
+      expect(
+        postersOf(html).map(
+          ({ slides }) => slides.filter(({ name }) => name === shown).length,
+        ),
+        at,
+      ).toEqual([1, 1])
+      expect(html, at).not.toMatch(/external-talks\/\d/)
+      return
+    }
+    expect(html.includes('Curated speaker'), at).toBe(state === 'curated')
     // The organizer edits its own row; a replaced row can still be taken off.
     expect(
       control('edit').some((control) => html.includes(control)),
@@ -105,21 +118,16 @@ test('F47-AC20, F47-AC22, F47-AC45: Given a gathering, event and community tab l
       at,
     ).toBe(reader === 'admin')
     if (state === 'curated') return
-    if (path === '/@organizers')
-      expect(html).toContain('class="card-author" href="/@bob"')
-    else
-      expect(gatheringSlides(html)).toContainEqual(
-        expect.objectContaining({
-          name: 'Author keynote',
-          cover: null,
-          by: { name: 'bob', href: '/@bob' },
-        }),
-      )
-    // The same deck is associated with both meetings by URL and related link.
-    expect(
-      compactCardNames(html).filter((name) => name === 'Author keynote'),
-      at,
-    ).toHaveLength(path === '/@organizers' ? 2 : 1)
+    const keynotes = gatheringSlides(html).filter(
+      ({ name }) => name === 'Author keynote',
+    )
+    // The same deck is associated with the meeting by URL and related link.
+    expect(keynotes, at).toEqual([
+      expect.objectContaining({
+        cover: null,
+        by: { name: 'bob', href: '/@bob' },
+      }),
+    ])
   }
   async function expectRows(state: State) {
     const { posters } = await listPosters(database, null, {
@@ -326,9 +334,12 @@ test('F47-AC20: Given many claimed rows, When readers open a meeting, Then the c
     new Request(TEST_ORIGIN + '/@organizers'),
     env,
   )
-  const html = await community.text()
-  expect(
-    compactCardNames(html).filter((name) => name.startsWith('batch-')),
-  ).toEqual(['batch-9', 'batch-8', 'batch-7', 'batch-6', 'batch-5', 'batch-4'])
-  expect(html).toContain('ほか 2 本')
+  const poster = postersOf(await community.text()).find(
+    ({ href }) => href === '/link/meet.example/batch',
+  )
+  expect(poster?.slides.map(({ name }) => name)).toEqual([
+    ...[9, 8, 7, 6, 5, 4].map((n) => 'batch-' + n),
+    'Hosted in batch',
+    'batch-1',
+  ])
 })

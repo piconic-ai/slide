@@ -1,9 +1,15 @@
 import { defineHandler } from '@/zero/server'
 import { PAGE_POLICY } from '../decks/pages'
 import { servicePage } from '../site/service-page'
-import { parsePeoplePage, PEOPLE_PER_PAGE } from '../follows/people'
+import {
+  parsePeoplePage,
+  PEOPLE_PER_PAGE,
+  peopleReaderOf,
+} from '../follows/people'
 import { langOf } from '../site/lang'
-import { toCommunityCard } from '../communities/community-card'
+import { readSuspension } from '../publication/suspension-store'
+import { currentOwner } from '../auth/owner-middleware'
+import { communitiesFollowedBy } from '../communities/follow-store'
 import {
   newCommunitiesBody,
   newCommunitiesTitle,
@@ -11,8 +17,8 @@ import {
 import { countCommunities, listNewCommunities } from '../communities/list-store'
 
 /**
- * Every community, 50 to a page (F30-AC47). Anyone may read it, signed in
- * or not, and every reader gets the same list.
+ * Every community, 50 to a page (F30-AC47). Anyone may read it, signed in or
+ * not, and every reader gets the same list; whom they follow is marked in it.
  */
 export default defineHandler(async (c) => {
   const page = parsePeoplePage(c.req.query('page') ?? null)
@@ -24,6 +30,19 @@ export default defineHandler(async (c) => {
     }),
     countCommunities(c.env.DB),
   ])
+  const viewer =
+    (await currentOwner(c, { allowSuspended: true }))?.userId ?? null
+  const [following, suspended] = viewer
+    ? await Promise.all([
+        communitiesFollowedBy(
+          c.env.DB,
+          viewer,
+          shown.map(({ id }) => id),
+        ),
+        readSuspension(c.env.DB, viewer),
+      ])
+    : [new Set<number>(), null]
+  const reader = peopleReaderOf(viewer, suspended ? null : viewer)
   const lang = langOf(c)
   c.header('Cache-Control', 'private, no-cache')
   c.header('Referrer-Policy', 'no-referrer')
@@ -36,7 +55,12 @@ export default defineHandler(async (c) => {
       c,
       newCommunitiesTitle(lang),
       newCommunitiesBody(
-        { cards: shown.map(toCommunityCard), page, total },
+        {
+          communities: shown,
+          reader: { ...reader, following },
+          page,
+          total,
+        },
         lang,
       ),
       'wide',

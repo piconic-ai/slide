@@ -48,7 +48,7 @@ test('F46-AC6: Given a required title and an optional presenter, When checking t
   })
 })
 
-test('F46-AC29: Given a presenter post, When checking the optional URL, Then only HTTP(S) without credentials is accepted and a slide is still required', () => {
+test('F46-AC57: Given a presenter post, When checking the optional URL, Then only HTTP(S) without credentials is accepted and a slide is still required', () => {
   for (const url of [
     'http://speaker.example/notice',
     'https://social.example/@speaker/1?lang=ja',

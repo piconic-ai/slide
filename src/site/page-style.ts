@@ -1,8 +1,8 @@
 import { html, raw } from 'hono/html'
-import { toneCss } from '../communities/community-card'
 import { READING_TRANSLATION_HOLD_MS } from '../share/reading-translation'
 import { HOLD_ANIMATION } from '../share/viewer-translation-hold'
 import { dayWidthCss } from '../sticky-notes/day-width'
+import { shadesCss } from './cover-pattern'
 import { designTokensCssRaw } from './design-tokens'
 
 /** The styles every service page shares: the frame, type, controls and parts. */
@@ -1088,13 +1088,6 @@ export const pageStyle = html`<style>
     gap: 24px;
     margin-top: 40px;
   }
-  .profile-body {
-    flex: 1;
-    min-width: 0;
-  }
-  .profile-body h1 {
-    margin: 0 0 4px;
-  }
   .profile-action {
     flex: none;
     align-self: center;
@@ -1144,7 +1137,7 @@ export const pageStyle = html`<style>
     white-space: pre-line;
   }
   /* Where else they are, one after the other, each line as tall as a press. */
-  .profile .facts {
+  .facts {
     display: flex;
     flex-wrap: wrap;
     gap: 0 22px;
@@ -1152,7 +1145,7 @@ export const pageStyle = html`<style>
     padding: 0;
     list-style: none;
   }
-  .profile .facts > li {
+  .facts > li {
     display: flex;
     align-items: center;
     min-height: 44px;
@@ -1287,32 +1280,6 @@ export const pageStyle = html`<style>
     min-height: 44px;
   }
   /* A profile's citations: the cover, then who and what, then the day. */
-
-  .followed-community-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .followed-community {
-    padding: 20px 0;
-    border-bottom: 1px solid var(--border);
-  }
-  .followed-community-head {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 16px;
-  }
-  .followed-community-name {
-    flex: 1;
-    min-width: 0;
-    font-weight: 700;
-    font-family: var(--font-head);
-    overflow-wrap: anywhere;
-  }
-  .followed-community-name a {
-    color: var(--foreground);
-  }
 
   .admin-badge {
     display: inline-flex;
@@ -1688,114 +1655,6 @@ export const pageStyle = html`<style>
   .community-mark-navy {
     background: var(--community-navy);
   }
-  /*
-   * A list of communities (F30-AC46): one card across on a phone, two or
-   * three wider. Each card is its cover, its logo beside its name, and its
-   * description cut at two lines, and every card is as tall as the others:
-   * the cover is 4:1, the name takes two lines beside the logo, and the
-   * description holds two lines even when it is short or empty.
-   */
-  .community-grid {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
-  }
-  @media (min-width: 600px) {
-    .community-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 24px 16px;
-    }
-  }
-  @media (min-width: 760px) {
-    .community-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 24px;
-    }
-  }
-  .community-card {
-    min-width: 0;
-  }
-  .community-card > a,
-  .community-card > div {
-    display: block;
-    color: var(--foreground);
-    text-decoration: none;
-  }
-  .community-card-cover {
-    display: grid;
-    aspect-ratio: 4 / 1;
-    margin-bottom: 12px;
-    border-radius: var(--radius);
-    background: var(--muted);
-    overflow: hidden;
-  }
-  .community-card-cover img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-  /* The squares stay square inside the 4:1 frame, none cut at the edge. */
-  .community-card-cover-pattern {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-    align-content: center;
-    gap: 4px;
-    background: none;
-  }
-  .community-card-cover-pattern > span {
-    aspect-ratio: 1;
-    border-radius: 18%;
-  }
-  .community-card-head {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 48px;
-  }
-  .community-card-logo {
-    display: grid;
-    place-items: center;
-    flex: none;
-    box-sizing: border-box;
-    width: 48px;
-    height: 48px;
-    border-radius: 22%;
-    font-size: 22px;
-    font-weight: 800;
-    font-family: var(--font-head);
-    line-height: 1;
-    object-fit: cover;
-    overflow: hidden;
-  }
-  /* A placeholder's logo, while the top page's list is on its way. */
-  .community-card > div .community-card-logo {
-    background: var(--muted);
-  }
-  .community-card-name,
-  .community-card-description {
-    display: -webkit-box;
-    min-width: 0;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-  }
-  .community-card-name {
-    font-size: var(--text-body);
-    font-weight: 700;
-    font-family: var(--font-head);
-    line-height: 1.5;
-  }
-  .community-card-description {
-    min-height: 3.2em;
-    margin-top: 8px;
-    color: var(--muted-foreground);
-    font-size: var(--text-note);
-    line-height: 1.6;
-  }
-  ${raw(toneCss)}
   /*
    * Where slides are put: a frame with the right angles and the dashed line of
    * a slide that is not here yet, and under it the way to add one by its URL.
@@ -2902,11 +2761,6 @@ export const pageStyle = html`<style>
     padding: 10px 0;
     border-bottom: 1px solid var(--border);
   }
-  .external-presenter-post {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-  }
   .link-row form {
     margin: 0;
   }
@@ -2965,6 +2819,7 @@ export const pageStyle = html`<style>
     aspect-ratio: 1;
     border-radius: 18%;
   }
+  ${raw(shadesCss)}
   @media (max-width: 600px) {
     .cover-pattern {
       grid-template-columns: repeat(8, minmax(0, 1fr));
@@ -2991,9 +2846,6 @@ export const pageStyle = html`<style>
   }
   .deck-card > .more-menu .menu-items {
     min-width: min(14em, calc(50vw - 24px));
-  }
-  .community-event .link-row-body {
-    overflow-wrap: anywhere;
   }
   /* One part of a page, under a black line. */
   .panel {

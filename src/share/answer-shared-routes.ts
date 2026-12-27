@@ -340,14 +340,8 @@ async function showProfile<E extends { Bindings: Env }>(
           ? {
               kind: 'communities',
               ...followed,
-              translation: await communityTitleTranslation(
-                c.env,
-                [...followed.talks.values()].flat(),
-                lang,
-              ),
               page,
               reader: peopleReaderOf(viewer, active),
-              contentBase: base,
             }
           : {
               kind: 'slides',

@@ -102,16 +102,16 @@ test('F50-AC269 F50-AC162: Given a viewer list, When Show original is pressed, T
   checkList('.viewer', '[data-reader-lists] .deck-card a.card-title')
 })
 
-test.each(['.deck-grid', '.followed-community-list'])(
-  'F50-AC140 F50-AC143: Given a translated %s, When Show original is pressed, Then the first card receives focus before the notice disappears',
+test.each(['.deck-grid'])(
+  'F50-AC140 F50-AC272: Given a translated %s, When Show original is pressed, Then the first card receives focus before the notice disappears',
   (list) => checkList(list, '.deck-card a.card-title'),
 )
 
-test('F50-AC150: Given a group of compact grids, When Show original is pressed, Then the first cover link receives focus before the notice disappears', () => {
+test('F50-AC275: Given a group of compact grids, When Show original is pressed, Then the first cover link receives focus before the notice disappears', () => {
   checkList(null, '.deck-card a.card-cover.compact-slide')
 })
 
-test('F50-AC150: Given a sibling with neither a grid nor a cover link, When the notice mounts, Then the translation client stays inactive', () => {
+test('F50-AC275: Given a sibling with neither a grid nor a cover link, When the notice mounts, Then the translation client stays inactive', () => {
   checkList(null, null)
 })
 

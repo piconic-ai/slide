@@ -245,7 +245,7 @@ const correctUrl = (row: typeof externalTalks.$inferSelect, url: string) =>
     null,
   )
 
-test('F46-AC7 F46-AC8 F46-AC10 F30-AC75: Given 99 talks saved under a Luma ID, When the feed later names the meeting, Then both addresses share duplicate checks and the final slot', async () => {
+test('F46-AC7 F46-AC8 F46-AC10 F30-AC98: Given 99 talks saved under a Luma ID, When the feed later names the meeting, Then both addresses share duplicate checks and the final slot', async () => {
   const aliasKey = 'https://luma.com/event/evt-late'
   const eventKey = 'https://luma.com/late-name'
   const [feed] = await db

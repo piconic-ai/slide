@@ -3,6 +3,7 @@ import { counting } from '../cost/test-counting'
 import { setTranslationAllowed } from '../translations/author-setting-store'
 import { withoutBfMarks } from '../site/test-bf-marks'
 import { gatheringSlides } from '../links/test-gathering-page'
+import { postersOf } from '../site/test-posters'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
@@ -13,6 +14,7 @@ import {
   communities,
   communityAdmins,
   communityFollows,
+  communityModerators,
   handles,
   mutes,
 } from '../db/schema'
@@ -327,42 +329,27 @@ describe("a community's page", () => {
     })
   }
 
-  test('repeat visits give distinct stable card IDs to a slide listed in two meetings', async () => {
-    await seedEvents()
-    await seedTalkLink(db, {
-      deckId: 'one-7',
-      url: KANAGAWA + '2/',
-      title: 'Kanagawa.pm #2',
-    })
-    const first = await flat(await open('/@kanagawapm'))
-    const ids = [...first.matchAll(/bf-s="(CompactSlideCover_[^"]+)"/gu)].map(
-      (match) => match[1],
-    )
-    expect(ids).toHaveLength(8)
-    expect(new Set(ids).size).toBe(8)
-    expect(await flat(await open('/@kanagawapm'))).toBe(first)
-  })
+  const postersAt = async (path: string, cookie = '') =>
+    postersOf(await (await open(path, cookie)).text())
 
-  test('F30-AC67: Given a community, When its page opens, Then the cover, the head and the tabs "Links", "Slides", "Followers" come in order, and no count stands in the head', async () => {
+  test('F30-AC97: Given a community without a picture, When its page opens, Then its logo, its name as the heading, its places and the tabs come in order, the tabs alone have counts, and nothing stands for the picture', async () => {
     await seedEvents()
-    const body = await flat(await open('/@kanagawapm'))
-    const at = (needle: string) => body.indexOf(needle)
-    expect(at('class="cover-pattern"')).toBeGreaterThan(-1)
-    expect(at('class="cover-pattern"')).toBeLessThan(
-      at('class="community-logo'),
-    )
-    expect(at('class="community-logo')).toBeLessThan(at('<h1>Kanagawa.pm</h1>'))
-    expect(at('<h1>Kanagawa.pm</h1>')).toBeLessThan(at('@kanagawapm</li>'))
-    expect(at('@kanagawapm</li>')).toBeLessThan(
-      at('kanagawapm.connpass.com</a>'),
-    )
-    expect(at('kanagawapm.connpass.com</a>')).toBeLessThan(
-      at('class="profile-tabs"'),
-    )
-    const head = body.slice(
-      at('class="profile-head'),
-      at('class="profile-tabs"'),
-    )
+    await orm.update(communities).set({ description: 'Perl <b>& tea</b>' })
+    const body = withoutBfMarks(await flat(await open('/@kanagawapm')))
+    const page = body.slice(body.indexOf('class="community-page"'))
+    const order = [
+      'class="community-logo',
+      '<h1 class="poster-name"',
+      'Perl &lt;b&gt;&amp; tea&lt;/b&gt;',
+      '@kanagawapm</li>',
+      'kanagawapm.connpass.com</a>',
+      'class="profile-tabs"',
+      'class="posters',
+    ].map((part) => page.indexOf(part))
+    expect(order).not.toContain(-1)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    expect(page).not.toMatch(/<img[^>]*class="cover-image"|cover-pattern/)
+    const head = page.slice(0, page.indexOf('class="profile-tabs"'))
     expect(head).not.toMatch(/class="count"/)
     // Its maker follows it from the start (F31-AC17).
     const tabs = (page: string) =>
@@ -377,51 +364,55 @@ describe("a community's page", () => {
       'Slides 9',
       'Followers 1',
     ])
-    expect(body).not.toMatch(/>イベント </)
-    // Not an admin: no way to edit.
-    expect(body).not.toContain('/@kanagawapm/edit')
   })
 
-  test('F30-AC68: Given links with talks, When the links tab opens, Then the link whose first talk went public last comes first, each shows its heading to its page of links, six slides and "n more" to that page', async () => {
+  test('F30-AC97: Given an admin, a moderator, a stranger and nobody, When each opens the page, Then only those who run it can edit it, and only they and who helps them can add a slide', async () => {
     await seedEvents()
-    const body = await flat(await open('/@kanagawapm'))
-    expect(body.indexOf('Kanagawa.pm #2')).toBeLessThan(
-      body.indexOf('Kanagawa.pm #1'),
-    )
-    const one = body.slice(body.indexOf('Kanagawa.pm #1'))
-    expect(one.match(/class="deck-card"/g)).toHaveLength(6)
-    expect(one).toMatch(
-      /<p class="community-event-more"> ?<a href="\/link\/connpass\.com\/event\/1" ?>ほか 2 本<\/a ?> ?<\/p>/,
-    )
-    // The heading leads to the same page of links (F45).
-    expect(body).toMatch(
-      /<h2> ?<a href="\/link\/connpass\.com\/event\/1" ?>Kanagawa\.pm #1<\/a>/,
-    )
-    expect(one.indexOf('One 7')).toBeLessThan(one.indexOf('One 2'))
-    expect(one).not.toContain('One 1<')
-    expect(body).toMatch(
-      /class="deck-grid" aria-label="Kanagawa.pm #1 のスライド"/,
-    )
+    await orm.insert(communityModerators).values({
+      community_id: 5,
+      user_id: BOB,
+      added_at: 1,
+    })
+    const ways = async (cookie: string) => {
+      const page = await flat(await open('/@kanagawapm', cookie))
+      return [
+        page.includes('href="/@kanagawapm/edit"'),
+        page.includes('href="/communities/5/external-talks/new?returnTo='),
+      ]
+    }
+    expect(await ways(owner)).toEqual([true, true])
+    expect(await ways(bob)).toEqual([false, true])
+    expect(await ways(await signIn(env, 'carol', { id: '3' }))).toEqual([
+      false,
+      false,
+    ])
+    expect(await ways('')).toEqual([false, false])
   })
 
-  test('F30-AC68: F45-AC38: Given a link with more slides than its row shows, When "n more" is followed from the links tab, Then the page it leads to lists every slide of the row and the ones the row left out', async () => {
+  test('F30-AC98: Given gatherings with slides, When the links tab opens, Then the one whose first slide went public last comes first, and each has its name to its page and all of its slides', async () => {
     await seedEvents()
-    const body = await flat(await open('/@kanagawapm'))
-    const one = body.slice(body.indexOf('Kanagawa.pm #1'))
-    const href =
-      /<p class="community-event-more"> ?<a href="([^"]+)" ?>ほか (\d+) 本/.exec(
-        one,
-      )
-    expect(href).not.toBeNull()
-    const [, path, left] = href!
-    const shown = one
-      .slice(0, one.indexOf('community-event-more'))
-      .match(/class="deck-card"/g)?.length
-    const page = await flat(await open(path!))
-    expect(gatheringSlides(page)).toHaveLength(shown! + Number(left))
+    const [two, one, ...rest] = await postersAt('/@kanagawapm')
+    expect(rest).toEqual([])
+    expect(two).toMatchObject({
+      name: 'Kanagawa.pm #2',
+      href: '/link/connpass.com/event/2',
+      slides: [{ name: 'Two', href: '/@bob/two' }],
+    })
+    expect(one).toMatchObject({
+      name: 'Kanagawa.pm #1',
+      href: '/link/connpass.com/event/1',
+    })
+    // The newest first, as many as the page of the gathering has (F45-AC38).
+    expect(one?.slides.map(({ name }) => name)).toEqual(
+      Array.from({ length: 8 }, (_, i) => `One ${7 - i}`),
+    )
+    const page = await (await open(one!.href!)).text()
+    expect(gatheringSlides(page).map(({ href }) => href)).toEqual(
+      one?.slides.map(({ href }) => href),
+    )
   })
 
-  test('F30-AC68: F45-AC4: F45-AC55: F32-AC22: Given links that are no event in a community, When the links tab opens, Then each is listed like an event, one author alone too, its heading leads to a page headed by the community, and a link left with no slide by a block is not listed', async () => {
+  test('F30-AC98: F45-AC4: F45-AC55: F32-AC22: Given links that are no event in a community, When the links tab opens, Then each is a poster like an event, one with one author too, whose page names the community, and a link left with no slide by a block is not listed', async () => {
     await seedEvents()
     await seedCommunity(db, {
       id: 6,
@@ -441,24 +432,22 @@ describe("a community's page", () => {
     await seedPublic(db, 'bobs', 900, 'Bobs', BOB)
     for (const url of ['https://example.com/bob', `${KANAGAWA}9/`])
       await seedTalkLink(db, { deckId: 'bobs', url, owner: BOB, kind: 'other' })
-    const headings = (body: string) =>
-      [...body.matchAll(/<h2> ?<a href="([^"]*)" ?>([^<]*)<\/a>/g)].map(
-        ([, href, name]) => `${href} ${name}`,
-      )
+    const post = ['/link/example.com/post', 'The post', 7]
+    const summary = async (path: string, cookie = '') =>
+      (await postersAt(path, cookie)).map(({ href, name, slides }) => [
+        href,
+        name,
+        slides.length,
+      ])
     // Whoever looks, signed in or not, an admin or not.
     for (const cookie of ['', bob]) {
-      const body = await flat(await open('/@example', cookie))
-      expect(headings(body)).toEqual([
-        '/link/example.com/bob example.com https://example.com/bob',
-        '/link/example.com/post The post',
+      expect(await summary('/@example', cookie)).toEqual([
+        ['/link/example.com/bob', 'example.com https://example.com/bob', 1],
+        post,
       ])
-      expect(body).toMatch(/リンク <span class="count">2<\/span>/)
-      const post = body.slice(body.indexOf('>The post<'))
-      expect(post.match(/class="deck-card"/g)).toHaveLength(6)
-      expect(post).toMatch(
-        /<p class="community-event-more"> ?<a href="\/link\/example\.com\/post" ?>ほか 1 本<\/a ?> ?<\/p>/,
+      expect(await flat(await open('/@example', cookie))).toMatch(
+        /リンク <span class="count">2<\/span>/,
       )
-      expect(body).toMatch(/class="deck-grid" aria-label="The post のスライド"/)
     }
     // The page the heading leads to names the community (F45-AC55).
     const page = await open('/link/example.com/post')
@@ -466,19 +455,19 @@ describe("a community's page", () => {
     expect(await flat(page)).toContain('href="/@example"')
     // A link of a kind other than event to an event's address is its own
     // entry of the community that holds the group.
-    expect(headings(await flat(await open('/@kanagawapm')))).toHaveLength(3)
+    expect(await postersAt('/@kanagawapm')).toHaveLength(3)
     await orm.insert(blocks).values({
       blocker_user_id: OWNER_ID,
       blocked_user_id: BOB,
       created_at: 1,
     })
+    expect(await summary('/@example', owner)).toEqual([post])
     const blocked = await flat(await open('/@example', owner))
-    expect(headings(blocked)).toEqual(['/link/example.com/post The post'])
     expect(blocked).toMatch(/リンク <span class="count">1<\/span>/)
     expect(blocked).toMatch(/スライド <span class="count">7<\/span>/)
   })
 
-  test("F30-AC68: Given a link whose only talk is a draft and a community with no link, When the links tab opens, Then the draft's link is not listed, and the empty tab says so in both languages", async () => {
+  test("F30-AC98: Given a link whose only talk is a draft and a community with no link, When the links tab opens, Then the draft's link is not listed, and the empty tab says so in both languages", async () => {
     await seedEvents()
     await seedDeck(db, 'draft')
     await seedTalkLink(db, {
@@ -518,12 +507,27 @@ describe("a community's page", () => {
       },
     } as Env)
 
-  test.each([
-    '/@kanagawapm',
-    '/link/connpass.com/event/2',
-    '/view/slides.example/notes',
-  ])(
-    'F50-AC149 F50-AC150: Given English covers, When %s opens in Japanese, Then one notice precedes all marked previews with original names and labels',
+  test('F50-AC271: Given English titles, When the links tab opens in Japanese, Then no poster is marked and nobody is asked whether a title may be translated', async () => {
+    await seedEvents()
+    const counted = countTranslations()
+    try {
+      const response = await server.fetch(
+        new Request(TEST_ORIGIN + '/@kanagawapm?lang=ja'),
+        counted.env,
+      )
+      const page = await response.text()
+      expect(postersOf(page)).toHaveLength(2)
+      expect(page).not.toMatch(/data-translation-|data-viewer-translation/)
+      expect(
+        counted.log.filter(({ sql }) => sql.includes('translation_opt_outs')),
+      ).toEqual([])
+    } finally {
+      counted.restore()
+    }
+  })
+
+  test.each(['/link/connpass.com/event/2', '/view/slides.example/notes'])(
+    'F50-AC274 F50-AC275: Given English covers, When %s opens in Japanese, Then one notice precedes all marked previews with original names and labels',
     async (path) => {
       await seedEvents()
       if (path.startsWith('/view/')) {
@@ -540,10 +544,6 @@ describe("a community's page", () => {
         expect(result.kind).toBe('added')
       }
       const expected = [['bob', 'two', 'Two']]
-      if (path === '/@kanagawapm') {
-        for (let i = 7; i >= 2; i--)
-          expected.push(['owner', `one-${i}`, `One ${i}`])
-      }
       const counted = countTranslations()
       let response: Response
       try {
@@ -607,7 +607,7 @@ describe("a community's page", () => {
         counted.env,
       )
       expect(response.status).toBe(200)
-      expect(await response.text()).toContain('class="deck-card"')
+      expect(gatheringSlides(await response.text())).toHaveLength(9)
       expect(
         counted.log.filter(({ sql }) => sql.includes('translation_opt_outs')),
       ).toHaveLength(0)
@@ -616,7 +616,7 @@ describe("a community's page", () => {
     }
   })
 
-  test('F50-AC142 F50-AC145 F50-AC144: Given talks by two authors with different permissions, When the slides tab opens in Japanese, Then both titles stay original and only eligible cards are marked after one lookup', async () => {
+  test('F50-AC142 F50-AC273 F50-AC144: Given talks by two authors with different permissions, When the slides tab opens in Japanese, Then both titles stay original and only eligible cards are marked after one lookup', async () => {
     await seedEvents()
     await setTranslationAllowed(db, OWNER_ID, false, 1)
     const counted = countTranslations()
@@ -635,17 +635,14 @@ describe("a community's page", () => {
     expect(response.status).toBe(200)
     const page = parseDocument(await response.text()).children
     const cards = DomUtils.findAll(
-      (el) => el.attribs.class === 'deck-card',
+      (el) => el.attribs.class === 'timeline-card-body',
       page,
     )
     expect(cards).toHaveLength(9)
     for (const [i, card] of cards.entries()) {
       const title = i === 0 ? 'Two' : `One ${8 - i}`
-      const copies = DomUtils.findAll(
-        (el) => ['deck-cover-name', 'deck-name'].includes(el.attribs.class),
-        card.children,
-      )
-      expect(copies.map((el) => DomUtils.textContent(el))).toEqual([
+      const link = DomUtils.getElementsByTagName('a', card)[0]!
+      expect([DomUtils.textContent(link), link.attribs['aria-label']]).toEqual([
         title,
         title,
       ])
@@ -667,17 +664,22 @@ describe("a community's page", () => {
       page,
     )
     expect(notices).toHaveLength(1)
-    expect(DomUtils.nextElementSibling(notices[0])?.attribs.class).toBe(
-      'deck-grid deck-grid-4',
+    expect(DomUtils.nextElementSibling(notices[0])?.attribs).toHaveProperty(
+      'data-list-panel',
     )
   })
 
-  test('F30-AC21: Given talks, When the slides tab opens, Then every public talk comes once, newest first', async () => {
+  test('F30-AC21 F30-AC98: Given talks, When the slides tab opens, Then every public talk comes once, newest first, each a cover with who spoke', async () => {
     await seedEvents()
-    const body = await flat(await open('/@kanagawapm/slides'))
-    expect(body.match(/class="deck-card"/g)).toHaveLength(9)
-    expect(body.indexOf('Two')).toBeLessThan(body.indexOf('One 7'))
-    expect(body).toContain('aria-current="page">スライド')
+    await seedTalkLink(db, { deckId: 'one-7', url: `${KANAGAWA}2/` })
+    const body = await (await open('/@kanagawapm/slides')).text()
+    expect(
+      gatheringSlides(body).map(({ name, by }) => [name, by?.href]),
+    ).toEqual([
+      ['Two', '/@bob'],
+      ...Array.from({ length: 8 }, (_, i) => [`One ${7 - i}`, '/@owner']),
+    ])
+    expect(body.replace(/\s+/g, ' ')).toContain('aria-current="page">スライド')
   })
 
   test('F30-AC38: F32-AC22: Given a reader who blocked bob, When they open the community, Then bob’s talk is in neither list nor count; someone else still sees it', async () => {
@@ -704,21 +706,6 @@ describe("a community's page", () => {
     expect(await flat(await open('/@kanagawapm/slides', owner))).not.toContain(
       'Two',
     )
-  })
-
-  test('F30-AC22: Given a community, When its page opens twice, Then the cover is the same both times, in its color', async () => {
-    await seedEvents()
-    const [community] = await orm.select().from(communities)
-    const cover = async () =>
-      (await flat(await open('/@kanagawapm'))).match(
-        /<div class="cover-pattern".*?<\/div>/,
-      )?.[0]
-    const first = await cover()
-    expect(first).toContain(`class="tone-${community!.color}`)
-    // F30-AC23: the pattern is one image, named as the cover.
-    expect(first).toContain('role="img" aria-label="Kanagawa.pm のカバー画像"')
-    expect(first?.match(/<span/g)).toHaveLength(32)
-    expect(await cover()).toBe(first)
   })
 
   test('F30-AC22: Given communities made through the form, When their colors are read, Then each is one of the five', async () => {

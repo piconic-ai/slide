@@ -338,7 +338,7 @@ describe('listing slides', () => {
     expectDefaults('list-community', PER_USE.list.community)
   }, 120_000)
 
-  it('COST-AC10 F50-AC144 F50-AC154: Given candidates on community and citation lists, When translation is enabled, Then each list adds one D1 query', async () => {
+  it('COST-AC10 F50-AC144 F50-AC154: Given candidates on the slides of a community and on citation lists, When translation is enabled, Then each list adds one D1 query', async () => {
     await seedCommunity(database, {
       id: LARGE_DATASET.communities + 1,
       handle: 'costpm',
@@ -363,12 +363,7 @@ describe('listing slides', () => {
         maxTotalChars: 1000,
       },
     }
-    for (const path of [
-      '/@alice/communities',
-      '/@costpm/slides',
-      '/@p1/citing',
-      '/@p2/cited',
-    ]) {
+    for (const path of ['/@costpm/slides', '/@p1/citing', '/@p2/cited']) {
       const url = TEST_ORIGIN + path + '?lang=ja'
       const off = await measure(async () => {
         expect((await drain(await get(url))).status).toBe(200)

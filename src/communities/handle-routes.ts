@@ -1,13 +1,14 @@
 import { newestFirst } from '../links/gather'
 import { servicePage } from '../site/service-page'
 import type { Context } from 'hono'
-import type { CompactDeck } from '../site/compact-deck-page'
 import type { CommunityLink } from './community'
 import { currentOwner } from '../auth/owner-middleware'
 import { homePagePolicy } from '../decks/pages'
 import { linkedDecks } from './linked-decks-store'
-import { sourceUrlOf } from '../events/event-url'
-import { linkTargetOf } from '../links/link-address'
+import { eventPagePath } from '../links/link-address'
+import { headingOf } from '../links/link-heading'
+import { posterOf } from '../site/home-posters'
+import type { ShownDeck } from '../site/shown-slide'
 import { contentBaseOf } from '../preview/config'
 import type { SharePath } from '../share/path'
 import { alternateLinks, type Lang } from '../site/i18n'
@@ -23,7 +24,6 @@ import {
   communityPageBody,
   communityPageTitle,
   communityTabPath,
-  previewTalks,
   type CommunityTab,
   type CommunityTabView,
 } from './community-page'
@@ -45,24 +45,6 @@ import {
   listCommunityFollowers,
 } from './followers-store'
 import { findCommunity, readCommunityTalks } from './page-store'
-
-function communityAddDestination(link: CommunityLink, communityId: number) {
-  const existing = link.externalTalks.find(
-    (talk) => talk.managedCommunityId === communityId,
-  )
-  if (!existing)
-    return {
-      communityId,
-      meetingUrl: sourceUrlOf(link, link.firstLinkHost),
-      fromGathered: false,
-    }
-  const written = linkTargetOf(existing.meetingUrl)
-  return {
-    communityId,
-    meetingUrl: existing.meetingUrl,
-    fromGathered: !written.eventShaped && written.eventKey !== existing.key,
-  }
-}
 
 /** A share path that names a handle: not a redirect, and readable. */
 export type HandlePath = Exclude<SharePath, { kind: 'redirect' | 'invalid' }>
@@ -106,12 +88,46 @@ export async function communityTitleTranslation(
   return allowedCommunityTitles(candidates, eligibility, caps)
 }
 
-function communityPagePolicy(view: CommunityTabView, contentBase: URL | null) {
-  const base = homePagePolicy(contentBase)
-  if (view.kind !== 'links') return base
-  const covers = view.links.some((link) => link.externalTalks.length > 0)
-  return covers ? base + ' https:' : base
+type DatedDeck = ShownDeck & Readonly<{ publishedAt: number }>
+
+/**
+ * A gathering of the community as the top page shows one: the slides kept here,
+ * those that a community listed by their address among them, and then the others.
+ */
+function gatheringPoster(
+  link: CommunityLink,
+  linked: ReadonlyMap<string, DatedDeck>,
+) {
+  const decks = new Map<string, DatedDeck>(
+    link.talks.map((talk) => [talk.deckId, talk]),
+  )
+  for (const { linkedDeckId } of link.externalTalks) {
+    const deck = linkedDeckId === null ? undefined : linked.get(linkedDeckId)
+    if (deck && !decks.has(deck.deckId)) decks.set(deck.deckId, deck)
+  }
+  return posterOf({
+    title: headingOf(link),
+    href: eventPagePath(link.url),
+    decks: [...decks.values()].sort(newestFirst),
+    talks: link.externalTalks.filter(({ linkedDeckId }) => !linkedDeckId),
+  })
 }
+
+/**
+ * What the page may load. The cover of a slide elsewhere that has no small copy
+ * comes from its own site.
+ */
+const communityPolicy = (
+  contentBase: URL | null,
+  gatherings: readonly CommunityLink[],
+) =>
+  homePagePolicy(contentBase).replace(
+    "style-src 'unsafe-inline'",
+    "style-src 'self'",
+  ) +
+  (gatherings.some(({ externalTalks }) => externalTalks.length > 0)
+    ? ' https:'
+    : '')
 
 /**
  * What `/@handle` and the paths under it show when a community holds the
@@ -165,46 +181,13 @@ export async function showCommunity<E extends { Bindings: Env }>(
           viewer,
         )
       : new Map<string, never>()
-  let view: CommunityTabView =
+  const view: CommunityTabView =
     at.tab === 'links'
       ? {
           kind: 'links',
-          links: talks.links.flatMap((link) => {
-            const local = new Map<
-              string,
-              CompactDeck & {
-                removeLink?: { id: number; communityId: number }
-              }
-            >(link.talks.map((talk) => [talk.deckId, talk]))
-            const external = link.externalTalks.filter(
-              (talk) => !talk.linkedDeckId,
-            )
-            for (const row of link.externalTalks) {
-              const deck = row.linkedDeckId && linked.get(row.linkedDeckId)
-              if (!deck) continue
-              const removeLink =
-                row.managedCommunityId === null
-                  ? undefined
-                  : {
-                      id: row.id,
-                      communityId: row.managedCommunityId,
-                    }
-              local.set(deck.deckId, {
-                ...(local.get(deck.deckId) ?? deck),
-                removeLink,
-              })
-            }
-            if (!local.size && !external.length) return []
-            return [
-              {
-                ...link,
-                talks: [...local.values()].sort(newestFirst),
-                addTo: role ? communityAddDestination(link, communityId) : null,
-                externalTalkCount: external.length,
-                externalTalks: external.slice(0, 3),
-              },
-            ]
-          }),
+          posters: talks.links
+            .map((link) => gatheringPoster(link, linked))
+            .filter(({ slides }) => slides.length > 0),
         }
       : at.tab === 'slides'
         ? {
@@ -229,23 +212,13 @@ export async function showCommunity<E extends { Bindings: Env }>(
               lang,
             ),
           }
-  if (view.kind === 'links') {
-    const shown = view.links.flatMap(previewTalks)
-    view = {
-      ...view,
-      translation: await communityTitleTranslation(c.env, shown, lang),
-    }
-  }
   const contentBase = contentBaseOf(c.env)
   c.header('Link', alternateLinks(c.env.PUBLIC_ORIGIN, new URL(c.req.url)))
   c.header('Cache-Control', 'private, no-cache')
   c.header('Referrer-Policy', 'no-referrer')
   c.header(
     'Content-Security-Policy',
-    communityPagePolicy(view, contentBase).replace(
-      "style-src 'unsafe-inline'",
-      "style-src 'self'",
-    ),
+    communityPolicy(contentBase, at.tab === 'links' ? talks.links : []),
   )
   return c.html(
     await servicePage(
@@ -268,12 +241,11 @@ export async function showCommunity<E extends { Bindings: Env }>(
           },
           counts: {
             links:
-              view.kind === 'links' ? view.links.length : talks.links.length,
+              view.kind === 'links' ? view.posters.length : talks.links.length,
             slides: talks.slides.length,
             followers,
           },
           view,
-          contentBase,
         },
         lang,
       ),

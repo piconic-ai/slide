@@ -1,9 +1,8 @@
-import { DomUtils, parseDocument } from 'htmlparser2'
-import { setTranslationAllowed } from '../translations/author-setting-store'
 import { counting } from '../cost/test-counting'
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
+import { postersOf } from '../site/test-posters'
 import { block } from '../blocks/store'
 import {
   addCommunityAdmin,
@@ -93,16 +92,14 @@ const open = async (path: string, cookie = '') => {
     page: (await response.text()).replace(/\s+/g, ' ').replace(/ >/g, '>'),
   }
 }
-/** The part of the page that one community's row holds. */
-const rowOf = (page: string, handle: string) => {
-  const start = page.indexOf(`<a href="/@${handle}">`)
-  const end = page.indexOf('<li class="followed-community">', start)
-  return page.slice(start, end === -1 ? undefined : end)
-}
+/** The one community of the tab that the handle names. */
+const posterOf = (page: string, handle: string) =>
+  postersOf(page).find(({ href }) => href === `/@${handle}`)
 
 describe('the communities tab of a profile', () => {
-  const countTranslations = () =>
-    counting({
+  test('F50-AC271: Given English titles, When the communities tab opens in Japanese, Then no poster is marked and nobody is asked whether a title may be translated', async () => {
+    await seedTalk('sky', 30)
+    const counted = counting({
       ...env,
       TRANSLATION_LIMITS: {
         uncheckedSentencesAccepted: true,
@@ -116,124 +113,69 @@ describe('the communities tab of a profile', () => {
         maxTotalChars: 1000,
       },
     } as Env)
-
-  test('F50-AC144: Given only English titles, When the list opens in English, Then no permission lookup runs', async () => {
-    await seedTalk('sky', 30)
-    await seedTalk('forest', 10, OWNER_ID, 'hono')
-    const counted = countTranslations()
-    try {
-      const response = await server.fetch(
-        new Request(TEST_ORIGIN + '/@carol/communities?lang=en'),
-        counted.env,
-      )
-      expect(response.status).toBe(200)
-      expect(await response.text()).toContain('class="deck-card"')
-      expect(
-        counted.log.filter(({ sql }) => sql.includes('translation_opt_outs')),
-      ).toHaveLength(0)
-    } finally {
-      counted.restore()
-    }
-  })
-
-  test('F50-AC142 F50-AC145 F50-AC144: Given two communities and an opted-out author, When the communities tab opens in Japanese, Then both titles stay original and only eligible cards are marked after one lookup', async () => {
-    await seedTalk('sky', 30)
-    await seedTalk('sea', 20, BOB)
-    await seedTalk('forest', 10, OWNER_ID, 'hono')
-    await setTranslationAllowed(db, BOB, false, 1)
-    const counted = countTranslations()
     try {
       const response = await server.fetch(
         new Request(TEST_ORIGIN + '/@carol/communities?lang=ja'),
         counted.env,
       )
-      const queries = counted.log.filter(({ sql }) =>
-        sql.includes('translation_opt_outs'),
-      )
-      expect(queries).toHaveLength(1)
-      expect(response.status).toBe(200)
-      const page = parseDocument(await response.text()).children
-      const cards = DomUtils.findAll(
-        (el) => el.attribs.class === 'deck-card',
-        page,
-      )
-      expect(cards).toHaveLength(3)
-      for (const [i, card] of cards.entries()) {
-        const title = ['sky', 'sea', 'forest'][i]
-        const copies = DomUtils.findAll(
-          (el) => ['deck-cover-name', 'deck-name'].includes(el.attribs.class),
-          card.children,
-        )
-        expect(copies.map((el) => DomUtils.textContent(el))).toEqual([
-          title,
-          title,
-        ])
-        const marks = Object.entries(card.attribs).filter(([key]) =>
-          key.startsWith('data-translation-'),
-        )
-        expect(Object.fromEntries(marks)).toEqual(
-          i !== 1
-            ? {
-                'data-translation-handle': 'owner',
-                'data-translation-slug': title,
-                'data-translation-hold': '',
-              }
-            : {},
-        )
-      }
-      const notices = DomUtils.findAll(
-        (el) => 'data-viewer-translation' in el.attribs,
-        page,
-      )
-      expect(notices).toHaveLength(1)
-      expect(DomUtils.nextElementSibling(notices[0])?.attribs.class).toBe(
-        'followed-community-list',
-      )
+      const page = await response.text()
+      expect(posterOf(page, 'kanagawapm')?.slides).toHaveLength(1)
+      expect(page).not.toMatch(/data-translation-|data-viewer-translation/)
+      expect(
+        counted.log.filter(({ sql }) => sql.includes('translation_opt_outs')),
+      ).toEqual([])
     } finally {
       counted.restore()
     }
   })
 
-  test('F31-AC8: Given an author who follows one community and runs and follows another, When the tab opens, Then each stands once, the newest follow first, each with its logo, name and the reader’s follow button, and the tab counts them', async () => {
+  test('F31-AC20: Given an author who follows one community and runs and follows another, When the tab opens, Then each stands once, the newest follow first, each with its name and the way to follow it, and the tab counts them', async () => {
     await followCommunity(db, { userId: BOB, communityId: KANAGAWA, now: 30 })
     const { status, page } = await open('/@carol/communities', bob)
     expect(status).toBe(200)
     expect(page).toContain(
       'href="/@carol/communities" aria-current="page">コミュニティ <span class="count">2</span>',
     )
-    expect(page).not.toContain('<h2>')
-    expect(page.indexOf('href="/@kanagawapm"')).toBeLessThan(
-      page.indexOf('href="/@hono"'),
-    )
-    expect(page.match(/community-logo community-logo-48/g)).toHaveLength(2)
-    expect(page.match(/href="\/@hono"/g)).toHaveLength(1)
+    expect(postersOf(page)).toEqual([
+      {
+        name: 'Kanagawa.pm',
+        href: '/@kanagawapm',
+        slides: [],
+        ways: ['Kanagawa.pm をフォローする'],
+      },
+      {
+        name: 'Hono Conf',
+        href: '/@hono',
+        slides: [],
+        ways: ['管理者', 'Hono Conf をフォローする'],
+      },
+    ])
     // The reader follows Kanagawa.pm, not Hono Conf.
-    expect(rowOf(page, 'kanagawapm')).toContain(
-      'aria-label="Kanagawa.pm のフォローを解除する"',
-    )
-    expect(rowOf(page, 'hono')).toContain(
-      'aria-label="Hono Conf をフォローする"',
-    )
-    expect(page).toContain('name="back" value="/@carol/communities"')
+    const pressed = [
+      ...page.matchAll(
+        /aria-label="([^"]+) をフォローする"[^>]*?aria-pressed="(true|false)"|aria-pressed="(true|false)"[^>]*?aria-label="([^"]+) をフォローする"/g,
+      ),
+    ].map(([, name, state, before, after]) => [name ?? after, state ?? before])
+    expect(pressed).toEqual([
+      ['Kanagawa.pm', 'true'],
+      ['Hono Conf', 'false'],
+    ])
     // No count of followers or events.
     expect(page).not.toContain('フォロワー数')
     expect(page).not.toMatch(/イベント \d/)
   })
 
-  test('F31-AC8, D-53: Given five public slides in a community and one outside it, When the tab opens, Then the four newest public ones stand, newest first', async () => {
+  test('F31-AC20, D-53: Given five public slides in a community and one outside it, When the tab opens, Then the four newest public ones stand, newest first', async () => {
     for (let n = 1; n <= 5; n += 1) await seedTalk(`talk-${n}`, n * 10)
     await seedPublic(db, 'draft', 100, 'draft')
     const { page } = await open('/@carol/communities')
-    const talks = [
-      ...rowOf(page, 'kanagawapm').matchAll(/href="\/@owner\/([a-z0-9-]+)"/g),
-    ].map((match) => match[1])
-    expect(talks).toEqual(['talk-5', 'talk-4', 'talk-3', 'talk-2'])
-    expect(page).toContain('aria-label="Kanagawa.pm の最近のスライド"')
-    // A community with no slide has no grid.
-    expect(page).not.toContain('aria-label="Hono Conf の最近のスライド"')
+    expect(
+      posterOf(page, 'kanagawapm')?.slides.map(({ href }) => href),
+    ).toEqual([5, 4, 3, 2].map((n) => `/@owner/talk-${n}`))
+    expect(posterOf(page, 'hono')?.slides).toEqual([])
   })
 
-  test('F31-AC8, F32-AC22: Given the reader blocked an author, When the tab opens, Then that author’s slides leave the recent ones', async () => {
+  test('F31-AC20, F32-AC22: Given the reader blocked an author, When the tab opens, Then that author’s slides leave the recent ones', async () => {
     await seedTalk('owners', 10)
     await seedTalk('bobs', 20, BOB)
     await block(db, { blocker: CAROL, blocked: OWNER_ID, now: 30 })
@@ -251,18 +193,17 @@ describe('the communities tab of a profile', () => {
     await seedTalk('owners', 10, OWNER_ID, 'hono')
     await seedTalk('bobs', 20, BOB, 'hono')
     await block(db, { blocker: BOB, blocked: OWNER_ID, now: 30 })
-    const hono = rowOf((await open('/@carol/communities', bob)).page, 'hono')
-    expect(hono).toContain('href="/@bob/bobs"')
-    expect(hono).not.toContain('href="/@owner/owners"')
+    const { page } = await open('/@carol/communities', bob)
+    expect(posterOf(page, 'hono')?.slides.map(({ href }) => href)).toEqual([
+      '/@bob/bobs',
+    ])
   })
 
   test('F31-AC18: Given the author stops following a community they run, When the tab opens, Then it stays with the key and the count stays; once they stop running it too, it leaves both', async () => {
     await unfollowCommunity(db, { userId: CAROL, communityId: HONO })
     const running = (await open('/@carol/communities')).page
     expect(running).toContain('コミュニティ <span class="count">2</span>')
-    expect(rowOf(running, 'hono')).toContain(
-      '<span class="visually-hidden">管理者</span>',
-    )
+    expect(posterOf(running, 'hono')?.ways).toContain('管理者')
     await addCommunityAdmin(db, {
       communityId: HONO,
       handle: 'bob' as Handle,
@@ -277,15 +218,13 @@ describe('the communities tab of a profile', () => {
     // Bob, added as an admin, runs it without following it.
     const bobs = (await open('/@bob/communities')).page
     expect(bobs).toContain('コミュニティ <span class="count">1</span>')
-    expect(rowOf(bobs, 'hono')).toContain(
-      '<span class="visually-hidden">管理者</span>',
-    )
-    expect(rowOf(bobs, 'hono')).toContain(
-      'aria-label="Hono Conf をフォローする"',
-    )
+    expect(posterOf(bobs, 'hono')?.ways).toEqual([
+      '管理者',
+      'Hono Conf をフォローする',
+    ])
   })
 
-  test('F31-AC8: Given follows and admin roles at different times, When the tab opens, Then the later of each community’s follow and admin role orders it, newest first', async () => {
+  test('F31-AC20: Given follows and admin roles at different times, When the tab opens, Then the later of each community’s follow and admin role orders it, newest first', async () => {
     // Hono Conf: run and followed from 5. Kanagawa.pm: followed at 10.
     // Bob's PHP community: Carol is made its admin at 20, never follows it.
     await seedCommunity(db, {
@@ -301,9 +240,7 @@ describe('the communities tab of a profile', () => {
       now: 20,
     })
     const order = (page: string) =>
-      ['hono', 'kanagawapm', 'phpcon'].sort(
-        (a, b) => page.indexOf(`href="/@${a}"`) - page.indexOf(`href="/@${b}"`),
-      )
+      postersOf(page).map(({ href }) => href?.slice('/@'.length))
     expect(order((await open('/@carol/communities')).page)).toEqual([
       'phpcon',
       'kanagawapm',
@@ -324,7 +261,7 @@ describe('the communities tab of a profile', () => {
     ])
   })
 
-  test('F31-AC8: Given an author who follows or runs 52 communities, When the pages open, Then 50 stand on the first and the other 2 on the next, none twice, and the tab counts 52', async () => {
+  test('F31-AC20: Given an author who follows or runs 52 communities, When the pages open, Then 50 stand on the first and the other 2 on the next, none twice, and the tab counts 52', async () => {
     // Carol makes 26 more (run and followed) and follows 24 Bob makes.
     for (let n = 0; n < 50; n += 1)
       await seedCommunity(db, {
@@ -341,11 +278,7 @@ describe('the communities tab of a profile', () => {
         now: 200 + n,
       })
     const handlesOn = (page: string) =>
-      [
-        ...page.matchAll(
-          /<span class="followed-community-name"><a href="\/@([a-z0-9]+)">/g,
-        ),
-      ].map((match) => match[1])
+      postersOf(page).map(({ href }) => href?.slice('/@'.length))
     const first = (await open('/@carol/communities')).page
     const second = (await open('/@carol/communities?page=2')).page
     expect(first).toContain('コミュニティ <span class="count">52</span>')
@@ -358,10 +291,8 @@ describe('the communities tab of a profile', () => {
 
   test('F30-AC34: Given the author runs one of the communities, When the tab opens, Then only that name has the key, read out as admin', async () => {
     const { page } = await open('/@carol/communities')
-    expect(rowOf(page, 'hono')).toContain(
-      '<span class="visually-hidden">管理者</span>',
-    )
-    expect(rowOf(page, 'kanagawapm')).not.toContain('admin-badge')
+    expect(posterOf(page, 'hono')?.ways).toContain('管理者')
+    expect(posterOf(page, 'kanagawapm')?.ways).not.toContain('管理者')
     // Bob follows Hono Conf but runs nothing.
     await followCommunity(db, { userId: BOB, communityId: HONO, now: 30 })
     const bobs = await open('/@bob/communities')
@@ -378,7 +309,7 @@ describe('the communities tab of a profile', () => {
     expect(page).toContain('href="/login?to=%2F%40carol%2Fcommunities"')
   })
 
-  test('F31-AC8: Given an author who follows and runs none, a page past the end and a bad page, When the tab opens, Then each says so or is not a page', async () => {
+  test('F31-AC20: Given an author who follows and runs none, a page past the end and a bad page, When the tab opens, Then each says so or is not a page', async () => {
     expect((await open('/@bob/communities')).page).toContain(
       'フォロー・管理しているコミュニティは、まだありません。',
     )

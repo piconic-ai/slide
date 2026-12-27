@@ -1,3 +1,4 @@
+import type { SlideColours } from '../decks/slide-colours'
 import { routeOf } from '@/zero/shared'
 import type { DeckSlug } from '../decks/deck-id'
 import type { ExternalTalkRow } from './external-talk-rows'
@@ -34,7 +35,10 @@ export type CommunityTalk = Readonly<{
   publishedAt: number
   deploymentId: string
   avatarUrl: string
+  authorName: string | null
   coverPath: string | null
+  /** What its author chose, if anything. */
+  colours: SlideColours | null
 }>
 
 /**
@@ -92,3 +96,9 @@ export const communityCoverOf = (
   community.coverAt === null
     ? { kind: 'pattern', color: community.color, seed: community.id }
     : { kind: 'image', url: coverPath(community.id, community.coverAt) }
+
+/** A community as a list of them names it. */
+export type ListedCommunity = Pick<
+  Community,
+  'id' | 'handle' | 'name' | 'logoAt'
+>

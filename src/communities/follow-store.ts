@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import {
   accounts,
@@ -84,4 +84,23 @@ export async function isFollowingCommunity(
     .where(matchesPair(pair))
     .get()
   return row !== undefined
+}
+
+/** Which of some communities a person follows. */
+export async function communitiesFollowedBy(
+  database: D1Database,
+  userId: string,
+  communityIds: readonly number[],
+): Promise<ReadonlySet<number>> {
+  if (communityIds.length === 0) return new Set()
+  const rows = await drizzle(database)
+    .select({ id: communityFollows.community_id })
+    .from(communityFollows)
+    .where(
+      and(
+        eq(communityFollows.user_id, userId),
+        inArray(communityFollows.community_id, [...communityIds]),
+      ),
+    )
+  return new Set(rows.map(({ id }) => id))
 }

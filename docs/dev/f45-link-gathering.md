@@ -164,7 +164,7 @@ SQL は `src/links/url-rules.ts` の規則を写したものである。`gathere
 - 見出しは、トップのポスターの名前と同じ仕組みで、ページの幅いっぱいになる(F45-AC52)。サーバーが `nameWidth`(`src/site/name-width.ts`)で字の幅を数え、`widthDigits` の属性で CSS(`.poster-name`。`src/site/poster-style.ts`)に渡す。ブラウザーでは測らないので、表示のあとで動かない。
 - スライドは `SlideCard`(`components/SlideCard.tsx`)が、表紙と、話した人の名前と、「⋯」を出す(F45-AC53、F45-AC58)。何を出すかは `listedDeck`、`listedTalk`(`src/site/listed-slide.ts`)が決める。題名、行き先、表紙、色は、トップのポスターと同じ `shownDeck`、`shownTalk`(`src/site/shown-slide.ts`)から取るので、同じスライドは、どちらでも同じ色になる。表紙は、容量を減らした画像(`/covers/small/…`)である。
 - 並べ方と 1 列の枚数は `src/site/slide-list-style.ts` にあり、トップの「あたらしいスライド」と共有する。画像を選ぶための幅(`sizes`)は `src/site/slide-list-shape.ts` にある。
-- 題名の翻訳の案内([自動翻訳](../features/f50-auto-translation.md) の F50-AC147〜F50-AC150)は、見出しとスライドの間の余白に入る。案内があってもなくても、スライドは同じ高さから始まる。
+- 題名の翻訳の案内([自動翻訳](../features/f50-auto-translation.md) の F50-AC147〜F50-AC148、F50-AC274〜F50-AC275)は、見出しとスライドの間の余白に入る。案内があってもなくても、スライドは同じ高さから始まる。
 
 ### 名前を直す経路の撤去(F45-AC20)
 
@@ -207,10 +207,10 @@ Pullfrog のレビューの指摘(#738、#741、#745、#746、#751、#752)を受
 
 ### コミュニティのタブ
 
-タブは「リンク n」「スライド n」「フォロワー n」(英語は Links、Slides、Followers。F30-AC67)。リンクのタブが空のときは「まだリンクはありません。」(No links yet.)を出す。1 件ごとの見出し、「スライド n 本」、横に送る枠(6 本までと「ほか n 本」)が出る(F30-AC68)。
+タブは「リンク n」「スライド n」「フォロワー n」(英語は Links、Slides、Followers。F30-AC97)。リンクのタブが空のときは「まだリンクはありません。」(No links yet.)を出す。リンクは 1 件ごとに、トップと同じポスター(`posterOf`、`components/Poster.tsx`)で出る(F30-AC98)。
 
 - タブの URL は変えていない。リンクのタブは `/@ハンドル`、ほかは `/@ハンドル/slides`、`/@ハンドル/followers` で、タブをクエリで選ぶ URL は無い。
-- コードの中のタブの名前は `'events'` から `'links'` に替えた(`COMMUNITY_TABS`、`CommunityTabView`)。読み出し(`readCommunityTalks` の `links`)と型(`CommunityLink`)も同じである。CSS のクラス(`community-event`)は、イベントの名前のまま残している。
+- コードの中のタブの名前は `'events'` から `'links'` に替えた(`COMMUNITY_TABS`、`CommunityTabView`)。読み出し(`readCommunityTalks` の `links`)と型(`CommunityLink`)も同じである。
 
 ### 1 本の管理の文と枠
 
@@ -299,7 +299,7 @@ Pullfrog のレビューの指摘(#738、#741、#745、#746、#751、#752)を受
 | 場所 | ファイル |
 | --- | --- |
 | コミュニティの「スライド」のタブとその数 | `src/communities/page-store.ts` の `listTalkRows` |
-| プロフィールのコミュニティのタブの最近のスライド(F31-AC8) | `src/profile/communities-store.ts` |
+| プロフィールのコミュニティのタブの最近のスライド(F31-AC20) | `src/profile/communities-store.ts` |
 | お知らせ | `src/notifications/store.ts` |
 
 コミュニティのページは、D1 の問い合わせの数を増やさないように(`src/cost/per-use.test.ts`、[規模と費用](scale-cost.md))、「リンク」のタブと「スライド」のタブを 1 つの問い合わせ(`listTalkRows`)で読む。スライドと、コミュニティに入ったそのスライドのリンクの組を読む(下の「コミュニティの「リンク」のタブ」)。

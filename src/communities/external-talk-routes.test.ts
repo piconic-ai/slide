@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { withoutBfMarks } from '../site/test-bf-marks'
+import { postersOf } from '../site/test-posters'
 import { gatheringHead, gatheringSlides } from '../links/test-gathering-page'
 import {
   decks,
@@ -96,7 +97,7 @@ const change = (path: string, fields: Record<string, string>, cookie: string) =>
     env,
   )
 
-test('Given a moderator for one community, When curating its listings and then losing the role, Then only the assigned community is editable and the slides remain', async () => {
+test('Given a moderator for one community, When curating its listings and then losing the role, Then only the assigned community is editable, on the page of the gathering, and the slides remain', async () => {
   await seedCommunity(database, {
     id: 2,
     handle: 'other',
@@ -113,7 +114,7 @@ test('Given a moderator for one community, When curating its listings and then l
   for (const surface of ['/@team', '/link/connpass.com/event/123']) {
     const html = await (await get(surface, bob)).text()
     expect(html).toContain(path)
-    expect(html).toContain(edit)
+    expect(html.includes(edit), surface).toBe(surface !== '/@team')
     expect(html).not.toContain('href="/@team/edit"')
   }
   expect(
@@ -140,11 +141,10 @@ test('Given a moderator for one community, When curating its listings and then l
   expect(remaining.url).toBe('https://speaker.example/second')
 })
 
-test('F46-AC29: Given an external slide and its presenter’s post, When an admin adds, edits or clears the post, Then the reader’s link follows the saved value and old forms preserve it', async () => {
+test('F46-AC57: Given an external slide and its presenter’s post, When an admin adds, edits or clears the post, Then the reader’s link follows the saved value and old forms preserve it', async () => {
   const first = 'https://social.example/@speaker/1'
   const next = 'http://speaker.example/notice'
   const page = externalDocumentPath(fields.url)
-  const label = '発表者の投稿を見る ↗'
   expect(
     (await post({ presenterPostUrl: 'https://name:pw@example.org/post' }))
       .status,
@@ -153,15 +153,14 @@ test('F46-AC29: Given an external slide and its presenter’s post, When an admi
   const row = (await db.select().from(externalTalks).get())!
   const edit = `/communities/1/external-talks/${row.id}/edit`
   expect(await (await get(edit)).text()).toContain(`value="${first}"`)
-  for (const surface of [page, '/@team']) {
-    const html = await (await get(surface, '')).text()
-    const link = html.match(
-      /<a\b[^>]*href="https:\/\/social\.example\/@speaker\/1"[^>]*>[\s\S]*?<\/a>/u,
-    )?.[0]
-    expect(link).toContain(surface === page ? '発表者の投稿 ↗' : label)
-    expect(link).toContain('data-link-check')
-    expect(link).toContain('nofollow ugc')
-  }
+  const html = await (await get(page, '')).text()
+  const link = html.match(
+    /<a\b[^>]*href="https:\/\/social\.example\/@speaker\/1"[^>]*>[\s\S]*?<\/a>/u,
+  )?.[0]
+  expect(link).toContain('発表者の投稿 ↗')
+  expect(link).toContain('data-link-check')
+  expect(link).toContain('nofollow ugc')
+  expect(await (await get('/@team', '')).text()).not.toContain(first)
   expect((await change(edit, fields, owner)).status).toBe(303)
   expect(
     (
@@ -190,8 +189,9 @@ test('F46-AC9 F46-AC6 F46-AC18: Given a slide added by another administrator, Wh
   await db
     .insert(communityAdmins)
     .values({ community_id: 1, user_id: '2', added_at: 100 })
-  expect(await (await get('/@team', bob)).text()).toContain(
-    `href="${edit}?returnTo=%2F%40team"`,
+  const gathering = '/link/connpass.com/event/123'
+  expect(await (await get(gathering, bob)).text()).toContain(
+    `href="${edit}?returnTo=${encodeURIComponent(gathering)}"`,
   )
   const form = await get(edit, bob)
   expect(form.status).toBe(200)
@@ -248,10 +248,9 @@ test('F46-AC9 F46-AC6 F46-AC18: Given a slide added by another administrator, Wh
   for (const path of ['/@team', '/link/connpass.com/event/123']) {
     const html = await (await get(path, '')).text()
     expect(html).toContain('&lt;&amp;&gt;')
-    if (path === '/@team') {
-      expect(html).toContain('&lt;Speaker&gt;')
-      expect(html).toContain('href="https://other.example/"')
-    } else expect(html).toContain('href="/view/other.example/"')
+    // Who spoke is told on the page of the gathering.
+    expect(html.includes('&lt;Speaker&gt;'), path).toBe(path !== '/@team')
+    expect(html).toContain('href="/view/other.example/"')
     expect(html).not.toContain(fields.url)
     expect(html).not.toContain(edit)
   }
@@ -909,7 +908,7 @@ test('F45-AC39 F45-AC42: Given a normal gathering with only external slides, Whe
   expect(await publicSource()).toBe(source)
 })
 
-test('F30-AC75: Given mixed and external-only meetings, When their community opens, Then the earliest valid material orders each meeting and only hosted slides are counted', async () => {
+test('F30-AC98: Given mixed and external-only meetings, When their community opens, Then the earliest valid material orders each meeting', async () => {
   await seedPublic(database, 'hosted', 300, 'Hosted deck')
   await seedTalkLink(database, { deckId: 'hosted', url: meetingUrl })
   const other = 'https://team.connpass.com/event/456/'
@@ -921,37 +920,36 @@ test('F30-AC75: Given mixed and external-only meetings, When their community ope
       .set({ created_at: [100, 400, 200][index] })
       .where(eq(externalTalks.url, url))
   }
-  const sections = async () =>
-    (await (await get('/@team', '')).text())
-      .replace(/\s+/gu, ' ')
-      .split('<section class="community-event">')
-      .slice(1)
-  const mixed = await sections()
-  expect(mixed).toHaveLength(2)
-  expect(mixed[0]).toMatch(
-    /href="\/link\/connpass.com\/event\/456".*external.example\/2/u,
-  )
-  expect(mixed[1]).toMatch(
-    /href="\/link\/connpass.com\/event\/123".*Hosted deck/u,
-  )
+  const posters = async () =>
+    postersOf(await (await get('/@team', '')).text()).map(
+      ({ href, slides }) => [href, slides.map(({ href }) => href)] as const,
+    )
+  const [first, second] = [
+    '/link/connpass.com/event/123',
+    '/link/connpass.com/event/456',
+  ]
+  const hosted = '/@owner/hosted'
+  const external = (n: number) => `/view/external.example/${n}`
+  expect(await posters()).toEqual([
+    [second, [external(2)]],
+    [first, [hosted, external(0), external(1)]],
+  ])
   await db
     .update(externalTalks)
     .set({ url: 'bad URL' })
     .where(eq(externalTalks.created_at, 100))
-  const afterInvalid = (await sections())[0]
-  expect(afterInvalid).toContain('href="/link/connpass.com/event/123"')
-  expect(
-    afterInvalid.match(/src="\/covers\/external-talk\/\d+"/gu),
-  ).toHaveLength(1)
-  expect(afterInvalid).not.toContain('bad URL')
+  expect(await posters()).toEqual([
+    [first, [hosted, external(1)]],
+    [second, [external(2)]],
+  ])
   await db
     .update(externalTalks)
     .set({ url: 'also invalid' })
     .where(eq(externalTalks.created_at, 200))
-  expect(await sections()).toHaveLength(1)
+  expect(await posters()).toEqual([[first, [hosted, external(1)]]])
 })
 
-test('F30-AC75 F44-AC37 F44-AC38 F46-AC51 F46-AC18 F46-AC20: Given mixed and external-only meetings, When the links tab opens, Then it orders meetings by their earliest material and external slides only appear under the matching meetings and on their posters', async () => {
+test('F30-AC98 F44-AC37 F44-AC38 F46-AC54 F46-AC18 F46-AC20: Given mixed and external-only meetings, When the links tab opens, Then it orders meetings by their earliest material, and external slides stand only on the posters of their meetings', async () => {
   expect(
     await followCommunity(database, { userId: '2', communityId: 1, now: 50 }),
   ).toBe(true)
@@ -985,14 +983,18 @@ test('F30-AC75 F44-AC37 F44-AC38 F46-AC51 F46-AC18 F46-AC20: Given mixed and ext
     const html = (await response.text()).replace(/\s+/gu, ' ')
     expect(html).toContain('リンク <span class="count">2</span>')
     expect(html).toContain('スライド <span class="count">1</span>')
-    const sections = html.split('<section class="community-event">').slice(1)
-    expect(sections).toHaveLength(2)
-    expect(sections[0]).toContain('href="/link/connpass.com/event/456"')
-    expect(sections[0].match(/class="deck-card"/gu)).toHaveLength(1)
-    expect(sections[0]).toContain('Only external')
-    expect(sections[1].match(/class="deck-card"/gu)).toHaveLength(3)
-    expect(sections[1].match(/<ul class="deck-grid"/gu)).toHaveLength(1)
-    expect(sections[1]).toMatch(/Hosted deck.*First external.*Second external/u)
+    expect(
+      postersOf(html).map(({ href, slides }) => [
+        href,
+        slides.map(({ name }) => name),
+      ]),
+    ).toEqual([
+      ['/link/connpass.com/event/456', ['Only external']],
+      [
+        '/link/connpass.com/event/123',
+        ['Hosted deck', 'First external', 'Second external'],
+      ],
+    ])
     expect(fetch).not.toHaveBeenCalled()
   } finally {
     fetch.mockRestore()
@@ -1022,7 +1024,7 @@ test('F30-AC75 F44-AC37 F44-AC38 F46-AC51 F46-AC18 F46-AC20: Given mixed and ext
 })
 
 test.each(['mute', 'block'])(
-  'F30-AC38 F30-AC75: Given an external slide at a shared meeting, When a reader uses %s on the only local presenter, Then only its card and count change and both meetings keep their order',
+  'F30-AC38 F30-AC98: Given an external slide at a shared meeting, When a reader uses %s on the only local presenter, Then only its card and count change and both meetings keep their order',
   async (action) => {
     await seedCommunity(database, {
       id: 2,
@@ -1053,11 +1055,11 @@ test.each(['mute', 'block'])(
         ).kind,
       ).toBe('added')
     }
-    const order = (html: string) =>
-      [
-        ...html.matchAll(/<h2><a href="\/link\/connpass.com\/event\/(\d+)"/gu),
-      ].map((match) => match[1])
-    const expectedOrder = ['456', '123']
+    const order = (html: string) => postersOf(html).map(({ href }) => href)
+    const expectedOrder = [
+      '/link/connpass.com/event/456',
+      '/link/connpass.com/event/123',
+    ]
     expect(order(await (await get('/@second', '')).text())).toEqual(
       expectedOrder,
     )
@@ -1069,7 +1071,6 @@ test.each(['mute', 'block'])(
     expect(html).toContain('スライド <span class="count">0</span>')
     expect(order(html)).toEqual(expectedOrder)
     expect(html.match(/aria-label="&lt;Talk&gt;"/gu)).toHaveLength(2)
-    expect(html).not.toContain('community-event-count')
     await db.delete(externalTalks)
     expect(await (await get('/@second', bob)).text()).toContain(
       'まだリンクはありません。',
@@ -1084,7 +1085,7 @@ test.each([
   { path: '/', external: 'added before publication', unpublished: false },
   { path: '/', external: 'added after publication', unpublished: true },
 ])(
-  'F30-AC75 F45-AC10: Given event and article links at $path with external slides $external and unpublished=$unpublished, When a reader opens the community, Then the meeting heading matches its link page',
+  'F30-AC98 F45-AC10: Given event and article links at $path with external slides $external and unpublished=$unpublished, When a reader opens the community, Then the meeting heading matches its link page',
   async ({ path, external, unpublished }) => {
     const url = 'https://group.example' + path
     await db.insert(communityLinks).values({
@@ -1117,10 +1118,9 @@ test.each([
       await database.exec("UPDATE events SET name='Old event title'")
       await database.exec('UPDATE decks SET public_deployment_id=NULL')
     }
-    const tab = await (await get('/@team', '')).text()
-    const entry = tab.match(/<h2><a href="([^"]+)">([^<]+)<\/a><\/h2>/u)
-    expect(entry?.[1]).toMatch(/^\/link\/group\.example/u)
-    const response = await get(entry![1], '')
+    const [entry] = postersOf(await (await get('/@team', '')).text())
+    expect(entry?.href).toMatch(/^\/link\/group\.example/u)
+    const response = await get(entry!.href!, '')
     const page =
       response.status === 301
         ? await (await get(response.headers.get('location')!, '')).text()
@@ -1129,12 +1129,12 @@ test.each([
     expect(heading).toBe(
       unpublished ? 'group.example ' + url : 'Conference event',
     )
-    expect(entry?.[2]).toBe(heading)
+    expect(entry?.name).toBe(heading)
   },
 )
 
 test.each(['gathering', 'community'] as const)(
-  'F46-AC19 F46-AC33: Given a root event with slides retained by the %s membership, When following the full list or a report link, Then every slide remains accessible until its source community loses the meeting',
+  'F46-AC19 F46-AC54: Given a root event with slides retained by the %s membership, When following the poster or a report link, Then every slide remains accessible until its source community loses the meeting',
   async (entry) => {
     const bare = 'https://group.example/'
     const www = 'https://www.group.example/'
@@ -1176,10 +1176,11 @@ test.each(['gathering', 'community'] as const)(
     const full = await (await get(gathering, bob)).text()
     expect(full).toContain('/view/slides.example/Delta')
     expect(full).toContain(`href="${path}"`)
-    const preview = await (await get(tab, bob)).text()
-    expect(preview).toContain(`href="${gathering}">ほか 1 本`)
-    expect(preview).toContain(`href="${path}"`)
-    expect(preview).not.toContain('https://slides.example/Delta')
+    const [poster] = postersOf(await (await get(tab, bob)).text())
+    expect(poster?.href).toBe(gathering)
+    expect(poster?.slides.map(({ name }) => name)).toEqual(
+      expect.arrayContaining(['Alpha', 'Bravo', 'Charlie', 'Delta']),
+    )
     expect.soft((await get(path, bob)).status).toBe(200)
     expect
       .soft((await change(path, { reason: 'rights' }, bob)).status)
@@ -1233,6 +1234,13 @@ test('F46-AC14 F46-AC15: Given a saved Speaker Deck player, When the admin edits
   expect(community.headers.get('Content-Security-Policy')).not.toContain(
     'frame-src',
   )
+  // A cover without a small copy is read from the site of the slides themselves.
+  const images = (page: Response) =>
+    /img-src ([^;]*)/.exec(page.headers.get('Content-Security-Policy')!)![1]
+  expect(images(community).split(' ')).toContain('https:')
+  expect(images(await get('/@team/slides', '')).split(' ')).not.toContain(
+    'https:',
+  )
   expect(await community.text()).toContain(
     `href="${externalDocumentPath(url)}"`,
   )
@@ -1283,7 +1291,7 @@ test('F46-AC1: Given a return URL outside the gathering pages, When the slide is
   )
 })
 
-test('F46-AC32 F46-AC33 F46-AC46: Given four listed slides, When using either list, Then the preview has three, the gathering has all four, and only the listing admin can edit or delete', async () => {
+test('F46-AC58 F46-AC54: Given four listed slides, When the gathering and its community open, Then both have all four, and on the gathering alone everyone can report one and only the listing admin edit or delete it', async () => {
   const gathering = '/link/connpass.com/event/123'
   for (const title of ['One', 'Two', 'Three', 'Four'])
     expect(
@@ -1295,33 +1303,30 @@ test('F46-AC32 F46-AC33 F46-AC46: Given four listed slides, When using either li
     .where(eq(externalTalks.title, 'Two'))
     .get())!
   const base = `/communities/1/external-talks/${row.id}`
-  const preview = await (await get('/@team')).text()
-  expect(preview).toContain('ほか 1 本')
-  expect(preview).not.toContain('https://slides.example/Four')
-  expect(preview).toContain(`href="${gathering}">ほか 1 本`)
-  const all = await (await get(gathering)).text()
-  for (const [html, source, size, item, covers] of [
-    [all, gathering, 4, '<li class="timeline-card-body"', '/covers/small/480'],
-    [preview, '/@team', 3, '<li class="deck-card">', '/covers'],
-  ] as const) {
-    const items = withoutBfMarks(html).split(item).slice(1)
-    expect(items).toHaveLength(size)
-    expect(html.split(`src="${covers}/external-talk/`)).toHaveLength(size + 1)
-    const markup = items.find((part) =>
-      part.includes('href="/view/slides.example/Two"'),
-    )!
-    const menu = markup.split('<details')[1].split('</details>')[0]
-    for (const action of ['edit', 'remove'])
-      expect(menu).toContain(
-        `href="${base}/${action}?returnTo=${encodeURIComponent(source)}"`,
-      )
-    expect(markup).not.toContain('data-external-player=')
-    for (const cookie of ['', bob]) {
-      const visitor = await (await get(source, cookie)).text()
-      expect(visitor).not.toContain(base + '/edit')
-      expect(visitor).not.toContain(base + '/remove')
-      expect(visitor).toContain('/reports/external/' + row.id)
-    }
+  const report = '/reports/external/' + row.id
+  const menuOf = async (cookie: string) => {
+    const slides = gatheringSlides(await (await get(gathering, cookie)).text())
+    expect(slides.map(({ name }) => name)).toEqual([
+      'One',
+      'Two',
+      'Three',
+      'Four',
+    ])
+    return slides[1]?.menu?.map(({ href }) => href)
+  }
+  const returning = '?returnTo=' + encodeURIComponent(gathering)
+  expect(await menuOf(owner)).toEqual([
+    `${base}/edit${returning}`,
+    `${base}/remove${returning}`,
+    report,
+  ])
+  expect(await menuOf(bob)).toEqual([report])
+  expect(await menuOf('')).toEqual([report])
+  for (const cookie of [owner, bob, '']) {
+    const page = await (await get('/@team', cookie)).text()
+    expect(postersOf(page)[0]?.slides).toHaveLength(4)
+    expect(page).not.toContain(base)
+    expect(page).not.toContain(report)
   }
   const from = '?returnTo=' + encodeURIComponent(gathering)
   expect((await get(base + '/remove' + from, bob)).status).toBe(404)
@@ -1341,12 +1346,14 @@ test('F46-AC32 F46-AC33 F46-AC46: Given four listed slides, When using either li
     (await change(base + '/remove' + from, {}, owner)).headers.get('Location'),
   ).toBe(gathering)
   const refreshed = await (await get('/@team')).text()
-  expect(refreshed).toContain('https://slides.example/Four')
-  expect(refreshed).not.toContain('ほか 1 本')
-  expect(refreshed).not.toContain('Corrected')
+  expect(postersOf(refreshed)[0]?.slides.map(({ name }) => name)).toEqual([
+    'One',
+    'Three',
+    'Four',
+  ])
 })
 
-test('F46-AC32: Given a gathering containing only one external slide, When the admin removes it, Then they return to the community', async () => {
+test('F46-AC58: Given a gathering containing only one external slide, When the admin removes it, Then they return to the community', async () => {
   await post()
   const row = (await db.select().from(externalTalks).get())!
   const base = `/communities/1/external-talks/${row.id}`

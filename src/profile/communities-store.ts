@@ -15,6 +15,7 @@ import { notBlockedBy } from '../blocks/store'
 import type { CommunityTalk } from '../communities/community'
 import { countPeopleQuery } from '../follows/store'
 import { deckInCommunity } from '../communities/store'
+import { chosenColoursSchema } from '../decks/chosen-colours'
 import { deckSlugSchema } from '../decks/deck-id'
 import { notMutedBy } from '../mutes/store'
 import { notHidden } from '../publication/takedown-store'
@@ -173,7 +174,10 @@ export async function listProfileCommunities(
     }))
 }
 
-export type ProfileCommunityTalk = Omit<CommunityTalk, 'avatarUrl'>
+export type ProfileCommunityTalk = Omit<
+  CommunityTalk,
+  'avatarUrl' | 'authorName'
+>
 
 const talkRow = z.object({
   communityId: z.number().int(),
@@ -184,6 +188,7 @@ const talkRow = z.object({
   publishedAt: z.number().int(),
   deploymentId: z.string(),
   coverPath: z.string().nullable(),
+  colours: chosenColoursSchema,
 })
 
 // When a deck was first published; a deck published before the column was
@@ -213,7 +218,7 @@ export async function listRecentCommunityTalks(
   )
   const rows = await drizzle(database).all(sql`
     SELECT communityId, deckId, handle, slug, title, publishedAt,
-      deploymentId, coverPath
+      deploymentId, coverPath, colours
     FROM (
       SELECT *, ROW_NUMBER() OVER (PARTITION BY communityId
         ORDER BY publishedAt DESC, handle, slug) AS rank
@@ -222,7 +227,7 @@ export async function listRecentCommunityTalks(
           ${decks.id} AS deckId, ${accounts.handle} AS handle,
           ${decks.slug} AS slug, ${deployments.title} AS title,
           ${publishedAt} AS publishedAt, ${deployments.id} AS deploymentId,
-          ${deployments.cover_path} AS coverPath
+          ${deployments.cover_path} AS coverPath, ${decks.colours} AS colours
         FROM ${communities}
         JOIN ${decks} ON ${deckInCommunity(communities.id)}
         JOIN ${accounts} ON ${accounts.user_id} = ${decks.owner_user_id}

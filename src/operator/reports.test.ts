@@ -201,9 +201,9 @@ test('F46-AC19: Given a visible external slide, When a reader selects a reason, 
       }),
       env,
     )
-  for (const page of ['/@team', '/link/connpass.com/event/123']) {
-    expect(await (await get(page)).text()).toContain(`href="${path}"`)
-  }
+  expect(await (await get('/link/connpass.com/event/123')).text()).toContain(
+    `href="${path}"`,
+  )
   expect((await get(path, '')).status).toBe(401)
   expect((await submit('rights', '', '')).status).toBe(401)
   expect(

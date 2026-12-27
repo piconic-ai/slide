@@ -3,8 +3,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { z } from 'zod'
 import { communities, communityFollows, handles } from '../db/schema'
 import { handleSchema } from '../share/handle'
-import { COMMUNITY_COLORS } from '../site/cover-pattern'
-import type { ListedCommunity } from './community-card'
+import type { ListedCommunity } from './community'
 
 /** A community that stands holds a handle; one being deleted may not. */
 const holdsHandle = and(
@@ -16,10 +15,7 @@ const listedRow = z.object({
   id: z.number().int().positive(),
   handle: handleSchema,
   name: z.string(),
-  description: z.string(),
-  color: z.enum(COMMUNITY_COLORS),
   logoAt: z.number().int().nullable(),
-  coverAt: z.number().int().nullable(),
 })
 
 /**
@@ -41,10 +37,7 @@ export async function listNewCommunities(
       id: communities.id,
       handle: handles.handle,
       name: communities.name,
-      description: communities.description,
-      color: communities.color,
       logoAt: communities.logo_at,
-      coverAt: communities.cover_at,
     })
     .from(communities)
     .innerJoin(handles, holdsHandle)
