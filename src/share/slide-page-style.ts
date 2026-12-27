@@ -601,7 +601,17 @@ export const slidePageStyle = html`<style>
     .slide-words {
       --slide: calc(100cqi + 2 * var(--pad));
       --edge: var(--pad);
-      --clear: 16px;
+      --clear: 12px;
+    }
+    /* On most phones there is room beside the disc for seven letters of this size,
+       and so for most phrases: a larger title is cut within them. */
+    .slide-words .viewer-title h1 {
+      font-size: 21px;
+      line-height: 1.4;
+    }
+    /* Higher up, where the disc is widest. */
+    .slide-page:not(:has(> .viewer-nav)) > .slide-words {
+      --clear: 8px;
     }
     /* It would begin a line of its own. */
     .slide-words .viewer-event-dot {
