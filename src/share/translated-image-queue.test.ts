@@ -11,7 +11,7 @@ function card(id: number, top = 0) {
     url: src.replace('/covers/', '/covers/en/'),
     complete: true,
     naturalWidth: 100,
-    parentElement: {},
+    parentElement: { dataset: {} },
     after: vi.fn(),
     matches: () => true,
     closest: () => null,
