@@ -303,7 +303,32 @@ test('F48-AC114, F48-AC119, F48-AC122, F48-AC137: Given notes on many pages, or 
     await expect.poll(width).toBe(800)
     await page.keyboard.press('Escape')
     await expect.poll(width).toBe(932)
-    await bringOut(page)
+    // The sheet is there at once, and under the slides for as long as they are on
+    // their way out of its place.
+    const seen = await page.evaluate(async () => {
+      document.querySelector<HTMLElement>('.sticky-trigger')!.click()
+      await new Promise(requestAnimationFrame)
+      const slides = document.querySelector('.stage')!
+      const sheet = document.querySelector('.note-sheet')!
+      const moves = document.getAnimations()
+      for (const move of moves) move.pause()
+      return [30, 230].map((at) => {
+        for (const move of moves) move.currentTime = at
+        const { left, top, height } = sheet.getBoundingClientRect()
+        const { right } = slides.getBoundingClientRect()
+        const [upper] = document.elementsFromPoint(
+          (left + right) / 2,
+          top + height / 3,
+        )
+        for (const move of moves) if (at === 230) move.finish()
+        return { isOver: right > left, isSlides: slides.contains(upper!) }
+      })
+    })
+    expect(seen).toEqual([
+      { isOver: true, isSlides: true },
+      { isOver: false, isSlides: false },
+    ])
+    await expect.poll(width).toBe(800)
     await page.keyboard.type('はじめの 1 枚')
     await page.keyboard.press('Enter')
     const memo = here(page).locator('.marker')

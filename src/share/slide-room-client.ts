@@ -21,7 +21,9 @@ export function moveSlides(
   }
   const { slides, discs, row, words } = parts
   const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (!slides || !discs || isCalm) return change()
+  // A frame that fills the window from where it stands would move with them.
+  const isFull = page.querySelector('[data-pseudo-fullscreen]') !== null
+  if (!slides || !discs || isCalm || isFull) return change()
   const from = slides.getBoundingClientRect()
   const rowFrom = row?.getBoundingClientRect().width
   for (const animation of moving) animation.cancel()
@@ -43,8 +45,9 @@ export function moveSlides(
   ) => {
     if (part) moving.push(part.animate([first, last], { ...SET, ...more }))
   }
-  // Between two pixels the black of their frame would show at the sides.
-  const whole = { transformOrigin: '0 0', clipPath: 'inset(0 1px)' }
+  // Between two pixels the black of their frame would show at the sides. The sheet
+  // that one writes on is out at once, and is seen from under them as they make way.
+  const whole = { transformOrigin: '0 0', clipPath: 'inset(0 1px)', zIndex: 3 }
   move(
     slides,
     { transform: `${shift('left', 'top')} ${scale}`, ...whole },

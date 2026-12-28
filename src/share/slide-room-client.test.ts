@@ -22,7 +22,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 /** The page of some slides, whose parts say where they are and take a motion. */
-function pageOf(first: Rect, { hasRow = true } = {}) {
+function pageOf(first: Rect, { hasRow = true, isFull = false } = {}) {
   let at = first
   const cancel = vi.fn()
   const part = () => ({
@@ -34,6 +34,7 @@ function pageOf(first: Rect, { hasRow = true } = {}) {
     '.slide-discs': part(),
     '.viewer-nav': hasRow ? part() : null,
     '.slide-words': part(),
+    '[data-pseudo-fullscreen]': isFull ? {} : null,
   }
   const page = {
     querySelector: (selector: keyof typeof parts) => parts[selector],
@@ -48,7 +49,7 @@ test('F48-AC137: Given slides that make room for notes, When they do, Then they 
   const { page, parts, to } = pageOf(WIDE)
   const notes = { animate: vi.fn(() => ({ cancel: vi.fn() })) }
   moveSlides(page, to(NARROW), notes as unknown as Element)
-  const whole = { transformOrigin: '0 0', clipPath: 'inset(0 1px)' }
+  const whole = { transformOrigin: '0 0', clipPath: 'inset(0 1px)', zIndex: 3 }
   expect(parts['.stage'].animate).toHaveBeenCalledExactlyOnceWith(
     [
       { transform: 'translate(34px, 0px) scale(1.165)', ...whole },
@@ -113,13 +114,14 @@ test('F48-AC137: Given slides on their way, When the place is closed again, Then
   ])
 })
 
-test('F48-AC137: Given a reader who wants no motion, or a screen on which the slides keep their size, When the place opens, Then it is there at once', () => {
-  for (const [calm, next] of [
-    [true, NARROW],
-    [false, WIDE],
+test('F48-AC137: Given a reader who wants no motion, slides that keep their size, or some that fill the window, When the place opens, Then it is there at once', () => {
+  for (const [calm, next, isFull] of [
+    [true, NARROW, false],
+    [false, WIDE, false],
+    [false, NARROW, true],
   ] as const) {
     isCalm = calm
-    const { page, parts, to, at } = pageOf(WIDE)
+    const { page, parts, to, at } = pageOf(WIDE, { isFull })
     moveSlides(page, to(next), null)
     expect(at()).toBe(next)
     expect(parts['.stage'].animate).not.toHaveBeenCalled()
