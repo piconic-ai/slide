@@ -290,6 +290,12 @@ test('F48-AC114, F48-AC119, F48-AC122, F48-AC137: Given notes on many pages, or 
         ...(window as unknown as { widthsSeen: Set<number> }).widthsSeen,
       ]),
     ).toEqual([932])
+    // The sheet has the room for itself.
+    await bringOut(page)
+    await expect.poll(() => widthOf(page)).toBe(800)
+    expect(await page.locator('.papers').isVisible()).toBe(false)
+    await page.keyboard.press('Escape')
+    await expect.poll(() => widthOf(page)).toBe(932)
     await choose('付箋を出す')
     await expect.poll(() => widthOf(page)).toBe(800)
     expect(await page.locator('.papers').isVisible()).toBe(true)

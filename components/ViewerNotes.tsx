@@ -117,7 +117,7 @@ export function ViewerNotes(props: {
     <ul
       className="papers"
       aria-label={t.yours}
-      hidden={!isOut() || notes().length === 0}
+      hidden={!isOut() || isAway() || notes().length === 0}
       ref={mount}
     >
       {notes().map((note) => (

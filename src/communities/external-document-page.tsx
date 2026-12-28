@@ -91,25 +91,29 @@ const fallbackText = {
   },
 }
 
-/** Its notes can be put away where there is this menu, and else they stay (F48-AC122). */
-const hasMenu = (view: DocumentView) => Boolean(view.disputePath)
+/** Slides that only a community has listed have no menu, and their notes stay (F47-AC64). */
+const canPutAway = ({ author }: DocumentView) => 'handle' in author
 
-function disputeMenu({ disputePath: path, sticky }: DocumentView, lang: Lang) {
-  if (!path) return null
+function moreMenu(view: DocumentView, lang: Lang) {
+  const { disputePath: path } = view
+  const notes = canPutAway(view) ? view.sticky?.notes : null
+  if (!path && !notes) return null
   return (
     <MoreMenu lang={lang}>
-      {sticky?.notes && (
+      {notes && (
         <NotesAway
           __instanceId="NotesAway_external"
           lang={lang}
-          hasNotes={sticky.notes.length > 0}
+          hasNotes={notes.length > 0}
         />
       )}
-      <a href={path}>
-        {lang === 'ja'
-          ? 'この資料の作者として異議を申し立てる'
-          : 'Dispute authorship of this document'}
-      </a>
+      {path && (
+        <a href={path}>
+          {lang === 'ja'
+            ? 'この資料の作者として異議を申し立てる'
+            : 'Dispute authorship of this document'}
+        </a>
+      )}
     </MoreMenu>
   )
 }
@@ -203,7 +207,7 @@ function documentActions(view: DocumentView, lang: Lang) {
           lang={lang}
         />
       )}
-      {disputeMenu(view, lang)}
+      {moreMenu(view, lang)}
     </div>
   )
 }
@@ -290,14 +294,14 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
                 slide={null}
                 page={null}
                 first={[...notes]}
-                canPutAway={hasMenu(view)}
+                canPutAway={canPutAway(view)}
                 {...notesOf(view)}
               />
             )}
           </>
         ),
         hasNotes: Boolean(notes?.length),
-        canPutAway: hasMenu(view),
+        canPutAway: canPutAway(view),
         words: (
           <>
             {view.description && (
