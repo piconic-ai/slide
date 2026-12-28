@@ -284,6 +284,28 @@ test('F48-AC119, F48-AC140: Given a note that was deleted beside the slides, Whe
   ])
 })
 
+test('F48-AC119: Given a memo that was emptied, When its note is deleted beside the slides before that is kept, and had back, Then the card has it as it was', async () => {
+  const c = card(noteOf('Memo'))
+  c.write('')
+  c.beside('a', true)
+  c.beside('a', false)
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(c.text()).toBe('Memo')
+  expect(c.deps.remove).not.toHaveBeenCalled()
+})
+
+test('F48-AC140: Given a new memo whose answer was lost, When its note was deleted elsewhere before one writes on, Then the card says so, and makes a new one with the next letter', async () => {
+  const c = card()
+  c.deps.save.mockResolvedValueOnce({ kind: 'gone' })
+  c.write('Memo')
+  await c.keep()
+  expect(c.says()).toBe('gone')
+  expect(c.deps.gone).not.toHaveBeenCalled()
+  c.write('Memo!')
+  await c.keep()
+  expect(c.sent().at(-1)).toEqual(['new', 'Memo!'])
+})
+
 test('F48-AC140: Given a memo that does not fit, When another tab writes on its note, and that is deleted beside the slides and had back, Then all that was written is still on the card, and goes with the other once it fits', async () => {
   const c = card(noteOf('Memo'))
   c.write('a'.repeat(301))

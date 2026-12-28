@@ -151,23 +151,51 @@ test('F48-AC140: Given a service that has another memo, When a new one or a chan
   ])
 })
 
-test('F48-AC140: Given a memo that was kept and whose answer was lost, When one writes on and sends it, Then it goes on in that note, and is no conflict', async () => {
+test('F48-AC140: Given memos that were kept and whose answers were lost, When one writes on and sends it, Then it goes on in that note, but not in one of another page that says the same', async () => {
   const { keep } = keeper()
-  answering(() => Promise.reject(new TypeError('offline')))
-  expect(await keep(NEW)).toEqual({ kind: 'failed' })
-  const fetched = answering(() =>
-    fetched.mock.calls.length === 1
-      ? Response.json({ note: kept }, { status: 409 })
-      : Response.json({ note: { ...kept, note: 'Memo, and more' } }),
+  let there = 'A'
+  const conflict = () =>
+    Response.json({ note: { ...kept, note: there } }, { status: 409 })
+  const lost = () => Promise.reject(new TypeError('offline'))
+  answering(lost)
+  expect(await keep(NEW, 'A')).toEqual({ kind: 'failed' })
+
+  // The note is there, and so is what is written into it next. Neither is told.
+  let fetched = answering(() =>
+    fetched.mock.calls.length === 1 ? conflict() : lost(),
   )
-  expect(await keep(NEW, 'Memo, and more')).toMatchObject({
-    kind: 'saved',
-    note: { id: 'a', note: 'Memo, and more' },
-  })
+  expect(await keep(NEW, 'AB')).toEqual({ kind: 'failed' })
   expect(sent(fetched)).toEqual([
-    ['POST', '/notes', { note: 'Memo, and more', page: 3 }],
-    ['PATCH', '/api/sticky-notes/a', { note: 'Memo, and more', was: 'Memo' }],
+    ['POST', '/notes', { note: 'AB', page: 3 }],
+    ['PATCH', '/api/sticky-notes/a', { note: 'AB', was: 'A' }],
   ])
+  there = 'AB'
+
+  fetched = answering(conflict)
+  expect(await keep({ kind: 'new', page: 4 }, 'Mine')).toMatchObject({
+    kind: 'there',
+    note: { note: 'AB' },
+  })
+  expect(fetched).toHaveBeenCalledOnce()
+
+  fetched = answering(() =>
+    fetched.mock.calls.length === 1
+      ? conflict()
+      : Response.json({ note: { ...kept, note: 'ABC' } }),
+  )
+  expect(await keep(NEW, 'ABC')).toMatchObject({
+    kind: 'saved',
+    note: { id: 'a', note: 'ABC' },
+  })
+  expect(sent(fetched).at(-1)).toEqual([
+    'PATCH',
+    '/api/sticky-notes/a',
+    { note: 'ABC', was: 'AB' },
+  ])
+
+  // It was told of that one: what is there from now on is of somebody else.
+  answering(conflict)
+  expect(await keep(NEW, 'ABCD')).toMatchObject({ kind: 'there' })
 })
 
 test('F48-AC119: Given a page whose note is being deleted, When a new one is kept there, Then the old one is gone first, or it would be in the way', async () => {

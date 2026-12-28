@@ -43,8 +43,11 @@ export const noteNow = (viewer: Viewer, id: string) => ask(viewer, { id })
 export const tellGone = (viewer: Viewer, id: string) =>
   viewer?.dispatchEvent(new CustomEvent('sticky-note-gone', { detail: { id } }))
 
-/** What was sent and got no answer. The service may have kept it all the same. */
-const unanswered = new Set<string>()
+/**
+ * What was sent for a page, or for a note, and got no answer. The service may have kept
+ * it all the same.
+ */
+const unanswered = new Map<string | number | null, Set<string>>()
 
 /** Keeps what was written, unless the service has a memo that nobody saw here. */
 export async function keepNote(
@@ -59,13 +62,21 @@ export async function keepNote(
   // What is being deleted on the page is there until it is gone.
   const going = sheet.kind === 'new' && deletes.pendingOnPage(sheet.page)
   if (going) await deletes.commitNow(going.id)
-  const result = await saveSheet(target, sheet, text)
-  if (result.kind === 'failed') unanswered.add(text)
-  if (result.kind !== 'there' || !unanswered.has(result.note.note))
-    return result
-  // That one is from here, and only the answer to it was lost.
-  const { id, page, note } = result.note
-  return saveSheet(target, { kind: 'edit', id, page, was: note }, text)
+  const place = sheet.kind === 'edit' ? sheet.id : sheet.page
+  const sent = unanswered.get(place) ?? new Set()
+  let result = await saveSheet(target, sheet, text)
+  if (result.kind === 'there' && sent.has(result.note.note)) {
+    // That one is from here, and only the answer to it was lost.
+    const { id, page, note } = result.note
+    result = await saveSheet(
+      target,
+      { kind: 'edit', id, page, was: note },
+      text,
+    )
+  }
+  if (result.kind === 'failed') unanswered.set(place, sent.add(text))
+  if (result.kind === 'saved') unanswered.delete(place)
+  return result
 }
 
 /** What the service is asked: a new note, or another memo for one that is there. */

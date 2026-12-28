@@ -95,7 +95,7 @@ export function createCardMemo<Timer>(deps: {
         // What is written on from here is a new note. The card may go without that.
         kept = null
         isLost = true
-        deps.gone(was!.id)
+        if (was) deps.gone(was.id)
         return stop('gone')
       default:
         return stop(
@@ -178,7 +178,9 @@ export function createCardMemo<Timer>(deps: {
       if (!isOut) return
       if (kept && isRemoved(kept.id)) {
         deps.cancel(pause)
-        const had = { note: kept, text: deps.memo.get(), isKept: isKept() }
+        const text = deps.memo.get()
+        // To empty the memo was to delete the note as well.
+        const had = { note: kept, text, isKept: isKept() || !text.trim() }
         begin(null)
         taken = had
         return
