@@ -26,8 +26,14 @@ export function connectNotesTab(
     tell.choose(true)
   }
   // The room for the notes is another in a window that is turned, and under a title that
-  // comes in another language, or with a line that says so.
-  const changed = () => page?.hasAttribute(NOTES_TAB) && placeAgain(row, page)
+  // comes in another language, or with a line that says so. Once that is laid out.
+  let frame = 0
+  const changed = () => {
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(() => {
+      if (page?.hasAttribute(NOTES_TAB)) placeAgain(row, page)
+    })
+  }
   const over = new ResizeObserver(changed)
   const parts = page?.querySelectorAll('.slide-head > :not(.papers)') ?? []
   for (const part of parts) over.observe(part)
@@ -36,6 +42,7 @@ export function connectNotesTab(
   window.addEventListener('resize', changed)
   return () => {
     over.disconnect()
+    cancelAnimationFrame(frame)
     viewer?.removeEventListener('viewer-notes-changed', counted)
     viewer?.removeEventListener('viewer-note-stuck', stuck)
     window.removeEventListener('resize', changed)
@@ -72,14 +79,15 @@ const hasTabs = (row: HTMLElement) => row.getClientRects().length > 0
  * Places the notes under the title. The slides go to the upper edge of the window where
  * the notes would else go on below the lower one, and stay in sight while one reads them.
  */
-function place(page: HTMLElement) {
+function place(page: HTMLElement, isAtOnce = false) {
   if (!giveHeight(page)) return
   // Not where they were before: a page that is lower now has moved by itself.
   const slides = topOf(page, '.stage')
   const notes = page.querySelector('.papers')?.getBoundingClientRect()
   const isCut = notes !== undefined && notes.bottom > window.innerHeight
   if (slides === 0 || (slides > 0 && !isCut)) return
-  const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const isCalm =
+    isAtOnce || matchMedia('(prefers-reduced-motion: reduce)').matches
   window.scrollBy({ top: slides, behavior: isCalm ? 'auto' : 'smooth' })
 }
 
@@ -90,7 +98,7 @@ function place(page: HTMLElement) {
 function placeAgain(row: HTMLElement, page: HTMLElement) {
   if (!hasTabs(row)) page.setAttribute(NOTES_TAB, '')
   else if (page.getAttribute(NOTES_TAB) === 'scroll') giveHeight(page)
-  else place(page)
+  else place(page, true)
 }
 
 /** Shows the notes in the place of the words under the slides, or the words again (F48-AC154). */

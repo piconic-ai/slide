@@ -386,6 +386,10 @@ export const slideNotesStyle = html`<style>
         > .slide-head {
         min-height: calc(100lvh - var(--slide) * 9 / 16 - var(--below));
       }
+      /* Safari shows more of the page than that, behind its bar. */
+      .slide-page[data-notes-tab] > .slide-words > .slide-head {
+        box-shadow: 0 100px var(--slide-reader);
+      }
       /* They are moved in the height that is left under the title, so the slides stay
          in sight, and from their end on the page is (notes-tab-client.ts). */
       .slide-page[data-notes-tab='scroll'] .papers {

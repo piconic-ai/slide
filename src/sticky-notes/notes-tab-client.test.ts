@@ -24,6 +24,11 @@ beforeEach(() => {
     'window',
     Object.assign(new EventTarget(), { innerHeight: 664, scrollBy }),
   )
+  vi.stubGlobal('requestAnimationFrame', (draw: () => void) => {
+    draw()
+    return 1
+  })
+  vi.stubGlobal('cancelAnimationFrame', vi.fn())
   vi.stubGlobal('matchMedia', () => ({ matches: isCalm }))
   // What the stylesheet leaves under the title.
   vi.stubGlobal('getComputedStyle', ({ left }: { left: () => number }) => ({
@@ -159,7 +164,7 @@ test('F48-AC154: Given a tablet with the notes chosen, When it is turned to wher
   expect(tab()).toBe('scroll')
   expect(scrollBy).toHaveBeenCalledExactlyOnceWith({
     top: -20,
-    behavior: 'smooth',
+    behavior: 'auto',
   })
 })
 
