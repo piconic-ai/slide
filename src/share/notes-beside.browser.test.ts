@@ -268,23 +268,27 @@ test('F48-AC153, F48-AC159, F48-AC160, F48-AC155, F48-AC157, F48-AC130: Given a 
     )
     const words = page.locator('.slide-about')
     const place = page.locator('.papers')
+    /** What the tabs leave as it is: where it is from the slides on, and its colours. */
     const aboveNotes = () =>
       page.evaluate(() => {
         const rect = (part: string) =>
           document.querySelector(part)!.getBoundingClientRect()
-        const stage = rect('.stage')
-        const relative = (part: string) => {
-          const { x, y, width, height } = rect(part)
-          return [x - stage.x, y - stage.y, width, height].map(Math.round)
-        }
+        const slides = rect('.stage')
+        const places = ['.viewer-nav', '.viewer-title', '.notes-tabs'].map(
+          (part) => {
+            const { x, y, width, height } = rect(part)
+            const place = [x - slides.x, y - slides.y, width, height]
+            return [part, ...place.map(Math.round)]
+          },
+        )
+        const styleOf = (part: string, pseudo?: string) =>
+          getComputedStyle(document.querySelector(part)!, pseudo)
+        const disc = styleOf('.slide-discs', '::after')
         return {
-          nav: relative('.viewer-nav'),
-          title: relative('.viewer-title'),
-          tabs: relative('.notes-tabs'),
-          discs: relative('.slide-discs'),
-          backgrounds: ['.viewer-nav', '.slide-head'].map(
-            (part) =>
-              getComputedStyle(document.querySelector(part)!).backgroundColor,
+          places,
+          disc: [disc.left, disc.top, disc.width, disc.backgroundColor],
+          grounds: ['.viewer-nav', '.slide-head'].map(
+            (part) => styleOf(part).backgroundColor,
           ),
         }
       })
