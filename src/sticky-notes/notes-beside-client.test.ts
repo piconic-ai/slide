@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { framePageNavigation } from '../share/frame-page-navigation-client'
+import { moveSlides } from '../share/slide-room-client'
 import {
   bringIntoView,
   connectNotes,
@@ -10,6 +11,7 @@ import type { ViewerNote } from './viewer-list'
 import { watchPageInView, watchViewerNotes } from './viewer-notes-client'
 
 vi.mock('../share/frame-page-navigation-client')
+vi.mock('../share/slide-room-client')
 vi.mock('./viewer-notes-client')
 afterEach(() => {
   vi.useRealTimers()
@@ -79,17 +81,24 @@ test('F48-AC114: Given a page that opens, or a device that shows no motion, When
   ])
 })
 
-test('F48-AC112: Given the first note or the last, When it comes or goes, Then the page makes room or takes it back', () => {
-  const toggleAttribute = vi.fn()
+test('F48-AC112, F48-AC137: Given the first note or the last, When it comes or goes, Then the page makes room or takes it back, and nothing moves where all is as it was', () => {
+  let isOut = false
+  const page = {
+    hasAttribute: () => isOut,
+    toggleAttribute: (_: string, next: boolean) => (isOut = next),
+  }
   const list = {
-    closest: (selector: string) =>
-      selector === '.slide-page' ? { toggleAttribute } : null,
+    closest: (selector: string) => (selector === '.slide-page' ? page : null),
   } as unknown as HTMLElement
-  showPlace(list, true)
-  showPlace(list, false)
-  expect(toggleAttribute.mock.calls).toEqual([
-    ['data-notes', true],
-    ['data-notes', false],
+  const moves: [boolean, unknown][] = []
+  vi.mocked(moveSlides).mockImplementation((_, change, brought) => {
+    change()
+    moves.push([isOut, brought])
+  })
+  for (const next of [false, true, true, false]) showPlace(list, next)
+  expect(moves).toEqual([
+    [true, list],
+    [false, null],
   ])
 })
 

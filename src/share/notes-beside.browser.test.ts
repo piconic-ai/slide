@@ -309,12 +309,37 @@ test('F48-AC114, F48-AC119, F48-AC122, F48-AC137: Given notes on many pages, or 
     await expect.poll(width).toBe(800)
     await page.keyboard.press('Escape')
     await expect.poll(width).toBe(932)
-    await bringOut(page)
+    // The sheet is there at once, and under the slides for as long as they are on
+    // their way out of its place.
+    const seen = await page.evaluate(async () => {
+      document.querySelector<HTMLElement>('.sticky-trigger')!.click()
+      await new Promise(requestAnimationFrame)
+      const slides = document.querySelector('.stage')!
+      const sheet = document.querySelector('.note-sheet')!
+      const moves = document.getAnimations()
+      for (const move of moves) move.pause()
+      return [30, 230].map((at) => {
+        for (const move of moves) move.currentTime = at
+        const { left, top, height } = sheet.getBoundingClientRect()
+        const { right } = slides.getBoundingClientRect()
+        const [upper] = document.elementsFromPoint(
+          (left + right) / 2,
+          top + height / 3,
+        )
+        for (const move of moves) if (at === 230) move.finish()
+        return { isOver: right > left, isSlides: slides.contains(upper!) }
+      })
+    })
+    expect(seen).toEqual([
+      { isOver: true, isSlides: true },
+      { isOver: false, isSlides: false },
+    ])
+    await expect.poll(width).toBe(800)
     await page.keyboard.type('はじめの 1 枚')
     await page.keyboard.press('Enter')
     const memo = here(page).locator('.marker')
     await expect.poll(() => memo.innerText()).toBe('はじめの 1 枚')
-    expect(await width()).toBe(800)
+    await expect.poll(width).toBe(800)
     await page.getByRole('button', { name: '付箋の操作' }).click()
     await page.getByRole('menuitem', { name: '削除' }).click()
     await expect.poll(() => notes(page).count()).toBe(0)
@@ -404,10 +429,13 @@ test('F48-AC107, F48-AC109, F48-AC110, F48-AC123: Given a wide screen, and a pho
         return y + height
       }
       await expect.poll(lowest).toBeLessThanOrEqual(seen)
-      await sheet.evaluate((element) =>
-        Promise.all(element.getAnimations().map((move) => move.finished)),
-      )
       const stage = page.locator('.stage')
+      for (const part of [sheet, stage])
+        await part.evaluate((element) =>
+          Promise.allSettled(
+            element.getAnimations().map((one) => one.finished),
+          ),
+        )
       await expect.poll(async () => (await box(stage)).y).toBe(slides)
       const s = await box(sheet)
       const next = page.getByRole('button', { name: '次のページ' })
