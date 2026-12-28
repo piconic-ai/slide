@@ -55,7 +55,7 @@ import {
 } from './pages'
 import { listStickyNotesOfDeck } from '../sticky-notes/store'
 import { viewerNoteOf } from '../sticky-notes/viewer-list'
-import { currentOwner } from '../auth/owner-middleware'
+import { currentOwner, readerLogin } from '../auth/owner-middleware'
 import { OWNER_COOKIE, randomToken } from '../auth/owner-session'
 import { homePagePolicy } from '../decks/pages'
 import { servicePage } from '../site/service-page'
@@ -861,6 +861,7 @@ export async function answerShare(c: Context<ShareEnv>) {
         ),
         coverFace: null,
         offline: offlineOf(preview, base),
+        reader: await readerLogin(c),
         notes,
       },
       lang,

@@ -411,6 +411,26 @@ test('F48-AC111: Given a page that was left with a draft, When it is open again,
   }
 })
 
+test('F48-AC111: Given a reader who wrote something and gave up something else, When they are gone, Then neither is there for whoever comes next', () => {
+  const s = sheetOn()
+  s.press()
+  s.write('Given up')
+  s.close()
+  s.press()
+  s.write('A draft')
+  s.clear()
+  expect(s.sheet()).toEqual({ kind: 'away' })
+  expect(s.text()).toBe('')
+  expect(s.seen.offer).toHaveBeenLastCalledWith(false)
+  s.undo()
+  expect(s.sheet()).toEqual({ kind: 'away' })
+  expect(vi.getTimerCount()).toBe(0)
+  // Nothing comes out where none was.
+  const kinds = s.seen.kinds.length
+  s.clear()
+  expect(s.seen.kinds).toHaveLength(kinds)
+})
+
 test('Given a draft that is offered, When the page ends, Then no timer is left', () => {
   const s = sheetOn()
   s.press()

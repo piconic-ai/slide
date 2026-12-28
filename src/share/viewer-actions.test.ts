@@ -19,6 +19,7 @@ const view = (over: Partial<ViewerActionsView> = {}): ViewerActionsView => ({
   shareUrl: SHARE,
   embedCode: null,
   controls: 'none',
+  reader: 'mei',
   ...over,
 })
 
