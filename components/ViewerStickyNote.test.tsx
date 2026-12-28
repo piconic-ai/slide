@@ -352,33 +352,23 @@ test('F48-AC111: Given what a reader writes, When they are gone, Then it is not 
   expect(tellWriting).toHaveBeenLastCalledWith(expect.anything(), false)
 })
 
-test('F48-AC141: Given what the card of the last page could not keep, When it tells of it, Then that is on the sheet with the reason until one writes on, and in the tab where one has to sign in first', async () => {
-  const { viewer, write, html } = draw()
-  expect(html).not.toContain('300 文字以内')
-  const left = (why: string) =>
-    viewer.dispatchEvent(
-      new CustomEvent('sticky-note-left', {
-        detail: { sheet: { kind: 'new', page: 5 }, text: 'Of the card', why },
-      }),
-    )
-  left('login')
+test('F48-AC141: Given what the card of the last page could not keep, When it tells of it, Then that is on the sheet, unless its reader is gone, and in the tab where one has to sign in first', async () => {
+  const { viewer } = draw()
+  const memo = { sheet: { kind: 'new', page: 5 }, text: 'Of the card' }
+  const tell = (name: string, detail: object) =>
+    viewer.dispatchEvent(new CustomEvent(name, { detail }))
+  tell('sticky-note-login', memo)
   expect(tellWriting).not.toHaveBeenCalled()
-  expect(draft.write).toHaveBeenCalledExactlyOnceWith({
-    sheet: { kind: 'new', page: 5 },
-    text: 'Of the card',
-  })
+  expect(draft.write).toHaveBeenCalledExactlyOnceWith(memo)
   expect(location.assign).toHaveBeenCalledExactlyOnceWith(
     '/my/sticky-notes/new?slide=%2F%40owner%2Ftalk%2F5',
   )
-  left('tooLong')
+  tell('sticky-note-left', { ...memo, why: 'changeError' })
   expect(tellWriting).toHaveBeenCalledExactlyOnceWith(expect.anything(), true)
   expect(field.value).toBe('Of the card')
-  write('Of the card, shorter')
-  await settled()
-  expect(draft.write).toHaveBeenLastCalledWith({
-    sheet: { kind: 'new', page: 5 },
-    text: 'Of the card, shorter',
-  })
+  shown().clear()
+  tell('sticky-note-left', { ...memo, why: 'changeError' })
+  expect(field.value).toBe('')
 })
 
 test('F48-AC16: Given a session that ended, When a memo is sent, Then its reader is led to sign in, and back to this page', async () => {

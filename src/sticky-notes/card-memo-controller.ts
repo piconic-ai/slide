@@ -25,8 +25,10 @@ export function createCardMemo<Timer>(deps: {
   saved(note: ViewerNote): void
   /** The service does not know the note any more. */
   gone(id: string): void
-  /** What is written is not kept, and the card is not there to go on with it. */
+  /** What is written is not kept, and the card is not there to say so. */
   left(memo: LeftMemo): void
+  /** The session has ended, and what is written is to be there after signing in. */
+  login(sheet: OpenSheet, text: string): void
   say(what: CardSaid | null): void
   schedule(run: () => void, delay: number): Timer
   cancel(timer: Timer | undefined): void
@@ -60,8 +62,6 @@ export function createCardMemo<Timer>(deps: {
     deps.say(why)
     return 'stopped'
   }
-  const leave = (why: LeftMemo['why']) =>
-    deps.left({ sheet: sheet(), text: deps.memo.get().trim(), why })
   async function empty(note: ViewerNote): Promise<Step> {
     const mine = opening
     kept = null
@@ -91,7 +91,9 @@ export function createCardMemo<Timer>(deps: {
         deps.memo.set(`${kept.note}\n${deps.memo.get()}`)
         return 'again'
       case 'login':
-        leave('login')
+        // One who has closed the card is somewhere else, and not to be led away.
+        if (!isOut) return stop('changeError')
+        deps.login(sheet(), deps.memo.get().trim())
         return 'stopped'
       case 'gone':
         // What is written on from here is a new note. The card may go without that.
@@ -167,8 +169,9 @@ export function createCardMemo<Timer>(deps: {
       const mine = opening
       refused = null
       await keep()
-      if (refused && mine === opening && !isOut && deps.memo.get().trim())
-        leave(refused)
+      const text = deps.memo.get().trim()
+      if (refused && text && mine === opening && !isOut)
+        deps.left({ sheet: sheet(), text, why: refused })
     },
     written() {
       isLost = false

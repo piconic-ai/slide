@@ -19,7 +19,7 @@ export type SheetError =
 export type LeftMemo = Readonly<{
   sheet: OpenSheet
   text: string
-  why: SheetError | 'login'
+  why: SheetError
 }>
 export type SheetResult =
   | Readonly<{ kind: 'saved'; note: ViewerNote }>
@@ -32,6 +32,11 @@ const REFUSED = {
   new: { failed: 'error', forbidden: 'forbidden' },
   edit: { failed: 'changeError', forbidden: 'changeForbidden' },
 } as const
+/** The card says the same of a note that it was to make and of one that is there. */
+const OF_NEW: Partial<Record<SheetError, SheetError>> = {
+  changeError: 'error',
+  changeForbidden: 'forbidden',
+}
 /** How long a note that was given up can be had back (F48-AC110). */
 const OFFER_MS = 5000
 
@@ -75,6 +80,8 @@ export function createNoteSheet<Timer>(deps: {
   let isCleared = false
   let given: { sheet: OpenSheet; text: string } | null = null
   let offer: Timer | undefined
+  /** What the card could not keep, while the sheet is still being kept itself. */
+  let waiting: LeftMemo | null = null
 
   function show(next: Sheet) {
     sheet = next
@@ -97,16 +104,25 @@ export function createNoteSheet<Timer>(deps: {
     deps.focusButton()
   }
 
-  function giveUp(left: OpenSheet, text: string) {
-    withdraw()
-    given = { sheet: left, text }
-    deps.showOffer(true)
-    offer = deps.schedule(withdraw, OFFER_MS)
-  }
   /** Keeps what is on the sheet for a moment, if anything was written or changed. */
   function offerBack() {
     const text = deps.memo.get()
-    if (sheet.kind !== 'away' && isTouched(sheet, text)) giveUp(sheet, text)
+    if (sheet.kind === 'away' || !isTouched(sheet, text)) return
+    withdraw()
+    given = { sheet, text }
+    deps.showOffer(true)
+    offer = deps.schedule(withdraw, OFFER_MS)
+  }
+  /** What could not be kept elsewhere on the page goes on here (F48-AC141). */
+  function takeOver(memo: LeftMemo) {
+    if (isSaving) {
+      waiting = memo
+      return
+    }
+    const { sheet: left, text, why } = memo
+    offerBack()
+    take(left, text)
+    deps.showError(left.kind === 'new' ? (OF_NEW[why] ?? why) : why)
   }
   function close() {
     if (sheet.kind === 'away' || isSaving) return
@@ -151,7 +167,10 @@ export function createNoteSheet<Timer>(deps: {
     const result = await deps.save(open, text)
     isSaving = false
     deps.showSaving(false)
-    if (!isCleared) answered(open, result)
+    if (isCleared) return
+    answered(open, result)
+    if (waiting) takeOver(waiting)
+    waiting = null
   }
 
   return {
@@ -174,21 +193,11 @@ export function createNoteSheet<Timer>(deps: {
       if (sheet.kind === 'away' || !isTouched(sheet, deps.memo.get()))
         take(left, text)
     },
-    /** What could not be kept elsewhere on the page goes on here. */
-    takeOver(left: OpenSheet, text: string, why: SheetError) {
-      // The sheet that is being kept goes away by itself.
-      if (isSaving) return giveUp(left, text)
-      offerBack()
-      take(left, text)
-      // The card says the same of a note that it was to make and of one that is there.
-      const isNew = left.kind === 'new'
-      if (isNew && why === 'changeError') deps.showError('error')
-      else if (isNew && why === 'changeForbidden') deps.showError('forbidden')
-      else deps.showError(why)
-    },
+    takeOver,
     /** The reader is gone, and all that they had written here goes with them. */
     clear() {
       isCleared = true
+      waiting = null
       withdraw()
       if (sheet.kind !== 'away') show(AWAY)
       deps.memo.set('')

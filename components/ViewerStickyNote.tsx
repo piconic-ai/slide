@@ -193,11 +193,17 @@ export function ViewerStickyNote(props: {
     if (sheet().kind !== 'away' && isButton(event.target))
       event.preventDefault()
   }
-  /** The card of the last page has a memo that it could not keep. */
+  /** The reader has left: nothing of theirs comes out any more. */
+  let isGone = false
+  /** The card of the last page is closed, and could not keep its memo. */
   const takeOver = (event: Event) => {
-    const { sheet: left, text, why } = (event as CustomEvent<LeftMemo>).detail
-    if (why !== 'login') return controller.takeOver(left, text, why)
-    draft?.write({ sheet: left, text })
+    if (!isGone) controller.takeOver((event as CustomEvent<LeftMemo>).detail)
+  }
+  /** One is to sign in to go on with the memo of the card, and does so on the sheet. */
+  const signIn = (event: Event) => {
+    draft?.write(
+      (event as CustomEvent<Pick<LeftMemo, 'sheet' | 'text'>>).detail,
+    )
     toLogin()
   }
   /** The card of the last page is gone, and there may be a draft that waited for it. */
@@ -213,6 +219,7 @@ export function ViewerStickyNote(props: {
     // From the menu of a note beside the slides.
     viewer()?.addEventListener('sticky-note-edit', edit)
     viewer()?.addEventListener('sticky-note-left', takeOver)
+    viewer()?.addEventListener('sticky-note-login', signIn)
     document.addEventListener('keydown', pageKey)
     readPage()
   }
@@ -235,7 +242,10 @@ export function ViewerStickyNote(props: {
           // They may have told their page only after it was written.
           controller.place(pageNow())
         },
-        clear: controller.clear,
+        clear() {
+          isGone = true
+          controller.clear()
+        },
       },
     )
   })
@@ -249,6 +259,7 @@ export function ViewerStickyNote(props: {
     viewer()?.removeEventListener('viewer-end-card-changed', askAgain)
     viewer()?.removeEventListener('sticky-note-edit', edit)
     viewer()?.removeEventListener('sticky-note-left', takeOver)
+    viewer()?.removeEventListener('sticky-note-login', signIn)
     document.removeEventListener('keydown', pageKey)
   })
   return (

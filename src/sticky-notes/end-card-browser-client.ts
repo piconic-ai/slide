@@ -51,6 +51,10 @@ export function bindEndCard(
     gone: (id) => tellGone(viewer, id),
     left: (detail) =>
       viewer?.dispatchEvent(new CustomEvent('sticky-note-left', { detail })),
+    login: (sheet, text) =>
+      viewer?.dispatchEvent(
+        new CustomEvent('sticky-note-login', { detail: { sheet, text } }),
+      ),
     say: view.setSaid,
   })
   const controller = createEndCardController<number>({

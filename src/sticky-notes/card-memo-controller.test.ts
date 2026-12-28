@@ -51,6 +51,7 @@ function card(there?: ViewerNote) {
     saved: vi.fn((note: ViewerNote) => void beside.set(note.id, note)),
     gone: vi.fn(),
     left: vi.fn(),
+    login: vi.fn(),
     say: vi.fn(),
     schedule: (run: () => void, delay: number) => setTimeout(run, delay),
     cancel: (timer: ReturnType<typeof setTimeout> | undefined) =>
@@ -355,7 +356,7 @@ test('F48-AC124: Given a page that has got a note while the card was out, When t
   expect(c.says()).toBe('savedShort')
 })
 
-test('F48-AC141: Given a session that ended, When the memo is sent, Then all that is written by then goes on the sheet, for its reader to sign in', async () => {
+test('F48-AC141: Given a session that ended, When the memo is sent, Then its reader is to sign in with all that is written by then, and where the card is closed it goes on the sheet', async () => {
   const c = card(noteOf('Memo'))
   const answer = Promise.withResolvers<SheetResult>()
   c.deps.save.mockReturnValueOnce(answer.promise)
@@ -364,10 +365,16 @@ test('F48-AC141: Given a session that ended, When the memo is sent, Then all tha
   c.write('Memo, and more ')
   answer.resolve({ kind: 'login' })
   await sending
+  const sheet = { kind: 'edit', id: 'a', page: 9, was: 'Memo' }
+  expect(c.deps.login).toHaveBeenCalledExactlyOnceWith(sheet, 'Memo, and more')
+  expect(c.deps.left).not.toHaveBeenCalled()
+  c.deps.save.mockResolvedValueOnce({ kind: 'login' })
+  await c.close()
+  expect(c.deps.login).toHaveBeenCalledOnce()
   expect(c.deps.left).toHaveBeenCalledExactlyOnceWith({
-    sheet: { kind: 'edit', id: 'a', page: 9, was: 'Memo' },
+    sheet,
     text: 'Memo, and more',
-    why: 'login',
+    why: 'changeError',
   })
   expect(c.deps.saved).not.toHaveBeenCalled()
 })
