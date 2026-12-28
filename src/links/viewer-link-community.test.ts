@@ -114,11 +114,11 @@ test('F45-AC62: Given a community link on slides only their author may open, Whe
   expect(section.match(/<a\b[^>]*>/g)).toEqual([
     expect.stringContaining(`class="related-link" href="${article.url}"`),
   ])
-  expect(section).toContain(`<span>${host}</span>`)
+  expect(section).toContain(`<p class="related-link-under">${host}</p>`)
   expect(section).not.toContain('Readers')
 })
 
-test('F45-AC60: Given a shared article in no community, When the viewer opens, Then its row leads to the site, and the site is followed by the way to its page', async () => {
+test('F45-AC65: Given a shared article in no community, When the viewer opens, Then its row leads to the site, and under the name of the site stands the way to its page', async () => {
   await sharedArticle()
   const section = await viewerLinks()
   expect(section.match(/<a\b[^>]*>/g)).toEqual([
@@ -126,7 +126,9 @@ test('F45-AC60: Given a shared article in no community, When the viewer opens, T
     `<a class="related-link-page" href="${pagePath}">`,
   ])
   expect(section).toMatch(
-    new RegExp(`<span>${host}</span><a[^>]*>このリンクを添えたスライド</a>`),
+    new RegExp(
+      `<p class="related-link-under">${host}</p><p[^>]*><a[^>]*>このリンクを添えたスライド</a>`,
+    ),
   )
 })
 

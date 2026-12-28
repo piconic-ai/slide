@@ -22,7 +22,7 @@ export type LinkRow = Readonly<{
       }>
   )
 
-/** One of a community leads to its page of links, any other to the site (F45-AC60 to F45-AC62). */
+/** One of a community leads to its page of links, any other to the site (F45-AC61, F45-AC62, F45-AC65). */
 export function linkRowOf(link: ViewerLink): LinkRow {
   const { kind, href, pagePath } = link
   const title = linkLabelOf(link)
