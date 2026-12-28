@@ -35,13 +35,12 @@ const site = 'https://example.com/'
 const id = 10
 const bobId = '2'
 let owner = ''
-let bob = ''
 
 beforeAll(() => applyMigrations(db))
 beforeEach(async () => {
   await resetCommunities(db)
   owner = await signIn(env)
-  bob = await signIn(env, 'bob', { id: bobId })
+  await signIn(env, 'bob', { id: bobId })
 })
 afterAll(() => platform.dispose())
 

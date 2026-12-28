@@ -9,7 +9,7 @@ import { recordFrom } from '../../metrics/record-routes'
 import { langOf } from '../../site/lang'
 import { href as embedStylesheet } from '../../../dist/embed-css.json'
 import { embedPage, embedPolicy } from '../../embed/pages'
-import { defineHandler, EmbedEnv } from '../../embed/shared-routes'
+import { defineHandler } from '../../embed/shared-routes'
 
 /**
  * The page a site frames to show public slides, at `/embed` followed by a

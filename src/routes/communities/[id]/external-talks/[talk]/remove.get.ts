@@ -4,7 +4,6 @@ import { langOf } from '../../../../../site/lang'
 import { externalRemoveTitle } from '../../../../../communities/external-talk-page'
 import {
   defineHandler,
-  ExternalEnv,
   rowGuard,
   rowBack,
 } from '../../../../../communities/external-talk-shared-routes'

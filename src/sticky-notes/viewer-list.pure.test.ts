@@ -1,5 +1,4 @@
 import { expect, test } from 'vitest'
-import { stickyText } from './viewer-text'
 import {
   byPage,
   readViewerNotes,

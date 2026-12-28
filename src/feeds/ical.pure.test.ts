@@ -36,7 +36,7 @@ describe('reading a feed', () => {
 
   test('F33-AC16: Given a folded line and an escaped DESCRIPTION, When the feed is read, Then the address is joined and read', () => {
     const feed = calendar(
-      'DESCRIPTION:Details: https://lu.ma/fol\r\n ded-event\\, then more\;',
+      'DESCRIPTION:Details: https://lu.ma/fol\r\n ded-event\\, then more;',
       'URL;VALUE=URI:https://lu.ma/with-\r\n\tparam',
     )
     expect(lumaEventKeys(feed)).toEqual([

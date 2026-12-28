@@ -90,7 +90,7 @@ export default defineArticle({
         inside a blog post.
       </>
     ),
-    body: (n) => (
+    body: () => (
       <>
         <h2>How to paste</h2>
         <ol>

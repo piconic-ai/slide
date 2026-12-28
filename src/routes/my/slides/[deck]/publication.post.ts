@@ -10,13 +10,9 @@ import { applyAuthorCommand } from '../../../../publication/author'
 import {
   deckPathSchema,
   externalFormDestination,
-  externalFormResult,
-  revisionSchema,
   now,
   formRequestSchema,
-  authorRequestSchema,
   commandOf,
-  AuthorRequest,
   alreadyPublic,
 } from '../../../../publication/shared-routes'
 

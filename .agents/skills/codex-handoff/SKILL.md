@@ -13,7 +13,7 @@ description: slide の実装を Codex に小さく渡し、差分を確かめて
 | --- | --- |
 | 計画(変えるもの、ファイル、作らないもの)、step への分割 | 自分 |
 | ファイルの編集。純粋なテストを書いて走らせる(`pnpm test:pure <ファイル>`) | Codex |
-| `pnpm build`、統合・ブラウザーテスト(`pnpm test <ファイル>`)、`tsc`、`pnpm format:check`、ローカルのサーバー | 自分(Codex の sandbox は 127.0.0.1 で listen できない) |
+| `pnpm build`、統合・ブラウザーテスト(`pnpm test <ファイル>`)、`tsc`、`pnpm format:check`、`pnpm lint`、ローカルのサーバー | 自分(Codex の sandbox は 127.0.0.1 で listen できない) |
 | git(commit を分ける、push)、gh(issue、PR、返信、merge) | 自分(worktree の `.git` はメインの checkout にあり、sandbox の外である) |
 | 結果の判定、レビューの指摘を直すかの判断 | 自分。Codex に、自分の結果を判定させない |
 
@@ -49,7 +49,8 @@ AGENTS.md は読み込み済み。開き直さない。下の「読むもの」�
 変えてよいファイル: <一覧。これ以外は触らない>
 すること: <3〜6 行>
 作らないもの: <具体的に。設定の口、フラグ、fallback、ほかの画面への展開、ついでの整理、文書>
-テスト: <ファイルと、Given-When-Then の題名(ID 付き)>。走らせるのは pnpm test:pure <ファイル> だけ
+テスト: <ファイルと、Given-When-Then の題名(ID 付き)>。走らせるのは pnpm test:pure <ファイル> と
+  node_modules/.bin/oxlint <変えたファイル> だけ
 しないこと: git の操作、サーバーの起動、pnpm build、pnpm test、依存の追加、
   既存のテストの期待値の変更、検査の KNOWN への追加
 計画の外のものが要ると思ったら、作らずに止まり、理由を報告する
@@ -67,7 +68,7 @@ AGENTS.md は読み込み済み。開き直さない。下の「読むもの」�
    - テストを弱めていない。`KNOWN` に足していない。
    - テストは、外から見える結果を確かめ、題名に ID がある。
 6. 【自分】逸れていたら、計画の外の変更は残さない。「ついでに良くなった」変更も戻す(要るなら、別の step か issue にする)。小さければ自分で戻し(`git checkout -- <ファイル>`、足されたファイルを消す)、大きければ、消すものを名指しした brief を `--resume-last` で渡す。同じ step の直しが 2 回を超えたら、step が大きすぎるので、分け直す。
-7. 【自分】確かめる。`pnpm format:check`(整形の差は、自分で oxfmt を掛ける)、要るなら `pnpm build`、関係する統合・ブラウザーテスト、`tsc`。Codex の「通った」を根拠にせず、push の前に、関係するテストを自分で 1 度走らせる。失敗は、落ちた assertion と前後の数行だけを `--resume-last` で返す。
+7. 【自分】確かめる。`pnpm format:check`(整形の差は、自分で oxfmt を掛ける)、`pnpm lint`、要るなら `pnpm build`、関係する統合・ブラウザーテスト、`tsc`。Codex の「通った」を根拠にせず、push の前に、関係するテストを自分で 1 度走らせる。失敗は、落ちた assertion と前後の数行だけを `--resume-last` で返す。
 8. 【自分】commit する(1 つの動作とそのテストで 1 commit。文は英語)。
 
 ## token を抑える

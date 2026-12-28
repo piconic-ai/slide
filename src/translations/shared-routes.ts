@@ -73,7 +73,8 @@ export function batchPorts(
     ...storagePorts(env, limits, ownerUserId, deckId),
     askStream: env.AI
       ? askWorkersAiStream(env.AI, parseGateway(env.TRANSLATION_AI_GATEWAY))
-      : async function* () {
+      : // oxlint-disable-next-line require-yield -- it fails where its answer is read, as the model does
+        async function* () {
           throw new Error('Workers AI unavailable')
         },
   }

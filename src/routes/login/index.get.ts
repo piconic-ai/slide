@@ -6,7 +6,7 @@ import { landingOf } from '../../auth/landing'
 import { loginPage, loginQuery } from '../../auth/login-pages'
 import { signInState } from '../../auth/owner-session'
 import { langOf } from '../../site/lang'
-import { carryOf, html, C } from '../../auth/login-shared-routes'
+import { carryOf, html } from '../../auth/login-shared-routes'
 
 export default defineHandler(async (c) => {
   const state = await signInState(c)

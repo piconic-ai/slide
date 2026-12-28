@@ -1,7 +1,6 @@
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { counting } from '../cost/test-counting'
 import { setTranslationAllowed } from '../translations/author-setting-store'
-import { withoutBfMarks } from '../site/test-bf-marks'
 import { followViewerLists } from '../share/viewer-lists-test-support'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'

@@ -21,7 +21,6 @@ import { recordFrom } from '../../metrics/record-routes'
 import {
   carryOf,
   html,
-  C,
   now,
   later,
   waitUntilOf,

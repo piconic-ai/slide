@@ -242,7 +242,7 @@ const embedHtml = (ref: PageRef, embed: Embed, lang: Lang) => {
 }
 
 export function hasArticleFrames(html: string): boolean {
-  return /<div data-article-frame="https?:\/\/[^"\/\s<>]+" data-article-frame-page="[1-9]\d{0,3}">/.test(
+  return /<div data-article-frame="https?:\/\/[^"/\s<>]+" data-article-frame-page="[1-9]\d{0,3}">/.test(
     html,
   )
 }

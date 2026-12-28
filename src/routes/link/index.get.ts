@@ -1,11 +1,6 @@
 import { defineHandler } from '@/zero/server'
 import { gatheringReturnPath } from '../../links/link-address'
-import {
-  refused,
-  C,
-  countNotFound,
-  switchUrlOf,
-} from '../../links/link-page-shared-routes'
+import { refused } from '../../links/link-page-shared-routes'
 
 /**
  * Where the header's language switch of a page of links lands (F45-AC59).

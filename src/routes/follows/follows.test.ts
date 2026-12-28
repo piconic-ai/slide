@@ -1,6 +1,5 @@
 import { SETTINGS_PATHS } from '../../site/settings-list'
 import { drizzle } from 'drizzle-orm/d1'
-import { parseDocument, DomUtils } from 'htmlparser2'
 import { decodeHTML } from 'entities'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../../test-platform'

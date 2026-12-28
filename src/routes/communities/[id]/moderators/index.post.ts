@@ -4,7 +4,6 @@ import { handleSchema } from '../../../../share/handle'
 import { appointModerator } from '../../../../communities/moderator-store'
 import {
   defineHandler,
-  ModeratorEnv,
   mutationResult,
 } from '../../../../communities/moderator-shared-routes'
 

@@ -800,7 +800,7 @@ function fileClashes(files) {
   const clashes = []
   for (const { path } of files) {
     // A leaf and its directory index register the same method and path.
-    const key = path.replace(/\/index(?=\.[^.\/]+\.tsx?$)/, '')
+    const key = path.replace(/\/index(?=\.[^./]+\.tsx?$)/, '')
     const previous = written.get(key)
     if (previous === path)
       clashes.push(`two routes would be written to the same file: ${path}`)

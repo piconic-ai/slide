@@ -69,7 +69,7 @@ it('Given the test tree, when quarantined titles are looked up, then no other te
         (entry) =>
           (title === entry.test && path !== entry.file) ||
           title.endsWith(' ' + entry.test),
-      ).map((entry) => `${path}: ${title}`),
+      ).map(() => `${path}: ${title}`),
     ),
   )
   expect(clashes).toEqual([])

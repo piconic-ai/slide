@@ -13,14 +13,7 @@ import { loginQuery } from '../../auth/login-pages'
 import { reportSignupSurge } from '../../alerts/signup-alert-routes'
 import { signInState } from '../../auth/owner-session'
 import { langOf } from '../../site/lang'
-import {
-  carryOf,
-  html,
-  C,
-  now,
-  later,
-  waitUntilOf,
-} from '../../auth/login-shared-routes'
+import { carryOf, html, now, later } from '../../auth/login-shared-routes'
 
 export default defineHandler(csrf(), async (c) => {
   const state = await signInState(c)

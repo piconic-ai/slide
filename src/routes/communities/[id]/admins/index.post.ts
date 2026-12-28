@@ -5,7 +5,6 @@ import { addCommunityAdmin } from '../../../../communities/admin-store'
 import {
   communityPathSchema,
   adminRequest,
-  AppEnv,
   communityIdOf,
   notFound,
   backToEdit,

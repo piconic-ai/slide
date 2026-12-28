@@ -9,9 +9,7 @@ import {
 import { saveCommunityImage } from '../../../../communities/image-store'
 import {
   imagePathSchema,
-  communityPathSchema,
   adminRequest,
-  AppEnv,
   communityIdOf,
   notFound,
   editPage,
