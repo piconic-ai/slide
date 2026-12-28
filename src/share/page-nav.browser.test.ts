@@ -208,6 +208,10 @@ test('F03-AC247: Given five pages, when the reader uses keys, clicks the line or
       )
     }
     const line = await box(slider.locator('.viewer-seek-line'))
+    // It goes past the pages by half the thumb, or the thumb would hang off its ends.
+    const track = await box(slider)
+    expect(line.x).toBeCloseTo(track.x - 9, 0)
+    expect(line.width).toBeCloseTo(track.width + 18, 0)
     const y = line.y + line.height / 2
     await page.mouse.click(line.x + line.width / 2, y)
     await at(3)
