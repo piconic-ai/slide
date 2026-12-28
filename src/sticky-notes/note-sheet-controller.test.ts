@@ -392,6 +392,64 @@ test('F48-AC139: Given another part of the page where one writes, When the butto
   expect(s.seen.focus).not.toHaveBeenCalled()
 })
 
+test('F48-AC111: Given a page that was left with a draft, When it is open again, Then that is on the sheet, unless something was written on it by now', async () => {
+  for (const [isOut, written, shown] of [
+    [false, '', 'A draft'],
+    // Back from signing in, the sheet is out for it.
+    [true, ' ', 'A draft'],
+    [true, 'Anew', 'Anew'],
+  ] as const) {
+    const s = sheetOn(8)
+    if (isOut) s.press()
+    s.write(written)
+    s.resume({ kind: 'new', page: 3 }, 'A draft')
+    expect(s.text()).toBe(shown)
+    expect(s.sheet()).toEqual({
+      kind: 'new',
+      page: isOut && shown === 'Anew' ? 8 : 3,
+    })
+  }
+})
+
+test('F48-AC111: Given a reader who wrote something and gave up something else, When they are gone, Then neither is there for whoever comes next', () => {
+  const s = sheetOn()
+  s.press()
+  s.write('Given up')
+  s.close()
+  s.press()
+  s.write('A draft')
+  s.clear()
+  expect(s.sheet()).toEqual({ kind: 'away' })
+  expect(s.text()).toBe('')
+  expect(s.seen.offer).toHaveBeenLastCalledWith(false)
+  s.undo()
+  expect(s.sheet()).toEqual({ kind: 'away' })
+  expect(vi.getTimerCount()).toBe(0)
+  // Nothing comes out where none was.
+  const kinds = s.seen.kinds.length
+  s.clear()
+  expect(s.seen.kinds).toHaveLength(kinds)
+})
+
+test('F48-AC111: Given a memo that is on its way, When its reader is gone before the answer, Then no answer brings anything of it back', async () => {
+  for (const kind of ['there', 'gone', 'login', 'failed', 'saved'] as const) {
+    const s = sheetOn()
+    const answer = Promise.withResolvers<SheetResult>()
+    s.save.mockReturnValueOnce(answer.promise)
+    s.press()
+    s.write('A draft')
+    const sending = s.press()
+    s.clear()
+    answer.resolve({ kind, note } as SheetResult)
+    await sending
+    expect(s.sheet()).toEqual({ kind: 'away' })
+    expect(s.text()).toBe('')
+    expect(s.seen.saving).toHaveBeenLastCalledWith(false)
+    for (const told of [s.seen.login, s.seen.saved, s.seen.gone])
+      expect(told).not.toHaveBeenCalled()
+  }
+})
+
 test('Given a draft that is offered, When the page ends, Then no timer is left', () => {
   const s = sheetOn()
   s.press()

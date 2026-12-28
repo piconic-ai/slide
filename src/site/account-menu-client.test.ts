@@ -9,6 +9,12 @@ import {
 import { NOTED_SLIDES } from './noted-slides-client'
 
 afterEach(() => vi.unstubAllGlobals())
+const draftOf = (login: string) => ({
+  of: login,
+  at: Date.now() + 60_000,
+  sheet: { kind: 'new', page: 3 },
+  text: 'A draft',
+})
 const member = {
   signedIn: true,
   login: 'Aki',
@@ -137,6 +143,40 @@ test('F53-AC13: Given a session that ended elsewhere, When the service says so, 
   await ended.host.slideSession
   expect(removeItem).toHaveBeenCalledExactlyOnceWith(NOTED_SLIDES)
   ended.dispose()
+})
+test('F48-AC111: Given what a reader had written, When another one is signed in, or they sign out or leave the service, Then it is gone, and not where they sign in once more', async () => {
+  const kept = { 'note-draft:/talk': JSON.stringify(draftOf('Aki')) }
+  const tab = (): Record<string, string> => ({ ...kept })
+  let held = tab()
+  const storage = () =>
+    vi.stubGlobal(
+      'sessionStorage',
+      Object.defineProperties(held, {
+        getItem: { value: (key: string) => held[key] ?? null },
+        removeItem: { value: (key: string) => delete held[key] },
+      }),
+    )
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() })
+  const left = async (act: (h: ReturnType<typeof header>) => unknown) => {
+    held = tab()
+    storage()
+    const h = header()
+    await act(h)
+    await new Promise(setImmediate)
+    h.dispose()
+    return Object.keys(held).length
+  }
+  expect(await left((h) => h.read.resolve(member))).toBe(1)
+  expect(await left((h) => h.read.resolve({ signedIn: false }))).toBe(1)
+  expect(await left((h) => h.submit('/login/code'))).toBe(1)
+  expect(await left((h) => h.read.resolve({ ...member, login: 'Rin' }))).toBe(0)
+  expect(await left((h) => h.submit('/account/delete'))).toBe(0)
+  expect(
+    await left((h) => {
+      h.end.mockResolvedValueOnce(undefined)
+      h.submit('/auth/logout')
+    }),
+  ).toBe(0)
 })
 test('ending a session suppresses duplicate submissions and late reads, then forgets the hint and reloads the page', async () => {
   const h = header(JSON.stringify(member))

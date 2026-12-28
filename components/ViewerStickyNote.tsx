@@ -3,6 +3,7 @@
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import type { Lang } from '../src/site/i18n'
 import { deleteStickyNote } from '../src/sticky-notes/delete-client'
+import { connectDraft } from '../src/sticky-notes/note-draft-client'
 import { noteCount, noteLength } from '../src/sticky-notes/note-rules'
 import {
   comesBackToWrite,
@@ -17,6 +18,7 @@ import {
 import {
   canKeep,
   createNoteSheet,
+  isTouched,
   type Sheet,
   type SheetError,
 } from '../src/sticky-notes/note-sheet-controller'
@@ -44,6 +46,8 @@ export function ViewerStickyNote(props: {
   lang: Lang
   /** The share path that the page was opened with. */
   slide: string
+  /** Whom the page was made for. */
+  reader: string
   endpoint: string
   externalKey?: string
 }) {
@@ -64,6 +68,7 @@ export function ViewerStickyNote(props: {
     setLength(noteLength(memo().value))
     setReady(canKeep(memo().value))
   }
+  const isCardOut = () => viewer()?.hasAttribute('data-end-card-open') ?? false
   const pageNow = () =>
     props.externalKey
       ? null
@@ -73,9 +78,27 @@ export function ViewerStickyNote(props: {
     setInView(pageNow())
     controller.place(pageNow())
   }
+  let draft: ReturnType<typeof connectDraft> | undefined
+  let isDue = false
+  /** Once the sheet and its memo are both as they are to be: they change one by one. */
+  const keepDraft = () => {
+    if (isDue) return
+    isDue = true
+    queueMicrotask(() => {
+      isDue = false
+      const now = sheet()
+      const isWritten = now.kind !== 'away' && isTouched(now, memo().value)
+      draft?.write(isWritten ? { sheet: now, text: memo().value } : null)
+    })
+  }
+  const written = () => {
+    measure()
+    keepDraft()
+  }
   const showSheet = (next: Sheet) => {
     const wasAway = sheet().kind === 'away'
     setSheet(next)
+    keepDraft()
     setSaid('')
     if (!place || wasAway === (next.kind === 'away')) return
     tellWriting(place, wasAway)
@@ -97,7 +120,7 @@ export function ViewerStickyNote(props: {
         memo().value = text
         // One goes on after what is there.
         memo().setSelectionRange(text.length, text.length)
-        measure()
+        written()
       },
       focus: () => memo().focus({ preventScroll: true }),
     },
@@ -167,6 +190,8 @@ export function ViewerStickyNote(props: {
     if (sheet().kind !== 'away' && isButton(event.target))
       event.preventDefault()
   }
+  /** The card of the last page is gone, and there may be a draft that waited for it. */
+  const askAgain = () => draft?.resume()
   let unwatch: (() => void) | undefined
   const mount = (element: HTMLElement) => {
     place = element
@@ -174,6 +199,7 @@ export function ViewerStickyNote(props: {
     unwatch = deletes.subscribe(() => controller.drop(deletes.isRemoved))
     viewer()?.addEventListener('mousedown', stay)
     viewer()?.addEventListener('viewer-page-changed', readPage)
+    viewer()?.addEventListener('viewer-end-card-changed', askAgain)
     // From the menu of a note beside the slides.
     viewer()?.addEventListener('sticky-note-edit', edit)
     document.addEventListener('keydown', pageKey)
@@ -183,13 +209,33 @@ export function ViewerStickyNote(props: {
     // Once the page has settled: the memo of a sheet that is not out takes no focus.
     if (comesBackToWrite(props.externalKey !== undefined))
       queueMicrotask(() => void controller.press())
+    draft = connectDraft(
+      props.endpoint + (props.externalKey ?? ''),
+      props.reader,
+      {
+        resume(left, text) {
+          // It waits for the card of the last page to go (F48-AC139).
+          if (isCardOut()) return
+          // It was kept after all, as the page was left.
+          const isKept =
+            noteThere(viewer(), left.page)?.note.trim() === text.trim()
+          if (isKept) return draft?.write(null)
+          controller.resume(left, text)
+          // They may have told their page only after it was written.
+          controller.place(pageNow())
+        },
+        clear: controller.clear,
+      },
+    )
   })
   onCleanup(() => {
     controller.dispose()
+    draft?.dispose()
     settled?.()
     unwatch?.()
     viewer()?.removeEventListener('mousedown', stay)
     viewer()?.removeEventListener('viewer-page-changed', readPage)
+    viewer()?.removeEventListener('viewer-end-card-changed', askAgain)
     viewer()?.removeEventListener('sticky-note-edit', edit)
     document.removeEventListener('keydown', pageKey)
   })
@@ -229,7 +275,7 @@ export function ViewerStickyNote(props: {
           aria-label={t.memoLabel}
           placeholder={t.placeholder}
           readonly={isSaving()}
-          onInput={measure}
+          onInput={written}
           onKeyDown={memoKey}
         />
         <Button

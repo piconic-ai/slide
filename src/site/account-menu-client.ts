@@ -2,6 +2,7 @@ import { routeOf } from '@/zero/shared'
 import { mayBeKept } from './kept-lists'
 import { conceal } from './kept-page-client'
 import { forgetNoted } from './noted-slides-client'
+import { forgetDrafts } from '../sticky-notes/note-draft-client'
 import type { SessionView } from './session-view'
 
 export const SESSION_HINT_KEY = 'slide:session'
@@ -92,11 +93,17 @@ export function mountAccountMenu(
     drawn = view
     show(view)
   }
+  /** What was told of the reader does not count any more. */
   function forget() {
     try {
       host.localStorage.removeItem(SESSION_HINT_KEY)
     } catch {}
     forgetNoted()
+  }
+  /** They are gone for good, and so is what they had written (F48-AC111). */
+  function leave() {
+    forget()
+    forgetDrafts()
   }
   /**
    * The account that a page of the service read last in this browser, null when it
@@ -138,7 +145,8 @@ export function mountAccountMenu(
         return
       }
       draw((told = view))
-      if (!view.signedIn) forgetNoted()
+      if (view.signedIn) forgetDrafts(view.login)
+      else forgetNoted()
       try {
         host.localStorage.setItem(SESSION_HINT_KEY, JSON.stringify(view))
       } catch {}
@@ -154,7 +162,7 @@ export function mountAccountMenu(
       // Resolves only after the server has ended the session; a refusal or a
       // network error rejects.
       await endSession()
-      forget()
+      leave()
       if (!disposed) host.location.reload()
     } catch {
       signingOut = false
@@ -166,10 +174,12 @@ export function mountAccountMenu(
     if (!(form instanceof HTMLFormElement)) return
     const action = form.getAttribute('action')
     // Another reader comes out of these forms, or none: what was told is over.
-    if (
-      action === routeOf('POST /account/delete') ||
-      action === routeOf('POST /login/code')
-    ) {
+    if (action === routeOf('POST /account/delete')) {
+      invalidate()
+      leave()
+    }
+    // It may be the same one, whose session had ended as they wrote.
+    if (action === routeOf('POST /login/code')) {
       invalidate()
       forget()
     }

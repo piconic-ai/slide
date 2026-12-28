@@ -33,6 +33,10 @@ export function canKeep(text: string) {
   return length > 0 && length <= NOTE_MAX_CODE_POINTS
 }
 
+/** Whether anything was written on the sheet, or changed. */
+export const isTouched = (sheet: OpenSheet, text: string) =>
+  text.trim() !== (sheet.kind === 'edit' ? sheet.was.trim() : '')
+
 /**
  * The sheet that a note is written on (F48-AC107 to F48-AC110, F48-AC117). One button
  * brings it out and then sticks what is written on it.
@@ -59,6 +63,8 @@ export function createNoteSheet<Timer>(deps: {
 }) {
   let sheet: Sheet = AWAY
   let isSaving = false
+  /** Its reader is gone: what the service answers from then on is for nobody. */
+  let isCleared = false
   let given: { sheet: OpenSheet; text: string } | null = null
   let offer: Timer | undefined
 
@@ -85,10 +91,8 @@ export function createNoteSheet<Timer>(deps: {
 
   /** Keeps what is on the sheet for a moment, if anything was written or changed. */
   function offerBack() {
-    if (sheet.kind === 'away') return
     const text = deps.memo.get()
-    const was = sheet.kind === 'edit' ? sheet.was : ''
-    if (text.trim() === was.trim()) return
+    if (sheet.kind === 'away' || !isTouched(sheet, text)) return
     withdraw()
     given = { sheet, text }
     deps.showOffer(true)
@@ -132,10 +136,11 @@ export function createNoteSheet<Timer>(deps: {
     isSaving = true
     deps.showSaving(true)
     deps.showError(null)
+    isCleared = false
     const result = await deps.save(open, text)
     isSaving = false
     deps.showSaving(false)
-    answered(open, result)
+    if (!isCleared) answered(open, result)
   }
 
   return {
@@ -153,6 +158,18 @@ export function createNoteSheet<Timer>(deps: {
       take({ kind: 'edit', id, page, was: note }, note)
     },
     close,
+    /** What the page was left with is on the sheet again, unless one has begun anew. */
+    resume(left: OpenSheet, text: string) {
+      if (sheet.kind === 'away' || !isTouched(sheet, deps.memo.get()))
+        take(left, text)
+    },
+    /** The reader is gone, and all that they had written here goes with them. */
+    clear() {
+      isCleared = true
+      withdraw()
+      if (sheet.kind !== 'away') show(AWAY)
+      deps.memo.set('')
+    },
     undo() {
       // While the sheet is being kept, what is on it stays.
       if (!given || isSaving) return

@@ -371,6 +371,8 @@ type ViewerPageData = {
   events: readonly ViewerEvent[]
   /** The article under the slides, as this reader may see it; null for none. */
   article: ViewerArticle | null
+  /** The login of whoever the page is made for; null for a guest. */
+  reader: string | null
   /** What this reader noted on the slides, in the order of the pages. */
   notes: readonly ViewerNote[]
 }
@@ -726,6 +728,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
     // Every viewer is of public slides, which may be embedded.
     embedCode: embedCodeOf(deckUrl, name),
     controls,
+    reader: view.reader,
     stickySlug: publicDeck ? view.slug : undefined,
     preview: launch !== null,
     previewLaunch,

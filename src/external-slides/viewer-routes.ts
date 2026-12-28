@@ -4,7 +4,11 @@ import type { Child } from 'hono/jsx'
 import { articleFor } from '../articles/viewer-article-routes'
 import { viewerArticleSection } from '../articles/viewer-article'
 import type { Context } from 'hono'
-import { externalDocumentBody } from '../communities/external-document-page'
+import { readerLogin } from '../auth/owner-middleware'
+import {
+  externalDocumentBody,
+  type DocumentNotes,
+} from '../communities/external-document-page'
 import { documentPlayer } from '../communities/external-document-player-routes'
 import { homePagePolicy } from '../decks/pages'
 import { publicationAction } from '../publication/panel'
@@ -26,7 +30,6 @@ import { langOf } from '../site/lang'
 import { SERVICE_NAME } from '../site/service'
 import { servicePage } from '../site/service-page'
 import { viewerNotesOn } from '../sticky-notes/store'
-import type { ViewerNote } from '../sticky-notes/viewer-list'
 import type {
   readClaimedDocument,
   readOwnUnpublishedDocument,
@@ -99,7 +102,7 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
 ) {
   const canonical = externalSharePath(shown.handle, shown.key)
   const shareUrl = new URL(canonical, c.env.PUBLIC_ORIGIN).href
-  const [{ head: cover, doc }, article, notes] = await Promise.all([
+  const [{ head: cover, doc }, article, notes, reader] = await Promise.all([
     externalCoverHead(c.env, shown),
     articleFor(
       c,
@@ -113,6 +116,7 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
       contentBaseOf(c.env),
     ),
     viewerNotesOn(c.env.DB, viewer, shown.source),
+    readerLogin(c),
   ])
   // The card a shared link shows, as for a hosted slide (F47-AC42); the
   // description tags come with the page itself.
@@ -123,7 +127,7 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
     <meta property="og:url" content="${shareUrl}" />`
   return externalDocumentPage(c, doc, {
     head,
-    sticky: { slide: canonical, notes },
+    sticky: { slide: canonical, reader, notes },
     editPath:
       viewer === doc.owner
         ? routeOf('GET /my/slides/:deck', { params: { deck: doc.slug } })
@@ -143,7 +147,7 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
   c: Context<E>,
   doc: Document,
   view: {
-    sticky?: { slide: string; notes: readonly ViewerNote[] | null }
+    sticky?: DocumentNotes
     article: Child
     editPath?: string
     disputePath?: string
