@@ -232,9 +232,10 @@ test.each(['uncounted', 'unmarked'])(
       else {
         expect(await here.locator('.marker').innerText()).toBe('Memo 12')
         await page.locator('.sticky-trigger').click()
-        expect(await page.locator('.note-sheet textarea').inputValue()).toBe(
-          'Memo 12',
-        )
+        const sheet = page.getByRole('dialog', {
+          name: '12 ページに付箋を貼る',
+        })
+        expect(await sheet.getByRole('textbox').inputValue()).toBe('')
       }
     })
   },

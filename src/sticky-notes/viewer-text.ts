@@ -44,6 +44,7 @@ export const stickyText = messages({
     changeForbidden: 'このアカウントでは、付箋を変更できません。',
     gone: 'この付箋は、すでに削除されています。',
     there: 'ほかの画面で書いたメモがあったので、上に足しました。',
+    full: '1 つのスライドに貼れる付箋は、200 枚までです。',
   },
   en: {
     actions: 'Note actions',
@@ -87,5 +88,6 @@ export const stickyText = messages({
     changeForbidden: 'This account cannot change notes.',
     gone: 'This note was already deleted.',
     there: 'You had written another memo here. It is above this one.',
+    full: 'You can stick up to 200 notes on the same slides.',
   },
 })

@@ -24,11 +24,8 @@ export type NotesOf = Readonly<{
   externalKey?: string | undefined
 }>
 
-/**
- * What the sheet asks the notes beside the slides: the one that is on a page. There is
- * one at most until the storage takes more (#1670).
- */
-export type NoteAsked = { page: number | null; note?: ViewerNote | undefined }
+/** What the sheet asks the notes beside the slides: one of them as it is by now. */
+export type NoteAsked = { id: string; note?: ViewerNote | undefined }
 
 /**
  * Keeps the notes beside the slides in step with what the reader does on the page:
@@ -60,10 +57,9 @@ export function connectNotes(
   })
   const edit = (note: ViewerNote) =>
     viewer.dispatchEvent(new CustomEvent('sticky-note-edit', { detail: note }))
-  // The sheet asks whether a page has a note already (NoteAsked).
   const answer = (event: Event) => {
     const { detail } = event as CustomEvent<NoteAsked>
-    detail.note = watched.on(detail.page)
+    detail.note = watched.find(detail.id)
   }
   viewer.addEventListener('sticky-note-ask', answer)
   const readWriting = () =>

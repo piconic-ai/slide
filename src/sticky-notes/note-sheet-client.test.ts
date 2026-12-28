@@ -6,7 +6,7 @@ import {
   givesUp,
   keepNote,
   makeRoomForKeys,
-  noteThere,
+  noteBeside,
   saveSheet,
   sends,
   tellGone,
@@ -42,14 +42,18 @@ test.each([
   [
     'a page of slides',
     {},
-    { kind: 'new', page: 3 },
-    ['POST', '/notes', { note: 'Memo', page: 3 }],
+    { kind: 'new', page: 3, id: 'sheet' },
+    ['POST', '/notes', { id: 'sheet', note: 'Memo', page: 3 }],
   ],
   [
     'slides of another site',
     { externalKey: 'https://slides.example/talk' },
-    { kind: 'new', page: null },
-    ['POST', '/notes', { note: 'Memo', key: 'https://slides.example/talk' }],
+    { kind: 'new', page: null, id: 'sheet' },
+    [
+      'POST',
+      '/notes',
+      { id: 'sheet', note: 'Memo', key: 'https://slides.example/talk' },
+    ],
   ],
   [
     'a note that is there',
@@ -89,52 +93,49 @@ test.each([
   ['nobody is signed in', 401, 'login', 'login'],
   ['the account may not', 403, 'forbidden', 'forbidden'],
   ['it is not there', 404, 'failed', 'gone'],
+  ['the slides have as many as they may', 422, 'full', 'full'],
   ['the service is down', 503, 'failed', 'failed'],
 ])(
-  'F48-AC108: Given that %s, When a new note or an edited one is kept, Then the sheet is told',
+  'F48-AC101, F48-AC108: Given that %s, When a new note or an edited one is kept, Then the sheet is told',
   async (_, status, whenNew, whenEdited) => {
     answering(() => new Response(null, { status }))
     const save = (sheet: Parameters<typeof saveSheet>[1]) =>
       saveSheet({ endpoint: '/notes' }, sheet, 'Memo')
-    expect(await save({ kind: 'new', page: 1 })).toEqual({ kind: whenNew })
+    expect(await save({ kind: 'new', page: 1, id: 'sheet' })).toEqual({
+      kind: whenNew,
+    })
     expect(await save({ kind: 'edit', page: 1, id: 'a', was: '' })).toEqual({
       kind: whenEdited,
     })
   },
 )
 
-const NEW = { kind: 'new', page: 3 } as const
+const NEW = { kind: 'new', page: 3, id: 'sheet' } as const
 const sent = (fetched: ReturnType<typeof answering>) =>
   fetched.mock.calls.map(([url, init]) => [
     init.method,
     url,
     JSON.parse(String(init.body)),
   ])
-/** Keeps memos where some notes may be on their way out. */
-function keeper() {
-  const deletes = { pendingOnPage: vi.fn(), commitNow: vi.fn() }
-  const keep = (sheet: OpenSheet, text = 'Memo') =>
-    keepNote({ endpoint: '/notes' }, deletes, sheet, text)
-  return { deletes, keep }
-}
+const keep = (sheet: OpenSheet, text: string) =>
+  keepNote({ endpoint: '/notes' }, sheet, text)
 
-test('Given a page with a note, When the sheet asks for it, Then it gets that one, and none for another page', () => {
+test('F48-AC111: Given notes beside the slides, When the sheet asks for one of them, Then it gets that one, and none that is not there', () => {
   const viewer = new EventTarget()
   const note = { id: 'old', page: 3, note: 'Memo', marked: true, createdAt: 1 }
   viewer.addEventListener('sticky-note-ask', (event) => {
     const { detail } = event as CustomEvent<NoteAsked>
-    if (detail.page === 3) detail.note = note
+    if (detail.id === 'old') detail.note = note
   })
-  expect(noteThere(viewer, 3)).toBe(note)
-  expect(noteThere(viewer, 4)).toBeUndefined()
-  expect(noteThere(null, 3)).toBeUndefined()
+  expect(noteBeside(viewer, 'old')).toBe(note)
+  expect(noteBeside(viewer, 'other')).toBeUndefined()
+  expect(noteBeside(null, 'old')).toBeUndefined()
 })
 
-test('F48-AC142: Given a service that has another memo, When a new one or a changed one is to be kept, Then that comes back, and nothing is sent again', async () => {
+test('F48-AC144: Given a service that has another memo, When a new one or a changed one is to be kept, Then that comes back, and nothing is sent again', async () => {
   const fetched = answering(() =>
     Response.json({ note: kept }, { status: 409 }),
   )
-  const { keep } = keeper()
   for (const sheet of [
     NEW,
     { kind: 'edit', page: 3, id: 'old', was: 'Of before' },
@@ -144,13 +145,12 @@ test('F48-AC142: Given a service that has another memo, When a new one or a chan
       note: { id: 'a', note: 'Memo' },
     })
   expect(sent(fetched)).toEqual([
-    ['POST', '/notes', { note: 'Mine', page: 3 }],
+    ['POST', '/notes', { id: 'sheet', note: 'Mine', page: 3 }],
     ['PATCH', '/api/sticky-notes/old', { note: 'Mine', was: 'Of before' }],
   ])
 })
 
-test('F48-AC142: Given memos that were kept and whose answers were lost, When one writes on and sends it, Then it goes on in that note, but not with another sheet', async () => {
-  const { keep } = keeper()
+test('F48-AC144: Given memos that were kept and whose answers were lost, When one writes on and sends it, Then it goes on in that note, but not with another sheet', async () => {
   let there = 'A'
   const conflict = () =>
     Response.json({ note: { ...kept, note: there } }, { status: 409 })
@@ -164,19 +164,18 @@ test('F48-AC142: Given memos that were kept and whose answers were lost, When on
   )
   expect(await keep(NEW, 'AB')).toEqual({ kind: 'failed' })
   expect(sent(fetched)).toEqual([
-    ['POST', '/notes', { note: 'AB', page: 3 }],
+    ['POST', '/notes', { id: 'sheet', note: 'AB', page: 3 }],
     ['PATCH', '/api/sticky-notes/a', { note: 'AB', was: 'A' }],
   ])
   there = 'AB'
 
   fetched = answering(conflict)
-  // Another page, and another sheet for the same one: that is not what is written here.
-  for (const page of [4, 3])
-    expect(await keep({ kind: 'new', page }, 'Mine')).toMatchObject({
-      kind: 'there',
-      note: { note: 'AB' },
-    })
-  expect(fetched).toHaveBeenCalledTimes(2)
+  // To another sheet it is not what was written there.
+  expect(await keep({ ...NEW, id: 'other' }, 'Mine')).toMatchObject({
+    kind: 'there',
+    note: { note: 'AB' },
+  })
+  expect(fetched).toHaveBeenCalledOnce()
 
   fetched = answering(() =>
     fetched.mock.calls.length === 1
@@ -198,24 +197,8 @@ test('F48-AC142: Given memos that were kept and whose answers were lost, When on
   expect(await keep(NEW, 'ABCD')).toMatchObject({ kind: 'there' })
 })
 
-test('F48-AC119: Given a page whose note is being deleted, When a new one is kept there, Then the old one is gone first, or it would be in the way', async () => {
-  const fetched = answering(() => Response.json({ note: kept }))
-  const { deletes, keep } = keeper()
-  deletes.pendingOnPage.mockReturnValue({ id: 'old', page: 3 })
-  const gone = Promise.withResolvers<void>()
-  deletes.commitNow.mockReturnValue(gone.promise)
-  const keeping = keep(NEW)
-  expect(deletes.pendingOnPage).toHaveBeenCalledExactlyOnceWith(3)
-  expect(deletes.commitNow).toHaveBeenCalledExactlyOnceWith('old')
-  expect(fetched).not.toHaveBeenCalled()
-  gone.resolve()
-  await keeping
-  expect(sent(fetched)).toEqual([['POST', '/notes', { note: 'Memo', page: 3 }]])
-})
-
 test('F48-AC108: Given no connection, or an answer that is no note, When the sheet is kept, Then it can be sent again', async () => {
-  const save = () =>
-    saveSheet({ endpoint: '/notes' }, { kind: 'new', page: 1 }, 'Memo')
+  const save = () => saveSheet({ endpoint: '/notes' }, NEW, 'Memo')
   answering(() => Promise.reject(new TypeError('offline')))
   expect(await save()).toEqual({ kind: 'failed' })
   answering(() => Response.json({ note: { id: 'a' } }))
@@ -254,7 +237,7 @@ test('F48-AC110: Given a sheet, When Escape is pressed, Then it is given up, but
   expect(givesUp(key({ key: 'Escape' }))).toBe(false)
 })
 
-test('F48-AC142: Given a memo that the service has, When the notes beside the slides are told, Then they hear of that note, or that it is gone', () => {
+test('F48-AC144: Given a memo that the service has, When the notes beside the slides are told, Then they hear of that note, or that it is gone', () => {
   const viewer = new EventTarget()
   const heard = vi.fn()
   for (const name of ['sticky-note-saved', 'sticky-note-gone'])

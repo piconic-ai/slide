@@ -3,7 +3,8 @@ import type { ViewerNote } from './viewer-list'
 
 /** What the sheet is out for: a new note on a page, or one that is there already. */
 export type OpenSheet =
-  | Readonly<{ kind: 'new'; page: number | null }>
+  /** The note has its ID before it is there, however often it is sent. */
+  | Readonly<{ kind: 'new'; page: number | null; id: string }>
   | Readonly<{ kind: 'edit'; page: number | null; id: string; was: string }>
 export type Sheet = Readonly<{ kind: 'away' }> | OpenSheet
 
@@ -14,16 +15,18 @@ export type SheetError =
   | 'changeForbidden'
   | 'gone'
   | 'there'
+  | 'full'
 export type SheetResult =
   | Readonly<{ kind: 'saved'; note: ViewerNote }>
   /** Nothing was kept: another memo is there, which this one would replace. */
   | Readonly<{ kind: 'there'; note: ViewerNote }>
-  | Readonly<{ kind: 'login' | 'forbidden' | 'gone' | 'failed' }>
+  /** `full`: there are as many notes on the slides as they may have. */
+  | Readonly<{ kind: 'login' | 'forbidden' | 'gone' | 'full' | 'failed' }>
 
 const AWAY: Sheet = { kind: 'away' }
 const REFUSED = {
-  new: { failed: 'error', forbidden: 'forbidden' },
-  edit: { failed: 'changeError', forbidden: 'changeForbidden' },
+  new: { failed: 'error', forbidden: 'forbidden', full: 'full' },
+  edit: { failed: 'changeError', forbidden: 'changeForbidden', full: 'full' },
 } as const
 /** How long a note that was given up can be had back (F48-AC110). */
 const OFFER_MS = 5000
@@ -52,8 +55,7 @@ export function createNoteSheet<Timer>(deps: {
   focusButton(): void
   /** The page in view; null where it is not known. */
   page(): number | null
-  /** Whether the page has a note, which is edited in place of a new one (#1670). */
-  isTaken(page: number | null): boolean
+  newId(): string
   save(sheet: OpenSheet, text: string): Promise<SheetResult>
   saved(note: ViewerNote): void
   /** The service has a memo that nobody knew of here. */
@@ -128,7 +130,7 @@ export function createNoteSheet<Timer>(deps: {
       case 'gone':
         // What was written can still be stuck, as a new one.
         if (open.kind === 'edit') deps.gone(open.id)
-        show({ kind: 'new', page: open.page })
+        show({ kind: 'new', page: open.page, id: deps.newId() })
         return deps.showError('gone')
       default:
         return deps.showError(REFUSED[open.kind][result.kind])
@@ -152,8 +154,7 @@ export function createNoteSheet<Timer>(deps: {
     /** The button was pressed, or Enter on the sheet. */
     press() {
       if (sheet.kind !== 'away') return submit(sheet)
-      const page = deps.page()
-      if (!deps.isTaken(page)) take({ kind: 'new', page }, '')
+      take({ kind: 'new', page: deps.page(), id: deps.newId() }, '')
     },
     edit({ id, page, note }: Pick<ViewerNote, 'id' | 'page' | 'note'>) {
       if (isSaving) return
@@ -186,10 +187,8 @@ export function createNoteSheet<Timer>(deps: {
     },
     /** The slides tell their page only now: it is where the sheet came out. */
     place(page: number | null) {
-      if (sheet.kind !== 'new' || sheet.page !== null || page === null) return
-      // One writes on a note that is there, if nothing was written yet.
-      const isEmpty = !deps.memo.get().trim()
-      if (!isEmpty || !deps.isTaken(page)) show({ ...sheet, page })
+      if (sheet.kind === 'new' && sheet.page === null && page !== null)
+        show({ ...sheet, page })
     },
     /** With a note that is deleted goes what was being changed of it. */
     drop(isRemoved: (id: string) => boolean) {

@@ -44,6 +44,7 @@ function watch(first: ViewerNote[], fetchNotes = vi.fn<typeof fetch>()) {
   const gone = new Set<string>()
   store.subscribe((id) => id && gone.add(id))
   const seen: (number | null)[][] = []
+  const ids: string[][] = []
   const told: (string | undefined)[] = []
   viewer.addEventListener('viewer-sticky-pages-changed', () =>
     told.push(viewer.dataset.stickyPages),
@@ -56,10 +57,13 @@ function watch(first: ViewerNote[], fetchNotes = vi.fn<typeof fetch>()) {
       subscribe: store.subscribe,
       isRemoved: (id) => store.isPending(id) || gone.has(id),
     },
-    show: (notes) => seen.push(notes.map(({ page }) => page)),
+    show(notes) {
+      seen.push(notes.map(({ page }) => page))
+      ids.push(notes.map(({ id }) => id))
+    },
     fetchNotes,
   })
-  return { viewer, store, fetchNotes, seen, told, watched }
+  return { viewer, store, fetchNotes, seen, ids, told, watched }
 }
 
 test('F48-AC137, F48-AC121: Given the notes that came with the page, When it starts, Then they are shown without asking again, and the row of pages is told of them', () => {
@@ -173,6 +177,21 @@ test('F48-AC108, F48-AC117: Given notes, When one more is stuck, or one edited, 
   expect(seen.at(-1)).toEqual([2, 4, 9])
 })
 
+test('F48-AC101, F48-AC117: Given notes of one second on a page, When one more is stuck there, and one edited, Then the new one comes last, and the other stays in its place', () => {
+  const { viewer, ids, watched } = watch([
+    noteOn(4, 'b'),
+    noteOn(4, 'a'),
+    noteOn(5),
+  ])
+  keep(viewer, noteOn(4, 'new'))
+  keep(viewer, { ...noteOn(4, 'b'), note: 'Other words' })
+  expect(watched.find('b')?.note).toBe('Other words')
+  expect(ids.slice(1)).toEqual([
+    ['b', 'a', 'new', '5'],
+    ['b', 'a', 'new', '5'],
+  ])
+})
+
 test('F48-AC122: Given notes that are put away, When one more is stuck, Then all come out, but not when one is edited, and the menu hears how many there are', () => {
   const { viewer, store } = watch([noteOn(2)])
   const counts: number[] = []
@@ -231,19 +250,10 @@ test('F48-AC117: Given a note that was deleted on another device, When saving it
     )
   lose('4')
   expect(seen.at(-1)).toEqual([9])
-  expect(watched.on(4)).toBeUndefined()
+  expect(watched.find('4')).toBeUndefined()
   watched.dispose()
   lose('9')
   expect(seen).toHaveLength(2)
-})
-
-test('F48-AC107: Given a page with a note, When it is asked for, Then it is that one, until it is deleted', () => {
-  const { watched, store } = watch([noteOn(null), noteOn(4)])
-  expect(watched.on(4)?.id).toBe('4')
-  expect(watched.on(null)?.id).toBe('null')
-  expect(watched.on(5)).toBeUndefined()
-  store.remove({ id: '4', page: 4 })
-  expect(watched.on(4)).toBeUndefined()
 })
 
 test('F48-AC120: Given a note, When its marker is drawn here, Then it is shown at once, and the others stay as they are', () => {

@@ -38,9 +38,6 @@ test('Given two notes, when both are removed, then subscribers see the latest un
   )
   c.remove(a)
   c.remove(b)
-  expect(c.pendingOnPage(3)).toBe(a)
-  expect(c.pendingOnPage(null)).toBe(b)
-  expect(c.pendingOnPage(4)).toBeUndefined()
   c.undo('b')
   unsubscribe()
   c.undo('a')
@@ -70,7 +67,7 @@ test('Given a duplicate press, when undone and removed again, then the same id g
   expect(c.isPending('a')).toBe(false)
 })
 
-test('Given an expired timer, when undo and same-page creation race the request, then undo does nothing and creation can await the original delete', async () => {
+test('Given an expired timer, when undo races the request, then undo does nothing, and one can await the original delete', async () => {
   const { controller: c, commit, advance } = setup()
   const request = Promise.withResolvers<DeleteResult>()
   commit.mockReturnValue(request.promise)
@@ -81,11 +78,10 @@ test('Given an expired timer, when undo and same-page creation race the request,
   expect(c.isPending('a')).toBe(true)
   c.remove(a)
   expect(c.getPending()).toEqual([])
-  expect(c.pendingOnPage(1)).toBe(a)
   const completion = c.commitNow(a.id)
   request.resolve('deleted')
   expect(await completion).toBe('deleted')
-  expect(c.pendingOnPage(1)).toBeUndefined()
+  expect(c.isPending('a')).toBe(false)
   expect(commit).toHaveBeenCalledOnce()
 })
 

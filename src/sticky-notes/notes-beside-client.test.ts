@@ -118,7 +118,6 @@ function connect(
   const stop = vi.fn()
   vi.mocked(watchViewerNotes).mockReturnValue({
     find: (id: string) => (id === note.id ? note : undefined),
-    on: (page) => (page === note.page ? note : undefined),
     mark: vi.fn(),
     settleMark: vi.fn(),
     dispose: () => stop('notes'),
@@ -275,17 +274,17 @@ test('F48-AC137: Given the sheet, When it comes out and goes away, Then the note
   expect(show.writing.mock.calls).toEqual([[true], [false]])
 })
 
-test('Given a page that has a note, When the sheet asks for it, Then it gets that one, and none for another page or once the page has ended', () => {
+test('F48-AC111: Given a page that has a note, When the sheet asks for it, Then it gets that one, and none that is not there or once the page has ended', () => {
   const { connection, viewer } = connect('/@owner/talk')
-  const ask = (page: number | null) => {
-    const detail: NoteAsked = { page }
+  const ask = (id: string) => {
+    const detail: NoteAsked = { id }
     viewer.dispatchEvent(new CustomEvent('sticky-note-ask', { detail }))
     return detail.note
   }
-  expect(ask(9)).toBe(note)
-  expect(ask(8)).toBeUndefined()
+  expect(ask(note.id)).toBe(note)
+  expect(ask('other')).toBeUndefined()
   connection.dispose()
-  expect(ask(9)).toBeUndefined()
+  expect(ask(note.id)).toBeUndefined()
 })
 
 const shown = 'https://slide.example/@owner/talk'

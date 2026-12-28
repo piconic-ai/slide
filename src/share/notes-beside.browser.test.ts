@@ -253,7 +253,7 @@ test('F48-AC112, F48-AC137, F48-AC115, F48-AC130, F03-AC268, F48-AC143: Given a 
   })
 }, 60_000)
 
-test('F48-AC114, F48-AC119, F48-AC122, F48-AC137: Given notes on many pages, or none yet, When one of another page is pressed, the slides are turned, all are put away, and the first note is stuck and deleted, Then the page and the notes follow each other, and the slides make room and take it back', async () => {
+test('F48-AC101, F48-AC114, F48-AC119, F48-AC122, F48-AC137: Given notes on many pages, or none yet, When one of another page is pressed, the slides are turned, all are put away, and two notes are stuck on one page and deleted, Then the page and the notes follow each other, and the slides make room and take it back', async () => {
   await withPage('noted/3', [1280, 720], async (page) => {
     await expect.poll(() => label(page)).toBe('3 / 24')
     expect(await here(page).innerText()).toContain('3 ページのメモ')
@@ -340,12 +340,21 @@ test('F48-AC114, F48-AC119, F48-AC122, F48-AC137: Given notes on many pages, or 
     await expect.poll(width).toBe(800)
     await page.keyboard.type('はじめの 1 枚')
     await page.keyboard.press('Enter')
-    const memo = here(page).locator('.marker')
-    await expect.poll(() => memo.innerText()).toBe('はじめの 1 枚')
+    const memos = here(page).locator('.marker')
+    await expect.poll(() => memos.allInnerTexts()).toEqual(['はじめの 1 枚'])
+    // The button has the focus, and the next one is for the same page.
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('もう 1 枚')
+    await page.keyboard.press('Enter')
+    await expect
+      .poll(() => memos.allInnerTexts())
+      .toEqual(['はじめの 1 枚', 'もう 1 枚'])
     await expect.poll(width).toBe(800)
-    await page.getByRole('button', { name: '付箋の操作' }).click()
-    await page.getByRole('menuitem', { name: '削除' }).click()
-    await expect.poll(() => notes(page).count()).toBe(0)
+    for (const left of [1, 0]) {
+      await page.getByRole('button', { name: '付箋の操作' }).first().click()
+      await page.getByRole('menuitem', { name: '削除' }).click()
+      await expect.poll(() => notes(page).count()).toBe(left)
+    }
     await expect.poll(width).toBe(932)
   })
 }, 60_000)

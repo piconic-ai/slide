@@ -5,7 +5,7 @@ import {
   comesBackToWrite,
   keepNote,
   makeRoomForKeys,
-  noteThere,
+  noteBeside,
   sends,
   tellNote,
   tellWriting,
@@ -125,8 +125,7 @@ test('F48-AC108: Given the slides on page five, When the button is pressed, a me
   await vi.waitFor(() => expect(tellNote).toHaveBeenCalledOnce())
   expect(keepNote).toHaveBeenCalledExactlyOnceWith(
     { endpoint: '/notes', externalKey: undefined },
-    deletes,
-    { kind: 'new', page: 5 },
+    { kind: 'new', page: 5, id: expect.any(String) },
     'A memo',
   )
   expect(tellNote).toHaveBeenCalledWith(viewer, note, true)
@@ -146,8 +145,7 @@ test('F48-AC104, F48-AC105: Given slides of another site, or some that do not te
     await vi.waitFor(() =>
       expect(keepNote).toHaveBeenLastCalledWith(
         expect.objectContaining(given),
-        deletes,
-        { kind: 'new', page },
+        { kind: 'new', page, id: expect.any(String) },
         'A memo',
       ),
     )
@@ -198,19 +196,20 @@ test('F48-AC117: Given the menu of a note, When it asks for the note to be edite
   expect(field.setSelectionRange).toHaveBeenLastCalledWith(4, 4)
 })
 
-test('F48-AC117: Given a page that has a note, while it holds no more than one, When the button is pressed, Then that one is on the sheet, and on another page there is an empty one', () => {
-  vi.mocked(noteThere).mockImplementation((_viewer, page) =>
-    page === 5
-      ? { id: 'a', page, note: 'Memo', marked: false, createdAt: 1 }
-      : undefined,
-  )
-  const { viewer, press, giveUp } = draw()
-  press()
-  expect(field.value).toBe('Memo')
-  giveUp()
-  viewer.dataset.currentSlide = '/@owner/talk/6'
-  press()
-  expect(field.value).toBe('')
+test('F48-AC101: Given a note that was stuck, When the button is pressed again, Then an empty sheet is out for another one', async () => {
+  const { press } = draw()
+  vi.mocked(keepNote).mockResolvedValue({ kind: 'saved', note: NOTE })
+  for (const memo of ['One', 'Another']) {
+    press()
+    expect(field.value).toBe('')
+    field.value = memo
+    press()
+    await vi.waitFor(() =>
+      expect(tellWriting).toHaveBeenLastCalledWith(expect.anything(), false),
+    )
+  }
+  const sheets = vi.mocked(keepNote).mock.calls.map(([, sheet]) => sheet.id)
+  expect(new Set(sheets).size).toBe(2)
 })
 
 test('F48-AC119: Given the memo of a note on the sheet, When that note is deleted, Then the sheet is away', () => {
@@ -236,8 +235,8 @@ test('F48-AC108: Given slides that tell their page after the sheet came out, Whe
   field.value = 'A memo'
   press()
   await vi.waitFor(() => expect(keepNote).toHaveBeenCalledOnce())
-  expect(vi.mocked(keepNote).mock.lastCall!.slice(2)).toEqual([
-    { kind: 'new', page: 1 },
+  expect(vi.mocked(keepNote).mock.lastCall!.slice(1)).toEqual([
+    { kind: 'new', page: 1, id: expect.any(String) },
     'A memo',
   ])
 })
@@ -251,7 +250,8 @@ test('F48-AC111: Given a sheet, When one writes on it and gives it up, Then the 
     'mei',
     expect.anything(),
   )
-  const written = { sheet: { kind: 'new', page: null }, text: 'A draft' }
+  const sheet = { kind: 'new', page: null, id: expect.any(String) }
+  const written = { sheet, text: 'A draft' }
   for (const [act, held] of [
     [press, null],
     [() => write('A draft'), written],
@@ -278,9 +278,11 @@ const shown = () => vi.mocked(connectDraft).mock.lastCall![2]
 test('F48-AC111: Given a tab with a draft, When its reader is back on the slides, Then it is on the sheet, but not what was kept as they left', async () => {
   const back = (text: string) => {
     draw()
-    shown().resume({ kind: 'new', page: 3 }, text)
+    shown().resume({ kind: 'new', page: 3, id: NOTE.id }, text)
   }
-  vi.mocked(noteThere).mockReturnValue(NOTE)
+  vi.mocked(noteBeside).mockImplementation((_viewer, id) =>
+    id === NOTE.id ? NOTE : undefined,
+  )
   back('Kept ')
   expect(tellWriting).not.toHaveBeenCalled()
   expect(draft.write).toHaveBeenLastCalledWith(null)
@@ -289,21 +291,21 @@ test('F48-AC111: Given a tab with a draft, When its reader is back on the slides
   expect(field.value).toBe('A draft')
 })
 
-test('F48-AC111: Given a page with a note, When its reader is back from signing in to write there, Then the sheet with that note comes out, and is not taken for something they wrote', async () => {
+test('F48-AC123: Given a reader who is back from signing in to write, When the page has settled, Then an empty sheet is out, and is not taken for something they wrote', async () => {
   vi.mocked(comesBackToWrite).mockReturnValue(true)
-  vi.mocked(noteThere).mockReturnValue(NOTE)
   draw()
   await settled()
-  expect(field.value).toBe('Kept')
+  expect(tellWriting).toHaveBeenCalledExactlyOnceWith(expect.anything(), true)
+  expect(field.value).toBe('')
   expect(draft.write.mock.calls).toEqual([[null]])
 })
 
 test('F48-AC111, F48-AC108: Given a draft from before the slides had told their page, When it is on the sheet again, Then it is for the page in view', async () => {
   draw()
-  shown().resume({ kind: 'new', page: null }, 'A draft')
+  shown().resume({ kind: 'new', page: null, id: 'sheet' }, 'A draft')
   await settled()
   expect(draft.write).toHaveBeenLastCalledWith({
-    sheet: { kind: 'new', page: 5 },
+    sheet: { kind: 'new', page: 5, id: 'sheet' },
     text: 'A draft',
   })
 })

@@ -3,7 +3,7 @@ import type { SessionView } from '../site/session-view'
 import { connectDraft, forgetDrafts } from './note-draft-client'
 import type { OpenSheet } from './note-sheet-controller'
 
-const sheet: OpenSheet = { kind: 'new', page: 3 }
+const sheet: OpenSheet = { kind: 'new', page: 3, id: 'sheet' }
 const edited: OpenSheet = { kind: 'edit', page: 3, id: 'a', was: 'Memo' }
 const signedIn = (login: string): SessionView => ({
   signedIn: true,

@@ -80,8 +80,13 @@ export function watchViewerNotes({
     // Its memo was written, and not its marker, which may be on its way too.
     const known = current().find(({ id }) => id === kept.id)
     const { marked } = known ?? kept
-    const others = notes.filter(({ id }) => id !== kept.id)
-    become([...others, { ...kept, marked }].sort(byPage))
+    const told = { ...kept, marked }
+    // One that is changed stays where it is, also among others of the same second.
+    become(
+      known
+        ? notes.map((note) => (note.id === kept.id ? told : note))
+        : [...notes, told].sort(byPage),
+    )
     // One that is stuck is to be seen (F48-AC122).
     if (isKept && !known) putAway(false)
   }
@@ -130,9 +135,6 @@ export function watchViewerNotes({
   publish()
   return {
     find: (id: string) => current().find((note) => note.id === id),
-    /** The one that is stuck on a page. */
-    on: (page: number | null) =>
-      notes.find((note) => note.page === page && !deletes.isRemoved(note.id)),
     /** Shows a note with its marker, or without: the reader changed it here. */
     mark(id: string, marked: boolean) {
       marks.set(id, { marked, asked: Infinity })
