@@ -1,6 +1,6 @@
 import { routeOf } from '@/zero/shared'
 
-/** Draws the marker over a note, or takes it away (F48-AC120), and says whether it did. */
+/** Draws the marker over a note, or takes it away (F48-AC161), and says whether it did. */
 export async function saveMark(id: string, marked: boolean) {
   try {
     const response = await fetch(

@@ -57,7 +57,7 @@ test('F48-AC118: Given a clipboard that takes it or not, When a note is copied, 
   expect(deps.say).toHaveBeenLastCalledWith('copyFailed')
 })
 
-test('F48-AC120: Given a marker that is drawn and taken away at once, When the first answer comes, Then what was chosen last is saved after it, and it is shown throughout', async () => {
+test('F48-AC161: Given a marker that is drawn and taken away at once, When the first answer comes, Then what was chosen last is saved after it, and it is shown throughout', async () => {
   const first = Promise.withResolvers<boolean>()
   vi.mocked(saveMark).mockReturnValueOnce(first.promise).mockResolvedValue(true)
   const { act, deps } = actions()
@@ -85,7 +85,7 @@ test('F48-AC120: Given a marker that is drawn and taken away at once, When the f
   expect(saveMark).toHaveBeenLastCalledWith('a', true)
 })
 
-test('F48-AC120: Given a marker that cannot be saved, When it is drawn, Then it goes back, and that is said', async () => {
+test('F48-AC161: Given a marker that cannot be saved, When it is drawn, Then it goes back, and that is said', async () => {
   vi.mocked(saveMark).mockResolvedValue(false)
   const { act, deps, note } = actions()
   act('mark', 'a')
@@ -95,7 +95,7 @@ test('F48-AC120: Given a marker that cannot be saved, When it is drawn, Then it 
   expect(deps.say).toHaveBeenLastCalledWith('changeError')
 })
 
-test('F48-AC120: Given a marker that waits for the answer to the one before, When the page is left, Then it is saved on the way', () => {
+test('F48-AC161: Given a marker that waits for the answer to the one before, When the page is left, Then it is saved on the way', () => {
   vi.mocked(saveMark).mockReturnValue(new Promise(() => {}))
   const { act, leave } = actions()
   act('mark', 'a')

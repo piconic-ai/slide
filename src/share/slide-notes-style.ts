@@ -5,13 +5,12 @@ import { NARROW } from './slide-page-style'
 /**
  * The notes of a reader on the page of a slide. On a wide screen the slides make room
  * for them on the right, where they stand on the reader's disc (F48-AC112). Else two tabs
- * under the title change between the words of the slides and the notes, and with the
- * notes the disc becomes a ground of its colour, from the slides down (F48-AC153,
- * F48-AC154).
+ * under the title change between the words of the slides and the notes. The disc stays
+ * where it is, and the sheets take its colour (F48-AC153, F48-AC159, F48-AC160).
  */
 export const slideNotesStyle = html`<style>
   /* A note is a white sheet. The corner of the one that is written on is folded, as on
-     its sign, and lies flat once it is stuck (F48-AC107, F48-AC147). */
+     its sign, and lies flat once it is stuck (F48-AC107, F48-AC160). */
   .paper {
     position: relative;
     background: var(--background);
@@ -318,54 +317,6 @@ export const slideNotesStyle = html`<style>
         display: none;
       }
     }
-    /* With the notes, and while one writes, there is a ground over the disc: the row
-       of pages, the title and the notes. It goes down to the lower edge of the window
-       that has the slides at its upper one. */
-    .slide-page:is([data-notes-tab], [data-writing]) > .viewer-nav {
-      --foreground: var(--slide-reader-ink);
-      --muted-foreground: color-mix(
-        in srgb,
-        var(--slide-reader-ink) 65%,
-        var(--slide-reader)
-      );
-      margin: 0 calc(-1 * var(--pad));
-      padding: 4px var(--pad) 14px;
-      border-radius: 0;
-      background: var(--slide-reader);
-      color: var(--slide-reader-ink);
-    }
-    .slide-page:is([data-notes-tab], [data-writing]) > .slide-words {
-      margin-top: 0;
-    }
-    .slide-page:is([data-notes-tab], [data-writing]):not(:has(> .viewer-nav))
-      > .slide-words {
-      --below: 0px;
-    }
-    .slide-page:is([data-notes-tab], [data-writing])
-      > .slide-words
-      > .slide-head {
-      --muted-foreground: color-mix(
-        in srgb,
-        var(--slide-reader-ink) 65%,
-        var(--slide-reader)
-      );
-      box-sizing: border-box;
-      max-width: none;
-      margin: 0 calc(-1 * var(--pad));
-      /* The line of a translation begins over it, and would pull it up as well. */
-      padding: 0.1px var(--pad) 24px;
-      background: var(--slide-reader);
-      color: var(--slide-reader-ink);
-    }
-    .slide-page:is([data-notes-tab], [data-writing]):not(:has(> .viewer-nav))
-      > .slide-words
-      > .slide-head {
-      padding-top: 14px;
-    }
-    /* It is broken as it is over the words. */
-    .slide-page .viewer-title {
-      max-width: 720px;
-    }
     /* Beside the button of the note, which floats over the lower edge. The curve that
        breaks the title is still there, and would push them down: for it they have no
        width. */
@@ -381,14 +332,43 @@ export const slideNotesStyle = html`<style>
       gap: 8px;
     }
     @media screen {
-      .slide-page:is([data-notes-tab], [data-writing])
-        > .slide-words
-        > .slide-head {
-        min-height: calc(100lvh - var(--slide) * 9 / 16 - var(--below));
+      /* On the white of the page the sheets have the colour of the disc. That white
+         goes on around each of them, or the upper ones would run into the disc. On
+         paper they are as beside the slides. */
+      .papers > .paper {
+        box-shadow: 0 0 0 5px var(--background);
       }
-      /* Safari shows more of the page than that, behind its bar. */
+      .papers > .paper[data-here] {
+        background: var(--slide-reader);
+        color: var(--slide-reader-ink);
+      }
+      .papers > .paper[data-here] .button-icon {
+        color: inherit;
+      }
+      .papers > .paper[data-here] .marker[data-marked] {
+        background: var(--background);
+        color: var(--foreground);
+      }
+      .papers > .paper:not([data-here]) {
+        background: color-mix(
+          in srgb,
+          var(--slide-reader) 36%,
+          var(--background)
+        );
+      }
+      @media (hover: hover) {
+        .papers > .paper:not([data-here]):hover {
+          background: color-mix(
+            in srgb,
+            var(--slide-reader) 56%,
+            var(--background)
+          );
+        }
+      }
+      /* The list that is moved by itself adds nothing to the length of the page, which
+         has to be enough to bring the slides to the upper edge of the window. */
       .slide-page[data-notes-tab] > .slide-words > .slide-head {
-        box-shadow: 0 100px var(--slide-reader);
+        min-height: calc(100lvh - var(--slide) * 9 / 16 - var(--below));
       }
       /* They are moved in the height that is left under the title, so the slides stay
          in sight, and from their end on the page is (notes-tab-client.ts). */
@@ -396,9 +376,12 @@ export const slideNotesStyle = html`<style>
         position: absolute;
         top: auto;
         left: auto;
-        width: var(--beside);
+        width: calc(var(--beside) + 10px);
         max-height: calc(100svh - var(--above-notes));
-        padding-bottom: calc(20px + env(safe-area-inset-bottom));
+        margin-left: -5px;
+        padding: 0 5px calc(20px + env(safe-area-inset-bottom));
+        /* The white over the sheet that is cut off at the upper edge. */
+        box-shadow: 0 -5px var(--background);
         overflow-y: auto;
         overscroll-behavior: auto;
       }
@@ -415,10 +398,10 @@ export const slideNotesStyle = html`<style>
     .papers .button-icon {
       top: 1px;
     }
-    /* The sheet and its button stand beside each other, over the keyboard, and the
-       slides at the upper edge: there has to be a page to move them over. What they
-       stand on is of the colour of the disc, whatever is written there, and goes on
-       under the bars that Safari lays over the page. */
+    /* The sheet and its button stand beside each other, over the keyboard, on a strip
+       of the colour of the disc, which goes on under the bars that Safari lays over
+       the page. The slides are at the upper edge: there has to be a page to move them
+       over. */
     .sticky-control {
       --sheet: 82px;
     }
@@ -437,6 +420,8 @@ export const slideNotesStyle = html`<style>
       z-index: -1;
       height: calc(222px + var(--sheet) + var(--floor));
       background: var(--slide-reader);
+      /* Apart from the disc, as the notes are. */
+      box-shadow: 0 -5px var(--background);
     }
     .slide-page[data-writing] > .viewer-note {
       position: fixed;
