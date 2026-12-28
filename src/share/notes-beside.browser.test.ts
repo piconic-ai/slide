@@ -129,7 +129,7 @@ const parts = async (page: Page) => ({
     ),
 })
 
-test('F48-AC112, F48-AC137, F48-AC115, F48-AC130, F03-AC268: Given a reader with many notes on slides, When they open on screens of several sizes, Then on a wide one the slides make room for all of them on the disc, over the button, and else those of the page in view stand under the title, on the colour of the disc', async () => {
+test('F48-AC112, F48-AC137, F48-AC115, F48-AC130, F03-AC268, F48-AC143: Given a reader with many notes on slides, When they open on screens of several sizes, Then on a wide one the slides make room for all of them on the disc, over the button, and else those of the page in view stand under the title, on the colour of the disc', async () => {
   await withPage('noted/12', [1280, 720], async (page) => {
     await expect.poll(() => label(page)).toBe('12 / 24')
     for (const [width, height, slides] of [
@@ -211,12 +211,14 @@ test('F48-AC112, F48-AC137, F48-AC115, F48-AC130, F03-AC268: Given a reader with
       const button = await box(page.locator('.sticky-trigger'))
       expect(n.x + n.width, at).toBeLessThanOrEqual(button.x)
       expect(await pastTheWindow(page), at).toBeLessThanOrEqual(0)
-      // Any title is broken as it is beside the disc, where there are no notes.
-      const heights = await page.evaluate(() => {
+      // Any title is broken as it is beside the disc, where there are no notes, but in
+      // Firefox for one that has no place to break.
+      const others = process.env.BROWSER === 'firefox' ? [] : ['M'.repeat(200)]
+      const heights = await page.evaluate((others) => {
         const frame = document.querySelector('.slide-page')!
         const heading = document.querySelector('.viewer-title h1')!
         const own = heading.textContent
-        const all = [own, 'M'.repeat(200)].map((words) => {
+        const all = [own, ...others].map((words) => {
           heading.textContent = words
           return [true, false].map((hasNotes) => {
             frame.toggleAttribute('data-notes', hasNotes)
@@ -226,27 +228,22 @@ test('F48-AC112, F48-AC137, F48-AC115, F48-AC130, F03-AC268: Given a reader with
         heading.textContent = own
         frame.toggleAttribute('data-notes', true)
         return all
-      })
+      }, others)
       for (const [beside, without] of heights) expect(beside, at).toBe(without)
     }
-    // Where the slides are smallest, the card of the last page is still within them.
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    for (const [width, height] of [
-      [961, 700],
-      [1024, 768],
-    ] as const) {
-      await page.setViewportSize({ width, height })
-      await page.goto(TEST_ORIGIN + '/@owner/noted/24')
-      const card = page.locator('.end-card')
-      await card.waitFor()
-      const slides = await box(page.locator('.stage'))
-      for (const part of ['.end-actions', '.end-note', '.end-close']) {
-        const p = await box(card.locator(part))
-        const at = `${part} at ${width}x${height}`
-        expect(p.y, at).toBeGreaterThanOrEqual(slides.y)
-        expect(p.y + p.height, at).toBeLessThanOrEqual(slides.y + slides.height)
-      }
-    }
+    // However long one stays on the last page, nothing comes over the slides.
+    await page.clock.install()
+    await page.goto(TEST_ORIGIN + '/@owner/noted/24')
+    await expect.poll(() => label(page)).toBe('24 / 24')
+    await page.clock.runFor(60_000)
+    const { x, y, width, height } = await box(page.locator('.stage'))
+    const [across, down] = [x + width / 2, y + height / 2]
+    expect(
+      await page.evaluate(
+        ([left, top]) => document.elementFromPoint(left!, top!)?.id,
+        [across, down],
+      ),
+    ).toBe('deck')
   })
 }, 60_000)
 
@@ -350,7 +347,6 @@ test('F48-AC114, F48-AC119, F48-AC122, F48-AC137: Given notes on many pages, or 
 test('F48-AC116, F48-AC117, F48-AC118, F48-AC119, F48-AC120: Given the note of the page in view, When it is marked, copied, edited and deleted from its menu, Then each is done, with the focus where one goes on, and the marker is still there after a reload', async () => {
   await withPage('noted/3', [1280, 720], async (page) => {
     await expect.poll(() => label(page)).toBe('3 / 24')
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
     const menu = here(page).getByRole('button', { name: '付箋の操作' })
     const choose = async (name: string) => {
       await menu.click()
@@ -375,9 +371,14 @@ test('F48-AC116, F48-AC117, F48-AC118, F48-AC119, F48-AC120: Given the note of t
     await expect.poll(() => label(page)).toBe('3 / 24')
     expect(await marked.count()).toBe(1)
 
+    // Only Chromium lets a test read the clipboard.
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = async (text) =>
+        void Object.assign(window, { copied: text })
+    })
     await choose('コピー')
     await here(page).getByText('コピーしました').waitFor()
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    expect(await page.evaluate(() => Reflect.get(window, 'copied'))).toBe(
       `${await marked.innerText()}\n— 猫の首輪に、加速度センサー 3 ページ ${TEST_ORIGIN}/@owner/noted/3`,
     )
 

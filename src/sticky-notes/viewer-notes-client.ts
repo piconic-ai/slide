@@ -85,7 +85,7 @@ export function watchViewerNotes({
     // One that is stuck is to be seen (F48-AC122).
     if (isKept && !known) putAway(false)
   }
-  /** One is gone: it was emptied on the card, or deleted on another device. */
+  /** One was deleted on another device: saving it has told. */
   function lost(event: Event) {
     const { id } = (event as CustomEvent<{ id: string }>).detail
     become(notes.filter((note) => note.id !== id))

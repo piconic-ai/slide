@@ -25,12 +25,10 @@ export type NotesOf = Readonly<{
 }>
 
 /**
- * What is asked of the notes beside the slides: the one that is on a page, which is one
- * at most until the storage takes more (#1670), or one as it is by now.
+ * What the sheet asks the notes beside the slides: the one that is on a page. There is
+ * one at most until the storage takes more (#1670).
  */
-export type NoteAsked = ({ page: number | null } | { id: string }) & {
-  note?: ViewerNote | undefined
-}
+export type NoteAsked = { page: number | null; note?: ViewerNote | undefined }
 
 /**
  * Keeps the notes beside the slides in step with what the reader does on the page:
@@ -43,8 +41,6 @@ export function connectNotes(
   show: {
     notes: (notes: ViewerNote[]) => void
     view: (view: InView) => void
-    /** Whether the card of the last page lies over the slides. */
-    card: (isOpen: boolean) => void
     /** Whether one writes on the sheet. */
     writing: (isWriting: boolean) => void
     /** What the note with the ID says of itself; null for none. */
@@ -56,9 +52,6 @@ export function connectNotes(
   // Also when it opens, and when the window gets another size.
   const observer = new ResizeObserver(() => bringIntoView(list, true))
   observer.observe(list)
-  const readCard = () => show.card(viewer.hasAttribute('data-end-card-open'))
-  viewer.addEventListener('viewer-end-card-changed', readCard)
-  readCard()
   const watched = watchViewerNotes({
     ...notes,
     viewer,
@@ -67,12 +60,10 @@ export function connectNotes(
   })
   const edit = (note: ViewerNote) =>
     viewer.dispatchEvent(new CustomEvent('sticky-note-edit', { detail: note }))
-  // The sheet asks whether a page has a note already, and the card what is written on
-  // its own by now (NoteAsked).
+  // The sheet asks whether a page has a note already (NoteAsked).
   const answer = (event: Event) => {
     const { detail } = event as CustomEvent<NoteAsked>
-    detail.note =
-      'id' in detail ? watched.find(detail.id) : watched.on(detail.page)
+    detail.note = watched.on(detail.page)
   }
   viewer.addEventListener('sticky-note-ask', answer)
   const readWriting = () =>
@@ -108,7 +99,6 @@ export function connectNotes(
   window.addEventListener('pagehide', leave)
   const stops = [
     () => observer.disconnect(),
-    () => viewer.removeEventListener('viewer-end-card-changed', readCard),
     () => viewer.removeEventListener('sticky-note-ask', answer),
     () => viewer.removeEventListener('viewer-writing-changed', readWriting),
     () => window.removeEventListener('pagehide', leave),

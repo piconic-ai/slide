@@ -22,20 +22,3 @@ export function buildCopyText({
   const sourceLine = label ? `— ${label} ${url}` : `— ${url}`
   return memo.trim() ? `${memo}\n${sourceLine}` : sourceLine
 }
-
-type SlideLabel = Pick<CopySource, 'lang' | 'title'>
-
-export function endCardCopyText(
-  props: SlideLabel,
-  memo: string,
-  page: number | null,
-  url: string,
-) {
-  return buildCopyText({
-    lang: props.lang,
-    title: props.title,
-    memo,
-    page,
-    url,
-  })
-}

@@ -3,7 +3,6 @@ import { isValidElement } from 'hono/jsx'
 import { afterEach, expect, test, vi } from 'vitest'
 import { TRANSLATION_REJECTED } from '../src/pages/translation'
 import { TRANSLATION_ORIGINAL_EVENT } from '../src/share/viewer-translation-events'
-import { requestSettled } from '../src/sticky-notes/sticky-settle'
 import { encodeEvent } from '../src/translations/stream-events'
 import { ViewerTranslation } from './ViewerTranslation'
 
@@ -143,14 +142,12 @@ test.each([
   { result: 'refused', id: 'F50-AC233' },
   { result: 'expired', id: 'F50-AC234' },
 ])(
-  'F50-AC201 F50-AC202 F50-AC45 $id: Given two slow pages, When the current page is $result, Then its delayed notice and card wait end independently',
+  'F50-AC201 F50-AC202 $id: Given two slow pages, When the current page is $result, Then its delayed notice ends',
   async ({ result }) => {
     const v = view()
     const [row, waiting] = signals
     v.report({ type: 'slide:translated', id: v.id })
     expect(row()).not.toBe('shown')
-    const settled = vi.fn()
-    void requestSettled(v.viewer).then(settled)
     if (result !== 'excluded') v.text(2, v.id)
     await vi.advanceTimersByTimeAsync(599)
     expect(waiting()).toBe(false)
@@ -179,7 +176,6 @@ test.each([
       v.report({ type: 'slide:translated', id: 'old' })
       expect(waiting()).toBe(true)
       expect(row()).not.toBe('shown')
-      expect(settled).not.toHaveBeenCalled()
       const type =
         result === 'applied' ? 'slide:translated' : TRANSLATION_REJECTED
       v.report({ type, id: v.id })
@@ -188,12 +184,6 @@ test.each([
     expect(waiting()).toBe(false)
     expect(row()).toBe(result === 'applied' ? 'shown' : 'hidden')
     expect(v.frame.toggleAttribute).not.toHaveBeenCalled()
-    if (result !== 'excluded') {
-      await vi.advanceTimersByTimeAsync(2999)
-      expect(settled).not.toHaveBeenCalled()
-      await vi.advanceTimersByTimeAsync(1)
-    }
-    expect(settled).toHaveBeenCalledOnce()
     if (result === 'rejected') {
       v.report({ type: 'slide:page', page: 2 })
       expect(v.post.mock.lastCall![0].type).toBe('slide:translation-release')

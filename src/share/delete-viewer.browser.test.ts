@@ -27,18 +27,14 @@ beforeAll(async () => {
   await applyMigrations(env.DB)
   await signIn(env)
   reader = await signIn(env, 'reader', { id: 'reader' })
-  for (const slug of ['mobile', 'desktop', 'leave', 'end']) {
+  for (const slug of ['mobile', 'desktop', 'leave']) {
     const id = await seedPublic(env.DB, slug, 1, slug)
     await store(env, id, 'index.html', Buffer.from(handwritten))
     await createStickyNote(env.DB, {
       id: slug,
       userId: 'reader',
       deck: { deckId: slug, slug, title: slug, authorHandle: 'owner' },
-      input: {
-        page: slug === 'end' ? 24 : 3,
-        note: 'Original',
-        color: 'green',
-      },
+      input: { page: 3, note: 'Original', color: 'green' },
       now: 123,
     })
   }
@@ -64,14 +60,7 @@ async function withPage(
   try {
     await page.route('**/*', (route) => serve(route, env, reader))
     await page.clock.install()
-    await page.goto(
-      TEST_ORIGIN +
-        '/@owner/' +
-        slug +
-        '/' +
-        (slug === 'end' ? 24 : 3) +
-        '?lang=en',
-    )
+    await page.goto(TEST_ORIGIN + '/@owner/' + slug + '/3?lang=en')
     await run(page)
   } finally {
     await page.close()
@@ -132,30 +121,5 @@ test('F48-AC119: pagehide commits a pending deletion', async () => {
       window.dispatchEvent(new PageTransitionEvent('pagehide')),
     )
     await expect.poll(() => notes(page, 'leave')).toEqual([])
-  })
-})
-test('F48-AC119, F48-AC124: end card stays open, has the note again and makes a new one after immediate typing', async () => {
-  await withPage('end', 1280, async (page) => {
-    const card = page.locator('.end-card')
-    const memo = card.locator('textarea')
-    const original = await notes(page, 'end')
-    await card.waitFor()
-    await expect.poll(() => memo.inputValue()).toBe('Original')
-    await removeBeside(page)
-    expect(await memo.inputValue()).toBe('')
-    expect(await card.isVisible()).toBe(true)
-    await page
-      .locator('.note-undo-toast:not(.of-draft)')
-      .getByRole('button', { name: 'Undo' })
-      .click()
-    expect(await memo.inputValue()).toBe('Original')
-    expect(await notes(page, 'end')).toEqual(original)
-    await removeBeside(page)
-    await memo.fill('Replacement')
-    await page.clock.fastForward(701)
-    await expect
-      .poll(() => notes(page, 'end'))
-      .toMatchObject([{ note: 'Replacement', page: 24 }])
-    expect((await notes(page, 'end'))[0].id).not.toBe(original[0].id)
   })
 })

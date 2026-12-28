@@ -129,17 +129,14 @@ function connect(
     open,
     dispose: () => stop('frame'),
   })
-  let isOpen = false
   const button = { focus: vi.fn() }
   const viewer = Object.assign(new EventTarget(), {
     querySelector: (selector: string) =>
       selector === '.sticky-trigger' ? button : hasFrame ? {} : null,
-    hasAttribute: () => isOpen,
   })
   const show = {
     notes: vi.fn(),
     view: vi.fn(),
-    card: vi.fn(),
     writing: vi.fn(),
     said: vi.fn(),
   }
@@ -186,10 +183,6 @@ function connect(
     deletes,
     show,
   )!
-  const card = (next: boolean) => {
-    isOpen = next
-    viewer.dispatchEvent(new Event('viewer-end-card-changed'))
-  }
   const write = (next: boolean) => {
     isWriting = next
     viewer.dispatchEvent(new Event('viewer-writing-changed'))
@@ -203,7 +196,6 @@ function connect(
     show,
     open,
     stop,
-    card,
     list,
     resized: () => resized(),
   }
@@ -249,7 +241,6 @@ test('Given notes that stand on no page of slides, When they are connected, Then
   const show = {
     notes: vi.fn(),
     view: vi.fn(),
-    card: vi.fn(),
     writing: vi.fn(),
     said: vi.fn(),
   }
@@ -284,30 +275,17 @@ test('F48-AC137: Given the sheet, When it comes out and goes away, Then the note
   expect(show.writing.mock.calls).toEqual([[true], [false]])
 })
 
-test('Given a page that has a note, When the sheet asks for it, or the card for its own, Then it gets that one, and none for another or once the page has ended', () => {
+test('Given a page that has a note, When the sheet asks for it, Then it gets that one, and none for another page or once the page has ended', () => {
   const { connection, viewer } = connect('/@owner/talk')
-  const ask = (detail: NoteAsked) => {
+  const ask = (page: number | null) => {
+    const detail: NoteAsked = { page }
     viewer.dispatchEvent(new CustomEvent('sticky-note-ask', { detail }))
     return detail.note
   }
-  for (const [of, other] of [
-    [{ page: 9 }, { page: 8 }],
-    [{ id: 'a' }, { id: 'b' }],
-  ] as const) {
-    expect(ask({ ...of })).toBe(note)
-    expect(ask({ ...other })).toBeUndefined()
-  }
+  expect(ask(9)).toBe(note)
+  expect(ask(8)).toBeUndefined()
   connection.dispose()
-  expect(ask({ page: 9 })).toBeUndefined()
-})
-
-test('F48-AC136: Given the card of the last page, When it opens and closes, Then the notes hear of it, until the page ends', () => {
-  const { connection, show, card } = connect('/@owner/talk')
-  card(true)
-  card(false)
-  connection.dispose()
-  card(true)
-  expect(show.card.mock.calls).toEqual([[false], [true], [false]])
+  expect(ask(9)).toBeUndefined()
 })
 
 const shown = 'https://slide.example/@owner/talk'

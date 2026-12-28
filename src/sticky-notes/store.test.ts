@@ -99,7 +99,7 @@ test("Given Alice's note, when Bob updates or removes it, then both miss and Ali
       now: 20,
     }),
   ).toBeNull()
-  expect(await removeStickyNote(database, stranger)).toEqual({ kind: 'none' })
+  expect(await removeStickyNote(database, stranger)).toBe(false)
   expect(await listStickyNotesOfDeck(database, listing)).toStrictEqual([
     original,
   ])
@@ -161,8 +161,8 @@ test('F48-AC120: Given a note, when its owner marks it, edits it and takes the m
 
 test('Given a note, when its owner removes it twice, then only the first removal succeeds', async () => {
   await createStickyNote(database, creation)
-  expect(await removeStickyNote(database, owner)).toEqual({ kind: 'deleted' })
-  expect(await removeStickyNote(database, owner)).toEqual({ kind: 'none' })
+  expect(await removeStickyNote(database, owner)).toBe(true)
+  expect(await removeStickyNote(database, owner)).toBe(false)
   expect(await listStickyNotesOfDeck(database, listing)).toEqual([])
 })
 
@@ -216,27 +216,14 @@ const saveTwice = async () => {
   }
 }
 
-test('F48-AC140: Given a note on a page and one on an external slide, when another is stuck there, then the first stays as it is, and comes back', async () => {
+test('F48-AC142: Given a note on a page and one on an external slide, when another is stuck there, then the first stays as it is, and comes back', async () => {
   const { second, onPage, elsewhere } = await saveTwice()
   expect(second).toMatchObject({ id: 'first', note: 'diagram', updatedAt: 10 })
   expect(onPage).toEqual([second])
   expect(elsewhere).toMatchObject([{ id: 'first-elsewhere', note: 'diagram' }])
 })
 
-test('F48-AC140: Given a memo that was written elsewhere since, when the one of before is emptied, then its note stays, and goes with the memo it has', async () => {
-  const note = await createStickyNote(database, creation)
-  expect(await removeStickyNote(database, owner, 'older')).toEqual({
-    kind: 'there',
-    note,
-  })
-  expect(await listStickyNotesOfDeck(database, listing)).toEqual([note])
-  expect(await removeStickyNote(database, owner, 'diagram')).toEqual({
-    kind: 'deleted',
-  })
-  expect(await listStickyNotesOfDeck(database, listing)).toEqual([])
-})
-
-test('F48-AC140: Given a memo that was written elsewhere since, when the one of before is changed, then the newer stays, and the same memo may come twice', async () => {
+test('F48-AC142: Given a memo that was written elsewhere since, when the one of before is changed, then the newer stays, and the same memo may come twice', async () => {
   const original = await createStickyNote(database, creation)
   const write = (note: string, was: string, now: number) =>
     updateStickyNote(database, { ...owner, patch: { note, was }, now })

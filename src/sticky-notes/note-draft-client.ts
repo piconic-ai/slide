@@ -115,8 +115,6 @@ export function connectDraft(
       // The sheet came out by itself, and there may be a draft for it.
       if (isBegun || isTold) store()
     },
-    /** Asks once more for what the tab holds, where it could not be shown. */
-    resume,
     dispose() {
       isOver = true
       window.removeEventListener('storage', elsewhere)

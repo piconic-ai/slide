@@ -18,8 +18,6 @@ import { createTranslationChoice } from '../src/share/translation-choice-client'
 import { watchViewerText } from '../src/share/viewer-text-translation-client'
 import { watchViewerTranslation } from '../src/share/viewer-translation-client'
 import { createTranslationSource } from '../src/share/viewer-translation-source-client'
-import { answerTranslationSettled } from '../src/share/viewer-translation-settle-client'
-import { HOLD_ATTRIBUTE } from '../src/share/viewer-translation-hold'
 import {
   parseTranslationRequestDetail,
   READING_TRANSLATION_REQUEST_EVENT,
@@ -60,7 +58,6 @@ export function ViewerTranslation(props: {
   let stopArticle: (() => void) | undefined
   let stopArticleFrames: (() => void) | undefined
   let deck: HTMLIFrameElement | undefined
-  let settling: ReturnType<typeof answerTranslationSettled> | undefined
 
   onMount(() => {
     const viewer = root.closest('.viewer')
@@ -73,11 +70,6 @@ export function ViewerTranslation(props: {
     const stream = props.stream === true
     const paused = () =>
       viewer.querySelector('.reading-screen:not([hidden])') !== null
-    // The end card waits for a page that is still being translated.
-    settling = answerTranslationSettled(
-      viewer,
-      stream ? props.expected : frame.hasAttribute(HOLD_ATTRIBUTE),
-    )
     listeners = new AbortController()
     document.addEventListener(
       TRANSLATION_ORIGINAL_EVENT,
@@ -248,7 +240,6 @@ export function ViewerTranslation(props: {
         updateNotice()
       },
       // A short wait goes unsaid: only a wait that lasts says it is translating.
-      onTranslating: (value) => settling?.set(value),
       onWaiting: (value) => {
         clearTimeout(waitTimer)
         if (!value) setWaiting(false)
@@ -281,7 +272,6 @@ export function ViewerTranslation(props: {
     observer?.disconnect()
     readingControls?.dispose()
     controls?.dispose()
-    settling?.stop()
   })
 
   return (

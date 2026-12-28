@@ -75,10 +75,8 @@ function progress(
   return state
 }
 
-export function displayGate(state: Display): boolean | 'clear' {
-  if ('since' in state) return true
-  return state.kind === 'idle' || state.kind === 'excluded' ? 'clear' : false
-}
+/** Whether the translation of the page on screen is still to come. */
+export const isAwaited = (state: Display) => 'since' in state
 
 export type Rank = 'current' | 'visible' | 'near'
 export type Demand = Readonly<{

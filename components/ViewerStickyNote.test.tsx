@@ -33,7 +33,7 @@ function* elements(node: unknown): Generator<JSXNode> {
 
 const field = { value: '', focus: vi.fn(), setSelectionRange: vi.fn() }
 const button = { focus: vi.fn() }
-const draft = { write: vi.fn(), resume: vi.fn(), dispose: vi.fn() }
+const draft = { write: vi.fn(), dispose: vi.fn() }
 /** What is written is told to the tab once the press is over. */
 const settled = () => new Promise(setImmediate)
 const deletes = {
@@ -53,17 +53,12 @@ beforeEach(() => {
   })
 })
 
-/** The button and its sheet on the page of some slides, and what the card has to write on. */
+/** The button and its sheet on the page of some slides. */
 function draw(
   given: Partial<Parameters<typeof ViewerStickyNote>[0]> = {},
   dataset: DOMStringMap = { currentSlide: '/@owner/talk/5' },
-  card: { focus: () => void } | null = null,
 ) {
-  const viewer = Object.assign(new EventTarget(), {
-    dataset,
-    hasAttribute: () => card !== null,
-    querySelector: () => card,
-  })
+  const viewer = Object.assign(new EventTarget(), { dataset })
   const drawn = createRoot(() =>
     ViewerStickyNote({
       lang: 'ja',
@@ -203,24 +198,6 @@ test('F48-AC117: Given the menu of a note, When it asks for the note to be edite
   expect(field.setSelectionRange).toHaveBeenLastCalledWith(4, 4)
 })
 
-test('F48-AC117, F48-AC139: Given the card of the last page is out, When a note is begun, or that of the page in view edited, Then one writes on the card, and on the sheet for a note of a page that the slides no longer have', () => {
-  const card = { focus: vi.fn() }
-  const { viewer, press } = draw({}, { currentSlide: '/@owner/talk/5' }, card)
-  const edit = (page: number) =>
-    viewer.dispatchEvent(
-      new CustomEvent('sticky-note-edit', {
-        detail: { id: 'a', page, note: 'Memo' },
-      }),
-    )
-  press()
-  edit(5)
-  expect(card.focus).toHaveBeenCalledTimes(2)
-  expect(tellWriting).not.toHaveBeenCalled()
-  edit(27)
-  expect(field.value).toBe('Memo')
-  expect(card.focus).toHaveBeenCalledTimes(2)
-})
-
 test('F48-AC117: Given a page that has a note, while it holds no more than one, When the button is pressed, Then that one is on the sheet, and on another page there is an empty one', () => {
   vi.mocked(noteThere).mockImplementation((_viewer, page) =>
     page === 5
@@ -321,15 +298,6 @@ test('F48-AC111: Given a page with a note, When its reader is back from signing 
   expect(draft.write.mock.calls).toEqual([[null]])
 })
 
-test('F48-AC139: Given the card of the last page is out, When the tab turns out to hold a draft, Then no sheet comes out over it, and the draft is asked for again as the card goes', () => {
-  const { viewer } = draw({}, undefined, { focus: vi.fn() })
-  shown().resume({ kind: 'new', page: 3 }, 'A draft')
-  expect(tellWriting).not.toHaveBeenCalled()
-  expect(draft.write).not.toHaveBeenCalled()
-  viewer.dispatchEvent(new Event('viewer-end-card-changed'))
-  expect(draft.resume).toHaveBeenCalledOnce()
-})
-
 test('F48-AC111, F48-AC108: Given a draft from before the slides had told their page, When it is on the sheet again, Then it is for the page in view', async () => {
   draw()
   shown().resume({ kind: 'new', page: null }, 'A draft')
@@ -347,25 +315,6 @@ test('F48-AC111: Given what a reader writes, When they are gone, Then it is not 
   shown().clear()
   expect(field.value).toBe('')
   expect(tellWriting).toHaveBeenLastCalledWith(expect.anything(), false)
-})
-
-test('F48-AC141: Given what the card of the last page could not keep, When it tells of it, Then that is on the sheet, unless its reader is gone, and in the tab where one has to sign in first', async () => {
-  const { viewer } = draw()
-  const memo = { sheet: { kind: 'new', page: 5 }, text: 'Of the card' }
-  const tell = (name: string, detail: object) =>
-    viewer.dispatchEvent(new CustomEvent(name, { detail }))
-  tell('sticky-note-login', memo)
-  expect(tellWriting).not.toHaveBeenCalled()
-  expect(draft.write).toHaveBeenCalledExactlyOnceWith(memo)
-  expect(location.assign).toHaveBeenCalledExactlyOnceWith(
-    '/my/sticky-notes/new?slide=%2F%40owner%2Ftalk%2F5',
-  )
-  tell('sticky-note-left', { ...memo, why: 'changeError' })
-  expect(tellWriting).toHaveBeenCalledExactlyOnceWith(expect.anything(), true)
-  expect(field.value).toBe('Of the card')
-  shown().clear()
-  tell('sticky-note-left', { ...memo, why: 'changeError' })
-  expect(field.value).toBe('')
 })
 
 test('F48-AC16: Given a session that ended, When a memo is sent, Then its reader is led to sign in, and back to this page', async () => {

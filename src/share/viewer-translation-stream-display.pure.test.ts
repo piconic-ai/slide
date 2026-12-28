@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest'
-import { createTranslationGate } from './viewer-translation-settle'
-import { displayGate, nextDisplay } from './viewer-translation-stream'
+import { isAwaited, nextDisplay } from './viewer-translation-stream'
 
 const current = { id: 'a', page: 1 }
 const ask = { ...current, kind: 'ask' } as const
@@ -19,7 +18,7 @@ test('F50-AC202: Given a current page, When a neighbour finishes or the page cha
     deadline: 30_000,
   })
   expect(waiting.kind).toBe('waiting')
-  expect(displayGate(waiting)).toBe(true)
+  expect(isAwaited(waiting)).toBe(true)
   expect(nextDisplay(waiting, ask, 500)).toEqual(waiting)
   expect(nextDisplay(waiting, send, 20)).toEqual(waiting)
   expect(nextDisplay(waiting, shown, 20)).toBe(waiting)
@@ -35,7 +34,7 @@ test('F50-AC202: Given a current page, When a neighbour finishes or the page cha
   const next = nextDisplay(applying, { ...ask, id: 'b', page: 2 }, 40_010)
   expect(next).toMatchObject({ since: 40_010, deadline: 70_010 })
   expect(nextDisplay(next, shown, 40_011)).toBe(next)
-  expect(displayGate(next)).toBe(true)
+  expect(isAwaited(next)).toBe(true)
   const done = nextDisplay(applying, shown, 40_012)
   expect(done.kind).toBe('shown')
   expect(nextDisplay(done, { ...current, kind: 'failed' }, 40_013)).toEqual(
@@ -53,39 +52,22 @@ test('F50-AC202: Given extraction or application without a reply, When its own 3
     expect(nextDisplay(state, check, end - 1)).toBe(state)
     const expired = nextDisplay(state, check, end)
     expect(expired.kind).toBe('timeout')
-    expect(displayGate(expired)).toBe(false)
+    expect(isAwaited(expired)).toBe(false)
     expect(nextDisplay(expired, shown, end + 1)).toBe(expired)
   }
   expect(nextDisplay(applying, shown, 70_000).kind).toBe('timeout')
 })
 
-test('F50-AC45: Given the last page, When translation ends or is unnecessary, Then only a translation attempt adds three seconds and leaving clears the wait', async () => {
-  const sleep = Promise.withResolvers<void>()
-  const waits: number[] = []
-  const gate = createTranslationGate(
-    true,
-    3000,
-    () => 0,
-    (ms) => {
-      waits.push(ms)
-      return sleep.promise
-    },
-  )
-  const excluded = nextDisplay(extracting, { ...current, kind: 'excluded' }, 1)
-  expect(displayGate(excluded)).toBe('clear')
-  const skipped = nextDisplay(waiting, { ...current, kind: 'excluded' }, 20)
-  expect(displayGate(skipped)).toBe('clear')
-  gate.set(displayGate(excluded))
-  await gate.settled()
-  expect(waits).toEqual([])
-  gate.set(displayGate(applying))
-  gate.set(displayGate(nextDisplay(applying, shown, 40_001)))
-  const pending = gate.settled()
-  expect(waits).toEqual([3000])
-  const left = nextDisplay(applying, { ...current, kind: 'leave' }, 40_002)
-  gate.set(displayGate(left))
-  await pending
-  const failed = nextDisplay(waiting, { ...current, kind: 'failed' }, 20)
-  expect(failed).toEqual({ ...current, kind: 'failed' })
-  expect(displayGate(failed)).toBe(false)
+test('F50-AC202: Given a page that is asked for or awaited, When it needs no translation, fails or is left, Then the wait is over', () => {
+  for (const [state, kind] of [
+    [extracting, 'excluded'],
+    [waiting, 'excluded'],
+    [waiting, 'failed'],
+    [applying, 'leave'],
+  ] as const)
+    expect(isAwaited(nextDisplay(state, { ...current, kind }, 20))).toBe(false)
+  expect(nextDisplay(waiting, { ...current, kind: 'failed' }, 20)).toEqual({
+    ...current,
+    kind: 'failed',
+  })
 })

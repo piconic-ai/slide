@@ -20,7 +20,6 @@ import {
   canKeep,
   createNoteSheet,
   isTouched,
-  type LeftMemo,
   type Sheet,
   type SheetError,
 } from '../src/sticky-notes/note-sheet-controller'
@@ -31,7 +30,6 @@ import {
   reportedPage,
   stickyLoginHref,
 } from '../src/sticky-notes/viewer-note'
-import { handOffToEndCard } from '../src/sticky-notes/end-card-press'
 import { stickyText } from '../src/sticky-notes/viewer-text'
 import { StickyMark } from './StickyMark'
 import { Button } from './ui/button'
@@ -70,7 +68,6 @@ export function ViewerStickyNote(props: {
     setLength(noteLength(memo().value))
     setReady(canKeep(memo().value))
   }
-  const isCardOut = () => viewer()?.hasAttribute('data-end-card-open') ?? false
   const pageNow = () =>
     props.externalKey
       ? null
@@ -117,11 +114,7 @@ export function ViewerStickyNote(props: {
     show: showSheet,
     showSaving: setSaving,
     showError: setError,
-    showOffer(isShown) {
-      setOffered(isShown)
-      // The card of the last page waits until it is over (F48-AC139).
-      viewer()?.dispatchEvent(new Event('viewer-writing-changed'))
-    },
+    showOffer: setOffered,
     memo: {
       get: () => memo().value,
       set(text) {
@@ -136,7 +129,6 @@ export function ViewerStickyNote(props: {
       place!.querySelector('button')!.focus({ preventScroll: true }),
     page: pageNow,
     isTaken(page) {
-      if (handOffToEndCard(viewer())) return true
       const there = noteThere(viewer(), page)
       if (there) controller.edit(there)
       return there !== undefined
@@ -181,33 +173,14 @@ export function ViewerStickyNote(props: {
   const pageKey = (event: KeyboardEvent) => {
     if (sheet().kind !== 'away' && givesUp(event)) controller.close()
   }
-  const edit = (event: Event) => {
-    const note = (event as CustomEvent<ViewerNote>).detail
-    // The card of the last page, while it is out, has the note of the page in view.
-    if (note.page === pageNow() && handOffToEndCard(viewer())) return
-    controller.edit(note)
-  }
+  const edit = (event: Event) =>
+    controller.edit((event as CustomEvent<ViewerNote>).detail)
   // The buttons beside the memo leave it the focus, and so the keyboard of a phone:
   // one turns the page and writes on.
   const stay = (event: Event) => {
     if (sheet().kind !== 'away' && isButton(event.target))
       event.preventDefault()
   }
-  /** The reader has left: nothing of theirs comes out any more. */
-  let isGone = false
-  /** The card of the last page is closed, and could not keep its memo. */
-  const takeOver = (event: Event) => {
-    if (!isGone) controller.takeOver((event as CustomEvent<LeftMemo>).detail)
-  }
-  /** One is to sign in to go on with the memo of the card, and does so on the sheet. */
-  const signIn = (event: Event) => {
-    draft?.write(
-      (event as CustomEvent<Pick<LeftMemo, 'sheet' | 'text'>>).detail,
-    )
-    toLogin()
-  }
-  /** The card of the last page is gone, and there may be a draft that waited for it. */
-  const askAgain = () => draft?.resume()
   let unwatch: (() => void) | undefined
   const mount = (element: HTMLElement) => {
     place = element
@@ -215,11 +188,8 @@ export function ViewerStickyNote(props: {
     unwatch = deletes.subscribe(() => controller.drop(deletes.isRemoved))
     viewer()?.addEventListener('mousedown', stay)
     viewer()?.addEventListener('viewer-page-changed', readPage)
-    viewer()?.addEventListener('viewer-end-card-changed', askAgain)
     // From the menu of a note beside the slides.
     viewer()?.addEventListener('sticky-note-edit', edit)
-    viewer()?.addEventListener('sticky-note-left', takeOver)
-    viewer()?.addEventListener('sticky-note-login', signIn)
     document.addEventListener('keydown', pageKey)
     readPage()
   }
@@ -232,8 +202,6 @@ export function ViewerStickyNote(props: {
       props.reader,
       {
         resume(left, text) {
-          // It waits for the card of the last page to go (F48-AC139).
-          if (isCardOut()) return
           // It was kept after all, as the page was left.
           const isKept =
             noteThere(viewer(), left.page)?.note.trim() === text.trim()
@@ -242,10 +210,7 @@ export function ViewerStickyNote(props: {
           // They may have told their page only after it was written.
           controller.place(pageNow())
         },
-        clear() {
-          isGone = true
-          controller.clear()
-        },
+        clear: controller.clear,
       },
     )
   })
@@ -256,10 +221,7 @@ export function ViewerStickyNote(props: {
     unwatch?.()
     viewer()?.removeEventListener('mousedown', stay)
     viewer()?.removeEventListener('viewer-page-changed', readPage)
-    viewer()?.removeEventListener('viewer-end-card-changed', askAgain)
     viewer()?.removeEventListener('sticky-note-edit', edit)
-    viewer()?.removeEventListener('sticky-note-left', takeOver)
-    viewer()?.removeEventListener('sticky-note-login', signIn)
     document.removeEventListener('keydown', pageKey)
   })
   return (

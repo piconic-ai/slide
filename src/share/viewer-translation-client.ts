@@ -30,7 +30,7 @@ import { watchPrefetch } from './viewer-translation-prefetch-client'
 import type { createTranslationSource } from './viewer-translation-source-client'
 import {
   type Display,
-  displayGate,
+  isAwaited,
   nextDisplay,
 } from './viewer-translation-stream'
 
@@ -60,12 +60,6 @@ export type ViewerTranslationOptions = Readonly<{
   onExpected?: (previouslyShown?: boolean) => void
   /** Told true while a page waits for its translation, false when the wait is over. */
   onWaiting?: (waiting: boolean) => void
-  /**
-   * Told true while a translation of the page on screen is asked for and not yet
-   * answered or given up. Unlike `onWaiting`, it stays true after the hold has let
-   * go of the frame. 'clear' also cancels a previous page's quiet time.
-   */
-  onTranslating?: (translating: boolean | 'clear') => void
 }>
 
 /**
@@ -135,10 +129,7 @@ export function watchViewerTranslation(
     options.onShown(value)
     sendLabel(screen.fullscreen())
   }
-  const waiting = (value: boolean) => {
-    options.onWaiting?.(value)
-    options.onTranslating?.(options.stream && !value ? 'clear' : value)
-  }
+  const waiting = (value: boolean) => options.onWaiting?.(value)
   const release = () =>
     frame.contentWindow?.postMessage({ type: RELEASE_MESSAGE }, origin)
   const clearShown = () => {
@@ -194,19 +185,18 @@ export function watchViewerTranslation(
     display = nextDisplay(display, event, performance.now())
     arm(request)
     if (display === before) return false
-    const gate = displayGate(display)
-    options.onTranslating?.(gate)
+    const isOver = !isAwaited(display)
     if (display.kind === 'extracting') {
       if (!('since' in before) || before.page !== display.page) {
         options.onWaiting?.(false)
         options.onWaiting?.(true)
       }
-    } else if (gate !== true) options.onWaiting?.(false)
+    } else if (isOver) options.onWaiting?.(false)
     if (display.kind === 'timeout') {
       blockedVisit = visit
       if (before.kind === 'extracting') ahead?.stop()
     }
-    if (gate !== true && display.kind !== 'shown') {
+    if (isOver && display.kind !== 'shown') {
       forget()
       release()
       clearShown()

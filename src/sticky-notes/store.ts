@@ -19,7 +19,7 @@ type DeckSnapshot = {
 
 /**
  * Adds a note, and gives the one that is on its page then. That is another one where the
- * page had it already: nobody has seen its memo, and it stays (F48-AC140). It names none
+ * page had it already: nobody has seen its memo, and it stays (F48-AC142). It names none
  * of the indexes that keep one note a page, so that a later release can drop them
  * (F48-AC101).
  */
@@ -102,7 +102,7 @@ function ownedNote({ userId, id }: OwnedNote) {
 
 /**
  * Changes a note, and gives it as it is then; null where there is none. A memo that is
- * not the one the reader changed was written on another page since, and stays (F48-AC140).
+ * not the one the reader changed was written on another page since, and stays (F48-AC142).
  */
 export async function updateStickyNote(
   database: D1Database,
@@ -134,26 +134,11 @@ export async function updateStickyNote(
   return row ? toStickyNoteView(row) : null
 }
 
-/**
- * Deletes a note, and gives what is there then: nothing, or the note with the memo that
- * was written on another page since the one that the reader emptied (F48-AC140). Says
- * whether there was any.
- */
-export async function removeStickyNote(
-  database: D1Database,
-  owner: OwnedNote,
-  was?: string,
-) {
-  const mine = ownedNote(owner)
-  const db = drizzle(database)
-  const [{ meta }, [row]] = await db.batch([
-    db
-      .delete(stickyNotes)
-      .where(was === undefined ? mine : and(mine, eq(stickyNotes.note, was))),
-    db.select().from(stickyNotes).where(mine),
-  ])
-  if (row) return { kind: 'there', note: toStickyNoteView(row) } as const
-  return { kind: meta.changes > 0 ? 'deleted' : 'none' } as const
+export async function removeStickyNote(database: D1Database, owner: OwnedNote) {
+  const result = await drizzle(database)
+    .delete(stickyNotes)
+    .where(ownedNote(owner))
+  return result.meta.changes > 0
 }
 
 export async function createExternalNote(

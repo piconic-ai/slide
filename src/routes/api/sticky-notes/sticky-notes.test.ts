@@ -138,7 +138,7 @@ test('F48-AC120: Given a note, when its owner draws the marker and takes it away
 })
 
 test.each([3, null])(
-  'F48-AC140: Given a memo that another page has written on page %s, when one is stuck there or changes the one of before, then the first stays and comes back, and to send the same twice is no conflict',
+  'F48-AC142: Given a memo that another page has written on page %s, when one is stuck there or changes the one of before, then the first stays and comes back, and to send the same twice is no conflict',
   async (page) => {
     const note = await create(page)
     const { id } = note
@@ -159,16 +159,6 @@ test.each([3, null])(
     expect(await change('newer', 'private memo')).toEqual([200, 'newer'])
     // A page from before this rule does not say what it changed.
     expect(await change('last')).toEqual([200, 'last'])
-    // A memo that is emptied takes its note along, if it is still that one.
-    expect(await send('DELETE', '/' + id, { was: 'newer' })).toEqual([
-      409,
-      'last',
-    ])
-    const drop = (body?: string) => api('DELETE', '/' + id, alice, body)
-    for (const wrong of ['{', '[]', '{"was":1}', '{"note":"last"}'])
-      expect((await drop(wrong)).status).toBe(400)
-    expect((await drop('{"was":"last"}')).status).toBe(204)
-    expect((await drop('{"was":"last"}')).status).toBe(404)
   },
 )
 
