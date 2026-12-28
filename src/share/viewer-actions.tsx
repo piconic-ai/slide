@@ -207,7 +207,7 @@ export const viewerScreens = (view: ViewerActionsView, lang: Lang) => {
 
 /**
  * What is done with the slides, on the disc of their author: share, and the rest
- * (F03-AC263). Slides that are not public yet have none of it.
+ * (F03-AC271). Slides that are not public yet have none of it.
  */
 export const viewerActions = (
   view: ViewerActionsView,

@@ -20,11 +20,6 @@ const { mark } = vi.hoisted(() => ({
     return raw(`<i data-frame-place="${name}"></i>`)
   },
 }))
-vi.mock('../share/viewer-events-frame', async () => {
-  const events = await mark('viewer-events')
-  return { viewerEventsFrame: () => events }
-})
-
 vi.mock('./settings-blocks-frame', async () => {
   const frame = await mark('settings-blocks')
   return { settingsBlocksFrame: () => frame }
@@ -74,12 +69,11 @@ const inOrder = (page: string, ...marks: string[]) => {
   expect([...found].sort((a, b) => a - b)).toEqual(found)
 }
 
-test('Given the viewer, When it is drawn, Then the events stand under the title and the two sections of other talks under everything else, in that order', async () => {
+test('Given the viewer, When it is drawn, Then the two sections of other talks stand under everything else, in that order', async () => {
   const page = await get('/@alice/keynote')
   inOrder(
     page,
     '<h1>Alice’s keynote</h1>',
-    marker('viewer-events'),
     'data-reader-lists="cites"',
     'data-reader-lists="same-event"',
     'data-reader-lists="same-community"',

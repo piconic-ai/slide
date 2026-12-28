@@ -674,7 +674,7 @@ test.each([1280, 375])(
 )
 
 test.each([1280, 375])(
-  'F03-AC263, F03-AC264, F03-AC237, F49-AC2: Given the viewer on a %ipx screen, When the reader uses the viewer actions, Then each menu opens alone, says so, stays on the screen, and closes on a press outside or Escape',
+  'F03-AC271, F03-AC272, F03-AC237, F49-AC2: Given the viewer on a %ipx screen, When the reader uses the viewer actions, Then each menu opens alone, says so, stays on the screen, and closes on a press outside or Escape',
   async (width) => {
     const page = await open('/@owner/talk', width, false)
     const actions = page.locator('.viewer-actions')
