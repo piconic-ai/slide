@@ -1,5 +1,4 @@
 import { expect, test } from 'vitest'
-import { stickyText } from './viewer-text'
 import {
   byPage,
   readViewerNotes,
@@ -49,24 +48,6 @@ test('F48-AC105, F48-AC137: Given the notes that the service has, When a page is
     page: null,
   })
 })
-
-test.each([
-  ['ja', '12 ページの付箋へ', '3・4 ページの付箋へ', '3・4・5 ページの付箋へ'],
-  [
-    'en',
-    'To the note on page 12',
-    'To the notes on pages 3, 4',
-    'To the notes on pages 3, 4, 5',
-  ],
-] as const)(
-  'F48-AC121: names single and grouped tabs in %s',
-  (lang, one, two, three) => {
-    expect(stickyText[lang].tab(12)).toBe(one)
-    expect(stickyText[lang].tabs([12])).toBe(one)
-    expect(stickyText[lang].tabs([3, 4])).toBe(two)
-    expect(stickyText[lang].tabs([3, 4, 5])).toBe(three)
-  },
-)
 
 test('F48-AC112: Given notes on several pages, When they are put in order, Then they stand by page, those without one first, and then as they were stuck', () => {
   const on = (page: number | null, createdAt: number) => ({

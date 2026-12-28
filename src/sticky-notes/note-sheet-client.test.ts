@@ -198,7 +198,7 @@ test('F48-AC142: Given memos that were kept and whose answers were lost, When on
   expect(await keep(NEW, 'ABCD')).toMatchObject({ kind: 'there' })
 })
 
-test('F48-AC119: Given a page whose note is being deleted, When a new one is kept there, Then the old one is gone first, or it would be in the way', async () => {
+test('F48-AC156: Given a page whose note is being deleted, When a new one is kept there, Then the old one is gone first, or it would be in the way', async () => {
   const fetched = answering(() => Response.json({ note: kept }))
   const { deletes, keep } = keeper()
   deletes.pendingOnPage.mockReturnValue({ id: 'old', page: 3 })

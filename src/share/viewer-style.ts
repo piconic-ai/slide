@@ -714,7 +714,6 @@ export const viewerStyle = html`<style>
   /* The line goes the radius of the thumb, 9px, past the track at each end, and
      leaves the same 10px to what stands beside it. */
   .viewer-seek-space {
-    position: relative;
     flex: 1;
     min-width: 0;
     margin-inline: 19px;
@@ -726,47 +725,14 @@ export const viewerStyle = html`<style>
     cursor: pointer;
     touch-action: none;
   }
-  .viewer-seek-tab {
-    position: absolute;
-    left: var(--x);
-    bottom: calc(50% - 4px);
-    /* Not transform: a button's pressed state scales it with transform, which
-       would drop a translateX here and throw the tab 14px to the right. */
-    translate: -50% 0;
-    width: 28px;
-    height: 28px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--muted-foreground);
-    cursor: pointer;
-  }
-  .viewer-seek-tab[data-current] {
-    color: var(--foreground);
-  }
-  .viewer-seek-tab::after,
-  .viewer-seek-tab[data-merged]::before {
-    content: '';
-    position: absolute;
-    bottom: 5px;
-    left: 10px;
-    width: 8px;
-    height: 10px;
-    background: currentColor;
-  }
-  .viewer-seek-tab[data-merged]::before {
-    transform: translate(4px, -2px);
-  }
-  .viewer-seek-tab:focus-visible,
   .viewer-seek:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: -2px;
     border-radius: 4px;
   }
   .viewer-seek-line {
-    /* Reaches past the track by the thumb's radius at each end, so the line
-       starts at the thumb's edge and a tab at either end does not hang off
-       the line's middle. The pointer still maps the track alone. */
+    /* Reaches past the track by the thumb's radius at each end, so the thumb
+       does not hang off the line at either end. The pointer still maps the track alone. */
     flex: none;
     width: calc(100% + 18px);
     margin-inline: -9px;

@@ -1,18 +1,11 @@
 import { messages } from '../site/i18n'
 
-const tabJa = (page: number) => page + ' ページの付箋へ'
-const tabEn = (page: number) => 'To the note on page ' + page
-
 export const stickyText = messages({
   ja: {
     actions: '付箋の操作',
     copied: 'コピーしました',
     copyFailed: 'コピーできませんでした',
-    tab: tabJa,
-    tabs: (pages: readonly number[]) =>
-      pages.length === 1
-        ? tabJa(pages[0])
-        : pages.join('・') + ' ページの付箋へ',
+    toNote: (page: number) => page + ' ページの付箋へ',
     yours: 'あなたの付箋',
     putAway: '付箋をしまう',
     bringOut: '付箋を出す',
@@ -50,11 +43,7 @@ export const stickyText = messages({
     actions: 'Note actions',
     copied: 'Copied',
     copyFailed: 'Could not copy text',
-    tab: tabEn,
-    tabs: (pages: readonly number[]) =>
-      pages.length === 1
-        ? tabEn(pages[0])
-        : 'To the notes on pages ' + pages.join(', '),
+    toNote: (page: number) => 'To the note on page ' + page,
     yours: 'Your notes',
     putAway: 'Put notes away',
     bringOut: 'Show notes',

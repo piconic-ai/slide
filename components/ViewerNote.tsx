@@ -81,7 +81,7 @@ export function ViewerNote(props: {
       <a
         href={props.href ?? undefined}
         hidden={props.isHere || props.href === null}
-        aria-label={props.page === null ? undefined : t.tab(props.page)}
+        aria-label={props.page === null ? undefined : t.toNote(props.page)}
         onClick={go}
       />
     </li>

@@ -85,36 +85,34 @@ test.each([
   ['mobile', 390],
   ['desktop', 1280],
 ] as const)(
-  'F48-AC119: delete, undo and expiry of a note at %s width',
+  'F48-AC156: delete, undo and expiry of a note at %s width',
   async (slug, width) => {
     await withPage(slug, width, async (page) => {
-      const tab = page.locator('.viewer-seek-tab')
       const beside = page.locator('.papers > li')
       const toast = page.locator('.note-undo-toast:not(.of-draft)')
       const original = await notes(page, slug)
       expect(original).toMatchObject([
         { id: slug, createdAt: expect.any(Number) },
       ])
-      await tab.waitFor()
+      await beside.waitFor()
       await removeBeside(page)
-      await tab.waitFor({ state: 'hidden' })
-      expect(await beside.count()).toBe(0)
+      await beside.waitFor({ state: 'detached' })
       await toast.waitFor()
       const box = await toast.boundingBox()
       expect(box!.x).toBeGreaterThanOrEqual(0)
       expect(box!.x + box!.width).toBeLessThanOrEqual(width)
       await toast.getByRole('button', { name: 'Undo' }).click()
-      await tab.waitFor()
+      await beside.waitFor()
       expect(await beside.locator('.marker').innerText()).toBe('Original')
       expect(await notes(page, slug)).toEqual(original)
       await removeBeside(page)
       await page.clock.fastForward(5000)
       await expect.poll(() => notes(page, slug)).toEqual([])
-      expect(await tab.isVisible()).toBe(false)
+      expect(await beside.count()).toBe(0)
     })
   },
 )
-test('F48-AC119: pagehide commits a pending deletion', async () => {
+test('F48-AC156: pagehide commits a pending deletion', async () => {
   await withPage('leave', 1280, async (page) => {
     await removeBeside(page)
     await page.evaluate(() =>
