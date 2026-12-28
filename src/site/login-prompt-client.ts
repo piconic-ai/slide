@@ -39,10 +39,7 @@ export function loginPromptSession(
       return
     event.preventDefault()
     const details = link.closest<HTMLDetailsElement>('details[data-menu]')
-    opener =
-      kind === 'card'
-        ? link.closest('[role=dialog]')
-        : (details?.querySelector('summary') ?? link)
+    opener = details?.querySelector('summary') ?? link
     if (details) details.open = false
     setReturn(
       link.dataset.slide ||

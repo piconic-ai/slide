@@ -292,10 +292,7 @@ window.slidePage = {
 }
 function pointLanguageLink(link, url) {
   const lang = link.getAttribute('hreflang')
-  if (
-    url.pathname.startsWith('/@') &&
-    ['new', 'card'].includes(url.searchParams.get('sticky'))
-  )
+  if (url.pathname.startsWith('/@') && url.searchParams.get('sticky') === 'new')
     url.searchParams.delete('sticky')
   url.searchParams.set('lang', lang)
   link.href = url.pathname + url.search

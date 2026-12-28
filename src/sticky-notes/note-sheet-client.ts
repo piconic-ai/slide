@@ -26,18 +26,15 @@ const PATIENCE_MS = 15_000
 type Target = Readonly<{ endpoint: string; externalKey?: string | undefined }>
 type Viewer = EventTarget | null | undefined
 
-/** Asks the notes beside the slides, which know them all. */
-function ask(viewer: Viewer, detail: NoteAsked) {
+/**
+ * The note that a page has already, while it holds no more than one (#1670). The notes
+ * beside the slides know.
+ */
+export function noteThere(viewer: Viewer, page: number | null) {
+  const detail: NoteAsked = { page }
   viewer?.dispatchEvent(new CustomEvent('sticky-note-ask', { detail }))
   return detail.note
 }
-
-/** The note that a page has already, while it holds no more than one (#1670). */
-export const noteThere = (viewer: Viewer, page: number | null) =>
-  ask(viewer, { page })
-
-/** A note as it is by now, if it is still there. */
-export const noteNow = (viewer: Viewer, id: string) => ask(viewer, { id })
 
 /** What the notes beside the slides are told of one of them, or of one more. */
 export type NoteTold = Readonly<{
@@ -92,15 +89,6 @@ export async function keepNote(
   return result
 }
 
-/** Deletes the note of a memo that was emptied, if it says nothing else by now. */
-export const dropNote = ({ id, note }: Pick<ViewerNote, 'id' | 'note'>) =>
-  send(
-    'DELETE',
-    routeOf('DELETE /api/sticky-notes/:id', { params: { id } }),
-    { was: note },
-    false,
-  )
-
 /** Keeps what the sheet says: a new note, or another memo for one that is there. */
 export function saveSheet(
   { endpoint, externalKey }: Target,
@@ -121,7 +109,7 @@ export function saveSheet(
 }
 
 async function send(
-  method: 'POST' | 'PATCH' | 'DELETE',
+  method: 'POST' | 'PATCH',
   url: string,
   body: object,
   isExternal: boolean,
@@ -139,9 +127,7 @@ async function send(
     const { status, ok } = response
     if (status === 401) return { kind: 'login' }
     if (status === 403) return { kind: 'forbidden' }
-    // It is not there any more, whether that was asked for or not.
-    if (status === 204 || (status === 404 && method !== 'POST'))
-      return { kind: 'gone' }
+    if (status === 404 && method === 'PATCH') return { kind: 'gone' }
     if (ok || status === 409) {
       const kept: { note?: unknown } = await response.json()
       const [there] = readViewerNotes({ notes: [kept.note] }, isExternal)
@@ -174,10 +160,7 @@ export const givesUp = (event: Key) =>
   !converts(event) &&
   !document.querySelector(':popover-open, dialog[open], [data-menu][open]')
 
-/**
- * Tells the page that one writes on the sheet, or no more: the slides make room for
- * it, and the card of the last page waits.
- */
+/** Tells the page that one writes on the sheet, or no more: the slides make room. */
 export function tellWriting(place: HTMLElement, isWriting: boolean) {
   place.closest('.slide-page')?.toggleAttribute('data-writing', isWriting)
   place.closest('.viewer')?.dispatchEvent(new Event('viewer-writing-changed'))

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { buildCopyText, endCardCopyText, type CopySource } from './copy-text'
+import { buildCopyText, type CopySource } from './copy-text'
 
 const source: CopySource = {
   lang: 'ja',
@@ -53,10 +53,3 @@ test.each(['', '\n \t'])(
     expect(buildCopyText({ ...source, title })).toBe(`note\n— ${source.url}`)
   },
 )
-
-test('Given an end card, when copied, then its draft cites the last page and shared URL', () => {
-  const url = 'https://slides.test/@alice/talk/5'
-  expect(endCardCopyText(source, 'draft', 5, url)).toBe(
-    'draft\n— Slides 5 ページ ' + url,
-  )
-})

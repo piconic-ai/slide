@@ -59,7 +59,6 @@ function view(paused = () => false, held = false) {
   }))
   const onShown = vi.fn()
   const onWaiting = vi.fn()
-  const onTranslating = vi.fn()
   let sequence = 0
   vi.stubGlobal('window', window)
   vi.stubGlobal('fetch', fetch)
@@ -74,7 +73,6 @@ function view(paused = () => false, held = false) {
       caps: { maxSentences: 1, maxSentenceChars: 20, maxTotalChars: 20 },
       onShown,
       onWaiting,
-      onTranslating,
       paused,
     },
   )
@@ -117,7 +115,6 @@ function view(paused = () => false, held = false) {
     json,
     onShown,
     onWaiting,
-    onTranslating,
     report,
     page,
     answer,
@@ -196,17 +193,6 @@ test('F50-AC42: Given a translation that never comes on screen, When the hold le
   expect(v.onWaiting.mock.calls).toEqual([[true]])
   v.animationEnd()
   expect(v.onWaiting.mock.calls).toEqual([[true], [false]])
-})
-
-test('F50-AC45: Given an answer that is still on its way, When the hold lets go by itself, Then the notice stops waiting but the translation is still told as under way until it is on screen', () => {
-  const v = view()
-  v.page()
-  expect(v.onTranslating.mock.calls).toEqual([[true]])
-  v.animationEnd()
-  expect(v.onWaiting.mock.calls).toEqual([[true], [false]])
-  expect(v.onTranslating.mock.calls).toEqual([[true]])
-  v.shown()
-  expect(v.onTranslating.mock.calls).toEqual([[true], [false]])
 })
 
 test('F50-AC42: Given a translated page, When the slides tell the same page again, Then the notice is not told to wait', () => {

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { loginPromptText } from './login-prompt-text'
 
 // The prompt for readers who are not signed in must say what a note gives
-// them, not only that they must sign in (F48-AC42).
+// them, not only that they must sign in (F48-AC123).
 test('Given the sticky prompt in Japanese, When read, Then the title names the action and the body names what the reader gets', () => {
   const { title, body } = loginPromptText.ja.sticky
   expect(title).toBe('付箋でメモを残すには、ログインしてください')

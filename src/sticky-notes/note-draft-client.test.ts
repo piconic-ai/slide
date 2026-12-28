@@ -210,20 +210,6 @@ test('F48-AC111: Given a page that the browser kept, When its reader comes back 
   expect(kept()).toEqual(['note-draft:/other'])
 })
 
-test('F48-AC139: Given a draft that could not be shown, When it is asked for once more, Then it is there, until one has it or writes anew', async () => {
-  ;(await page(signedIn('mei'))).write({ sheet, text: 'A draft' })
-  const { resume, write, show } = await page(signedIn('mei'))
-  resume()
-  expect(show.resume).toHaveBeenCalledTimes(2)
-  write({ sheet, text: 'A draft' })
-  resume()
-  expect(show.resume).toHaveBeenCalledTimes(2)
-  // Nor to one of whom the service has said nothing.
-  const silent = await page(null)
-  silent.resume()
-  expect(silent.show.resume).not.toHaveBeenCalled()
-})
-
 test('F48-AC111: Given a draft in one tab, When its reader signs out in another and in again, Then it is not had back, unlike what is written from then on', async () => {
   const first = await page(signedIn('mei'))
   first.write({ sheet, text: 'A draft' })

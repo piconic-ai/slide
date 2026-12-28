@@ -28,7 +28,6 @@ const KNOWN = {
   'src/preview/cross-deck.browser.test.ts': 5,
   'src/preview/page-script.browser.test.ts': 2,
   'src/preview/real-tools.browser.test.ts': 13,
-  'src/share/end-card.browser.test.ts': 6,
   'src/share/link-check.browser.test.ts': 3,
   'src/share/viewer.browser.test.ts': 7,
   'src/site/rate-limit.test.ts': 1,

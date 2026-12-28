@@ -168,11 +168,7 @@ test('F21-AC65: Given a sign-in that started on a list of communities, When the 
 })
 
 test.each([
-  ['/@owner/talk?sticky=card', '/@owner/talk?sticky=card'],
-  ['/@owner/talk/4?sticky=card', '/@owner/talk/4?sticky=card'],
-  ['//evil.example/@owner/talk?sticky=card', '/my/slides'],
-  ['/@owner/talk?sticky=card&x=1', '/my/slides'],
-  ['/@owner/talk?sticky=cardinal', '/my/slides'],
+  ['//evil.example/@owner/talk?sticky=new', '/my/slides'],
   ['/@owner/talk?sticky=new', '/@owner/talk?sticky=new'],
   ['/@owner/talk/12?sticky=new', '/@owner/talk/12?sticky=new'],
   ['/@owner?sticky=new', '/my/slides'],

@@ -35,7 +35,6 @@ import type { ViewerNote } from '../sticky-notes/viewer-list'
 import { viewerArticleFrame } from './viewer-article-frame'
 import { relatedFrameSources, xPostId } from './x-post'
 import { NoteUndoToast } from '@/components/NoteUndoToast'
-import { ViewerEndCard } from '@/components/ViewerEndCard'
 import { ViewerPostFrames } from '@/components/ViewerPostFrames'
 import { viewerLinksFrame } from './viewer-links-frame'
 import type { ViewerLink } from './viewer-parts-store'
@@ -377,42 +376,7 @@ type ViewerPageData = {
   notes: readonly ViewerNote[]
 }
 
-function endCard(
-  publicDeck: boolean,
-  view: ViewerPageData,
-  title: string,
-  url: string,
-  slide: string,
-  lang: Lang,
-) {
-  if (!publicDeck) return null
-  return (
-    <ViewerEndCard
-      __instanceId="ViewerEndCard_public"
-      lang={lang}
-      title={title}
-      url={url}
-      slide={slide}
-      handle={view.handle}
-      avatar={view.author.avatarUrl}
-      follow={view.controls === 'signed-out' || view.controls === 'can-follow'}
-      endpoint={
-        view.controls === 'signed-out'
-          ? null
-          : routeOf('GET /api/sticky-notes/:handle/:slug', {
-              params: { handle: view.handle, slug: view.slug },
-            })
-      }
-    />
-  )
-}
-
-function viewerStage(
-  view: ViewerPageData,
-  name: string,
-  lang: Lang,
-  card: ReturnType<typeof endCard>,
-) {
+function viewerStage(view: ViewerPageData, name: string, lang: Lang) {
   const { handle, launch } = view
   const stream = view.translation?.stream
   const hold = stream ? undefined : holdMark(view.translation, name, lang)
@@ -443,7 +407,6 @@ function viewerStage(
             allow="fullscreen"
             referrerpolicy="no-referrer"
           ></iframe>
-          {card}
           <ViewerDeckFrame __instanceId="ViewerDeckFrame_viewer" />
           <button
             type="button"
@@ -544,12 +507,7 @@ function stickyFeedback(
   if (!publicDeck) return ''
   if (controls !== 'signed-out')
     return <NoteUndoToast __instanceId="NoteUndoToast_public" lang={lang} />
-  return (
-    <>
-      {loginPrompt('sticky', slide, lang)}
-      {loginPrompt('card', slide, lang)}
-    </>
-  )
+  return loginPrompt('sticky', slide, lang)
 }
 
 /** The row of pages right under the slides. */
@@ -752,12 +710,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
             ),
           },
         ),
-        stage: viewerStage(
-          view,
-          name,
-          lang,
-          endCard(publicDeck, view, name, deckUrl, slide, lang),
-        ),
+        stage: viewerStage(view, name, lang),
         pages: pageNavRow(view, actions, lang),
         note: viewerNote(actions, lang),
         head: (

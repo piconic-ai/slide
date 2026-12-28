@@ -48,7 +48,7 @@ export const invalid = { error: 'Invalid sticky note request' }
 
 /**
  * A memo that was written on another page of the reader stays, and comes back, for both
- * to be seen (F48-AC140). To send the same twice is no such thing: an answer may be lost.
+ * to be seen (F48-AC142). To send the same twice is no such thing: an answer may be lost.
  */
 export const statusOf = (note: StickyNoteView, memo: string | undefined) =>
   memo === undefined || note.note === memo ? 200 : 409

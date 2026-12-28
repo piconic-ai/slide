@@ -19,7 +19,7 @@ interface LoginPromptProps {
 
 export function LoginPrompt(props: LoginPromptProps) {
   const t = loginPromptText[props.lang]
-  const copy = t[props.kind === 'card' ? 'sticky' : props.kind]
+  const copy = t[props.kind]
   const [returnTo, setReturn] = createSignal(props.to)
   let dialog: HTMLDialogElement
   let session: ReturnType<typeof loginPromptSession> | undefined
@@ -51,9 +51,7 @@ export function LoginPrompt(props: LoginPromptProps) {
                 to:
                   props.kind === 'sticky'
                     ? stickyReturnPath(returnTo())
-                    : props.kind === 'card'
-                      ? returnTo() + '?sticky=card'
-                      : returnTo(),
+                    : returnTo(),
               },
             })}
           >

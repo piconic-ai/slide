@@ -46,10 +46,8 @@ export function ViewerNotes(props: {
   const [said, setSaid] = createSignal<{ id: string; what: NoteSaid } | null>(
     null,
   )
-  const [isCovered, setCovered] = createSignal(false)
   const [isWriting, setWriting] = createSignal(false)
   const [isAway, setAway] = createSignal(props.canPutAway && areAway())
-  const [isOut, setOut] = createSignal(props.first.length > 0 && !isAway())
   const hrefOf = (page: number | null) =>
     props.slide === null || page === null ? null : props.slide + '/' + page
   const wordsOf = (id: string) => {
@@ -77,26 +75,15 @@ export function ViewerNotes(props: {
       {
         notes: setNotes,
         view: setView,
-        card: setCovered,
         writing: setWriting,
         said: setSaid,
       },
     )
-    if (props.canPutAway)
-      unwatch = watchAway(({ isAway: next, isAsked }) => {
-        setAway(next)
-        // Also where the card of the last page lies over the slides.
-        if (isAsked) setOut(needed())
-      })
+    if (props.canPutAway) unwatch = watchAway(setAway)
   }
-  /** Room for the notes, unless they are put away, and for the sheet (F48-AC137). */
-  const needed = () => (notes().length > 0 && !isAway()) || isWriting()
   const go = (page: number) => connection?.go(page)
-  createEffect(() => {
-    const next = needed()
-    // The slides stay as they are under a card that one writes on (F48-AC136).
-    if (!isCovered()) setOut(next)
-  })
+  /** Room for the notes, unless they are put away, and for the sheet (F48-AC137). */
+  const isOut = () => (notes().length > 0 && !isAway()) || isWriting()
   createEffect(() => {
     const out = isOut()
     notes()
@@ -117,7 +104,7 @@ export function ViewerNotes(props: {
     <ul
       className="papers"
       aria-label={t.yours}
-      hidden={!isOut() || isAway() || notes().length === 0}
+      hidden={isAway() || notes().length === 0}
       ref={mount}
     >
       {notes().map((note) => (

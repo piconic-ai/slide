@@ -743,18 +743,16 @@ test('F48-AC89/AC16: Given a private preview and then a public deck, when opened
   const preview = await view('/@owner/draft', owner)
   expect(preview.status).toBe(200)
   expect(await preview.text()).not.toMatch(
-    /class="end-card"|class="viewer-sticky-notes"|sticky-trigger|data-login-prompt-for="sticky"/,
+    /class="viewer-sticky-notes"|sticky-trigger|data-login-prompt-for="sticky"/,
   )
   await seedPublic(db, 'talk', 2, 'Talk')
   const readers = withInvited(env)
   const reader = await signIn(readers, 'invited', { id: INVITED_ID })
   const signedIn = await (await view('/@owner/talk/3', reader, readers)).text()
-  expect(signedIn).toContain('class="end-card"')
   expect(signedIn).toMatch(/<button[^>]*sticky-trigger/)
   expect(signedIn).not.toContain('class="viewer-sticky-notes"')
   expect(signedIn).toMatch(/class="[^"]*note-sheet"/)
   const signedOut = await (await view('/@owner/talk/3')).text()
-  expect(signedOut).toContain('class="end-card"')
   expect(signedOut).toContain('data-login-prompt="sticky"')
   expect(signedOut).toContain(
     'href="/my/sticky-notes/new?slide=%2F%40owner%2Ftalk%2F3"',

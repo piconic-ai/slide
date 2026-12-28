@@ -111,7 +111,7 @@ test('F48-AC112: Given the same slides in two tabs, When one goes from one to th
     .fn<typeof fetch>()
     .mockImplementation(async () => answer(3, 4))
   const { seen, watched, viewer } = watch([noteOn(3)], fetchNotes)
-  // The card of the last page has one of them, and looks at it again.
+  // The menu that puts them away hears of it.
   const looked = vi.fn()
   viewer.addEventListener('viewer-notes-changed', looked)
   const show = (visibilityState: string) => {
@@ -206,7 +206,7 @@ test('F48-AC112: Given a page that asks for what was stuck elsewhere, When one m
   expect(fetchNotes).toHaveBeenCalledTimes(2)
 })
 
-test('F48-AC124: Given notes that are being read again, When one is deleted on the card meanwhile, Then the older answer does not bring it back', async () => {
+test('F48-AC117: Given notes that are being read again, When saving one tells that it is gone, Then the older answer does not bring it back', async () => {
   const late = Promise.withResolvers<Response>()
   const fetchNotes = vi
     .fn<typeof fetch>()
