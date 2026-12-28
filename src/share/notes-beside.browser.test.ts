@@ -253,7 +253,7 @@ test('F48-AC112, F48-AC137, F48-AC115, F48-AC130, F03-AC268, F48-AC143: Given a 
   })
 }, 60_000)
 
-test('F48-AC114, F48-AC119, F48-AC122, F48-AC137: Given notes on many pages, or none yet, When one of another page is pressed, the slides are turned, all are put away, and the first note is stuck and deleted, Then the page and the notes follow each other, and the slides make room and take it back', async () => {
+test('F48-AC147, F48-AC119, F48-AC122, F48-AC137: Given notes on many pages, or none yet, When one of another page is pressed, the slides are turned, all are put away, and the first note is stuck and deleted, Then the page and the notes follow each other, and the slides make room and take it back', async () => {
   await withPage('noted/3', [1280, 720], async (page) => {
     await expect.poll(() => label(page)).toBe('3 / 24')
     expect(await here(page).innerText()).toContain('3 ページのメモ')

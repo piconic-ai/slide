@@ -135,7 +135,7 @@ export function showPlace(list: HTMLElement, isOut: boolean) {
 
 /**
  * Scrolls the notes, and nothing else, so that those of the page in view are seen:
- * all of them where there is room, or else from the first on (F48-AC114). They move
+ * all of them where there is room, or else from the first on (F48-AC147). They move
  * there once the page turns, and are there at once where all of it changes.
  */
 export function bringIntoView(list: HTMLElement, isAtOnce: boolean) {

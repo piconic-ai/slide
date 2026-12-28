@@ -9,21 +9,25 @@ import { NARROW } from './slide-page-style'
  * from the slides down to them.
  */
 export const slideNotesStyle = html`<style>
-  /* A white sheet with its lower right corner folded, as on the sign of a note. */
+  /* A note is a white sheet. The corner of the one that is written on is folded, as on
+     its sign, and lies flat once it is stuck (F48-AC107, F48-AC147). */
   .paper {
-    --fold: 18px;
     position: relative;
-    isolation: isolate;
-    background: none;
+    background: var(--background);
     color: var(--foreground);
   }
-  .paper::before,
-  .paper::after {
+  .note-sheet {
+    --fold: 24px;
+    isolation: isolate;
+    background: none;
+  }
+  .note-sheet::before,
+  .note-sheet::after {
     content: '';
     position: absolute;
     z-index: -1;
   }
-  .paper::before {
+  .note-sheet::before {
     inset: 0;
     background: var(--background);
     clip-path: polygon(
@@ -34,7 +38,7 @@ export const slideNotesStyle = html`<style>
       0 100%
     );
   }
-  .paper::after {
+  .note-sheet::after {
     right: 0;
     bottom: 0;
     width: var(--fold);
@@ -136,11 +140,11 @@ export const slideNotesStyle = html`<style>
   .papers a:focus-visible {
     outline-offset: -4px;
   }
-  .papers > .paper:not([data-here])::before {
+  .papers > .paper:not([data-here]) {
     background: color-mix(in srgb, var(--background) 42%, var(--slide-reader));
   }
   @media (hover: hover) {
-    .papers > .paper:not([data-here]):hover::before {
+    .papers > .paper:not([data-here]):hover {
       background: color-mix(
         in srgb,
         var(--background) 66%,
@@ -190,7 +194,6 @@ export const slideNotesStyle = html`<style>
     max-height: max(0px, 100svh - 360px - var(--from) - var(--covered, 0px));
   }
   .note-sheet {
-    --fold: 24px;
     --gap: clamp(18px, 2vw, 26px);
     --wide: min(262px, var(--notes) - 2.2 * var(--gap));
     position: fixed;

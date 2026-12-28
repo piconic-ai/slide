@@ -11,7 +11,7 @@ import {
 } from './ui/dropdown-menu'
 
 /**
- * A note as it stands beside the slides (F48-AC114): a white sheet with its menu
+ * A note as it stands beside the slides (F48-AC147): a white sheet with its menu
  * (F48-AC116), or a faint one where another page is in view, to which a press on it
  * leads.
  */

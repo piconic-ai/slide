@@ -46,7 +46,7 @@ const draw = (
 const notes = (...given: Parameters<typeof draw>) => String(draw(...given))
 const items = (html: string) => html.match(/<li[^>]*>.*?<\/li>/gs) ?? []
 
-test('F48-AC112, F48-AC137, F48-AC114: Given notes on three pages, When the slides open on one of them, Then all are there, that one is in view, and the others lead to their pages', () => {
+test('F48-AC112, F48-AC137, F48-AC147: Given notes on three pages, When the slides open on one of them, Then all are there, that one is in view, and the others lead to their pages', () => {
   const [two, three, four] = items(notes([noteOn(2), noteOn(3), noteOn(4)]))
   expect(three).toMatch(/<li[^>]*data-here="page"/)
   expect(three).toMatch(/<a[^>]*hidden/)
@@ -90,7 +90,7 @@ test('F48-AC137: Given a reader without notes, When the page is drawn, Then the 
   expect(notes([noteOn(1)])).not.toMatch(/<ul[^>]*hidden/)
 })
 
-test('F48-AC112, F48-AC114: Given the place for the notes, When the page starts, Then it hears of the notes and of the page in view, and makes room', async () => {
+test('F48-AC112, F48-AC147: Given the place for the notes, When the page starts, Then it hears of the notes and of the page in view, and makes room', async () => {
   const first = [noteOn(2), noteOn(3)]
   const list = {} as HTMLElement
   const deletes = {}
@@ -183,7 +183,7 @@ function* elements(node: unknown): Generator<JSXNode> {
   }
 }
 
-test('F48-AC114: Given a note of another page, When it is pressed, Then the slides turn to its page, and with a key of the browser the page opens as that key says', () => {
+test('F48-AC147: Given a note of another page, When it is pressed, Then the slides turn to its page, and with a key of the browser the page opens as that key says', () => {
   const press = (
     keys: Partial<MouseEvent> = {},
     page: number | null | undefined = 4,

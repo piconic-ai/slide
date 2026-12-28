@@ -219,7 +219,7 @@ test('F48-AC121: adjacent notes regroup on resize and lead to the first of their
 })
 
 test.each(['uncounted', 'unmarked'])(
-  'F48-AC114, F48-AC121: unknown total shows no tabs, and the note of the page in view beside the slides (%s)',
+  'F48-AC147, F48-AC121: unknown total shows no tabs, and the note of the page in view beside the slides (%s)',
   async (slug) => {
     await withPage(slug, 'ja', reader, async (page) => {
       await page.locator('.viewer[data-sticky-pages]').waitFor()
