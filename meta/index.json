@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-27T18:37:58.209Z",
+  "generatedAt": "2026-12-28T07:31:52.580Z",
   "components": [
     {
       "name": "button",
@@ -76,6 +76,17 @@
         "aria"
       ],
       "stateful": false
+    },
+    {
+      "name": "tooltip",
+      "title": "Tooltip",
+      "category": "overlay",
+      "description": "Tooltip Component A popup that displays contextual information on hover or focus. Adapted from shadcn/ui v4 with CSS variable theming support.",
+      "tags": [
+        "stateful",
+        "aria"
+      ],
+      "stateful": true
     }
   ]
 }
