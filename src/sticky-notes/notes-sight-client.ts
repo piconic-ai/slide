@@ -5,7 +5,7 @@ const TOUCHES = ['pointerdown', 'wheel', 'touchmove', 'focusin']
 
 /**
  * Keeps the notes of the page in view where they are seen, or the one that was stuck
- * last, by scrolling the notes and nothing else (F48-AC147, F48-AC155). Once their reader
+ * last, by scrolling the notes and nothing else (F48-AC160, F48-AC155). Once their reader
  * is at them, they stay where they are until the page turns, whatever becomes of them
  * (F48-AC145).
  */

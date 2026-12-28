@@ -1922,7 +1922,7 @@ export const pageStyle = html`<style>
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  /* A marker drawn over the words, in the colour of the reader's disc (F48-AC120). */
+  /* A marker drawn over the words, in the colour of the reader's disc (F48-AC161). */
   .marker {
     padding: 0.14em 0.32em 0.18em;
     margin-inline: -0.32em;

@@ -134,7 +134,7 @@ const RECORDED = {
   },
   'src/sticky-notes/mark-client.ts': {
     runs: 'browser',
-    to: 'the same origin (the marker of the reader’s own note, F48-AC120)',
+    to: 'the same origin (the marker of the reader’s own note, F48-AC161)',
     uses: ['fetch'],
   },
   'src/site/noted-slides-client.ts': {

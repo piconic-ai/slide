@@ -115,7 +115,7 @@ function connect(
   }
 }
 
-test('F48-AC112, F48-AC147: Given slides that turn their pages here, When their notes are shown, Then the page in view is followed, a note leads to its page, and all of it ends with the page', () => {
+test('F48-AC112, F48-AC160: Given slides that turn their pages here, When their notes are shown, Then the page in view is followed, a note leads to its page, and all of it ends with the page', () => {
   const { connection, viewer, deletes, show, open, stop } =
     connect('/@owner/talk')
   expect(watchViewerNotes).toHaveBeenCalledExactlyOnceWith({

@@ -207,7 +207,7 @@ export const stickyNotes = sqliteTable(
     slide_slug: text(),
     created_at: integer().notNull(),
     updated_at: integer().notNull(),
-    /** When its owner drew the marker over it (F48-AC120), null without one. */
+    /** When its owner drew the marker over it (F48-AC161), null without one. */
     marked_at: integer(),
   },
   (table) => [

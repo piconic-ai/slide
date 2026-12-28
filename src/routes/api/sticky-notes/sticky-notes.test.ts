@@ -126,7 +126,7 @@ test('F48-AC8: Given a private note, when another reader or the author lists or 
   await expectList(slide, alice, [note])
 })
 
-test('F48-AC120: Given a note, when its owner draws the marker and takes it away, then every later read says so', async () => {
+test('F48-AC161: Given a note, when its owner draws the marker and takes it away, then every later read says so', async () => {
   const note = await create(3)
   for (const marked of [true, false]) {
     const body = JSON.stringify({ marked })

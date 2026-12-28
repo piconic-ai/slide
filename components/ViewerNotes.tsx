@@ -21,7 +21,7 @@ import { ViewerNote } from './ViewerNote'
 
 /**
  * What a reader noted on the slides, in the order of the pages: on their disc beside the
- * slides (F48-AC112), or under the title, on a tab of their own (F48-AC154).
+ * slides (F48-AC112), or under the title, on a tab of their own (F48-AC159).
  */
 export function ViewerNotes(props: {
   lang: Lang

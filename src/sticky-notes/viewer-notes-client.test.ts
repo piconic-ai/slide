@@ -254,7 +254,7 @@ test('F48-AC117: Given a note that was deleted on another device, When saving it
   expect(seen).toHaveLength(2)
 })
 
-test('F48-AC120: Given a note, When its marker is drawn here, Then it is shown at once, and the others stay as they are', () => {
+test('F48-AC161: Given a note, When its marker is drawn here, Then it is shown at once, and the others stay as they are', () => {
   const { watched } = watch([noteOn(2), noteOn(4)])
   watched.mark('4', true)
   expect(watched.find('4')).toEqual({ ...noteOn(4), marked: true })
@@ -262,7 +262,7 @@ test('F48-AC120: Given a note, When its marker is drawn here, Then it is shown a
   expect(watched.find('9')).toBeUndefined()
 })
 
-test('F48-AC120: Given a marker that is drawn here, When the service answers, Then it holds over what was asked before it was saved, and no longer', async () => {
+test('F48-AC161: Given a marker that is drawn here, When the service answers, Then it holds over what was asked before it was saved, and no longer', async () => {
   const late = Promise.withResolvers<Response>()
   const fetchNotes = vi
     .fn<typeof fetch>()
@@ -283,7 +283,7 @@ test('F48-AC120: Given a marker that is drawn here, When the service answers, Th
   expect(isMarked()).toBe(false)
 })
 
-test('F48-AC120: Given the notes are asked for again, When a marker is drawn before the answer, Then the answer does not take it away, and once the reader was elsewhere it is as the service has it', async () => {
+test('F48-AC161: Given the notes are asked for again, When a marker is drawn before the answer, Then the answer does not take it away, and once the reader was elsewhere it is as the service has it', async () => {
   const late = Promise.withResolvers<Response>()
   const { watched } = watch(
     [noteOn(2)],
@@ -354,7 +354,7 @@ test.each([
   ['the slides', '/@owner/talk', 1],
   ['a page of them', '/@owner/talk/3', 3],
 ])(
-  'F48-AC104, F48-AC147: Given %s at their address, When they tell their page, and when they never do, Then the page in view is known, or all are taken for in view',
+  'F48-AC104, F48-AC160: Given %s at their address, When they tell their page, and when they never do, Then the page in view is known, or all are taken for in view',
   (_, pathname, opened) => {
     vi.stubGlobal('location', { pathname })
     const viewer = viewerOf()
