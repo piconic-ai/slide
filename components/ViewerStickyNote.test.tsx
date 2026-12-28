@@ -280,7 +280,7 @@ test('F48-AC117: Given a page that has a note, while it holds no more than one, 
   expect(field.value).toBe('')
 })
 
-test('F48-AC119: Given the memo of a note on the sheet, When that note is deleted, Then the sheet is away', () => {
+test('F48-AC156: Given the memo of a note on the sheet, When that note is deleted, Then the sheet is away', () => {
   const { viewer } = draw()
   viewer.dispatchEvent(
     new CustomEvent('sticky-note-edit', {

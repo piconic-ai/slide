@@ -89,7 +89,6 @@ const KNOWN = {
   'src/share/reading-translation-choice.browser.test.ts': 3,
   'src/share/reading-translation-switch.browser.test.ts': 5,
   'src/share/reading-translation.browser.test.ts': 5,
-  'src/share/seek-tabs.browser.test.ts': 6,
   'src/share/translated-image-queue.browser.test.ts': 1,
   'src/share/translated-image.browser.test.ts': 1,
   'src/share/viewer-description-translation.browser.test.ts': 3,

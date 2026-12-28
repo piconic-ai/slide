@@ -2,7 +2,6 @@ import { readingPageCount } from '../share/reading-geometry'
 import { rememberNoted } from '../site/noted-slides-client'
 import { putAway } from './notes-away-client'
 import type { InView } from './notes-in-view'
-import { formatStickyPages, notePages } from './sticky-page-data'
 import type { NoteTold } from './note-sheet-client'
 import type { pendingDeletes } from './undo-store'
 import { byPage, readViewerNotes, type ViewerNote } from './viewer-list'
@@ -17,8 +16,7 @@ export type NoteDeletes = Pick<
 
 /**
  * Keeps the notes of a reader on some slides as the service has them: those that
- * came with the page, and then whatever a part of the page saves or deletes. The row
- * of the pages is told which of them have one (`data-sticky-pages`).
+ * came with the page, and then whatever a part of the page saves or deletes.
  */
 export function watchViewerNotes({
   viewer,
@@ -51,12 +49,6 @@ export function watchViewerNotes({
     }))
   function publish() {
     const left = current().filter((note) => !deletes.isRemoved(note.id))
-    const pages = formatStickyPages(notePages(left))
-    if (viewer.dataset.stickyPages !== pages) {
-      if (pages === undefined) delete viewer.dataset.stickyPages
-      else viewer.dataset.stickyPages = pages
-      viewer.dispatchEvent(new Event('viewer-sticky-pages-changed'))
-    }
     viewer.dispatchEvent(
       new CustomEvent('viewer-notes-changed', { detail: left.length }),
     )

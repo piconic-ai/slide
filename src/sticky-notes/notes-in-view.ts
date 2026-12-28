@@ -4,7 +4,7 @@ import type { ViewerNote } from './viewer-list'
 export type InView = Readonly<{ page: number | null; total: number | null }>
 
 /** The page a note is shown on: the last one, where the slides have fewer than when
- * it was stuck (F48-AC129). */
+ * it was stuck (F48-AC158). */
 export const pageOfNote = (
   { page }: Pick<ViewerNote, 'page'>,
   total: number | null,
