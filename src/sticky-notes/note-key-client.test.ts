@@ -67,7 +67,7 @@ function page() {
   }
 }
 
-test('F48-AC148: Given a reader on the page or in its slides, When M is pressed, Then the sheet is brought out, on the page once the key is over', () => {
+test('F48-AC152: Given a reader on the page or in its slides, When M is pressed, Then the sheet is brought out, on the page once the key is over', () => {
   const { bring, press, pass } = page()
   press()
   expect(bring).toHaveBeenCalledOnce()
@@ -88,7 +88,7 @@ test.each([
   '[popover]',
   'details[open]',
 ])(
-  'F48-AC148: Given one who writes or is in something that is open (%s), When M is pressed there, Then it stays that key',
+  'F48-AC152: Given one who writes or is in something that is open (%s), When M is pressed there, Then it stays that key',
   (around) => {
     const { bring, press } = page()
     press({}, around)
@@ -97,7 +97,7 @@ test.each([
   },
 )
 
-test('F48-AC148: Given a button that is out of sight, or slides in full screen, When M is pressed, Then nothing comes out', () => {
+test('F48-AC152: Given a button that is out of sight, or slides in full screen, When M is pressed, Then nothing comes out', () => {
   const { bring, press, pass } = page()
   style.visibility = 'hidden'
   press()
@@ -112,7 +112,7 @@ test('F48-AC148: Given a button that is out of sight, or slides in full screen, 
   expect(bring).toHaveBeenCalledOnce()
 })
 
-test('F48-AC148: Given another window, another site, or slides that say it by themselves, When the key is passed on, Then nothing comes out', () => {
+test('F48-AC152: Given another window, another site, or slides that say it by themselves, When the key is passed on, Then nothing comes out', () => {
   const { bring, pass } = page()
   pass({ source: {} })
   pass({ origin: 'https://other.example' })

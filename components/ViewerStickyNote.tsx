@@ -36,6 +36,7 @@ import { stickyText } from '../src/sticky-notes/viewer-text'
 import { StickyMark } from './StickyMark'
 import { Button } from './ui/button'
 import { Textarea } from './ui/textarea'
+import { Tooltip } from './ui/tooltip'
 
 const isButton = (target: EventTarget | null) =>
   target instanceof Element && target.closest('button') !== null
@@ -167,6 +168,11 @@ export function ViewerStickyNote(props: {
     if (now.kind === 'edit') return t.editing
     return t.title(now.kind === 'new' ? now.page : inView())
   }
+  /** What the button does now. It shows a sign, and says this to a screen reader. */
+  const name = () => {
+    const { kind } = sheet()
+    return kind === 'away' ? t.label : kind === 'new' ? t.stick : t.keep
+  }
   const failure = () => {
     const now = error()
     return now ? t[now] : ''
@@ -253,7 +259,6 @@ export function ViewerStickyNote(props: {
         className="sticky-trigger"
         data-sheet={sheet().kind}
         aria-keyshortcuts="M"
-        title={sheet().kind === 'away' ? t.byKey : undefined}
         disabled={sheet().kind !== 'away' && !isReady()}
         aria-busy={isSaving() ? 'true' : undefined}
         onClick={() => controller.press()}
@@ -265,13 +270,11 @@ export function ViewerStickyNote(props: {
         <svg className="keep-mark" viewBox="0 0 28 28" aria-hidden="true">
           <path d="M5.5 14.5l5.5 5.5L22.5 8" />
         </svg>
-        <span>
-          {sheet().kind === 'away'
-            ? t.label
-            : sheet().kind === 'new'
-              ? t.stick
-              : t.keep}
-        </span>
+        <span className="visually-hidden">{name()}</span>
+        <Tooltip
+          words={sheet().kind === 'away' ? t.toStick : name()}
+          shortcut={sheet().kind === 'away' ? 'M' : 'Enter'}
+        />
       </Button>
       <div
         className="paper note-sheet"

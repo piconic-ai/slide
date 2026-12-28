@@ -490,7 +490,7 @@ test('F03-AC264, F03-AC269: Given a screen that is not wide, When the viewer ope
   await close(page)
 }, 30_000)
 
-test('F48-AC135: Given screens of several sizes, When the viewer opens, Then the button of the note is a circle on the lower right of the window, or under the pages where the window is full of slides, covers neither of them, and goes while the slides are out of the window', async () => {
+test('F48-AC150: Given screens of several sizes, When the viewer opens, Then the button of the note is a circle on the lower right of the window, or under the pages where the window is full of slides, covers neither of them, and goes while the slides are out of the window', async () => {
   const page = await openViewer('/@owner/talk')
   const button = page.locator('.viewer-note')
   const apart = async (width: number, height: number) => {

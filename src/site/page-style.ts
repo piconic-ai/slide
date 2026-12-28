@@ -1900,6 +1900,62 @@ export const pageStyle = html`<style>
     background: var(--slide-reader);
     color: var(--slide-reader-ink);
   }
+  /* What a button is for, and its key, to the left of it (components/ui/tooltip). Only
+     where one can point at something without pressing it. */
+  .tooltip {
+    display: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .tooltip {
+      position: absolute;
+      top: 50%;
+      right: calc(100% + 10px);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-sizing: border-box;
+      height: 44px;
+      padding: 0 20px;
+      border-radius: var(--radius-full);
+      background: var(--primary);
+      color: var(--primary-foreground);
+      font: 700 var(--text-note) / 1 var(--font-head);
+      white-space: nowrap;
+      visibility: hidden;
+      opacity: 0;
+      transform: translate(8px, -50%);
+      transition:
+        opacity 0.1s,
+        transform 0.16s ease-out;
+      pointer-events: none;
+    }
+    .tooltip:has(> kbd:not([hidden])) {
+      padding-right: 9px;
+    }
+    .tooltip > kbd:not([hidden]) {
+      display: grid;
+      place-items: center;
+      box-sizing: border-box;
+      min-width: 26px;
+      height: 26px;
+      padding: 0 7px;
+      border-radius: 7px;
+      background: var(--background);
+      color: var(--foreground);
+      font: inherit;
+      font-weight: 800;
+    }
+    :is(:hover, :focus-visible) > .tooltip {
+      visibility: visible;
+      opacity: 1;
+      transform: translate(0, -50%);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tooltip {
+      transition: none;
+    }
+  }
   .note-undo-toast:not([hidden]) {
     position: fixed;
     z-index: 100;

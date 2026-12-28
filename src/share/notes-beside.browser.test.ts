@@ -368,7 +368,7 @@ test('F48-AC147, F48-AC119, F48-AC122, F48-AC137: Given notes on many pages, or 
   })
 }, 60_000)
 
-test('F48-AC148, F48-AC149: Given one who turns the slides with the keys, When M is pressed there, a memo written and stuck with Enter, Then it is on the page in view, and the keys turn the slides again', async () => {
+test('F48-AC152, F48-AC149, F48-AC151: Given one who turns the slides with the keys, When M is pressed there, a memo written and stuck with Enter, Then it is on the page in view, and the keys turn the slides again, and the button tells of both keys to one who points at it', async () => {
   await withPage('plain/6', [1280, 720], async (page) => {
     await expect.poll(() => label(page)).toBe('6 / 24')
     const inSlides = () =>
@@ -386,12 +386,20 @@ test('F48-AC148, F48-AC149: Given one who turns the slides with the keys, When M
     await expect
       .poll(() => memo.evaluate((m) => m === document.activeElement))
       .toBe(true)
+    const told = page.locator('.sticky-trigger > .tooltip')
+    await page.locator('.sticky-trigger').hover()
+    await expect.poll(() => told.isVisible()).toBe(false)
     await page.keyboard.type('mの字も書ける')
     expect(await memo.inputValue()).toBe('mの字も書ける')
+    await expect.poll(() => told.innerText()).toMatch(/^貼る\s+Enter$/)
     await page.keyboard.press('Enter')
     const stuck = here(page).locator('.marker')
     await expect.poll(() => stuck.allInnerTexts()).toEqual(['mの字も書ける'])
     expect(await inSlides()).toBe(true)
+    await expect.poll(() => told.innerText()).toMatch(/^付箋を貼る\s+M$/)
+    // Over the page itself: it hears nothing of a pointer that is in the slides at once.
+    await page.mouse.move(900, 690)
+    await expect.poll(() => told.isVisible()).toBe(false)
     await page.keyboard.press('ArrowRight')
     await expect.poll(() => label(page)).toBe('8 / 24')
   })
@@ -518,7 +526,9 @@ test('F48-AC107, F48-AC109, F48-AC110, F48-AC123: Given a wide screen, and a pho
       expect(await pastTheWindow(page)).toBeLessThanOrEqual(0)
 
       await page.keyboard.type('書きかけ')
-      expect(await button.innerText()).toBe('貼る')
+      expect(
+        await page.getByRole('button', { name: '貼る', exact: true }).count(),
+      ).toBe(1)
       // It outlives the page, for the reader and the tab.
       await page.reload()
       await expect.poll(() => sheet.isVisible()).toBe(true)

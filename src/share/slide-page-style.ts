@@ -420,7 +420,7 @@ export const slidePageStyle = html`<style>
   }
 
   /* The note of the reader: a round button on the lower right of the window, which
-     is on their disc, wherever the slides are (F48-AC135). Under the menus, and over
+     is on their disc, wherever the slides are (F48-AC150). Under the menus, and over
      the keyboard while one writes (makeRoomForKeys). */
   .slide-page > .viewer-note {
     --floor: max(env(safe-area-inset-bottom), var(--covered, 0px));
@@ -439,10 +439,9 @@ export const slidePageStyle = html`<style>
     visibility: visible;
   }
   .viewer-note .sticky-trigger {
+    position: relative;
     display: grid;
-    place-content: center;
-    justify-items: center;
-    gap: 4px;
+    place-items: center;
     box-sizing: border-box;
     width: 72px;
     height: 72px;
@@ -452,9 +451,12 @@ export const slidePageStyle = html`<style>
     border-radius: var(--radius-full);
     background: var(--primary);
     color: var(--primary-foreground);
-    font: 700 12px / 1 var(--font-head);
     text-decoration: none;
     cursor: pointer;
+  }
+  .viewer-note .sticky-trigger > svg {
+    width: 34px;
+    height: 34px;
   }
   @media (hover: hover) {
     .viewer-note .sticky-trigger:hover {

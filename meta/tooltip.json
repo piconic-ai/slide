@@ -2,88 +2,26 @@
   "name": "tooltip",
   "title": "Tooltip",
   "category": "overlay",
-  "description": "Tooltip Component A popup that displays contextual information on hover or focus. Adapted from shadcn/ui v4 with CSS variable theming support.",
+  "description": "What something is for, and the key that does the same, beside it for one who points at it or comes to it with the keys. It is from the BarefootJS registry and drawn as DESIGN.md says: the stylesheet shows it, so it holds no state, and works before any script. It goes into the button that it is about, which has a name of its own for a screen reader. A page without state takes `./server`.",
   "tags": [
-    "stateful",
     "aria"
   ],
-  "stateful": true,
-  "props": [
-    {
-      "name": "content",
-      "type": "string",
-      "required": true,
-      "description": "Tooltip content text"
-    },
-    {
-      "name": "children",
-      "type": "Child",
-      "required": false,
-      "description": "Trigger element"
-    },
-    {
-      "name": "placement",
-      "type": "TooltipPlacement",
-      "required": false,
-      "default": "top",
-      "description": "Placement of tooltip relative to trigger."
-    },
-    {
-      "name": "delayDuration",
-      "type": "number",
-      "required": false,
-      "default": "0",
-      "description": "Delay in ms before showing tooltip on hover."
-    },
-    {
-      "name": "closeDelay",
-      "type": "number",
-      "required": false,
-      "default": "0",
-      "description": "Delay in ms before hiding tooltip after mouse leave."
-    }
-  ],
-  "examples": [
-    {
-      "title": "Basic tooltip",
-      "code": "<Tooltip content=\"This is helpful information\">\n  <Button>Hover me</Button>\n</Tooltip>"
-    },
-    {
-      "title": "With placement",
-      "code": "<Tooltip content=\"Tooltip on the right\" placement=\"right\">\n  <span>Hover me</span>\n</Tooltip>"
-    },
-    {
-      "title": "With delay",
-      "code": "<Tooltip content=\"Delayed tooltip\" delayDuration={500} closeDelay={200}>\n  <Button>Hover me</Button>\n</Tooltip>"
-    }
-  ],
+  "stateful": false,
+  "props": [],
+  "examples": [],
   "accessibility": {
-    "role": "tooltip",
     "ariaAttributes": [
-      "aria-describedby",
       "aria-hidden"
     ],
-    "dataAttributes": [
-      "data-slot",
-      "data-state"
-    ]
+    "dataAttributes": []
   },
   "dependencies": {
     "internal": [],
-    "external": [
-      "@barefootjs/client"
-    ]
+    "external": []
   },
   "related": [
     "hover-card",
     "popover"
   ],
-  "source": "components/ui/tooltip/index.tsx",
-  "signals": [
-    {
-      "getter": "open",
-      "setter": "setOpen",
-      "initialValue": "false"
-    }
-  ]
+  "source": "components/ui/tooltip/index.tsx"
 }
