@@ -78,6 +78,8 @@ export type ViewerActionsView = Readonly<{
   /** The code that embeds the slides in another site; null unless public. */
   embedCode: string | null
   stickySlug?: string | undefined
+  /** Whom the page is made for; null for a guest. */
+  reader: string | null
   controls: ViewerAuthorState
   previewLaunch?: import('./reading-launch-client').ReadingPreviewLaunch
   /** Slides not yet public have no sharing or reporting. */
@@ -243,7 +245,7 @@ export const viewerNote = (view: ViewerActionsView, lang: Lang) =>
   !view.preview &&
   view.stickySlug && (
     <div class="viewer-note">
-      {view.controls === 'signed-out' ? (
+      {view.reader === null ? (
         <a
           class="button-secondary sticky-trigger"
           aria-haspopup="dialog"
@@ -259,6 +261,7 @@ export const viewerNote = (view: ViewerActionsView, lang: Lang) =>
           __instanceId="ViewerStickyNote_viewer"
           lang={lang}
           slide={view.slide}
+          reader={view.reader}
           endpoint={routeOf('GET /api/sticky-notes/:handle/:slug', {
             params: { handle: view.handle, slug: view.stickySlug },
           })}

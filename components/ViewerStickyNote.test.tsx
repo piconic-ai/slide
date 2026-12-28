@@ -2,6 +2,7 @@ import { createRoot } from '@barefootjs/client'
 import { isValidElement, type JSXNode } from 'hono/jsx'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
+  comesBackToWrite,
   keepNote,
   makeRoomForKeys,
   noteThere,
@@ -31,7 +32,9 @@ function* elements(node: unknown): Generator<JSXNode> {
 
 const field = { value: '', focus: vi.fn(), setSelectionRange: vi.fn() }
 const button = { focus: vi.fn() }
-const draft = { write: vi.fn(), dispose: vi.fn() }
+const draft = { write: vi.fn(), resume: vi.fn(), dispose: vi.fn() }
+/** What is written is told to the tab once the press is over. */
+const settled = () => new Promise(setImmediate)
 const deletes = {
   isRemoved: vi.fn(),
   subscribe: vi.fn(),
@@ -64,6 +67,7 @@ function draw(
     ViewerStickyNote({
       lang: 'ja',
       slide: '/@owner/talk',
+      reader: 'mei',
       endpoint: '/notes',
       ...given,
     }),
@@ -266,45 +270,79 @@ test('F48-AC108: Given slides that tell their page after the sheet came out, Whe
   ])
 })
 
-test('F48-AC111: Given a sheet, When one writes on it and gives it up, Then the tab has what is written, and no more after that', () => {
+test('F48-AC111: Given a sheet, When one writes on it and gives it up, Then the tab has what is written, and no more after that', async () => {
   const { press, write, giveUp, undo } = draw({
     externalKey: 'https://a.example',
   })
   expect(connectDraft).toHaveBeenCalledExactlyOnceWith(
     '/noteshttps://a.example',
-    expect.any(Function),
+    'mei',
+    expect.anything(),
   )
-  press()
-  expect(draft.write).toHaveBeenLastCalledWith(null)
-  write('A draft')
   const written = { sheet: { kind: 'new', page: null }, text: 'A draft' }
-  expect(draft.write).toHaveBeenLastCalledWith(written)
-  giveUp()
-  expect(draft.write).toHaveBeenLastCalledWith(null)
-  undo()
-  expect(draft.write).toHaveBeenLastCalledWith(written)
-  write('  ')
-  expect(draft.write).toHaveBeenLastCalledWith(null)
+  for (const [act, held] of [
+    [press, null],
+    [() => write('A draft'), written],
+    [giveUp, null],
+    [undo, written],
+    [() => write('  '), null],
+  ] as const) {
+    act()
+    await settled()
+    expect(draft.write).toHaveBeenLastCalledWith(held)
+  }
 })
 
-test('F48-AC111: Given a tab with a draft, When its reader is back on the slides, Then it is on the sheet, but not what was kept as they left', () => {
+const NOTE = {
+  id: 'a',
+  page: 3,
+  note: 'Kept',
+  marked: false,
+  createdAt: 1,
+}
+/** What the page does with a draft that the tab holds, or once its reader is gone. */
+const shown = () => vi.mocked(connectDraft).mock.lastCall![2]
+
+test('F48-AC111: Given a tab with a draft, When its reader is back on the slides, Then it is on the sheet, but not what was kept as they left', async () => {
   const back = (text: string) => {
     draw()
-    vi.mocked(connectDraft).mock.lastCall![1]({ kind: 'new', page: 3 }, text)
+    shown().resume({ kind: 'new', page: 3 }, text)
   }
-  vi.mocked(noteThere).mockReturnValue({
-    id: 'a',
-    page: 3,
-    note: 'Kept',
-    marked: false,
-    createdAt: 1,
-  })
+  vi.mocked(noteThere).mockReturnValue(NOTE)
   back('Kept ')
   expect(tellWriting).not.toHaveBeenCalled()
   expect(draft.write).toHaveBeenLastCalledWith(null)
   back('A draft')
   expect(tellWriting).toHaveBeenCalledExactlyOnceWith(expect.anything(), true)
   expect(field.value).toBe('A draft')
+})
+
+test('F48-AC111: Given a page with a note, When its reader is back from signing in to write there, Then the sheet with that note comes out, and is not taken for something they wrote', async () => {
+  vi.mocked(comesBackToWrite).mockReturnValue(true)
+  vi.mocked(noteThere).mockReturnValue(NOTE)
+  draw()
+  await settled()
+  expect(field.value).toBe('Kept')
+  expect(draft.write.mock.calls).toEqual([[null]])
+})
+
+test('F48-AC139: Given the card of the last page is out, When the tab turns out to hold a draft, Then no sheet comes out over it, and the draft is asked for again as the card goes', () => {
+  const { viewer } = draw({}, undefined, { focus: vi.fn() })
+  shown().resume({ kind: 'new', page: 3 }, 'A draft')
+  expect(tellWriting).not.toHaveBeenCalled()
+  expect(draft.write).not.toHaveBeenCalled()
+  viewer.dispatchEvent(new Event('viewer-end-card-changed'))
+  expect(draft.resume).toHaveBeenCalledOnce()
+})
+
+test('F48-AC111: Given what a reader writes, When they are gone, Then it is not on the page any more, nor to be had back', async () => {
+  const { press, write, html } = draw()
+  press()
+  write('A draft')
+  shown().clear()
+  expect(field.value).toBe('')
+  expect(tellWriting).toHaveBeenLastCalledWith(expect.anything(), false)
+  expect(html).toMatch(/of-draft[^>]*hidden/)
 })
 
 test('F48-AC16: Given a session that ended, When a memo is sent, Then its reader is led to sign in, and back to this page', async () => {

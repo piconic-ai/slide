@@ -28,9 +28,15 @@ import { XPostFrame } from '@/components/XPostFrame'
 import { xPostId } from '../share/x-post'
 import { ViewerPostFrames } from '@/components/ViewerPostFrames'
 
+/** The notes on some slides, and the login of whose they are; both null for a guest. */
+export type DocumentNotes = Readonly<{
+  slide: string
+  reader: string | null
+  notes: readonly ViewerNote[] | null
+}>
+
 type DocumentView = {
-  /** Where notes are kept for these slides; null for a reader who is not signed in. */
-  sticky?: { slide: string; notes: readonly ViewerNote[] | null }
+  sticky?: DocumentNotes
   description?: string | null
   title: string
   /** Who made the slides: an account here, or the name they are listed with. */
@@ -138,10 +144,10 @@ const notesOf = (view: DocumentView) => ({
 
 function stickyControls(
   view: DocumentView,
-  { slide, notes }: NonNullable<DocumentView['sticky']>,
+  { slide, reader }: NonNullable<DocumentView['sticky']>,
   lang: Lang,
 ) {
-  if (!notes)
+  if (reader === null)
     return (
       <>
         <a
@@ -161,6 +167,7 @@ function stickyControls(
       __instanceId="ViewerStickyNote_external"
       lang={lang}
       slide={slide}
+      reader={reader}
       {...notesOf(view)}
     />
   )

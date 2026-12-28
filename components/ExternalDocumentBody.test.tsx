@@ -14,7 +14,10 @@ test('external documents mount one undo toast for signed-in readers, and a place
   for (const notes of [null, []]) {
     const html = String(
       externalDocumentBody(
-        { ...view, sticky: { slide: '/talk', notes } },
+        {
+          ...view,
+          sticky: { slide: '/talk', reader: notes && 'mei', notes },
+        },
         'ja',
       ),
     )
