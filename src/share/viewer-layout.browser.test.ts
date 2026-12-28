@@ -361,7 +361,16 @@ test('F03-AC271: Given a wide screen, also one that is low for its width, When t
   for (const part of [face, name, where, target])
     expect(part.x + part.width).toBeLessThanOrEqual(s.x)
   await event(page).click({ trial: true })
-  expect((await box(event(page))).height).toBeGreaterThanOrEqual(44)
+  // Also that of the shortest name.
+  const smallest = await event(page).evaluate((link) => {
+    const words = link.querySelector('span:last-child')!
+    const name = words.textContent
+    words.textContent = 'A'
+    const { width, height } = link.getBoundingClientRect()
+    words.textContent = name
+    return Math.min(width, height)
+  })
+  expect(smallest).toBeGreaterThanOrEqual(44)
   expect(beside).toBeLessThanOrEqual(s.x)
   expect((await box(note(page))).x).toBeGreaterThanOrEqual(s.x + s.width)
   const row = await box(pageRow(page))

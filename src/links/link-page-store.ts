@@ -605,7 +605,8 @@ async function externalPaths(database: D1Database, missing: readonly string[]) {
  * (F29-AC29, F29-AC30, F45-AC60, F45-AC61), each with the path of the page its slide
  * is listed on: the links to an event with a public talk, this deck's or
  * another's, and the other links, on the page of the event with the same
- * address or on the page of their key (`pathOfKey`). The remaining keys can also be pages of external slides (F45-AC39).
+ * address or on the page of their key (`pathOfKey`). The page of a link that no public
+ * slide shows can still be there for slides on another site (F45-AC39).
  */
 export async function listShownLinks(
   database: D1Database,
@@ -693,15 +694,20 @@ export async function listShownLinks(
       ),
     ]),
   )
-  const external = await externalPaths(
-    database,
-    [...keys].filter((key) => !pathsOfKeys.get(key)),
-  )
+  // A page that no public slide lists can be there for slides on another site alone.
+  const external = await externalPaths(database, [
+    ...[...keys].filter((key) => !pathsOfKeys.get(key)),
+    ...own.flatMap(({ eventId, key }) =>
+      eventId !== null && key !== null && !pathOfEvent.has(eventId)
+        ? [key]
+        : [],
+    ),
+  ])
   return own.flatMap(({ linkId, kind, eventId, key, community }) => {
     const path =
-      eventId === null
-        ? (pathsOfKeys.get(key ?? '') ?? external.get(key ?? ''))
-        : pathOfEvent.get(eventId)
+      (eventId === null
+        ? pathsOfKeys.get(key ?? '')
+        : pathOfEvent.get(eventId)) ?? external.get(key ?? '')
     return path
       ? [
           {

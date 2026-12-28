@@ -206,6 +206,7 @@ export const slidePageStyle = html`<style>
      the room before the marks. */
   .slide-page > .viewer-author > .author-event {
     box-sizing: border-box;
+    min-width: 44px;
     min-height: 44px;
     padding-bottom: 6px;
     color: inherit;

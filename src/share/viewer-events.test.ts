@@ -1,3 +1,4 @@
+import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
@@ -6,8 +7,10 @@ import {
   seedCommunity,
   seedTalkLink,
 } from '../communities/test-communities'
+import { externalTalks } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
+  OWNER_ID,
   seedDeck,
   seedDeployment,
   seedPublic,
@@ -109,6 +112,34 @@ test('F24-AC57, F27-AC53: Given an event that only slides nobody else may open a
   )
   expect(who).toContain('>Next month<')
   expect(page).toContain('class="link-check"')
+})
+
+test('F24-AC57, F45-AC39: Given an event whose page is there for slides on another site alone, When an author opens slides of it that nobody else may, Then it leads to that page', async () => {
+  const cookie = await signIn(env)
+  const url = 'https://perl.connpass.com/event/9/'
+  await seedCommunity(db, {
+    id: 5,
+    handle: 'perl',
+    links: ['https://perl.connpass.com/'],
+  })
+  await drizzle(db).insert(externalTalks).values({
+    community_id: 5,
+    gather_key: 'https://connpass.com/event/9',
+    meeting_url: url,
+    url: 'https://slides.example/a',
+    normalized_url: 'https://slides.example/a',
+    title: 'Elsewhere',
+    presenter: '',
+    added_by: OWNER_ID,
+    created_at: 1,
+  })
+  await seedDeck(db, 'draft')
+  const deployment = await seedDeployment(db, 'draft')
+  await seedTalkLink(db, { deckId: 'draft', url, title: 'Next month' })
+  const { who } = await parts(`/@owner/draft?v=${deployment}`, cookie)
+  expect(who).toMatch(
+    /class="author-event" href="\/link\/connpass\.com\/event\/9"/,
+  )
 })
 
 test('F24-AC57: Given a slide with no event, When its viewer opens, Then nothing stands under the name', async () => {
