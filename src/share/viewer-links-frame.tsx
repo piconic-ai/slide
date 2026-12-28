@@ -28,21 +28,19 @@ function linkRow(link: LinkRow, lang: Lang, isNewTab: boolean) {
   return (
     <li>
       {site?.post && <XPostFrame postId={site.post} lang={lang} />}
-      <LinkIcon kind={kind} />
       <a class="related-link" href={href} {...away}>
+        <LinkIcon kind={kind} />
         {kind !== 'other' && (
           <span class="visually-hidden">{kindNames[lang][kind]} </span>
         )}
         <span class="related-link-title">{title}</span>
       </a>
-      {(under || site?.pagePath) && (
-        <p class="related-link-under">
-          {under && <span>{under}</span>}
-          {site?.pagePath && (
-            <a class="related-link-page" href={site.pagePath}>
-              {text[lang].page}
-            </a>
-          )}
+      {under && <p class="related-link-under">{under}</p>}
+      {site?.pagePath && (
+        <p class="related-link-more">
+          <a class="related-link-page" href={site.pagePath}>
+            {text[lang].page}
+          </a>
         </p>
       )}
     </li>

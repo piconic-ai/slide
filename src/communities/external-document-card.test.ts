@@ -170,7 +170,7 @@ test('F45-AC63: Given an author-registered external slide with links inside and 
   const row = section
     .split('<li>')
     .find((part) => part.includes('Reading notes'))
-  expect(row).toContain('<span>Readers</span>')
+  expect(row).toContain('<p class="related-link-under">Readers</p>')
   expect(section).not.toContain(article.url)
   // Its policy lets no post on X stand here, so the link to one stays (F03-AC210).
   expect(section).toContain(`<a class="related-link" href="${post}"`)
@@ -199,7 +199,7 @@ test('F45-AC64: Given a document listed at twelve meetings of a community, When 
     .split('<li>')
     .filter((row) => row.includes('<a class="related-link" href="/link/'))
   // The first of the ten stands under the name.
-  expect(rows.map((row) => row.includes('<span>Readers</span>'))).toEqual([
+  expect(rows.map((row) => row.includes('>Readers</p>'))).toEqual([
     ...Array<boolean>(9).fill(true),
     false,
     false,

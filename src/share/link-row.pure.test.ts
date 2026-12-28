@@ -11,7 +11,7 @@ const link = {
   title: 'Notes',
 } as const
 
-test('F27-AC93, F45-AC60: Given a link of no community, When it is shown, Then it leads to the site, whose name stands under its title, and beside that to its page where there is one', () => {
+test('F27-AC93, F45-AC65: Given a link of no community, When it is shown, Then it leads to the site, whose name stands under its title, and to its page where there is one', () => {
   const alone = {
     kind: 'article',
     to: 'site',

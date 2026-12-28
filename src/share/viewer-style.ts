@@ -51,39 +51,51 @@ export const viewerStyle = html`<style>
   }
   .related-links li {
     position: relative;
+    box-sizing: border-box;
+    min-height: 48px;
     padding: 6px 0 10px var(--sign);
     font: 700 var(--text-label) / 1.5 var(--font-head);
     overflow-wrap: anywhere;
     word-break: auto-phrase;
     line-break: strict;
   }
-  .related-links .link-icon {
+  /* Both links are words, and can be pressed within 44px each way: what the letters do
+     not take is over the sign, the site and the room between the rows, and neither
+     comes over the other. */
+  .related-link,
+  .related-link-page {
+    position: relative;
+    margin-right: -12px;
+    padding: 12px 12px 12px 0;
+  }
+  .related-link {
+    margin-left: calc(-1 * var(--sign));
+    padding-left: var(--sign);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 4px;
+  }
+  .related-link .link-icon {
     position: absolute;
-    top: 8px;
+    top: 12px;
     left: 0;
     width: 22px;
     height: 22px;
   }
-  /* Both links are words, and can be pressed within 44px each way: what the letters do
-     not take is over their sign and in the room between the rows. */
-  .related-link {
-    margin-inline: calc(-1 * var(--sign)) -12px;
-    padding: 12px 12px 12px var(--sign);
-    text-decoration-thickness: 1.5px;
-    text-underline-offset: 4px;
-  }
-  .related-link-under {
+  .related-link-under,
+  .related-link-more {
     margin: 0;
     color: var(--muted-foreground);
     font: var(--text-note) / 1.6 var(--font-sans);
   }
-  .related-link-under > span {
-    margin-right: 12px;
-  }
   /* The way to the slides that carry the same link. */
+  .related-link-more {
+    margin-bottom: 17px;
+  }
   .related-link-page {
-    position: relative;
     padding-block: 6px 21px;
+  }
+  .related-link + .related-link-more {
+    margin-top: 18px;
   }
   /* A post on X stands in the place of the link to it, once it is there. */
   .related-links li:has(> .x-post) {
@@ -97,7 +109,7 @@ export const viewerStyle = html`<style>
   }
   .related-links
     li:has(> .x-post:not([height='1']))
-    :is(.link-icon, .related-link, .related-link-under > span) {
+    :is(.related-link, .related-link-under) {
     display: none;
   }
   /* What the author is told above slides readers cannot see. */

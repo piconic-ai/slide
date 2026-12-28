@@ -38,7 +38,7 @@ test.each([
     ).toEqual(['One', 'Two', 'Three', 'Four'])
     for (const row of rows) {
       expect(row).toContain('<svg class="link-icon"')
-      expect(row).toContain('<span>notes.example</span>')
+      expect(row).toContain('<p class="related-link-under">notes.example</p>')
     }
     expect(
       rows.map(

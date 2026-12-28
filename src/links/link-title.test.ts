@@ -144,7 +144,7 @@ test('F27-AC93: Given a link with a title, When the viewer opens, Then the title
   await add({ url: URL1, title: 'The post' })
   const viewer = flat(await (await get('/@owner/talk')).text())
   expect(viewer).toMatch(/related-link-title">\s*The post\s*</)
-  expect(viewer).toMatch(/related-link-under"\s*>\s*<span>\s*blog\.example\s*</)
+  expect(viewer).toMatch(/related-link-under"\s*>\s*blog\.example\s*</)
 })
 
 test('F27-AC43: Given a typed title that is markup, When the screens open, Then it is escaped everywhere', async () => {
