@@ -231,6 +231,24 @@ test('F48-AC112, F48-AC137, F48-AC115, F48-AC130, F03-AC268, F48-AC143: Given a 
       }, others)
       for (const [beside, without] of heights) expect(beside, at).toBe(without)
     }
+    // What can be had back of a sheet stays clear of the bar under it, which takes two
+    // lines on a narrow phone where it says two things at once.
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 568 })
+      const [high, low] = await page.evaluate(() => {
+        const bars = [...document.querySelectorAll('.note-undo-toast')]
+        bars.sort((a) => (a.matches('.of-draft') ? -1 : 1))
+        const [sheet, note] = bars as [HTMLElement, HTMLElement]
+        const [said, failed] = note.children as unknown as HTMLElement[]
+        const shown = [sheet, note, ...sheet.children, ...note.children]
+        for (const part of shown) part.toggleAttribute('hidden', false)
+        sheet.querySelector('span')!.textContent = '書きかけの付箋を消しました'
+        said!.textContent = 'コピーしました'
+        failed!.hidden = true
+        return bars.map((bar) => bar.getBoundingClientRect().toJSON())
+      })
+      expect(high.bottom, `${width}`).toBeLessThanOrEqual(low.top)
+    }
     // However long one stays on the last page, nothing comes over the slides.
     await page.clock.install()
     await page.goto(TEST_ORIGIN + '/@owner/read/24')
