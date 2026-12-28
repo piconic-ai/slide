@@ -6,7 +6,7 @@ import { tabKey } from '../../../src/site/tabs-client'
 
 interface TabsListProps extends HTMLBaseAttributes {
   /** What the tabs change, for who hears the page. */
-  'aria-label': string
+  label: string
   /** The tabs, of which one is chosen. */
   children?: Child
 }
@@ -15,9 +15,19 @@ interface TabsListProps extends HTMLBaseAttributes {
  * A row of tabs, from the BarefootJS registry and drawn as DESIGN.md says. Whoever
  * uses it holds which one is chosen, and shows what belongs to that.
  */
-function TabsList({ className = '', children, ...props }: TabsListProps) {
+function TabsList({
+  label,
+  className = '',
+  children,
+  ...props
+}: TabsListProps) {
   return (
-    <div role="tablist" className={`tabs ${className}`} {...props}>
+    <div
+      role="tablist"
+      aria-label={label}
+      className={`tabs ${className}`}
+      {...props}
+    >
       {children}
     </div>
   )
@@ -27,7 +37,7 @@ interface TabsTriggerProps extends ButtonHTMLAttributes {
   /** Whether it is the one that is chosen. */
   selected: boolean
   /** The id of what it shows. */
-  'aria-controls': string
+  controls: string
   children?: Child
 }
 
@@ -38,7 +48,7 @@ function TabsTrigger(props: TabsTriggerProps) {
       type="button"
       role="tab"
       aria-selected={props.selected ? 'true' : 'false'}
-      aria-controls={props['aria-controls']}
+      aria-controls={props.controls}
       tabindex={props.selected ? 0 : -1}
       onClick={props.onClick}
       onKeyDown={tabKey}

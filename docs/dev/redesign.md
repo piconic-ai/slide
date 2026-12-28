@@ -95,7 +95,7 @@ GitHub は、HTML を、制限のある枠の中に出す(2026-12-25 に、表�
 
 **`dropdown-menu`。** registry の作りは、開いているかどうかを使う側が持ち、中身を `<body>` の下へ移して、位置を自分で追う。一覧の行ごとに置くと、行が消えたあとに中身が `<body>` に残る。中身をネイティブの `popover` に替え、開け閉め、Escape、外を押したとき、重なりの順はブラウザーに任せた。自分で行うのは、ボタンのわきへ置くこと、矢印のキー、閉じたあとにフォーカスをボタンへ戻すことである(`src/site/dropdown-menu-client.ts`)。取り込んだのは、ボタン、中身、項目の 3 つだけである。
 
-**`tabs`。** 取り込んだのは、並び(`TabsList`)と、1 つずつのタブ(`TabsTrigger`)だけである。中身を出す `TabsContent` は使わない。サーバーが書いた 2 つの部分を入れ替えるだけで、部品の中に中身を持たないためである。矢印、Home、End のキーの動きは registry の作りのままで、部品なしで確かめられるように `src/site/tabs-client.ts` に分けた。`aria-controls` を必ず渡す形にした。
+**`tabs`。** 取り込んだのは、並び(`TabsList`)と、1 つずつのタブ(`TabsTrigger`)だけである。中身を出す `TabsContent` は使わない。サーバーが書いた 2 つの部分を入れ替えるだけで、部品の中に中身を持たないためである。矢印、Home、End のキーの動きは registry の作りのままで、部品なしで確かめられるように `src/site/tabs-client.ts` に分けた。並びの名前(`label`)と、入れ替える部分の id(`controls`)は、必ず渡す。
 
 **registry にないもの。** スライドの表紙とポスターは、slide だけの部品として書く。アップロードの枠は、registry の `button`、`input`、`progress` を組み合わせて作る。ui.barefootjs.dev の [file-upload](https://ui.barefootjs.dev/components/file-upload) は、取り込めないドキュメントの例なので、並びと言葉の参考にする。
 

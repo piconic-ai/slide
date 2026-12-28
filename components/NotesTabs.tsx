@@ -36,17 +36,17 @@ export function NotesTabs(props: {
   onCleanup(() => disconnect?.())
   return (
     <div className="notes-tabs" hidden={!hasNotes()} ref={mount}>
-      <TabsList aria-label={t.tabs}>
+      <TabsList label={t.tabs}>
         <TabsTrigger
           selected={!isChosen()}
-          aria-controls="slide-about"
+          controls="slide-about"
           onClick={() => choose(false)}
         >
           {t.about}
         </TabsTrigger>
         <TabsTrigger
           selected={isChosen()}
-          aria-controls="slide-notes"
+          controls="slide-notes"
           onClick={() => choose(true)}
         >
           {t.notes}

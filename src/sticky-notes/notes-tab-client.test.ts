@@ -25,6 +25,10 @@ beforeEach(() => {
     Object.assign(new EventTarget(), { innerHeight: 664, scrollBy }),
   )
   vi.stubGlobal('matchMedia', () => ({ matches: isCalm }))
+  // What the stylesheet leaves under the title.
+  vi.stubGlobal('getComputedStyle', ({ left }: { left: () => number }) => ({
+    maxHeight: `${left()}px`,
+  }))
 })
 afterEach(() => vi.unstubAllGlobals())
 
@@ -59,6 +63,7 @@ function page(given: Partial<typeof AS_USUAL> = {}) {
     style: { setProperty: (name: string, to: string) => style.set(name, to) },
     querySelector: (selector: string) => ({
       getBoundingClientRect: parts[selector],
+      left: () => window.innerHeight - now.above,
     }),
     // The title, and the line over it.
     querySelectorAll: () => [{}, {}],

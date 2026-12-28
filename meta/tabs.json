@@ -10,10 +10,16 @@
   "stateful": false,
   "props": [
     {
+      "name": "label",
+      "type": "string",
+      "required": true,
+      "description": "What the tabs change, for who hears the page."
+    },
+    {
       "name": "children",
       "type": "Child",
       "required": false,
-      "description": "What the tabs change, for who hears the page. */ 'aria-label': string /** The tabs, of which one is chosen."
+      "description": "The tabs, of which one is chosen."
     }
   ],
   "subComponents": [
@@ -26,6 +32,12 @@
           "type": "boolean",
           "required": true,
           "description": "Whether it is the one that is chosen."
+        },
+        {
+          "name": "controls",
+          "type": "string",
+          "required": true,
+          "description": "The id of what it shows."
         },
         {
           "name": "children",
@@ -41,8 +53,8 @@
     "role": "tablist, tab",
     "ariaAttributes": [
       "aria-label",
-      "aria-controls",
-      "aria-selected"
+      "aria-selected",
+      "aria-controls"
     ],
     "dataAttributes": []
   },

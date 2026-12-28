@@ -362,6 +362,10 @@ export const slideNotesStyle = html`<style>
       > .slide-head {
       padding-top: 14px;
     }
+    /* It is broken as it is over the words. */
+    .slide-page .viewer-title {
+      max-width: 720px;
+    }
     /* Beside the button of the note, which floats over the lower edge. The curve that
        breaks the title is still there, and would push them down: for it they have no
        width. */
@@ -380,7 +384,7 @@ export const slideNotesStyle = html`<style>
       .slide-page:is([data-notes-tab], [data-writing])
         > .slide-words
         > .slide-head {
-        min-height: calc(100svh - var(--slide) * 9 / 16 - var(--below));
+        min-height: calc(100lvh - var(--slide) * 9 / 16 - var(--below));
       }
       /* They are moved in the height that is left under the title, so the slides stay
          in sight, and from their end on the page is (notes-tab-client.ts). */

@@ -54,10 +54,14 @@ const topOf = (page: HTMLElement, part: string) =>
  * held sideways, the notes go on down the page instead. Tells whether they have one.
  */
 function giveHeight(page: HTMLElement) {
+  const notes = page.querySelector('.papers')
+  if (!notes) return false
   const above = Math.round(topOf(page, '.papers') - topOf(page, '.stage'))
-  const isRoom = window.innerHeight - above >= LOWEST
   page.style.setProperty('--above-notes', `${above}px`)
-  page.setAttribute(NOTES_TAB, isRoom ? 'scroll' : '')
+  page.setAttribute(NOTES_TAB, 'scroll')
+  // The stylesheet knows how low the bars of a browser can make the window.
+  const isRoom = parseFloat(getComputedStyle(notes).maxHeight) >= LOWEST
+  if (!isRoom) page.setAttribute(NOTES_TAB, '')
   return isRoom
 }
 

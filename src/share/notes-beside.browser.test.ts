@@ -259,13 +259,14 @@ test('F48-AC153, F48-AC154, F48-AC157, F48-AC130: Given a reader with many notes
       expect(await colourOf('.slide-head'), at).not.toBe(disc)
       // Any title is broken alike with the one and the other, but in Firefox for one
       // that has no place to break.
-      const others = process.env.BROWSER === 'firefox' ? [] : ['M'.repeat(200)]
+      const others = ['Some longer words '.repeat(12)]
+      if (process.env.BROWSER !== 'firefox') others.push('M'.repeat(200))
       const heights = () =>
         page.locator('.viewer-title h1').evaluate((heading, others) => {
           const own = heading.textContent
           const all = [own, ...others].map((words) => {
             heading.textContent = words
-            return heading.getBoundingClientRect().height
+            return Math.round(heading.getBoundingClientRect().height)
           })
           heading.textContent = own
           return all
