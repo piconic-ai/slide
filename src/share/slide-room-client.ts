@@ -28,8 +28,10 @@ export function moveSlides(
   change()
   const to = slides.getBoundingClientRect()
   moving = []
-  // On a phone they are as wide as the screen, notes or not.
-  if (from.width === to.width || !to.width) return
+  // On a phone they go from side to side, notes or not. In a low window they keep
+  // their size, and only make way.
+  const isThere = from.width === to.width && from.left === to.left
+  if (isThere || !to.width) return
   const scale = `scale(${from.width / to.width})`
   const shift = (side: 'left' | 'right', edge: 'top' | 'bottom') =>
     `translate(${from[side] - to[side]}px, ${from[edge] - to[edge]}px)`

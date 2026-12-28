@@ -90,6 +90,15 @@ test('F48-AC137: Given slides that make room for notes, When they do, Then they 
   )
 })
 
+test('F48-AC137: Given a window so low that the slides keep their size, When they make room for notes, Then they move to the side', () => {
+  const { page, parts, to } = pageOf(rect(240, 84, 800, 450))
+  moveSlides(page, to(NARROW), null)
+  expect(parts['.stage'].animate.mock.lastCall![0]).toMatchObject([
+    { transform: 'translate(100px, 0px) scale(1)' },
+    { transform: 'none' },
+  ])
+})
+
 test('F48-AC137: Given slides on their way, When the place is closed again, Then they go back from where they are seen', () => {
   const { page, parts, cancel, to } = pageOf(WIDE, { hasRow: false })
   moveSlides(page, to(NARROW), null)
