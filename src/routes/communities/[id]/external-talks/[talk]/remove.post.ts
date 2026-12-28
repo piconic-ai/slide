@@ -5,7 +5,6 @@ import { profilePath } from '../../../../../share/path'
 import { removeExternalTalk } from '../../../../../communities/external-talk-store'
 import {
   defineHandler,
-  ExternalEnv,
   rowGuard,
   rowBack,
 } from '../../../../../communities/external-talk-shared-routes'

@@ -10,7 +10,7 @@ import {
 import { stickyText } from '../src/sticky-notes/viewer-text'
 import { Button } from './ui/button'
 
-/** Puts the notes beside the slides away, or brings them out, in the menu ⋯ (F48-AC122). */
+/** Puts the notes beside the slides away, or brings them out, in the menu ⋯ (F48-AC157). */
 export function NotesAway(props: {
   lang: Lang
   /** Whether there are any as the page comes. */

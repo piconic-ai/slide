@@ -1633,7 +1633,7 @@ test('F47-AC16, F47-AC18: Given a published external slide, When its author adds
     const reader = await openPage(browser, env, canonical)
     try {
       await reader.page
-        .locator('.slide-words > .viewer-article')
+        .locator('.slide-about > .viewer-article')
         .getByText('この発表で紹介した実装を解説します。')
         .waitFor()
       await reader.page

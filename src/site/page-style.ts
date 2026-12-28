@@ -1107,6 +1107,40 @@ export const pageStyle = html`<style>
     font-size: var(--text-note);
     margin: 8px 0 0;
   }
+  /* Tabs that change what is under them (components/ui/tabs): the chosen one has a line
+     of 4px under it, as wide as its word. */
+  .tabs {
+    display: flex;
+    gap: 14px;
+  }
+  /* Its word begins where the words under it do. */
+  .tabs > :first-child {
+    margin-left: -6px;
+  }
+  .tabs > [role='tab'] {
+    position: relative;
+    min-width: 44px;
+    height: 44px;
+    min-height: 0;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--muted-foreground);
+    font: 700 var(--text-label) / 1.4 var(--font-head);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .tabs > [aria-selected='true'] {
+    color: inherit;
+  }
+  .tabs > [aria-selected='true']::after {
+    content: '';
+    position: absolute;
+    inset: auto 6px 2px;
+    height: 4px;
+    background: currentColor;
+  }
   /*
    * The switch between a profile's slides and its lists, each with its count.
    * The tabs stay on one row: where they are wider than the page, the row

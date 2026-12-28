@@ -7,7 +7,6 @@ import {
   communities,
   communityAdmins,
   communityLinks,
-  events,
   handles,
   relatedLinks,
   releasedHandles,

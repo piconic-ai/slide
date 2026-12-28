@@ -1,6 +1,5 @@
-import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
-import { contentSessions, deployments } from '../db/schema'
+import { contentSessions } from '../db/schema'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'

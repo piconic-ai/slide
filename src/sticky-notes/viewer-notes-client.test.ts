@@ -46,10 +46,6 @@ function watch(first: ViewerNote[], fetchNotes = vi.fn<typeof fetch>()) {
   const seen: (number | null)[][] = []
   const ids: string[][] = []
   const stuck: (string | undefined)[] = []
-  const told: (string | undefined)[] = []
-  viewer.addEventListener('viewer-sticky-pages-changed', () =>
-    told.push(viewer.dataset.stickyPages),
-  )
   const watched = watchViewerNotes({
     viewer,
     endpoint: '/notes',
@@ -65,19 +61,13 @@ function watch(first: ViewerNote[], fetchNotes = vi.fn<typeof fetch>()) {
     },
     fetchNotes,
   })
-  return { viewer, store, fetchNotes, seen, ids, stuck, told, watched }
+  return { viewer, store, fetchNotes, seen, ids, stuck, watched }
 }
 
-test('F48-AC137, F48-AC121: Given the notes that came with the page, When it starts, Then they are shown without asking again, and the row of pages is told of them', () => {
-  const { seen, told, fetchNotes } = watch([
-    noteOn(null),
-    noteOn(3),
-    noteOn(12),
-  ])
+test('F48-AC137: Given the notes that came with the page, When it starts, Then they are shown without asking again', () => {
+  const { seen, fetchNotes } = watch([noteOn(null), noteOn(3), noteOn(12)])
   expect(seen).toEqual([[null, 3, 12]])
-  expect(told).toEqual(['3,12'])
   expect(fetchNotes).not.toHaveBeenCalled()
-  expect(watch([]).told).toEqual([])
 })
 
 /** The browser had kept the page, and its reader is back on it. */
@@ -99,7 +89,7 @@ test('F48-AC112: Given a page that its reader comes back to, When the service is
     .mockResolvedValueOnce(new Response(null, { status: 503 }))
     .mockResolvedValueOnce(Response.json({ notes: [{}] }))
     .mockRejectedValueOnce(new Error('offline'))
-  const { seen, told } = watch([noteOn(3)], fetchNotes)
+  const { seen } = watch([noteOn(3)], fetchNotes)
   for (let n = 1; n <= 4; n++) {
     comeBack()
     await vi.waitFor(() => expect(fetchNotes).toHaveBeenCalledTimes(n))
@@ -109,7 +99,6 @@ test('F48-AC112: Given a page that its reader comes back to, When the service is
     credentials: 'same-origin',
   })
   expect(seen).toEqual([[3], [3, 4]])
-  expect(told).toEqual(['3', '3,4'])
 })
 
 test('F48-AC112: Given the same slides in two tabs, When one goes from one to the other, Then what was stuck there is here too, and nothing is asked as one leaves', async () => {
@@ -201,7 +190,7 @@ test('F48-AC101, F48-AC117, F48-AC145: Given notes of one second on a page, When
   expect(stuck.at(-1)).toBe('there')
 })
 
-test('F48-AC122: Given notes that are put away, When one more is stuck, Then all come out, but not when one is edited, and the menu hears how many there are', () => {
+test('F48-AC157: Given notes that are put away, When one more is stuck, Then all come out, but not when one is edited, and the menu hears how many there are', () => {
   const { viewer, store } = watch([noteOn(2)])
   const counts: number[] = []
   viewer.addEventListener('viewer-notes-changed', (event) =>
@@ -313,8 +302,8 @@ test('F48-AC120: Given the notes are asked for again, When a marker is drawn bef
   expect(watched.find('2')?.marked).toBe(false)
 })
 
-test('F48-AC119: Given two notes, When one is deleted, brought back and deleted for good, Then it goes, returns and goes, and the last of a page takes its tab along', async () => {
-  const { store, seen, told } = watch([noteOn(2), noteOn(4)])
+test('F48-AC156: Given two notes, When one is deleted, brought back and deleted for good, Then it goes, returns and goes', async () => {
+  const { store, seen } = watch([noteOn(2), noteOn(4)])
   const entry = { id: '4', page: 4 }
   store.remove(entry)
   store.undo('4')
@@ -323,7 +312,6 @@ test('F48-AC119: Given two notes, When one is deleted, brought back and deleted 
   expect(seen[1]).toEqual([2])
   expect(seen[2]).toEqual([2, 4])
   expect(seen.at(-1)).toEqual([2])
-  expect(told).toEqual(['2,4', '2', '2,4', '2'])
 })
 
 test('F53-AC4, F53-AC11: Given one note, When it is deleted, Then the list that is gone back to is told that there are none left', () => {
@@ -349,7 +337,7 @@ test('Given a page that the browser kept, When its reader is back, Then the serv
 })
 
 test('F48-AC8: Given a page that the browser kept, When its reader has signed out since, Then no notes are left on it', async () => {
-  const { seen, told } = watch(
+  const { seen } = watch(
     [noteOn(2)],
     vi
       .fn<typeof fetch>()
@@ -360,7 +348,6 @@ test('F48-AC8: Given a page that the browser kept, When its reader has signed ou
   )
   await vi.advanceTimersByTimeAsync(0)
   expect(seen).toEqual([[2], []])
-  expect(told).toEqual(['2', undefined])
 })
 
 test.each([

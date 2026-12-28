@@ -2,7 +2,7 @@ import { defineHandler } from '@/zero/server'
 import { z } from 'zod'
 import { isHelpAim } from '../../../help/aims'
 import { HELP_PAGE_POLICY, helpAimPage } from '../../../help/pages'
-import { viewOf, View, views, pageHeaders } from '../../../help/shared-routes'
+import { viewOf, pageHeaders } from '../../../help/shared-routes'
 
 export const early = true
 

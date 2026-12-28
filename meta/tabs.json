@@ -1,0 +1,72 @@
+{
+  "name": "tabs",
+  "title": "Tabs",
+  "category": "navigation",
+  "description": "A row of tabs, from the BarefootJS registry and drawn as DESIGN.md says. Whoever uses it holds which one is chosen, and shows what belongs to that.",
+  "tags": [
+    "multi-component",
+    "aria"
+  ],
+  "stateful": false,
+  "props": [
+    {
+      "name": "label",
+      "type": "string",
+      "required": true,
+      "description": "What the tabs change, for who hears the page."
+    },
+    {
+      "name": "children",
+      "type": "Child",
+      "required": false,
+      "description": "The tabs, of which one is chosen."
+    }
+  ],
+  "subComponents": [
+    {
+      "name": "TabsTrigger",
+      "description": "",
+      "props": [
+        {
+          "name": "selected",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether it is the one that is chosen."
+        },
+        {
+          "name": "controls",
+          "type": "string",
+          "required": true,
+          "description": "The id of what it shows."
+        },
+        {
+          "name": "children",
+          "type": "Child",
+          "required": false,
+          "description": ""
+        }
+      ]
+    }
+  ],
+  "examples": [],
+  "accessibility": {
+    "role": "tablist, tab",
+    "ariaAttributes": [
+      "aria-label",
+      "aria-selected",
+      "aria-controls"
+    ],
+    "dataAttributes": []
+  },
+  "dependencies": {
+    "internal": [
+      "tabs-client"
+    ],
+    "external": []
+  },
+  "related": [
+    "accordion",
+    "toggle-group"
+  ],
+  "source": "components/ui/tabs/index.tsx"
+}

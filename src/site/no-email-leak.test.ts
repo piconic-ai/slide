@@ -161,7 +161,7 @@ test.each(['owner', 'bob', 'a reader who is not signed in'])(
         .join('\n')
       expectNoSecrets(`${path} headers`, headers)
       const type = response.headers.get('Content-Type') ?? ''
-      if (/^image\//.test(type)) {
+      if (type.startsWith('image/')) {
         await response.arrayBuffer()
         continue
       }
@@ -181,7 +181,7 @@ test('F43-AC7: Given the other pages that answer a GET, When each person opens t
         .join('\n')
       expectNoSecrets(`${path} headers`, headers)
       const type = response.headers.get('Content-Type') ?? ''
-      if (/^image\//.test(type)) await response.arrayBuffer()
+      if (type.startsWith('image/')) await response.arrayBuffer()
       else expectNoSecrets(path, await response.text())
     }
 })

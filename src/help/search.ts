@@ -213,7 +213,7 @@ function markedWithin(
   start: number,
   end: number,
 ): boolean[] {
-  const marked = new Array<boolean>(end - start).fill(false)
+  const marked = Array.from({ length: end - start }, () => false)
   for (const term of terms)
     for (
       let at = folded.indexOf(term, start);

@@ -50,7 +50,7 @@ export function loadReport() {
   ].filter(isMarkup)
   const styles = serviceCssInputs(ROOT)
     .map((path) => relative(ROOT, path))
-    .filter((path) => !/\.tsx$/.test(path) && path !== 'uno.config.ts')
+    .filter((path) => !path.endsWith('.tsx') && path !== 'uno.config.ts')
   return buildReport(markup.map(read), styles.map(read), [
     read('public/share.js'),
   ])

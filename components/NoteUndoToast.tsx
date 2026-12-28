@@ -10,7 +10,7 @@ import { stickyText } from '../src/sticky-notes/viewer-text'
 
 /**
  * What came of the last things that a reader did with their notes, at the foot of the
- * page (F48-AC146), where a note that they deleted can be had back (F48-AC119).
+ * page (F48-AC146), where a note that they deleted can be had back (F48-AC156).
  */
 export function NoteUndoToast(props: { lang: Lang }) {
   const t = stickyText[props.lang]

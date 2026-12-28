@@ -1,5 +1,5 @@
 /**
- * Whether the reader has put their notes away on this device (F48-AC122). It is read
+ * Whether the reader has put their notes away on this device (F48-AC157). It is read
  * before the page is drawn, too, by a script that loads no other file
  * (src/share/opened-slide-client.ts).
  */

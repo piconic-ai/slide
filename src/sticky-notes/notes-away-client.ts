@@ -10,7 +10,7 @@ export function areAway() {
   }
 }
 
-/** Puts the notes away on this device, or brings them out again (F48-AC122). */
+/** Puts the notes away on this device, or brings them out again (F48-AC157). */
 export function putAway(isAway: boolean) {
   try {
     if (isAway) localStorage.setItem(NOTES_AWAY, '')

@@ -279,7 +279,7 @@ test('F48-AC101: Given a note that was stuck, When the button is pressed again, 
   expect(new Set(sheets).size).toBe(2)
 })
 
-test('F48-AC119: Given the memo of a note on the sheet, When that note is deleted, Then the sheet is away', () => {
+test('F48-AC156: Given the memo of a note on the sheet, When that note is deleted, Then the sheet is away', () => {
   const { viewer } = draw()
   viewer.dispatchEvent(
     new CustomEvent('sticky-note-edit', {

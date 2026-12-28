@@ -5,13 +5,16 @@ import { closeMenuOf, mountDropdownMenu } from './dropdown-menu-client'
 class Part extends EventTarget {
   style: Record<string, string> = {}
   focus = vi.fn(() => {
-    held = this
+    focused(this)
   })
   constructor(readonly name: string) {
     super()
   }
 }
 let held: unknown
+const focused = (part: Part) => {
+  held = part
+}
 const body = new Part('body')
 const button = Object.assign(new Part('button'), {
   getBoundingClientRect: () => ({ top: 100, bottom: 144, right: 380 }),

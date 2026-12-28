@@ -1,7 +1,7 @@
 import { compactCardNames } from '../site/test-compact-cards'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { citations, decks, relatedLinks, suspensions } from '../db/schema'
@@ -74,7 +74,7 @@ const viewerLinks = async (cookie = '', path = '/@owner/talk') =>
     await (await get(path, cookie)).text(),
   )?.[0] ?? ''
 
-test('F27-AC2: Given links added in a given order, When a reader opens the viewer, Then they come in that order, even after one in the middle is removed and another added', async () => {
+test('F27-AC93: Given links added in a given order, When a reader opens the viewer, Then they come in that order, even after one in the middle is removed and another added', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   await add({ title: 'First', url: 'https://youtu.be/1' })
   await add({ title: 'Second', url: 'https://youtu.be/2' })
@@ -89,7 +89,7 @@ test('F27-AC2: Given links added in a given order, When a reader opens the viewe
   expect(titles).toEqual(['First', 'Third', 'Fourth'])
 })
 
-test('F27-AC3: Given a link, When the viewer shows it, Then the icon, the kind name, the title and the host name are there', async () => {
+test('F27-AC93: Given a link, When the viewer shows it, Then the icon, the kind name, the title and the host name are there', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   await add({
     kind: 'article',
@@ -98,12 +98,12 @@ test('F27-AC3: Given a link, When the viewer shows it, Then the icon, the kind n
   })
   const section = (await viewerLinks()).replace(/\s+>/g, '>')
   expect(section).toContain('<svg')
-  expect(section).toContain('class="related-link-kind">記事<')
+  expect(section).toContain('class="visually-hidden">記事 <')
   expect(section).toContain('class="related-link-title">Notes<')
-  expect(section).toContain('class="related-link-site">zenn.dev<')
+  expect(section).toContain('<p class="related-link-under">zenn.dev<')
   const english = await (await get('/@owner/talk?lang=en')).text()
   expect(english).toContain('Related links')
-  expect(english).toContain('>Article<')
+  expect(english).toContain('>Article <')
 })
 
 test('F27-AC9: Given a public deck with a link, When a reader who is not signed in opens it, Then the link is there with its target', async () => {
@@ -128,11 +128,10 @@ test('F27-AC10: Given a deck only its author may open, When the author and anoth
   expect(await reader.text()).not.toContain('The recording')
 })
 
-test('F27-AC11: Given a public deck with no links, When the viewer opens, Then there is no related-links section and no heading', async () => {
+test('F27-AC94: Given a public deck with no links, When the viewer opens, Then there is no part for them', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   const page = await (await get('/@owner/talk')).text()
   expect(page).not.toContain('data-viewer-frame="links"')
-  expect(page).not.toContain('id="related-links"')
   expect(page).not.toContain('関連リンク')
 })
 
@@ -227,6 +226,11 @@ test.each([
 /** Every href of the viewer's related links, as written in the HTML. */
 const viewerHrefs = async () =>
   [...(await viewerLinks()).matchAll(/href="([^"]*)"/g)].map((m) => m[1])
+/** Where the event leads that stands with the name of the author (F24-AC57). */
+const eventHref = async () =>
+  /class="author-event"\s+href="([^"]*)"/.exec(
+    await (await get('/@owner/talk')).text(),
+  )?.[1]
 
 test('F27-AC89: Given a link added with tracking parts, When the viewer, the manage page and the profile are opened, Then the link leads to the sanitized address and neither the address as added nor its compared form is in any of them', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
@@ -258,14 +262,13 @@ test('F27-AC60: Given a Luma invitation and links with every tracking part, When
     url: 'https://example.com/a?z=2&utm_medium=m&gclid=1&mc_cid=1&mc_eid=1&msclkid=1&yclid=1&dclid=1&igshid=1&ref_src=1&_ga=1&_gl=1&a=1',
   })
   await add({ url: 'https://example.com/b?tk=kept' })
+  // A Luma address is an event whatever kind it was added with: its page.
+  expect(await eventHref()).toBe('/link/luma.com/abc')
   expect(await viewerHrefs()).toEqual([
-    'https://lu.ma/abc?x=1',
-    // A Luma address is an event whatever kind it was added with: its page.
-    '/link/luma.com/abc',
     'https://example.com/a?z=2&amp;a=1',
     'https://example.com/b?tk=kept',
   ])
-  expect(await viewerLinks()).not.toContain('secret')
+  expect(await (await get('/@owner/talk')).text()).not.toContain('secret')
 })
 
 test('F27-AC61: Given a Medium post with source and another site with source, When the viewer shows them, Then only Medium loses it', async () => {
@@ -341,7 +344,7 @@ test('F27-AC89: Given a stored link without a sanitized address whose url the pa
   ])
 })
 
-test('F45-AC44: F27-AC89: F29-AC29: F29-AC30: Given links only this slide has, a link another author added too and an event, When the viewer and the slide page open, Then only the links whose page shows lead to it, by the one path of the page, and the slide page lists those pages', async () => {
+test('F45-AC65: F27-AC89: F29-AC29: F29-AC30: Given links only this slide has, a link another author added too and an event, When the viewer and the slide page open, Then only the links whose page shows lead to it, by the one path of the page, and the slide page lists those pages', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   await seedPublic(db, 'reply', 200, 'Reply', '2')
   const added = 'https://www.example.com/a/?utm_source=x&b=1#Top'
@@ -359,12 +362,11 @@ test('F45-AC44: F27-AC89: F29-AC29: F29-AC30: Given links only this slide has, a
     'https://www.example.com/a/?b=1#Top',
     PAGE,
     'https://example.com/solo',
-    // Shaped like an event, it is one whatever kind was chosen (F45-AC37).
-    'https://connpass.com/event/008/',
-    '/link/connpass.com/event/8',
     'https://luma.com/abc',
     '/link/luma.com/abc',
   ])
+  // Shaped like an event, it is one whatever kind was chosen (F45-AC37).
+  expect(await eventHref()).toBe('/link/connpass.com/event/8')
   expect(await viewerLinks()).toContain(
     `<a class="related-link-page" href="${PAGE}">このリンクを添えたスライド</a`,
   )
@@ -407,7 +409,7 @@ test.each([
     '/link/www.peatix.com/event/123',
   ],
 ])(
-  'F45-AC38: F45-AC44: F29-AC30: Given an address one author made an event (%s) and this slide carries under another kind, When the viewer and the slide page open, Then both lead to the page of the event, and this slide is listed there',
+  'F45-AC38: F45-AC65: F29-AC30: Given an address one author made an event (%s) and this slide carries under another kind, When the viewer and the slide page open, Then both lead to the page of the event, and this slide is listed there',
   async (_, eventUrl, page) => {
     await seedPublic(db, 'talk', 100, 'Talk')
     await seedPublic(db, 'event', 200, 'As event', '2')
@@ -452,10 +454,8 @@ test('F45-AC38: F29-AC30: Given a slide with one address as an event and, writte
     kinding: { kind: 'event', event: eventRefOf('https://loom.com/embed/x')! },
     now: 1,
   })
-  expect(await viewerHrefs()).toEqual([
-    'https://loom.com/embed/x',
-    '/link/loom.com/embed/x',
-  ])
+  expect(await eventHref()).toBe('/link/loom.com/embed/x')
+  expect(await viewerHrefs()).toEqual([])
   expect((await get('/link/loom.com/embed/x')).status).toBe(200)
 })
 
@@ -476,7 +476,7 @@ test('F03-AC210: related posts have an official frame and preserve their origina
   expect(body).toContain('href="' + href + '"')
 })
 
-test('F45-AC44, F47-AC19: Given an external author slide with two links, When a second author shares one, Then only that link leads to a gathering page', async () => {
+test('F45-AC65, F47-AC19: Given an external author slide with two links, When a second author shares one, Then only that link leads to a gathering page', async () => {
   await seedDeck(db, 'talk')
   await db
     .prepare(

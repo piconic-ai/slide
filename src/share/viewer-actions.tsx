@@ -3,6 +3,7 @@ import type { Child } from 'hono/jsx'
 import type { ViewerAuthorState } from '../follows/pages'
 import { MoreMenu } from '@/components/MoreMenu'
 import { NotesAway } from '@/components/NotesAway'
+import { NotesTabs } from '@/components/NotesTabs'
 import { StickyMark } from '@/components/StickyMark'
 import { PageTooltip } from '@/components/ui/tooltip/server'
 import { ViewerFullscreen } from '@/components/ViewerFullscreen'
@@ -207,7 +208,7 @@ export const viewerScreens = (view: ViewerActionsView, lang: Lang) => {
 
 /**
  * What is done with the slides, on the disc of their author: share, and the rest
- * (F03-AC263). Slides that are not public yet have none of it.
+ * (F03-AC271). Slides that are not public yet have none of it.
  */
 export const viewerActions = (
   view: ViewerActionsView,
@@ -227,7 +228,7 @@ export const viewerActions = (
     </div>
   )
 
-/** What a signed-in reader noted on the slides: beside them, or under the title. */
+/** What a signed-in reader noted on the slides: beside them, or on a tab under the title. */
 export function viewerNotes(
   view: ViewerActionsView,
   notes: readonly ViewerNote[],
@@ -237,18 +238,25 @@ export function viewerNotes(
     return null
   const { handle, stickySlug: slug } = view
   return (
-    <ViewerNotes
-      __instanceId="ViewerNotes_viewer"
-      lang={lang}
-      title={view.title}
-      slide={new URL(view.shareUrl).pathname}
-      page={reportedPage(view.slide)}
-      first={[...notes]}
-      canPutAway={true}
-      endpoint={routeOf('GET /api/sticky-notes/:handle/:slug', {
-        params: { handle, slug },
-      })}
-    />
+    <>
+      <NotesTabs
+        __instanceId="NotesTabs_viewer"
+        lang={lang}
+        hasNotes={notes.length > 0}
+      />
+      <ViewerNotes
+        __instanceId="ViewerNotes_viewer"
+        lang={lang}
+        title={view.title}
+        slide={new URL(view.shareUrl).pathname}
+        page={reportedPage(view.slide)}
+        first={[...notes]}
+        canPutAway={true}
+        endpoint={routeOf('GET /api/sticky-notes/:handle/:slug', {
+          params: { handle, slug },
+        })}
+      />
+    </>
   )
 }
 

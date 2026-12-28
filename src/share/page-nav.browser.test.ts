@@ -208,6 +208,10 @@ test('F03-AC247: Given five pages, when the reader uses keys, clicks the line or
       )
     }
     const line = await box(slider.locator('.viewer-seek-line'))
+    // It goes past the pages by half the thumb, or the thumb would hang off its ends.
+    const track = await box(slider)
+    expect(line.x).toBeCloseTo(track.x - 9, 0)
+    expect(line.width).toBeCloseTo(track.width + 18, 0)
     const y = line.y + line.height / 2
     await page.mouse.click(line.x + line.width / 2, y)
     await at(3)
@@ -320,4 +324,32 @@ test('F03-AC249: Given a deck without a total, when only the page or neither val
       }
     }
   })
+})
+
+test('F03-AC275: Given slides that come only once their page is at work, When nobody has gone to anything on it and a key is pressed, Then it turns the slides', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  try {
+    const slides = Promise.withResolvers<void>()
+    await page.route('**/*', async (route) => {
+      const request = route.request()
+      const isSlides =
+        request.isNavigationRequest() && request.frame().parentFrame()
+      if (isSlides) await slides.promise
+      await serve(route, env)
+    })
+    await page.goto(TEST_ORIGIN + '/@owner/handwritten/3?lang=ja', {
+      waitUntil: 'commit',
+    })
+    await page.waitForFunction(() => document.activeElement?.id === 'deck')
+    slides.resolve()
+    await expectPage(page, 'handwritten', 3, 24)
+    const frame = page.frames().find((child) => child.parentFrame())!
+    await expect
+      .poll(() => frame.evaluate(() => document.hasFocus()))
+      .toBe(true)
+    await page.keyboard.press('ArrowRight')
+    await expectPage(page, 'handwritten', 4, 24)
+  } finally {
+    await page.close()
+  }
 })

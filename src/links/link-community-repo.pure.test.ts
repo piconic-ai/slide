@@ -29,7 +29,7 @@ it.each([
   'https://www.github.com/KFLY8/Slide/?tab=readme-ov-file',
   repo + '/',
 ])(
-  'F30-AC94: F45-AC45: Given a link of no event whose address names a repository a community holds, When its community is read, Then it is that community (%s)',
+  'F30-AC103: F45-AC61: Given a link of no event whose address names a repository a community holds, When its community is read, Then it is that community (%s)',
   (href) => {
     expect(communityOfLink(other(href), new Map(), communities)).toBe(community)
   },
@@ -42,7 +42,7 @@ it.each([repo + '/issues/1', repo + '-other'])(
   },
 )
 
-it('F30-AC94: F45-AC45: Given a matching host and repository, When the link community is read, Then the host community is shown', () => {
+it('F30-AC103: F45-AC61: Given a matching host and repository, When the link community is read, Then the host community is shown', () => {
   const host = { ...community, id: 2 }
   expect(
     communityOfLink(other(repo), new Map(), {
@@ -52,7 +52,7 @@ it('F30-AC94: F45-AC45: Given a matching host and repository, When the link comm
   ).toBe(host)
 })
 
-it('F30-AC94: F45-AC45: Given an event link to a held repository, When its community is read, Then the event community is shown', () => {
+it('F30-AC103: F45-AC61: Given an event link to a held repository, When its community is read, Then the event community is shown', () => {
   const event = { ...community, id: 3 }
   expect(
     communityOfLink(

@@ -6,7 +6,6 @@ import {
   accounts,
   citations,
   decks,
-  deployments,
   mutes,
   profiles,
   suspensions,

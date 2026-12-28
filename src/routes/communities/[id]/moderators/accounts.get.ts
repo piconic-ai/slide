@@ -3,7 +3,6 @@ import { handleSchema } from '../../../../share/handle'
 import { searchModeratorAccounts } from '../../../../communities/moderator-store'
 import {
   defineHandler,
-  ModeratorEnv,
   moderatorSchema,
 } from '../../../../communities/moderator-shared-routes'
 

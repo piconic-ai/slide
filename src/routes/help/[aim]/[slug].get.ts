@@ -5,7 +5,7 @@ import { recordFrom } from '../../../metrics/record-routes'
 import { langOf } from '../../../site/lang'
 import { findArticle } from '../../../help/catalog'
 import { HELP_PAGE_POLICY, helpArticlePage } from '../../../help/pages'
-import { viewOf, View, views, pageHeaders } from '../../../help/shared-routes'
+import { viewOf, pageHeaders } from '../../../help/shared-routes'
 
 export const early = true
 

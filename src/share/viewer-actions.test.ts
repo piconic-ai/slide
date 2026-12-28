@@ -201,7 +201,7 @@ test('F03-AC265, F03-AC30: Given the author’s page for the slides, When “edi
 })
 
 test.each(['none', 'can-follow', 'following', 'muted'] as const)(
-  'F03-AC31, F03-AC32, F03-AC263: Given a viewer whose author is “%s” to the reader, When the actions are drawn, Then full screen stands with the pages, and the marks are share and the rest',
+  'F03-AC31, F03-AC32, F03-AC271: Given a viewer whose author is “%s” to the reader, When the actions are drawn, Then full screen stands with the pages, and the marks are share and the rest',
   (controls) => {
     const screens = String(viewerScreens(view({ controls }), 'ja'))
     expect(

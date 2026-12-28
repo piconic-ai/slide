@@ -5,7 +5,6 @@ import { parseExternalTalkEdit } from '../../../../../communities/external-talk-
 import { updateExternalTalk } from '../../../../../communities/external-talk-store'
 import {
   defineHandler,
-  ExternalEnv,
   rowGuard,
   storedEditForm,
   editForm,

@@ -5,7 +5,7 @@ import { CURVE_STEPS } from './slide-page-style'
 
 /**
  * The page of a slide, wherever the slide lives: the slide between two discs
- * (F03-AC263 to F03-AC268), its author on the one at the upper left with what is
+ * (F03-AC265 to F03-AC274), its author on the one at the upper left with what is
  * done with it, and the reader's notes on the one at the lower right. Under it stand the words in
  * one column, and last come other slides. The markup has the order in which they
  * are read; src/share/slide-page-style.ts lays them out for a wide screen and for
@@ -25,7 +25,7 @@ export const slidePageFrame = (
     head: Child
     /** Whether there is any of that, which the slides make room for. */
     hasNotes?: boolean
-    /** Whether they can be put away: the page has a menu ⋯ for it (F48-AC122). */
+    /** Whether they can be put away: the page has a menu ⋯ for it (F48-AC157). */
     canPutAway?: boolean
     /** The description, the links and the article. */
     words: Child
@@ -51,7 +51,9 @@ export const slidePageFrame = (
         ))}
       </div>
       <div class="slide-head">{parts.head}</div>
-      {parts.words}
+      <div class="slide-about" id="slide-about">
+        {parts.words}
+      </div>
     </div>
     <div class="slide-lists">{parts.lists}</div>
   </div>

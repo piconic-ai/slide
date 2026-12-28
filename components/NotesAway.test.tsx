@@ -27,7 +27,7 @@ const draw = (given: Partial<Parameters<typeof NotesAway>[0]> = {}) =>
     NotesAway({ lang: 'ja', hasNotes: true, ...given }),
   ) as unknown as JSXNode
 
-test('F48-AC122: Given slides with notes or without, When the menu is drawn, Then it puts away what is out, brings out what is away, and has neither where there is nothing', () => {
+test('F48-AC157: Given slides with notes or without, When the menu is drawn, Then it puts away what is out, brings out what is away, and has neither where there is nothing', () => {
   expect(String(draw())).toMatch(/>\s*付箋をしまう\s*</)
   expect(String(draw({ lang: 'en' }))).toMatch(/>\s*Put notes away\s*</)
   expect(String(draw({ hasNotes: false }))).toMatch(/^<div[^>]*hidden/)
@@ -36,7 +36,7 @@ test('F48-AC122: Given slides with notes or without, When the menu is drawn, The
   expect(String(draw({ lang: 'en' }))).toMatch(/>\s*Show notes\s*</)
 })
 
-test('F48-AC122: Given the menu, When its entry is pressed, Then the notes are put away, the menu closes, and its button has the focus', () => {
+test('F48-AC157: Given the menu, When its entry is pressed, Then the notes are put away, the menu closes, and its button has the focus', () => {
   const summary = { focus: vi.fn() }
   const menu = { removeAttribute: vi.fn(), querySelector: () => summary }
   const drawn = draw()

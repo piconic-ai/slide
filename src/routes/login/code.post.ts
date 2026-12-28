@@ -19,13 +19,7 @@ import { tryRecordRequest } from '../../auth/login-request-store'
 import { loginKeys } from '../../auth/login-keys'
 import { langOf } from '../../site/lang'
 import { recordFrom } from '../../metrics/record-routes'
-import {
-  carryOf,
-  html,
-  C,
-  now,
-  standingOf,
-} from '../../auth/login-shared-routes'
+import { carryOf, html, now, standingOf } from '../../auth/login-shared-routes'
 
 const verificationKey = (email: string) => `sign-in-otp-${email}`
 

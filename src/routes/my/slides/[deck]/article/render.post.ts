@@ -5,7 +5,6 @@ import { renderArticlePane } from '../../../../../articles/viewer-preview-routes
 import {
   deckPathSchema,
   ownDeck,
-  ArticleEnv,
   reply,
   defineHandler,
 } from '../../../../../articles/shared-routes'

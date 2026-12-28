@@ -2,7 +2,6 @@ import { readingPageCount } from '../share/reading-geometry'
 import { rememberNoted } from '../site/noted-slides-client'
 import { putAway } from './notes-away-client'
 import type { InView } from './notes-in-view'
-import { formatStickyPages, notePages } from './sticky-page-data'
 import type { NoteTold } from './note-sheet-client'
 import type { pendingDeletes } from './undo-store'
 import { byPage, readViewerNotes, type ViewerNote } from './viewer-list'
@@ -17,8 +16,7 @@ export type NoteDeletes = Pick<
 
 /**
  * Keeps the notes of a reader on some slides as the service has them: those that
- * came with the page, and then whatever a part of the page saves or deletes. The row
- * of the pages is told which of them have one (`data-sticky-pages`).
+ * came with the page, and then whatever a part of the page saves or deletes.
  */
 export function watchViewerNotes({
   viewer,
@@ -52,12 +50,6 @@ export function watchViewerNotes({
     }))
   function publish(stuck?: string) {
     const left = current().filter((note) => !deletes.isRemoved(note.id))
-    const pages = formatStickyPages(notePages(left))
-    if (viewer.dataset.stickyPages !== pages) {
-      if (pages === undefined) delete viewer.dataset.stickyPages
-      else viewer.dataset.stickyPages = pages
-      viewer.dispatchEvent(new Event('viewer-sticky-pages-changed'))
-    }
     viewer.dispatchEvent(
       new CustomEvent('viewer-notes-changed', { detail: left.length }),
     )
@@ -82,7 +74,8 @@ export function watchViewerNotes({
     const known = current().find(({ id }) => id === kept.id)
     const { marked } = known ?? kept
     const told = { ...kept, marked }
-    // They come out for one that is stuck (F48-AC122).
+    // One that is stuck is to be seen, beside the slides or on its tab (F48-AC157,
+    // F48-AC155).
     if (isStuck) putAway(false)
     // One that is changed stays where it is, also among others of the same second.
     become(
@@ -91,6 +84,7 @@ export function watchViewerNotes({
         : [...notes, told].sort(byPage),
       isStuck ? kept.id : undefined,
     )
+    if (isStuck) viewer.dispatchEvent(new Event('viewer-note-stuck'))
   }
   /** One was deleted on another device: saving it has told. */
   function lost(event: Event) {

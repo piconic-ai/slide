@@ -223,7 +223,7 @@ test('F48-AC118: Given a note on slides of another site, When it is copied, Then
   )
 })
 
-test('F48-AC116, F48-AC119: Given a note, When it is to be edited, and when it is deleted, Then the page is asked for the one, and the other can be undone, with the focus on what is left', () => {
+test('F48-AC116, F48-AC156: Given a note, When it is to be edited, and when it is deleted, Then the page is asked for the one, and the other can be undone, with the focus on what is left', () => {
   const { connection, viewer, button, deletes } = connect('/@owner/talk')
   const asked = vi.fn()
   viewer.addEventListener('sticky-note-edit', (event) =>

@@ -6,7 +6,10 @@ import {
   type Locator,
   type Page,
 } from 'playwright'
+import { eq } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, expect, test } from 'vitest'
+import { deployments } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
   seedPublic,
@@ -36,9 +39,15 @@ beforeAll(async () => {
   await applyMigrations(env.DB)
   await signIn(env)
   reader = await signIn(env, 'reader', { id: 'reader' })
-  for (const slug of ['noted', 'plain', 'blank', 'read']) {
+  for (const slug of ['noted', 'plain', 'blank', 'read', 'first']) {
     const id = await seedPublic(env.DB, slug, 1, '猫の首輪に、加速度センサー')
     await store(env, id, 'index.html', Buffer.from(handwritten))
+    await drizzle(env.DB)
+      .update(deployments)
+      .set({
+        description: '加速度センサーを、猫の首輪に付けて、ひと月ためした記録。',
+      })
+      .where(eq(deployments.id, id))
   }
   for (const page of NOTED)
     await createStickyNote(env.DB, {
@@ -107,6 +116,15 @@ async function bringOut(page: Page) {
   await expect.poll(isOut).toBe(true)
 }
 
+/** Chooses a tab under the title. A press before the page is awake does nothing. */
+async function choose(tab: Locator) {
+  const isChosen = async () => {
+    if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click()
+    return tab.getAttribute('aria-selected')
+  }
+  await expect.poll(isChosen).toBe('true')
+}
+
 /** A keyboard over the lower part of the window. The browsers of the tests have none. */
 const bringKeys = (page: Page, seen: number) =>
   page.evaluate((height) => {
@@ -129,7 +147,7 @@ const parts = async (page: Page) => ({
     ),
 })
 
-test('F48-AC112, F48-AC137, F48-AC115, F48-AC130, F03-AC268, F48-AC143: Given a reader with many notes on slides, When they open on screens of several sizes, Then on a wide one the slides make room for all of them on the disc, over the button, and else those of the page in view stand under the title, on the colour of the disc', async () => {
+test('F48-AC112, F48-AC137, F48-AC130, F03-AC268, F48-AC143: Given a reader with many notes on slides, When they open on wide screens of several sizes, Then the slides make room for all of them on the disc, over the button, and nothing comes over the slides', async () => {
   await withPage('noted/12', [1280, 720], async (page) => {
     await expect.poll(() => label(page)).toBe('12 / 24')
     for (const [width, height, slides] of [
@@ -145,6 +163,7 @@ test('F48-AC112, F48-AC137, F48-AC115, F48-AC130, F03-AC268, F48-AC143: Given a 
       await page.reload()
       await expect.poll(() => label(page)).toBe('12 / 24')
       expect(await notes(page).count()).toBe(NOTED.length)
+      expect(await page.getByRole('tab').count(), at).toBe(0)
       const p = await parts(page)
       expect(Math.round(p.slides.width), at).toBe(slides)
       const corner = {
@@ -166,70 +185,6 @@ test('F48-AC112, F48-AC137, F48-AC115, F48-AC130, F03-AC268, F48-AC143: Given a 
         p.place.y + p.place.height,
       )
       expect(await pastTheWindow(page), at).toBeLessThanOrEqual(0)
-    }
-    // The colour of the disc, which the ground takes the place of.
-    const readers = await page
-      .locator('.slide-discs')
-      .evaluate((cell) => getComputedStyle(cell, '::after').backgroundColor)
-    for (const [width, height] of [
-      [390, 664],
-      [320, 568],
-      [600, 820],
-      [820, 1180],
-      [844, 390],
-    ] as const) {
-      const at = `${width}x${height}`
-      await page.setViewportSize({ width, height })
-      await expect
-        .poll(async () => (await box(page.locator('.stage'))).width, {
-          message: at,
-        })
-        .toBe(width)
-      expect(await notes(page).locator('visible=true').count()).toBe(1)
-      const title = page.locator('.viewer-title')
-      const t = await box(title)
-      const n = await box(here(page))
-      expect(n.y, at).toBeGreaterThanOrEqual(t.y + t.height)
-      expect(n.y - t.y - t.height, at).toBeLessThan(30)
-      const head = page.locator('.slide-head')
-      const ground = await box(head)
-      expect([ground.x, ground.width], at).toEqual([0, width])
-      expect(ground.y + ground.height, at).toBeGreaterThan(n.y + n.height)
-      const colours = await page.evaluate(() =>
-        ['.viewer-nav', '.slide-head', '.slide-discs'].map(
-          (part, n) =>
-            getComputedStyle(
-              document.querySelector(part)!,
-              n === 2 ? '::before' : undefined,
-            ).backgroundColor,
-        ),
-      )
-      // Not that of the author's disc, which is still there.
-      expect(colours[0], at).toBe(colours[1])
-      expect(colours[1], at).not.toBe(colours[2])
-      expect(colours[1], at).toBe(readers)
-      const button = await box(page.locator('.sticky-trigger'))
-      expect(n.x + n.width, at).toBeLessThanOrEqual(button.x)
-      expect(await pastTheWindow(page), at).toBeLessThanOrEqual(0)
-      // Any title is broken as it is beside the disc, where there are no notes, but in
-      // Firefox for one that has no place to break.
-      const others = process.env.BROWSER === 'firefox' ? [] : ['M'.repeat(200)]
-      const heights = await page.evaluate((others) => {
-        const frame = document.querySelector('.slide-page')!
-        const heading = document.querySelector('.viewer-title h1')!
-        const own = heading.textContent
-        const all = [own, ...others].map((words) => {
-          heading.textContent = words
-          return [true, false].map((hasNotes) => {
-            frame.toggleAttribute('data-notes', hasNotes)
-            return heading.getBoundingClientRect().height
-          })
-        })
-        heading.textContent = own
-        frame.toggleAttribute('data-notes', true)
-        return all
-      }, others)
-      for (const [beside, without] of heights) expect(beside, at).toBe(without)
     }
     // What can be had back of a sheet stays clear of the bar under it, which takes two
     // lines on a narrow phone where it says two things at once.
@@ -271,7 +226,172 @@ test('F48-AC112, F48-AC137, F48-AC115, F48-AC130, F03-AC268, F48-AC143: Given a 
   })
 }, 60_000)
 
-test('F48-AC101, F48-AC147, F48-AC119, F48-AC122, F48-AC137: Given notes on many pages, or none yet, When one of another page is pressed, the slides are turned, all are put away, and two notes are stuck on one page and deleted, Then the page and the notes follow each other, and the slides make room and take it back', async () => {
+test('F48-AC153, F48-AC154, F48-AC157, F48-AC130: Given a reader with many notes on slides, When they open on screens that are not wide, the notes are chosen, the phone is turned and one writes, Then only the words were there before, and all notes come in their place, on the colour of the disc, with the slides in sight', async () => {
+  await withPage('noted/12', [390, 664], async (page) => {
+    const [about, own] = ['概要', '付箋'].map((name) =>
+      page.getByRole('tab', { name, exact: true }),
+    )
+    const words = page.locator('.slide-about')
+    const place = page.locator('.papers')
+    const colourOf = (part: string, pseudo?: string) =>
+      page
+        .locator(part)
+        .evaluate(
+          (element, pseudo) =>
+            getComputedStyle(element, pseudo).backgroundColor,
+          pseudo,
+        )
+    for (const [width, height] of [
+      [390, 664],
+      [320, 568],
+      [600, 820],
+      [820, 1180],
+      [844, 390],
+    ] as const) {
+      const at = `${width}x${height}`
+      await page.setViewportSize({ width, height })
+      await page.reload()
+      await expect.poll(() => label(page)).toMatch(/^12 ?\/ ?24$/)
+      expect(await about!.getAttribute('aria-selected'), at).toBe('true')
+      expect(await here(page).isVisible(), at).toBe(false)
+      expect(await words.isVisible(), at).toBe(true)
+      const disc = await colourOf('.slide-discs', '::after')
+      expect(await colourOf('.slide-head'), at).not.toBe(disc)
+      // Any title is broken alike with the one and the other, but in Firefox for one
+      // that has no place to break.
+      const others = ['Some longer words '.repeat(12)]
+      if (process.env.BROWSER !== 'firefox') others.push('M'.repeat(200))
+      const heights = () =>
+        page.locator('.viewer-title h1').evaluate((heading, others) => {
+          const own = heading.textContent
+          const all = [own, ...others].map((words) => {
+            heading.textContent = words
+            return Math.round(heading.getBoundingClientRect().height)
+          })
+          heading.textContent = own
+          return all
+        }, others)
+      const before = await heights()
+
+      await choose(own!)
+      expect(await here(page).isVisible(), at).toBe(true)
+      expect(await notes(page).locator('visible=true').count(), at).toBe(
+        NOTED.length,
+      )
+      expect(await words.isVisible(), at).toBe(false)
+      expect(await heights(), at).toEqual(before)
+      for (const part of ['.viewer-nav', '.slide-head'])
+        expect(await colourOf(part), at).toBe(disc)
+      const s = page.locator('.stage')
+      const isSideways = height < 480
+      // The slides stay where they are seen, and what is left is for the notes.
+      if (!isSideways) await expect.poll(async () => (await box(s)).y).toBe(0)
+      const p = await box(place)
+      const n = await box(here(page))
+      const ground = await box(page.locator('.slide-head'))
+      const button = await box(page.locator('.sticky-trigger'))
+      expect([ground.x, ground.width], at).toEqual([0, width])
+      expect(ground.y + ground.height, at).toBeGreaterThanOrEqual(
+        p.y + p.height - 1,
+      )
+      expect(n.x + n.width, at).toBeLessThanOrEqual(button.x)
+      expect(await pastTheWindow(page), at).toBeLessThanOrEqual(0)
+      const moved = await place.evaluate((list) => {
+        list.scrollTop = 0
+        list.scrollTop = 40
+        return list.scrollTop
+      })
+      expect(moved, at).toBe(isSideways ? 0 : 40)
+      if (!isSideways) {
+        expect(p.y + p.height, at).toBeLessThanOrEqual(height + 1)
+        expect(ground.y + ground.height, at).toBeCloseTo(height, 0)
+        // That of the page in view is seen, however many there are before it.
+        expect(n.y, at).toBeGreaterThanOrEqual(p.y)
+        expect(n.y + n.height, at).toBeLessThanOrEqual(p.y + p.height)
+      }
+      // On paper the words come after them.
+      await page.emulateMedia({ media: 'print' })
+      expect(await words.isVisible(), at).toBe(true)
+      expect(await here(page).isVisible(), at).toBe(true)
+      await page.emulateMedia({ media: null })
+      await own!.press('ArrowLeft')
+      expect(await about!.getAttribute('aria-selected'), at).toBe('true')
+      expect(await words.isVisible(), at).toBe(true)
+      // The tab puts them away.
+      await page.locator('.more-menu > summary').click()
+      const away = page.getByRole('button', { name: '付箋をしまう' })
+      expect(await away.count(), at).toBe(0)
+      await page.locator('.more-menu > summary').click()
+      expect(await here(page).isVisible(), at).toBe(false)
+    }
+    // Held sideways one has read on down the page.
+    await choose(own!)
+    await notes(page).last().scrollIntoViewIfNeeded()
+    const slides = page.locator('.stage')
+    expect((await box(slides)).y).toBeLessThan(-200)
+    await page.setViewportSize({ width: 390, height: 664 })
+    await expect.poll(async () => (await box(slides)).y).toBe(0)
+    const isOnGround = async () => {
+      const list = await box(place)
+      const ground = await box(page.locator('.slide-head'))
+      return list.y + list.height <= ground.y + ground.height + 1
+    }
+    expect(await isOnGround()).toBe(true)
+    // A title that is translated is longer, and the line that says so begins a little
+    // over the ground.
+    await page.locator('.viewer-title').evaluate((title) => {
+      title.style.marginTop = '-14px'
+      title.firstElementChild!.textContent += ' in a language of longer words'
+    })
+    const lowest = async () =>
+      [await box(place), await box(page.locator('.slide-head'))].map(
+        ({ y, height }) => Math.round(y + height),
+      )
+    await expect.poll(lowest).toEqual([664, 664])
+    await bringOut(page)
+    expect(await isOnGround()).toBe(true)
+  })
+}, 60_000)
+
+test('F48-AC153, F48-AC155, F48-AC156: Given slides without notes on a phone, When the first is stuck, deleted and brought back, and the pages are turned, Then the tabs come with it and show it, go with it, and come back', async () => {
+  // A link that asked for the notes on them, which are gone by now.
+  await withPage('first/3#notes', [390, 664], async (page) => {
+    await expect.poll(() => label(page)).toBe('3/24')
+    const tabs = page.getByRole('tab')
+    const chosen = page.locator('[role="tab"][aria-selected="true"]')
+    const words = page.locator('.slide-about')
+    expect(await tabs.count()).toBe(0)
+    expect(await words.isVisible()).toBe(true)
+    await bringOut(page)
+    await page.keyboard.type('はじめの 1 枚')
+    await page.getByRole('button', { name: '貼る' }).click()
+    await expect.poll(() => chosen.allInnerTexts()).toEqual(['付箋'])
+    const memo = here(page).locator('.marker')
+    await expect.poll(() => memo.allInnerTexts()).toEqual(['はじめの 1 枚'])
+    expect(await words.isVisible()).toBe(false)
+    // It stays chosen as the slides are turned.
+    await page.getByRole('button', { name: '次のページ' }).click()
+    await expect.poll(() => label(page)).toBe('4/24')
+    await page.getByRole('link', { name: '3 ページの付箋へ' }).click()
+    await expect.poll(() => label(page)).toBe('3/24')
+    expect(await chosen.allInnerTexts()).toEqual(['付箋'])
+
+    await page.getByRole('button', { name: '付箋の操作' }).click()
+    await page.getByRole('menuitem', { name: '削除' }).click()
+    await expect.poll(() => tabs.count()).toBe(0)
+    expect(await words.isVisible()).toBe(true)
+    await page.getByRole('button', { name: '元に戻す' }).click()
+    await expect.poll(() => chosen.allInnerTexts()).toEqual(['付箋'])
+    expect(await memo.isVisible()).toBe(true)
+    // The next time they open with the words.
+    await page.reload()
+    await expect.poll(() => label(page)).toBe('3/24')
+    expect(await chosen.allInnerTexts()).toEqual(['概要'])
+    expect(await memo.isVisible()).toBe(false)
+  })
+}, 60_000)
+
+test('F48-AC101, F48-AC147, F48-AC156, F48-AC157, F48-AC137: Given notes on many pages, or none yet, When one of another page is pressed, the slides are turned, all are put away, and two notes are stuck on one page and deleted, Then the page and the notes follow each other, and the slides make room and take it back', async () => {
   await withPage('noted/3', [1280, 720], async (page) => {
     await expect.poll(() => label(page)).toBe('3 / 24')
     expect(await here(page).innerText()).toContain('3 ページのメモ')
@@ -419,7 +539,7 @@ test('F48-AC152, F48-AC149, F48-AC151: Given one who turns the slides with the k
   })
 }, 60_000)
 
-test('F48-AC116, F48-AC117, F48-AC118, F48-AC119, F48-AC120, F48-AC146: Given the note of the page in view, When it is marked, copied, edited and deleted from its menu, Then each is done, with the focus where one goes on, and the marker is still there after a reload', async () => {
+test('F48-AC116, F48-AC117, F48-AC118, F48-AC156, F48-AC120, F48-AC146: Given the note of the page in view, When it is marked, copied, edited and deleted from its menu, Then each is done, with the focus where one goes on, and the marker is still there after a reload', async () => {
   await withPage('noted/3', [1280, 720], async (page) => {
     await expect.poll(() => label(page)).toBe('3 / 24')
     const menu = here(page).getByRole('button', { name: '付箋の操作' })

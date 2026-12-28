@@ -2,6 +2,13 @@
 import { FaceImage } from '@/components/FaceImage'
 import { FACE_SHOWN } from '../profile/face-size'
 import type { Child } from 'hono/jsx'
+import { messages, type Lang } from '../site/i18n'
+import type { ShownEvent } from './viewer-event'
+
+const text = messages({
+  ja: { event: '発表したイベント' },
+  en: { event: 'Presented at' },
+})
 
 /** Who made the slides, as the viewer shows them on their disc. */
 export type ViewerAuthorView = Readonly<{
@@ -22,14 +29,40 @@ export const viewerAuthorOf = (
 })
 
 /**
+ * Where they spoke, under their name (F24-AC57). While the event has no page of links,
+ * it leads to its own site, which is asked about first (F27-AC53).
+ */
+export const viewerEvent = (event: ShownEvent | null, lang: Lang) =>
+  event && (
+    <a
+      class="author-event"
+      href={event.href}
+      title={event.name}
+      {...(event.to === 'site' && {
+        rel: 'noopener nofollow ugc',
+        'data-link-check': '',
+        'aria-haspopup': 'dialog' as const,
+      })}
+    >
+      <span class="visually-hidden">{text[lang].event} </span>
+      <span>{event.name}</span>
+    </a>
+  )
+
+/**
  * The author, on their disc: their picture, or their initial where they have
- * none, with the "+" to follow them, their name as a link to their profile, and
- * what is done with the slides they made. The author has the way to the editing
- * page in place of the "+".
+ * none, with the "+" to follow them, their name as a link to their profile, where
+ * they spoke, and what is done with the slides they made. The author has the way to
+ * the editing page in place of the "+".
  */
 export const viewerAuthor = (
   view: ViewerAuthorView,
-  parts: Readonly<{ follow?: Child; edit?: Child; actions?: Child }>,
+  parts: Readonly<{
+    event?: Child
+    follow?: Child
+    edit?: Child
+    actions?: Child
+  }>,
 ) => (
   <div class="viewer-author">
     <a class="author-link" href={`/@${view.handle}`}>
@@ -41,21 +74,25 @@ export const viewerAuthor = (
       </span>
       <span>{view.name ?? `@${view.handle}`}</span>
     </a>
+    {parts.event}
     {parts.follow}
     {parts.edit}
     {parts.actions}
   </div>
 )
 
-/** Somebody whose slides are listed here, by the name they are listed with. */
-export const viewerPresenter = (name: string) =>
-  name && (
+/** Somebody whose slides are listed here, by the name they are listed with, if any. */
+export const viewerPresenter = (name: string, event: Child) =>
+  (name || event) && (
     <div class="viewer-author">
-      <span class="author-link">
-        <span class="author-face" aria-hidden="true">
-          {[...name][0]}
+      {name && (
+        <span class="author-link">
+          <span class="author-face" aria-hidden="true">
+            {[...name][0]}
+          </span>
+          <span>{name}</span>
         </span>
-        <span>{name}</span>
-      </span>
+      )}
+      {event}
     </div>
   )

@@ -349,7 +349,7 @@ test('F48-AC138: Given a note that is edited, When it is to be edited once more,
   expect(s.seen.kinds).toEqual(['edit', 'edit', 'edit'])
 })
 
-test('F48-AC119: Given a note on the sheet, or given up there, When it is deleted, Then the sheet is away and nothing of it can be had back, unlike another one', () => {
+test('F48-AC156: Given a note on the sheet, or given up there, When it is deleted, Then the sheet is away and nothing of it can be had back, unlike another one', () => {
   const s = sheetOn()
   s.edit(note)
   s.write('Another memo')
@@ -369,7 +369,7 @@ test('F48-AC119: Given a note on the sheet, or given up there, When it is delete
   expect(s.text()).toBe('A draft')
 })
 
-test('F48-AC108, F48-AC119: Given a new note whose answer was lost, which is among the notes and is deleted there, When one writes on and sends the sheet, Then it is a note of its own, and so is what was given up', async () => {
+test('F48-AC108, F48-AC156: Given a new note whose answer was lost, which is among the notes and is deleted there, When one writes on and sends the sheet, Then it is a note of its own, and so is what was given up', async () => {
   const s = sheetOn()
   s.press()
   s.write('A draft')

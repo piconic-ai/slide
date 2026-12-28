@@ -43,7 +43,6 @@ type At<T, K> = T extends unknown ? (K extends keyof T ? T[K] : never) : never
  */
 type Exactly<T, E> = E extends
   | string
-  | String
   | PromiseLike<unknown>
   | ((...args: never[]) => unknown)
   ? E

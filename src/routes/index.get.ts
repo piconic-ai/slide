@@ -8,7 +8,7 @@ import { pressesOf, withoutPresses } from '../site/home-presses'
 import { renderHome } from '../site/home-render-routes'
 import { isMaintenance } from '../maintenance/switch'
 import { langOf } from '../site/lang'
-import { defineHandler, HomeEnv } from '../site/home-shared-routes'
+import { defineHandler } from '../site/home-shared-routes'
 
 export default defineHandler(async (c) => {
   const lang = langOf(c)

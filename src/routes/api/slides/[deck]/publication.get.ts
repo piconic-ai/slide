@@ -7,7 +7,6 @@ import { readPublication } from '../../../../publication/store'
 import {
   deckPathSchema,
   deckPublicationSchema,
-  revisionSchema,
 } from '../../../../publication/shared-routes'
 
 export default defineHandler({

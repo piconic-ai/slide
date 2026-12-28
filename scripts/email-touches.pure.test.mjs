@@ -44,7 +44,7 @@ db.select({ id: authUser.id }).from(authUser)`),
     ).toEqual([])
   })
 
-  it("Given a local of the table's name that was not imported, Then it is not the table but still an object's \`email\`", () => {
+  it("Given a local of the table's name that was not imported, Then it is not the table but still an object's `email`", () => {
     expect(
       touches(`const authUser = { email: 1 }\nuse(authUser.email)`),
     ).toEqual(['.email'])
