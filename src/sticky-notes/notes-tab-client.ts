@@ -52,6 +52,9 @@ export function connectNotesTab(
 /** Less than this is no place to read notes in. */
 const LOWEST = 160
 
+/** The height of a note of one line. */
+const ONE_NOTE = 44
+
 const topOf = (page: HTMLElement, part: string) =>
   page.querySelector(part)?.getBoundingClientRect().top ?? 0
 
@@ -78,16 +81,22 @@ const hasTabs = (row: HTMLElement) => row.getClientRects().length > 0
 /**
  * Places the notes under the title. The slides go to the upper edge of the window where
  * the notes would else go on below the lower one, and stay in sight while one reads them.
+ * On a phone that is too low for that they go there if it brings a note into sight, or a
+ * press on the tab would show nothing: not on one held sideways, nor as it is turned.
  */
-function place(page: HTMLElement, isAtOnce = false) {
-  if (!giveHeight(page)) return
+function place(page: HTMLElement, isTurned = false) {
+  const hasHeight = giveHeight(page)
   // Not where they were before: a page that is lower now has moved by itself.
   const slides = topOf(page, '.stage')
   const notes = page.querySelector('.papers')?.getBoundingClientRect()
-  const isCut = notes !== undefined && notes.bottom > window.innerHeight
-  if (slides === 0 || (slides > 0 && !isCut)) return
+  if (!notes || slides === 0) return
+  const lowest = window.innerHeight - ONE_NOTE
+  const isMoved = hasHeight
+    ? slides < 0 || notes.bottom > window.innerHeight
+    : !isTurned && notes.top > lowest && notes.top - slides <= lowest
+  if (!isMoved) return
   const isCalm =
-    isAtOnce || matchMedia('(prefers-reduced-motion: reduce)').matches
+    isTurned || matchMedia('(prefers-reduced-motion: reduce)').matches
   window.scrollBy({ top: slides, behavior: isCalm ? 'auto' : 'smooth' })
 }
 

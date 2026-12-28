@@ -117,6 +117,25 @@ test.each([
   },
 )
 
+test.each([
+  ['the first is below the window', {}, 1],
+  ['some of them are in sight', { slides: 60 }, 0],
+  ['none would be in sight either', { above: 530 }, 0],
+])(
+  'F48-AC159: Given a phone too low to read notes under its slides, When they are chosen and %s, Then the slides go to the upper edge only if that shows one, and never by themselves',
+  (_, given, times) => {
+    const { row, tab } = page({ slides: 132, above: 435, notes: 500, ...given })
+    connectNotesTab(row, deaf())
+    Object.assign(window, { innerHeight: 553 })
+    showNotes(row, true)
+    expect(tab()).toBe('')
+    expect(scrollBy).toHaveBeenCalledTimes(times)
+    // The bars of the browser come and go as one reads.
+    window.dispatchEvent(new Event('resize'))
+    expect(scrollBy).toHaveBeenCalledTimes(times)
+  },
+)
+
 test('F48-AC159: Given a phone held sideways, When the notes are chosen, Then they go on down the page, and once it is turned they have a height of their own with the slides in sight', () => {
   const { row, tab, now } = page({ above: 640 })
   const disconnect = connectNotesTab(row, deaf())
