@@ -64,8 +64,9 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
     if (!open()) return
     if (deps.isSignedIn) void deps.memo.close()
     setOpen(false)
-    deps.markOpen(false)
     restoreFocus?.()
+    // Last: a sheet may come out that waited for this, and takes the focus.
+    deps.markOpen(false)
   }
   function close() {
     dismissed = true

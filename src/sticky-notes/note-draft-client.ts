@@ -1,4 +1,4 @@
-import { toldSession } from '../site/told-session-client'
+import { HINT, hintedLogin, toldSession } from '../site/told-session-client'
 import { isStickyPage } from './note-rules'
 import type { OpenSheet } from './note-sheet-controller'
 
@@ -23,12 +23,20 @@ function isSheet(value: Partial<OpenSheet> | undefined): value is OpenSheet {
   )
 }
 
+function leftAt() {
+  try {
+    return Number(localStorage.getItem(LEFT))
+  } catch {
+    return 0
+  }
+}
+
 function readDraft(key: string): Draft | null {
   try {
     const draft: Partial<Draft> = JSON.parse(sessionStorage.getItem(key)!)
     return typeof draft.of === 'string' &&
       typeof draft.at === 'number' &&
-      draft.at > Number(localStorage.getItem(LEFT)) &&
+      draft.at > leftAt() &&
       typeof draft.text === 'string' &&
       isSheet(draft.sheet)
       ? (draft as Draft)
@@ -52,6 +60,7 @@ export function connectDraft(
   },
 ) {
   const key = DRAFT + slides
+  const since = Date.now()
   /** The service has said that the reader is there. Nobody else is shown a draft. */
   let isTold = false
   let written: Written | null = null
@@ -72,20 +81,28 @@ export function connectDraft(
     const draft = readDraft(key)
     if (draft?.of === reader) show.resume(draft.sheet, draft.text)
   }
-  function leave() {
+  /** The reader has left, and somebody else may be there, whose drafts stay. */
+  function leave(next?: string) {
     if (isOver) return
     isOver = true
+    clearTab(next)
     show.clear()
   }
-  const leftElsewhere = (event: StorageEvent) => {
-    if (event.key !== LEFT) return
-    clearTab()
-    leave()
+  // In another tab they sign out, or somebody else signs in.
+  const elsewhere = ({ key: changed }: StorageEvent) => {
+    const now = hintedLogin()
+    if (changed === LEFT) leave()
+    else if (changed === HINT && now !== null && now !== reader) leave(now)
   }
-  window.addEventListener('storage', leftElsewhere)
+  // Nothing of that is heard by a page that the browser keeps for the way back.
+  const back = ({ persisted }: PageTransitionEvent) => {
+    if (persisted && leftAt() > since) leave()
+  }
+  window.addEventListener('storage', elsewhere)
+  window.addEventListener('pageshow', back)
   void toldSession().then((session) => {
     if (isOver || !session?.signedIn) return
-    if (session.login !== reader) return leave()
+    if (session.login !== reader) return leave(session.login)
     isTold = true
     resume()
   })
@@ -102,7 +119,8 @@ export function connectDraft(
     resume,
     dispose() {
       isOver = true
-      window.removeEventListener('storage', leftElsewhere)
+      window.removeEventListener('storage', elsewhere)
+      window.removeEventListener('pageshow', back)
     },
   }
 }
