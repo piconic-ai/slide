@@ -30,9 +30,22 @@ export function watchViewerDeck(frame: HTMLIFrameElement) {
     replacing = true
     frame.contentWindow?.location.replace(frame.src)
   }
+  // Chromium leaves the keys with the page for slides that come to a frame which has
+  // the focus already. They get them unless the reader has gone to something else.
+  const giveKeys = () => {
+    if (document.activeElement === frame) frame.contentWindow?.focus()
+  }
   const loaded = () => {
     replacing = false
     if (frameLocation(frame) === 'deck') shown = true
+    giveKeys()
+  }
+  // Their first word comes long before the last of their pictures.
+  let isHeard = false
+  const heard = ({ source }: MessageEvent) => {
+    if (isHeard || source !== frame.contentWindow) return
+    isHeard = true
+    giveKeys()
   }
   const leave = () => {
     away = true
@@ -72,6 +85,7 @@ export function watchViewerDeck(frame: HTMLIFrameElement) {
   // iOS forwards touches to a cross-origin deck when the frame element handles touchstart.
   frame.addEventListener('touchstart', () => {}, { ...options, passive: true })
   window.addEventListener('message', forwarded, options)
+  window.addEventListener('message', heard, options)
   window.addEventListener('pageshow', resume, options)
   window.addEventListener('pagehide', leave, options)
   // The frame may already have loaded by the time this component mounts.

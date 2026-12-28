@@ -12,12 +12,15 @@ function viewer(
   const window = new EventTarget()
   const body = {}
   vi.stubGlobal('window', window)
-  vi.stubGlobal('document', { body, activeElement: focused ? {} : body })
+  const document = { body, activeElement: focused ? {} : body }
+  vi.stubGlobal('document', document)
   const assign = vi.fn()
   vi.stubGlobal('location', { origin: service, assign })
   let stage: 'deck' | 'service' | 'empty' = started ? 'deck' : 'empty'
   const replace = vi.fn()
+  const keys = vi.fn()
   const target = {
+    focus: keys,
     get location() {
       if (stage === 'deck')
         throw new DOMException('Cross-origin', 'SecurityError')
@@ -31,7 +34,9 @@ function viewer(
     src,
     isConnected: true,
     contentWindow: target,
-    focus: vi.fn(),
+    focus: vi.fn(() => {
+      document.activeElement = frame
+    }),
     hasAttribute: (key: string) => key === 'src' && Boolean(src),
     setAttribute: vi.fn(),
     removeAttribute: vi.fn(),
@@ -50,7 +55,8 @@ function viewer(
     stage = next
     frame.dispatchEvent(new Event('load'))
   }
-  return { window, frame, assign, replace, message, place, stop }
+  const goTo = (element: object) => (document.activeElement = element)
+  return { window, frame, assign, replace, keys, message, place, goTo, stop }
 }
 
 test('Given two frames and a reader who focused another control, only the displayed deck can forward its share link', () => {
@@ -69,7 +75,7 @@ test('Given two frames and a reader who focused another control, only the displa
   expect(v.replace).toHaveBeenCalledOnce()
 })
 
-test('Given nobody has gone to a control, When the viewer opens, Then the slides have the focus with no outline until it leaves them', () => {
+test('F03-AC275: Given nobody has gone to a control, When the viewer opens, Then the slides have the focus with no outline until it leaves them', () => {
   const v = viewer()
   expect(v.frame.focus).toHaveBeenCalledOnce()
   expect(v.frame.setAttribute).toHaveBeenCalledWith('data-focused-first', '')
@@ -78,6 +84,27 @@ test('Given nobody has gone to a control, When the viewer opens, Then the slides
   expect(v.frame.removeAttribute).toHaveBeenCalledWith('data-focused-first')
   const other = viewer(true, undefined, true)
   expect(other.frame.setAttribute).not.toHaveBeenCalled()
+})
+
+test('F03-AC275: Given slides that come after the viewer gave their frame the focus, When they say something or are all there, Then they get the keys, unless the reader has gone to something else', () => {
+  const v = viewer(false)
+  expect(v.keys).not.toHaveBeenCalled()
+  v.message({ source: {} })
+  expect(v.keys).not.toHaveBeenCalled()
+  // Whatever it is: it tells that they are there.
+  v.message({ origin: 'https://version.example', data: { type: 'slide' } })
+  expect(v.keys).toHaveBeenCalledOnce()
+  v.message({ origin: 'https://version.example', data: { type: 'slide' } })
+  expect(v.keys).toHaveBeenCalledOnce()
+  v.place('deck')
+  expect(v.keys).toHaveBeenCalledTimes(2)
+  v.goTo({})
+  v.place('deck')
+  expect(v.keys).toHaveBeenCalledTimes(2)
+  const elsewhere = viewer(false, undefined, true)
+  elsewhere.message({ origin: 'https://version.example' })
+  elsewhere.place('deck')
+  expect(elsewhere.keys).not.toHaveBeenCalled()
 })
 
 test('Given the iframe loads after mount, leaving or disposing the viewer prevents the old frame from navigating it', () => {
