@@ -35,7 +35,11 @@ function card(there?: ViewerNote) {
         text = next
       }),
     },
-    there: vi.fn((_page: number | null) => there),
+    there: vi.fn((page: number | null) =>
+      [...beside.values()].find(
+        (note) => note.page === page && !removed.has(note.id),
+      ),
+    ),
     now: (id: string) => beside.get(id),
     save,
     remove: vi.fn(async (_note: ViewerNote) => true),
@@ -67,9 +71,9 @@ function card(there?: ViewerNote) {
       memo.follow((one) => removed.has(one))
     },
     /** The notes are read again after another tab wrote on one, or deleted it. */
-    elsewhere(id: string, note: string | null) {
+    elsewhere(id: string, note: string | null, page = 9) {
       if (note === null) beside.delete(id)
-      else beside.set(id, noteOf(note, id))
+      else beside.set(id, { ...noteOf(note, id), page })
       memo.follow((one) => removed.has(one))
     },
   }
@@ -218,7 +222,7 @@ test('F48-AC124: Given a memo whose note was deleted on another device, When its
 
 test('F48-AC124: Given the card with a note, When that is written on or deleted in another tab, Then the card has what is there by now', async () => {
   const c = card(noteOf('Memo'))
-  c.elsewhere('other', 'Of another page')
+  c.elsewhere('other', 'Of another page', 3)
   expect(c.text()).toBe('Memo')
   c.elsewhere('a', 'Of another tab')
   expect(c.text()).toBe('Of another tab')
@@ -229,6 +233,42 @@ test('F48-AC124: Given the card with a note, When that is written on or deleted 
   expect(c.text()).toBe('')
   await c.close()
   expect(c.deps.remove).not.toHaveBeenCalled()
+})
+
+test('F48-AC124: Given the card with a note, When another tab deletes that and sticks a new one to the page, Then the card has the new one', async () => {
+  const c = card(noteOf('Memo'))
+  c.elsewhere('b', 'New')
+  expect(c.text()).toBe('Memo')
+  c.elsewhere('a', null)
+  expect(c.text()).toBe('New')
+  c.write('New, and more')
+  await c.keep()
+  expect(c.sent()).toEqual([['b', 'New, and more']])
+})
+
+test('F48-AC119: Given a note that was deleted beside the slides and had back, When another tab deletes it, Then it does not come back however often the notes are read', async () => {
+  const c = card(noteOf('Memo'))
+  c.beside('a', true)
+  c.beside('a', false)
+  expect(c.text()).toBe('Memo')
+  for (let n = 0; n < 3; n++) {
+    c.elsewhere('a', null)
+    expect(c.text()).toBe('')
+  }
+  await c.close()
+  expect(c.deps.save).not.toHaveBeenCalled()
+})
+
+test('F48-AC119: Given a note that was deleted beside the slides, When another tab writes on it before it is had back, Then the card has it as it is there', async () => {
+  const c = card(noteOf('Memo'))
+  c.write('Memo, changed')
+  c.beside('a', true)
+  c.elsewhere('a', 'Of another tab')
+  expect(c.text()).toBe('')
+  c.beside('a', false)
+  expect(c.text()).toBe('Of another tab')
+  await c.close()
+  expect(c.deps.save).not.toHaveBeenCalled()
 })
 
 test('F48-AC124: Given a memo that is not kept yet, or on its way, When its note is another one by now, Then what is written stays on the card', async () => {

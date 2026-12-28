@@ -134,15 +134,20 @@ export function createCardMemo<Timer>(deps: {
 
   function begin(note: ViewerNote | null, text = note?.note ?? '') {
     kept = note
+    taken = null
     isLost = false
     deps.memo.set(text)
     deps.say(null)
   }
-  /** Shows the note as it is by now, but for what was written here and is not kept. */
-  function catchUp(was: ViewerNote) {
-    if (running || !isKept()) return
-    const now = deps.now(was.id)
-    if (now?.note !== was.note) begin(now ?? null)
+  /** Shows the note that the card is for by now, with what was written on it. */
+  function catchUp(back: typeof taken) {
+    const own = kept ?? back?.note
+    const now = (own && deps.now(own.id)) ?? deps.there(page) ?? null
+    if (now?.id === kept?.id && now?.note === kept?.note) return
+    // Another tab may have written on it since it was taken from the card.
+    const isSame = back?.note.id === now?.id && back?.note.note === now?.note
+    begin(now, isSame ? back?.text : undefined)
+    if (!isKept()) void keep()
   }
 
   return {
@@ -154,7 +159,6 @@ export function createCardMemo<Timer>(deps: {
       page = at
       opening++
       running = null
-      taken = null
       begin(deps.there(at) ?? null)
     },
     /** The card goes, and what is written on it is kept now. */
@@ -178,16 +182,14 @@ export function createCardMemo<Timer>(deps: {
       if (!isOut) return
       if (kept && isRemoved(kept.id)) {
         deps.cancel(pause)
-        taken = { note: kept, text: deps.memo.get() }
-        return begin(null)
+        const had = { note: kept, text: deps.memo.get() }
+        begin(null)
+        taken = had
+        return
       }
-      if (kept) return catchUp(kept)
-      if (deps.memo.get()) return
-      const isBack = taken && !isRemoved(taken.note.id)
-      if (taken && isBack) begin(taken.note, taken.text)
-      // It had been deleted before the card was out.
-      else begin(deps.there(page) ?? null)
-      if (isBack) void keep()
+      // What was written here and is not kept, or is on its way, stays.
+      if (kept ? running || !isKept() : deps.memo.get()) return
+      catchUp(taken && !isRemoved(taken.note.id) ? taken : null)
     },
     dispose: () => deps.cancel(pause),
   }
