@@ -88,6 +88,17 @@ test('F48-AC22/33: Given a brief last-page visit, when the reader leaves and ret
   expect(deps.setSlide).toHaveBeenLastCalledWith('/talk/1')
 })
 
+test('F48-AC139: Given a sheet that waits for the card to go, When the card is closed, Then the focus is back where it was before the sheet can take it', async () => {
+  const { card, deps, advance, restoreFocus } = fixture()
+  await advance(1000)
+  deps.markOpen.mockImplementation((isOpen: boolean) => {
+    if (!isOpen) expect(restoreFocus).toHaveBeenCalledOnce()
+  })
+  card.close()
+  expect(deps.markOpen).toHaveBeenLastCalledWith(false)
+  expect(restoreFocus).toHaveBeenCalledOnce()
+})
+
 test('F48-AC38: Given Escape during composition or another dialog, when Escape later dismisses the card, then it stays closed on return', async () => {
   const { card, deps, page, advance } = fixture()
   await advance(1000)
