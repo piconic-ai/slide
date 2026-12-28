@@ -2,7 +2,7 @@ import { routeOf } from '@/zero/shared'
 import { defineHandler } from '@/zero/server'
 import type { Context, Next } from 'hono'
 import { relatedFrameSources } from '../../share/x-post'
-import { currentOwner } from '../../auth/owner-middleware'
+import { currentOwner, readerLogin } from '../../auth/owner-middleware'
 import { contentBaseOf } from '../../preview/config'
 import { externalDocumentRelated } from '../../communities/external-document-related-store'
 import { communityTitleTranslation } from '../../communities/handle-routes'
@@ -145,7 +145,11 @@ export default defineHandler(
         first.title,
         externalDocumentBody(
           {
-            sticky: { slide: url.pathname + url.search, notes },
+            sticky: {
+              slide: url.pathname + url.search,
+              reader: await readerLogin(c),
+              notes,
+            },
             title: first.title,
             author: { presenter: first.presenter },
             source: document.registered.url,

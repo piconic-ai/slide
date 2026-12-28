@@ -46,6 +46,8 @@ export function ViewerStickyNote(props: {
   lang: Lang
   /** The share path that the page was opened with. */
   slide: string
+  /** Whom the page was made for. */
+  reader: string
   endpoint: string
   externalKey?: string
 }) {
@@ -66,6 +68,7 @@ export function ViewerStickyNote(props: {
     setLength(noteLength(memo().value))
     setReady(canKeep(memo().value))
   }
+  const isCardOut = () => viewer()?.hasAttribute('data-end-card-open') ?? false
   const pageNow = () =>
     props.externalKey
       ? null
@@ -76,10 +79,17 @@ export function ViewerStickyNote(props: {
     controller.place(pageNow())
   }
   let draft: ReturnType<typeof connectDraft> | undefined
+  let isDue = false
+  /** Once the sheet and its memo are both as they are to be: they change one by one. */
   const keepDraft = () => {
-    const now = sheet()
-    const isWritten = now.kind !== 'away' && isTouched(now, memo().value)
-    draft?.write(isWritten ? { sheet: now, text: memo().value } : null)
+    if (isDue) return
+    isDue = true
+    queueMicrotask(() => {
+      isDue = false
+      const now = sheet()
+      const isWritten = now.kind !== 'away' && isTouched(now, memo().value)
+      draft?.write(isWritten ? { sheet: now, text: memo().value } : null)
+    })
   }
   const written = () => {
     measure()
@@ -180,6 +190,8 @@ export function ViewerStickyNote(props: {
     if (sheet().kind !== 'away' && isButton(event.target))
       event.preventDefault()
   }
+  /** The card of the last page is gone, and there may be a draft that waited for it. */
+  const askAgain = () => draft?.resume()
   let unwatch: (() => void) | undefined
   const mount = (element: HTMLElement) => {
     place = element
@@ -187,6 +199,7 @@ export function ViewerStickyNote(props: {
     unwatch = deletes.subscribe(() => controller.drop(deletes.isRemoved))
     viewer()?.addEventListener('mousedown', stay)
     viewer()?.addEventListener('viewer-page-changed', readPage)
+    viewer()?.addEventListener('viewer-end-card-changed', askAgain)
     // From the menu of a note beside the slides.
     viewer()?.addEventListener('sticky-note-edit', edit)
     document.addEventListener('keydown', pageKey)
@@ -198,12 +211,18 @@ export function ViewerStickyNote(props: {
       queueMicrotask(() => void controller.press())
     draft = connectDraft(
       props.endpoint + (props.externalKey ?? ''),
-      (left, text) => {
-        // It was kept after all, as the page was left.
-        const isKept =
-          noteThere(viewer(), left.page)?.note.trim() === text.trim()
-        if (isKept) draft?.write(null)
-        else controller.resume(left, text)
+      props.reader,
+      {
+        resume(left, text) {
+          // It waits for the card of the last page to go (F48-AC139).
+          if (isCardOut()) return
+          // It was kept after all, as the page was left.
+          const isKept =
+            noteThere(viewer(), left.page)?.note.trim() === text.trim()
+          if (isKept) draft?.write(null)
+          else controller.resume(left, text)
+        },
+        clear: controller.clear,
       },
     )
   })
@@ -214,6 +233,7 @@ export function ViewerStickyNote(props: {
     unwatch?.()
     viewer()?.removeEventListener('mousedown', stay)
     viewer()?.removeEventListener('viewer-page-changed', readPage)
+    viewer()?.removeEventListener('viewer-end-card-changed', askAgain)
     viewer()?.removeEventListener('sticky-note-edit', edit)
     document.removeEventListener('keydown', pageKey)
   })

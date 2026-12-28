@@ -29,6 +29,15 @@ export async function currentOwner<E extends { Bindings: Env }>(
   return owner
 }
 
+/**
+ * The login of whoever a page is made for; null for a guest. The session is read once
+ * for each request, however often it is asked for.
+ */
+export async function readerLogin<E extends { Bindings: Env }>(c: Context<E>) {
+  const reader = await currentOwner(c, { allowSuspended: true })
+  return reader?.login ?? null
+}
+
 function ownerMiddleware(options: OwnerOptions): MiddlewareHandler<OwnerEnv> {
   // Typed, so a handler defined with defineHandler after it reads the owner.
   return defineMiddleware<OwnerEnv>(async (c, next) => {
