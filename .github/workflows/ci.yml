@@ -98,6 +98,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - if: env.CODE == 'true' && matrix.shard == 1
         run: pnpm format:check
+      - if: env.CODE == 'true' && matrix.shard == 1
+        run: pnpm lint
       - if: env.CODE == 'true' && matrix.shard != 'pure'
         run: pnpm build
       - if: env.CODE == 'true' && matrix.shard == 1
