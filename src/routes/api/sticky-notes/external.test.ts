@@ -122,9 +122,11 @@ test('F48-AC105 F48-AC137 F48-AC14 F48-AC15 F48-AC28 F48-AC93 Given a listed sou
   const listingId = await listTalk()
   await controls(view)
   await controls('/view/www.SLIDES.example.org/talk/')
-  const created = await post(variant)
+  const id = crypto.randomUUID()
+  const created = await post(variant, { id })
   expect(created.status).toBe(201)
   const { note: original } = await created.json<{ note: { id: string } }>()
+  expect(original.id).toBe(id)
   const looks = async () =>
     (await listStickyNotesOfUser(env.DB, '222', TEST_ORIGIN)).map(
       (row) => row.look,
@@ -155,8 +157,8 @@ test('F48-AC105 F48-AC137 F48-AC14 F48-AC15 F48-AC28 F48-AC93 Given a listed sou
   expect((await request(view, reader)).headers.get('Location')).toBe(author)
   await controls(author)
   await holdsNote(author)
-  // One of the other entrance is there, and is not written over (F48-AC142).
-  const again = await post(source, { note: 'another memo' })
+  // One of the other entrance is there, and is not written over (F48-AC144).
+  const again = await post(source, { id, note: 'another memo' })
   expect(again.status).toBe(409)
   expect(await again.json()).toEqual({ note: original })
   const updated = await request(
@@ -245,7 +247,7 @@ test('F48-AC105 F48-AC137 F48-AC14 F48-AC15 F48-AC28 F48-AC93 Given a listed sou
   expect(gone).not.toContain('href="' + view + '"')
   await listTalk()
   expect(await list()).toContain('href="' + view + '"')
-  const id = rows[0]!.id
+  expect(rows[0]!.id).toBe(id)
   expect(
     (await request('/api/sticky-notes/' + id, writer, 'DELETE')).status,
   ).toBe(404)

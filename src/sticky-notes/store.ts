@@ -1,12 +1,14 @@
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { stickyNotes } from '../db/schema'
 import { normalizedUrlOf } from '../links/normalize'
 import {
   toStickyNoteView,
   type CreateStickyNote,
+  type StickyNoteView,
   type UpdateStickyNote,
 } from './note'
+import { NOTES_PER_SLIDES } from './note-rules'
 import { viewerNoteOf } from './viewer-list'
 
 type OwnedNote = { userId: string; id: string }
@@ -18,34 +20,47 @@ type DeckSnapshot = {
 }
 
 /**
- * Adds a note, and gives the one that is on its page then. That is another one where the
- * page had it already: nobody has seen its memo, and it stays (F48-AC142). It names none
- * of the indexes that keep one note a page, so that a later release can drop them
- * (F48-AC101).
+ * What came of sticking a note: it is new, or one that the same sheet had made before is
+ * there and stays as it is, or there are as many as fit on the slides.
  */
+export type Stuck =
+  | Readonly<{ kind: 'new' | 'there'; note: StickyNoteView }>
+  | Readonly<{ kind: 'full' }>
+
+/** Counts and adds in one statement, so that two at once do not go over the limit. */
 async function addNote(
   database: D1Database,
   values: typeof stickyNotes.$inferInsert,
-) {
+): Promise<Stuck> {
   const db = drizzle(database)
-  const [, [row]] = await db.batch([
-    db.insert(stickyNotes).values(values).onConflictDoNothing(),
-    db
-      .select()
-      .from(stickyNotes)
-      .where(
-        and(
-          eq(stickyNotes.user_id, values.user_id),
-          sql`${stickyNotes.deck_id} IS ${values.deck_id ?? null}`,
-          sql`${stickyNotes.external_url} IS ${values.external_url ?? null}`,
-          sql`${stickyNotes.page} IS ${values.page ?? null}`,
-        ),
-      )
-      .orderBy(desc(eq(stickyNotes.id, values.id)))
-      .limit(1),
-  ])
-  if (!row) throw new Error('A sticky note was neither added nor found')
-  return toStickyNoteView(row)
+  const { id, user_id: userId, deck_id = null, external_url = null } = values
+  const slides =
+    deck_id === null
+      ? sql`external_url = ${external_url}`
+      : sql`deck_id = ${deck_id}`
+  const added = await db.get<typeof stickyNotes.$inferSelect | undefined>(sql`
+    INSERT INTO sticky_notes (
+      id, user_id, target_kind, deck_id, external_url, page, note, color,
+      slide_title, author_handle, slide_slug, created_at, updated_at
+    )
+    SELECT
+      ${id}, ${userId}, ${values.target_kind}, ${deck_id}, ${external_url},
+      ${values.page ?? null}, ${values.note}, ${values.color},
+      ${values.slide_title}, ${values.author_handle},
+      ${values.slide_slug ?? null}, ${values.created_at}, ${values.updated_at}
+    WHERE (
+      SELECT count(*) FROM sticky_notes WHERE user_id = ${userId} AND ${slides}
+    ) < ${NOTES_PER_SLIDES}
+    ON CONFLICT DO NOTHING
+    RETURNING *`)
+  if (added) return { kind: 'new', note: toStickyNoteView(added) }
+  const [there] = await db
+    .select()
+    .from(stickyNotes)
+    .where(ownedNote({ userId, id }))
+  return there
+    ? { kind: 'there', note: toStickyNoteView(there) }
+    : { kind: 'full' }
 }
 
 export async function createStickyNote(
@@ -91,7 +106,8 @@ export async function listStickyNotesOfDeck(
     .orderBy(
       asc(stickyNotes.page),
       asc(stickyNotes.created_at),
-      asc(stickyNotes.id),
+      // As they were stuck, also within one second.
+      sql`rowid`,
     )
   return rows.map(toStickyNoteView)
 }
@@ -102,7 +118,7 @@ function ownedNote({ userId, id }: OwnedNote) {
 
 /**
  * Changes a note, and gives it as it is then; null where there is none. A memo that is
- * not the one the reader changed was written on another page since, and stays (F48-AC142).
+ * not the one the reader changed was written on another page since, and stays (F48-AC144).
  */
 export async function updateStickyNote(
   database: D1Database,
@@ -178,7 +194,7 @@ export async function listExternalNotes(
         eq(stickyNotes.external_url, url),
       ),
     )
-    .orderBy(asc(stickyNotes.created_at), asc(stickyNotes.id))
+    .orderBy(asc(stickyNotes.created_at), sql`rowid`)
   return rows.map(toStickyNoteView)
 }
 

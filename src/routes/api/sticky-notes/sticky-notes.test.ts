@@ -138,27 +138,50 @@ test('F48-AC120: Given a note, when its owner draws the marker and takes it away
 })
 
 test.each([3, null])(
-  'F48-AC142: Given a memo that another page has written on page %s, when one is stuck there or changes the one of before, then the first stays and comes back, and to send the same twice is no conflict',
+  'F48-AC144: Given a sheet for page %s that is sent again, and a memo that another page has changed since, when each is kept, then no second note is stuck, what is there stays and comes back, and to send the same twice is no conflict',
   async (page) => {
-    const note = await create(page)
-    const { id } = note
+    const id = crypto.randomUUID()
     const send = async (method: string, path: string, body: unknown) => {
       const response = await api(method, path, alice, JSON.stringify(body))
       const answer = await response.json<{ note: StickyNoteView }>()
       expect(answer.note.id).toBe(id)
       return [response.status, answer.note.note]
     }
-    const stick = (memo: string) => send('POST', slide, { page, note: memo })
+    const stick = (memo: string) =>
+      send('POST', slide, { id, page, note: memo })
     const change = (memo: string, was?: string) =>
       send('PATCH', '/' + id, { note: memo, was })
+    expect(await stick('private memo')).toEqual([201, 'private memo'])
     expect(await stick('another')).toEqual([409, 'private memo'])
     expect(await stick('private memo')).toEqual([200, 'private memo'])
-    await expectList(slide, alice, [note])
+    const listed = await api('GET', slide, alice)
+    expect(await listed.json()).toMatchObject({
+      notes: [{ id, page, note: 'private memo' }],
+    })
     expect(await change('newer', 'private memo')).toEqual([200, 'newer'])
     expect(await change('older', 'private memo')).toEqual([409, 'newer'])
     expect(await change('newer', 'private memo')).toEqual([200, 'newer'])
     // A page from before this rule does not say what it changed.
     expect(await change('last')).toEqual([200, 'last'])
+  },
+)
+
+test.each([3, null])(
+  'F48-AC101: Given a page (%s) that has a note, when others are stuck there, then all are kept, up to two hundred on the slides, and after that it is said that there is no room',
+  async (page) => {
+    const [first, second] = [await create(page), await create(page)]
+    await expectList(slide, alice, [first, second])
+    const [row] = await db.select().from(stickyNotes)
+    for (let n = 0; n < 198; n++)
+      await db.insert(stickyNotes).values({ ...row!, id: `${n}`, page: 9 })
+    const body = JSON.stringify({ page, note: 'one more' })
+    const response = await api('POST', slide, alice, body)
+    expect(response.status).toBe(422)
+    expect(await response.json()).toEqual({
+      error: 'No more than 200 notes on the same slides',
+    })
+    expect(await db.select().from(stickyNotes)).toHaveLength(200)
+    await create(page, carol)
   },
 )
 

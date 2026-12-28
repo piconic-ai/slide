@@ -11,7 +11,7 @@ import {
   invalid,
   notFound,
   now,
-  statusOf,
+  answerStuck,
 } from '../../../sticky-notes/shared-routes'
 
 export default defineHandler({ response: createdNoteSchema })(
@@ -33,16 +33,14 @@ export default defineHandler({ response: createdNoteSchema })(
     )
     if (doc.kind !== 'readable')
       throw new HTTPException(404, { res: c.json(notFound, 404) })
-    const id = crypto.randomUUID()
-    const note = await createExternalNote(
+    const stuck = await createExternalNote(
       c.env.DB,
       userId,
-      id,
+      body.data.id ?? crypto.randomUUID(),
       doc,
       body.data,
       now(),
     )
-    c.status(note.id === id ? 201 : statusOf(note, body.data.note))
-    return { note }
+    return answerStuck(c, stuck, body.data.note)
   },
 )

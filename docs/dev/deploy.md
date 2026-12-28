@@ -797,6 +797,7 @@ pnpm exec cf workers secrets delete MAINTENANCE --worker slide
 | `0049_auth_session_per_device.sql` | 表 `auth_session` を作り直す(1 人 1 つの制約 `UNIQUE(user_id) ON CONFLICT REPLACE` を外すため)。消える行はない | 全行を新しい表へ写してから、古い表を消す。いまのログインは、そのまま続く。前の version の Worker も、この表で動く(新しいログインが前のログインを置き換えなくなるだけ) |
 | `0060_community_notifications.sql` | 表 `notifications` の全行(種類 `community_published` と列 `community_id` を足すため、表を消して作り直す。依頼者の了承あり、2026-11-26) | なし(行は引き継がない)。お知らせは空になり、これからの出来事から届く。受信設定 `notification_opt_outs` は残る。前の version の Worker は、新しい列を使わないので、この表でも動く |
 | `0088_sticky_notes_one_per_page.sql` | 同じページに重なった付箋を、いちばん新しい 1 枚に寄せる。旧インデックス `sticky_notes_external` を置き換える | F48 は本番に出る前で、本番に該当する行はない |
+| `0100_sticky_notes_many_per_page.sql` | 1 ページに 1 枚と決めていたインデックス(`sticky_notes_one_per_deck_page`、`sticky_notes_one_per_external`)。消える行はない | 付箋は、すべて残る。前の version の Worker は、v0.4.52([#1672](https://github.com/piconic-ai/slide/pull/1672))から、このインデックスがなくても動く。v0.4.51 までの Worker では、付箋を貼れなくなる |
 
 注意:
 

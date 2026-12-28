@@ -17,6 +17,11 @@ const noteText = z
   .string()
   .refine(noteFits, `At most ${NOTE_MAX_CODE_POINTS} characters`)
 export const createStickyNoteSchema = z.strictObject({
+  /**
+   * The sheet that it is written on, and the note from then on. Sent again after an
+   * answer that was lost, it makes no second one.
+   */
+  id: z.uuid().optional(),
   note: noteText.default(''),
   color: stickyColorSchema.default(DEFAULT_STICKY_COLOR),
   page: z.number().int().min(PAGE_MIN).max(PAGE_MAX).nullable(),
@@ -36,7 +41,7 @@ export const updateStickyNoteSchema = z.union([
   z.strictObject({
     ...changes,
     note: noteText,
-    /** The memo that was changed. Another one is not written over (F48-AC142). */
+    /** The memo that was changed. Another one is not written over (F48-AC144). */
     was: z.string().max(10_000).optional(),
   }),
   z.strictObject({ ...changes, color: stickyColorSchema }),
