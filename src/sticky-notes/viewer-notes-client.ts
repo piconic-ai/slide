@@ -77,13 +77,12 @@ export function watchViewerNotes({
   }
   /** Shows what was kept just now, or was found to be there. */
   function saved(event: Event) {
-    const { note: kept, isKept } = (event as CustomEvent<NoteTold>).detail
+    const { note: kept, isStuck } = (event as CustomEvent<NoteTold>).detail
     // Its memo was written, and not its marker, which may be on its way too.
     const known = current().find(({ id }) => id === kept.id)
     const { marked } = known ?? kept
     const told = { ...kept, marked }
-    const isStuck = isKept && !known
-    // One that is stuck is to be seen (F48-AC122).
+    // They come out for one that is stuck (F48-AC122).
     if (isStuck) putAway(false)
     // One that is changed stays where it is, also among others of the same second.
     become(

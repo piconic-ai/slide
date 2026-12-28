@@ -85,10 +85,10 @@ const comeBack = () =>
   window.dispatchEvent(
     Object.assign(new Event('pageshow'), { persisted: true }),
   )
-const keep = (viewer: EventTarget, note: ViewerNote, isKept = true) =>
+const keep = (viewer: EventTarget, note: ViewerNote, isStuck = true) =>
   viewer.dispatchEvent(
     new CustomEvent<NoteTold>('sticky-note-saved', {
-      detail: { note, isKept },
+      detail: { note, isStuck },
     }),
   )
 
@@ -171,7 +171,7 @@ test('F48-AC108, F48-AC117: Given notes, When one more is stuck, or one edited, 
   expect(seen.at(-1)).toEqual([2, 4, 9])
   expect(fetchNotes).not.toHaveBeenCalled()
   comeBack()
-  keep(viewer, { ...noteOn(4), note: 'Other words' })
+  keep(viewer, { ...noteOn(4), note: 'Other words' }, false)
   expect(seen.at(-1)).toEqual([2, 4, 9])
   expect(watched.find('4')?.note).toBe('Other words')
   late.resolve(answer(2, 9))
@@ -186,7 +186,7 @@ test('F48-AC101, F48-AC117, F48-AC145: Given notes of one second on a page, When
     noteOn(5),
   ])
   keep(viewer, noteOn(4, 'new'))
-  keep(viewer, { ...noteOn(4, 'b'), note: 'Other words' })
+  keep(viewer, { ...noteOn(4, 'b'), note: 'Other words' }, false)
   expect(watched.find('b')?.note).toBe('Other words')
   expect(ids.slice(1)).toEqual([
     ['b', 'a', 'new', '5'],
@@ -196,6 +196,9 @@ test('F48-AC101, F48-AC117, F48-AC145: Given notes of one second on a page, When
   // One that turned out to be there was not stuck here.
   keep(viewer, noteOn(4, 'there'), false)
   expect(stuck).toEqual([undefined, 'new', undefined, undefined, undefined])
+  // The page may have heard of one before it hears that it was stuck: an answer is lost.
+  keep(viewer, noteOn(4, 'there'))
+  expect(stuck.at(-1)).toBe('there')
 })
 
 test('F48-AC122: Given notes that are put away, When one more is stuck, Then all come out, but not when one is edited, and the menu hears how many there are', () => {
@@ -204,8 +207,8 @@ test('F48-AC122: Given notes that are put away, When one more is stuck, Then all
   viewer.addEventListener('viewer-notes-changed', (event) =>
     counts.push((event as CustomEvent<number>).detail),
   )
-  keep(viewer, { ...noteOn(2), note: 'Other words' })
-  // Another page had stuck this one, and that came out as one more was to be kept.
+  keep(viewer, { ...noteOn(2), note: 'Other words' }, false)
+  // Another page had changed this one, and that came out as it was to be kept here.
   keep(viewer, noteOn(3), false)
   expect(putAway).not.toHaveBeenCalled()
   keep(viewer, noteOn(4))

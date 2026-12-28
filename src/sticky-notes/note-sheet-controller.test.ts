@@ -104,7 +104,7 @@ test('F48-AC107, F48-AC108: Given a page in view, When the button is pressed, a 
     'Ask about it',
   )
   expect(s.sheet()).toEqual({ kind: 'away' })
-  expect(s.seen.saved).toHaveBeenCalledExactlyOnceWith(note)
+  expect(s.seen.saved).toHaveBeenCalledExactlyOnceWith(note, true)
   expect(s.seen.focus).toHaveBeenLastCalledWith('button')
   expect(s.seen.saving.mock.calls).toEqual([[true], [false]])
 })
@@ -284,6 +284,7 @@ test('F48-AC117: Given a note, When it is edited, Then the sheet has its memo, a
     { kind: 'edit', id: 'a', page: 3, was: 'Memo' },
     'Another memo',
   )
+  expect(s.seen.saved).toHaveBeenLastCalledWith(note, false)
 })
 
 test('F48-AC117, F48-AC138: Given a note that is edited, When it is given up, Then nothing is sent, and what was changed can be had back, where anything was', () => {
@@ -353,6 +354,28 @@ test('F48-AC119: Given a note on the sheet, or given up there, When it is delete
   s.drop((id) => id === 'a')
   expect(s.seen.offer).toHaveBeenLastCalledWith(false)
   s.undo()
+  expect(s.text()).toBe('A draft')
+})
+
+test('F48-AC108, F48-AC119: Given a new note whose answer was lost, which is among the notes and is deleted there, When one writes on and sends the sheet, Then it is a note of its own, and so is what was given up', async () => {
+  const s = sheetOn()
+  s.press()
+  s.write('A draft')
+  s.close()
+  s.press()
+  s.write('Memo')
+  s.save.mockResolvedValueOnce({ kind: 'failed' })
+  await s.press()
+  s.drop((id) => ['sheet 1', 'sheet 2'].includes(id))
+  expect(s.text()).toBe('Memo')
+  s.write('Memo and more')
+  await s.press()
+  expect(s.save).toHaveBeenLastCalledWith(
+    { kind: 'new', page: 3, id: 'sheet 4' },
+    'Memo and more',
+  )
+  s.undo()
+  expect(s.sheet()).toEqual({ kind: 'new', page: 3, id: 'sheet 3' })
   expect(s.text()).toBe('A draft')
 })
 

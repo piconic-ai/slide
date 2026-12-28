@@ -57,7 +57,8 @@ export function createNoteSheet<Timer>(deps: {
   page(): number | null
   newId(): string
   save(sheet: OpenSheet, text: string): Promise<SheetResult>
-  saved(note: ViewerNote): void
+  /** `isNew`: it was stuck, and not edited. */
+  saved(note: ViewerNote, isNew: boolean): void
   /** The service has a memo that nobody knew of here. */
   found(note: ViewerNote): void
   /** The service does not know the note any more. */
@@ -93,6 +94,12 @@ export function createNoteSheet<Timer>(deps: {
     show(AWAY)
     deps.focusButton()
   }
+  /** What was written, for a note of its own: the one it was for is not there any more. */
+  const anew = ({ page }: OpenSheet): OpenSheet => ({
+    kind: 'new',
+    page,
+    id: deps.newId(),
+  })
 
   /** Keeps what is on the sheet for a moment, if anything was written or changed. */
   function offerBack() {
@@ -116,7 +123,7 @@ export function createNoteSheet<Timer>(deps: {
         // What was given up of the same note is older than this.
         if (given?.sheet.kind === 'edit' && given.sheet.id === result.note.id)
           withdraw()
-        return deps.saved(result.note)
+        return deps.saved(result.note, open.kind === 'new')
       case 'there': {
         deps.found(result.note)
         // Both are on the sheet now, for its reader to see before they are kept.
@@ -130,7 +137,7 @@ export function createNoteSheet<Timer>(deps: {
       case 'gone':
         // What was written can still be stuck, as a new one.
         if (open.kind === 'edit') deps.gone(open.id)
-        show({ kind: 'new', page: open.page, id: deps.newId() })
+        show(anew(open))
         return deps.showError('gone')
       default:
         return deps.showError(REFUSED[open.kind][result.kind])
@@ -190,11 +197,19 @@ export function createNoteSheet<Timer>(deps: {
       if (sheet.kind === 'new' && sheet.page === null && page !== null)
         show({ ...sheet, page })
     },
-    /** With a note that is deleted goes what was being changed of it. */
+    /**
+     * With a note that is deleted goes what was being changed of it. A new one may be
+     * among the notes while its sheet is still out, where the answer was lost: what is
+     * on the sheet is not deleted with it.
+     */
     drop(isRemoved: (id: string) => boolean) {
-      const isGone = (of: Sheet) => of.kind === 'edit' && isRemoved(of.id)
-      if (given && isGone(given.sheet)) withdraw()
-      if (!isSaving && isGone(sheet)) putAway()
+      if (given && isRemoved(given.sheet.id)) {
+        if (given.sheet.kind === 'edit') withdraw()
+        else given = { ...given, sheet: anew(given.sheet) }
+      }
+      if (isSaving || sheet.kind === 'away' || !isRemoved(sheet.id)) return
+      if (sheet.kind === 'edit') putAway()
+      else show(anew(sheet))
     },
     dispose: () => deps.cancel(offer),
   }

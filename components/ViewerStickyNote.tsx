@@ -135,9 +135,9 @@ export function ViewerStickyNote(props: {
         open,
         text,
       ),
-    saved(note) {
+    saved(note, isNew) {
       setSaid(t.savedShort)
-      tellNote(viewer(), note, true)
+      tellNote(viewer(), note, isNew)
     },
     found: (note) => void tellNote(viewer(), note, false),
     gone: (id) => void tellGone(viewer(), id),

@@ -249,7 +249,7 @@ test('F48-AC144: Given a memo that the service has, When the notes beside the sl
   tellGone(viewer, 'a')
   tellNote(null, note, true)
   expect(heard.mock.calls).toEqual([
-    ['sticky-note-saved', { note, isKept: true }],
+    ['sticky-note-saved', { note, isStuck: true }],
     ['sticky-note-gone', { id: 'a' }],
   ])
 })

@@ -35,13 +35,13 @@ export function noteBeside(viewer: Viewer, id: string) {
 /** What the notes beside the slides are told of one of them, or of one more. */
 export type NoteTold = Readonly<{
   note: ViewerNote
-  /** It was kept here just now, and is not one that turned out to be there. */
-  isKept: boolean
+  /** It was stuck here just now, and is to be seen. */
+  isStuck: boolean
 }>
-export const tellNote = (viewer: Viewer, note: ViewerNote, isKept: boolean) =>
+export const tellNote = (viewer: Viewer, note: ViewerNote, isStuck: boolean) =>
   viewer?.dispatchEvent(
     new CustomEvent<NoteTold>('sticky-note-saved', {
-      detail: { note, isKept },
+      detail: { note, isStuck },
     }),
   )
 
