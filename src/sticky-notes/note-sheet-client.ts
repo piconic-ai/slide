@@ -39,10 +39,17 @@ export const noteThere = (viewer: Viewer, page: number | null) =>
 /** A note as it is by now, if it is still there. */
 export const noteNow = (viewer: Viewer, id: string) => ask(viewer, { id })
 
-/** Tells the notes beside the slides what the service has for one of them. */
-export const tellNote = (viewer: Viewer, note: ViewerNote) =>
+/** What the notes beside the slides are told of one of them, or of one more. */
+export type NoteTold = Readonly<{
+  note: ViewerNote
+  /** It was kept here just now, and is not one that turned out to be there. */
+  isKept: boolean
+}>
+export const tellNote = (viewer: Viewer, note: ViewerNote, isKept: boolean) =>
   viewer?.dispatchEvent(
-    new CustomEvent('sticky-note-saved', { detail: { note } }),
+    new CustomEvent<NoteTold>('sticky-note-saved', {
+      detail: { note, isKept },
+    }),
   )
 
 /** Tells the notes beside the slides that the service does not know one any more. */
@@ -125,6 +132,8 @@ async function send(
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      // One may leave the page as soon as it is written.
+      keepalive: true,
       signal: AbortSignal.timeout(PATIENCE_MS),
     })
     const { status, ok } = response

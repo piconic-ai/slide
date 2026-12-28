@@ -3,6 +3,7 @@ import { rememberNoted } from '../site/noted-slides-client'
 import { putAway } from './notes-away-client'
 import type { InView } from './notes-in-view'
 import { formatStickyPages, notePages } from './sticky-page-data'
+import type { NoteTold } from './note-sheet-client'
 import type { pendingDeletes } from './undo-store'
 import { byPage, readViewerNotes, type ViewerNote } from './viewer-list'
 import { addressPage, reportedPage, viewerNotesUrl } from './viewer-note'
@@ -75,14 +76,14 @@ export function watchViewerNotes({
   }
   /** Shows what was kept just now, or was found to be there. */
   function saved(event: Event) {
-    const kept = (event as CustomEvent<{ note: ViewerNote }>).detail.note
+    const { note: kept, isKept } = (event as CustomEvent<NoteTold>).detail
     // Its memo was written, and not its marker, which may be on its way too.
     const known = current().find(({ id }) => id === kept.id)
     const { marked } = known ?? kept
     const others = notes.filter(({ id }) => id !== kept.id)
     become([...others, { ...kept, marked }].sort(byPage))
     // One that is stuck is to be seen (F48-AC122).
-    if (!known) putAway(false)
+    if (isKept && !known) putAway(false)
   }
   /** One is gone: it was emptied on the card, or deleted on another device. */
   function lost(event: Event) {

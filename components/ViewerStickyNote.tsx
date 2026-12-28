@@ -20,6 +20,7 @@ import {
   canKeep,
   createNoteSheet,
   isTouched,
+  type LeftMemo,
   type Sheet,
   type SheetError,
 } from '../src/sticky-notes/note-sheet-controller'
@@ -95,6 +96,8 @@ export function ViewerStickyNote(props: {
   const written = () => {
     measure()
     keepDraft()
+    // It was said of what was there before.
+    setError(null)
   }
   const showSheet = (next: Sheet) => {
     const wasAway = sheet().kind === 'away'
@@ -106,6 +109,10 @@ export function ViewerStickyNote(props: {
     settled?.()
     settled = wasAway ? makeRoomForKeys(place) : undefined
   }
+  const toLogin = () =>
+    location.assign(
+      stickyLoginHref(viewer()?.dataset.currentSlide ?? props.slide),
+    )
   const controller = createNoteSheet<number>({
     show: showSheet,
     showSaving: setSaving,
@@ -143,14 +150,11 @@ export function ViewerStickyNote(props: {
       ),
     saved(note) {
       setSaid(t.savedShort)
-      tellNote(viewer(), note)
+      tellNote(viewer(), note, true)
     },
-    found: (note) => void tellNote(viewer(), note),
+    found: (note) => void tellNote(viewer(), note, false),
     gone: (id) => void tellGone(viewer(), id),
-    login: () =>
-      location.assign(
-        stickyLoginHref(viewer()?.dataset.currentSlide ?? props.slide),
-      ),
+    login: toLogin,
     schedule: (run, delay) => window.setTimeout(run, delay),
     cancel: (timer) => window.clearTimeout(timer),
   })
@@ -189,6 +193,19 @@ export function ViewerStickyNote(props: {
     if (sheet().kind !== 'away' && isButton(event.target))
       event.preventDefault()
   }
+  /** The reader has left: nothing of theirs comes out any more. */
+  let isGone = false
+  /** The card of the last page is closed, and could not keep its memo. */
+  const takeOver = (event: Event) => {
+    if (!isGone) controller.takeOver((event as CustomEvent<LeftMemo>).detail)
+  }
+  /** One is to sign in to go on with the memo of the card, and does so on the sheet. */
+  const signIn = (event: Event) => {
+    draft?.write(
+      (event as CustomEvent<Pick<LeftMemo, 'sheet' | 'text'>>).detail,
+    )
+    toLogin()
+  }
   /** The card of the last page is gone, and there may be a draft that waited for it. */
   const askAgain = () => draft?.resume()
   let unwatch: (() => void) | undefined
@@ -201,6 +218,8 @@ export function ViewerStickyNote(props: {
     viewer()?.addEventListener('viewer-end-card-changed', askAgain)
     // From the menu of a note beside the slides.
     viewer()?.addEventListener('sticky-note-edit', edit)
+    viewer()?.addEventListener('sticky-note-left', takeOver)
+    viewer()?.addEventListener('sticky-note-login', signIn)
     document.addEventListener('keydown', pageKey)
     readPage()
   }
@@ -223,7 +242,10 @@ export function ViewerStickyNote(props: {
           // They may have told their page only after it was written.
           controller.place(pageNow())
         },
-        clear: controller.clear,
+        clear() {
+          isGone = true
+          controller.clear()
+        },
       },
     )
   })
@@ -236,6 +258,8 @@ export function ViewerStickyNote(props: {
     viewer()?.removeEventListener('viewer-page-changed', readPage)
     viewer()?.removeEventListener('viewer-end-card-changed', askAgain)
     viewer()?.removeEventListener('sticky-note-edit', edit)
+    viewer()?.removeEventListener('sticky-note-left', takeOver)
+    viewer()?.removeEventListener('sticky-note-login', signIn)
     document.removeEventListener('keydown', pageKey)
   })
   return (

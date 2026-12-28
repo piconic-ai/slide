@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { NoteTold } from './note-sheet-client'
 import { deleteFixture } from './test-pending-delete'
 import type { ViewerNote } from './viewer-list'
 import { rememberNoted } from '../site/noted-slides-client'
@@ -78,9 +79,11 @@ const comeBack = () =>
   window.dispatchEvent(
     Object.assign(new Event('pageshow'), { persisted: true }),
   )
-const keep = (viewer: EventTarget, note: ViewerNote) =>
+const keep = (viewer: EventTarget, note: ViewerNote, isKept = true) =>
   viewer.dispatchEvent(
-    new CustomEvent('sticky-note-saved', { detail: { note } }),
+    new CustomEvent<NoteTold>('sticky-note-saved', {
+      detail: { note, isKept },
+    }),
   )
 
 test('F48-AC112: Given a page that its reader comes back to, When the service is asked, Then all it has are shown, and what cannot be read changes nothing', async () => {
@@ -177,12 +180,14 @@ test('F48-AC122: Given notes that are put away, When one more is stuck, Then all
     counts.push((event as CustomEvent<number>).detail),
   )
   keep(viewer, { ...noteOn(2), note: 'Other words' })
+  // Another page had stuck this one, and that came out as one more was to be kept.
+  keep(viewer, noteOn(3), false)
   expect(putAway).not.toHaveBeenCalled()
   keep(viewer, noteOn(4))
   expect(putAway).toHaveBeenCalledExactlyOnceWith(false)
   store.remove({ id: '2', page: 2 })
   store.remove({ id: '4', page: 4 })
-  expect(counts).toEqual([1, 2, 1, 0])
+  expect(counts).toEqual([1, 2, 3, 2, 1])
 })
 
 test('F48-AC112: Given a page that asks for what was stuck elsewhere, When one more is stuck on it, Then both are shown', async () => {

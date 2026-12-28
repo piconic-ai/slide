@@ -81,11 +81,11 @@ export function connectDraft(
     const draft = readDraft(key)
     if (draft?.of === reader) show.resume(draft.sheet, draft.text)
   }
-  /** The reader has left, and somebody else may be there, whose drafts stay. */
+  /** The reader has left. Those of who is there now stay in the tab. */
   function leave(next?: string) {
     if (isOver) return
     isOver = true
-    clearTab(next)
+    clearTab(({ of }) => next === undefined || of === next)
     show.clear()
   }
   // In another tab they sign out, or somebody else signs in.
@@ -125,12 +125,14 @@ export function connectDraft(
   }
 }
 
-/** Takes the drafts from this tab, but for those of one reader. */
-function clearTab(except?: string) {
+/** Takes the drafts from this tab that are from before somebody left, and more. */
+function clearTab(stays: (draft: Draft) => boolean) {
   try {
-    for (const key of Object.keys(sessionStorage))
-      if (key.startsWith(DRAFT) && !(except && readDraft(key)?.of === except))
+    for (const key of Object.keys(sessionStorage)) {
+      const draft = key.startsWith(DRAFT) ? readDraft(key) : undefined
+      if (draft === null || (draft && !stays(draft)))
         sessionStorage.removeItem(key)
+    }
   } catch {}
 }
 
@@ -139,5 +141,5 @@ export function forgetDrafts(except?: string) {
   try {
     if (!except) localStorage.setItem(LEFT, `${Date.now()}`)
   } catch {}
-  clearTab(except)
+  clearTab(({ of }) => of === except)
 }

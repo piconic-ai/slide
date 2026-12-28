@@ -13,6 +13,7 @@ const signedIn = (login: string): SessionView => ({
   unread: 0,
 })
 const settled = () => new Promise(setImmediate)
+const whole = { of: 'mei', at: 1000, sheet, text: 'A draft' }
 
 /** The storage of a tab, whose keys are its own properties, as in a browser. */
 class Tab {
@@ -161,13 +162,17 @@ const changed = (key: string) =>
 
 test('F48-AC111: Given a page on which one writes, When they sign out in another tab, or somebody else signs in there, Then what was written is off the page and out of the tab, and nothing more is kept of it', async () => {
   for (const leave of [
-    () => changed('slide:left'),
+    () => {
+      localStorage.setItem('slide:left', '2000')
+      changed('slide:left')
+    },
     () => {
       remember('rin')
       changed('slide:session')
     },
   ]) {
     remember('mei')
+    localStorage.removeItem('slide:left')
     const { write, show, dispose } = await page(signedIn('mei'))
     write({ sheet, text: 'A draft' })
     changed('slide:session')
@@ -184,9 +189,10 @@ test('F48-AC111: Given a page on which one writes, When they sign out in another
 })
 
 test('F48-AC111: Given a page that the browser kept, When its reader comes back to it, Then what was written is there, but not after they signed out', async () => {
-  const back = (persisted: boolean) =>
-    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }))
   const { write, show } = await page(signedIn('mei'))
+  const first = window
+  const back = (persisted: boolean) =>
+    first.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }))
   write({ sheet, text: 'A draft' })
   back(true)
   expect(show.clear).not.toHaveBeenCalled()
@@ -194,8 +200,14 @@ test('F48-AC111: Given a page that the browser kept, When its reader comes back 
   forgetDrafts()
   back(false)
   expect(show.clear).not.toHaveBeenCalled()
+  // Somebody is there again, and writes for other slides before the way back.
+  sessionStorage.setItem('note-draft:/old', JSON.stringify(whole))
+  vi.setSystemTime(3000)
+  const other = await page(signedIn('rin'), '/other')
+  other.write({ sheet, text: 'Another' })
   back(true)
   expect(show.clear).toHaveBeenCalledOnce()
+  expect(kept()).toEqual(['note-draft:/other'])
 })
 
 test('F48-AC139: Given a draft that could not be shown, When it is asked for once more, Then it is there, until one has it or writes anew', async () => {
@@ -246,7 +258,6 @@ test('Given a page that is left, or that hears of the session late, When it is t
   expect(late).toHaveBeenCalledOnce()
 })
 
-const whole = { of: 'mei', at: 1000, sheet, text: 'A draft' }
 test.each([
   ['no JSON', '{'],
   ['nothing', 'null'],

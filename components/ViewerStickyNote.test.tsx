@@ -134,7 +134,7 @@ test('F48-AC108: Given the slides on page five, When the button is pressed, a me
     { kind: 'new', page: 5 },
     'A memo',
   )
-  expect(tellNote).toHaveBeenCalledWith(viewer, note)
+  expect(tellNote).toHaveBeenCalledWith(viewer, note, true)
   expect(tellWriting).toHaveBeenLastCalledWith(expect.anything(), false)
 })
 
@@ -347,6 +347,25 @@ test('F48-AC111: Given what a reader writes, When they are gone, Then it is not 
   shown().clear()
   expect(field.value).toBe('')
   expect(tellWriting).toHaveBeenLastCalledWith(expect.anything(), false)
+})
+
+test('F48-AC141: Given what the card of the last page could not keep, When it tells of it, Then that is on the sheet, unless its reader is gone, and in the tab where one has to sign in first', async () => {
+  const { viewer } = draw()
+  const memo = { sheet: { kind: 'new', page: 5 }, text: 'Of the card' }
+  const tell = (name: string, detail: object) =>
+    viewer.dispatchEvent(new CustomEvent(name, { detail }))
+  tell('sticky-note-login', memo)
+  expect(tellWriting).not.toHaveBeenCalled()
+  expect(draft.write).toHaveBeenCalledExactlyOnceWith(memo)
+  expect(location.assign).toHaveBeenCalledExactlyOnceWith(
+    '/my/sticky-notes/new?slide=%2F%40owner%2Ftalk%2F5',
+  )
+  tell('sticky-note-left', { ...memo, why: 'changeError' })
+  expect(tellWriting).toHaveBeenCalledExactlyOnceWith(expect.anything(), true)
+  expect(field.value).toBe('Of the card')
+  shown().clear()
+  tell('sticky-note-left', { ...memo, why: 'changeError' })
+  expect(field.value).toBe('')
 })
 
 test('F48-AC16: Given a session that ended, When a memo is sent, Then its reader is led to sign in, and back to this page', async () => {

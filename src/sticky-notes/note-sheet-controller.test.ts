@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import {
   canKeep,
   createNoteSheet,
+  type LeftMemo,
   type Sheet,
   type SheetResult,
 } from './note-sheet-controller'
@@ -413,6 +414,74 @@ test('F48-AC111: Given a page that was left with a draft, When it is open again,
       kind: 'new',
       page: isOut && shown === 'Anew' ? 8 : 3,
     })
+  }
+})
+
+const LEFT = { kind: 'new', page: 9 } as const
+const ofCard = (
+  why: LeftMemo['why'],
+  sheet: LeftMemo['sheet'] = LEFT,
+): LeftMemo => ({ sheet, text: 'Of the card', why })
+
+test('F48-AC141: Given what the card of the last page could not keep, When it goes on the sheet, Then the sheet says why, and what was on it can be had back', () => {
+  const s = sheetOn()
+  s.takeOver(ofCard('changeError'))
+  expect([s.sheet(), s.text()]).toEqual([LEFT, 'Of the card'])
+  expect(s.seen.focus).toHaveBeenLastCalledWith('memo')
+  expect(s.seen.offer).not.toHaveBeenCalled()
+
+  const other = sheetOn()
+  other.press()
+  other.write('A draft')
+  other.takeOver(ofCard('tooLong'))
+  expect(other.text()).toBe('Of the card')
+  other.undo()
+  expect(other.text()).toBe('A draft')
+
+  const edit = { kind: 'edit', id: 'a', page: 9, was: 'Memo' } as const
+  for (const [sheet, why, says] of [
+    [LEFT, 'changeError', 'error'],
+    [LEFT, 'changeForbidden', 'forbidden'],
+    [LEFT, 'gone', 'gone'],
+    [edit, 'changeError', 'changeError'],
+    [edit, 'changeForbidden', 'changeForbidden'],
+    [edit, 'tooLong', 'tooLong'],
+  ] as const) {
+    s.takeOver(ofCard(why, sheet))
+    expect(s.seen.error).toHaveBeenLastCalledWith(says)
+  }
+})
+
+test('F48-AC141: Given a sheet whose reader has to sign in, When the card has something for it, Then what is on the sheet stays there for afterwards', async () => {
+  const s = sheetOn()
+  const answer = Promise.withResolvers<SheetResult>()
+  s.save.mockReturnValueOnce(answer.promise)
+  s.press()
+  s.write('Memo')
+  const sending = s.press()
+  s.takeOver(ofCard('changeError'))
+  answer.resolve({ kind: 'login' })
+  await sending
+  expect(s.seen.login).toHaveBeenCalledOnce()
+  expect(s.text()).toBe('Memo')
+})
+
+test('F48-AC141: Given a sheet that is being kept, When the card has something for it, Then that comes out once the sheet is kept, and not after its reader has left', async () => {
+  for (const isGone of [false, true]) {
+    const s = sheetOn()
+    const answer = Promise.withResolvers<SheetResult>()
+    s.save.mockReturnValueOnce(answer.promise)
+    s.press()
+    s.write('Memo')
+    const sending = s.press()
+    s.takeOver(ofCard('changeError'))
+    expect(s.text()).toBe('Memo')
+    if (isGone) s.clear()
+    answer.resolve({ kind: 'saved', note })
+    await sending
+    expect(s.seen.saved).toHaveBeenCalledTimes(isGone ? 0 : 1)
+    expect(s.sheet()).toEqual(isGone ? { kind: 'away' } : LEFT)
+    expect(s.text()).toBe(isGone ? '' : 'Of the card')
   }
 })
 
