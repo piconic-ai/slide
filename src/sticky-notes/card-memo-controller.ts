@@ -20,8 +20,8 @@ export function createCardMemo<Timer>(deps: {
   /** A note as it is by now, if it is still there. */
   now(id: string): ViewerNote | undefined
   save(sheet: OpenSheet, text: string): Promise<SheetResult>
-  /** Deletes a note, and says whether it is gone. */
-  remove(note: ViewerNote): Promise<boolean>
+  /** Deletes the note of a memo that was emptied, if it is still the one it was. */
+  remove(note: ViewerNote): Promise<SheetResult>
   saved(note: ViewerNote): void
   /** The service does not know the note any more. */
   gone(id: string): void
@@ -47,10 +47,16 @@ export function createCardMemo<Timer>(deps: {
   let pause: Timer | undefined
   let running: Promise<void> | null = null
 
+  /** The same one for as long as one writes on what is to become one note. */
+  let fresh: OpenSheet = { kind: 'new', page }
   function sheet(): OpenSheet {
     return kept
       ? { kind: 'edit', id: kept.id, page: kept.page, was: kept.note }
-      : { kind: 'new', page }
+      : fresh
+  }
+  function lose() {
+    kept = null
+    fresh = { kind: 'new', page }
   }
   /**
    * `more`: something was kept, and one may have written on meanwhile. `again`: it came
@@ -62,14 +68,23 @@ export function createCardMemo<Timer>(deps: {
     deps.say(why)
     return 'stopped'
   }
+  /** Another memo is there: what is written goes on after it. */
+  function goOnAfter(note: ViewerNote): Step {
+    kept = note
+    const text = deps.memo.get()
+    deps.memo.set(text.trim() ? `${note.note}\n${text}` : note.note)
+    return 'again'
+  }
   async function empty(note: ViewerNote): Promise<Step> {
     const mine = opening
-    kept = null
-    const isGone = await deps.remove(note)
+    const result = await deps.remove(note)
+    if (result.kind === 'gone') deps.gone(note.id)
     if (mine !== opening) return 'stopped'
-    if (isGone) return 'more'
-    kept = note
-    return stop('changeError')
+    if (kept !== note) return 'again'
+    if (result.kind === 'there') return goOnAfter(result.note)
+    if (result.kind !== 'gone') return stop('changeError')
+    lose()
+    return 'more'
   }
   async function write(text: string): Promise<Step> {
     const [was, mine] = [kept, opening]
@@ -86,10 +101,7 @@ export function createCardMemo<Timer>(deps: {
         deps.saved(result.note)
         return 'more'
       case 'there':
-        // It came while the card was out: the memo goes on after that one.
-        kept = result.note
-        deps.memo.set(`${kept.note}\n${deps.memo.get()}`)
-        return 'again'
+        return goOnAfter(result.note)
       case 'login':
         // One who has closed the card is somewhere else, and not to be led away.
         if (!isOut) return stop('changeError')
@@ -97,7 +109,7 @@ export function createCardMemo<Timer>(deps: {
         return 'stopped'
       case 'gone':
         // What is written on from here is a new note. The card may go without that.
-        kept = null
+        lose()
         isLost = true
         if (was) deps.gone(was.id)
         return stop('gone')
@@ -137,6 +149,7 @@ export function createCardMemo<Timer>(deps: {
   }
 
   function begin(note: ViewerNote | null, text = note?.note ?? '') {
+    lose()
     kept = note
     taken = null
     isLost = false
@@ -179,7 +192,10 @@ export function createCardMemo<Timer>(deps: {
       isLost = false
       deps.say(null)
       deps.cancel(pause)
-      pause = deps.schedule(() => void keep(), PAUSE_MS)
+      // One that empties the memo is most often about to write it anew. The note goes
+      // as they leave.
+      if (deps.memo.get().trim())
+        pause = deps.schedule(() => void keep(), PAUSE_MS)
     },
     keep,
     /**

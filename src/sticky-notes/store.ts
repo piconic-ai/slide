@@ -134,11 +134,26 @@ export async function updateStickyNote(
   return row ? toStickyNoteView(row) : null
 }
 
-export async function removeStickyNote(database: D1Database, owner: OwnedNote) {
-  const result = await drizzle(database)
-    .delete(stickyNotes)
-    .where(ownedNote(owner))
-  return result.meta.changes > 0
+/**
+ * Deletes a note, and gives what is there then: nothing, or the note with the memo that
+ * was written on another page since the one that the reader emptied (F48-AC140). Says
+ * whether there was any.
+ */
+export async function removeStickyNote(
+  database: D1Database,
+  owner: OwnedNote,
+  was?: string,
+) {
+  const mine = ownedNote(owner)
+  const db = drizzle(database)
+  const [{ meta }, [row]] = await db.batch([
+    db
+      .delete(stickyNotes)
+      .where(was === undefined ? mine : and(mine, eq(stickyNotes.note, was))),
+    db.select().from(stickyNotes).where(mine),
+  ])
+  if (row) return { kind: 'there', note: toStickyNoteView(row) } as const
+  return { kind: meta.changes > 0 ? 'deleted' : 'none' } as const
 }
 
 export async function createExternalNote(
