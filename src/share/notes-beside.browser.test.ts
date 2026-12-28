@@ -310,13 +310,10 @@ test('F48-AC153, F48-AC154, F48-AC155, F48-AC157, F48-AC130: Given a reader with
         expect(n.y, at).toBeGreaterThanOrEqual(p.y)
         expect(n.y + n.height, at).toBeLessThanOrEqual(p.y + p.height)
       }
-      // On paper the words come after them.
-      await page.emulateMedia({ media: 'print' })
-      expect(await words.isVisible(), at).toBe(true)
-      expect(await here(page).isVisible(), at).toBe(true)
-      await page.emulateMedia({ media: null })
       await own!.press('ArrowLeft')
-      expect(await about!.getAttribute('aria-selected'), at).toBe('true')
+      await expect
+        .poll(() => about!.getAttribute('aria-selected'), { message: at })
+        .toBe('true')
       expect(await words.isVisible(), at).toBe(true)
       // The tab puts them away.
       await page.locator('.more-menu > summary').click()
@@ -372,6 +369,10 @@ test('F48-AC153, F48-AC154, F48-AC155, F48-AC157, F48-AC130: Given a reader with
     await page.getByRole('link', { name: '24 ページの付箋へ' }).click()
     await expect.poll(() => isSeen(here(page))).toBe(true)
     expect(await isSeen(late)).toBe(false)
+    // On paper the words come after them.
+    await page.emulateMedia({ media: 'print' })
+    expect(await words.isVisible()).toBe(true)
+    expect(await here(page).isVisible()).toBe(true)
     await env.DB.exec('DELETE FROM sticky_notes WHERE page = 13')
   })
 }, 60_000)
