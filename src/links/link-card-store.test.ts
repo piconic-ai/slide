@@ -31,7 +31,7 @@ beforeEach(async () => {
 })
 afterAll(() => platform.dispose())
 
-test('F45-AC50: Given a community event, When its card is read, Then it carries the community and event page heading', async () => {
+test('F45-AC64: Given a community event, When its card is read, Then it carries the community and event page heading', async () => {
   await addCommunity()
   await seedPublic(db, 'talk', 100, 'Talk')
   await seedTalkLink(db, {
@@ -45,7 +45,7 @@ test('F45-AC50: Given a community event, When its card is read, Then it carries 
   })
 })
 
-test('F45-AC50: Given gathered articles on a community host, When their card is read, Then its label is the first saved title', async () => {
+test('F45-AC64: Given gathered articles on a community host, When their card is read, Then its label is the first saved title', async () => {
   await addCommunity()
   const rest = `${group}/notes`
   for (const [deckId, title] of [
@@ -67,7 +67,7 @@ test('F45-AC50: Given gathered articles on a community host, When their card is 
   })
 })
 
-test('F45-AC50: Given only an external talk at a group event, When its canonical page card is read, Then it carries the community that added the talk', async () => {
+test('F45-AC64: Given only an external talk at a group event, When its canonical page card is read, Then it carries the community that added the talk', async () => {
   await addCommunity()
   const added = await addExternalTalk(db, {
     communityId: community.id,
@@ -86,7 +86,7 @@ test('F45-AC50: Given only an external talk at a group event, When its canonical
   })
 })
 
-test('F45-AC51: Given a public event outside any community, When its shown page is read, Then it has no card', async () => {
+test('F45-AC64: Given a public event outside any community, When its shown page is read, Then it has no card', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   await seedTalkLink(db, { deckId: 'talk', url: eventUrl })
   expect(await readLinkCard(db, eventRest)).toBeNull()
@@ -97,7 +97,7 @@ test.each([
   ['refused', 'example.com:99999/a'],
   ['moved', `${group}/event/42/`],
 ])(
-  'F45-AC51: Given a %s address, When its card is read, Then it returns null',
+  'F45-AC64: Given a %s address, When its card is read, Then it returns null',
   async (_, rest) => {
     await addCommunity()
     await seedPublic(db, 'talk', 100, 'Talk')
@@ -106,7 +106,7 @@ test.each([
   },
 )
 
-test('F45-AC50: Given a community page without a title, When its card is read, Then its label is the site name, not the address', async () => {
+test('F45-AC64: Given a community page without a title, When its card is read, Then its label is the site name, not the address', async () => {
   await addCommunity()
   await seedPublic(db, 'talk', 100, 'Talk')
   await seedTalkLink(db, { deckId: 'talk', url: eventUrl })

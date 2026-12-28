@@ -62,6 +62,7 @@ import {
   linkTargetOf,
   type LinkTarget,
 } from './link-address'
+import type { LinkKind } from './link'
 import {
   gatheredHeading,
   pageShown,
@@ -505,6 +506,7 @@ export async function readEventPageOf(
  */
 export type ShownLink = Readonly<{
   linkId: string
+  kind: LinkKind
   eventId: number | null
   path: string
   community: string | null
@@ -600,7 +602,7 @@ async function externalPaths(database: D1Database, missing: readonly string[]) {
 
 /**
  * The related links of a deck whose page of links shows, whoever is looking
- * (F29-AC29, F29-AC30, F45-AC44, F45-AC45), each with the path of the page its slide
+ * (F29-AC29, F29-AC30, F45-AC60, F45-AC61), each with the path of the page its slide
  * is listed on: the links to an event with a public talk, this deck's or
  * another's, and the other links, on the page of the event with the same
  * address or on the page of their key (`pathOfKey`). The remaining keys can also be pages of external slides (F45-AC39).
@@ -613,6 +615,7 @@ export async function listShownLinks(
   const own = await db
     .select({
       linkId: relatedLinks.id,
+      kind: relatedLinks.kind,
       eventId: relatedLinkEvents.event_id,
       key: relatedLinks.gather_key,
       community: linkCommunityName,
@@ -694,7 +697,7 @@ export async function listShownLinks(
     database,
     [...keys].filter((key) => !pathsOfKeys.get(key)),
   )
-  return own.flatMap(({ linkId, eventId, key, community }) => {
+  return own.flatMap(({ linkId, kind, eventId, key, community }) => {
     const path =
       eventId === null
         ? (pathsOfKeys.get(key ?? '') ?? external.get(key ?? ''))
@@ -703,6 +706,7 @@ export async function listShownLinks(
       ? [
           {
             linkId,
+            kind: eventId === null ? kind : 'event',
             eventId,
             path,
             community: eventId === null ? community : null,

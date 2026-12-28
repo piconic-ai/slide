@@ -123,13 +123,13 @@ test.each([
   },
 )
 
-test('F27-AC39: Given links with no title, When the viewer and the slide page open, Then only the host name is shown, in both languages, and no request leaves the service', async () => {
+test('F27-AC95: Given links with no title, When the viewer and the slide page open, Then only the host name is shown, in both languages, and no request leaves the service', async () => {
   await add({ url: URL1, title: '' })
   const asked = await outside(async () => {
     for (const lang of ['ja', 'en']) {
       const viewer = flat(await (await get(`/@owner/talk?lang=${lang}`)).text())
       expect(viewer).toMatch(/related-link-title">\s*blog\.example\s*</)
-      expect(viewer).not.toContain('class="related-link-site"')
+      expect(viewer).not.toContain('class="related-link-under"')
       const manage = flat(
         await (await get(`/my/slides/talk?lang=${lang}`, owner)).text(),
       )
@@ -138,16 +138,13 @@ test('F27-AC39: Given links with no title, When the viewer and the slide page op
     }
   })
   expect(asked).toEqual([])
-  expect(await (await get('/@owner/talk')).text()).toContain(
-    'title="blog.example"',
-  )
 })
 
-test('F27-AC39: Given a link with a title, When the viewer opens, Then the title and the site name are both shown', async () => {
+test('F27-AC93: Given a link with a title, When the viewer opens, Then the title and the site name are both shown', async () => {
   await add({ url: URL1, title: 'The post' })
   const viewer = flat(await (await get('/@owner/talk')).text())
   expect(viewer).toMatch(/related-link-title">\s*The post\s*</)
-  expect(viewer).toMatch(/related-link-site"\s*>\s*blog\.example\s*</)
+  expect(viewer).toMatch(/related-link-under"\s*>\s*<span>\s*blog\.example\s*</)
 })
 
 test('F27-AC43: Given a typed title that is markup, When the screens open, Then it is escaped everywhere', async () => {

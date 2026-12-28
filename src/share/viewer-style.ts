@@ -26,129 +26,79 @@ export const viewerStyle = html`<style>
     margin: 0;
     color: var(--muted-foreground);
   }
-  .viewer .source-fallback .related-link {
-    background: var(--primary);
-    border-color: var(--primary);
-    color: var(--primary-foreground);
-  }
-  /* Related links: round links that wrap, one per link. */
-  .related-links {
-    margin: 32px 0 0;
-  }
-  .related-links h2 {
-    margin: 0 0 12px;
-  }
-  .related-links ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    min-width: 0;
-  }
-  .related-links li {
-    max-width: 100%;
-    min-width: 0;
-  }
-  .related-links .related-link-card-row {
-    width: 100%;
-    max-width: 560px;
-    margin-inline-end: max(0px, calc(100% - 560px));
-  }
-  .related-link-card {
-    display: grid;
-    grid-template-columns: 48px minmax(0, 1fr) 20px;
+  .viewer .source-open {
+    display: inline-flex;
     align-items: center;
-    box-sizing: border-box;
-    min-height: 76px;
-    padding: 14px 16px;
-    gap: 14px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--card);
-    color: var(--foreground);
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: var(--radius-full);
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font: 700 var(--text-label) / 1.4 var(--font-head);
     text-decoration: none;
   }
-  .related-link-card:hover {
-    border-color: var(--input);
-    background: var(--secondary);
+  /* Related links, one under another and all in one form (F27-AC93): the sign of the
+     kind, the title, and under that the site or the community. They are words, which
+     go along the reader's disc as those above them do. */
+  .related-links {
+    --sign: 34px;
+    margin: 20px 0 0;
   }
-  .related-link-card small,
-  .related-link-card svg {
-    color: var(--muted-foreground);
+  .related-links ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
-  .related-link-card small {
-    font-size: var(--text-note);
-  }
-  .related-link-card-text > * {
-    display: block;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    line-height: 1.6;
-  }
-  .related-link-card-text > strong {
+  .related-links li {
+    position: relative;
+    padding: 6px 0 10px var(--sign);
     font: 700 var(--text-label) / 1.5 var(--font-head);
+    overflow-wrap: anywhere;
+    word-break: auto-phrase;
+    line-break: strict;
   }
-  .related-links li:has(.x-post) {
-    width: min(100%, 550px);
+  .related-links .link-icon {
+    position: absolute;
+    top: 8px;
+    left: 0;
+    width: 22px;
+    height: 22px;
+  }
+  /* Both links are words, and can be pressed within 44px each way: what the letters do
+     not take is over their sign and in the room between the rows. */
+  .related-link {
+    margin-inline: calc(-1 * var(--sign)) -12px;
+    padding: 12px 12px 12px var(--sign);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 4px;
+  }
+  .related-link-under {
+    margin: 0;
+    color: var(--muted-foreground);
+    font: var(--text-note) / 1.6 var(--font-sans);
+  }
+  .related-link-under > span {
+    margin-right: 12px;
+  }
+  /* The way to the slides that carry the same link. */
+  .related-link-page {
+    position: relative;
+    padding-block: 6px 21px;
+  }
+  /* A post on X stands in the place of the link to it, once it is there. */
+  .related-links li:has(> .x-post) {
+    max-width: 550px;
   }
   .x-post {
     display: block;
-    width: 100%;
+    width: calc(100% + var(--sign));
+    margin-left: calc(-1 * var(--sign));
     border: 0;
   }
-  .related-links .x-post + .related-link {
-    width: fit-content;
-  }
-  .related-links .x-post:not([height='1']) + a {
+  .related-links
+    li:has(> .x-post:not([height='1']))
+    :is(.link-icon, .related-link, .related-link-under > span) {
     display: none;
-  }
-  .related-link {
-    box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    max-width: 100%;
-    min-height: 44px;
-    padding: 0 16px;
-    border: var(--line) solid var(--input);
-    border-radius: var(--radius-full);
-    color: var(--foreground);
-    text-decoration: none;
-  }
-  .related-link-kind {
-    flex: none;
-    font-size: var(--text-note);
-    font-weight: 700;
-    font-family: var(--font-head);
-  }
-  .related-link-title {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .related-link-site {
-    flex: 0 1 auto;
-    min-width: 0;
-    max-width: 40%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--muted-foreground);
-    font-size: var(--text-note);
-  }
-  .related-link .link-icon {
-    flex: none;
-  }
-  /* The way to the page of the slides that carry the same link. */
-  .related-link-page {
-    display: block;
-    margin: 4px 16px 0;
-    font-size: var(--text-note);
   }
   /* What the author is told above slides readers cannot see. */
   ${raw(viewerNoticeCss)} .viewer-notice form {
@@ -356,8 +306,7 @@ export const viewerStyle = html`<style>
   .viewer-event-dot {
     color: var(--muted-foreground);
   }
-  .viewer-event .community-logo,
-  .related-link-card .community-logo {
+  .viewer-event .community-logo {
     display: grid;
     place-items: center;
     flex: none;
@@ -373,11 +322,6 @@ export const viewerStyle = html`<style>
     width: 28px;
     height: 28px;
     font-size: var(--text-note);
-  }
-  .related-link-card .community-logo {
-    width: 48px;
-    height: 48px;
-    font-size: 22px;
   }
   .viewer-author .author-face {
     position: relative;

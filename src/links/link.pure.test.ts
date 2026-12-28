@@ -139,23 +139,23 @@ describe('parseLinkInput', () => {
 })
 
 describe('siteNameOf', () => {
-  test('F27-AC3: Given URLs, When the site name is taken, Then it is the host name', () => {
+  test('F27-AC93: Given URLs, When the site name is taken, Then it is the host name', () => {
     expect(siteNameOf('https://youtube.com/watch?v=1')).toBe('youtube.com')
     expect(siteNameOf('https://zenn.dev:8443/a/b#c')).toBe('zenn.dev')
     expect(siteNameOf('https://sub.Example.com/')).toBe('sub.example.com')
   })
 
-  test('F27-AC3: Given an internationalized domain name, When the site name is taken, Then it is the ASCII form', () => {
+  test('F27-AC93: Given an internationalized domain name, When the site name is taken, Then it is the ASCII form', () => {
     expect(siteNameOf('https://日本語.jp/')).toBe('xn--wgv71a119e.jp')
   })
 
-  test('F27-AC3: Given text that is not a URL, When the site name is taken, Then it is empty', () => {
+  test('F27-AC93: Given text that is not a URL, When the site name is taken, Then it is empty', () => {
     expect(siteNameOf('nope')).toBe('')
   })
 })
 
 describe('linkLabelOf', () => {
-  test('F27-AC39: Given links with and without a title, When labelled, Then the title or the site name', () => {
+  test('F27-AC95: Given links with and without a title, When labelled, Then the title or the site name', () => {
     expect(linkLabelOf({ href: 'https://zenn.dev/a', title: 'Notes' })).toBe(
       'Notes',
     )

@@ -1,5 +1,3 @@
-import { eq } from 'drizzle-orm'
-import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
@@ -8,7 +6,6 @@ import {
   seedCommunity,
   seedTalkLink,
 } from '../communities/test-communities'
-import { communities } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
   seedDeck,
@@ -19,7 +16,6 @@ import {
   testEnv,
 } from '../publication/test-support'
 import { withoutBfMarks } from '../site/test-bf-marks'
-import { viewerStyle } from '../share/viewer-style'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const db = platform.env.DB
@@ -71,24 +67,20 @@ async function viewerLinks() {
   return section?.[1] ?? ''
 }
 
-test('F45-AC45: Given a community host and a shown link page, When the viewer opens, Then one internal card shows the community and link label', async () => {
+test('F45-AC61: Given a community host and a shown link page, When the viewer opens, Then one row names the link and the community, and leads to the page', async () => {
   await community()
   await sharedArticle()
   const section = await viewerLinks()
   expect(section.match(/<a\b[^>]*>/g)).toEqual([
-    `<a class="related-link-card" href="${pagePath}" title="Readers Reading notes">`,
+    `<a class="related-link" href="${pagePath}">`,
   ])
-  expect(section).toMatch(/>Readers<[^]*>Reading notes<[^]*<\/a>/)
+  expect(section).toMatch(/>Reading notes<[^]*>Readers</)
   expect(section.replace(/<[^>]*>/g, '')).not.toContain(host)
   expect(section).not.toContain(article.url)
   expect(section).not.toContain('このリンクを添えたスライド')
-  expect(section).not.toMatch(/\sstyle\s*=|display\s*:\s*contents/i)
-  expect(String(viewerStyle)).not.toMatch(
-    /\.related-link-card\b[^{}]*\{[^{}]*display:\s*contents/i,
-  )
 })
 
-test('F45-AC45: Given an event in a community, When the viewer opens, Then its related link is a card leading to the event page', async () => {
+test('F45-AC61: Given an event in a community, When the viewer opens, Then its related link leads to the page of the event', async () => {
   await community()
   await seedTalkLink(db, {
     deckId: 'talk',
@@ -97,27 +89,12 @@ test('F45-AC45: Given an event in a community, When the viewer opens, Then its r
   })
   const section = await viewerLinks()
   expect(section).toContain(
-    '<a class="related-link-card" href="/link/connpass.com/event/42" title="Readers Reading meetup">',
+    '<a class="related-link" href="/link/connpass.com/event/42">',
   )
-  expect(section).toMatch(/>Readers<[^]*>Reading meetup<[^]*<\/a>/)
+  expect(section).toMatch(/>Reading meetup<[^]*>Readers</)
 })
 
-test('F30-AC100: Given a community with no logo, When a logo is added, Then the card replaces its initial with the logo image', async () => {
-  await community()
-  await sharedArticle()
-  expect(await viewerLinks()).toMatch(
-    /<span class="community-logo community-logo-48"[^>]*>R<\/span>/,
-  )
-  await drizzle(db)
-    .update(communities)
-    .set({ logo_at: 123 })
-    .where(eq(communities.id, 77))
-  const section = await viewerLinks()
-  expect(section).toMatch(/<img\b[^>]*src="\/communities\/77\/logo\?v=123"/)
-  expect(section).not.toContain('>R</span>')
-})
-
-test('F45-AC47: Given a community link on slides only their author may open, When the author opens the viewer, Then it is the external chip only, with no card and no link to a page', async () => {
+test('F45-AC62: Given a community link on slides only their author may open, When the author opens the viewer, Then it leads to the site alone, and names that', async () => {
   await community()
   await seedDeck(db, 'draft')
   const deployment = await seedDeployment(db, 'draft')
@@ -137,21 +114,23 @@ test('F45-AC47: Given a community link on slides only their author may open, Whe
   expect(section.match(/<a\b[^>]*>/g)).toEqual([
     expect.stringContaining(`class="related-link" href="${article.url}"`),
   ])
-  expect(section).not.toContain('related-link-card')
+  expect(section).toContain(`<span>${host}</span>`)
+  expect(section).not.toContain('Readers')
 })
 
-test('F45-AC44: Given a shared article in no community, When the viewer opens, Then the external chip and the link to its page appear, and no card', async () => {
+test('F45-AC60: Given a shared article in no community, When the viewer opens, Then its row leads to the site, and the site is followed by the way to its page', async () => {
   await sharedArticle()
   const section = await viewerLinks()
-  expect(section).not.toContain('related-link-card')
   expect(section.match(/<a\b[^>]*>/g)).toEqual([
     expect.stringContaining(`class="related-link" href="${article.url}"`),
     `<a class="related-link-page" href="${pagePath}">`,
   ])
-  expect(section).toContain('このリンクを添えたスライド')
+  expect(section).toMatch(
+    new RegExp(`<span>${host}</span><a[^>]*>このリンクを添えたスライド</a>`),
+  )
 })
 
-test('F45-AC45: Given a community link with no title, When the viewer opens, Then the card shows the site name where the title would be, once', async () => {
+test('F45-AC61: Given a community link with no title, When the viewer opens, Then the site stands where the title would be, once', async () => {
   await community()
   await seedTalkLink(db, {
     deckId: 'talk',
@@ -159,7 +138,6 @@ test('F45-AC45: Given a community link with no title, When the viewer opens, The
     url: `https://${host}/notes`,
   })
   const section = await viewerLinks()
-  expect(section).toContain('class="related-link-card"')
-  expect(section).toContain(`<strong>${host}</strong>`)
+  expect(section).toContain(`<span class="related-link-title">${host}</span>`)
   expect(section.replace(/<[^>]*>/g, '').split(host)).toHaveLength(2)
 })

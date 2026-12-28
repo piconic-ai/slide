@@ -17,7 +17,6 @@ import { viewerAuthorOf } from '../share/viewer-author'
 import { readProfile } from '../profile/store'
 import { deckColours } from '../decks/chosen-colours'
 import { listDeckEvents } from '../events/store'
-import { linkLabelOf } from '../links/link'
 import {
   listLinksWithCommunities,
   listViewerLinks,
@@ -182,17 +181,7 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
       source: doc.source,
       refused: !!doc.refusal,
       player,
-      links: viewerLinks.map((link) => ({
-        href: link.href,
-        // A card shows the site name for a link with no title (F45-AC45);
-        // the plain link shows the address.
-        label:
-          link.community && link.pagePath
-            ? linkLabelOf(link)
-            : (link.title ?? link.href),
-        pagePath: link.pagePath,
-        community: link.community,
-      })),
+      links: viewerLinks,
       meetings: [],
       posts: [],
       article: view.article,

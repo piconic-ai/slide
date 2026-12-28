@@ -56,7 +56,7 @@ const KNOWN = {
   'src/links/gathering-page.browser.test.ts': 2,
   'src/links/link-page.browser.test.ts': 10,
   'src/links/list-title-translation.browser.test.ts': 2,
-  'src/links/viewer-link-card.browser.test.ts': 1,
+  'src/links/viewer-link-rows.browser.test.ts': 2,
   'src/maintenance/maintenance.browser.test.ts': 2,
   'src/mcp/settings-copy.browser.test.ts': 1,
   'src/metrics/page.browser.test.ts': 3,

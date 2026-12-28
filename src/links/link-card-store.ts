@@ -22,7 +22,7 @@ export async function readLinkCard(
       : null)
   if (!community) return null
   // The page's own heading, but the site name where the page has no title,
-  // never the address (F45-AC50).
+  // never the address (F45-AC64).
   const { event } = page.read
   return {
     community,

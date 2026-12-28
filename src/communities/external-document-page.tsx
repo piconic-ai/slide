@@ -12,7 +12,10 @@ import { loginPrompt } from '../site/login-prompt'
 import { externalNoteKey } from '../sticky-notes/external-key'
 import { DeckCover } from '@/components/DeckCover'
 import type { EventCommunityView } from './community'
-import { communityCard, viewerLinkPage } from '../share/viewer-links-frame'
+import { linkRowOf, type LinkRow } from '../share/link-row'
+import { viewerLinksFrame } from '../share/viewer-links-frame'
+import type { ViewerLink } from '../share/viewer-parts-store'
+import { siteNameOf, type LinkKind } from '../links/link'
 import { ViewerShareMenu } from '@/components/ViewerShareMenu'
 import { MoreMenu } from '@/components/MoreMenu'
 import { NotesAway } from '@/components/NotesAway'
@@ -26,7 +29,6 @@ import {
 import type { Child } from 'hono/jsx'
 import type { Lang } from '../site/i18n'
 import { linkCheckPrompt } from '../share/link-check-prompt'
-import { XPostFrame } from '@/components/XPostFrame'
 import { xPostId } from '../share/x-post'
 import { ViewerPostFrames } from '@/components/ViewerPostFrames'
 
@@ -49,13 +51,9 @@ type DocumentView = {
   disputePath?: string
   shareUrl?: string
   refused?: boolean
-  links?: readonly {
-    href: string
-    label: string
-    pagePath?: string
-    community?: EventCommunityView
-  }[]
+  links?: readonly ViewerLink[]
   meetings: readonly {
+    kind: LinkKind
     href: string
     label: string
     /** When set, label is the heading of the linked page. */
@@ -68,9 +66,10 @@ type DocumentView = {
   posts: readonly string[]
 }
 
+/** The way to where the slides are, in place of slides that cannot be shown here. */
 const outbound = (href: string, label: string) => (
   <a
-    class="related-link"
+    class="source-open"
     href={href}
     target="_blank"
     rel="noopener noreferrer nofollow ugc"
@@ -215,52 +214,37 @@ function documentActions(view: DocumentView, lang: Lang) {
 }
 
 /** The links of the document: to other sites, and to pages of links here. */
-const linksOf = (view: DocumentView, lang: Lang) => [
-  ...(view.links ?? []).map((link) =>
-    link.community && link.pagePath ? (
-      communityCard(link.community, link.pagePath, link.label)
-    ) : (
-      <li>
-        {outbound(link.href, link.label)}
-        {viewerLinkPage(link.pagePath, lang)}
-      </li>
+const linksOf = (view: DocumentView, lang: Lang): readonly LinkRow[] => {
+  const site = (href: string, title: string, post: string | null = null) =>
+    ({
+      kind: 'other',
+      to: 'site',
+      href,
+      title,
+      under: siteNameOf(href),
+      post,
+    }) as const
+  return [
+    // The policy of this page shows only the posts of who presented the slides.
+    ...(view.links ?? [])
+      .map(linkRowOf)
+      .map((link) => (link.to === 'site' ? { ...link, post: null } : link)),
+    ...view.meetings.map(({ kind, href, label, community }) => ({
+      kind,
+      to: 'page' as const,
+      href,
+      title: label,
+      under: community?.name ?? null,
+    })),
+    ...view.posts.map((href) =>
+      site(
+        href,
+        lang === 'ja' ? '発表者の投稿' : 'Presenter’s post',
+        xPostId(href),
+      ),
     ),
-  ),
-  ...view.meetings.map((link) =>
-    link.community ? (
-      communityCard(link.community, link.href, link.label)
-    ) : (
-      <li>
-        <a class="related-link" href={link.href}>
-          {link.label}
-        </a>
-      </li>
-    ),
-  ),
-  ...view.posts.map((post) => {
-    const postId = xPostId(post)
-    return (
-      <li>
-        {postId !== null && <XPostFrame postId={postId} lang={lang} />}
-        {outbound(post, lang === 'ja' ? '発表者の投稿' : 'Presenter’s post')}
-      </li>
-    )
-  }),
-  ...(view.player
-    ? [<li>{outbound(view.source, originalLabel(lang))}</li>]
-    : []),
-]
-
-function documentLinks(view: DocumentView, lang: Lang) {
-  const links = linksOf(view, lang)
-  return (
-    links.length > 0 && (
-      <section class="related-links">
-        <h2>{lang === 'ja' ? '関連リンク' : 'Related links'}</h2>
-        <ul>{links}</ul>
-      </section>
-    )
-  )
+    ...(view.player ? [site(view.source, originalLabel(lang))] : []),
+  ]
 }
 
 export function externalDocumentBody(view: DocumentView, lang: Lang) {
@@ -309,7 +293,7 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
             {view.description && (
               <p class="viewer-description">{view.description}</p>
             )}
-            {documentLinks(view, lang)}
+            {viewerLinksFrame(linksOf(view, lang), lang, true)}
             {view.posts.some((post) => xPostId(post)) && (
               <ViewerPostFrames __instanceId="ViewerPostFrames_external" />
             )}

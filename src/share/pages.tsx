@@ -36,6 +36,7 @@ import { viewerArticleFrame } from './viewer-article-frame'
 import { relatedFrameSources, xPostId } from './x-post'
 import { NoteUndoToast } from '@/components/NoteUndoToast'
 import { ViewerPostFrames } from '@/components/ViewerPostFrames'
+import { linkRowOf } from './link-row'
 import { viewerLinksFrame } from './viewer-links-frame'
 import type { ViewerLink } from './viewer-parts-store'
 import { viewerEventsFrame, type ViewerEvent } from './viewer-events-frame'
@@ -647,7 +648,7 @@ const viewerWords = (view: ViewerPageData, lang: Lang, publicDeck: boolean) => (
         {view.description}
       </p>
     )}
-    {viewerLinksFrame(view.links, lang)}
+    {viewerLinksFrame(view.links.map(linkRowOf), lang)}
     {view.links.some((link) => xPostId(link.href)) && (
       <ViewerPostFrames __instanceId="ViewerPostFrames_viewer" />
     )}

@@ -37,6 +37,20 @@ beforeAll(async () => {
     url: 'https://group.connpass.com/notes',
     title: LONG_TITLE,
   })
+  // A short one that another author carries too, which has a page of its own.
+  await signIn(env, 'other', { id: '2' })
+  await seedPublic(platform.env.DB, 'reply', 200, 'Reply', '2')
+  const short = {
+    kind: 'other',
+    url: 'https://notes.example/a',
+    title: 'A',
+  } as const
+  await seedTalkLink(platform.env.DB, { deckId: 'talk', ...short })
+  await seedTalkLink(platform.env.DB, {
+    deckId: 'reply',
+    owner: '2',
+    ...short,
+  })
   browser = await chromium.launch()
 })
 afterAll(async () => {
@@ -72,41 +86,54 @@ async function open(path: string, width: number) {
 }
 
 test.each([375, 1280])(
-  'F45-AC48: Given a community card with an unbreakable community name and title, When the viewer opens at %ipx, Then the card stays inside the page and both lines end in an ellipsis',
+  'F27-AC93: Given a title and a community name with no place to break, When the viewer opens at %ipx, Then they go on on more lines inside the page, and nothing of them is cut',
   async (width) => {
     const page = await open('/@owner/talk', width)
-    const card = page.locator('a.related-link-card')
-    await card.waitFor()
-    const measured = await page.evaluate(() => {
+    const row = page.locator('.related-links li').first()
+    const measured = await row.evaluate((element) => {
       const root = document.documentElement
-      const box = document.querySelector('a.related-link-card')!
-      const rect = box.getBoundingClientRect()
-      const lines = [...box.querySelectorAll('.related-link-card-text > *')]
       return {
         pageOverflows: root.scrollWidth > root.clientWidth,
-        right: rect.right,
-        viewport: root.clientWidth,
-        logo: box.querySelector('.community-logo')!.getBoundingClientRect()
-          .width,
-        lineCount: lines.length,
-        clipped: lines.map((line) => line.scrollWidth > line.clientWidth),
-        oneLine: lines.map((line) => line.getBoundingClientRect().height < 30),
-        ellipsis: lines.map((line) => {
-          const style = getComputedStyle(line)
-          return [style.overflowX, style.textOverflow, style.whiteSpace]
+        href: element.querySelector('a')!.getAttribute('href'),
+        parts: [
+          ...element.querySelectorAll(
+            '.related-link-title, .related-link-under > span',
+          ),
+        ].map((part) => {
+          // Where every letter of it is, seen or not.
+          const letters = document.createRange()
+          letters.selectNodeContents(part)
+          const { right } = letters.getBoundingClientRect()
+          return {
+            text: part.textContent!.trim(),
+            isInside: right <= element.getBoundingClientRect().right + 1,
+            lines: letters.getClientRects().length,
+          }
         }),
       }
     })
-    expect(measured.pageOverflows).toBe(false)
-    expect(measured.right).toBeLessThanOrEqual(measured.viewport)
-    expect(measured.logo).toBe(48)
-    expect(measured.lineCount).toBe(2)
-    expect(measured.clipped).toEqual([true, true])
-    expect(measured.oneLine).toEqual([true, true])
-    expect(measured.ellipsis).toEqual([
-      ['hidden', 'ellipsis', 'nowrap'],
-      ['hidden', 'ellipsis', 'nowrap'],
-    ])
+    const lines = width === 375 ? 2 : 1
+    expect(measured).toEqual({
+      pageOverflows: false,
+      href: '/link/group.connpass.com/notes',
+      parts: [LONG_TITLE, LONG_NAME].map((text) => ({
+        text,
+        isInside: true,
+        lines: expect.toSatisfy((n: number) => n >= lines),
+      })),
+    })
     await page.close()
   },
 )
+
+test('F27-AC93, F45-AC60: Given a link with a title of one letter that has a page of its own, When the viewer opens on a phone, Then both ways can be pressed within 44px each way', async () => {
+  const page = await open('/@owner/talk?lang=en', 375)
+  const ways = page.locator('.related-links li').nth(1).locator('a')
+  expect(await ways.allInnerTexts()).toEqual(['A', 'Slides with this link'])
+  for (const way of await ways.all()) {
+    const { width, height } = await way.evaluate((a) => a.getClientRects()[0]!)
+    expect(width).toBeGreaterThanOrEqual(44)
+    expect(height).toBeGreaterThanOrEqual(44)
+  }
+  await page.close()
+})

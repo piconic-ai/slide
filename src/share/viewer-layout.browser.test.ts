@@ -627,7 +627,7 @@ const onTheDisc = (page: Page) =>
         check(node.data.slice(0, 24), box)
     }
     for (const box of column.querySelectorAll(
-      'pre, table, hr, .related-link, .article-embed-caption',
+      'pre, table, hr, .article-embed-caption',
     ))
       check(box.className || box.tagName, box.getBoundingClientRect())
     return seen

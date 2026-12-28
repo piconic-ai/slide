@@ -74,7 +74,7 @@ const viewerLinks = async (cookie = '', path = '/@owner/talk') =>
     await (await get(path, cookie)).text(),
   )?.[0] ?? ''
 
-test('F27-AC2: Given links added in a given order, When a reader opens the viewer, Then they come in that order, even after one in the middle is removed and another added', async () => {
+test('F27-AC93: Given links added in a given order, When a reader opens the viewer, Then they come in that order, even after one in the middle is removed and another added', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   await add({ title: 'First', url: 'https://youtu.be/1' })
   await add({ title: 'Second', url: 'https://youtu.be/2' })
@@ -89,7 +89,7 @@ test('F27-AC2: Given links added in a given order, When a reader opens the viewe
   expect(titles).toEqual(['First', 'Third', 'Fourth'])
 })
 
-test('F27-AC3: Given a link, When the viewer shows it, Then the icon, the kind name, the title and the host name are there', async () => {
+test('F27-AC93: Given a link, When the viewer shows it, Then the icon, the kind name, the title and the host name are there', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   await add({
     kind: 'article',
@@ -98,12 +98,12 @@ test('F27-AC3: Given a link, When the viewer shows it, Then the icon, the kind n
   })
   const section = (await viewerLinks()).replace(/\s+>/g, '>')
   expect(section).toContain('<svg')
-  expect(section).toContain('class="related-link-kind">記事<')
+  expect(section).toContain('class="visually-hidden">記事 <')
   expect(section).toContain('class="related-link-title">Notes<')
-  expect(section).toContain('class="related-link-site">zenn.dev<')
+  expect(section).toContain('<span>zenn.dev<')
   const english = await (await get('/@owner/talk?lang=en')).text()
   expect(english).toContain('Related links')
-  expect(english).toContain('>Article<')
+  expect(english).toContain('>Article <')
 })
 
 test('F27-AC9: Given a public deck with a link, When a reader who is not signed in opens it, Then the link is there with its target', async () => {
@@ -128,11 +128,10 @@ test('F27-AC10: Given a deck only its author may open, When the author and anoth
   expect(await reader.text()).not.toContain('The recording')
 })
 
-test('F27-AC11: Given a public deck with no links, When the viewer opens, Then there is no related-links section and no heading', async () => {
+test('F27-AC94: Given a public deck with no links, When the viewer opens, Then there is no part for them', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   const page = await (await get('/@owner/talk')).text()
   expect(page).not.toContain('data-viewer-frame="links"')
-  expect(page).not.toContain('id="related-links"')
   expect(page).not.toContain('関連リンク')
 })
 
@@ -341,7 +340,7 @@ test('F27-AC89: Given a stored link without a sanitized address whose url the pa
   ])
 })
 
-test('F45-AC44: F27-AC89: F29-AC29: F29-AC30: Given links only this slide has, a link another author added too and an event, When the viewer and the slide page open, Then only the links whose page shows lead to it, by the one path of the page, and the slide page lists those pages', async () => {
+test('F45-AC60: F27-AC89: F29-AC29: F29-AC30: Given links only this slide has, a link another author added too and an event, When the viewer and the slide page open, Then only the links whose page shows lead to it, by the one path of the page, and the slide page lists those pages', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
   await seedPublic(db, 'reply', 200, 'Reply', '2')
   const added = 'https://www.example.com/a/?utm_source=x&b=1#Top'
@@ -407,7 +406,7 @@ test.each([
     '/link/www.peatix.com/event/123',
   ],
 ])(
-  'F45-AC38: F45-AC44: F29-AC30: Given an address one author made an event (%s) and this slide carries under another kind, When the viewer and the slide page open, Then both lead to the page of the event, and this slide is listed there',
+  'F45-AC38: F45-AC60: F29-AC30: Given an address one author made an event (%s) and this slide carries under another kind, When the viewer and the slide page open, Then both lead to the page of the event, and this slide is listed there',
   async (_, eventUrl, page) => {
     await seedPublic(db, 'talk', 100, 'Talk')
     await seedPublic(db, 'event', 200, 'As event', '2')
@@ -476,7 +475,7 @@ test('F03-AC210: related posts have an official frame and preserve their origina
   expect(body).toContain('href="' + href + '"')
 })
 
-test('F45-AC44, F47-AC19: Given an external author slide with two links, When a second author shares one, Then only that link leads to a gathering page', async () => {
+test('F45-AC60, F47-AC19: Given an external author slide with two links, When a second author shares one, Then only that link leads to a gathering page', async () => {
   await seedDeck(db, 'talk')
   await db
     .prepare(
