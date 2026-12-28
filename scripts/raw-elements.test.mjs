@@ -22,7 +22,7 @@ const KNOWN = {
   'components/ProfilePictureField.tsx': { input: 1 },
   'components/PublicationSubmit.tsx': { button: 1 },
   'components/UploadReceipt.tsx': { input: 1 },
-  'components/ViewerPageNav.tsx': { button: 3 },
+  'components/ViewerPageNav.tsx': { button: 2 },
   'components/ViewerReading.tsx': { button: 10 },
   'components/ViewerShareMenu.tsx': { button: 4, input: 3 },
   'src/auth/login-pages.tsx': { button: 1 },
