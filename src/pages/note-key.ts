@@ -12,7 +12,9 @@ export const NOTE_KEY_SOURCE = `
     !event.altKey && !event.ctrlKey && !event.metaKey && !event.repeat && !event.isComposing &&
     (/^[ -~]$/.test(event.key) ? event.key.toLowerCase() === 'm' : event.code === 'KeyM')
 
-  // Whether what is typed there is text. An element as { tag, editable }.
-  const isWrittenIn = (element) =>
-    element.editable || ['input', 'textarea', 'select'].includes(element.tag)
+  // Where a key is not for the viewer: in a field, and in what the slides have opened
+  // over themselves.
+  const OPENED = 'dialog, [popover], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]'
+  const isTheirs = (element) =>
+    element.isContentEditable === true || element.closest('input, textarea, select, ' + OPENED) !== null
 `

@@ -38,6 +38,7 @@ function page() {
     dataset: {},
   } as unknown as HTMLIFrameElement
   const button = {}
+  Object.assign(document, { activeElement: frame })
   const bring = vi.fn()
   const deafen = hearNoteKey(button as unknown as HTMLElement, frame, bring)
   return {
@@ -118,6 +119,10 @@ test('F48-AC148: Given another window, another site, or slides that say it by th
   pass({ data: null })
   pass({ data: { type: 'slide:page', page: 2 } })
   activation.isActive = false
+  pass()
+  activation.isActive = true
+  // Their reader has gone on to a menu of the page.
+  Object.assign(document, { activeElement: {} })
   pass()
   expect(bring).not.toHaveBeenCalled()
 })

@@ -40,7 +40,9 @@ export function hearNoteKey(
     if (!frame || source !== frame.contentWindow) return
     if (origin !== new URL(frame.dataset.origin ?? frame.src).origin) return
     if (data?.type !== NOTE_KEY_TYPE) return
-    // Slides may say so at any time. It counts for a reader who has just done something.
+    // Slides may say so at any time. It counts for a reader who is in them, and has just
+    // done something.
+    if (document.activeElement !== frame) return
     if (navigator.userActivation?.isActive !== false) act()
   }
   document.addEventListener('keydown', pressed)

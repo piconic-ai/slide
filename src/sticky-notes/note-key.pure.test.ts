@@ -4,10 +4,13 @@ import { asksForNote } from './note-key'
 
 // The text that the script of the slides holds, run with plain values.
 const inSlides = new Function(
-  `${NOTE_KEY_SOURCE}; return { asksForNote, isWrittenIn }`,
+  `${NOTE_KEY_SOURCE}; return { asksForNote, isTheirs }`,
 )() as {
   asksForNote: typeof asksForNote
-  isWrittenIn: (element: { tag: string; editable: boolean }) => boolean
+  isTheirs: (element: {
+    isContentEditable: boolean
+    closest: (selector: string) => object | null
+  }) => boolean
 }
 
 const key = (given: Partial<KeyboardEvent>) => ({
@@ -43,10 +46,22 @@ test.each([
   },
 )
 
-test('F48-AC148: Given a field in the slides, When a key is pressed there, Then it is a letter, and nowhere else', () => {
-  const { isWrittenIn } = inSlides
-  for (const tag of ['input', 'textarea', 'select'])
-    expect(isWrittenIn({ tag, editable: false })).toBe(true)
-  expect(isWrittenIn({ tag: 'code', editable: true })).toBe(true)
-  expect(isWrittenIn({ tag: 'body', editable: false })).toBe(false)
-})
+test.each([
+  ['input', true],
+  ['textarea', true],
+  ['select', true],
+  ['dialog', true],
+  ['[popover]', true],
+  ['[role="dialog"]', true],
+  ['[role="menu"]', true],
+  ['section', false],
+])(
+  'F48-AC148: Given a key that is pressed in the slides within %s, When it is told whose it is, Then that of a field or of something open is theirs: %s',
+  (around, isTheirs) => {
+    const closest = (selector: string) =>
+      selector.split(', ').includes(around) ? {} : null
+    const { isTheirs: tell } = inSlides
+    expect(tell({ isContentEditable: false, closest })).toBe(isTheirs)
+    expect(tell({ isContentEditable: true, closest })).toBe(true)
+  },
+)
