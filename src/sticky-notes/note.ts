@@ -33,7 +33,12 @@ const changes = {
 }
 /** One of them at least: a patch that changes nothing is none. */
 export const updateStickyNoteSchema = z.union([
-  z.strictObject({ ...changes, note: noteText }),
+  z.strictObject({
+    ...changes,
+    note: noteText,
+    /** The memo that was changed. Another one is not written over (F48-AC140). */
+    was: z.string().max(10_000).optional(),
+  }),
   z.strictObject({ ...changes, color: stickyColorSchema }),
   z.strictObject({ ...changes, marked: z.boolean() }),
 ])

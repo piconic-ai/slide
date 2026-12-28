@@ -40,7 +40,7 @@ export function createCardMemo<Timer>(deps: {
   let isOut = false
   let kept: ViewerNote | null = null
   /** The note of the card, and what was written on it, once it was deleted elsewhere. */
-  let taken: { note: ViewerNote; text: string } | null = null
+  let taken: { note: ViewerNote; text: string; isKept: boolean } | null = null
   /** The service has no note for the memo any more, and nothing was written since. */
   let isLost = false
   let pause: Timer | undefined
@@ -139,15 +139,11 @@ export function createCardMemo<Timer>(deps: {
     deps.memo.set(text)
     deps.say(null)
   }
-  /** Shows the note that the card is for by now, with what was written on it. */
-  function catchUp(back: typeof taken) {
-    const own = kept ?? back?.note
+  /** Shows the note that the card is for by now. */
+  function catchUp(back: ViewerNote | null) {
+    const own = kept ?? back
     const now = (own && deps.now(own.id)) ?? deps.there(page) ?? null
-    if (now?.id === kept?.id && now?.note === kept?.note) return
-    // Another tab may have written on it since it was taken from the card.
-    const isSame = back?.note.id === now?.id && back?.note.note === now?.note
-    begin(now, isSame ? back?.text : undefined)
-    if (!isKept()) void keep()
+    if (now?.id !== kept?.id || now?.note !== kept?.note) begin(now)
   }
 
   return {
@@ -182,14 +178,19 @@ export function createCardMemo<Timer>(deps: {
       if (!isOut) return
       if (kept && isRemoved(kept.id)) {
         deps.cancel(pause)
-        const had = { note: kept, text: deps.memo.get() }
+        const had = { note: kept, text: deps.memo.get(), isKept: isKept() }
         begin(null)
         taken = had
         return
       }
       // What was written here and is not kept, or is on its way, stays.
       if (kept ? running || !isKept() : deps.memo.get()) return
-      catchUp(taken && !isRemoved(taken.note.id) ? taken : null)
+      const back = taken && !isRemoved(taken.note.id) ? taken : null
+      if (!back || back.isKept) return catchUp(back?.note ?? null)
+      // What was written on it goes on as a change of the memo it was written on. The
+      // service says so if that is another one by now (F48-AC140).
+      begin(back.note, back.text)
+      void keep()
     },
     dispose: () => deps.cancel(pause),
   }

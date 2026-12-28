@@ -44,6 +44,7 @@ export const stickyText = messages({
     forbidden: 'このアカウントでは、付箋を貼れません。',
     changeForbidden: 'このアカウントでは、付箋を変更できません。',
     gone: 'この付箋は、すでに削除されています。',
+    there: 'ほかの画面で書いたメモがあったので、上に足しました。',
   },
   en: {
     actions: 'Note actions',
@@ -87,5 +88,6 @@ export const stickyText = messages({
     forbidden: 'This account cannot stick notes.',
     changeForbidden: 'This account cannot change notes.',
     gone: 'This note was already deleted.',
+    there: 'You had written another memo here. It is above this one.',
   },
 })

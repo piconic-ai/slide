@@ -43,10 +43,12 @@ export const noteNow = (viewer: Viewer, id: string) => ask(viewer, { id })
 export const tellGone = (viewer: Viewer, id: string) =>
   viewer?.dispatchEvent(new CustomEvent('sticky-note-gone', { detail: { id } }))
 
-/** Keeps what was written, unless a new note would replace the one of its page. */
+/** What was sent and got no answer. The service may have kept it all the same. */
+const unanswered = new Set<string>()
+
+/** Keeps what was written, unless the service has a memo that nobody saw here. */
 export async function keepNote(
   target: Target,
-  viewer: Viewer,
   deletes: Pick<
     ReturnType<typeof pendingDeletes>,
     'pendingOnPage' | 'commitNow'
@@ -54,50 +56,63 @@ export async function keepNote(
   sheet: OpenSheet,
   text: string,
 ): Promise<SheetResult> {
-  if (sheet.kind === 'edit') return saveSheet(target, sheet, text)
-  // What is being deleted there would take the new one along.
-  const going = deletes.pendingOnPage(sheet.page)
+  // What is being deleted on the page is there until it is gone.
+  const going = sheet.kind === 'new' && deletes.pendingOnPage(sheet.page)
   if (going) await deletes.commitNow(going.id)
-  // It may be back, or another one there by now.
-  const note = noteThere(viewer, sheet.page)
-  return note ? { kind: 'there', note } : saveSheet(target, sheet, text)
+  const result = await saveSheet(target, sheet, text)
+  if (result.kind === 'failed') unanswered.add(text)
+  if (result.kind !== 'there' || !unanswered.has(result.note.note))
+    return result
+  // That one is from here, and only the answer to it was lost.
+  const { id, page, note } = result.note
+  return saveSheet(target, { kind: 'edit', id, page, was: note }, text)
 }
 
-/** Keeps what the sheet says: a new note, or the memo of one that is there. */
-export async function saveSheet(
+/** What the service is asked: a new note, or another memo for one that is there. */
+function requestOf(
   { endpoint, externalKey }: Target,
   sheet: OpenSheet,
   note: string,
-): Promise<SheetResult> {
-  const isNew = sheet.kind === 'new'
-  const body = isNew
-    ? externalKey === undefined
+) {
+  if (sheet.kind === 'edit')
+    return {
+      method: 'PATCH',
+      url: routeOf('PATCH /api/sticky-notes/:id', { params: { id: sheet.id } }),
+      body: { note, was: sheet.was },
+    }
+  const body =
+    externalKey === undefined
       ? { note, page: sheet.page }
       : { note, key: externalKey }
-    : { note }
+  return { method: 'POST', url: endpoint, body }
+}
+
+/** Keeps what the sheet says. */
+export async function saveSheet(
+  target: Target,
+  sheet: OpenSheet,
+  note: string,
+): Promise<SheetResult> {
+  const { method, url, body } = requestOf(target, sheet, note)
   try {
-    const response = await fetch(
-      isNew
-        ? endpoint
-        : routeOf('PATCH /api/sticky-notes/:id', { params: { id: sheet.id } }),
-      {
-        method: isNew ? 'POST' : 'PATCH',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(PATIENCE_MS),
-      },
-    )
+    const response = await fetch(url, {
+      method,
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(PATIENCE_MS),
+    })
     if (response.status === 401) return { kind: 'login' }
     if (response.status === 403) return { kind: 'forbidden' }
-    if (response.status === 404 && !isNew) return { kind: 'gone' }
-    if (response.ok) {
+    if (response.status === 404 && sheet.kind === 'edit')
+      return { kind: 'gone' }
+    if (response.ok || response.status === 409) {
       const kept: { note?: unknown } = await response.json()
-      const [saved] = readViewerNotes(
+      const [there] = readViewerNotes(
         { notes: [kept.note] },
-        externalKey !== undefined,
+        target.externalKey !== undefined,
       )
-      if (saved) return { kind: 'saved', note: saved }
+      if (there) return { kind: response.ok ? 'saved' : 'there', note: there }
     }
   } catch {
     // What was written stays on the sheet, to be sent again.

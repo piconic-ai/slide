@@ -161,7 +161,7 @@ test.each([
   },
 )
 
-test('F48-AC108: Given a page that has got a note meanwhile, When a new memo is to be kept there, Then both are on the sheet to be seen, and are kept in that note', async () => {
+test('F48-AC140: Given a page that has got a note meanwhile, When a new memo is to be kept there, Then both are on the sheet to be seen, which says why, and are kept in that note', async () => {
   const s = sheetOn()
   s.press()
   s.write('Another ')
@@ -170,7 +170,9 @@ test('F48-AC108: Given a page that has got a note meanwhile, When a new memo is 
   expect(s.sheet()).toEqual({ kind: 'edit', id: 'a', page: 3, was: 'Memo' })
   expect(s.text()).toBe('Memo\nAnother')
   expect(s.seen.saved).not.toHaveBeenCalled()
+  expect(s.seen.error).toHaveBeenLastCalledWith('there')
   await s.press()
+  expect(s.seen.error).toHaveBeenLastCalledWith(null)
   expect(s.save).toHaveBeenLastCalledWith(
     { kind: 'edit', id: 'a', page: 3, was: 'Memo' },
     'Memo\nAnother',

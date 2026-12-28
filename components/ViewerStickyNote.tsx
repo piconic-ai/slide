@@ -126,7 +126,6 @@ export function ViewerStickyNote(props: {
     save: (open, text) =>
       keepNote(
         { endpoint: props.endpoint, externalKey: props.externalKey },
-        viewer(),
         pendingDeletes(deleteStickyNote),
         open,
         text,

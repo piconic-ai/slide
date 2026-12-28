@@ -13,9 +13,10 @@ export type SheetError =
   | 'forbidden'
   | 'changeForbidden'
   | 'gone'
+  | 'there'
 export type SheetResult =
   | Readonly<{ kind: 'saved'; note: ViewerNote }>
-  /** Nothing was sent: the page has a note already, which a new one would replace. */
+  /** Nothing was kept: another memo is there, which this one would replace. */
   | Readonly<{ kind: 'there'; note: ViewerNote }>
   | Readonly<{ kind: 'login' | 'forbidden' | 'gone' | 'failed' }>
 
@@ -114,7 +115,8 @@ export function createNoteSheet<Timer>(deps: {
         // Both are on the sheet now, for its reader to see before they are kept.
         const { id, page, note } = result.note
         const both = `${note}\n${deps.memo.get().trim()}`
-        return take({ kind: 'edit', id, page, was: note }, both)
+        take({ kind: 'edit', id, page, was: note }, both)
+        return deps.showError('there')
       }
       case 'login':
         return deps.login()

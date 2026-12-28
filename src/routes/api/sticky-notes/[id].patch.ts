@@ -11,6 +11,7 @@ import {
   invalid,
   now,
   notFound,
+  statusOf,
 } from '../../../sticky-notes/shared-routes'
 
 export default defineHandler({
@@ -28,5 +29,6 @@ export default defineHandler({
     now: now(),
   })
   if (!note) throw new HTTPException(404, { res: c.json(notFound, 404) })
+  c.status(statusOf(note, body.data.note))
   return { note }
 })

@@ -129,7 +129,6 @@ test('F48-AC108: Given the slides on page five, When the button is pressed, a me
   await vi.waitFor(() => expect(saved).toHaveBeenCalledOnce())
   expect(keepNote).toHaveBeenCalledExactlyOnceWith(
     { endpoint: '/notes', externalKey: undefined },
-    viewer,
     deletes,
     { kind: 'new', page: 5 },
     'A memo',
@@ -151,7 +150,6 @@ test('F48-AC104, F48-AC105: Given slides of another site, or some that do not te
     await vi.waitFor(() =>
       expect(keepNote).toHaveBeenLastCalledWith(
         expect.objectContaining(given),
-        expect.anything(),
         deletes,
         { kind: 'new', page },
         'A memo',
@@ -260,7 +258,7 @@ test('F48-AC108: Given slides that tell their page after the sheet came out, Whe
   field.value = 'A memo'
   press()
   await vi.waitFor(() => expect(keepNote).toHaveBeenCalledOnce())
-  expect(vi.mocked(keepNote).mock.lastCall!.slice(3)).toEqual([
+  expect(vi.mocked(keepNote).mock.lastCall!.slice(2)).toEqual([
     { kind: 'new', page: 1 },
     'A memo',
   ])

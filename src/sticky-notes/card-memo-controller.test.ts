@@ -16,17 +16,22 @@ const noteOf = (note: string, id = 'a'): ViewerNote => ({
 
 const idOf = (sheet: OpenSheet) => (sheet.kind === 'edit' ? sheet.id : 'new')
 
-/** The card open on page nine, over a service that keeps what it is sent. */
+/**
+ * The card open on page nine, over a service that keeps what it is sent, but for a memo
+ * that another tab has written.
+ */
 function card(there?: ViewerNote) {
   let text = ''
   const removed = new Set<string>()
   /** The notes beside the slides. */
   const beside = new Map(there && [[there.id, there]])
   const save = vi.fn(
-    async (sheet: OpenSheet, note: string): Promise<SheetResult> => ({
-      kind: 'saved',
-      note: noteOf(note, idOf(sheet)),
-    }),
+    async (sheet: OpenSheet, note: string): Promise<SheetResult> => {
+      const now = sheet.kind === 'edit' ? beside.get(sheet.id) : undefined
+      return now && sheet.kind === 'edit' && now.note !== sheet.was
+        ? { kind: 'there', note: now }
+        : { kind: 'saved', note: noteOf(note, idOf(sheet)) }
+    },
   )
   const deps = {
     memo: {
@@ -259,16 +264,40 @@ test('F48-AC119: Given a note that was deleted beside the slides and had back, W
   expect(c.deps.save).not.toHaveBeenCalled()
 })
 
-test('F48-AC119: Given a note that was deleted beside the slides, When another tab writes on it before it is had back, Then the card has it as it is there', async () => {
+test('F48-AC119, F48-AC140: Given a note that was deleted beside the slides, When another tab writes on it before it is had back, Then the card has it as it is there, and after that what was written here and not kept', async () => {
+  const kept = card(noteOf('Memo'))
+  const changed = card(noteOf('Memo'))
+  changed.write('Memo, changed')
+  for (const c of [kept, changed]) {
+    c.beside('a', true)
+    c.elsewhere('a', 'Of another tab')
+    expect(c.text()).toBe('')
+    c.beside('a', false)
+    await c.keep()
+  }
+  expect(kept.text()).toBe('Of another tab')
+  expect(kept.deps.save).not.toHaveBeenCalled()
+  expect(changed.text()).toBe('Of another tab\nMemo, changed')
+  expect(changed.sent()).toEqual([
+    ['a', 'Memo, changed'],
+    ['a', 'Of another tab\nMemo, changed'],
+  ])
+})
+
+test('F48-AC140: Given a memo that does not fit, When another tab writes on its note, and that is deleted beside the slides and had back, Then all that was written is still on the card, and goes with the other once it fits', async () => {
   const c = card(noteOf('Memo'))
-  c.write('Memo, changed')
-  c.beside('a', true)
+  c.write('a'.repeat(301))
+  await c.keep()
   c.elsewhere('a', 'Of another tab')
-  expect(c.text()).toBe('')
+  c.beside('a', true)
   c.beside('a', false)
-  expect(c.text()).toBe('Of another tab')
-  await c.close()
+  await c.keep()
+  expect(c.text()).toBe('a'.repeat(301))
+  expect(c.says()).toBe('tooLong')
   expect(c.deps.save).not.toHaveBeenCalled()
+  c.write('Short')
+  await c.keep()
+  expect(c.text()).toBe('Of another tab\nShort')
 })
 
 test('F48-AC124: Given a memo that is not kept yet, or on its way, When its note is another one by now, Then what is written stays on the card', async () => {

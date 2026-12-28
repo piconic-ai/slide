@@ -153,10 +153,16 @@ test('F48-AC105 F48-AC137 F48-AC14 F48-AC15 F48-AC28 F48-AC93 Given a listed sou
   expect((await request(view, reader)).headers.get('Location')).toBe(author)
   await controls(author)
   await holdsNote(author)
-  const updated = await post(source, {
-    note: 'revised reader memo',
-    color: 'green',
-  })
+  // One of the other entrance is there, and is not written over (F48-AC140).
+  const again = await post(source, { note: 'another memo' })
+  expect(again.status).toBe(409)
+  expect(await again.json()).toEqual({ note: original })
+  const updated = await request(
+    '/api/sticky-notes/' + original.id,
+    reader,
+    'PATCH',
+    { note: 'revised reader memo', was: 'reader memo', color: 'green' },
+  )
   expect(updated.status).toBe(200)
   for (const key of [source, variant]) {
     const response = await getNotes(key)

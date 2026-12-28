@@ -196,7 +196,7 @@ const document = {
 const again = { ...creation, id: 'second', input: { ...input, note: 'more' } }
 const saveTwice = async () => {
   await createStickyNote(database, creation)
-  await createStickyNote(database, { ...again, now: 20 })
+  const second = await createStickyNote(database, { ...again, now: 20 })
   for (const [id, note] of [
     ['first', 'diagram'],
     ['second', 'more'],
@@ -209,25 +209,38 @@ const saveTwice = async () => {
       { note, color: 'red' },
       10,
     )
-  return Promise.all([
-    listStickyNotesOfDeck(database, listing),
-    listExternalNotes(database, owner.userId, document.url),
-  ])
+  return {
+    second,
+    onPage: await listStickyNotesOfDeck(database, listing),
+    elsewhere: await listExternalNotes(database, owner.userId, document.url),
+  }
 }
 
-test('F48-AC4, F48-AC14: Given a note on a page and one on an external slide, when each is saved there again, then the one note is changed', async () => {
-  const [onPage, elsewhere] = await saveTwice()
-  expect(onPage).toMatchObject([
-    { id: 'first', note: 'more', createdAt: 10, updatedAt: 20 },
-  ])
-  expect(elsewhere).toMatchObject([{ id: 'first-elsewhere', note: 'more' }])
+test('F48-AC140: Given a note on a page and one on an external slide, when another is stuck there, then the first stays as it is, and comes back', async () => {
+  const { second, onPage, elsewhere } = await saveTwice()
+  expect(second).toMatchObject({ id: 'first', note: 'diagram', updatedAt: 10 })
+  expect(onPage).toEqual([second])
+  expect(elsewhere).toMatchObject([{ id: 'first-elsewhere', note: 'diagram' }])
+})
+
+test('F48-AC140: Given a memo that was written elsewhere since, when the one of before is changed, then the newer stays, and the same memo may come twice', async () => {
+  const original = await createStickyNote(database, creation)
+  const write = (note: string, was: string, now: number) =>
+    updateStickyNote(database, { ...owner, patch: { note, was }, now })
+  const newer = { ...original, note: 'newer', updatedAt: 20 }
+  expect(await write('newer', 'diagram', 20)).toStrictEqual(newer)
+  expect(await write('older', 'diagram', 30)).toStrictEqual(newer)
+  expect(await listStickyNotesOfDeck(database, listing)).toStrictEqual([newer])
+  // Its first answer was lost.
+  expect(await write('newer', 'diagram', 40)).toMatchObject({ note: 'newer' })
+  expect(await write('last', 'newer', 50)).toMatchObject({ note: 'last' })
 })
 
 test('F48-AC8: Given a note of Alice, when Bob saves one under its id, then hers is not changed', async () => {
   const original = await createStickyNote(database, creation)
   await expect(
     createStickyNote(database, { ...again, id: owner.id, userId: 'bob' }),
-  ).rejects.toThrow('neither added nor changed')
+  ).rejects.toThrow('neither added nor found')
   expect(await listStickyNotesOfDeck(database, listing)).toEqual([original])
 })
 
@@ -245,7 +258,8 @@ test('F48-AC101: Given a database that no longer keeps one note a page, when a n
   expect(kept).toHaveLength(2)
   for (const name of names) await database.prepare(`DROP INDEX ${name}`).run()
   try {
-    const [onPage, elsewhere] = await saveTwice()
+    const { second, onPage, elsewhere } = await saveTwice()
+    expect(second).toMatchObject({ id: 'second', note: 'more' })
     expect(onPage.map(({ note }) => note)).toEqual(['diagram', 'more'])
     expect(elsewhere.map(({ note }) => note)).toEqual(['diagram', 'more'])
   } finally {
