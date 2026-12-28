@@ -124,6 +124,11 @@ test('F48-AC150, F48-AC151: Given the button in each language, When it is drawn,
     const button = /<button[^>]*sticky-trigger.*?<\/button>/s.exec(
       draw({ lang }).html,
     )![0]
+    const [, before] = /^<button[^>]*>(.*?)<span class="visually-hidden"/s.exec(
+      button,
+    )!
+    expect(before).toContain('class="sticky-mark"')
+    expect(before!.replace(/<[^>]*>/g, '').trim()).toBe('')
     expect(button).toMatch(
       new RegExp(`<span class="visually-hidden"[^>]*>${name}</span>`),
     )
