@@ -108,7 +108,7 @@ function connect(
   vi.useFakeTimers()
   const stop = vi.fn()
   vi.mocked(watchViewerNotes).mockReturnValue({
-    find: () => note,
+    find: (id: string) => (id === note.id ? note : undefined),
     on: (page) => (page === note.page ? note : undefined),
     mark: vi.fn(),
     settleMark: vi.fn(),
@@ -275,17 +275,21 @@ test('F48-AC137: Given the sheet, When it comes out and goes away, Then the note
   expect(show.writing.mock.calls).toEqual([[true], [false]])
 })
 
-test('Given a page that has a note, When the sheet asks for it, Then it gets that one, and none for another page or once the page has ended', () => {
+test('Given a page that has a note, When the sheet asks for it, or the card for its own, Then it gets that one, and none for another or once the page has ended', () => {
   const { connection, viewer } = connect('/@owner/talk')
-  const ask = (page: number | null) => {
-    const detail: NoteAsked = { page }
+  const ask = (detail: NoteAsked) => {
     viewer.dispatchEvent(new CustomEvent('sticky-note-ask', { detail }))
     return detail.note
   }
-  expect(ask(9)).toBe(note)
-  expect(ask(8)).toBeUndefined()
+  for (const [of, other] of [
+    [{ page: 9 }, { page: 8 }],
+    [{ id: 'a' }, { id: 'b' }],
+  ] as const) {
+    expect(ask({ ...of })).toBe(note)
+    expect(ask({ ...other })).toBeUndefined()
+  }
   connection.dispose()
-  expect(ask(9)).toBeUndefined()
+  expect(ask({ page: 9 })).toBeUndefined()
 })
 
 test('F48-AC136: Given the card of the last page, When it opens and closes, Then the notes hear of it, until the page ends', () => {

@@ -106,7 +106,7 @@ function pageWith(note: string | null) {
   const viewer = new EventTarget()
   viewer.addEventListener('sticky-note-ask', (event) => {
     const { detail } = event as CustomEvent<NoteAsked>
-    if (note !== null && detail.page === 3)
+    if (note !== null && 'page' in detail && detail.page === 3)
       detail.note = { id: 'old', page: 3, note, marked: true, createdAt: 1 }
   })
   const deletes = { pendingOnPage: vi.fn(), commitNow: vi.fn() }

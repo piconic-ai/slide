@@ -26,15 +26,18 @@ const PATIENCE_MS = 15_000
 type Target = Readonly<{ endpoint: string; externalKey?: string | undefined }>
 type Viewer = EventTarget | null | undefined
 
-/**
- * The note that a page has already, while it holds no more than one (#1670). The notes
- * beside the slides know.
- */
-export function noteThere(viewer: Viewer, page: number | null) {
-  const detail: NoteAsked = { page }
+/** Asks the notes beside the slides, which know them all. */
+function ask(viewer: Viewer, detail: NoteAsked) {
   viewer?.dispatchEvent(new CustomEvent('sticky-note-ask', { detail }))
   return detail.note
 }
+
+/** The note that a page has already, while it holds no more than one (#1670). */
+export const noteThere = (viewer: Viewer, page: number | null) =>
+  ask(viewer, { page })
+
+/** A note as it is by now, if it is still there. */
+export const noteNow = (viewer: Viewer, id: string) => ask(viewer, { id })
 
 /** Tells the notes beside the slides that the service does not know one any more. */
 export const tellGone = (viewer: Viewer, id: string) =>
