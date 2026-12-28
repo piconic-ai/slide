@@ -15,7 +15,7 @@ import { deckSlugSchema } from '../decks/deck-id'
 import { notMutedBy } from '../mutes/store'
 import { notHidden } from '../publication/takedown-store'
 import { handleSchema } from './handle'
-import type { ViewerEvent } from './viewer-events-frame'
+import type { ViewerEvent } from './viewer-event'
 import { SECTION_TALKS, type TalksRead } from './viewer-talks'
 
 /**

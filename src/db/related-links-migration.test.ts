@@ -42,7 +42,7 @@ test('F27-AC7: Given the table, When a title is empty or has 101 characters, The
   await orm.insert(relatedLinks).values(row({ title: 'あ'.repeat(100) }))
 })
 
-test('F27-AC2: Given a deck with a link at a position, When another link takes the same position, Then the table refuses it', async () => {
+test('F27-AC93: Given a deck with a link at a position, When another link takes the same position, Then the table refuses it', async () => {
   await orm.insert(relatedLinks).values(row())
   await expect(orm.insert(relatedLinks).values(row())).rejects.toThrow()
 })
@@ -53,7 +53,7 @@ test('F27-AC13: Given a link, When it names a deck that does not exist, Then the
   ).rejects.toThrow()
 })
 
-test('F27-AC39: Given the table, When a link has no title, Then the table keeps it, and an empty or 101-character title is still refused', async () => {
+test('F27-AC95: Given the table, When a link has no title, Then the table keeps it, and an empty or 101-character title is still refused', async () => {
   await orm.insert(relatedLinks).values(row({ title: null }))
   expect((await orm.select().from(relatedLinks).all())[0]?.title).toBeNull()
   await expect(

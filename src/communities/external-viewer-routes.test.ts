@@ -160,7 +160,7 @@ test('F46-AC14: Given a Speaker Deck listing without a player, When opened, Then
   }
 })
 
-test('F47-AC64, F50-AC3, F50-AC4, F52-AC4: Given an external talk and translation switched on, When its viewer is opened in Japanese and in English, Then the page has the colours of its address, the presenter’s name without a link and no marks but the note, no translation notice and no way back to an original language', async () => {
+test('F47-AC65, F50-AC3, F50-AC4, F52-AC4: Given an external talk and translation switched on, When its viewer is opened in Japanese and in English, Then the page has the colours of its address, the presenter’s name without a link, the meeting under it and no marks but the note, no translation notice and no way back to an original language', async () => {
   const bindings = {
     ...env,
     TRANSLATION_LIMITS: {
@@ -209,7 +209,10 @@ test('F47-AC64, F50-AC3, F50-AC4, F52-AC4: Given an external talk and translatio
     expect(html).toContain(`<body data-colours="${its}">`)
     const presenter = viewerAuthorIn(html)
     expect(presenter).toContain('<span>Hanako Yamada</span>')
-    expect(presenter).not.toContain('<a')
+    // The meeting is the one link there. Its page has no heading yet (F45-AC64).
+    expect(presenter.match(/<a\b[^>]*>/g)).toEqual([
+      '<a class="author-event" href="/link/events.openwebconf.org/2026" title="events.openwebconf.org">',
+    ])
     expect(html).toContain('sticky-trigger')
     expect(html).not.toContain('share-menu')
     expect(html).not.toContain('class="action-menu more-menu"')

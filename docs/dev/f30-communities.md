@@ -125,7 +125,7 @@ F30-AC87 の予約語は、`GITHUB_RESERVED_OWNERS`(`src/communities/github-rese
 - Luma: 配信に並ぶイベントの鍵(`community_feed_events.event_key`)が `events.key` と一致すれば入る。作業 L は、`listFeedLinks` でカレンダーの一覧を読み、`addFeedEvents(db, { linkId, keys, now })` で鍵を入れる。鍵は `eventRefOf(url).key`。スライドがまだ無いイベントの鍵も入れてよい(後から関連リンクが保存されたときに入る)。配信から消えた鍵は外さない(D-68)。
 - 紐づけ用リンクを外すと(`replaceCommunityLinks`)、そのリンクの行と、Luma ならその配信の鍵が消え、そのリンクで入っていたリンクが外れる(F30-AC66)。
 
-1 つのイベントが 2 つ以上のコミュニティに入ることがある(グループの違うリンクが混ざった connpass のイベント)。リンクのページの頭と、viewer のイベントの行のコミュニティには、紐づけ用リンクがいちばん先に足されたコミュニティを出す(`listEventCommunities`、`findLinkCommunity`。`src/communities/event-communities-store.ts`)。
+1 つのイベントが 2 つ以上のコミュニティに入ることがある(グループの違うリンクが混ざった connpass のイベント)。リンクのページの頭と、viewer の関連リンクの行のコミュニティには、紐づけ用リンクがいちばん先に足されたコミュニティを出す(`listEventCommunities`、`findLinkCommunity`。`src/communities/event-communities-store.ts`)。
 
 ## 管理者の判定
 
@@ -157,7 +157,7 @@ F30-AC87 の予約語は、`GITHUB_RESERVED_OWNERS`(`src/communities/github-rese
 ## ロゴとカバー画像の見た目
 
 - カバー画像は、アップロードした画像があるときだけ、コミュニティのページの名前の上に出す(`communityCover`、`src/communities/community-page.tsx`)。編集のページにも、いまの画像が出る。どちらの画像にも `referrerpolicy="no-referrer"` が付く。
-- ロゴは、`logoInput`(`src/communities/logo.tsx`)が、アップロードしたロゴの URL か頭文字かを選んで props にし、`CommunityLogo`(`components/CommunityLogo.tsx`)が描く。コミュニティのページ、`/communities` の一覧、集まりのページ、お知らせ、viewer のイベントの行は、どれも `logoInput` を使う。プロフィールのコミュニティのタブは、名前のポスターなので、ロゴを出さない。
+- ロゴは、`logoInput`(`src/communities/logo.tsx`)が、アップロードしたロゴの URL か頭文字かを選んで props にし、`CommunityLogo`(`components/CommunityLogo.tsx`)が描く。コミュニティのページ、`/communities` の一覧、集まりのページ、お知らせは、どれも `logoInput` を使う。プロフィールのコミュニティのタブは、名前のポスターなので、ロゴを出さない。
 - ロゴの頭文字は、名前の最初の 1 文字(書記素)を大文字にして、灰色の地に黒で出す(F30-AC100)。
 
 ## 削除
