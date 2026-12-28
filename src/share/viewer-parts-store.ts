@@ -11,7 +11,7 @@ import { listDeckEvents } from '../events/store'
 
 /**
  * A related link as the viewer shows it: with the path of the page of links
- * its slide is listed on. Only links with a pagePath can carry a community (F45-AC47).
+ * its slide is listed on. Only links with a pagePath can carry a community (F45-AC62).
  */
 export type ViewerLink = StoredLink &
   (

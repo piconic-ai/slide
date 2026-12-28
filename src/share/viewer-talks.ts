@@ -4,7 +4,7 @@ import type { ShownSlide } from '../site/shown-slide'
 import type { Handle } from './handle'
 import { sharePath } from './path'
 import type { ViewerCitations } from './viewer-citations'
-import type { ViewerEvent } from './viewer-events-frame'
+import type { ViewerEvent } from './viewer-event'
 
 /** How many cards a section of other talks shows at most (D-56). */
 export const SECTION_TALKS = 8

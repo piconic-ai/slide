@@ -5,7 +5,7 @@ import { headingOf } from '../links/link-heading'
 import type { ShownSlide } from '../site/shown-slide'
 import { messages, type Lang } from '../site/i18n'
 import { nameWidth } from '../site/name-width'
-import { eventHref } from './viewer-events-frame'
+import { eventHref } from './viewer-event'
 import type { ViewerTalks } from './viewer-talks'
 
 const text = messages({

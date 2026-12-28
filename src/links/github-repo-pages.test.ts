@@ -57,26 +57,26 @@ async function viewerLinks() {
 }
 
 test.each([repo, 'https://www.GitHub.com/KFLY8/Slide/?tab=readme-ov-file'])(
-  'F30-AC94: F45-AC45: Given a held repository written as %s on one author’s slide, When the viewer opens, Then one card names the community and leads to the link page',
+  'F30-AC103: F45-AC61: Given a held repository written as %s on one author’s slide, When the viewer opens, Then one row names the community and leads to the link page',
   async (url) => {
     await add(url)
     await hold()
     const section = await viewerLinks()
     expect(section.match(/<a\b[^>]*>/g)).toEqual([
-      `<a class="related-link-card" href="${linkPagePath(url)}" title="Readers Project">`,
+      `<a class="related-link" href="${linkPagePath(url)}">`,
     ])
-    expect(section).toMatch(/>Readers<[^]*>Project<[^]*<\/a>/)
+    expect(section).toMatch(/>Project<[^]*>Readers</)
   },
 )
 
-test('F30-AC94: Given a repository held by no community, When the viewer opens, Then only the plain link appears', async () => {
+test('F30-AC103: Given a repository held by no community, When the viewer opens, Then only the plain link appears', async () => {
   await add()
   expect((await viewerLinks()).match(/<a\b[^>]*>/g)).toEqual([
     expect.stringContaining(`class="related-link" href="${repo}"`),
   ])
 })
 
-test('F30-AC94: F45-AC4: F45-AC55: Given a held repository on one author’s slide, When its link page opens, Then the line over its heading links to the community', async () => {
+test('F30-AC103: F45-AC4: F45-AC55: Given a held repository on one author’s slide, When its link page opens, Then the line over its heading links to the community', async () => {
   await add()
   await hold()
   expect(gatheringHead(await html(linkPagePath(repo)))).toMatchObject({
@@ -85,7 +85,7 @@ test('F30-AC94: F45-AC4: F45-AC55: Given a held repository on one author’s sli
   })
 })
 
-test('F30-AC90: Given an issue on a held repository, When the viewer opens, Then there is no community card or link page', async () => {
+test('F30-AC90: Given an issue on a held repository, When the viewer opens, Then neither the community nor a link page is there', async () => {
   const issue = repo + '/issues/1'
   await add(issue)
   await hold()

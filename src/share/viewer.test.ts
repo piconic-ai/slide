@@ -423,7 +423,7 @@ test('Given the same published version, when the reader opens its viewer twice, 
   expect(await listsAnchor()).toBe(await listsAnchor())
 })
 
-test('F03-AC263, F03-AC264, F03-AC267, F03-AC231: Given a public deck, When its viewer is opened, Then its author with the marks, the slides, the row of pages, the note, the title, the description and the places for citations come in that order, in the colours of the slides, which are not chosen here', async () => {
+test('F03-AC271, F03-AC272, F03-AC273, F03-AC231: Given a public deck, When its viewer is opened, Then its author with the marks, the slides, the row of pages, the note, the title, the description and the places for citations come in that order, in the colours of the slides, which are not chosen here', async () => {
   const id = await seedDeployment(db, 'talk')
   await act({ action: 'publish', deploymentId: id })
   await db
@@ -472,7 +472,7 @@ test('F03-AC263, F03-AC264, F03-AC267, F03-AC231: Given a public deck, When its 
   expect(page).not.toContain('class="langs"')
 })
 
-test('F03-AC263: Given a reader signed in as someone else, When the viewer is opened, Then the “more” menu leads to reporting and to muting the author', async () => {
+test('F03-AC271: Given a reader signed in as someone else, When the viewer is opened, Then the “more” menu leads to reporting and to muting the author', async () => {
   const id = await seedDeployment(db, 'talk')
   await act({ action: 'publish', deploymentId: id })
   const invited = withInvited(env)

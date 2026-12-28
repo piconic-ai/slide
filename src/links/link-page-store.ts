@@ -62,6 +62,7 @@ import {
   linkTargetOf,
   type LinkTarget,
 } from './link-address'
+import type { LinkKind } from './link'
 import {
   gatheredHeading,
   pageShown,
@@ -505,6 +506,7 @@ export async function readEventPageOf(
  */
 export type ShownLink = Readonly<{
   linkId: string
+  kind: LinkKind
   eventId: number | null
   path: string
   community: string | null
@@ -556,25 +558,12 @@ function pathOfKey(key: string, rows: readonly KeyRow[]): string | null {
   return shown ? routeOf('GET /link') + '/' + target.rest : null
 }
 
-/**
- * The external gatherings among the links that public slides alone did not
- * qualify. Read all of a deck's outstanding keys together (up to ten).
- */
-async function externalPaths(database: D1Database, missing: readonly string[]) {
-  const candidates = new Map<string, string>()
-  for (const key of missing) {
-    const target = linkTargetOf(key)
-    if (target.gatherKey !== key) continue
-    candidates.set(key, routeOf('GET /link') + '/' + target.rest)
-    // A root event's key drops the last slash; its page keeps that spelling.
-    if (target.eventKey && target.eventRest && target.eventKey !== key)
-      candidates.set(
-        target.eventKey,
-        routeOf('GET /link') + '/' + target.eventRest,
-      )
-  }
-  const shown = new Map<string, string>()
-  if (!candidates.size) return shown
+/** The keys, of some, that a community lists slides of other sites under. */
+async function keysWithExternalTalks(
+  database: D1Database,
+  keys: readonly string[],
+): Promise<ReadonlySet<string>> {
+  if (keys.length === 0) return new Set()
   const rows = await drizzle(database)
     .select({
       key: externalTalks.gather_key,
@@ -584,26 +573,60 @@ async function externalPaths(database: D1Database, missing: readonly string[]) {
     .from(externalTalks)
     .where(
       and(
-        inArray(externalTalks.gather_key, [...candidates.keys()]),
+        inArray(externalTalks.gather_key, [...keys]),
         listedStoredTalk(sql<string>`${externalTalks.gather_key}`),
       ),
     )
     .all()
-  for (const row of rows) {
-    const path = candidates.get(row.key)
-    if (!path || !readableMeetingTalk(row)) continue
-    const key = linkTargetOf(row.key).gatherKey
-    if (row.key !== key || !shown.has(key)) shown.set(key, path)
-  }
-  return shown
+  return new Set(rows.filter(readableMeetingTalk).map(({ key }) => key))
+}
+
+/** The pages that links of a key may have for slides of other sites, by the keys of those. */
+function externalPages(key: string): readonly (readonly [string, string])[] {
+  const target = linkTargetOf(key)
+  if (target.gatherKey !== key) return []
+  const link = routeOf('GET /link') + '/'
+  const page = [key, link + target.rest] as const
+  // A root event's key drops the last slash; its page keeps that spelling.
+  return target.eventKey && target.eventRest && target.eventKey !== key
+    ? [[target.eventKey, link + target.eventRest], page]
+    : [page]
+}
+
+type OwnLink = Readonly<{
+  key: string | null
+  /** Of the event it is of. */
+  eventKey: string | null
+  eventUrl: string | null
+}>
+
+/**
+ * The page of a link that no public slide shows, for slides of other sites alone
+ * (F45-AC39). An event has its own, with the `www.` it was written with, and else the
+ * one of the address in its compared form (F45-AC35). They are read all together.
+ */
+async function externalPagesOf(
+  database: D1Database,
+  links: readonly OwnLink[],
+) {
+  const pages = ({ key, eventKey, eventUrl }: OwnLink) => [
+    ...(eventKey && eventUrl
+      ? [[eventKey, eventPagePath(eventUrl)] as const]
+      : []),
+    ...(key ? externalPages(key) : []),
+  ]
+  const asked = new Set(links.flatMap(pages).map(([key]) => key))
+  const held = await keysWithExternalTalks(database, [...asked])
+  return (link: OwnLink) => pages(link).find(([key]) => held.has(key))?.[1]
 }
 
 /**
  * The related links of a deck whose page of links shows, whoever is looking
- * (F29-AC29, F29-AC30, F45-AC44, F45-AC45), each with the path of the page its slide
+ * (F29-AC29, F29-AC30, F45-AC65, F45-AC61), each with the path of the page its slide
  * is listed on: the links to an event with a public talk, this deck's or
  * another's, and the other links, on the page of the event with the same
- * address or on the page of their key (`pathOfKey`). The remaining keys can also be pages of external slides (F45-AC39).
+ * address or on the page of their key (`pathOfKey`). The page of a link that no public
+ * slide shows can still be there for slides on another site (F45-AC39).
  */
 export async function listShownLinks(
   database: D1Database,
@@ -613,12 +636,16 @@ export async function listShownLinks(
   const own = await db
     .select({
       linkId: relatedLinks.id,
+      kind: relatedLinks.kind,
       eventId: relatedLinkEvents.event_id,
+      eventKey: events.key,
+      eventUrl: events.url,
       key: relatedLinks.gather_key,
       community: linkCommunityName,
     })
     .from(relatedLinks)
     .leftJoin(relatedLinkEvents, eq(relatedLinkEvents.link_id, relatedLinks.id))
+    .leftJoin(events, eq(events.id, relatedLinkEvents.event_id))
     .where(eq(relatedLinks.deck_id, deckId))
     .all()
   const eventIds = own.map((link) => link.eventId).filter((id) => id !== null)
@@ -690,19 +717,20 @@ export async function listShownLinks(
       ),
     ]),
   )
-  const external = await externalPaths(
+  const pathOf = ({ eventId, key }: (typeof own)[number]) =>
+    eventId === null ? pathsOfKeys.get(key ?? '') : pathOfEvent.get(eventId)
+  const externalPageOf = await externalPagesOf(
     database,
-    [...keys].filter((key) => !pathsOfKeys.get(key)),
+    own.filter((link) => !pathOf(link)),
   )
-  return own.flatMap(({ linkId, eventId, key, community }) => {
-    const path =
-      eventId === null
-        ? (pathsOfKeys.get(key ?? '') ?? external.get(key ?? ''))
-        : pathOfEvent.get(eventId)
+  return own.flatMap((link) => {
+    const { linkId, kind, eventId, community } = link
+    const path = pathOf(link) ?? externalPageOf(link)
     return path
       ? [
           {
             linkId,
+            kind: eventId === null ? kind : 'event',
             eventId,
             path,
             community: eventId === null ? community : null,

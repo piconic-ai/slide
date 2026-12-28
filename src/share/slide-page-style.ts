@@ -41,7 +41,7 @@ const curveSteps = () =>
   }).join('\n  ')
 
 /**
- * The page of a slide (F03-AC229 to F03-AC239, F03-AC263 to F03-AC268): src/share/pages.tsx has its
+ * The page of a slide (F03-AC229 to F03-AC239, F03-AC265 to F03-AC274): src/share/pages.tsx has its
  * parts in the order they are read, and here they are laid out.
  *
  * Nothing on the way to the frames of the slides, the last-page card and full
@@ -177,11 +177,13 @@ export const slidePageStyle = html`<style>
   .slide-page > .viewer-author {
     --behind-words: var(--slide-author);
     --face: 64px;
+    --down: 50px;
+    --event-lines: 3;
     grid-area: author;
     position: absolute;
     /* Its menus open over the slides, and all that lies on them. */
     z-index: 6;
-    inset: 50px 12px auto var(--page-edge);
+    inset: var(--down) 12px auto var(--page-edge);
     display: grid;
     align-content: start;
     justify-items: start;
@@ -199,6 +201,39 @@ export const slidePageStyle = html`<style>
   }
   .slide-page > .viewer-author .author-link > span:last-child {
     background: var(--behind-words);
+  }
+  /* Where they spoke, right under their name. What can be pressed is 44px high with
+     the room before the marks. */
+  .slide-page > .viewer-author > .author-event {
+    box-sizing: border-box;
+    min-width: 44px;
+    min-height: 44px;
+    padding-bottom: 6px;
+    color: inherit;
+    font: var(--text-note) / 1.4 var(--font-sans);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    word-break: auto-phrase;
+    line-break: strict;
+  }
+  .slide-page > .viewer-author > .author-link ~ .author-event {
+    margin-top: -10px;
+  }
+  .slide-page > .viewer-author > .author-event > span:last-child {
+    display: -webkit-box;
+    overflow: hidden;
+    background: var(--behind-words);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--event-lines);
+    line-clamp: var(--event-lines);
+  }
+  /* Where the slides are lower than 360px, so are the discs, and the marks under the
+     event would come out of theirs. */
+  @media (max-width: 920px), (max-height: 556px) {
+    .slide-page > .viewer-author:has(> .author-event) {
+      --down: 20px;
+      --event-lines: 2;
+    }
   }
   .slide-page > .viewer-author .author-face {
     width: var(--face);
@@ -218,9 +253,12 @@ export const slidePageStyle = html`<style>
     padding: 7px;
     outline: 3px solid var(--behind-words);
   }
-  /* The way to the editing page puts them lower. */
-  .slide-page > .viewer-author:has(> .viewer-edit) .menu-items {
-    max-height: max(180px, calc(100svh - 356px));
+  /* The event and the way to the editing page put the marks, and so their menus, lower. */
+  .slide-page > .viewer-author:has(> .author-event) {
+    --event: 71px;
+  }
+  .slide-page > .viewer-author:has(> .viewer-edit) {
+    --edit: 56px;
   }
   .slide-page > .viewer-author a.viewer-edit {
     display: inline-flex;
@@ -299,7 +337,10 @@ export const slidePageStyle = html`<style>
     box-sizing: border-box;
     width: max-content;
     max-width: none;
-    max-height: max(180px, calc(100svh - 300px));
+    max-height: max(
+      140px,
+      calc(100svh - 300px - var(--event, 0px) - var(--edit, 0px))
+    );
     overflow-y: auto;
     overscroll-behavior: contain;
     color: var(--foreground);
@@ -485,7 +526,7 @@ export const slidePageStyle = html`<style>
   /*
    * The disc, for the words, is a stack of floats: each is as wide as the disc
    * is at its top. Lines follow the circle itself. What cannot be cut to a
-   * circle (an image, a table, a row of links) gets the width that is free
+   * circle (an image, a table) gets the width that is free
    * beside it, and goes further down when that is under 240px.
    */
   .slide-curve {
@@ -507,7 +548,7 @@ export const slidePageStyle = html`<style>
   ${raw(curveSteps())} .slide-words > :not(.slide-curve) {
     max-width: 720px;
   }
-  .slide-words :is(pre, table, hr, .viewer-event, .related-links > ul) {
+  .slide-words :is(pre, table, hr) {
     min-width: min(100%, 240px);
   }
   /*
@@ -615,20 +656,44 @@ export const slidePageStyle = html`<style>
     .slide-page > .viewer-author {
       --behind-words: none;
       --face: 52px;
+      --beside-face: 12px;
       position: relative;
       inset: auto;
-      display: flex;
+      /* One row: the name, with the event under it, and then the marks. */
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-auto-columns: auto;
+      grid-auto-flow: column;
       align-items: center;
+      justify-items: stretch;
       margin: 0 0 20px;
       border-radius: var(--radius-full);
       background: var(--slide-author-ground);
       color: var(--foreground);
     }
     .slide-page > .viewer-author .author-link {
-      flex: 1;
-      min-width: 0;
+      grid-area: 1 / 1;
       grid-template-columns: auto minmax(0, 1fr);
       align-items: center;
+      gap: var(--beside-face);
+    }
+    .slide-page > .viewer-author > .author-event {
+      grid-area: 1 / 1;
+      align-self: end;
+      justify-self: start;
+      /* It can be pressed down to the slides. */
+      margin: 0 0 -20px;
+      padding-bottom: 23px;
+    }
+    .slide-page > .viewer-author > .author-link ~ .author-event {
+      max-width: calc(100% - var(--face) - var(--beside-face));
+      margin: 0 0 -20px calc(var(--face) + var(--beside-face));
+    }
+    .slide-page > .viewer-author > .author-event > span:last-child {
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+      background: none;
+      word-break: break-all;
     }
     .slide-page > .viewer-author .author-face {
       font-size: 24px;
@@ -641,20 +706,26 @@ export const slidePageStyle = html`<style>
       -webkit-line-clamp: 2;
       line-clamp: 2;
     }
+    /* Beside the upper half of the face, over the event. */
+    .slide-page
+      > .viewer-author:has(> .author-event)
+      .author-link
+      > span:last-child {
+      align-self: start;
+      margin-top: 3px;
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+      word-break: break-all;
+    }
     .slide-page > .viewer-author .plus > svg {
       outline-color: var(--slide-author);
-    }
-    .slide-page > .viewer-author a.viewer-edit {
-      flex: none;
     }
     /* A short name keeps to one line, so that the slides stand where their cover
        from a list has come to (F53-AC4). */
     @media (max-width: 374px) {
       .slide-page > .viewer-author {
+        --beside-face: 8px;
         gap: 6px;
-      }
-      .slide-page > .viewer-author .author-link {
-        gap: 8px;
       }
       .slide-page > .viewer-author a.viewer-edit {
         padding: 0 8px;
@@ -725,10 +796,6 @@ export const slidePageStyle = html`<style>
     /* Higher up, where the disc is widest. */
     .slide-page:not(:has(> .viewer-nav)) > .slide-words {
       --clear: 8px;
-    }
-    /* It would begin a line of its own. */
-    .slide-words .viewer-event-dot {
-      display: none;
     }
     /* The words go along the disc here, so a page of slides stands below it. */
     .slide-words .article-embed {
