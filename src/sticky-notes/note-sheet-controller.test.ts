@@ -111,7 +111,7 @@ test('F48-AC107, F48-AC108: Given a page in view, When the button is pressed, a 
   expect(s.seen.saving.mock.calls).toEqual([[true], [false]])
 })
 
-test('F48-AC148: Given the key for a note, When it is pressed, and pressed again while one writes, Then the sheet comes out, and one goes on in it, with nothing sent', () => {
+test('F48-AC152: Given the key for a note, When it is pressed, and pressed again while one writes, Then the sheet comes out, and one goes on in it, with nothing sent', () => {
   const s = sheetOn(3)
   s.bring()
   expect(s.sheet()).toEqual({ kind: 'new', page: 3 })

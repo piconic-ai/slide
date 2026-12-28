@@ -42,7 +42,7 @@ function pageWith(parts: { note: boolean; slides: boolean }) {
   }
 }
 
-test('F48-AC135: Given a page of slides with a note, When the slides leave the window and come back, Then the button is away meanwhile, by the last that was seen', () => {
+test('F48-AC150: Given a page of slides with a note, When the slides leave the window and come back, Then the button is away meanwhile, by the last that was seen', () => {
   const page = pageWith({ note: true, slides: true })
   expect(page.watched).toEqual([page.slides])
   page.see(true)

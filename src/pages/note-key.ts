@@ -1,4 +1,4 @@
-/** The slides pass on the key for a note, which is the viewer's (F48-AC148). */
+/** The slides pass on the key for a note, which is the viewer's (F48-AC152). */
 export const NOTE_KEY_MESSAGE = 'slide:note-key'
 
 /**

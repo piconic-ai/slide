@@ -116,6 +116,29 @@ test('F48-AC107, F48-AC130: Given the page of some slides, When it is drawn in e
   }
 })
 
+test('F48-AC150, F48-AC151: Given the button in each language, When it is drawn, Then it shows a sign alone, has a name for a screen reader, and has the words and the key for one who points at it', () => {
+  for (const [lang, name, words] of [
+    ['ja', '付箋', '付箋を貼る'],
+    ['en', 'Note', 'Stick a note'],
+  ] as const) {
+    const button = /<button[^>]*sticky-trigger.*?<\/button>/s.exec(
+      draw({ lang }).html,
+    )![0]
+    const [, before] = /^<button[^>]*>(.*?)<span class="visually-hidden"/s.exec(
+      button,
+    )!
+    expect(before).toContain('class="sticky-mark"')
+    expect(before!.replace(/<[^>]*>/g, '').trim()).toBe('')
+    expect(button).toMatch(
+      new RegExp(`<span class="visually-hidden"[^>]*>${name}</span>`),
+    )
+    const [, beside] = /<span class="tooltip"([^]*)/.exec(button)!
+    expect(beside).toContain('aria-hidden="true"')
+    expect(beside).toContain(`>${words}<`)
+    expect(beside).toMatch(/<kbd(?![^>]*hidden)[^>]*>M</)
+  }
+})
+
 test('F48-AC108: Given the slides on page five, When the button is pressed, a memo written and Enter pressed, Then it is kept for that page, and the page is told', async () => {
   const { viewer, press, key } = draw()
   press()
@@ -196,7 +219,7 @@ test('F48-AC110: Given a draft, When it is given up and had back, Then it is on 
   giveUp()
 })
 
-test('F48-AC148, F48-AC149: Given one who turns the slides, stands elsewhere or nowhere on the page, When M brings the sheet out and it is given up, Then they are back where they were, or at the button', () => {
+test('F48-AC152, F48-AC149: Given one who turns the slides, stands elsewhere or nowhere on the page, When M brings the sheet out and it is given up, Then they are back where they were, or at the button', () => {
   class Link {
     isConnected = true
     focus = vi.fn()

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-27T18:37:58.209Z",
+  "generatedAt": "2026-12-28T07:31:53.385Z",
   "components": [
     {
       "name": "button",
@@ -68,10 +68,28 @@
       "stateful": false
     },
     {
+      "name": "textarea",
+      "title": "Textarea",
+      "category": "input",
+      "description": "The field of many lines of a `'use client'` part, from the BarefootJS registry and drawn as DESIGN.md says. A page without state takes `./server`.",
+      "tags": [],
+      "stateful": false
+    },
+    {
       "name": "toggle",
       "title": "Toggle",
       "category": "input",
       "description": "A button that stays on until it is pressed again, from the BarefootJS registry and drawn as DESIGN.md says. Whoever uses it holds the state. Its name is the same on and off: the state is read out beside it.",
+      "tags": [
+        "aria"
+      ],
+      "stateful": false
+    },
+    {
+      "name": "tooltip",
+      "title": "Tooltip",
+      "category": "overlay",
+      "description": "What something is for, and the key that does the same, beside it for one who points at it or comes to it with the keys. It is from the BarefootJS registry and drawn as DESIGN.md says: the stylesheet shows it, so it holds no state, and works before any script. It goes into the button that it is about, which has a name of its own for a screen reader. A page without state takes `./server`.",
       "tags": [
         "aria"
       ],
