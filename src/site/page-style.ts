@@ -1906,16 +1906,18 @@ export const pageStyle = html`<style>
     display: none;
   }
   @media (hover: hover) and (pointer: fine) {
+    /* Along the lower edge: beside the button of the note, the row of the pages ends
+       right above it. */
     .tooltip {
       position: absolute;
-      top: 50%;
       right: calc(100% + 10px);
+      bottom: -2px;
       display: flex;
       align-items: center;
       gap: 12px;
       box-sizing: border-box;
-      height: 44px;
-      padding: 0 20px;
+      height: 34px;
+      padding: 0 17px;
       border-radius: var(--radius-full);
       background: var(--primary);
       color: var(--primary-foreground);
@@ -1923,21 +1925,21 @@ export const pageStyle = html`<style>
       white-space: nowrap;
       visibility: hidden;
       opacity: 0;
-      transform: translate(8px, -50%);
+      transform: translateX(8px);
       transition:
         opacity 0.1s,
         transform 0.16s ease-out;
       pointer-events: none;
     }
     .tooltip:has(> kbd:not([hidden])) {
-      padding-right: 9px;
+      padding-right: 6px;
     }
     .tooltip > kbd:not([hidden]) {
       display: grid;
       place-items: center;
       box-sizing: border-box;
-      min-width: 26px;
-      height: 26px;
+      min-width: 24px;
+      height: 24px;
       padding: 0 7px;
       border-radius: 7px;
       background: var(--background);
@@ -1948,7 +1950,7 @@ export const pageStyle = html`<style>
     :is(:hover, :focus-visible) > .tooltip {
       visibility: visible;
       opacity: 1;
-      transform: translate(0, -50%);
+      transform: none;
     }
   }
   @media (prefers-reduced-motion: reduce) {

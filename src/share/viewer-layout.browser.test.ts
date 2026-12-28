@@ -490,23 +490,30 @@ test('F03-AC264, F03-AC269: Given a screen that is not wide, When the viewer ope
   await close(page)
 }, 30_000)
 
-test('F48-AC150: Given screens of several sizes, When the viewer opens, Then the button of the note is a circle on the lower right of the window, or under the pages where the window is full of slides, covers neither of them, and goes while the slides are out of the window', async () => {
+test('F48-AC150, F48-AC151: Given screens of several sizes, When the viewer opens, Then the button of the note is a circle on the lower right of the window, or under the pages where the window is full of slides, covers neither of them, nor do the words beside it, and goes while the slides are out of the window', async () => {
   const page = await openViewer('/@owner/talk')
   const button = page.locator('.viewer-note')
   const apart = async (width: number, height: number) => {
     const b = await box(note(page))
+    // What it says to one who points at it, at the longest: with a key.
+    const { y } = await box(note(page).locator('.tooltip'))
+    const said = { x: b.x - 200, y }
     for (const part of [slide(page), pageRow(page)]) {
       const p = await box(part)
-      expect(
-        b.x >= p.x + p.width || b.y >= p.y + p.height,
-        `${width}x${height}`,
-      ).toBe(true)
+      for (const { x, y } of [b, said])
+        expect(
+          x >= p.x + p.width || y >= p.y + p.height,
+          `${width}x${height}`,
+        ).toBe(true)
     }
     return b
   }
   for (const [width, height, size, right, bottom] of [
     [1280, 720, 72, 28, 26],
     [1280, 640, 72, 28, 26],
+    [1366, 768, 72, 28, 26],
+    [1512, 860, 72, 28, 26],
+    [1000, 600, 72, 28, 26],
     [1920, 950, 72, 28, 26],
     [1920, 500, 72, 28, 26],
     [761, 700, 72, 28, 26],
