@@ -231,6 +231,24 @@ test('F48-AC112, F48-AC137, F48-AC115, F48-AC130, F03-AC268, F48-AC143: Given a 
       }, others)
       for (const [beside, without] of heights) expect(beside, at).toBe(without)
     }
+    // What can be had back of a sheet stays clear of the bar under it, which takes two
+    // lines on a narrow phone where it says two things at once.
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 568 })
+      const [high, low] = await page.evaluate(() => {
+        const bars = [...document.querySelectorAll('.note-undo-toast')]
+        bars.sort((a) => (a.matches('.of-draft') ? -1 : 1))
+        const [sheet, note] = bars as [HTMLElement, HTMLElement]
+        const [said, failed] = note.children as unknown as HTMLElement[]
+        const shown = [sheet, note, ...sheet.children, ...note.children]
+        for (const part of shown) part.toggleAttribute('hidden', false)
+        sheet.querySelector('span')!.textContent = '書きかけの付箋を消しました'
+        said!.textContent = 'コピーしました'
+        failed!.hidden = true
+        return bars.map((bar) => bar.getBoundingClientRect().toJSON())
+      })
+      expect(high.bottom, `${width}`).toBeLessThanOrEqual(low.top)
+    }
     // However long one stays on the last page, nothing comes over the slides.
     await page.clock.install()
     await page.goto(TEST_ORIGIN + '/@owner/read/24')
@@ -347,6 +365,35 @@ test('F48-AC147, F48-AC119, F48-AC122, F48-AC137: Given notes on many pages, or 
     await page.getByRole('menuitem', { name: '削除' }).click()
     await expect.poll(() => notes(page).count()).toBe(0)
     await expect.poll(width).toBe(932)
+  })
+}, 60_000)
+
+test('F48-AC148, F48-AC149: Given one who turns the slides with the keys, When M is pressed there, a memo written and stuck with Enter, Then it is on the page in view, and the keys turn the slides again', async () => {
+  await withPage('plain/6', [1280, 720], async (page) => {
+    await expect.poll(() => label(page)).toBe('6 / 24')
+    const inSlides = () =>
+      page.evaluate(() => document.activeElement?.id === 'deck')
+    await expect.poll(inSlides).toBe(true)
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => label(page)).toBe('7 / 24')
+    const memo = page.locator('.note-sheet textarea')
+    // A press before the page is awake does nothing.
+    const isOut = async () => {
+      if (await inSlides()) await page.keyboard.press('m')
+      return memo.isVisible()
+    }
+    await expect.poll(isOut).toBe(true)
+    await expect
+      .poll(() => memo.evaluate((m) => m === document.activeElement))
+      .toBe(true)
+    await page.keyboard.type('mの字も書ける')
+    expect(await memo.inputValue()).toBe('mの字も書ける')
+    await page.keyboard.press('Enter')
+    const stuck = here(page).locator('.marker')
+    await expect.poll(() => stuck.allInnerTexts()).toEqual(['mの字も書ける'])
+    expect(await inSlides()).toBe(true)
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => label(page)).toBe('8 / 24')
   })
 }, 60_000)
 

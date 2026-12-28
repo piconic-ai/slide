@@ -1,9 +1,11 @@
 'use client'
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
+import { focusSlides } from '../src/share/viewer-deck-frame-client'
 import type { Lang } from '../src/site/i18n'
 import { deleteStickyNote } from '../src/sticky-notes/delete-client'
 import { connectDraft } from '../src/sticky-notes/note-draft-client'
+import { hearNoteKey } from '../src/sticky-notes/note-key-client'
 import { noteCount, noteLength } from '../src/sticky-notes/note-rules'
 import {
   comesBackToWrite,
@@ -62,7 +64,10 @@ export function ViewerStickyNote(props: {
   const [said, setSaid] = createSignal('')
   let place: HTMLElement | undefined
   let settled: (() => void) | undefined
+  /** Where one was when the key brought the sheet out (F48-AC149). */
+  let from: HTMLElement | null = null
   const viewer = () => place?.closest<HTMLElement>('.viewer')
+  const deck = () => viewer()?.querySelector<HTMLIFrameElement>('iframe#deck')
   const memo = () => place!.querySelector('textarea')!
   const measure = () => {
     setLength(noteLength(memo().value))
@@ -125,8 +130,15 @@ export function ViewerStickyNote(props: {
       },
       focus: () => memo().focus({ preventScroll: true }),
     },
-    focusButton: () =>
-      place!.querySelector('button')!.focus({ preventScroll: true }),
+    leave() {
+      const frame = deck()
+      const back = from
+      from = null
+      // One turns the pages with the keys, and goes on with that.
+      if (frame && back === frame) return focusSlides(frame)
+      const to = back?.isConnected ? back : place!.querySelector('button')!
+      to.focus({ preventScroll: true })
+    },
     page: pageNow,
     isTaken(page) {
       const there = noteThere(viewer(), page)
@@ -181,9 +193,17 @@ export function ViewerStickyNote(props: {
     if (sheet().kind !== 'away' && isButton(event.target))
       event.preventDefault()
   }
+  const byKey = () => {
+    const now = document.activeElement as HTMLElement | null
+    from = now === document.body || place?.contains(now) ? null : now
+    controller.bring()
+  }
   let unwatch: (() => void) | undefined
+  let deafen: (() => void) | undefined
   const mount = (element: HTMLElement) => {
     place = element
+    const button = element.querySelector('button')!
+    deafen = hearNoteKey(button, deck() ?? null, byKey)
     const deletes = pendingDeletes(deleteStickyNote)
     unwatch = deletes.subscribe(() => controller.drop(deletes.isRemoved))
     viewer()?.addEventListener('mousedown', stay)
@@ -219,6 +239,7 @@ export function ViewerStickyNote(props: {
     draft?.dispose()
     settled?.()
     unwatch?.()
+    deafen?.()
     viewer()?.removeEventListener('mousedown', stay)
     viewer()?.removeEventListener('viewer-page-changed', readPage)
     viewer()?.removeEventListener('sticky-note-edit', edit)
@@ -231,6 +252,8 @@ export function ViewerStickyNote(props: {
         variant="outline"
         className="sticky-trigger"
         data-sheet={sheet().kind}
+        aria-keyshortcuts="M"
+        title={sheet().kind === 'away' ? t.byKey : undefined}
         disabled={sheet().kind !== 'away' && !isReady()}
         aria-busy={isSaving() ? 'true' : undefined}
         onClick={() => controller.press()}
