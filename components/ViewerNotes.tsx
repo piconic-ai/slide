@@ -20,8 +20,8 @@ import { stickyText } from '../src/sticky-notes/viewer-text'
 import { ViewerNote } from './ViewerNote'
 
 /**
- * What a reader noted on the slides, in the order of the pages (F48-AC112): on their
- * disc beside the slides, or under the title those of the page in view (F48-AC115).
+ * What a reader noted on the slides, in the order of the pages: on their disc beside the
+ * slides (F48-AC112), or under the title, on a tab of their own (F48-AC154).
  */
 export function ViewerNotes(props: {
   lang: Lang
@@ -31,13 +31,15 @@ export function ViewerNotes(props: {
   /** The page they open on. */
   page: number | null
   first: Note[]
-  /** Whether the page has a menu to put them away with (F48-AC122). */
+  /** Whether the page has a menu to put them away with (F48-AC157). */
   canPutAway: boolean
   endpoint: string
   externalKey?: string
 }) {
   const t = stickyText[props.lang]
   const [notes, setNotes] = createSignal<Note[]>(props.first)
+  /** The one that was stuck just now, until anything else changes. */
+  const [stuck, setStuck] = createSignal<string | null>(null)
   const [view, setView] = createSignal<InView>({
     page: props.page,
     total: null,
@@ -65,8 +67,15 @@ export function ViewerNotes(props: {
       },
       pendingDeletes(deleteStickyNote),
       {
-        notes: setNotes,
-        view: setView,
+        notes: (next) => {
+          setStuck(null)
+          setNotes(next)
+        },
+        view: (next) => {
+          if (next.page !== view().page) setStuck(null)
+          setView(next)
+        },
+        stuck: setStuck,
         writing: setWriting,
       },
     )
@@ -79,6 +88,7 @@ export function ViewerNotes(props: {
     const out = isOut()
     notes()
     view()
+    stuck()
     // Once the notes are drawn.
     queueMicrotask(() => {
       if (!list) return
@@ -93,9 +103,11 @@ export function ViewerNotes(props: {
   })
   return (
     <ul
+      id="slide-notes"
       className="papers"
       aria-label={t.yours}
-      hidden={isAway() || notes().length === 0}
+      hidden={notes().length === 0}
+      data-away={isAway() ? '' : undefined}
       ref={mount}
     >
       {notes().map((note) => (
@@ -106,6 +118,7 @@ export function ViewerNotes(props: {
           text={note.note}
           marked={note.marked}
           isHere={isInView(note, view())}
+          isNew={note.id === stuck()}
           page={pageOfNote(note, view().total)}
           href={hrefOf(pageOfNote(note, view().total))}
           onGo={go}

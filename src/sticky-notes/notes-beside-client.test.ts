@@ -22,7 +22,7 @@ afterEach(() => {
 })
 
 /** Notes of 60px, 10px apart, in a place of 200px. */
-function listOf(notes: number, here: number[], scrollTop = 0) {
+function listOf(notes: number, here: number[], scrollTop = 0, stuck?: number) {
   vi.stubGlobal(
     'matchMedia',
     vi.fn(() => ({ matches: false })),
@@ -33,8 +33,10 @@ function listOf(notes: number, here: number[], scrollTop = 0) {
   }))
   const scrollTo = vi.fn()
   const list = {
-    querySelectorAll: (selector: string) =>
-      selector === '[data-here="page"]' ? here.map((n) => all[n]) : [],
+    querySelectorAll: (selector: string) => {
+      if (selector === '[data-new]' && stuck !== undefined) return [all[stuck]]
+      return selector === '[data-here="page"]' ? here.map((n) => all[n]) : []
+    },
     scrollTop,
     clientHeight: 200,
     scrollHeight: notes * 70 - 10,
@@ -43,6 +45,10 @@ function listOf(notes: number, here: number[], scrollTop = 0) {
   bringIntoView(list as unknown as HTMLElement, false)
   return scrollTo.mock.calls[0]?.[0].top
 }
+
+test('F48-AC155: Given a note written before turning the page, When it is stuck, Then the list scrolls to it instead of the visible page’s note', () => {
+  expect(listOf(10, [1], 0, 5)).toBe(222)
+})
 
 test.each([
   ['they are seen already', 10, [1], 0, 0],
@@ -140,6 +146,7 @@ function connect(
     notes: vi.fn(),
     view: vi.fn(),
     writing: vi.fn(),
+    stuck: vi.fn(),
   }
   const deletes = { subscribe: vi.fn(), isRemoved: vi.fn(), remove: vi.fn() }
   let isWriting = false
@@ -237,12 +244,22 @@ test.each([
   },
 )
 
+test('F48-AC155: Given a connected list, When a note is stuck, Then its id reaches the list only until disposal', () => {
+  const { viewer, connection, show } = connect('/@owner/talk')
+  viewer.dispatchEvent(new CustomEvent('viewer-note-stuck', { detail: 'a' }))
+  expect(show.stuck).toHaveBeenCalledExactlyOnceWith('a')
+  connection.dispose()
+  viewer.dispatchEvent(new CustomEvent('viewer-note-stuck', { detail: 'b' }))
+  expect(show.stuck).toHaveBeenCalledTimes(1)
+})
+
 test('Given notes that stand on no page of slides, When they are connected, Then nothing is watched', () => {
   const list = { closest: () => null } as unknown as HTMLElement
   const show = {
     notes: vi.fn(),
     view: vi.fn(),
     writing: vi.fn(),
+    stuck: vi.fn(),
   }
   const deletes = { subscribe: vi.fn(), isRemoved: vi.fn(), remove: vi.fn() }
   const notes = {

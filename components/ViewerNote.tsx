@@ -21,6 +21,8 @@ export function ViewerNote(props: {
   text: string
   marked: boolean
   isHere: boolean
+  /** Whether it was stuck just now, also where the page was turned since (F48-AC155). */
+  isNew: boolean
   /** The page it is on, and where that is; null for a note that is on none. */
   page: number | null
   href: string | null
@@ -39,6 +41,7 @@ export function ViewerNote(props: {
   return (
     <li
       className="paper"
+      data-new={props.isNew ? '' : undefined}
       data-here={
         props.isHere ? (props.page === null ? 'always' : 'page') : undefined
       }

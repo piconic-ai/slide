@@ -36,7 +36,7 @@ export async function servicePage(
     colours?: SlideColours
     /** Whether a list may lead here by the cover of a slide (F53-AC4). */
     opened?: 'slide'
-    /** Whether its reader may have put away what the slides make room for. */
+    /** Whether its reader has notes on the slides, which are there or not from the start. */
     hasNotes?: boolean
     languageSwitchUrl?: URL
     fullNavigation?: boolean

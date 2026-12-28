@@ -175,6 +175,7 @@ export default defineHandler(
         {
           pageClass: 'viewer',
           opened: 'slide',
+          hasNotes: Boolean(notes?.length),
           colours: coloursOf(normalizedUrlOf(document.registered.url)),
           upload: 'none',
           languageSwitchUrl: new URL(

@@ -5,7 +5,6 @@ import {
   PICTURE_WIDTH,
   type OpenedSlide,
 } from '../share/opened-slide'
-import { putAway } from '../sticky-notes/notes-away-client'
 import { isNoted, learnNoted } from './noted-slides-client'
 import { POP, POP_MS, SET } from './springs'
 
@@ -347,14 +346,6 @@ export function mountOpenSlides() {
   }, 500)
   window.addEventListener('pointerover', near, { passive: true })
   window.addEventListener('focusin', near)
-  // From a day on which they were stuck, a cover leads to the notes (F54-AC5), in
-  // another tab as well. The other button beside the main one opens a menu.
-  const toNotes = ({ target, button }: MouseEvent) => {
-    const link = (target as Element | null)?.closest?.('a.slide')
-    if (button < 2 && link?.closest('[data-leads-to-notes]')) putAway(false)
-  }
-  window.addEventListener('click', toNotes, true)
-  window.addEventListener('auxclick', toNotes, true)
   window.addEventListener('click', pressed, true)
   window.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') return giveUp()

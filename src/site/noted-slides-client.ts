@@ -1,6 +1,7 @@
 import { routeOf } from '@/zero/shared'
 import { parseSharePath, sharePath } from '../share/path'
 import { areAway } from '../sticky-notes/notes-away-client'
+import { TO_NOTES } from '../sticky-notes/notes-tab'
 import { hintedLogin } from './told-session-client'
 
 /**
@@ -56,12 +57,13 @@ function slidesOf(href: string) {
 
 /**
  * Whether the slides make room for notes. What only a community has listed always
- * does, as its page has no menu to put them away with (F48-AC122).
+ * does, as its page has no menu to put them away with (F48-AC157).
  */
 export function isNoted(href: string) {
   try {
     const slides = slidesOf(href)
-    if (areAway() && slides.startsWith('/@')) return false
+    const isAway = areAway() && !href.endsWith(TO_NOTES)
+    if (isAway && slides.startsWith('/@')) return false
     return known()?.slides.includes(slides) ?? false
   } catch {
     // Where a tab can keep nothing, the slides move once more when they are there.

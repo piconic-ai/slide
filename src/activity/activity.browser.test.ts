@@ -66,7 +66,7 @@ afterAll(async () => {
 const days = (page: Page) => page.locator('.day').count()
 const address = (page: Page) => page.evaluate(() => location.search)
 
-test('F54-AC22, F54-AC12, F54-AC13, F54-AC17: Given eleven days of notes on a phone, When a memo is pressed, the rest is asked for and a slide is opened, Then the marker stays, the day comes under the others, and the way back leads to the same place', async () => {
+test('F54-AC22, F54-AC5, F54-AC12, F54-AC13, F54-AC17: Given eleven days of notes on a phone, When a memo is pressed, the rest is asked for and a slide is opened, Then the marker stays, the day comes under the others, the notes on the slide are shown, and the way back leads to the same place', async () => {
   const context = await browser.newContext({
     viewport: { width: 390, height: 800 },
     reducedMotion: 'reduce',
@@ -125,18 +125,30 @@ test('F54-AC22, F54-AC12, F54-AC13, F54-AC17: Given eleven days of notes on a ph
     await last.click()
     await page.locator('iframe#deck').waitFor()
     expect(new URL(page.url()).pathname).toBe('/@speaker/one/11')
+    // Not the words under the slides, which are what else comes first.
+    const chosen = page.locator('[role="tab"][aria-selected="true"]')
+    await expect.poll(() => chosen.allInnerTexts()).toEqual(['付箋'])
+    expect(await page.locator('.papers').isVisible()).toBe(true)
     await page.goBack()
     await expect.poll(() => days(page)).toBe(11)
     await expect.poll(place).toBe(before)
     expect(await pressed()).toBe('true')
-    // Notes that are put away come out where a press leads to them, in another tab as
-    // well (F54-AC5), and not for a look at what the browser can do with the link.
-    const away = () => page.evaluate(() => localStorage.getItem('notes-away'))
+    // Notes that are put away come out for the page that asks for them (F54-AC5), in
+    // whatever tab, and the next time that opens with the words.
     await page.evaluate(() => localStorage.setItem('notes-away', ''))
-    await last.click({ button: 'right' })
-    expect(await away()).toBe('')
-    await last.click({ button: 'middle' })
-    expect(await away()).toBeNull()
+    const { page: beside } = await openPage(
+      browser,
+      env,
+      (await last.getAttribute('href'))!,
+      { context, cookie },
+    )
+    const inTab = beside.locator('[role="tab"][aria-selected="true"]')
+    await expect.poll(() => inTab.allInnerTexts()).toEqual(['付箋'])
+    const kept = beside.evaluate(() => localStorage.getItem('notes-away'))
+    expect(await kept).toBeNull()
+    expect(new URL(beside.url()).hash).toBe('')
+    await beside.reload()
+    await expect.poll(() => inTab.allInnerTexts()).toEqual(['概要'])
   } finally {
     await context.close()
   }

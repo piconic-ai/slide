@@ -162,7 +162,20 @@ test('F48-AC108, F48-AC117: Given notes, When one more is stuck, or one edited, 
   expect(seen.at(-1)).toEqual([2, 4, 9])
 })
 
-test('F48-AC122: Given notes that are put away, When one more is stuck, Then all come out, but not when one is edited, and the menu hears how many there are', () => {
+test('F48-AC155: Given a viewer, When a note is stuck and then edited, Then only the new note announces its id', () => {
+  const { viewer } = watch([])
+  const ids: string[] = []
+  viewer.addEventListener('viewer-note-stuck', (event) =>
+    ids.push((event as CustomEvent<string>).detail),
+  )
+  const note = noteOn(2, 'new-note')
+  keep(viewer, note)
+  expect(ids).toEqual([note.id])
+  keep(viewer, { ...note, note: 'Edited' })
+  expect(ids).toEqual([note.id])
+})
+
+test('F48-AC157: Given notes that are put away, When one more is stuck, Then all come out, but not when one is edited, and the menu hears how many there are', () => {
   const { viewer, store } = watch([noteOn(2)])
   const counts: number[] = []
   viewer.addEventListener('viewer-notes-changed', (event) =>

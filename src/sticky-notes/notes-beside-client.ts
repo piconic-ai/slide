@@ -42,6 +42,8 @@ export function connectNotes(
   show: {
     notes: (notes: ViewerNote[]) => void
     view: (view: InView) => void
+    /** Which one was stuck just now. */
+    stuck: (id: string) => void
     /** Whether one writes on the sheet. */
     writing: (isWriting: boolean) => void
   },
@@ -65,6 +67,9 @@ export function connectNotes(
     detail.note = watched.on(detail.page)
   }
   viewer.addEventListener('sticky-note-ask', answer)
+  const readStuck = (event: Event) =>
+    show.stuck((event as CustomEvent<string>).detail)
+  viewer.addEventListener('viewer-note-stuck', readStuck)
   const readWriting = () =>
     show.writing(
       list.closest('.slide-page')?.hasAttribute('data-writing') ?? false,
@@ -93,6 +98,7 @@ export function connectNotes(
   window.addEventListener('pagehide', leave)
   const stops = [
     () => observer.disconnect(),
+    () => viewer.removeEventListener('viewer-note-stuck', readStuck),
     () => viewer.removeEventListener('sticky-note-ask', answer),
     () => viewer.removeEventListener('viewer-writing-changed', readWriting),
     () => window.removeEventListener('pagehide', leave),
@@ -134,13 +140,16 @@ export function showPlace(list: HTMLElement, isOut: boolean) {
 }
 
 /**
- * Scrolls the notes, and nothing else, so that those of the page in view are seen:
- * all of them where there is room, or else from the first on (F48-AC147). They move
- * there once the page turns, and are there at once where all of it changes.
+ * Scrolls only the list to the newly stuck note, even if the reader turned the
+ * page while writing (F48-AC155). Otherwise shows the current page's notes,
+ * starting with the first if they do not all fit (F48-AC147).
  */
 export function bringIntoView(list: HTMLElement, isAtOnce: boolean) {
-  const here = list.querySelectorAll<HTMLElement>('[data-here="page"]')
-  const [first, last] = [here[0], here[here.length - 1]]
+  const stuck = list.querySelectorAll<HTMLElement>('[data-new]')
+  const target = stuck.length
+    ? stuck
+    : list.querySelectorAll<HTMLElement>('[data-here="page"]')
+  const [first, last] = [target[0], target[target.length - 1]]
   if (!first || !last || list.scrollHeight <= list.clientHeight) return
   const from = first.offsetTop - EDGE
   const to = last.offsetTop + last.offsetHeight + EDGE - list.clientHeight
