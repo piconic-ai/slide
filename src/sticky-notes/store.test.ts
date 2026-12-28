@@ -267,6 +267,19 @@ test('F48-AC144: Given a sheet whose answer was lost, when it is sent again, the
   }
 })
 
+test('F48-AC144: Given a note on some slides, when one with its ID is stuck on others, then it is not taken for that one', async () => {
+  const [here, elsewhere] = places
+  for (const [at, other] of [
+    [here!, elsewhere!],
+    [elsewhere!, here!],
+  ] as const) {
+    await at.stick('sheet', 'Memo')
+    expect(await other.stick('sheet', 'Memo')).toEqual({ kind: 'full' })
+    expect(await other.list()).toEqual([])
+    await db.delete(stickyNotes)
+  }
+})
+
 test('F48-AC101: Given slides with two hundred notes, when one more is stuck, then it is not kept, but for other slides, for another reader and once one is gone it is', async () => {
   const [here, elsewhere] = places
   for (const [at, other] of [

@@ -21,7 +21,8 @@ type DeckSnapshot = {
 
 /**
  * What came of sticking a note: it is new, or one that the same sheet had made before is
- * there and stays as it is, or there are as many as fit on the slides.
+ * there and stays as it is, or there are as many as fit on the slides. It is `full` as
+ * well where the ID is that of a note on other slides, or of somebody else.
  */
 export type Stuck =
   | Readonly<{ kind: 'new' | 'there'; note: StickyNoteView }>
@@ -57,7 +58,7 @@ async function addNote(
   const [there] = await db
     .select()
     .from(stickyNotes)
-    .where(ownedNote({ userId, id }))
+    .where(and(ownedNote({ userId, id }), slides))
   return there
     ? { kind: 'there', note: toStickyNoteView(there) }
     : { kind: 'full' }
