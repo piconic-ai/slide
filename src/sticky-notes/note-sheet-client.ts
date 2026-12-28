@@ -39,6 +39,12 @@ export const noteThere = (viewer: Viewer, page: number | null) =>
 /** A note as it is by now, if it is still there. */
 export const noteNow = (viewer: Viewer, id: string) => ask(viewer, { id })
 
+/** Tells the notes beside the slides what the service has for one of them. */
+export const tellNote = (viewer: Viewer, note: ViewerNote) =>
+  viewer?.dispatchEvent(
+    new CustomEvent('sticky-note-saved', { detail: { note } }),
+  )
+
 /** Tells the notes beside the slides that the service does not know one any more. */
 export const tellGone = (viewer: Viewer, id: string) =>
   viewer?.dispatchEvent(new CustomEvent('sticky-note-gone', { detail: { id } }))

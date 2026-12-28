@@ -51,6 +51,7 @@ function card(there?: ViewerNote) {
       kind: 'gone',
     })),
     saved: vi.fn((note: ViewerNote) => void beside.set(note.id, note)),
+    found: vi.fn((note: ViewerNote) => void beside.set(note.id, note)),
     gone: vi.fn(),
     login: vi.fn(),
     say: vi.fn(),
@@ -157,6 +158,21 @@ test('F48-AC124: Given a memo that is emptied to be written anew, When one think
   expect(c.sent()).toEqual([['a', 'Anew']])
 })
 
+test('F48-AC124: Given a memo that is on its way, When it is emptied before the answer, Then its note is there until one leaves the card', async () => {
+  const c = card(noteOf('Memo'))
+  const answer = Promise.withResolvers<SheetResult>()
+  c.deps.save.mockReturnValueOnce(answer.promise)
+  c.write('Memo, and')
+  await vi.advanceTimersByTimeAsync(700)
+  c.write('')
+  answer.resolve({ kind: 'saved', note: noteOf('Memo, and') })
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(c.deps.remove).not.toHaveBeenCalled()
+  expect(c.says()).toBeNull()
+  await c.keep()
+  expect(c.deps.remove).toHaveBeenCalledExactlyOnceWith(noteOf('Memo, and'))
+})
+
 test('F48-AC140: Given a memo that another tab has written on, When the card is left with none, Then that one is on the card, before what was written meanwhile, and its note stays', async () => {
   const c = card(noteOf('Memo'))
   /** The service has another memo by now. */
@@ -173,6 +189,8 @@ test('F48-AC140: Given a memo that another tab has written on, When the card is 
   }
   await refuse('Of another tab')()
   expect(c.text()).toBe('Of another tab')
+  // The notes beside the slides may not know of it.
+  expect(c.deps.found).toHaveBeenCalledExactlyOnceWith(noteOf('Of another tab'))
   expect(c.sent()).toEqual([])
   const answer = refuse('Once more')
   c.write('And here')

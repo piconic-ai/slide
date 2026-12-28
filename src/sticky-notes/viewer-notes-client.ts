@@ -63,28 +63,31 @@ export function watchViewerNotes({
     rememberNoted(location.href, left.length > 0)
     show(left)
   }
-  /** Shows what was kept just now. */
-  function saved(event: Event) {
-    const kept = (event as CustomEvent<{ note: ViewerNote }>).detail.note
+  /** The service has other notes by now, as far as is known here. */
+  function become(next: readonly ViewerNote[]) {
     // An answer that is on its way may not know of it, but of others: it is asked anew.
     const isAsking = answered < version
     version++
     answered = version
+    notes = next
+    publish()
+    if (isAsking) void refresh()
+  }
+  /** Shows what was kept just now, or was found to be there. */
+  function saved(event: Event) {
+    const kept = (event as CustomEvent<{ note: ViewerNote }>).detail.note
     // Its memo was written, and not its marker, which may be on its way too.
     const known = current().find(({ id }) => id === kept.id)
     const { marked } = known ?? kept
     const others = notes.filter(({ id }) => id !== kept.id)
-    notes = [...others, { ...kept, marked }].sort(byPage)
-    publish()
+    become([...others, { ...kept, marked }].sort(byPage))
     // One that is stuck is to be seen (F48-AC122).
     if (!known) putAway(false)
-    if (isAsking) void refresh()
   }
-  /** One was deleted on another device: saving it has told. */
+  /** One is gone: it was emptied on the card, or deleted on another device. */
   function lost(event: Event) {
     const { id } = (event as CustomEvent<{ id: string }>).detail
-    notes = notes.filter((note) => note.id !== id)
-    publish()
+    become(notes.filter((note) => note.id !== id))
   }
   async function refresh() {
     const request = ++version

@@ -201,6 +201,23 @@ test('F48-AC112: Given a page that asks for what was stuck elsewhere, When one m
   expect(fetchNotes).toHaveBeenCalledTimes(2)
 })
 
+test('F48-AC124: Given notes that are being read again, When one is deleted on the card meanwhile, Then the older answer does not bring it back', async () => {
+  const late = Promise.withResolvers<Response>()
+  const fetchNotes = vi
+    .fn<typeof fetch>()
+    .mockReturnValueOnce(late.promise)
+    .mockResolvedValueOnce(answer(9))
+  const { viewer, seen } = watch([noteOn(4), noteOn(9)], fetchNotes)
+  comeBack()
+  viewer.dispatchEvent(
+    new CustomEvent('sticky-note-gone', { detail: { id: '4' } }),
+  )
+  late.resolve(answer(4, 9))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(fetchNotes).toHaveBeenCalledTimes(2)
+  expect(seen).toEqual([[4, 9], [9], [9]])
+})
+
 test('F48-AC117: Given a note that was deleted on another device, When saving it tells so, Then it is away here, too', () => {
   const { viewer, seen, watched } = watch([noteOn(4), noteOn(9)])
   const lose = (id: string) =>

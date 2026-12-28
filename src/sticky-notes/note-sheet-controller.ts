@@ -56,6 +56,8 @@ export function createNoteSheet<Timer>(deps: {
   isTaken(page: number | null): boolean
   save(sheet: OpenSheet, text: string): Promise<SheetResult>
   saved(note: ViewerNote): void
+  /** The service has a memo that nobody knew of here. */
+  found(note: ViewerNote): void
   /** The service does not know the note any more. */
   gone(id: string): void
   login(): void
@@ -114,6 +116,7 @@ export function createNoteSheet<Timer>(deps: {
           withdraw()
         return deps.saved(result.note)
       case 'there': {
+        deps.found(result.note)
         // Both are on the sheet now, for its reader to see before they are kept.
         const { id, page, note } = result.note
         const both = `${note}\n${deps.memo.get().trim()}`

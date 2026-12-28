@@ -129,6 +129,14 @@ test('F54-AC10, F54-AC12, F54-AC13, F54-AC17: Given eleven days of notes on a ph
     await expect.poll(() => days(page)).toBe(11)
     await expect.poll(place).toBe(before)
     expect(await pressed()).toBe('true')
+    // Notes that are put away come out where a press leads to them, in another tab as
+    // well (F54-AC5), and not for a look at what the browser can do with the link.
+    const away = () => page.evaluate(() => localStorage.getItem('notes-away'))
+    await page.evaluate(() => localStorage.setItem('notes-away', ''))
+    await last.click({ button: 'right' })
+    expect(await away()).toBe('')
+    await last.click({ button: 'middle' })
+    expect(await away()).toBeNull()
   } finally {
     await context.close()
   }
