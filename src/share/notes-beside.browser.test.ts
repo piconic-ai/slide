@@ -168,6 +168,64 @@ async function isWhite(page: Page, x: number, y: number) {
   }, picture.toString('base64'))
 }
 
+/** In any colours of the slides the words on the notes of a phone can be read, and a
+ *  marker on them is seen (F48-AC160). */
+async function expectReadable(page: Page) {
+  const wear = (colours: string, isMarked: boolean) =>
+    page.evaluate(
+      ([colours, isMarked]) => {
+        document.body.dataset.colours = colours
+        for (const marker of document.querySelectorAll('.papers .marker'))
+          marker.toggleAttribute('data-marked', isMarked)
+      },
+      [colours, isMarked] as const,
+    )
+  const own = await page.evaluate(() => document.body.dataset.colours!)
+  for (const pair of SLIDE_COLOURS) {
+    await wear(pair, true)
+    const disc = slideColours[pair][1]
+    const grounds = []
+    for (const sheet of ['[data-here]', ':not([data-here])']) {
+      const paper = await coloursOf(page, `.papers > ${sheet}`)
+      const marker = await coloursOf(page, `.papers > ${sheet} .marker`)
+      for (const { words, ground } of [paper, marker])
+        expect(contrastOf(words, ground), pair).toBeGreaterThanOrEqual(4.5)
+      expect(marker.ground, pair).not.toBe(paper.ground)
+      grounds.push(paper.ground)
+    }
+    expect(grounds[0], pair).toBe(disc)
+    expect([disc, '#ffffff'], pair).not.toContain(grounds[1])
+  }
+  await wear(own, false)
+}
+
+/** The upper notes of a phone lie over the disc, and white goes on round them
+ *  (F48-AC160). */
+async function expectApart(page: Page) {
+  const turnTo = async (number: number) => {
+    const name = `${number} ページの付箋へ`
+    await page.getByRole('link', { name, exact: true }).click()
+    await expect.poll(() => label(page)).toBe(`${number}/24`)
+  }
+  await turnTo(1)
+  const place = page.locator('.papers')
+  await expect
+    .poll(async () => (await box(here(page))).y - (await box(place)).y)
+    .toBeCloseTo(5, 0)
+  const { x, y, width } = await box(here(page))
+  for (const [toRight, down, isEdge] of [
+    [-20, -9, false],
+    [-20, -3, true],
+    [2, 2, true],
+    [9, 2, false],
+  ] as const)
+    expect(
+      await isWhite(page, x + width + toRight, y + down),
+      `${toRight}, ${down} from the upper right corner`,
+    ).toBe(isEdge)
+  await turnTo(12)
+}
+
 /** Where the parts of the page are, and the reader's disc. */
 const parts = async (page: Page) => ({
   slides: await box(page.locator('.stage')),
@@ -379,57 +437,8 @@ test('F48-AC153, F48-AC159, F48-AC160, F48-AC155, F48-AC157, F48-AC130: Given a 
     await page.setViewportSize({ width: 390, height: 664 })
     await expect.poll(async () => (await box(slides)).y).toBe(0)
     expect(await isAboveFooter()).toBe(true)
-    // In any colours of the slides the words on the sheets can be read, and a marker on
-    // them is seen.
-    const colours = await page.evaluate(() => document.body.dataset.colours!)
-    const wear = (colours: string, isMarked: boolean) =>
-      page.evaluate(
-        ([colours, isMarked]) => {
-          document.body.dataset.colours = colours
-          for (const marker of document.querySelectorAll('.papers .marker'))
-            marker.toggleAttribute('data-marked', isMarked)
-        },
-        [colours, isMarked] as const,
-      )
-    for (const pair of SLIDE_COLOURS) {
-      await wear(pair, true)
-      const disc = slideColours[pair][1]
-      const grounds = []
-      for (const sheet of ['[data-here]', ':not([data-here])']) {
-        const paper = await coloursOf(page, `.papers > ${sheet}`)
-        const marker = await coloursOf(page, `.papers > ${sheet} .marker`)
-        for (const { words, ground } of [paper, marker])
-          expect(contrastOf(words, ground), pair).toBeGreaterThanOrEqual(4.5)
-        expect(marker.ground, pair).not.toBe(paper.ground)
-        grounds.push(paper.ground)
-      }
-      expect(grounds[0], pair).toBe(disc)
-      expect([disc, '#ffffff'], pair).not.toContain(grounds[1])
-    }
-    await wear(colours, false)
-    // The upper sheets lie over the disc, and white goes on round them.
-    const turnTo = async (number: number) => {
-      const name = `${number} ページの付箋へ`
-      await page.getByRole('link', { name, exact: true }).click()
-      await expect.poll(() => label(page)).toBe(`${number}/24`)
-    }
-    await turnTo(1)
-    const sheet = here(page)
-    await expect
-      .poll(async () => (await box(sheet)).y - (await box(place)).y)
-      .toBeCloseTo(5, 0)
-    const { x, y, width: wide } = await box(sheet)
-    for (const [toRight, down, isEdge] of [
-      [-20, -9, false],
-      [-20, -3, true],
-      [2, 2, true],
-      [9, 2, false],
-    ] as const)
-      expect(
-        await isWhite(page, x + wide + toRight, y + down),
-        `${toRight}, ${down} from the upper right corner`,
-      ).toBe(isEdge)
-    await turnTo(12)
+    await expectReadable(page)
+    await expectApart(page)
     // A translated title is longer and starts a little higher.
     await page.locator('.viewer-title').evaluate((title) => {
       title.style.marginTop = '-14px'
