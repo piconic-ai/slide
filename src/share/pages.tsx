@@ -28,7 +28,7 @@ import {
   viewerMuteLabels,
   signedOutMuteLink,
 } from './viewer-actions'
-import { viewerAuthor } from './viewer-author'
+import { viewerAuthor, viewerEvent } from './viewer-author'
 import { slidePageFrame } from './slide-page-frame'
 import type { ViewerArticle } from '../articles/viewer-article'
 import type { ViewerNote } from '../sticky-notes/viewer-list'
@@ -39,7 +39,7 @@ import { ViewerPostFrames } from '@/components/ViewerPostFrames'
 import { linkRowOf } from './link-row'
 import { viewerLinksFrame } from './viewer-links-frame'
 import type { ViewerLink } from './viewer-parts-store'
-import { viewerEventsFrame, type ViewerEvent } from './viewer-events-frame'
+import { eventAndLinks, type ViewerEvent } from './viewer-event'
 import { ViewerFollow } from '@/components/ViewerFollow'
 import { ViewerMute } from '@/components/ViewerMute'
 import { ListTitleTranslation } from '@/components/ListTitleTranslation'
@@ -636,10 +636,14 @@ const viewerHeading = (
   </>
 )
 
-/** What is read under the title: where it was shown, what it is about, the article. */
-const viewerWords = (view: ViewerPageData, lang: Lang, publicDeck: boolean) => (
+/** What is read under the title: what it is about, where to go on, the article. */
+const viewerWords = (
+  view: ViewerPageData,
+  links: readonly ViewerLink[],
+  lang: Lang,
+  publicDeck: boolean,
+) => (
   <>
-    {viewerEventsFrame(view.events, lang)}
     {view.description && (
       <p
         class="viewer-description"
@@ -648,7 +652,7 @@ const viewerWords = (view: ViewerPageData, lang: Lang, publicDeck: boolean) => (
         {view.description}
       </p>
     )}
-    {viewerLinksFrame(view.links.map(linkRowOf), lang)}
+    {viewerLinksFrame(links.map(linkRowOf), lang)}
     {view.links.some((link) => xPostId(link.href)) && (
       <ViewerPostFrames __instanceId="ViewerPostFrames_viewer" />
     )}
@@ -664,6 +668,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
   const name = view.title ?? view.slug
   const slide = new URL(view.shareUrl).pathname
   const { handle, controls, shareUrl, editPath } = view
+  const { event, links } = eventAndLinks(view.links, view.events)
   // The slides as a whole: what is copied and posted until a page is told,
   // and what another site embeds.
   const deckUrl = new URL(`/@${handle}/${view.slug}`, shareUrl).href
@@ -702,6 +707,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
         author: viewerAuthor(
           { ...view.author, handle },
           {
+            event: viewerEvent(event, lang),
             follow: !editPath && followControl(view, handle, slide, lang),
             edit: viewerEditLink(editPath, lang),
             actions: viewerActions(
@@ -722,7 +728,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
         ),
         hasNotes: view.notes.length > 0,
         canPutAway: true,
-        words: viewerWords(view, lang, publicDeck),
+        words: viewerWords(view, links, lang, publicDeck),
         lists: (
           <>
             {viewerLists(view, lang, publicDeck)}

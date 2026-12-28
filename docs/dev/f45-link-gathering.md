@@ -141,7 +141,7 @@ SQL は `src/links/url-rules.ts` の規則を写したものである。`gathere
 
 | 場所 | ファイル |
 | --- | --- |
-| viewer のイベントの行(F24-AC51)、イベントのポスターの名前(F24-AC54) | `src/share/viewer-events-frame.tsx` の `eventHref`、`src/share/viewer-recommendations-frame.tsx` |
+| viewer の、話した人の名前の下のイベント(F24-AC57)、イベントのポスターの名前(F24-AC54) | `src/share/viewer-event.ts`、`src/share/viewer-recommendations-frame.tsx` |
 | 1 本の管理の「このスライドが並ぶページ」(「発表したイベント」から改めた) | `src/decks/placed-pages-frame.tsx` |
 | コミュニティのリンクのタブの見出しと「ほか n 本」 | `src/communities/community-page.tsx` |
 
@@ -153,7 +153,7 @@ SQL は `src/links/url-rules.ts` の規則を写したものである。`gathere
 
 - `events.name` は、新しく書かない。`tieToEvent`(`src/links/store.ts`)から、最初の題名を `events.name` に書く文を外した。下書きのスライドの題名が見出しに出ないようにするためである(F45-AC10)。列とすでにある値は残し、最優先で見出しに出す(F45-AC11)。スキーマは変えていないので、1 つ前の版のコードは、そのまま動く(1 つ前の版が動いている間に足されたリンクは、`events.name` に題名を書く)。
 - 最初の題名は、読む場所が 2 つある。ページは、`readEventPage` の 1 つめの問い合わせ(一般公開中のスライドのリンク、保存の古い順。`related_link_events.created_at`、同じ時刻は rowid の順)の行から、題名のある最初のものを取る。一覧(`listDeckEvents`、コミュニティのイベントのタブの `listTalkRows`)は、同じ条件を相関サブクエリにした `firstPublicTitle` を select に足す。2 つは同じ条件を別々に書いているので、`src/links/link-page.test.ts`、`src/share/viewer-events.test.ts` などの画面のテストで、両方の結果を確かめている。
-- `headingOf` を使う場所: リンクのページ、viewer のイベントの行と「(見出し) のほかの発表」、1 本の管理の「このスライドが並ぶページ」、コミュニティのリンクのタブ。題名の無いイベントは、これまでの「connpass のイベント 410635」ではなく、サイト名と URL で出る。
+- `headingOf` を使う場所: リンクのページ、viewer の「(見出し) のほかの発表」、1 本の管理の「このスライドが並ぶページ」、コミュニティのリンクのタブ。題名の無いイベントは、これまでの「connpass のイベント 410635」ではなく、サイト名と URL で出る。
 
 元のページへのリンク先は `sourceOf` が決める(F45-AC42)。イベントは、connpass なら最初のリンクが書いたグループの URL(`sourceUrlOf`)、ほかは `events.url`。イベントでないリンク(`kind: 'link'`)は、最初のリンクの整えた URL である。リンクには `rel="noopener nofollow ugc"` と、確認の印(`data-link-check`、`aria-haspopup="dialog"`)を JSX で直接付け、本文の末尾に `linkCheckPrompt(lang)`(`src/share/link-check-prompt.tsx`)を置く。確認の画面は、そのページの BarefootJS 部品 `LinkCheckPrompt` が開く(F45-AC30)。
 

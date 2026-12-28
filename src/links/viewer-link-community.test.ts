@@ -80,8 +80,13 @@ test('F45-AC61: Given a community host and a shown link page, When the viewer op
   expect(section).not.toContain('このリンクを添えたスライド')
 })
 
-test('F45-AC61: Given an event in a community, When the viewer opens, Then its related link leads to the page of the event', async () => {
+test('F45-AC61, F24-AC58: Given a second event, one of a community, When the viewer opens, Then its related link leads to the page of the event', async () => {
   await community()
+  await seedTalkLink(db, {
+    deckId: 'talk',
+    url: 'https://luma.com/first',
+    title: 'The first',
+  })
   await seedTalkLink(db, {
     deckId: 'talk',
     url: `https://${host}/event/42/`,

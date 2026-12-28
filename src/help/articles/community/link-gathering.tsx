@@ -47,7 +47,7 @@ export default defineArticle({
         <h2>開きかた</h2>
         <ol>
           <li>
-            スライドの下のリンクのうち、コミュニティの名前が付いたものを押します。ほかのリンクは、サイト名のとなりの「このリンクを添えたスライド」を押します。どちらも、ページが出ているリンクにだけ、あります。
+            話した人の名前の下のイベントか、スライドの下の、コミュニティの名前が付いたリンクを押します。ほかのリンクは、サイト名のとなりの「このリンクを添えたスライド」を押します。どちらも、ページが出ているリンクにだけ、あります。
           </li>
           <li>
             URL から開くときは、その URL の前に{' '}
@@ -120,10 +120,10 @@ export default defineArticle({
         <h2>How to open the page</h2>
         <ol>
           <li>
-            Under the slides, press a link that has the name of a community
-            under it; for any other link, press “Slides with this link” beside
-            the name of its site. Both are there only on a link whose page
-            shows.
+            Press the event under the name of who presented the slides, or,
+            under the slides, a link that has the name of a community under it;
+            for any other link, press “Slides with this link” beside the name of
+            its site. Both are there only on a link whose page shows.
           </li>
           <li>
             To open it from a URL, put <code>{SERVICE_NAME}/link/</code> before

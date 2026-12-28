@@ -3,7 +3,7 @@ import { deckSlugSchema } from '../decks/deck-id'
 import { coloursOf } from '../decks/slide-colours'
 import { withoutBfMarks } from '../site/test-bf-marks'
 import { handleSchema } from './handle'
-import type { ViewerEvent } from './viewer-events-frame'
+import type { ViewerEvent } from './viewer-event'
 import {
   viewerSameCommunityFrame,
   viewerSameEventFrame,

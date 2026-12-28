@@ -15,6 +15,13 @@ import type { EventCommunityView } from './community'
 import { linkRowOf, type LinkRow } from '../share/link-row'
 import { viewerLinksFrame } from '../share/viewer-links-frame'
 import type { ViewerLink } from '../share/viewer-parts-store'
+import {
+  eventAndLinks,
+  type ShownEvent,
+  type ViewerEvent,
+} from '../share/viewer-event'
+import { eventRefOf } from '../events/event-url'
+import { siteNameOf as serviceNameOf } from '../links/link-heading'
 import { siteNameOf, type LinkKind } from '../links/link'
 import { ViewerShareMenu } from '@/components/ViewerShareMenu'
 import { MoreMenu } from '@/components/MoreMenu'
@@ -23,6 +30,7 @@ import { slidePageFrame } from '../share/slide-page-frame'
 import { viewerEditLink } from '../share/viewer-actions'
 import {
   viewerAuthor,
+  viewerEvent,
   viewerPresenter,
   type ViewerAuthorView,
 } from '../share/viewer-author'
@@ -52,11 +60,15 @@ type DocumentView = {
   shareUrl?: string
   refused?: boolean
   links?: readonly ViewerLink[]
+  /** The events among them, in their order. */
+  events?: readonly ViewerEvent[]
   meetings: readonly {
     kind: LinkKind
     href: string
-    label: string
-    /** When set, label is the heading of the linked page. */
+    /** The address it stands for. */
+    address: string
+    /** The heading of its page and the community that has it, where they were read. */
+    heading?: string
     community?: EventCommunityView
   }[]
   cover?: boolean
@@ -91,7 +103,7 @@ const fallbackText = {
   },
 }
 
-/** Slides that only a community has listed have no menu, and their notes stay (F47-AC64). */
+/** Slides that only a community has listed have no menu, and their notes stay (F47-AC65). */
 const canPutAway = ({ author }: DocumentView) => 'handle' in author
 
 function moreMenu(view: DocumentView, lang: Lang) {
@@ -213,8 +225,22 @@ function documentActions(view: DocumentView, lang: Lang) {
   )
 }
 
-/** The links of the document: to other sites, and to pages of links here. */
-const linksOf = (view: DocumentView, lang: Lang): readonly LinkRow[] => {
+/** A meeting by the heading of its page, or by the service that holds it. */
+function meetingEvent({
+  href,
+  address,
+  heading,
+}: DocumentView['meetings'][number]): ShownEvent {
+  const event = eventRefOf(address)
+  const name = heading ?? (event ? serviceNameOf(event) : address)
+  return { name, href, to: 'page' }
+}
+
+/** Where the slides were presented, and the links that stand under them. */
+function placeAndLinks(
+  view: DocumentView,
+  lang: Lang,
+): Readonly<{ event: ShownEvent | null; links: readonly LinkRow[] }> {
   const site = (href: string, title: string, post: string | null = null) =>
     ({
       kind: 'other',
@@ -224,40 +250,52 @@ const linksOf = (view: DocumentView, lang: Lang): readonly LinkRow[] => {
       under: siteNameOf(href),
       post,
     }) as const
-  return [
-    // The policy of this page shows only the posts of who presented the slides.
-    ...(view.links ?? [])
-      .map(linkRowOf)
-      .map((link) => (link.to === 'site' ? { ...link, post: null } : link)),
-    ...view.meetings.map(({ kind, href, label, community }) => ({
-      kind,
-      to: 'page' as const,
-      href,
-      title: label,
-      under: community?.name ?? null,
-    })),
-    ...view.posts.map((href) =>
-      site(
-        href,
-        lang === 'ja' ? '発表者の投稿' : 'Presenter’s post',
-        xPostId(href),
+  const own = eventAndLinks(view.links ?? [], view.events ?? [])
+  const [first] = view.meetings
+  // The first meeting that lists them is where they were presented (F45-AC64).
+  const meeting = first?.kind === 'event' ? first : null
+  return {
+    event: own.event ?? (meeting && meetingEvent(meeting)),
+    links: [
+      // The policy of this page shows only the posts of who presented the slides.
+      ...own.links
+        .map(linkRowOf)
+        .map((link) => (link.to === 'site' ? { ...link, post: null } : link)),
+      ...view.meetings
+        .filter((other) => other !== meeting)
+        .map(({ kind, href, address, heading, community }) => ({
+          kind,
+          to: 'page' as const,
+          href,
+          title: heading ?? address,
+          under: community?.name ?? null,
+        })),
+      ...view.posts.map((href) =>
+        site(
+          href,
+          lang === 'ja' ? '発表者の投稿' : 'Presenter’s post',
+          xPostId(href),
+        ),
       ),
-    ),
-    ...(view.player ? [site(view.source, originalLabel(lang))] : []),
-  ]
+      ...(view.player ? [site(view.source, originalLabel(lang))] : []),
+    ],
+  }
 }
 
 export function externalDocumentBody(view: DocumentView, lang: Lang) {
   const { author } = view
   const notes = view.sticky?.notes
+  const place = placeAndLinks(view, lang)
+  const event = viewerEvent(place.event, lang)
   return (
     <>
       {view.previewBand}
       {slidePageFrame({
         author:
           'presenter' in author
-            ? viewerPresenter(author.presenter)
+            ? viewerPresenter(author.presenter, event)
             : viewerAuthor(author, {
+                event,
                 edit: viewerEditLink(view.editPath ?? null, lang),
                 actions: documentActions(view, lang),
               }),
@@ -293,7 +331,7 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
             {view.description && (
               <p class="viewer-description">{view.description}</p>
             )}
-            {viewerLinksFrame(linksOf(view, lang), lang, true)}
+            {viewerLinksFrame(place.links, lang, true)}
             {view.posts.some((post) => xPostId(post)) && (
               <ViewerPostFrames __instanceId="ViewerPostFrames_external" />
             )}

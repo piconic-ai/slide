@@ -280,49 +280,6 @@ export const viewerStyle = html`<style>
     font-size: var(--text-medium);
     line-height: 1.3;
   }
-  /*
-   * The events under the title, one line each: the community's logo, the
-   * event, "presented at", the community. The logo's own rules live with the
-   * community pages, so the few it needs here are repeated.
-   */
-  .viewer-events {
-    list-style: none;
-    margin: 8px 0 0;
-    padding: 0;
-    font-size: var(--text-note);
-  }
-  .viewer-event {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 8px;
-    min-height: 32px;
-    overflow-wrap: anywhere;
-  }
-  .viewer-event-name {
-    font-weight: 700;
-    font-family: var(--font-head);
-  }
-  .viewer-event-dot {
-    color: var(--muted-foreground);
-  }
-  .viewer-event .community-logo {
-    display: grid;
-    place-items: center;
-    flex: none;
-    box-sizing: border-box;
-    border-radius: 22%;
-    font-weight: 700;
-    font-family: var(--font-head);
-    line-height: 1;
-    object-fit: cover;
-    overflow: hidden;
-  }
-  .viewer-event .community-logo {
-    width: 28px;
-    height: 28px;
-    font-size: var(--text-note);
-  }
   .viewer-author .author-face {
     position: relative;
     display: grid;

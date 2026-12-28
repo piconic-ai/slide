@@ -97,12 +97,12 @@ export default defineHandler(
     const { listings, source } = document
     const first = listings[0]
     if (!first) return c.notFound()
-    const meetings = new Map<string, { kind: LinkKind; label: string }>()
+    const meetings = new Map<string, { kind: LinkKind; address: string }>()
     const posts = new Set<string>()
     for (const listing of listings) {
       meetings.set(eventPagePath(listing.key), {
         kind: 'event',
-        label: listing.meetingUrl,
+        address: listing.meetingUrl,
       })
       const post =
         listing.presenterPostUrl && externalHttpUrl(listing.presenterPostUrl)
@@ -125,7 +125,7 @@ export default defineHandler(
       if (!meetings.has(href)) meetings.set(href, meeting)
     }
     const meetingLinks = await Promise.all(
-      [...meetings].map(async ([href, { kind, label }], index) => {
+      [...meetings].map(async ([href, meeting], index) => {
         // Reading a page for its heading is the heavy part of this page, so only
         // the first few meetings are asked, and the others are shown by their
         // address, as is a page that cannot be read.
@@ -137,9 +137,11 @@ export default defineHandler(
                 href.slice((routeOf('GET /link') + '/').length),
               ).catch(() => null)
             : null
-        return card
-          ? { kind, href, label: card.label, community: card.community }
-          : { kind, href, label }
+        return {
+          ...meeting,
+          href,
+          ...(card && { heading: card.label, community: card.community }),
+        }
       }),
     )
     const lang = langOf(c)

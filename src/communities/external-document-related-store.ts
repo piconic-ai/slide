@@ -124,11 +124,11 @@ export async function externalDocumentRelated(
   const nativeMeetings = links.map(({ path, kind }) => ({
     kind,
     href: path,
-    label: 'https://' + path.slice((routeOf('GET /link') + '/').length),
+    address: 'https://' + path.slice((routeOf('GET /link') + '/').length),
   }))
   const keys = new Set([
     ...meetingKeys,
-    ...nativeMeetings.map((meeting) => meeting.label),
+    ...nativeMeetings.map((meeting) => meeting.address),
   ])
   const { nativeIds, rowsShown } = await meetingMaterials(
     database,

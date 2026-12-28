@@ -52,18 +52,22 @@ async function listDocument(url: string) {
   expect(result.kind).toBe('added')
 }
 
-async function relatedLinks(path: string) {
+async function read(path: string) {
   const response = await server.fetch(new Request(TEST_ORIGIN + path), env)
   expect(response.status).toBe(200)
+  return withoutBfMarks(await response.text())
+}
+const eventOf = (page: string) =>
+  /<a class="author-event"[^]*?<\/a>/.exec(page)?.[0]
+function linksOf(page: string) {
   const section =
-    /<section class="related-links"[^>]*>([\s\S]*?)<\/section>/.exec(
-      withoutBfMarks(await response.text()),
-    )
+    /<section class="related-links"[^>]*>([\s\S]*?)<\/section>/.exec(page)
   expect(section).not.toBeNull()
   return section?.[1] ?? ''
 }
+const relatedLinks = async (path: string) => linksOf(await read(path))
 
-test('F45-AC64: Given a listing for a community meeting, When its external viewer opens, Then the row leads to the meeting with its community and heading', async () => {
+test('F45-AC64: Given a listing for a community meeting, When its external viewer opens, Then the meeting is named once, where a presenter would be, by the heading of its page', async () => {
   await listDocument(source)
   await seedPublic(db, 'notes', 100, 'Notes')
   await seedTalkLink(db, {
@@ -71,11 +75,12 @@ test('F45-AC64: Given a listing for a community meeting, When its external viewe
     url: meetingUrl,
     title: 'Reading meetup',
   })
-  const section = await relatedLinks(externalDocumentPath(source))
-  expect(section).toMatch(
-    /<a class="related-link" href="\/link\/connpass.com\/event\/42">(?:(?!<\/li>)[\s\S])*?>Reading meetup<(?:(?!<\/li>)[\s\S])*?>Readers</,
+  const page = await read(externalDocumentPath(source))
+  expect(eventOf(page)).toMatch(
+    /href="\/link\/connpass.com\/event\/42" title="Reading meetup">/,
   )
-  expect(section.replace(/<[^>]*>/g, '')).not.toContain(meetingUrl)
+  expect(page).not.toContain('class="related-links"')
+  expect(page.replace(/<[^>]*>/g, '')).not.toContain(meetingUrl)
 })
 
 test('F45-AC64: Given a listed native document with a meeting outside any community, When its external viewer opens, Then that meeting is shown by its address', async () => {
@@ -142,7 +147,16 @@ test('F45-AC63: Given an author-registered external slide with links inside and 
   })
   const post = 'https://x.com/speaker/status/20'
   await seedTalkLink(db, { deckId: 'talk', kind: 'other', url: post })
-  const section = await relatedLinks('/@owner/slides.example/one')
+  await seedTalkLink(db, {
+    deckId: 'talk',
+    url: meetingUrl,
+    title: 'Reading meetup',
+  })
+  const page = await read('/@owner/slides.example/one')
+  // The event stands with the name of the author, and not among the links.
+  expect(eventOf(page)).toContain('href="/link/connpass.com/event/42"')
+  const section = linksOf(page)
+  expect(section).not.toContain('Reading meetup')
   // With no title it shows the site name, not the address (F45-AC61).
   expect(section).toContain(
     '<span class="related-link-title">group.connpass.com</span>',
@@ -184,11 +198,12 @@ test('F45-AC64: Given a document listed at twelve meetings of a community, When 
   const rows = section
     .split('<li>')
     .filter((row) => row.includes('<a class="related-link" href="/link/'))
+  // The first of the ten stands under the name.
   expect(rows.map((row) => row.includes('<span>Readers</span>'))).toEqual([
-    ...Array<boolean>(10).fill(true),
+    ...Array<boolean>(9).fill(true),
     false,
     false,
   ])
-  for (const row of rows.slice(10))
+  for (const row of rows.slice(9))
     expect(row).toMatch(/title">https:\/\/[^<]*event\/\d+/)
 })

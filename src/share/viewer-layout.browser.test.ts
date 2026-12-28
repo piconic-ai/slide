@@ -20,6 +20,7 @@ import { keepArticle } from '../articles/store'
 import { citations, deployments, uploadFiles } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import { addLink } from '../links/store'
+import { seedTalkLink } from '../communities/test-communities'
 import {
   INVITED_ID,
   OWNER_ID,
@@ -99,6 +100,11 @@ beforeAll(async () => {
       },
       now: 1,
     })
+  await seedTalkLink(db, {
+    deckId: 'talk',
+    url: 'https://nights.connpass.com/event/12/',
+    title: 'A night of short talks about what a browser does all day long #12',
+  })
   await keepArticle(db, {
     deckId: 'talk',
     status: 'published',
@@ -238,6 +244,7 @@ const box = async (locator: Locator) => {
 const slide = (page: Page) => page.locator('.stage')
 const title = (page: Page) => page.locator('.viewer-title')
 const author = (page: Page) => page.locator('.viewer-author')
+const event = (page: Page) => page.locator('.author-event')
 const description = (page: Page) => page.locator('.viewer-description')
 const links = (page: Page) => page.locator('.related-links')
 const article = (page: Page) => page.locator('[data-viewer-article]')
@@ -325,7 +332,7 @@ test.each([
   30_000,
 )
 
-test('F03-AC263: Given a wide screen, also one that is low for its width, When the viewer opens, Then the author stands on the left disc with the “+” on their face and the marks under their name, the right disc has nothing but the note, and full screen ends the row of pages', async () => {
+test('F03-AC271: Given a wide screen, also one that is low for its width, When the viewer opens, Then the author stands on the left disc with the “+” on their face, the event under their name and the marks under that, the right disc has nothing but the note, and full screen ends the row of pages', async () => {
   const page = await openViewer('/@owner/talk')
   const s = await box(slide(page))
   const face = await box(author(page).locator('.author-face'))
@@ -337,19 +344,24 @@ test('F03-AC263: Given a wide screen, also one that is low for its width, When t
   expect(plus.y).toBeGreaterThan(face.y + face.height / 2)
   expect(plus.y).toBeLessThan(face.y + face.height)
   expect(name.y).toBeGreaterThanOrEqual(plus.y + plus.height)
+  const where = await box(event(page).locator('span').last())
+  near(where.x, name.x)
+  expect(where.y).toBeGreaterThanOrEqual(name.y + name.height)
   const target = await box(follow(page))
   expect([target.width, target.height]).toEqual([44, 44])
   let beside = 0
   for (const mark of marks(page)) {
     await mark.click({ trial: true })
     const m = await box(mark)
-    expect(m.y).toBeGreaterThanOrEqual(name.y + name.height)
+    expect(m.y).toBeGreaterThanOrEqual(where.y + where.height)
     expect(m.x).toBeGreaterThanOrEqual(beside)
     expect(Math.min(m.width, m.height)).toBeGreaterThanOrEqual(44)
     beside = m.x + m.width
   }
-  for (const part of [face, name, target])
+  for (const part of [face, name, where, target])
     expect(part.x + part.width).toBeLessThanOrEqual(s.x)
+  await event(page).click({ trial: true })
+  expect((await box(event(page))).height).toBeGreaterThanOrEqual(44)
   expect(beside).toBeLessThanOrEqual(s.x)
   expect((await box(note(page))).x).toBeGreaterThanOrEqual(s.x + s.width)
   const row = await box(pageRow(page))
@@ -368,6 +380,7 @@ test('F03-AC263: Given a wide screen, also one that is low for its width, When t
     page.locator('.brand svg'),
     author(page).locator('.author-face'),
     author(page).getByText('@owner', { exact: true }),
+    event(page).locator('span').last(),
     ...marks(page),
   ]
   for (const [width, height] of [
@@ -430,7 +443,7 @@ test('F03-AC263: Given a wide screen, also one that is low for its width, When t
   await close(page)
 }, 30_000)
 
-test('F03-AC264, F03-AC269: Given a screen that is not wide, When the viewer opens, Then the slides go from edge to edge, the row above them begins with the author and ends with the marks, and the “+” keeps to the face beside a long name', async () => {
+test('F03-AC272, F03-AC274: Given a screen that is not wide, When the viewer opens, Then the slides go from edge to edge, the row above them begins with the author, with the event under the name, and ends with the marks, and neither a long name nor a long event moves the slides', async () => {
   const page = await openViewer('/@owner/talk', { width: 375 })
   for (const [width, height] of [
     [375, 800],
@@ -445,7 +458,11 @@ test('F03-AC264, F03-AC269: Given a screen that is not wide, When the viewer ope
     expect(s.x).toBe(0)
     const who = await box(author(page).locator('.author-link'))
     let beside = who.x + who.width
-    for (const part of [author(page).locator('.author-link'), ...marks(page)]) {
+    for (const part of [
+      author(page).locator('.author-link'),
+      event(page),
+      ...marks(page),
+    ]) {
       const p = await box(part)
       expect(p.y + p.height).toBeLessThanOrEqual(s.y)
     }
@@ -465,22 +482,29 @@ test('F03-AC264, F03-AC269: Given a screen that is not wide, When the viewer ope
     })
     near((await box(last)).x + (await box(last)).width, row.x + row.width)
     // Nothing lies over a mark; the press may scroll to it.
-    for (const mark of [follow(page), ...marks(page), note(page)])
+    for (const mark of [follow(page), event(page), ...marks(page), note(page)])
       await mark.click({ trial: true })
     await page.evaluate(() => window.scrollTo(0, 0))
   }
-  // A name of many lines ends in dots, and nothing moves for it.
+  // What is too long ends in dots, and nothing moves for it.
   await page.setViewportSize({ width: 320, height: 640 })
   const slides = await box(slide(page))
-  const lines = await author(page)
-    .locator('.author-link > span:last-child')
-    .evaluate((name) => {
+  const lines = (words: Locator) =>
+    words.evaluate((name) => {
       name.textContent = 'A name that goes on. '.repeat(6)
       const one = Number.parseFloat(getComputedStyle(name).lineHeight)
       return [name.clientHeight / one, name.scrollHeight / one].map(Math.round)
     })
-  expect(lines[0]).toBe(2)
-  expect(lines[1]).toBeGreaterThan(2)
+  const name = author(page).locator('.author-link > span:last-child')
+  for (const words of [name, event(page).locator('span').last()]) {
+    const [shown, all] = await lines(words)
+    expect(shown).toBe(1)
+    expect(all).toBeGreaterThan(1)
+  }
+  near((await box(name)).x, (await box(event(page))).x)
+  // With no event the name may take the room of both.
+  await event(page).evaluate((element) => element.remove())
+  expect((await lines(name))[0]).toBe(2)
   const face = await box(author(page).locator('.author-face'))
   expect((await box(author(page))).height).toBe(face.height)
   expect(await box(slide(page))).toEqual(slides)
@@ -575,7 +599,7 @@ test('F48-AC150, F48-AC151: Given screens of several sizes, When the viewer open
   await close(page)
 }, 30_000)
 
-test('F03-AC267, F03-AC239: Given slides with all that can stand under them, When the viewer is wide and when it is narrow, Then the words are one column from the left edge of the slides, in one order, and the lists come last', async () => {
+test('F03-AC273, F03-AC239: Given slides with all that can stand under them, When the viewer is wide and when it is narrow, Then the words are one column from the left edge of the slides, in one order, and the lists come last', async () => {
   const page = await openViewer('/@owner/talk')
   await approachLists(page)
   for (const width of [1280, 700]) {
@@ -633,7 +657,7 @@ const onTheDisc = (page: Page) =>
     return seen
   })
 
-test('F03-AC267, F03-AC229: Given an article that begins with code, a table and a page of the slides, When it stands beside the disc, Then every line and every box keeps off it, and the page alone lies over it, as wide as the column', async () => {
+test('F03-AC273, F03-AC229: Given an article that begins with code, a table and a page of the slides, When it stands beside the disc, Then every line and every box keeps off it, and the page alone lies over it, as wide as the column', async () => {
   const page = await openViewer('/@owner/early')
   const image = page.locator('.article-embed-link')
   for (const width of [1280, 1920, 375, 320]) {

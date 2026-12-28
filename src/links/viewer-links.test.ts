@@ -226,6 +226,11 @@ test.each([
 /** Every href of the viewer's related links, as written in the HTML. */
 const viewerHrefs = async () =>
   [...(await viewerLinks()).matchAll(/href="([^"]*)"/g)].map((m) => m[1])
+/** Where the event leads that stands with the name of the author (F24-AC57). */
+const eventHref = async () =>
+  /class="author-event"\s+href="([^"]*)"/.exec(
+    await (await get('/@owner/talk')).text(),
+  )?.[1]
 
 test('F27-AC89: Given a link added with tracking parts, When the viewer, the manage page and the profile are opened, Then the link leads to the sanitized address and neither the address as added nor its compared form is in any of them', async () => {
   await seedPublic(db, 'talk', 100, 'Talk')
@@ -257,14 +262,13 @@ test('F27-AC60: Given a Luma invitation and links with every tracking part, When
     url: 'https://example.com/a?z=2&utm_medium=m&gclid=1&mc_cid=1&mc_eid=1&msclkid=1&yclid=1&dclid=1&igshid=1&ref_src=1&_ga=1&_gl=1&a=1',
   })
   await add({ url: 'https://example.com/b?tk=kept' })
+  // A Luma address is an event whatever kind it was added with: its page.
+  expect(await eventHref()).toBe('/link/luma.com/abc')
   expect(await viewerHrefs()).toEqual([
-    'https://lu.ma/abc?x=1',
-    // A Luma address is an event whatever kind it was added with: its page.
-    '/link/luma.com/abc',
     'https://example.com/a?z=2&amp;a=1',
     'https://example.com/b?tk=kept',
   ])
-  expect(await viewerLinks()).not.toContain('secret')
+  expect(await (await get('/@owner/talk')).text()).not.toContain('secret')
 })
 
 test('F27-AC61: Given a Medium post with source and another site with source, When the viewer shows them, Then only Medium loses it', async () => {
@@ -358,12 +362,11 @@ test('F45-AC60: F27-AC89: F29-AC29: F29-AC30: Given links only this slide has, a
     'https://www.example.com/a/?b=1#Top',
     PAGE,
     'https://example.com/solo',
-    // Shaped like an event, it is one whatever kind was chosen (F45-AC37).
-    'https://connpass.com/event/008/',
-    '/link/connpass.com/event/8',
     'https://luma.com/abc',
     '/link/luma.com/abc',
   ])
+  // Shaped like an event, it is one whatever kind was chosen (F45-AC37).
+  expect(await eventHref()).toBe('/link/connpass.com/event/8')
   expect(await viewerLinks()).toContain(
     `<a class="related-link-page" href="${PAGE}">このリンクを添えたスライド</a`,
   )
@@ -451,10 +454,8 @@ test('F45-AC38: F29-AC30: Given a slide with one address as an event and, writte
     kinding: { kind: 'event', event: eventRefOf('https://loom.com/embed/x')! },
     now: 1,
   })
-  expect(await viewerHrefs()).toEqual([
-    'https://loom.com/embed/x',
-    '/link/loom.com/embed/x',
-  ])
+  expect(await eventHref()).toBe('/link/loom.com/embed/x')
+  expect(await viewerHrefs()).toEqual([])
   expect((await get('/link/loom.com/embed/x')).status).toBe(200)
 })
 

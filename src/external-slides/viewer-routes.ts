@@ -182,6 +182,7 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
       refused: !!doc.refusal,
       player,
       links: viewerLinks,
+      events,
       meetings: [],
       posts: [],
       article: view.article,
