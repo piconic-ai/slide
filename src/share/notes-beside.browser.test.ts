@@ -308,7 +308,7 @@ test('F48-AC114, F48-AC119, F48-AC122, F48-AC137: Given notes on many pages, or 
     await page.keyboard.press('Enter')
     const memo = here(page).locator('.marker')
     await expect.poll(() => memo.innerText()).toBe('はじめの 1 枚')
-    expect(await width()).toBe(800)
+    await expect.poll(width).toBe(800)
     await page.getByRole('button', { name: '付箋の操作' }).click()
     await page.getByRole('menuitem', { name: '削除' }).click()
     await expect.poll(() => notes(page).count()).toBe(0)
@@ -398,10 +398,13 @@ test('F48-AC107, F48-AC109, F48-AC110, F48-AC123: Given a wide screen, and a pho
         return y + height
       }
       await expect.poll(lowest).toBeLessThanOrEqual(seen)
-      await sheet.evaluate((element) =>
-        Promise.all(element.getAnimations().map((move) => move.finished)),
-      )
       const stage = page.locator('.stage')
+      for (const part of [sheet, stage])
+        await part.evaluate((element) =>
+          Promise.allSettled(
+            element.getAnimations().map((one) => one.finished),
+          ),
+        )
       await expect.poll(async () => (await box(stage)).y).toBe(slides)
       const s = await box(sheet)
       const next = page.getByRole('button', { name: '次のページ' })

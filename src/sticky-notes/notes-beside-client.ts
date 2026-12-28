@@ -1,4 +1,5 @@
 import { framePageNavigation } from '../share/frame-page-navigation-client'
+import { moveSlides } from '../share/slide-room-client'
 import type { Lang } from '../site/i18n'
 import { buildCopyText } from './copy-text'
 import { createNoteActions, type NoteSaid } from './note-actions-client'
@@ -140,7 +141,13 @@ const EDGE = 12
 
 /** Gives the notes their place on the disc of the reader, or takes it back (F48-AC112). */
 export function showPlace(list: HTMLElement, isOut: boolean) {
-  list.closest('.slide-page')?.toggleAttribute('data-notes', isOut)
+  const page = list.closest('.slide-page')
+  if (page && page.hasAttribute('data-notes') !== isOut)
+    moveSlides(
+      page,
+      () => page.toggleAttribute('data-notes', isOut),
+      isOut ? list : null,
+    )
 }
 
 /**
