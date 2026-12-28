@@ -79,24 +79,23 @@ test.each(['wheel', 'touchmove', 'pointerdown', 'focusin'])(
     resized()
     settle(false)
     expect(tops()).toEqual([58, 58])
-    scroll(200, touch)
+    // The last of the page is at the upper end, over those of the next one.
+    scroll(420, touch)
     settle(false)
     resized()
-    expect(tops()).toEqual([200, 200])
+    expect(tops()).toEqual([])
     turn([7, 8, 9, 10, 11])
     settle(false)
     expect(tops()).toEqual([478, 478])
   },
 )
 
-test('F48-AC145: Given more notes of a page than fit, When one more is stuck there, Then it is seen at once, and still is as the sheet leaves its place', () => {
-  const { all, moves, show } = place(10, [1, 2, 3, 4, 5, 6])
+test('F48-AC145: Given more notes of a page than fit, When one more is stuck there, Then it is seen at once, and stays there as the sheet leaves its place', () => {
+  const { all, moves, show, settle } = place(10, [1, 2, 3, 4, 5, 6])
   show(all[6]!)
   resized()
-  expect(moves).toEqual([
-    { top: 292, behavior: 'auto' },
-    { top: 292, behavior: 'auto' },
-  ])
+  settle(false)
+  expect(moves).toEqual([{ top: 292, behavior: 'auto' }])
 })
 
 test('F48-AC114: Given room for all the notes there are, or none on the page in view, When it turns, Then nothing is scrolled', () => {
