@@ -16,6 +16,7 @@ import { communityCard, viewerLinkPage } from '../share/viewer-links-frame'
 import { ViewerShareMenu } from '@/components/ViewerShareMenu'
 import { MoreMenu } from '@/components/MoreMenu'
 import { NotesAway } from '@/components/NotesAway'
+import { NotesTabs } from '@/components/NotesTabs'
 import { slidePageFrame } from '../share/slide-page-frame'
 import { viewerEditLink } from '../share/viewer-actions'
 import {
@@ -289,16 +290,23 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
               <h1>{view.title}</h1>
             </div>
             {notes && (
-              <ViewerNotes
-                __instanceId="ViewerNotes_external"
-                lang={lang}
-                title={view.title}
-                slide={null}
-                page={null}
-                first={[...notes]}
-                canPutAway={canPutAway(view)}
-                {...notesOf(view)}
-              />
+              <>
+                <NotesTabs
+                  __instanceId="NotesTabs_external"
+                  lang={lang}
+                  hasNotes={notes.length > 0}
+                />
+                <ViewerNotes
+                  __instanceId="ViewerNotes_external"
+                  lang={lang}
+                  title={view.title}
+                  slide={null}
+                  page={null}
+                  first={[...notes]}
+                  canPutAway={canPutAway(view)}
+                  {...notesOf(view)}
+                />
+              </>
             )}
           </>
         ),

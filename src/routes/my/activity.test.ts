@@ -101,7 +101,8 @@ test('F54-AC2, F54-AC5, F54-AC21: Given two readers with notes, When one opens t
   await note('night', noon(20) + 60, { page: 5 })
   await note('morning', noon(20), { page: 7 })
   await note('of another', noon(20), { userId: INVITED_ID })
-  const href = '/@speaker/talk/5'
+  // Where the notes are in sight, in any tab of the browser.
+  const href = '/@speaker/talk/5#notes'
   const all = await page()
   expect(days(all)).toEqual([['12月20日', { href, under: '付箋 2 枚' }]])
   expect(all).not.toContain('morning &lt;b')
@@ -190,7 +191,7 @@ test('F54-AC14, F54-AC15: Given a note on slides that were hidden and then came 
   ])
   await set({ paused_at: null, public_deployment_id: version })
   expect(days(await page('?kind=notes'))).toEqual([
-    ['12月20日', { href: '/@speaker/talk/3', under: 'kept <b>&amp;' }],
+    ['12月20日', { href: '/@speaker/talk/3#notes', under: 'kept <b>&amp;' }],
   ])
 })
 

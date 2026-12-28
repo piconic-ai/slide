@@ -1,6 +1,7 @@
 import { pixelsOf } from './opened-picture-read'
 import type { SHOWN_MESSAGE } from '../pages/script'
 import type { NOTES_AWAY } from '../sticky-notes/notes-away'
+import type { NOTES_TAB, TO_NOTES } from '../sticky-notes/notes-tab'
 import type {
   OPENED_SLIDE,
   OpenedSlide,
@@ -19,6 +20,8 @@ const WIDTH: typeof PICTURE_WIDTH = 480
 const HEIGHT: typeof PICTURE_HEIGHT = 270
 const SHOWN: typeof SHOWN_MESSAGE = 'slide:shown'
 const AWAY: typeof NOTES_AWAY = 'notes-away'
+const ASKED: typeof TO_NOTES = '#notes'
+const TAB: typeof NOTES_TAB = 'data-notes-tab'
 
 /**
  * After so long the frame shows whatever it has: slides that load something
@@ -93,13 +96,28 @@ function stand(cover: HTMLElement, frame: HTMLIFrameElement) {
   setTimeout(there, LONGEST_MS[frame.id === 'deck' ? 'slides' : 'player'])
 }
 
-/** The reader has put their notes away: the slides make no room for them (F48-AC122). */
+/** The reader has put their notes away: the slides make no room for them (F48-AC157). */
 function areAway() {
   try {
     return localStorage.getItem(AWAY) !== null
   } catch {
     return false
   }
+}
+
+/**
+ * A day of the activity led here for the notes on these slides (F54-AC5). They come out
+ * if they were put away, and the next time the page is the one that anybody opens.
+ */
+function isAskedForNotes() {
+  if (location.hash !== ASKED) return false
+  history.replaceState(history.state, '', location.pathname + location.search)
+  try {
+    localStorage.removeItem(AWAY)
+  } catch {
+    // Where nothing is kept, nothing is put away.
+  }
+  return true
 }
 
 /** Does it with the first element that there is of a kind, as the page is read on. */
@@ -121,9 +139,13 @@ if (document.readyState === 'loading') {
     asItComes('.slide-page > .stage > iframe', (frame) =>
       stand(cover, frame as HTMLIFrameElement),
     )
-  if (areAway())
+  const isAsked = isAskedForNotes()
+  const isAway = areAway()
+  if (isAway || isAsked)
     asItComes('.slide-page', (page) => {
-      if (page.getAttribute('data-notes') === '')
-        page.removeAttribute('data-notes')
+      const notes = page.getAttribute('data-notes')
+      if (isAway && notes === '') page.removeAttribute('data-notes')
+      // The last of them may be deleted by now.
+      if (isAsked && notes !== null) page.setAttribute(TAB, '')
     })
 }

@@ -12,7 +12,7 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-test('F48-AC122: Given notes, When they are put away and brought out, Then the browser remembers it, and the page hears of it until it ends', () => {
+test('F48-AC157: Given notes, When they are put away and brought out, Then the browser remembers it, and the page hears of it until it ends', () => {
   const show = vi.fn()
   const stop = watchAway(show)
   expect(areAway()).toBe(false)
@@ -25,7 +25,7 @@ test('F48-AC122: Given notes, When they are put away and brought out, Then the b
   expect(show.mock.calls).toEqual([[true], [false]])
 })
 
-test('F48-AC122: Given slides in two tabs, When the notes are put away in one, Then the other hears of it, and of nothing else that is remembered', () => {
+test('F48-AC157: Given slides in two tabs, When the notes are put away in one, Then the other hears of it, and of nothing else that is remembered', () => {
   const show = vi.fn()
   const stop = watchAway(show)
   const tell = (key: string, newValue: string | null) =>
@@ -38,7 +38,7 @@ test('F48-AC122: Given slides in two tabs, When the notes are put away in one, T
   expect(show.mock.calls).toEqual([[true], [false]])
 })
 
-test('F48-AC122: Given a browser that keeps nothing, When the notes are put away, Then they are on this page, and out on the next', () => {
+test('F48-AC157: Given a browser that keeps nothing, When the notes are put away, Then they are on this page, and out on the next', () => {
   const refuse = () => {
     throw new Error('denied')
   }

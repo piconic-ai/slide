@@ -25,7 +25,7 @@ export const slidePageFrame = (
     head: Child
     /** Whether there is any of that, which the slides make room for. */
     hasNotes?: boolean
-    /** Whether they can be put away: the page has a menu ⋯ for it (F48-AC122). */
+    /** Whether they can be put away: the page has a menu ⋯ for it (F48-AC157). */
     canPutAway?: boolean
     /** The description, the links and the article. */
     words: Child
@@ -51,7 +51,9 @@ export const slidePageFrame = (
         ))}
       </div>
       <div class="slide-head">{parts.head}</div>
-      {parts.words}
+      <div class="slide-about" id="slide-about">
+        {parts.words}
+      </div>
     </div>
     <div class="slide-lists">{parts.lists}</div>
   </div>

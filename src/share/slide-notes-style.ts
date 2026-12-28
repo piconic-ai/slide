@@ -3,10 +3,11 @@ import { SLIDE_BY_HEIGHT } from '../site/poster-shape'
 import { NARROW } from './slide-page-style'
 
 /**
- * The notes of a reader on the page of a slide (F48-AC112 to F48-AC115). On a wide
- * screen the slides make room for them on the right, where they stand on the reader's
- * disc. Else they stand under the title, and the disc becomes a ground of its colour
- * from the slides down to them.
+ * The notes of a reader on the page of a slide. On a wide screen the slides make room
+ * for them on the right, where they stand on the reader's disc (F48-AC112). Else two tabs
+ * under the title change between the words of the slides and the notes, and with the
+ * notes the disc becomes a ground of its colour, from the slides down (F48-AC153,
+ * F48-AC154).
  */
 export const slideNotesStyle = html`<style>
   /* A note is a white sheet. The corner of the one that is written on is folded, as on
@@ -101,7 +102,9 @@ export const slideNotesStyle = html`<style>
     list-style: none;
   }
   .papers[hidden],
-  .slide-page:not([data-notes]) .papers {
+  .papers[data-away],
+  .slide-page:not([data-notes]) .papers,
+  .notes-tabs {
     display: none;
   }
   .papers > .paper {
@@ -298,11 +301,27 @@ export const slideNotesStyle = html`<style>
     .slide-page[data-notes] {
       grid-template-columns: minmax(0, 1fr);
     }
-    /* A ground over the disc: the row of pages, the title and the notes. It is as
-       high as the disc on a phone, or as one short note needs, so what is written
-       further down stays where it is on a page without notes. On a larger screen the
-       disc goes on below it, and all words go around that as they always do. */
-    .slide-page[data-notes] > .viewer-nav {
+    /* What belongs to the one of the two that is chosen. On paper the words are there
+       in any case, after the notes. */
+    .papers {
+      display: none;
+    }
+    .slide-page[data-notes-tab] .papers:not([hidden]) {
+      display: grid;
+    }
+    @media screen {
+      .notes-tabs:not([hidden]) {
+        display: block;
+        margin-top: 12px;
+      }
+      .slide-page[data-notes-tab] :is(.slide-about, .slide-lists) {
+        display: none;
+      }
+    }
+    /* With the notes, and while one writes, there is a ground over the disc: the row
+       of pages, the title and the notes. It goes down to the lower edge of the window
+       that has the slides at its upper one. */
+    .slide-page:is([data-notes-tab], [data-writing]) > .viewer-nav {
       --foreground: var(--slide-reader-ink);
       --muted-foreground: color-mix(
         in srgb,
@@ -315,23 +334,30 @@ export const slideNotesStyle = html`<style>
       background: var(--slide-reader);
       color: var(--slide-reader-ink);
     }
-    .slide-page[data-notes] > .slide-words {
-      --ground: min(var(--slide) * 9 / 16 + var(--clear), 260px);
+    .slide-page:is([data-notes-tab], [data-writing]) > .slide-words {
       margin-top: 0;
     }
-    .slide-page[data-notes]:not(:has(> .viewer-nav)) > .slide-words {
+    .slide-page:is([data-notes-tab], [data-writing]):not(:has(> .viewer-nav))
+      > .slide-words {
       --below: 0px;
     }
-    .slide-page[data-notes] > .slide-words > .slide-head {
+    .slide-page:is([data-notes-tab], [data-writing])
+      > .slide-words
+      > .slide-head {
+      --muted-foreground: color-mix(
+        in srgb,
+        var(--slide-reader-ink) 65%,
+        var(--slide-reader)
+      );
       box-sizing: border-box;
       max-width: none;
-      min-height: calc(var(--ground) - var(--below));
-      margin: 0 calc(-1 * var(--pad)) 20px;
-      padding: 0 var(--pad) 24px;
+      margin: 0 calc(-1 * var(--pad));
+      /* The line of a translation begins over it, and would pull it up as well. */
+      padding: 0.1px var(--pad) 24px;
       background: var(--slide-reader);
       color: var(--slide-reader-ink);
     }
-    .slide-page[data-notes]:not(:has(> .viewer-nav))
+    .slide-page:is([data-notes-tab], [data-writing]):not(:has(> .viewer-nav))
       > .slide-words
       > .slide-head {
       padding-top: 14px;
@@ -339,21 +365,44 @@ export const slideNotesStyle = html`<style>
     /* Beside the button of the note, which floats over the lower edge. The curve that
        breaks the title is still there, and would push them down: for it they have no
        width. */
-    .papers {
+    .papers,
+    .slide-page[data-writing] .papers {
+      --beside: min(100cqi - 68px, 420px);
       position: static;
-      grid-template-columns: min(100cqi - 68px, 420px);
+      grid-template-columns: var(--beside);
       width: 0;
       max-height: none;
-      margin-top: 18px;
+      margin-top: 14px;
       overflow: visible;
       gap: 8px;
+    }
+    @media screen {
+      .slide-page:is([data-notes-tab], [data-writing])
+        > .slide-words
+        > .slide-head {
+        min-height: calc(100svh - var(--slide) * 9 / 16 - var(--below));
+      }
+      /* They are moved in the height that is left under the title, so the slides stay
+         in sight, and from their end on the page is (notes-tab-client.ts). */
+      .slide-page[data-notes-tab='scroll'] .papers {
+        position: absolute;
+        top: auto;
+        left: auto;
+        width: var(--beside);
+        max-height: calc(100svh - var(--above-notes));
+        padding-bottom: calc(20px + env(safe-area-inset-bottom));
+        overflow-y: auto;
+        overscroll-behavior: auto;
+      }
+    }
+    /* The tab does it. */
+    .notes-away,
+    .more-menu:has(.notes-away:only-child) {
+      display: none;
     }
     .papers > .paper {
       padding: 10px 42px 11px 14px;
       font-size: 16px;
-    }
-    .papers > .paper:not([data-here]) {
-      display: none;
     }
     .papers .button-icon {
       top: 1px;
@@ -394,9 +443,6 @@ export const slideNotesStyle = html`<style>
     /* The sheet is where it would be. */
     .slide-page[data-writing] .sticky-trigger > .tooltip {
       display: none;
-    }
-    .slide-page[data-writing] .papers {
-      max-height: none;
     }
     .note-sheet {
       --fold: 20px;

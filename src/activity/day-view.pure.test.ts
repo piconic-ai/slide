@@ -49,7 +49,8 @@ test.each([
         colours: 'mikan',
         slide: {
           kind: 'open',
-          href: pathOf('talk', first),
+          // It opens with the notes in sight, in any tab of the browser.
+          href: pathOf('talk', first) + '#notes',
           title: 'Title of talk',
           cover: { kind: 'deployment', id: 'version-of-talk' },
           ownCover: false,

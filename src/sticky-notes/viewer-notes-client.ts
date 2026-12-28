@@ -74,8 +74,11 @@ export function watchViewerNotes({
     const { marked } = known ?? kept
     const others = notes.filter(({ id }) => id !== kept.id)
     become([...others, { ...kept, marked }].sort(byPage))
-    // One that is stuck is to be seen (F48-AC122).
-    if (isKept && !known) putAway(false)
+    // One that is stuck is to be seen, beside the slides or on its tab (F48-AC157,
+    // F48-AC155).
+    if (!isKept || known) return
+    putAway(false)
+    viewer.dispatchEvent(new Event('viewer-note-stuck'))
   }
   /** One was deleted on another device: saving it has told. */
   function lost(event: Event) {

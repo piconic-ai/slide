@@ -121,14 +121,14 @@ test('F48-AC112, F48-AC147: Given the place for the notes, When the page starts,
   expect(bringIntoView).not.toHaveBeenCalled()
 })
 
-test('F48-AC122: Given notes that are put away on this device, When the slides open, Then there is no room for them, unless the page has no menu to bring them out with', async () => {
+test('F48-AC157: Given notes that are put away on this device, When the slides open, Then there is no room for them, unless the page has no menu to bring them out with', async () => {
   vi.mocked(areAway).mockReturnValue(true)
   for (const [canPutAway, isOut] of [
     [true, false],
     [false, true],
   ] as const) {
     const place = draw([noteOn(3)], { canPutAway })
-    expect(/<ul[^>]*hidden/.test(String(place))).toBe(!isOut)
+    expect(/<ul[^>]*data-away/.test(String(place))).toBe(!isOut)
     place.props.ref({})
     await Promise.resolve()
     expect(showPlace).toHaveBeenLastCalledWith({}, isOut)
@@ -136,7 +136,7 @@ test('F48-AC122: Given notes that are put away on this device, When the slides o
   expect(watchAway).toHaveBeenCalledOnce()
 })
 
-test('F48-AC122, F48-AC137: Given notes, When they are put away or brought out in the menu, and a sheet comes out, Then their place follows', async () => {
+test('F48-AC157, F48-AC137: Given notes, When they are put away or brought out in the menu, and a sheet comes out, Then their place follows', async () => {
   const place = draw([noteOn(3)])
   place.props.ref({})
   const { writing } = vi.mocked(connectNotes).mock.lastCall![3]

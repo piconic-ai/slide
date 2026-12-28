@@ -7,6 +7,7 @@ import { profilePath } from '../share/path'
 import type { Lang } from '../site/i18n'
 import type { ListedSlide } from '../site/listed-slide'
 import { groupKey, notePath, type ListNote } from '../sticky-notes/list'
+import { TO_NOTES } from '../sticky-notes/notes-tab'
 import type { Day, DaySlide, Followed } from './activity'
 import type { ActivityQuery } from './query'
 
@@ -104,7 +105,7 @@ const firstPage = (notes: readonly ListNote[]) => {
 function notedSlide(notes: readonly [ListNote, ...ListNote[]]) {
   const [{ slide, look }] = notes
   if (slide.kind === 'readable' && look.kind === 'open')
-    return openSlide(look.slide, notePath(slide, firstPage(notes)))
+    return openSlide(look.slide, notePath(slide, firstPage(notes)) + TO_NOTES)
   return slide.kind === 'gone'
     ? {
         kind: slide.kind,

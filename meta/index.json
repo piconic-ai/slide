@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-28T13:38:32.401Z",
+  "generatedAt": "2026-12-28T14:00:32.455Z",
   "components": [
     {
       "name": "button",
@@ -71,17 +71,14 @@
       "name": "tabs",
       "title": "Tabs",
       "category": "navigation",
-      "description": "Tabs Components A set of layered sections of content displayed one at a time. Inspired by shadcn/ui with CSS variable theming support. Design Decision: Props-based state management instead of Context. The parent component should use signals to track state and pass `selected` prop to TabsTrigger and TabsContent for matching.",
+      "description": "A row of tabs, from the BarefootJS registry and drawn as DESIGN.md says. Whoever uses it holds which one is chosen, and shows what belongs to that.",
       "tags": [
         "multi-component",
-        "controlled",
         "aria"
       ],
       "stateful": false,
       "subComponents": [
-        "TabsList",
-        "TabsTrigger",
-        "TabsContent"
+        "TabsTrigger"
       ]
     },
     {
