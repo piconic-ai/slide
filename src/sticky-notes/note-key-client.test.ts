@@ -8,7 +8,10 @@ class Part {
     this.around && selector.includes(this.around) ? this : null
 }
 const activation = { isActive: true }
+const style = { visibility: 'visible' }
 beforeEach(() => {
+  style.visibility = 'visible'
+  vi.stubGlobal('getComputedStyle', () => style)
   vi.useFakeTimers()
   activation.isActive = true
   vi.stubGlobal('Element', Part)
@@ -34,11 +37,10 @@ function page() {
     src: 'https://content.example/v/1/index.html',
     dataset: {},
   } as unknown as HTMLIFrameElement
-  const button = { checkVisibility: vi.fn(() => true) }
+  const button = {}
   const bring = vi.fn()
   const deafen = hearNoteKey(button as unknown as HTMLElement, frame, bring)
   return {
-    button,
     bring,
     deafen,
     /** Presses a key somewhere on the page. */
@@ -94,18 +96,17 @@ test.each([
   },
 )
 
-test('F48-AC148: Given a button that is out of sight, or slides in full screen, When M is pressed, Then nothing comes out, also in a browser that cannot tell', () => {
-  const { button, bring, press, pass } = page()
-  button.checkVisibility.mockReturnValue(false)
+test('F48-AC148: Given a button that is out of sight, or slides in full screen, When M is pressed, Then nothing comes out', () => {
+  const { bring, press, pass } = page()
+  style.visibility = 'hidden'
   press()
   pass()
-  button.checkVisibility.mockReturnValue(true)
+  style.visibility = 'visible'
   Object.assign(document, { fullscreenElement: {} })
   press()
   pass()
   expect(bring).not.toHaveBeenCalled()
   Object.assign(document, { fullscreenElement: null })
-  Object.assign(button, { checkVisibility: undefined })
   press()
   expect(bring).toHaveBeenCalledOnce()
 })

@@ -624,7 +624,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   if (viewed) addEventListener('keydown', (event) => {
     if (!asksForNote(event)) return
     const at = event.composedPath()[0]
-    if (at instanceof Element && isWrittenIn({ tag: at.localName, editable: at.isContentEditable === true })) return
+    if (at instanceof Element && (at.closest('dialog,[popover]') || isWrittenIn({ tag: at.localName, editable: at.isContentEditable === true }))) return
     setTimeout(() => {
       if (!event.defaultPrevented) parent.postMessage({ type: ${JSON.stringify(NOTE_KEY_MESSAGE)} }, ${JSON.stringify(viewerOrigin)})
     })

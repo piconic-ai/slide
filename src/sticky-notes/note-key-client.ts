@@ -7,13 +7,13 @@ const NOTE_KEY_TYPE = 'slide:note-key'
 const ELSEWHERE =
   'input, textarea, select, [contenteditable], dialog, [popover], details[open]'
 
-/** Whether the button is there to be pressed. It is not over slides in full screen. */
+/**
+ * Whether the button is there to be pressed. The stylesheet hides it further down on the
+ * page and in vertical reading, and slides in full screen lie over it.
+ */
 const isInSight = (button: HTMLElement) =>
   !document.fullscreenElement &&
-  button.checkVisibility?.({
-    checkVisibilityCSS: true,
-    visibilityProperty: true,
-  }) !== false
+  getComputedStyle(button).visibility === 'visible'
 
 /**
  * Hears the key that does what the button of the note does (F48-AC148): on the page,
