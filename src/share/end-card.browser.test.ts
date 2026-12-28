@@ -124,7 +124,7 @@ test.each([
   [390, 320],
   [320, 320],
 ])(
-  'F48-AC33/88/37: Given a single page and a window of %ix%i, when the card appears then all of it stands on the slides, or where they are too small on the whole screen, and the close control can be reached',
+  'F48-AC33, F48-AC37, F48-AC125: Given a single page and a window of %ix%i, when the card appears then all of it stands on the slides, or where they are too small on the whole screen, and the close control can be reached',
   async (width, height) => {
     await withViewer(false, async (page) => {
       await page.setViewportSize({ width, height })
@@ -165,76 +165,43 @@ test.each([
     })
   },
 )
-test('F48-AC66: Given an empty card, when the reader picks a color, types and clears, then the API has one note with the same id', async () => {
+test('F48-AC124: Given an empty card, when the reader writes, writes on and empties it, then there is one note on the last page throughout, and none after', async () => {
   await withViewer(true, async (page) => {
     const list = () =>
       page.evaluate(async () => {
         const response = await fetch('/api/sticky-notes/owner/talk')
         if (!response.ok) throw new Error(String(response.status))
         const result = (await response.json()) as {
-          notes: { id: string; note: string; color: string; page: number }[]
+          notes: { id: string; note: string; page: number }[]
         }
-        return result.notes
+        return result.notes.map(({ id, note, page }) => ({ id, note, page }))
       })
     await report(page, 2, 2)
     const card = dialog(page)
-    // The memo stays disabled until the reader's existing note has loaded.
-    await card.locator('textarea:not([disabled])').waitFor()
-    const actions = card.locator('.note-actions-trigger')
-    await actions.click()
-    const menu = card.getByRole('menu')
-    expect(await menu.getByRole('radio').count()).toBe(5)
-    expect(await menu.getByRole('menuitem').count()).toBe(0)
-    await page.keyboard.press('ArrowLeft')
-    expect(await menu.locator(':focus').getAttribute('value')).toBe('navy')
-    await page.keyboard.press('Escape')
-    expect(await actions.getAttribute('aria-expanded')).toBe('false')
-    expect(await actions.evaluate((el) => el === document.activeElement)).toBe(
-      true,
-    )
-    await actions.click()
-    await card.locator('input[value=red]').click()
-    await page.waitForTimeout(800)
-    expect(await list()).toEqual([])
-    await card.locator('textarea').fill('first')
-    await expect
-      .poll(list)
-      .toMatchObject([{ note: 'first', color: 'red', page: 2 }])
+    await card.waitFor()
+    const memo = card.locator('textarea')
+    expect(await memo.inputValue()).toBe('')
+    await memo.fill('first')
+    await card.getByRole('status').filter({ hasText: /\S/ }).waitFor()
     const [first] = await list()
-    await card.locator('.note-actions-trigger').click()
-    await card.locator('input[value=navy]').click()
+    expect(first).toMatchObject({ note: 'first', page: 2 })
+    // The rest is kept as the card closes.
+    await memo.fill('first, and more')
+    await card.locator('.end-close').click()
     await expect
       .poll(list)
-      .toMatchObject([{ id: first.id, color: 'navy', note: 'first' }])
-    if (browser.browserType().name() === 'chromium') {
-      await page
-        .context()
-        .grantPermissions(['clipboard-read', 'clipboard-write'], {
-          origin: TEST_ORIGIN,
-        })
-      await card.locator('textarea').fill('latest draft')
-      await actions.click()
-      await menu
-        .getByRole('menuitem', { name: /テキストをコピー|Copy text/ })
-        .click()
-      const japanese =
-        (await page.locator('html').getAttribute('lang')) === 'ja'
-      await expect
-        .poll(() => card.getByRole('status').textContent())
-        .toBe(japanese ? 'コピーしました' : 'Copied')
-      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-        'latest draft\n— ' +
-          (japanese ? 'Talk 2 ページ ' : 'Talk, page 2 ') +
-          TEST_ORIGIN +
-          '/@owner/talk/2',
-      )
-    }
-    await card.locator('textarea').fill('')
+      .toEqual([{ id: first.id, note: 'first, and more', page: 2 }])
+    await page.reload()
+    await report(page, 2, 2)
+    await card.waitFor()
+    await expect.poll(() => memo.inputValue()).toBe('first, and more')
+    await memo.fill('')
+    await expect.poll(list).toEqual([])
     await card.locator('.end-close').click()
-    await expect.poll(list).toMatchObject([{ id: first.id, note: '', page: 2 }])
+    expect(await page.locator('.papers > li').count()).toBe(0)
   })
 })
-test('F48-AC42: Given a visitor on the last page, when they press into the memo then the login prompt returns to a card that opens immediately', async () => {
+test('F48-AC127: Given a visitor on the last page, when they press into the memo then the login prompt returns to a card that opens immediately', async () => {
   await withViewer(false, async (page) => {
     await report(page, 3, 3)
     await dialog(page).waitFor()
@@ -266,29 +233,7 @@ test('F48-AC42: Given a visitor on the last page, when they press into the memo 
   })
 })
 
-test.each(['mouse', 'Space', 'Enter'])(
-  'F48-AC42/76: Given a visitor on the last page, when they press a menu color with %s then the menu closes and the card login prompt opens',
-  async (input) => {
-    await withViewer(false, async (page) => {
-      await report(page, 3, 3)
-      const actions = dialog(page).locator('.note-actions-trigger')
-      await actions.click()
-      const swatch = dialog(page).getByRole('menu').locator('input[value=red]')
-      if (input === 'mouse') await swatch.click()
-      else await swatch.press(input)
-
-      const link = page.locator('dialog[open][data-login-prompt-for=card] a')
-      await link.waitFor()
-      const href = await link.getAttribute('href')
-      expect(new URL(href!, TEST_ORIGIN).searchParams.get('to')).toBe(
-        '/@owner/talk/3?sticky=card',
-      )
-      expect(await actions.getAttribute('aria-expanded')).toBe('false')
-    })
-  },
-)
-
-test('F48-AC42: Given a visitor on the card, when they tab through the memo then no login prompt opens and the next control is reached', async () => {
+test('F48-AC127: Given a visitor on the card, when they tab through the memo then no login prompt opens and the next control is reached', async () => {
   await withViewer(false, async (page) => {
     await report(page, 3, 3)
     await dialog(page).waitFor()
@@ -357,7 +302,7 @@ test('F48-AC33: Given a reader in the reading fullscreen of a phone, when the la
     await expectCardClosed()
   })
 })
-test('F48-AC88/37: Given a wide but short window, when the card appears then it takes the whole screen like the narrow layout', async () => {
+test('F48-AC37, F48-AC125: Given a wide but short window, when the card appears then it takes the whole screen like the narrow layout', async () => {
   await withViewer(false, async (page) => {
     // A phone held sideways, and a window that is short alone.
     for (const [width, height] of [
@@ -426,16 +371,15 @@ async function expectCloseBelow(paper: Locator, close: Locator) {
   ).toBeLessThanOrEqual(2)
 }
 
-test('F48-AC43, F03-AC216: Given the end card, a drag from the memo keeps it open and a surface press closes it', async () => {
+test('F48-AC38, F03-AC216: Given the end card, a drag from the memo keeps it open and a surface press closes it', async () => {
   await withViewer(true, async (page) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await report(page, 2, 2)
     const card = dialog(page)
-    const memo = card.locator('textarea:not([disabled])')
+    const memo = card.locator('textarea')
     await memo.waitFor()
-    expect(await card.locator('.end-page').count()).toBe(0)
     await expectCloseBelow(
-      card.locator('.note-card'),
+      card.locator('.end-note'),
       card.locator('.end-close'),
     )
     const box = (await card.boundingBox())!
@@ -449,11 +393,11 @@ test('F48-AC43, F03-AC216: Given the end card, a drag from the memo keeps it ope
   })
 })
 
-test('F48-AC128, F03-AC263: Given the end card on screen, when the sticky button is pressed then no sheet comes out and the end card memo takes focus, and the menus beside the slides open over the card', async () => {
+test('F48-AC139, F03-AC263: Given the end card on screen, when the sticky button is pressed then no sheet comes out and the end card memo takes focus, and the menus beside the slides open over the card', async () => {
   await withViewer(true, async (page) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await report(page, 2, 2)
-    await dialog(page).locator('textarea:not([disabled])').waitFor()
+    await dialog(page).locator('textarea').waitFor()
     await page.locator('.sticky-trigger').click()
     expect(await page.locator('.note-sheet').isVisible()).toBe(false)
     expect(
@@ -472,92 +416,49 @@ test('F48-AC128, F03-AC263: Given the end card on screen, when the sticky button
     }
   })
 })
-test.each([1600, 390])(
-  'F48-AC125: Given width %i, when the end card shows a saved memo, then its note card has the width for it, and its actions stand at the right edge',
-  async (width) => {
+test.each([
+  [1600, 844],
+  [961, 601],
+  [390, 844],
+])(
+  'F48-AC125: Given a window of %ix%i, when the end card shows a kept memo, then one writes on all of the sheet, and what is said stands at its lower right',
+  async (width, height) => {
     await withViewer(true, async (page) => {
-      await page.setViewportSize({ width, height: 844 })
+      await page.setViewportSize({ width, height })
       await page.emulateMedia({ reducedMotion: 'reduce' })
-      const measure = (card: string, close: string) =>
-        page.evaluate(
-          ([card, close]) => {
-            const root = document.querySelector(card)!
-            const box = root.getBoundingClientRect()
-            const parts = {
-              card: root,
-              textarea: root.querySelector('textarea'),
-              actions: root.querySelector('.note-actions-trigger'),
-              status: root.querySelector('[role=status]'),
-              close: document.querySelector(close),
-            }
-            return Object.fromEntries(
-              Object.entries(parts).map(([name, el]) => {
-                const r = el!.getBoundingClientRect()
-                const cs = getComputedStyle(el!)
-                return [
-                  name,
-                  {
-                    x: Math.round(r.left - box.left),
-                    y: Math.round(r.top - box.top),
-                    w: Math.round(r.width),
-                    h: Math.round(r.height),
-                    font: cs.font,
-                    color: cs.color,
-                    border: cs.borderTopWidth + ' ' + cs.borderRadius,
-                    padding: cs.padding,
-                  },
-                ]
-              }),
-            )
-          },
-          [card, close],
-        )
       await report(page, 2, 2)
-      const end = dialog(page)
-      await end.locator('textarea:not([disabled])').fill('same ' + width)
-      await end.locator('[role=status]', { hasText: /\S/ }).waitFor()
-      await end.evaluate((el) => {
-        el.style.color = 'rgb(1, 2, 3)'
-        el.style.setProperty('--primary-foreground', 'rgb(4, 5, 6)')
-      })
-      expect(
-        await end
-          .locator('.end-close')
-          .evaluate((el) => getComputedStyle(el).color),
-      ).toBe('rgb(4, 5, 6)')
-      await end.evaluate((el) => {
-        el.style.removeProperty('color')
-        el.style.removeProperty('--primary-foreground')
-      })
-      const fromEnd = await measure('.end-card .note-card', '.end-close')
-      // F48-AC88: no ruled lines; the card is as wide as the list's note (880px
-      // at most) and its memo uses the card's width (less padding and border),
-      // not the page textarea's 28em cap, so its scrollbar is at the right edge.
-      const look = await page
-        .locator('.end-card .note-card')
-        .evaluate((card) => {
-          const memo = card.querySelector('textarea')!
-          return {
-            ruled: getComputedStyle(memo).backgroundImage,
-            memo: memo.getBoundingClientRect().width,
-            card: card.getBoundingClientRect().width,
-          }
-        })
-      expect(look.ruled).toBe('none')
-      expect(look.memo).toBeGreaterThanOrEqual(look.card - 34)
-      if (width >= 1000) expect(look.card).toBe(880)
-      else expect(look.card).toBeLessThan(420)
-      // The status sits beside the actions button at the right edge.
-      const statusRight = fromEnd.status.x + fromEnd.status.w
-      expect(fromEnd.actions.x - statusRight).toBe(8)
-      const actionsRight = fromEnd.actions.x + fromEnd.actions.w
-      expect(actionsRight).toBeGreaterThanOrEqual(fromEnd.card.w - 19)
-      expect(actionsRight).toBeLessThanOrEqual(fromEnd.card.w - 15)
+      const sheet = dialog(page).locator('.end-note')
+      const memo = sheet.locator('textarea')
+      // Not what a window before this one may have left there.
+      await memo.fill(String(width).padEnd(271, 'あ'))
+      const said = sheet.getByRole('status').filter({ hasText: /\S/ })
+      await said.waitFor()
+      const [paper, field, words, count] = await Promise.all(
+        [sheet, memo, said, sheet.getByText('271/300')].map(
+          async (part) => (await part.boundingBox())!,
+        ),
+      )
+      expect(paper.width).toBeCloseTo(Math.min(width - 32, 560), 1)
+      expect(field.width).toBeCloseTo(paper.width, 1)
+      const fold = await sheet.evaluate((el) =>
+        parseFloat(getComputedStyle(el).getPropertyValue('--fold')),
+      )
+      expect(count.x - words.x - words.width).toBeCloseTo(10, 1)
+      expect(count.x + count.width).toBeLessThanOrEqual(
+        paper.x + paper.width - fold,
+      )
+      expect(count.x + count.width).toBeGreaterThan(paper.x + paper.width - 40)
+      expect(words.y).toBeGreaterThanOrEqual(field.y + field.height)
+      expect(words.y + words.height).toBeLessThan(paper.y + paper.height)
+      await memo.fill('')
+      await expect
+        .poll(() => page.locator('.viewer').getAttribute('data-sticky-pages'))
+        .toBeNull()
     })
   },
 )
 
-test('F48-AC128: Given the sheet brought out within a second of the last page, when the second passes then the end card waits, and appears once the note is stuck', async () => {
+test('F48-AC139: Given the sheet brought out within a second of the last page, when the second passes then the end card waits, and appears once the note is stuck', async () => {
   await withViewer(true, async (page) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await report(page, 2, 2)
@@ -568,59 +469,9 @@ test('F48-AC128: Given the sheet brought out within a second of the last page, w
     expect(await dialog(page).isHidden()).toBe(true)
     await memo.press('Enter')
     await memo.waitFor({ state: 'hidden' })
-    await dialog(page).locator('textarea:not([disabled])').waitFor()
+    await dialog(page).locator('textarea').waitFor()
     await expect
       .poll(() => dialog(page).locator('textarea').inputValue())
       .toBe('first')
   })
 })
-
-test.each([
-  [961, 700],
-  [390, 844],
-  [320, 568],
-])(
-  'F48-AC76: at %ix%i the menu of the end card fits and Escape restores the card',
-  async (width, height) => {
-    await withViewer(true, async (page) => {
-      await page.setViewportSize({ width, height })
-      await page.emulateMedia({ reducedMotion: 'reduce' })
-      async function checkMenu(root: Locator) {
-        await root.locator('textarea:not([disabled])').fill('menu ' + width)
-        await root.locator('[role=status]', { hasText: /\S/ }).waitFor()
-        const card = root.locator('.note-card')
-        const resting = (await card.boundingBox())!
-        const trigger = root.locator('.note-actions-trigger')
-        const button = (await trigger.boundingBox())!
-        await trigger.click()
-        const menu = root.getByRole('menu')
-        await menu.waitFor()
-        const box = (await menu.boundingBox())!
-        expect(box.x).toBeGreaterThanOrEqual(0)
-        expect(box.x + box.width).toBeLessThanOrEqual(width)
-        expect(box.y).toBeGreaterThanOrEqual(0)
-        // The card may stand on the slides, which end above the window's edge.
-        const room = await root.evaluate((element) =>
-          element.matches('.end-card')
-            ? Math.min(innerHeight, element.getBoundingClientRect().bottom)
-            : innerHeight,
-        )
-        expect(box.y + box.height).toBeLessThanOrEqual(room)
-        const top = (await card.boundingBox())!.y
-        expect(top).toBeGreaterThanOrEqual(0)
-        // With 8px free under the menu, unless the card had to be scrolled.
-        const needed = Math.max(
-          0,
-          button.y + button.height + box.height + 8 - room,
-        )
-        if (room === height) expect(resting.y - top).toBeCloseTo(needed, 0)
-        else expect(resting.y - top).toBeGreaterThan(needed - 9)
-        await page.keyboard.press('Escape')
-        await menu.waitFor({ state: 'hidden' })
-        expect((await card.boundingBox())!.y).toBe(resting.y)
-      }
-      await report(page, 2, 2)
-      await checkMenu(dialog(page))
-    })
-  },
-)

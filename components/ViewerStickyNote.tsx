@@ -7,9 +7,11 @@ import { noteCount, noteLength } from '../src/sticky-notes/note-rules'
 import {
   comesBackToWrite,
   givesUp,
+  keepNote,
   makeRoomForKeys,
-  saveSheet,
+  noteThere,
   sends,
+  tellGone,
   tellWriting,
 } from '../src/sticky-notes/note-sheet-client'
 import {
@@ -19,7 +21,6 @@ import {
   type SheetError,
 } from '../src/sticky-notes/note-sheet-controller'
 import { pendingDeletes } from '../src/sticky-notes/undo-store'
-import type { NoteAsked } from '../src/sticky-notes/notes-beside-client'
 import type { ViewerNote } from '../src/sticky-notes/viewer-list'
 import {
   addressPage,
@@ -72,12 +73,6 @@ export function ViewerStickyNote(props: {
     setInView(pageNow())
     controller.place(pageNow())
   }
-  /** The note that a page has already, while it holds no more than one (#1670). */
-  const noteOn = (page: number | null) => {
-    const detail: NoteAsked = { page }
-    viewer()?.dispatchEvent(new CustomEvent('sticky-note-ask', { detail }))
-    return detail.note
-  }
   const showSheet = (next: Sheet) => {
     const wasAway = sheet().kind === 'away'
     setSheet(next)
@@ -91,7 +86,11 @@ export function ViewerStickyNote(props: {
     show: showSheet,
     showSaving: setSaving,
     showError: setError,
-    showOffer: setOffered,
+    showOffer(isShown) {
+      setOffered(isShown)
+      // The card of the last page waits until it is over (F48-AC139).
+      viewer()?.dispatchEvent(new Event('viewer-writing-changed'))
+    },
     memo: {
       get: () => memo().value,
       set(text) {
@@ -107,34 +106,25 @@ export function ViewerStickyNote(props: {
     page: pageNow,
     isTaken(page) {
       if (handOffToEndCard(viewer())) return true
-      const there = noteOn(page)
+      const there = noteThere(viewer(), page)
       if (there) controller.edit(there)
       return there !== undefined
     },
-    async save(open, text) {
-      const target = {
-        endpoint: props.endpoint,
-        externalKey: props.externalKey,
-      }
-      if (open.kind === 'edit') return saveSheet(target, open, text)
-      // What is being deleted there would take the new one along.
-      const deletes = pendingDeletes(deleteStickyNote)
-      const going = deletes.pendingOnPage(open.page)
-      if (going) await deletes.commitNow(going.id)
-      // It may be back, or another one there by now: the new memo goes on after that,
-      // and not over it.
-      const there = noteOn(open.page)
-      if (!there) return saveSheet(target, open, text)
-      const { id, page, note } = there
-      const both = `${note}\n${text}`
-      return saveSheet(target, { kind: 'edit', id, page, was: note }, both)
-    },
+    save: (open, text) =>
+      keepNote(
+        { endpoint: props.endpoint, externalKey: props.externalKey },
+        viewer(),
+        pendingDeletes(deleteStickyNote),
+        open,
+        text,
+      ),
     saved(note) {
       setSaid(t.savedShort)
       viewer()?.dispatchEvent(
         new CustomEvent('sticky-note-saved', { detail: { note } }),
       )
     },
+    gone: (id) => void tellGone(viewer(), id),
     login: () =>
       location.assign(
         stickyLoginHref(viewer()?.dataset.currentSlide ?? props.slide),
@@ -253,7 +243,7 @@ export function ViewerStickyNote(props: {
             <path d="M7 7l14 14M21 7 7 21" />
           </svg>
         </Button>
-        <p className="note-sheet-row">
+        <p className="paper-row">
           <span>{elsewhere()}</span>
           <span role="alert">{failure()}</span>
           <span

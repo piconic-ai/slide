@@ -50,6 +50,44 @@ export const slideNotesStyle = html`<style>
       border: 1px solid CanvasText;
     }
   }
+  /* One writes on all of it. The caret shows the focus. */
+  .paper > textarea,
+  .paper > textarea:focus {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    min-height: 0;
+    padding: 15px 18px 0;
+    border: 0;
+    border-radius: 0;
+    outline: none;
+    background: none;
+    color: inherit;
+    font: 700 18px / 1.55 var(--font-head);
+    resize: none;
+  }
+  /* What is said of the memo, under it and beside the corner. */
+  .paper-row {
+    display: flex;
+    gap: 10px;
+    margin: 0;
+    padding: 0 30px 9px 18px;
+    color: var(--muted-foreground);
+    font: 700 13px / 1.4 var(--font-head);
+  }
+  .paper-row > :empty {
+    display: none;
+  }
+  .paper-row > :not([role='alert']) {
+    flex: none;
+  }
+  .paper-row > [role='alert'] {
+    color: var(--destructive);
+  }
+  .paper-row > :last-child {
+    margin-left: auto;
+  }
 
   .papers {
     display: grid;
@@ -184,22 +222,9 @@ export const slideNotesStyle = html`<style>
       animation: none;
     }
   }
-  /* The caret shows the focus. */
-  .note-sheet textarea,
-  .note-sheet textarea:focus {
-    box-sizing: border-box;
-    width: 100%;
-    max-width: none;
-    height: 100%;
-    min-height: 0;
-    padding: 15px 44px 0 18px;
-    border: 0;
-    border-radius: 0;
-    outline: none;
-    background: none;
-    color: inherit;
-    font: 700 18px / 1.55 var(--font-head);
-    resize: none;
+  .note-sheet > textarea,
+  .note-sheet > textarea:focus {
+    padding-right: 44px;
   }
   .note-sheet > .note-sheet-close {
     position: absolute;
@@ -225,27 +250,9 @@ export const slideNotesStyle = html`<style>
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  .note-sheet-row {
-    display: flex;
-    gap: 10px;
-    margin: 0;
-    padding: 0 30px 9px 18px;
-    color: var(--muted-foreground);
-    font: 700 13px / 1.4 var(--font-head);
-  }
   /* What went wrong takes the place of the page. */
-  .note-sheet-row > :empty,
-  .note-sheet-row:has(> [role='alert']:not(:empty)) > :first-child {
+  .note-sheet > .paper-row:has(> [role='alert']:not(:empty)) > :first-child {
     display: none;
-  }
-  .note-sheet-row > :not([role='alert']) {
-    flex: none;
-  }
-  .note-sheet-row > [role='alert'] {
-    color: var(--destructive);
-  }
-  .note-sheet-row > :last-child {
-    margin-left: auto;
   }
   /* What the button does now: bring a sheet out, stick it, or keep what it says. */
   .sticky-trigger > :is(.stick-mark, .keep-mark) {
@@ -264,8 +271,11 @@ export const slideNotesStyle = html`<style>
   }
   /* What was given up on the sheet stands over what was deleted, where both can be
      had back. */
+  .viewer .note-undo-toast.of-draft {
+    bottom: calc(80px + var(--floor));
+  }
   .viewer:has(.note-undo-toast:not(.of-draft, [hidden])) .of-draft {
-    bottom: calc(136px + env(safe-area-inset-bottom));
+    bottom: calc(136px + var(--floor));
   }
   /* Tells the script where the lower edge is that fixed parts stand on. */
   .note-floor {
@@ -274,15 +284,6 @@ export const slideNotesStyle = html`<style>
     left: 0;
     width: 1px;
     height: 0;
-  }
-
-  /* The card of the last page stands within the slides from here on
-     (src/share/viewer-style.ts). Beside notes they are lower than the card where the
-     window is not much wider, so its memo gives way. */
-  @media (min-width: 961px) and (min-height: 601px) {
-    .slide-page[data-notes] .end-card textarea {
-      min-height: min(10em, 41.3vw - 291px);
-    }
   }
 
   @media ${raw(NARROW)} {
@@ -356,8 +357,12 @@ export const slideNotesStyle = html`<style>
     .sticky-control {
       --sheet: 82px;
     }
+    /* Another sheet is out where there is something to have back of the last one. */
+    .slide-page[data-writing] .of-draft {
+      bottom: calc(34px + var(--sheet) + var(--floor));
+    }
     /* Two lines of the memo, and the row under them. */
-    .sticky-control:has(.note-sheet-row > :not(:empty)) {
+    .sticky-control:has(.paper-row > :not(:empty)) {
       --sheet: 92px;
     }
     .slide-page[data-writing] .sticky-control::before {
@@ -388,11 +393,11 @@ export const slideNotesStyle = html`<style>
       width: min(100vw - 96px, 420px);
       height: var(--sheet);
     }
-    .note-sheet textarea,
-    .note-sheet textarea:focus {
+    .note-sheet > textarea,
+    .note-sheet > textarea:focus {
       padding: 12px 42px 0 16px;
     }
-    .note-sheet-row {
+    .note-sheet > .paper-row {
       padding: 0 28px 6px 16px;
     }
     body:has(.slide-page[data-writing]) > main {

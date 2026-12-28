@@ -238,7 +238,7 @@ test('F48-AC112, F48-AC137, F48-AC115, F48-AC130, F03-AC268: Given a reader with
       const card = page.locator('.end-card')
       await card.waitFor()
       const slides = await box(page.locator('.stage'))
-      for (const part of ['.end-actions', '.note-card', '.end-close']) {
+      for (const part of ['.end-actions', '.end-note', '.end-close']) {
         const p = await box(card.locator(part))
         const at = `${part} at ${width}x${height}`
         expect(p.y, at).toBeGreaterThanOrEqual(slides.y)

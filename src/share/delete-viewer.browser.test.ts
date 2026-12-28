@@ -1,11 +1,4 @@
-import {
-  chromium,
-  firefox,
-  webkit,
-  type Browser,
-  type Locator,
-  type Page,
-} from 'playwright'
+import { chromium, firefox, webkit, type Browser, type Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import { applyMigrations } from '../db/test-migrations'
@@ -94,10 +87,6 @@ function notes(page: Page, slug: string) {
     }, slug)
     .then(readViewerNotes)
 }
-async function remove(card: Locator) {
-  await card.locator('.note-actions-trigger').click()
-  await card.getByRole('menuitem', { name: 'Delete note' }).click()
-}
 /** Deletes the note of the page in view, from its menu beside the slides. */
 async function removeBeside(page: Page) {
   await page.getByRole('button', { name: 'Note actions' }).first().click()
@@ -145,33 +134,28 @@ test('F48-AC119: pagehide commits a pending deletion', async () => {
     await expect.poll(() => notes(page, 'leave')).toEqual([])
   })
 })
-test('F48-AC66/69: end card stays open, restores the original and creates a new note after immediate typing', async () => {
-  await withPage('end', 390, async (page) => {
+test('F48-AC119, F48-AC124: end card stays open, has the note again and makes a new one after immediate typing', async () => {
+  await withPage('end', 1280, async (page) => {
     const card = page.locator('.end-card')
-    const memo = card.locator('textarea:not([disabled])')
+    const memo = card.locator('textarea')
     const original = await notes(page, 'end')
-    await memo.waitFor()
-    await remove(card)
+    await card.waitFor()
+    await expect.poll(() => memo.inputValue()).toBe('Original')
+    await removeBeside(page)
     expect(await memo.inputValue()).toBe('')
     expect(await card.isVisible()).toBe(true)
-    expect(await card.locator('.note-card').getAttribute('data-color')).toBe(
-      'yellow',
-    )
     await page
-      .locator('.note-undo-toast')
+      .locator('.note-undo-toast:not(.of-draft)')
       .getByRole('button', { name: 'Undo' })
       .click()
     expect(await memo.inputValue()).toBe('Original')
-    expect(await card.locator('.note-card').getAttribute('data-color')).toBe(
-      'green',
-    )
     expect(await notes(page, 'end')).toEqual(original)
-    await remove(card)
+    await removeBeside(page)
     await memo.fill('Replacement')
     await page.clock.fastForward(701)
     await expect
       .poll(() => notes(page, 'end'))
-      .toMatchObject([{ note: 'Replacement', color: 'yellow', page: 24 }])
+      .toMatchObject([{ note: 'Replacement', page: 24 }])
     expect((await notes(page, 'end'))[0].id).not.toBe(original[0].id)
   })
 })

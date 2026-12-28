@@ -132,11 +132,6 @@ const RECORDED = {
     to: 'the same origin (deleting the reader’s own note, F48-AC91)',
     uses: ['fetch'],
   },
-  'src/sticky-notes/end-card-client.ts': {
-    runs: 'browser',
-    to: 'the same origin (the note on the end card, F48)',
-    uses: ['fetch'],
-  },
   'src/sticky-notes/mark-client.ts': {
     runs: 'browser',
     to: 'the same origin (the marker of the reader’s own note, F48-AC120)',

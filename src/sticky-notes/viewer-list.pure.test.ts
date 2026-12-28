@@ -2,7 +2,6 @@ import { expect, test } from 'vitest'
 import { stickyText } from './viewer-text'
 import {
   byPage,
-  noteOnPage,
   readViewerNotes,
   viewerNoteOf,
   type ViewerNote,
@@ -11,18 +10,20 @@ import {
 const base = {
   id: 'a',
   page: 2,
-  color: 'red',
   note: 'memo',
   marked: true,
   createdAt: 10,
 } satisfies ViewerNote
-test('F48-AC63 Given a list response, when reading it, then only deck notes with valid page and color are accepted', () => {
+test('F48-AC112: Given a list response, when reading it, then only deck notes with a valid page are accepted, and of each what the page shows', () => {
   const row = { ...base, kind: 'deck' }
-  expect(readViewerNotes({ notes: [row] })).toEqual([row])
+  expect(
+    readViewerNotes({ notes: [{ ...row, color: 'red', updatedAt: 20 }] }),
+  ).toEqual([base])
   for (const invalid of [
     { page: 0 },
     { kind: 'external' },
-    { color: 'blue' },
+    { note: 1 },
+    { createdAt: 1.5 },
     { marked: undefined },
   ])
     expect(() => readViewerNotes({ notes: [{ ...row, ...invalid }] })).toThrow()
@@ -32,7 +33,7 @@ test('F48-AC14 Given external notes, when read for the viewer, then they have no
   const { page, ...fields } = base
   const row = { ...fields, kind: 'external' }
   const notes = readViewerNotes({ notes: [row] }, true)
-  expect(notes).toEqual([{ ...row, page: null }])
+  expect(notes).toEqual([{ ...base, page: null }])
   expect(() => readViewerNotes({ notes: [{ ...row, page }] }, true)).toThrow()
   expect(() =>
     readViewerNotes({ notes: [{ ...base, kind: 'deck' }] }, true),
@@ -41,20 +42,12 @@ test('F48-AC14 Given external notes, when read for the viewer, then they have no
 
 test('F48-AC105, F48-AC137: Given the notes that the service has, When a page is made with them, Then it is given what it shows, and no page for slides of another site', () => {
   const { page, ...fields } = base
-  const view = { ...fields, updatedAt: 20 }
+  const view = { ...fields, color: 'red', updatedAt: 20 } as const
   expect(viewerNoteOf({ ...view, kind: 'deck', page })).toEqual(base)
   expect(viewerNoteOf({ ...view, kind: 'external' })).toEqual({
     ...base,
     page: null,
   })
-})
-
-test('F48-AC4: Given notes on known and unknown pages, when opening a page, then only its own note is selected', () => {
-  const unknown = { ...base, page: null }
-  const notes = [base, unknown]
-  expect(noteOnPage(notes, null)).toBe(unknown)
-  expect(noteOnPage(notes, 2)).toBe(base)
-  expect(noteOnPage(notes, 1)).toBeNull()
 })
 
 test.each([

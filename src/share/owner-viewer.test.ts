@@ -768,5 +768,5 @@ test('F48-AC89/AC16: Given a private preview and then a public deck, when opened
     '/login?to=%2F%40owner%2Ftalk%2F3%3Fsticky%3Dnew',
   )
   expect(signedOut).not.toContain('class="viewer-sticky-notes"')
-  expect(signedOut).not.toContain('note-sheet')
+  expect(signedOut).not.toMatch(/class="[^"]*note-sheet"/)
 })

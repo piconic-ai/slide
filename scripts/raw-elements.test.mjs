@@ -18,7 +18,6 @@ const KNOWN = {
   'components/CommunityPictureField.tsx': { input: 1 },
   'components/DropZone.tsx': { input: 1 },
   'components/ExternalPlayerControls.tsx': { button: 3 },
-  'components/NoteCard.tsx': { button: 4, input: 1, textarea: 1 },
   'components/NoteUndoToast.tsx': { button: 1 },
   'components/ProfilePictureField.tsx': { input: 1 },
   'components/PublicationSubmit.tsx': { button: 1 },

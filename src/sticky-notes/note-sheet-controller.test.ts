@@ -5,6 +5,7 @@ import {
   type Sheet,
   type SheetResult,
 } from './note-sheet-controller'
+import { createStickyNoteSchema } from './note'
 import type { ViewerNote } from './viewer-list'
 
 beforeEach(() => vi.useFakeTimers())
@@ -12,13 +13,15 @@ beforeEach(() => vi.useFakeTimers())
 const note: ViewerNote = {
   id: 'a',
   page: 3,
-  color: 'yellow',
   marked: false,
   note: 'Memo',
   createdAt: 1,
 }
 
-function sheetOn(page: number | null = 3, isTaken = false) {
+function sheetOn(
+  page: number | null = 3,
+  isTaken: (page: number | null) => boolean = () => false,
+) {
   let text = ''
   let now: Sheet = { kind: 'away' }
   const seen = {
@@ -28,6 +31,7 @@ function sheetOn(page: number | null = 3, isTaken = false) {
     offer: vi.fn(),
     focus: vi.fn((_where: 'memo' | 'button') => {}),
     saved: vi.fn(),
+    gone: vi.fn(),
     login: vi.fn(),
   }
   const save = vi.fn(async (..._: unknown[]): Promise<SheetResult> => ({
@@ -51,9 +55,10 @@ function sheetOn(page: number | null = 3, isTaken = false) {
     },
     focusButton: () => seen.focus('button'),
     page: () => page,
-    isTaken: () => isTaken,
+    isTaken: (at) => isTaken(at),
     save,
     saved: seen.saved,
+    gone: seen.gone,
     login: seen.login,
     schedule: (run, delay) => setTimeout(run, delay),
     cancel: (timer) => clearTimeout(timer),
@@ -78,9 +83,12 @@ test.each([
   [` ${'😀'.repeat(300)}\n`, true],
   ['😀'.repeat(301), false],
 ])(
-  'F48-AC103: Given the memo %j, When it is written, Then it can be kept: %s',
+  'F48-AC103: Given the memo %j, When it is written, Then it can be kept: %s, and the service takes what can',
   (text, kept) => {
     expect(canKeep(text)).toBe(kept)
+    if (!kept) return
+    const sent = { note: text.trim(), page: 3 }
+    expect(createStickyNoteSchema.safeParse(sent).success).toBe(true)
   },
 )
 
@@ -133,7 +141,15 @@ test.each([
       s.write('Another memo')
       s.save.mockResolvedValueOnce({ kind })
       await s.press()
-      expect(s.sheet().kind).toBe(isNew ? 'new' : 'edit')
+      // One that is gone can still be stuck, as a new one.
+      expect(s.sheet()).toEqual(
+        isNew || kind === 'gone'
+          ? { kind: 'new', page: 3 }
+          : { kind: 'edit', id: 'a', page: 3, was: 'Memo' },
+      )
+      expect(s.seen.gone.mock.calls).toEqual(
+        kind === 'gone' && !isNew ? [['a']] : [],
+      )
       expect(s.text()).toBe('Another memo')
       expect(s.seen.error).toHaveBeenLastCalledWith(
         isNew ? whenNew : whenEdited,
@@ -144,6 +160,22 @@ test.each([
     }
   },
 )
+
+test('F48-AC108: Given a page that has got a note meanwhile, When a new memo is to be kept there, Then both are on the sheet to be seen, and are kept in that note', async () => {
+  const s = sheetOn()
+  s.press()
+  s.write('Another ')
+  s.save.mockResolvedValueOnce({ kind: 'there', note })
+  await s.press()
+  expect(s.sheet()).toEqual({ kind: 'edit', id: 'a', page: 3, was: 'Memo' })
+  expect(s.text()).toBe('Memo\nAnother')
+  expect(s.seen.saved).not.toHaveBeenCalled()
+  await s.press()
+  expect(s.save).toHaveBeenLastCalledWith(
+    { kind: 'edit', id: 'a', page: 3, was: 'Memo' },
+    'Memo\nAnother',
+  )
+})
 
 test('F48-AC16: Given a session that ended, When a memo is sent, Then its reader is led to sign in', async () => {
   const s = sheetOn()
@@ -305,6 +337,26 @@ test('F48-AC119: Given a note on the sheet, or given up there, When it is delete
   expect(s.text()).toBe('A draft')
 })
 
+test('F48-AC123: Given a sheet that came out before the slides told their page, When that has a note, Then one writes on it, but not where something was written already', () => {
+  for (const [written, isTakenOver] of [
+    ['', true],
+    ['Memo', false],
+  ] as const) {
+    const s = sheetOn(null, (at) => {
+      if (at === 1) s.edit({ ...note, page: 1 })
+      return at === 1
+    })
+    s.press()
+    s.write(written)
+    s.place(1)
+    expect(s.sheet()).toEqual(
+      isTakenOver
+        ? { kind: 'edit', id: 'a', page: 1, was: 'Memo' }
+        : { kind: 'new', page: 1 },
+    )
+  }
+})
+
 test('F48-AC108: Given slides that have not told their page, When they tell it, Then the sheet is for that one, and stays so as the page turns', async () => {
   const s = sheetOn(null)
   s.place(1)
@@ -333,8 +385,8 @@ test('F48-AC110, F48-AC117: Given a new note that is being written, When another
   expect(s.text()).toBe('A draft')
 })
 
-test('F48-AC128: Given another part of the page where one writes, When the button is pressed, Then no sheet comes out', () => {
-  const s = sheetOn(3, true)
+test('F48-AC139: Given another part of the page where one writes, When the button is pressed, Then no sheet comes out', () => {
+  const s = sheetOn(3, () => true)
   s.press()
   expect(s.sheet().kind).toBe('away')
   expect(s.seen.focus).not.toHaveBeenCalled()

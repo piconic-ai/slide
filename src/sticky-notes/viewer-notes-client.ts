@@ -55,15 +55,14 @@ export function watchViewerNotes({
       else viewer.dataset.stickyPages = pages
       viewer.dispatchEvent(new Event('viewer-sticky-pages-changed'))
     }
+    viewer.dispatchEvent(new Event('viewer-notes-changed'))
     // For the list that led here, and that its reader goes back to (F53-AC11).
     rememberNoted(location.href, left.length > 0)
     show(left)
   }
-  /** Shows what was kept just now. Without it the service is asked for all of them. */
+  /** Shows what was kept just now. */
   function saved(event: Event) {
-    const kept = (event as CustomEvent<{ note?: ViewerNote } | null>).detail
-      ?.note
-    if (!kept) return void refresh()
+    const kept = (event as CustomEvent<{ note: ViewerNote }>).detail.note
     // An answer that is on its way may not know of it, but of others: it is asked anew.
     const isAsking = answered < version
     version++
@@ -74,6 +73,12 @@ export function watchViewerNotes({
     notes = [...others, { ...kept, marked }].sort(byPage)
     publish()
     if (isAsking) void refresh()
+  }
+  /** One was deleted on another device: saving it has told. */
+  function lost(event: Event) {
+    const { id } = (event as CustomEvent<{ id: string }>).detail
+    notes = notes.filter((note) => note.id !== id)
+    publish()
   }
   async function refresh() {
     const request = ++version
@@ -92,7 +97,7 @@ export function watchViewerNotes({
       for (const [id, { asked }] of marks) if (request > asked) marks.delete(id)
       publish()
     } catch {
-      // What is shown stays until something is saved again.
+      // What is shown stays.
     } finally {
       answered = Math.max(answered, request)
     }
@@ -103,9 +108,15 @@ export function watchViewerNotes({
     marks.clear()
     void refresh()
   }
+  // One goes from tab to tab, and sticks notes in each.
+  const seen = () => {
+    if (document.visibilityState === 'visible') void refresh()
+  }
   const unsubscribe = deletes.subscribe(publish)
   viewer.addEventListener('sticky-note-saved', saved)
+  viewer.addEventListener('sticky-note-gone', lost)
   window.addEventListener('pageshow', back)
+  document.addEventListener('visibilitychange', seen)
   publish()
   return {
     find: (id: string) => current().find((note) => note.id === id),
@@ -126,7 +137,9 @@ export function watchViewerNotes({
       version++
       unsubscribe()
       viewer.removeEventListener('sticky-note-saved', saved)
+      viewer.removeEventListener('sticky-note-gone', lost)
       window.removeEventListener('pageshow', back)
+      document.removeEventListener('visibilitychange', seen)
     },
   }
 }

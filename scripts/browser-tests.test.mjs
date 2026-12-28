@@ -79,7 +79,7 @@ const KNOWN = {
   'src/profile/settings-form.browser.test.ts': 1,
   'src/reports/form.browser.test.ts': 1,
   'src/share/delete-viewer.browser.test.ts': 3,
-  'src/share/end-card.browser.test.ts': 16,
+  'src/share/end-card.browser.test.ts': 14,
   'src/share/image-language.browser.test.ts': 1,
   'src/share/link-check.browser.test.ts': 12,
   'src/share/list-title-translation.browser.test.ts': 3,
