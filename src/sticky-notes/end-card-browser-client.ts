@@ -11,6 +11,7 @@ import {
   noteNow,
   noteThere,
   tellGone,
+  tellNote,
 } from './note-sheet-client'
 import { requestSettled } from './sticky-settle'
 import type { pendingDeletes } from './undo-store'
@@ -47,10 +48,8 @@ export function bindEndCard(
     save: (sheet, text) =>
       keepNote({ endpoint: props.endpoint! }, deletes(), sheet, text),
     remove: (note) => dropNote(note),
-    saved: (note) =>
-      viewer?.dispatchEvent(
-        new CustomEvent('sticky-note-saved', { detail: { note } }),
-      ),
+    saved: (note) => tellNote(viewer, note),
+    found: (note) => tellNote(viewer, note),
     gone: (id) => tellGone(viewer, id),
     left: (detail) =>
       viewer?.dispatchEvent(new CustomEvent('sticky-note-left', { detail })),

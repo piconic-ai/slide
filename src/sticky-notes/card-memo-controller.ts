@@ -23,6 +23,8 @@ export function createCardMemo<Timer>(deps: {
   /** Deletes the note of a memo that was emptied, if it is still the one it was. */
   remove(note: ViewerNote): Promise<SheetResult>
   saved(note: ViewerNote): void
+  /** The service has a memo that nobody knew of here. */
+  found(note: ViewerNote): void
   /** The service does not know the note any more. */
   gone(id: string): void
   /** What is written is not kept, and the card is not there to say so. */
@@ -42,6 +44,8 @@ export function createCardMemo<Timer>(deps: {
   let taken: { note: ViewerNote; text: string; isKept: boolean } | null = null
   /** The service has no note for the memo any more, and nothing was written since. */
   let isLost = false
+  /** One has left the memo as it is. An empty one takes its note along only then. */
+  let isLeft = false
   /** Why what is written was not kept, the last time. */
   let refused: CardError | null = null
   let pause: Timer | undefined
@@ -71,6 +75,7 @@ export function createCardMemo<Timer>(deps: {
   /** Another memo is there: what is written goes on after it. */
   function goOnAfter(note: ViewerNote): Step {
     kept = note
+    deps.found(note)
     const text = deps.memo.get()
     deps.memo.set(text.trim() ? `${note.note}\n${text}` : note.note)
     return 'again'
@@ -126,7 +131,8 @@ export function createCardMemo<Timer>(deps: {
     if (isKept()) return 'done'
     const text = deps.memo.get().trim()
     if (!noteFits(text)) return stop('tooLong')
-    return kept && !text ? empty(kept) : write(text)
+    if (!kept || text) return write(text)
+    return isLeft ? empty(kept) : 'stopped'
   }
   async function drain() {
     let isKept = false
@@ -138,21 +144,26 @@ export function createCardMemo<Timer>(deps: {
     if (isKept && last === 'done') deps.say('savedShort')
   }
   /** Keeps what is written now, and once at a time: the last of it is what stays. */
-  function keep() {
+  function run() {
     deps.cancel(pause)
     if (running) return running
-    const run = drain().finally(() => {
-      if (running === run) running = null
+    const next = drain().finally(() => {
+      if (running === next) running = null
     })
-    running = run
-    return run
+    running = next
+    return next
+  }
+  /** One leaves the memo as it is now. */
+  function keep() {
+    isLeft = true
+    return run()
   }
 
   function begin(note: ViewerNote | null, text = note?.note ?? '') {
     lose()
     kept = note
     taken = null
-    isLost = false
+    isLost = isLeft = false
     deps.memo.set(text)
     deps.say(null)
   }
@@ -189,13 +200,10 @@ export function createCardMemo<Timer>(deps: {
       if (text) deps.left({ sheet: sheet(), text, why })
     },
     written() {
-      isLost = false
+      isLost = isLeft = false
       deps.say(null)
       deps.cancel(pause)
-      // One that empties the memo is most often about to write it anew. The note goes
-      // as they leave.
-      if (deps.memo.get().trim())
-        pause = deps.schedule(() => void keep(), PAUSE_MS)
+      pause = deps.schedule(() => void run(), PAUSE_MS)
     },
     keep,
     /**
@@ -221,7 +229,7 @@ export function createCardMemo<Timer>(deps: {
       // What was written on it goes on as a change of the memo it was written on. The
       // service says so if that is another one by now (F48-AC140).
       begin(back.note, back.text)
-      void keep()
+      void run()
     },
     dispose: () => deps.cancel(pause),
   }

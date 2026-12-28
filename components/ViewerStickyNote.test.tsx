@@ -7,6 +7,7 @@ import {
   makeRoomForKeys,
   noteThere,
   sends,
+  tellNote,
   tellWriting,
 } from '../src/sticky-notes/note-sheet-client'
 import { connectDraft } from '../src/sticky-notes/note-draft-client'
@@ -113,10 +114,6 @@ test('F48-AC107, F48-AC130: Given the page of some slides, When it is drawn in e
 
 test('F48-AC108: Given the slides on page five, When the button is pressed, a memo written and Enter pressed, Then it is kept for that page, and the page is told', async () => {
   const { viewer, press, key } = draw()
-  const saved = vi.fn()
-  viewer.addEventListener('sticky-note-saved', (event) =>
-    saved((event as CustomEvent).detail),
-  )
   press()
   expect(tellWriting).toHaveBeenCalledExactlyOnceWith(expect.anything(), true)
   expect(makeRoomForKeys).toHaveBeenCalledOnce()
@@ -130,14 +127,14 @@ test('F48-AC108: Given the slides on page five, When the button is pressed, a me
   expect(keepNote).not.toHaveBeenCalled()
   key(enter)
   expect(enter.preventDefault).toHaveBeenCalledOnce()
-  await vi.waitFor(() => expect(saved).toHaveBeenCalledOnce())
+  await vi.waitFor(() => expect(tellNote).toHaveBeenCalledOnce())
   expect(keepNote).toHaveBeenCalledExactlyOnceWith(
     { endpoint: '/notes', externalKey: undefined },
     deletes,
     { kind: 'new', page: 5 },
     'A memo',
   )
-  expect(saved).toHaveBeenCalledWith({ note })
+  expect(tellNote).toHaveBeenCalledWith(viewer, note)
   expect(tellWriting).toHaveBeenLastCalledWith(expect.anything(), false)
 })
 

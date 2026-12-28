@@ -11,6 +11,8 @@ import {
   noteThere,
   saveSheet,
   sends,
+  tellGone,
+  tellNote,
   tellWriting,
 } from './note-sheet-client'
 
@@ -279,6 +281,23 @@ test('F48-AC110: Given a sheet, When Escape is pressed, Then it is given up, but
   expect(givesUp(key({ key: 'Escape', keyCode: 229 }))).toBe(false)
   isOver = true
   expect(givesUp(key({ key: 'Escape' }))).toBe(false)
+})
+
+test('F48-AC140: Given a memo that the service has, When the notes beside the slides are told, Then they hear of that note, or that it is gone', () => {
+  const viewer = new EventTarget()
+  const heard = vi.fn()
+  for (const name of ['sticky-note-saved', 'sticky-note-gone'])
+    viewer.addEventListener(name, (event) =>
+      heard(name, (event as CustomEvent).detail),
+    )
+  const note = { id: 'a', page: 3, note: 'Memo', marked: false, createdAt: 1 }
+  tellNote(viewer, note)
+  tellGone(viewer, 'a')
+  tellNote(null, note)
+  expect(heard.mock.calls).toEqual([
+    ['sticky-note-saved', { note }],
+    ['sticky-note-gone', { id: 'a' }],
+  ])
 })
 
 test('F48-AC137, F48-AC139: Given a sheet, When it comes out and goes away, Then the page has a mark for it, and hears of both', () => {

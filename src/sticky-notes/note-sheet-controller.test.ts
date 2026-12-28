@@ -32,6 +32,7 @@ function sheetOn(
     offer: vi.fn(),
     focus: vi.fn((_where: 'memo' | 'button') => {}),
     saved: vi.fn(),
+    found: vi.fn(),
     gone: vi.fn(),
     login: vi.fn(),
   }
@@ -59,6 +60,7 @@ function sheetOn(
     isTaken: (at) => isTaken(at),
     save,
     saved: seen.saved,
+    found: seen.found,
     gone: seen.gone,
     login: seen.login,
     schedule: (run, delay) => setTimeout(run, delay),
@@ -172,6 +174,7 @@ test('F48-AC140: Given a page that has got a note meanwhile, When a new memo is 
   expect(s.text()).toBe('Memo\nAnother')
   expect(s.seen.saved).not.toHaveBeenCalled()
   expect(s.seen.error).toHaveBeenLastCalledWith('there')
+  expect(s.seen.found).toHaveBeenCalledExactlyOnceWith(note)
   await s.press()
   expect(s.seen.error).toHaveBeenLastCalledWith(null)
   expect(s.save).toHaveBeenLastCalledWith(
