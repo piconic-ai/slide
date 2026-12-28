@@ -3,7 +3,7 @@
 import { createSignal, onMount, onCleanup } from '@barefootjs/client'
 import type { Lang } from '../src/site/i18n'
 import { deleteStickyNote } from '../src/sticky-notes/delete-client'
-import { hearSaid, type NoteSaid } from '../src/sticky-notes/note-said-client'
+import type { NoteSaid } from '../src/sticky-notes/note-said-client'
 import { pendingDeletes } from '../src/sticky-notes/undo-store'
 import { createUndoToast } from '../src/sticky-notes/undo-toast-client'
 import { stickyText } from '../src/sticky-notes/viewer-text'
@@ -25,18 +25,10 @@ export function NoteUndoToast(props: { lang: Lang }) {
   const feedback = createUndoToast(
     () => pendingDeletes(deleteStickyNote),
     () => toast,
-    setId,
-    setFailed,
+    { id: setId, failed: setFailed, said: setSaid },
   )
-  let deafen: (() => void) | undefined
-  onMount(() => {
-    feedback.connect()
-    deafen = hearSaid(setSaid)
-  })
-  onCleanup(() => {
-    feedback.disconnect()
-    deafen?.()
-  })
+  onMount(feedback.connect)
+  onCleanup(feedback.disconnect)
   return (
     <div
       ref={(element: HTMLElement) => {
