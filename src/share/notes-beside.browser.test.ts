@@ -61,7 +61,8 @@ beforeAll(async () => {
       },
       input: {
         page,
-        note: `${page} ページのメモ。`.repeat(3),
+        // Three lines, whatever letters there are.
+        note: `${page} ページのメモ。\n`.repeat(3).trim(),
         color: 'yellow',
       },
       now: page,
@@ -226,7 +227,7 @@ test('F48-AC112, F48-AC137, F48-AC130, F03-AC268, F48-AC143: Given a reader with
   })
 }, 60_000)
 
-test('F48-AC153, F48-AC154, F48-AC157, F48-AC130: Given a reader with many notes on slides, When they open on screens that are not wide, the notes are chosen, the phone is turned and one writes, Then only the words were there before, and all notes come in their place, on the colour of the disc, with the slides in sight', async () => {
+test('F48-AC153, F48-AC154, F48-AC155, F48-AC157, F48-AC130: Given a reader with many notes on slides, When they open on screens that are not wide, the notes are chosen, the phone is turned and one writes, Then only the words were there before, and all notes come in their place, on the colour of the disc, with the slides in sight', async () => {
   await withPage('noted/12', [390, 664], async (page) => {
     const [about, own] = ['概要', '付箋'].map((name) =>
       page.getByRole('tab', { name, exact: true }),
@@ -350,6 +351,28 @@ test('F48-AC153, F48-AC154, F48-AC157, F48-AC130: Given a reader with many notes
     await expect.poll(lowest).toEqual([664, 664])
     await bringOut(page)
     expect(await isOnGround()).toBe(true)
+    await page.keyboard.press('Escape')
+
+    // The page is turned while one writes: the note is of the page before, and is seen.
+    const next = page.getByRole('button', { name: '次のページ' })
+    await next.click()
+    await expect.poll(() => label(page)).toBe('13/24')
+    await bringOut(page)
+    await page.keyboard.type('めくってから貼る')
+    await next.click()
+    await expect.poll(() => label(page)).toBe('14/24')
+    await page.getByRole('button', { name: '貼る' }).click()
+    const late = notes(page).filter({ hasText: 'めくってから貼る' })
+    const isSeen = async (note: Locator) => {
+      const [n, list] = [await box(note), await box(place)]
+      return n.y >= list.y && n.y + n.height <= list.y + list.height
+    }
+    await expect.poll(() => isSeen(late)).toBe(true)
+    // From then on those of the page in view are.
+    await page.getByRole('link', { name: '24 ページの付箋へ' }).click()
+    await expect.poll(() => isSeen(here(page))).toBe(true)
+    expect(await isSeen(late)).toBe(false)
+    await env.DB.exec('DELETE FROM sticky_notes WHERE page = 13')
   })
 }, 60_000)
 

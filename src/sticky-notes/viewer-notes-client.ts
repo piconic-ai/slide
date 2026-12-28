@@ -78,7 +78,9 @@ export function watchViewerNotes({
     // F48-AC155).
     if (!isKept || known) return
     putAway(false)
-    viewer.dispatchEvent(new Event('viewer-note-stuck'))
+    viewer.dispatchEvent(
+      new CustomEvent<string>('viewer-note-stuck', { detail: kept.id }),
+    )
   }
   /** One was deleted on another device: saving it has told. */
   function lost(event: Event) {

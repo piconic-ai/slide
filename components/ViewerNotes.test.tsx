@@ -113,12 +113,27 @@ test('F48-AC112, F48-AC147: Given the place for the notes, When the page starts,
       notes: expect.any(Function),
       view: expect.any(Function),
       writing: expect.any(Function),
+      stuck: expect.any(Function),
     },
   )
   await Promise.resolve()
   expect(showPlace).toHaveBeenCalledExactlyOnceWith(list, true)
   // As it opens, the place itself sees to where its notes are.
   expect(bringIntoView).not.toHaveBeenCalled()
+})
+
+test('F48-AC155: Given notes beside the slides, When the page hears that one was stuck, Then the list is brought to it once it is drawn', async () => {
+  const list = {} as HTMLElement
+  draw([noteOn(2), noteOn(3)]).props.ref(list)
+  await Promise.resolve()
+  const show = vi.mocked(connectNotes).mock.lastCall![3]
+  expect(bringIntoView).not.toHaveBeenCalled()
+  show.stuck('2')
+  expect(bringIntoView).not.toHaveBeenCalled()
+  await Promise.resolve()
+  expect(bringIntoView).toHaveBeenCalledExactlyOnceWith(list, false)
+  expect(one({ isNew: true }).html).toMatch(/<li[^>]*data-new/)
+  expect(one().html).not.toContain('data-new')
 })
 
 test('F48-AC157: Given notes that are put away on this device, When the slides open, Then there is no room for them, unless the page has no menu to bring them out with', async () => {
@@ -164,6 +179,7 @@ function one(given: Partial<Parameters<typeof ViewerNote>[0]> = {}) {
       text: 'Memo',
       marked: false,
       isHere: false,
+      isNew: false,
       page: 4,
       href: '/@owner/talk/4',
       onGo,

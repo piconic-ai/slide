@@ -38,6 +38,8 @@ export function ViewerNotes(props: {
 }) {
   const t = stickyText[props.lang]
   const [notes, setNotes] = createSignal<Note[]>(props.first)
+  /** The one that was stuck just now, until anything else changes. */
+  const [stuck, setStuck] = createSignal<string | null>(null)
   const [view, setView] = createSignal<InView>({
     page: props.page,
     total: null,
@@ -65,8 +67,15 @@ export function ViewerNotes(props: {
       },
       pendingDeletes(deleteStickyNote),
       {
-        notes: setNotes,
-        view: setView,
+        notes: (next) => {
+          setStuck(null)
+          setNotes(next)
+        },
+        view: (next) => {
+          if (next.page !== view().page) setStuck(null)
+          setView(next)
+        },
+        stuck: setStuck,
         writing: setWriting,
       },
     )
@@ -79,6 +88,7 @@ export function ViewerNotes(props: {
     const out = isOut()
     notes()
     view()
+    stuck()
     // Once the notes are drawn.
     queueMicrotask(() => {
       if (!list) return
@@ -108,6 +118,7 @@ export function ViewerNotes(props: {
           text={note.note}
           marked={note.marked}
           isHere={isInView(note, view())}
+          isNew={note.id === stuck()}
           page={pageOfNote(note, view().total)}
           href={hrefOf(pageOfNote(note, view().total))}
           onGo={go}
