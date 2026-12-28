@@ -142,7 +142,7 @@ export function showPlace(list: HTMLElement, isOut: boolean) {
 /**
  * Scrolls only the list to the newly stuck note, even if the reader turned the
  * page while writing (F48-AC155). Otherwise shows the current page's notes,
- * starting with the first if they do not all fit (F48-AC147).
+ * starting with the first if they do not all fit (F48-AC160).
  */
 export function bringIntoView(list: HTMLElement, isAtOnce: boolean) {
   const stuck = list.querySelectorAll<HTMLElement>('[data-new]')

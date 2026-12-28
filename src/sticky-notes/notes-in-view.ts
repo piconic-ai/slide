@@ -12,7 +12,7 @@ export const pageOfNote = (
 
 /**
  * Whether a note is on the page in view. One that has no page always is, and all
- * are where the slides do not tell theirs (F48-AC104, F48-AC147).
+ * are where the slides do not tell theirs (F48-AC104, F48-AC160).
  */
 export function isInView(
   note: Pick<ViewerNote, 'page'>,

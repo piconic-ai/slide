@@ -91,7 +91,7 @@ function page(given: Partial<typeof AS_USUAL> = {}) {
   return { row, viewer, tab, style, attributes, now }
 }
 
-test('F48-AC154: Given notes that go on below the window, When they are chosen, Then they get the height under the title and the slides go to the upper edge, at once where nothing is to move', () => {
+test('F48-AC159: Given notes that go on below the window, When they are chosen, Then they get the height under the title and the slides go to the upper edge, at once where nothing is to move', () => {
   const { row, tab, style } = page()
   showNotes(row, true)
   expect(tab()).toBe('scroll')
@@ -110,14 +110,14 @@ test.each([
   ['slides that are at the upper edge already', { slides: 0 }, false],
   ['slides that are partly over it', { slides: -90, notes: 60 }, true],
 ])(
-  'F48-AC154: Given %s, When the notes are chosen, Then the page moves only as far as the slides need it',
+  'F48-AC159: Given %s, When the notes are chosen, Then the page moves only as far as the slides need it',
   (_, given, moves) => {
     showNotes(page(given).row, true)
     expect(scrollBy).toHaveBeenCalledTimes(moves ? 1 : 0)
   },
 )
 
-test('F48-AC154: Given a phone held sideways, When the notes are chosen, Then they go on down the page, and once it is turned they have a height of their own with the slides in sight', () => {
+test('F48-AC159: Given a phone held sideways, When the notes are chosen, Then they go on down the page, and once it is turned they have a height of their own with the slides in sight', () => {
   const { row, tab, now } = page({ above: 640 })
   const disconnect = connectNotesTab(row, deaf())
   Object.assign(window, { innerHeight: 390 })
@@ -137,7 +137,7 @@ test('F48-AC154: Given a phone held sideways, When the notes are chosen, Then th
   expect(observing.disconnect).toHaveBeenCalledOnce()
 })
 
-test('F48-AC154: Given notes under a title, When that comes in another language with one more line, or the window is a little higher, Then they get what is left, and the page stays where it is', () => {
+test('F48-AC159: Given notes under a title, When that comes in another language with one more line, or the window is a little higher, Then they get what is left, and the page stays where it is', () => {
   const { row, style, now } = page({ slides: -20 })
   connectNotesTab(row, deaf())
   titled()
@@ -152,7 +152,7 @@ test('F48-AC154: Given notes under a title, When that comes in another language 
   expect(scrollBy).toHaveBeenCalledOnce()
 })
 
-test('F48-AC154: Given a tablet with the notes chosen, When it is turned to where they are beside the slides, and back, Then the slides are in sight with them again', () => {
+test('F48-AC159: Given a tablet with the notes chosen, When it is turned to where they are beside the slides, and back, Then the slides are in sight with them again', () => {
   const { row, tab, now } = page({ slides: 0 })
   connectNotesTab(row, deaf())
   showNotes(row, true)

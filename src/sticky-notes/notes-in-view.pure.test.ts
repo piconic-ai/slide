@@ -20,7 +20,7 @@ test.each([
   ['a page past the end, on the last one', 9, { page: 5, total: 5 }, true],
   ['a page past the end, before the last one', 9, { page: 4, total: 5 }, false],
 ] as const)(
-  'F48-AC104, F48-AC147, F48-AC158: Given a note on %s, When the page is looked at, Then it is told whether it is there',
+  'F48-AC104, F48-AC160, F48-AC158: Given a note on %s, When the page is looked at, Then it is told whether it is there',
   (_, page, view, isThere) => {
     expect(isInView({ page }, view)).toBe(isThere)
   },

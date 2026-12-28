@@ -348,7 +348,7 @@ test.each([
   ['the slides', '/@owner/talk', 1],
   ['a page of them', '/@owner/talk/3', 3],
 ])(
-  'F48-AC104, F48-AC147: Given %s at their address, When they tell their page, and when they never do, Then the page in view is known, or all are taken for in view',
+  'F48-AC104, F48-AC160: Given %s at their address, When they tell their page, and when they never do, Then the page in view is known, or all are taken for in view',
   (_, pathname, opened) => {
     vi.stubGlobal('location', { pathname })
     const viewer = viewerOf()

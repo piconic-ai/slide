@@ -101,7 +101,7 @@ function placeAgain(row: HTMLElement, page: HTMLElement) {
   else place(page, true)
 }
 
-/** Shows the notes in the place of the words under the slides, or the words again (F48-AC154). */
+/** Shows the notes in the place of the words under the slides, or the words again (F48-AC159). */
 export function showNotes(row: HTMLElement, isOut: boolean) {
   const page = pageOf(row)
   if (!page) return
