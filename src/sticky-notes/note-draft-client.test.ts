@@ -153,20 +153,49 @@ test('F48-AC111: Given a page that was made for Mei, When the service says that 
   expect((await page(signedIn('rin'))).show.resume).not.toHaveBeenCalled()
 })
 
-test('F48-AC111: Given a page on which one writes, When they sign out in another tab, Then what was written is off the page and out of the tab, and nothing more is kept of it', async () => {
-  const { write, show, dispose } = await page(signedIn('mei'))
+/** The browser remembers who was told to be there last, in all its tabs. */
+const remember = (login: string) =>
+  localStorage.setItem('slide:session', JSON.stringify(signedIn(login)))
+const changed = (key: string) =>
+  window.dispatchEvent(Object.assign(new Event('storage'), { key }))
+
+test('F48-AC111: Given a page on which one writes, When they sign out in another tab, or somebody else signs in there, Then what was written is off the page and out of the tab, and nothing more is kept of it', async () => {
+  for (const leave of [
+    () => changed('slide:left'),
+    () => {
+      remember('rin')
+      changed('slide:session')
+    },
+  ]) {
+    remember('mei')
+    const { write, show, dispose } = await page(signedIn('mei'))
+    write({ sheet, text: 'A draft' })
+    changed('slide:session')
+    changed('notes-away')
+    expect(show.clear).not.toHaveBeenCalled()
+    leave()
+    leave()
+    expect(show.clear).toHaveBeenCalledOnce()
+    expect(kept()).toEqual([])
+    write({ sheet, text: 'More' })
+    expect(kept()).toEqual([])
+    dispose()
+  }
+})
+
+test('F48-AC111: Given a page that the browser kept, When its reader comes back to it, Then what was written is there, but not after they signed out', async () => {
+  const back = (persisted: boolean) =>
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }))
+  const { write, show } = await page(signedIn('mei'))
   write({ sheet, text: 'A draft' })
-  const changed = (key: string) =>
-    window.dispatchEvent(Object.assign(new Event('storage'), { key }))
-  changed('slide:session')
+  back(true)
   expect(show.clear).not.toHaveBeenCalled()
-  changed('slide:left')
-  changed('slide:left')
+  vi.setSystemTime(2000)
+  forgetDrafts()
+  back(false)
+  expect(show.clear).not.toHaveBeenCalled()
+  back(true)
   expect(show.clear).toHaveBeenCalledOnce()
-  expect(kept()).toEqual([])
-  write({ sheet, text: 'More' })
-  expect(kept()).toEqual([])
-  dispose()
 })
 
 test('F48-AC139: Given a draft that could not be shown, When it is asked for once more, Then it is there, until one has it or writes anew', async () => {

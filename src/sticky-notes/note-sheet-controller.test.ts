@@ -431,6 +431,25 @@ test('F48-AC111: Given a reader who wrote something and gave up something else, 
   expect(s.seen.kinds).toHaveLength(kinds)
 })
 
+test('F48-AC111: Given a memo that is on its way, When its reader is gone before the answer, Then no answer brings anything of it back', async () => {
+  for (const kind of ['there', 'gone', 'login', 'failed', 'saved'] as const) {
+    const s = sheetOn()
+    const answer = Promise.withResolvers<SheetResult>()
+    s.save.mockReturnValueOnce(answer.promise)
+    s.press()
+    s.write('A draft')
+    const sending = s.press()
+    s.clear()
+    answer.resolve({ kind, note } as SheetResult)
+    await sending
+    expect(s.sheet()).toEqual({ kind: 'away' })
+    expect(s.text()).toBe('')
+    expect(s.seen.saving).toHaveBeenLastCalledWith(false)
+    for (const told of [s.seen.login, s.seen.saved, s.seen.gone])
+      expect(told).not.toHaveBeenCalled()
+  }
+})
+
 test('Given a draft that is offered, When the page ends, Then no timer is left', () => {
   const s = sheetOn()
   s.press()
