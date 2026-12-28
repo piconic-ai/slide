@@ -55,6 +55,7 @@ export function watchViewerNotes({
       else viewer.dataset.stickyPages = pages
       viewer.dispatchEvent(new Event('viewer-sticky-pages-changed'))
     }
+    viewer.dispatchEvent(new Event('viewer-notes-changed'))
     // For the list that led here, and that its reader goes back to (F53-AC11).
     rememberNoted(location.href, left.length > 0)
     show(left)

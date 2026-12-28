@@ -21,6 +21,8 @@ export function createCardMemo<Timer>(deps: {
   memo: { get(): string; set(text: string): void }
   /** The note that a page has already, while it holds no more than one (#1670). */
   there(page: number | null): ViewerNote | undefined
+  /** A note as it is by now, if it is still there. */
+  now(id: string): ViewerNote | undefined
   save(sheet: OpenSheet, text: string): Promise<SheetResult>
   /** Deletes a note, and says whether it is gone. */
   remove(note: ViewerNote): Promise<boolean>
@@ -39,6 +41,8 @@ export function createCardMemo<Timer>(deps: {
   let kept: ViewerNote | null = null
   /** The note of the card, and what was written on it, once it was deleted elsewhere. */
   let taken: { note: ViewerNote; text: string } | null = null
+  /** The service has no note for the memo any more, and nothing was written since. */
+  let isLost = false
   let pause: Timer | undefined
   let running: Promise<void> | null = null
 
@@ -88,8 +92,9 @@ export function createCardMemo<Timer>(deps: {
         deps.login()
         return 'stopped'
       case 'gone':
-        // What is written on from here is a new note.
+        // What is written on from here is a new note. The card may go without that.
         kept = null
+        isLost = true
         deps.gone(was!.id)
         return stop('gone')
       default:
@@ -98,9 +103,12 @@ export function createCardMemo<Timer>(deps: {
         )
     }
   }
+  /** Whether the service has what is on the card. */
+  const isKept = () => deps.memo.get().trim() === (kept?.note ?? '').trim()
   function step(): Step | Promise<Step> {
+    if (isLost) return 'stopped'
+    if (isKept()) return 'done'
     const text = deps.memo.get().trim()
-    if (text === (kept?.note ?? '').trim()) return 'done'
     if (!noteFits(text)) return stop('tooLong')
     return kept && !text ? empty(kept) : write(text)
   }
@@ -126,8 +134,15 @@ export function createCardMemo<Timer>(deps: {
 
   function begin(note: ViewerNote | null, text = note?.note ?? '') {
     kept = note
+    isLost = false
     deps.memo.set(text)
     deps.say(null)
+  }
+  /** Shows the note as it is by now, but for what was written here and is not kept. */
+  function catchUp(was: ViewerNote) {
+    if (running || !isKept()) return
+    const now = deps.now(was.id)
+    if (now?.note !== was.note) begin(now ?? null)
   }
 
   return {
@@ -148,15 +163,16 @@ export function createCardMemo<Timer>(deps: {
       return keep()
     },
     written() {
+      isLost = false
       deps.say(null)
       deps.cancel(pause)
       pause = deps.schedule(() => void keep(), PAUSE_MS)
     },
     keep,
     /**
-     * Notes were deleted beside the slides, or are back. The card goes empty with its
-     * own, and has it again unless something else was written since. One that is closed
-     * has no say in it, and asks for the note when it is out again.
+     * The notes beside the slides are others by now. The card goes empty with its own
+     * when that is deleted, and has it again unless something else was written since.
+     * One that is closed has no say in it, and asks for the note when it is out again.
      */
     follow(isRemoved: (id: string) => boolean) {
       if (!isOut) return
@@ -165,7 +181,8 @@ export function createCardMemo<Timer>(deps: {
         taken = { note: kept, text: deps.memo.get() }
         return begin(null)
       }
-      if (kept || deps.memo.get()) return
+      if (kept) return catchUp(kept)
+      if (deps.memo.get()) return
       const isBack = taken && !isRemoved(taken.note.id)
       if (taken && isBack) begin(taken.note, taken.text)
       // It had been deleted before the card was out.

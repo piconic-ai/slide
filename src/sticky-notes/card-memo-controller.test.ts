@@ -20,6 +20,8 @@ const idOf = (sheet: OpenSheet) => (sheet.kind === 'edit' ? sheet.id : 'new')
 function card(there?: ViewerNote) {
   let text = ''
   const removed = new Set<string>()
+  /** The notes beside the slides. */
+  const beside = new Map(there && [[there.id, there]])
   const save = vi.fn(
     async (sheet: OpenSheet, note: string): Promise<SheetResult> => ({
       kind: 'saved',
@@ -34,9 +36,10 @@ function card(there?: ViewerNote) {
       }),
     },
     there: vi.fn((_page: number | null) => there),
+    now: (id: string) => beside.get(id),
     save,
     remove: vi.fn(async (_note: ViewerNote) => true),
-    saved: vi.fn(),
+    saved: vi.fn((note: ViewerNote) => void beside.set(note.id, note)),
     gone: vi.fn(),
     login: vi.fn(),
     say: vi.fn(),
@@ -61,6 +64,12 @@ function card(there?: ViewerNote) {
     beside(id: string, isGone: boolean) {
       if (isGone) removed.add(id)
       else removed.delete(id)
+      memo.follow((one) => removed.has(one))
+    },
+    /** The notes are read again after another tab wrote on one, or deleted it. */
+    elsewhere(id: string, note: string | null) {
+      if (note === null) beside.delete(id)
+      else beside.set(id, noteOf(note, id))
       memo.follow((one) => removed.has(one))
     },
   }
@@ -189,6 +198,55 @@ test.each([
     expect(c.sent().at(-1)).toEqual([next, 'Changed!'])
   },
 )
+
+test('F48-AC124: Given a memo whose note was deleted on another device, When its reader leaves the card without writing on, Then no note is made of it again', async () => {
+  const c = card(noteOf('Memo'))
+  c.deps.save.mockResolvedValueOnce({ kind: 'gone' })
+  c.write('Changed')
+  await vi.advanceTimersByTimeAsync(700)
+  expect(c.says()).toBe('gone')
+  await c.keep()
+  await c.close()
+  expect(c.sent()).toEqual([['a', 'Changed']])
+  // Out again, the card is an empty one like any other.
+  c.deps.there.mockReturnValue(undefined)
+  c.open(9)
+  c.write('Changed')
+  await c.keep()
+  expect(c.sent().at(-1)).toEqual(['new', 'Changed'])
+})
+
+test('F48-AC124: Given the card with a note, When that is written on or deleted in another tab, Then the card has what is there by now', async () => {
+  const c = card(noteOf('Memo'))
+  c.elsewhere('other', 'Of another page')
+  expect(c.text()).toBe('Memo')
+  c.elsewhere('a', 'Of another tab')
+  expect(c.text()).toBe('Of another tab')
+  c.write('Of another tab, and here')
+  await c.keep()
+  expect(c.sent()).toEqual([['a', 'Of another tab, and here']])
+  c.elsewhere('a', null)
+  expect(c.text()).toBe('')
+  await c.close()
+  expect(c.deps.remove).not.toHaveBeenCalled()
+})
+
+test('F48-AC124: Given a memo that is not kept yet, or on its way, When its note is another one by now, Then what is written stays on the card', async () => {
+  const c = card(noteOf('Memo'))
+  c.write('Written here')
+  c.elsewhere('a', 'Of another tab')
+  expect(c.text()).toBe('Written here')
+  const answer = Promise.withResolvers<SheetResult>()
+  c.deps.save.mockReturnValueOnce(answer.promise)
+  const kept = c.keep()
+  // Taken back to what the service had, while the other is on its way.
+  c.write('Memo')
+  c.elsewhere('a', 'Written here')
+  expect(c.text()).toBe('Memo')
+  answer.resolve({ kind: 'saved', note: noteOf('Written here') })
+  await kept
+  expect(c.sent().at(-1)).toEqual(['a', 'Memo'])
+})
 
 test('F48-AC124: Given a page that has got a note while the card was out, When the memo is sent, Then the card has both, and keeps them in that note', async () => {
   const c = card()

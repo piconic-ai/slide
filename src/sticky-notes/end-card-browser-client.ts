@@ -5,7 +5,7 @@ import {
   type EndCardView,
 } from './end-card-controller'
 import { noteLength } from './note-rules'
-import { keepNote, noteThere, tellGone } from './note-sheet-client'
+import { keepNote, noteNow, noteThere, tellGone } from './note-sheet-client'
 import { requestSettled } from './sticky-settle'
 import type { pendingDeletes } from './undo-store'
 
@@ -22,7 +22,6 @@ export function bindEndCard(
 ) {
   let viewer: HTMLElement | null = null
   let relation: ReturnType<typeof connectRelationship>
-  let unfollow: (() => void) | undefined
   const field = () => root()!.querySelector('textarea')!
   const timers = {
     schedule: (run: () => void, delay: number) => window.setTimeout(run, delay),
@@ -38,6 +37,7 @@ export function bindEndCard(
       },
     },
     there: (page) => noteThere(viewer, page),
+    now: (id) => noteNow(viewer, id),
     save: (sheet, text) =>
       keepNote({ endpoint: props.endpoint! }, viewer, deletes(), sheet, text),
     async remove({ id, page }) {
@@ -89,10 +89,9 @@ export function bindEndCard(
     isOffered: () => document.querySelector('.of-draft:not([hidden])') != null,
     listen(refresh, escape, path) {
       viewer = root()?.closest<HTMLElement>('.viewer') ?? null
-      if (props.endpoint) {
-        const store = deletes()
-        unfollow = store.subscribe(() => memo.follow(store.isRemoved))
-      }
+      const follow = () => memo.follow(deletes().isRemoved)
+      if (props.endpoint)
+        viewer?.addEventListener('viewer-notes-changed', follow)
       const link = root()?.querySelector<HTMLAnchorElement>('.end-follow a')
       if (link && props.endpoint)
         relation = connectRelationship(
@@ -118,7 +117,7 @@ export function bindEndCard(
           attributeFilter: ['data-pseudo-fullscreen'],
         })
       return () => {
-        unfollow?.()
+        viewer?.removeEventListener('viewer-notes-changed', follow)
         viewer?.removeEventListener('viewer-page-changed', refresh)
         viewer?.removeEventListener('viewer-writing-changed', refresh)
         document.removeEventListener('keydown', escape)

@@ -225,7 +225,11 @@ test('F48-AC124, F48-AC119: Given a signed-in reader on the last page, When they
   vi.stubGlobal('fetch', fetched)
   const { store, commit } = deleteFixture()
   const gone = new Set<string>()
-  store.subscribe((id) => id && gone.add(id))
+  // The notes beside the slides tell of it.
+  store.subscribe((id) => {
+    if (id) gone.add(id)
+    viewer.dispatchEvent(new Event('viewer-notes-changed'))
+  })
   const isRemoved = (id: string) => store.isPending(id) || gone.has(id)
   const told = vi.fn()
   viewer.addEventListener('sticky-note-saved', (event) =>
