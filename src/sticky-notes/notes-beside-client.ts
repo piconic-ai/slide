@@ -36,7 +36,8 @@ export function connectNotes(
   { lang, title, slide, page, ...notes }: NotesOf,
   deletes: NoteDeletes,
   show: {
-    notes: (notes: ViewerNote[]) => void
+    /** With the ID of the one that was stuck just now, if that is what is new. */
+    notes: (notes: ViewerNote[], stuck?: string) => void
     view: (view: InView) => void
     /** Whether one writes on the sheet. */
     writing: (isWriting: boolean) => void
@@ -46,9 +47,6 @@ export function connectNotes(
 ) {
   const viewer = list.closest<HTMLElement>('.viewer')
   if (!viewer) return null
-  // Also when it opens, and when the window gets another size.
-  const observer = new ResizeObserver(() => bringIntoView(list, true))
-  observer.observe(list)
   const watched = watchViewerNotes({
     ...notes,
     viewer,
@@ -94,7 +92,6 @@ export function connectNotes(
   })
   window.addEventListener('pagehide', leave)
   const stops = [
-    () => observer.disconnect(),
     () => viewer.removeEventListener('sticky-note-ask', answer),
     () => viewer.removeEventListener('viewer-writing-changed', readWriting),
     () => window.removeEventListener('pagehide', leave),
@@ -122,9 +119,6 @@ export function connectNotes(
   }
 }
 
-/** What is left free over and under the notes that are brought to where they are seen. */
-const EDGE = 12
-
 /** Gives the notes their place on the disc of the reader, or takes it back (F48-AC112). */
 export function showPlace(list: HTMLElement, isOut: boolean) {
   const page = list.closest('.slide-page')
@@ -134,21 +128,4 @@ export function showPlace(list: HTMLElement, isOut: boolean) {
       () => page.toggleAttribute('data-notes', isOut),
       isOut ? list : null,
     )
-}
-
-/**
- * Scrolls the notes, and nothing else, so that those of the page in view are seen:
- * all of them where there is room, or else from the first on (F48-AC114). They move
- * there once the page turns, and are there at once where all of it changes.
- */
-export function bringIntoView(list: HTMLElement, isAtOnce: boolean) {
-  const here = list.querySelectorAll<HTMLElement>('[data-here="page"]')
-  const [first, last] = [here[0], here[here.length - 1]]
-  if (!first || !last || list.scrollHeight <= list.clientHeight) return
-  const from = first.offsetTop - EDGE
-  const to = last.offsetTop + last.offsetHeight + EDGE - list.clientHeight
-  const top = Math.min(from, Math.max(list.scrollTop, to))
-  const still =
-    isAtOnce || matchMedia('(prefers-reduced-motion: reduce)').matches
-  list.scrollTo({ top, behavior: still ? 'auto' : 'smooth' })
 }

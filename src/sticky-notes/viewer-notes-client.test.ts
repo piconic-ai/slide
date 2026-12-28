@@ -45,6 +45,7 @@ function watch(first: ViewerNote[], fetchNotes = vi.fn<typeof fetch>()) {
   store.subscribe((id) => id && gone.add(id))
   const seen: (number | null)[][] = []
   const ids: string[][] = []
+  const stuck: (string | undefined)[] = []
   const told: (string | undefined)[] = []
   viewer.addEventListener('viewer-sticky-pages-changed', () =>
     told.push(viewer.dataset.stickyPages),
@@ -57,13 +58,14 @@ function watch(first: ViewerNote[], fetchNotes = vi.fn<typeof fetch>()) {
       subscribe: store.subscribe,
       isRemoved: (id) => store.isPending(id) || gone.has(id),
     },
-    show(notes) {
+    show(notes, id) {
+      stuck.push(id)
       seen.push(notes.map(({ page }) => page))
       ids.push(notes.map(({ id }) => id))
     },
     fetchNotes,
   })
-  return { viewer, store, fetchNotes, seen, ids, told, watched }
+  return { viewer, store, fetchNotes, seen, ids, stuck, told, watched }
 }
 
 test('F48-AC137, F48-AC121: Given the notes that came with the page, When it starts, Then they are shown without asking again, and the row of pages is told of them', () => {
@@ -177,8 +179,8 @@ test('F48-AC108, F48-AC117: Given notes, When one more is stuck, or one edited, 
   expect(seen.at(-1)).toEqual([2, 4, 9])
 })
 
-test('F48-AC101, F48-AC117: Given notes of one second on a page, When one more is stuck there, and one edited, Then the new one comes last, and the other stays in its place', () => {
-  const { viewer, ids, watched } = watch([
+test('F48-AC101, F48-AC117, F48-AC145: Given notes of one second on a page, When one more is stuck there, and one edited, Then the new one comes last, and is told of, and the other stays in its place', () => {
+  const { viewer, ids, stuck, store, watched } = watch([
     noteOn(4, 'b'),
     noteOn(4, 'a'),
     noteOn(5),
@@ -190,6 +192,10 @@ test('F48-AC101, F48-AC117: Given notes of one second on a page, When one more i
     ['b', 'a', 'new', '5'],
     ['b', 'a', 'new', '5'],
   ])
+  store.remove({ id: 'b', page: 4 })
+  // One that turned out to be there was not stuck here.
+  keep(viewer, noteOn(4, 'there'), false)
+  expect(stuck).toEqual([undefined, 'new', undefined, undefined, undefined])
 })
 
 test('F48-AC122: Given notes that are put away, When one more is stuck, Then all come out, but not when one is edited, and the menu hears how many there are', () => {

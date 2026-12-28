@@ -2,20 +2,25 @@ import { createRoot } from '@barefootjs/client'
 import { isValidElement, type JSXNode } from 'hono/jsx'
 import { beforeEach, expect, test, vi } from 'vitest'
 import {
-  bringIntoView,
   connectNotes,
   showPlace,
 } from '../src/sticky-notes/notes-beside-client'
 import { areAway, watchAway } from '../src/sticky-notes/notes-away-client'
+import { keepInSight } from '../src/sticky-notes/notes-sight-client'
 import { pendingDeletes } from '../src/sticky-notes/undo-store'
 import type { ViewerNote as Note } from '../src/sticky-notes/viewer-list'
 import { ViewerNote } from './ViewerNote'
 import { ViewerNotes } from './ViewerNotes'
 
 vi.mock('../src/sticky-notes/notes-beside-client')
+vi.mock('../src/sticky-notes/notes-sight-client')
 vi.mock('../src/sticky-notes/undo-store')
 vi.mock('../src/sticky-notes/notes-away-client')
-beforeEach(() => vi.resetAllMocks())
+const sight = { settle: vi.fn(), show: vi.fn(), dispose: vi.fn() }
+beforeEach(() => {
+  vi.resetAllMocks()
+  vi.mocked(keepInSight).mockReturnValue(sight)
+})
 
 const noteOn = (page: number | null, given: Partial<Note> = {}): Note => ({
   id: String(page),
@@ -119,7 +124,8 @@ test('F48-AC112, F48-AC114: Given the place for the notes, When the page starts,
   await Promise.resolve()
   expect(showPlace).toHaveBeenCalledExactlyOnceWith(list, true)
   // As it opens, the place itself sees to where its notes are.
-  expect(bringIntoView).not.toHaveBeenCalled()
+  expect(keepInSight).toHaveBeenCalledExactlyOnceWith(list)
+  expect(sight.settle).not.toHaveBeenCalled()
 })
 
 test('F48-AC122: Given notes that are put away on this device, When the slides open, Then there is no room for them, unless the page has no menu to bring them out with', async () => {
@@ -152,6 +158,34 @@ test('F48-AC122, F48-AC137: Given notes, When they are put away or brought out i
     await Promise.resolve()
     expect(showPlace).toHaveBeenLastCalledWith({}, isOut)
   }
+})
+
+test('F48-AC114, F48-AC145: Given notes beside the slides, When the page turns, one is stuck and one is changed, Then only the page that turned brings its first ones back, and the new one is shown where it is on the page in view', async () => {
+  const list = { children: ['two', 'three', 'new'] }
+  const place = draw([noteOn(2), noteOn(3)])
+  place.props.ref(list)
+  await Promise.resolve()
+  const show = vi.mocked(connectNotes).mock.lastCall![3]
+  const next = [noteOn(2), noteOn(3), noteOn(3, { id: 'new' })]
+  for (const [act, isTurned] of [
+    [() => show.view({ page: 2, total: 5 }), true],
+    [() => show.view({ page: 2, total: 6 }), false],
+    // Stuck on the page that was in view as they began to write.
+    [() => show.notes(next, 'new'), false],
+    [() => show.view({ page: 3, total: 6 }), true],
+    [() => show.notes([...next]), false],
+  ] as const) {
+    act()
+    await Promise.resolve()
+    expect(sight.settle).toHaveBeenLastCalledWith(isTurned)
+  }
+  expect(sight.settle).toHaveBeenCalledTimes(5)
+  expect(sight.show).not.toHaveBeenCalled()
+  show.writing(false)
+  show.notes([...next], 'new')
+  await Promise.resolve()
+  expect(sight.show).toHaveBeenCalledExactlyOnceWith('new')
+  expect(sight.settle).toHaveBeenCalledTimes(5)
 })
 
 /** One note by itself, and what a press on it or on its menu asks for. */

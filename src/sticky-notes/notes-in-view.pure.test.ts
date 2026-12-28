@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { isInView, pageOfNote } from './notes-in-view'
+import { isInView, pageOfNote, scrolledTo } from './notes-in-view'
 
 test.each([
   ['the same page', 3, { page: 3, total: 5 }, true],
@@ -33,3 +33,34 @@ test('F48-AC129: Given slides that have fewer pages than before, When a note sta
   expect(pageOfNote({ page: 9 }, 12)).toBe(9)
   expect(pageOfNote({ page: null }, 5)).toBeNull()
 })
+
+test.each([
+  ['they are seen already', [70, 130], 0, 0],
+  ['they are further down', [280, 410], 0, 222],
+  ['they are further up', [70, 130], 400, 58],
+  ['they are the first ones', [0, 60], 400, -12],
+] as const)(
+  'F48-AC114: Given notes that fit in their place, When %s, Then it is scrolled as far as that needs, however they came to be there',
+  (_, [top, bottom], scrolled, to) => {
+    for (const isComing of [true, false])
+      expect(
+        scrolledTo({ top, bottom }, { scrolled, height: 200 }, isComing),
+      ).toBe(to)
+  },
+)
+
+test.each([
+  ['above them', 0, 128, 128],
+  ['at the first', 128, 128, 128],
+  ['among them', 170, 128, 170],
+  ['at the last', 222, 128, 222],
+  ['under them', 400, 128, 222],
+])(
+  'F48-AC145: Given notes that do not fit, When their place is scrolled to %s, Then one who comes to them sees the first, and one who is there stays, with none but them in sight',
+  (_, scrolled, whenComing, whenThere) => {
+    const notes = { top: 140, bottom: 410 }
+    const place = { scrolled, height: 200 }
+    expect(scrolledTo(notes, place, true)).toBe(whenComing)
+    expect(scrolledTo(notes, place, false)).toBe(whenThere)
+  },
+)

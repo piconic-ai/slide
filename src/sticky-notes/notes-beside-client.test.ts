@@ -1,12 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { framePageNavigation } from '../share/frame-page-navigation-client'
 import { moveSlides } from '../share/slide-room-client'
-import {
-  bringIntoView,
-  connectNotes,
-  showPlace,
-  type NoteAsked,
-} from './notes-beside-client'
+import { connectNotes, showPlace, type NoteAsked } from './notes-beside-client'
 import type { ViewerNote } from './viewer-list'
 import { watchPageInView, watchViewerNotes } from './viewer-notes-client'
 
@@ -17,68 +12,6 @@ afterEach(() => {
   vi.useRealTimers()
   vi.resetAllMocks()
   vi.unstubAllGlobals()
-})
-
-/** Notes of 60px, 10px apart, in a place of 200px. */
-function listOf(notes: number, here: number[], scrollTop = 0) {
-  vi.stubGlobal(
-    'matchMedia',
-    vi.fn(() => ({ matches: false })),
-  )
-  const all = Array.from({ length: notes }, (_, n) => ({
-    offsetTop: n * 70,
-    offsetHeight: 60,
-  }))
-  const scrollTo = vi.fn()
-  const list = {
-    querySelectorAll: (selector: string) =>
-      selector === '[data-here="page"]' ? here.map((n) => all[n]) : [],
-    scrollTop,
-    clientHeight: 200,
-    scrollHeight: notes * 70 - 10,
-    scrollTo,
-  }
-  bringIntoView(list as unknown as HTMLElement, false)
-  return scrollTo.mock.calls[0]?.[0].top
-}
-
-test.each([
-  ['they are seen already', 10, [1], 0, 0],
-  ['they are further down', 10, [4, 5], 0, 222],
-  ['they are further up', 10, [1], 400, 58],
-  ['they do not fit, so from the first on', 10, [2, 3, 4, 5], 0, 128],
-  ['none is on the page in view', 10, [], 0, undefined],
-  ['all of them fit in their place', 2, [1], 0, undefined],
-])(
-  'F48-AC114: Given notes of the page in view, When %s, Then the place is scrolled as far as that needs',
-  (_, notes, here, from, top) => {
-    expect(listOf(notes, here, from)).toBe(top)
-  },
-)
-
-test('F48-AC114: Given a page that opens, or a device that shows no motion, When the notes are scrolled, Then they are there at once', () => {
-  const scrollTo = vi.fn()
-  const note = { offsetTop: 500, offsetHeight: 60 }
-  const list = {
-    querySelectorAll: () => [note],
-    scrollTop: 0,
-    clientHeight: 200,
-    scrollHeight: 900,
-    scrollTo,
-  } as unknown as HTMLElement
-  for (const [matches, isOpening] of [
-    [false, false],
-    [false, true],
-    [true, false],
-  ] as const) {
-    vi.stubGlobal('matchMedia', () => ({ matches }))
-    bringIntoView(list, isOpening)
-  }
-  expect(scrollTo.mock.calls.map(([to]) => to.behavior)).toEqual([
-    'smooth',
-    'auto',
-    'auto',
-  ])
 })
 
 test('F48-AC112, F48-AC137: Given the first note or the last, When it comes or goes, Then the page makes room or takes it back, and nothing moves where all is as it was', () => {
@@ -145,24 +78,7 @@ function connect(
   const list = {
     closest: (selector: string) =>
       selector === '.viewer' ? viewer : slidePage,
-    querySelectorAll: () => [{ offsetTop: 300, offsetHeight: 60 }],
-    scrollTop: 0,
-    clientHeight: 200,
-    scrollHeight: 900,
-    scrollTo: vi.fn(),
   }
-  let resized = () => {}
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe = vi.fn()
-      disconnect = () => stop('size')
-      constructor(callback: () => void) {
-        resized = callback
-      }
-    },
-  )
-  vi.stubGlobal('matchMedia', () => ({ matches: false }))
   vi.stubGlobal('location', { origin: 'https://slide.example' })
   vi.stubGlobal(
     'window',
@@ -195,8 +111,6 @@ function connect(
     show,
     open,
     stop,
-    list,
-    resized: () => resized(),
   }
 }
 
@@ -218,7 +132,7 @@ test('F48-AC112, F48-AC114: Given slides that turn their pages here, When their 
   connection.go(5)
   expect(open).toHaveBeenCalledExactlyOnceWith(5, true)
   connection.dispose()
-  expect(stop.mock.calls.flat()).toEqual(['size', 'notes', 'page', 'frame'])
+  expect(stop.mock.calls.flat()).toEqual(['notes', 'page', 'frame'])
 })
 
 test.each([
@@ -231,7 +145,7 @@ test.each([
     expect(watchPageInView).not.toHaveBeenCalled()
     expect(connection.go(5)).toBeUndefined()
     connection.dispose()
-    expect(stop.mock.calls.flat()).toEqual(['size', 'notes'])
+    expect(stop.mock.calls.flat()).toEqual(['notes'])
   },
 )
 
@@ -254,15 +168,6 @@ test('Given notes that stand on no page of slides, When they are connected, Then
   } as const
   expect(connectNotes(list, notes, deletes, show)).toBeNull()
   expect(watchViewerNotes).not.toHaveBeenCalled()
-})
-
-test('F48-AC114: Given a page that gets another size, When its notes stand elsewhere then, Then those of the page in view are there at once', () => {
-  const { list, resized } = connect('/@owner/talk')
-  resized()
-  expect(list.scrollTo).toHaveBeenCalledExactlyOnceWith({
-    top: 172,
-    behavior: 'auto',
-  })
 })
 
 test('F48-AC137: Given the sheet, When it comes out and goes away, Then the notes hear of it, until the page ends', () => {
