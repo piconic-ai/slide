@@ -21,7 +21,7 @@ async function sources(dir = 'watcher/src'): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true })
   return entries
     .filter(
-      (entry) => /\.ts$/.test(entry.name) && !/\.test\.ts$/.test(entry.name),
+      (entry) => entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts'),
     )
     .map((entry) => join(dir, entry.name))
 }

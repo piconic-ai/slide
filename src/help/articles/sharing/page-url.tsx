@@ -58,7 +58,7 @@ export default defineArticle({
         link (<code>/@handle/name/6</code>).
       </>
     ),
-    body: (n) => (
+    body: () => (
       <>
         <p>
           Opening it starts the slides at that page. In the viewer, press

@@ -9,8 +9,7 @@
 export function extractChecks(sql) {
   const checks = []
   const keyword = /\bCHECK\s*\(/gi
-  let found
-  while ((found = keyword.exec(sql)) !== null) {
+  while (keyword.exec(sql)) {
     const start = keyword.lastIndex
     const end = closingParen(sql, start)
     if (end === -1) break

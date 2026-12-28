@@ -18,7 +18,6 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
-import { addInvite } from './invites-store'
 import { isRegistered } from './registered-store'
 import { setSignupPause } from './signup-pause-store'
 

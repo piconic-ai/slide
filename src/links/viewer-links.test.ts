@@ -1,7 +1,7 @@
 import { compactCardNames } from '../site/test-compact-cards'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { citations, decks, relatedLinks, suspensions } from '../db/schema'

@@ -31,11 +31,10 @@ await applyMigrations(database)
 afterAll(() => platform.dispose())
 
 let alice = ''
-let bob = ''
 beforeEach(async () => {
   await resetTables(database)
   alice = await signIn(env, 'alice')
-  bob = await signIn(env, 'bob', { id: INVITED_ID })
+  await signIn(env, 'bob', { id: INVITED_ID })
 }, 30_000)
 
 const page = async (path: string, cookie = alice, lang = 'ja') => {

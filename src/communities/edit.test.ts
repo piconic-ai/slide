@@ -59,7 +59,7 @@ const request = (path: string, init: RequestInit = {}, cookie = owner) =>
       headers: {
         ...(cookie ? { Cookie: cookie } : {}),
         ...(init.method === 'POST' ? { Origin: TEST_ORIGIN } : {}),
-        ...(init.headers ?? {}),
+        ...init.headers,
       },
     }),
     env,

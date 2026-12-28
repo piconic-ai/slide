@@ -3,7 +3,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
-import { articleCitations, articles, decks, profiles } from '../db/schema'
+import { articleCitations, articles, profiles } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import { markAccountDeleted, markDeckDeleted } from '../decks/deletion-store'
 import {

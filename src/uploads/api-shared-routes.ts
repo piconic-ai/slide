@@ -731,7 +731,7 @@ export async function guardNewAuthor(
   const limits = parseNewAuthorLimits(c.env.NEW_AUTHOR_LIMITS)
   const registeredAt = await readRegisteredAt(c.env.DB, ownerUserId)
   const cap = placementCapOf(at, registeredAt, limits)
-  if (cap !== null) await refuseOverCap(c, ownerUserId, cap, at)
+  if (cap !== null) await refuseOverCap(c, ownerUserId, cap)
   return cap
 }
 
@@ -740,7 +740,6 @@ export async function refuseOverCap(
   c: UploadScope,
   ownerUserId: string,
   cap: PlacementCap,
-  at: number,
 ) {
   const decision = decidePlacement(
     cap,
@@ -768,7 +767,7 @@ export function refuseOverCapNow(
   cap: PlacementCap,
 ) {
   const at = now()
-  return refuseOverCap(c, owner, { ...cap, window: placementWindowOf(at) }, at)
+  return refuseOverCap(c, owner, { ...cap, window: placementWindowOf(at) })
 }
 
 /** Renews the credential of an attempt started before, and names its slide. */
@@ -836,13 +835,13 @@ export const requireAuthor: MiddlewareHandler<{
   if (!owner) {
     if (await hasSignIn(c)) {
       record(c.env, { name: 'upload_refused', reason: 'not_allowed' })
-      signupModeOf(c.env.OPEN_SIGNUP) === 'open'
-        ? fail(403, 'This account may not put slides here', 'not_registered')
-        : fail(
-            403,
-            'Putting slides here is by invitation for now',
-            'invitation_only',
-          )
+      if (signupModeOf(c.env.OPEN_SIGNUP) === 'open')
+        fail(403, 'This account may not put slides here', 'not_registered')
+      fail(
+        403,
+        'Putting slides here is by invitation for now',
+        'invitation_only',
+      )
     }
     return c.json(
       {
@@ -954,7 +953,7 @@ export async function unverifiedFiles(c: UploadContext, id: string) {
   if (first) {
     const results = await db.batch([first, ...rest])
     const removed = cleared.filter((_, index) => results[index]?.meta.changes)
-    for (const { file, key, check } of removed)
+    for (const { file, check } of removed)
       console.error(
         JSON.stringify({
           event: 'upload_object_unverified',

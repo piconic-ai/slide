@@ -6,14 +6,10 @@ import { NO_STORE_HEADERS, parsePageFile } from '../../../covers/shot'
 import { readPageSource } from '../../../covers/store'
 import {
   defineHandler,
-  CoverEnv,
   notFound,
   CoverContext,
   answerShot,
-  readerHeaders,
-  COVER_CACHE,
   takeShot,
-  safeExports,
   retryLater,
 } from '../../../covers/cover-shared-routes'
 

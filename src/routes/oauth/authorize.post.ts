@@ -22,7 +22,6 @@ import {
   C,
   Fields,
   decide,
-  MAX_CLIENT_ID_LENGTH,
   failed,
   now,
   consentPage,

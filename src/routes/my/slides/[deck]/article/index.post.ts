@@ -86,7 +86,6 @@ async function publishText(
   deck: Deck,
   owner: Owner,
   sent: Sent,
-  action: 'update',
 ) {
   const checked = checkBody(sent.body ?? '', { publishing: true })
   if (!checked.ok)
@@ -198,7 +197,7 @@ export default defineHandler({ param: deckPathSchema })(
     if (sent.asked === 'write' || sent.asked === 'preview')
       return showText(c, deck, owner, sent)
     const action = buttonOf(sent.asked)
-    if (action === 'update') return publishText(c, deck, owner, sent, action)
+    if (action === 'update') return publishText(c, deck, owner, sent)
     if (action === 'discard') return discardEdit(c, deck, owner, sent)
     return showEditor(c, deck, owner, {
       body: sent.body,

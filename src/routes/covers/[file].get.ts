@@ -3,14 +3,8 @@ import { isPublicDeployment } from '../../share/store'
 import { parseCoverFile } from '../../covers/shot'
 import {
   defineHandler,
-  CoverEnv,
   notFound,
-  CoverContext,
   answerShot,
-  readerHeaders,
-  COVER_CACHE,
-  takeShot,
-  safeExports,
   retryLater,
 } from '../../covers/cover-shared-routes'
 

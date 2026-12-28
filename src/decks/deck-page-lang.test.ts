@@ -3,9 +3,8 @@ import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
-import { deployments, uploadFiles } from '../db/schema'
+import { deployments } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
-import { HISTORY_PAGE_SIZE } from './history-store'
 import { japaneseOutside } from '../site/test-japanese'
 import {
   resetTables,

@@ -1,9 +1,8 @@
-import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
-import { articleCitations, articles } from '../db/schema'
+import { articleCitations } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
   resetTables,
