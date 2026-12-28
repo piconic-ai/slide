@@ -350,6 +350,35 @@ test('F48-AC147, F48-AC119, F48-AC122, F48-AC137: Given notes on many pages, or 
   })
 }, 60_000)
 
+test('F48-AC148, F48-AC149: Given one who turns the slides with the keys, When M is pressed there, a memo written and stuck with Enter, Then it is on the page in view, and the keys turn the slides again', async () => {
+  await withPage('plain/6', [1280, 720], async (page) => {
+    await expect.poll(() => label(page)).toBe('6 / 24')
+    const inSlides = () =>
+      page.evaluate(() => document.activeElement?.id === 'deck')
+    await expect.poll(inSlides).toBe(true)
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => label(page)).toBe('7 / 24')
+    const memo = page.locator('.note-sheet textarea')
+    // A press before the page is awake does nothing.
+    const isOut = async () => {
+      if (await inSlides()) await page.keyboard.press('m')
+      return memo.isVisible()
+    }
+    await expect.poll(isOut).toBe(true)
+    await expect
+      .poll(() => memo.evaluate((m) => m === document.activeElement))
+      .toBe(true)
+    await page.keyboard.type('mの字も書ける')
+    expect(await memo.inputValue()).toBe('mの字も書ける')
+    await page.keyboard.press('Enter')
+    const stuck = here(page).locator('.marker')
+    await expect.poll(() => stuck.allInnerTexts()).toEqual(['mの字も書ける'])
+    expect(await inSlides()).toBe(true)
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => label(page)).toBe('8 / 24')
+  })
+}, 60_000)
+
 test('F48-AC116, F48-AC117, F48-AC118, F48-AC119, F48-AC120, F48-AC146: Given the note of the page in view, When it is marked, copied, edited and deleted from its menu, Then each is done, with the focus where one goes on, and the marker is still there after a reload', async () => {
   await withPage('noted/3', [1280, 720], async (page) => {
     await expect.poll(() => label(page)).toBe('3 / 24')

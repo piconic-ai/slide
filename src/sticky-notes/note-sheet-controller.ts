@@ -49,7 +49,8 @@ export function createNoteSheet<Timer>(deps: {
   /** Whether what was given up can be had back now. */
   showOffer(isOffered: boolean): void
   memo: { get(): string; set(text: string): void; focus(): void }
-  focusButton(): void
+  /** One is done with the sheet, and goes on elsewhere. */
+  leave(): void
   /** The page in view; null where it is not known. */
   page(): number | null
   /** Whether the page has a note, which is edited in place of a new one (#1670). */
@@ -89,7 +90,7 @@ export function createNoteSheet<Timer>(deps: {
   }
   function putAway() {
     show(AWAY)
-    deps.focusButton()
+    deps.leave()
   }
 
   /** Keeps what is on the sheet for a moment, if anything was written or changed. */
@@ -148,13 +149,17 @@ export function createNoteSheet<Timer>(deps: {
     if (!isCleared) answered(open, result)
   }
 
+  /** The sheet comes out, or is where one goes on (F48-AC148). */
+  function bring() {
+    if (sheet.kind !== 'away') return deps.memo.focus()
+    const page = deps.page()
+    if (!deps.isTaken(page)) take({ kind: 'new', page }, '')
+  }
+
   return {
     /** The button was pressed, or Enter on the sheet. */
-    press() {
-      if (sheet.kind !== 'away') return submit(sheet)
-      const page = deps.page()
-      if (!deps.isTaken(page)) take({ kind: 'new', page }, '')
-    },
+    press: () => (sheet.kind === 'away' ? bring() : submit(sheet)),
+    bring,
     edit({ id, page, note }: Pick<ViewerNote, 'id' | 'page' | 'note'>) {
       if (isSaving) return
       // That one is on the sheet already, with what was changed of it.

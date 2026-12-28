@@ -5,6 +5,7 @@ import {
   STORED_AT_PLACEHOLDER,
 } from '../offline/limits'
 import { stageColors } from '../site/design-tokens'
+import { NOTE_KEY_MESSAGE, NOTE_KEY_SOURCE } from './note-key'
 import { PEITHO_READ_AHEAD } from './peitho-pages'
 import { READING_SOURCE } from './reading'
 import {
@@ -81,6 +82,9 @@ const RUNNING = 'slide.page-script'
  * fetches is, in a peitho deck, the deck's own manifest and page files from the
  * same origin, to read the sentences of the pages ahead (F50-AC70).
  * The viewer can also show, update, or clear a translation label on the slide.
+ *
+ * For notes (F48) it passes on one key, which brings out the sheet of the viewer,
+ * where the slides have no use for it themselves.
  */
 export const pageScript = (viewerOrigin: string) => `(() => {
   const running = Symbol.for(${JSON.stringify(RUNNING)})
@@ -95,6 +99,7 @@ export const pageScript = (viewerOrigin: string) => `(() => {
   ${STORED_AT_PLACEHOLDER}
   ${READING_SOURCE}
   ${GESTURE_SOURCE}
+  ${NOTE_KEY_SOURCE}
   ${TRANSLATION_SOURCE}
   // What a slide tool shows, once the script has recognised the tool by its
   // own API (see the readers below). Until then, and for slides of no known
@@ -614,6 +619,16 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       } else latched = true
     }, SETTLE_MS)
   }, { passive: true })
+  // The slides have the keyboard, so the viewer does not hear the key for a note. It is
+  // passed on once they have had it and left it alone.
+  if (viewed) addEventListener('keydown', (event) => {
+    if (!asksForNote(event)) return
+    const at = event.composedPath()[0]
+    if (at instanceof Element && isWrittenIn({ tag: at.localName, editable: at.isContentEditable === true })) return
+    setTimeout(() => {
+      if (!event.defaultPrevented) parent.postMessage({ type: ${JSON.stringify(NOTE_KEY_MESSAGE)} }, ${JSON.stringify(viewerOrigin)})
+    })
+  })
   document.addEventListener('ready', startReveal)
   document.addEventListener('slidechanged', tell)
   addEventListener('load', startReveal)
