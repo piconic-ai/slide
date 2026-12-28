@@ -133,7 +133,7 @@ test('Given a stored note, when its owner edits it, then only the patched fields
   })
 })
 
-test('F48-AC120: Given a note, when its owner marks it, edits it and takes the marker away, then only the edit makes it newer, and nobody else can mark it', async () => {
+test('F48-AC161: Given a note, when its owner marks it, edits it and takes the marker away, then only the edit makes it newer, and nobody else can mark it', async () => {
   const original = await createStickyNote(database, creation)
   const patch = (patch: UpdateStickyNote, now: number, userId = owner.userId) =>
     updateStickyNote(database, { ...owner, userId, patch, now })

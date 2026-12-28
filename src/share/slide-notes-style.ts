@@ -327,8 +327,7 @@ export const slideNotesStyle = html`<style>
       grid-template-columns: var(--beside);
       width: 0;
       max-height: none;
-      margin-top: 9px;
-      padding-top: 5px;
+      margin-top: 14px;
       overflow: visible;
       gap: 8px;
     }
@@ -380,7 +379,9 @@ export const slideNotesStyle = html`<style>
         width: calc(var(--beside) + 10px);
         max-height: calc(100svh - var(--above-notes));
         margin-left: -5px;
-        padding: 5px 5px calc(20px + env(safe-area-inset-bottom));
+        padding: 0 5px calc(20px + env(safe-area-inset-bottom));
+        /* The white over the sheet that is cut off at the upper edge. */
+        box-shadow: 0 -5px var(--background);
         overflow-y: auto;
         overscroll-behavior: auto;
       }

@@ -76,7 +76,7 @@ test('F48-AC104, F48-AC105: Given notes without a page, or slides of another sit
     }
 })
 
-test('F48-AC103, F48-AC120: Given a marked note, and one without a memo, When they are drawn, Then both can be seen and heard', () => {
+test('F48-AC103, F48-AC161: Given a marked note, and one without a memo, When they are drawn, Then both can be seen and heard', () => {
   const [marked, none] = items(
     notes([noteOn(3, { marked: true }), noteOn(4, { note: '' })]),
   )

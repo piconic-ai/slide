@@ -211,18 +211,22 @@ async function expectApart(page: Page) {
   const place = page.locator('.papers')
   await expect
     .poll(async () => (await box(here(page))).y - (await box(place)).y)
-    .toBeCloseTo(5, 0)
+    .toBeCloseTo(0, 0)
   const { x, y, width } = await box(here(page))
-  for (const [toRight, down, isEdge] of [
-    [-20, -9, false],
-    [-20, -3, true],
-    [2, 2, true],
-    [9, 2, false],
-  ] as const)
-    expect(
-      await isWhite(page, x + width + toRight, y + down),
-      `${toRight}, ${down} from the upper right corner`,
-    ).toBe(isEdge)
+  // Also of one that is cut off where the list begins.
+  for (const top of [0, 20]) {
+    await place.evaluate((list, top) => list.scrollTo({ top }), top)
+    for (const [toRight, down, isEdge] of [
+      [-20, -9, false],
+      [-20, -3, true],
+      [2, 2, true],
+      [9, 2, false],
+    ] as const)
+      expect(
+        await isWhite(page, x + width + toRight, y + down),
+        `${toRight}, ${down} from the upper right corner, scrolled by ${top}`,
+      ).toBe(isEdge)
+  }
   await turnTo(12)
 }
 
@@ -653,7 +657,7 @@ test('F48-AC152, F48-AC149, F48-AC151: Given one who turns the slides with the k
   })
 }, 60_000)
 
-test('F48-AC116, F48-AC117, F48-AC118, F48-AC156, F48-AC120, F48-AC146: Given the note of the page in view, When it is marked, copied, edited and deleted from its menu, Then each is done, with the focus where one goes on, and the marker is still there after a reload', async () => {
+test('F48-AC116, F48-AC117, F48-AC118, F48-AC156, F48-AC161, F48-AC146: Given the note of the page in view, When it is marked, copied, edited and deleted from its menu, Then each is done, with the focus where one goes on, and the marker is still there after a reload', async () => {
   await withPage('noted/3', [1280, 720], async (page) => {
     await expect.poll(() => label(page)).toBe('3 / 24')
     const menu = here(page).getByRole('button', { name: '付箋の操作' })

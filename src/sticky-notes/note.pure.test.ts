@@ -56,7 +56,7 @@ test.each([0, 300, 301])(
 )
 
 test.each([{ marked: true }, { marked: false }, { marked: true, note: 'x' }])(
-  'F48-AC120: Given patch %o, when updating, then the marker is changed with or without the memo',
+  'F48-AC161: Given patch %o, when updating, then the marker is changed with or without the memo',
   (patch) => expect(updateStickyNoteSchema.parse(patch)).toEqual(patch),
 )
 

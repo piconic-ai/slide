@@ -248,7 +248,7 @@ test('F48-AC107: Given a page with a note, When it is asked for, Then it is that
   expect(watched.on(4)).toBeUndefined()
 })
 
-test('F48-AC120: Given a note, When its marker is drawn here, Then it is shown at once, and the others stay as they are', () => {
+test('F48-AC161: Given a note, When its marker is drawn here, Then it is shown at once, and the others stay as they are', () => {
   const { watched } = watch([noteOn(2), noteOn(4)])
   watched.mark('4', true)
   expect(watched.find('4')).toEqual({ ...noteOn(4), marked: true })
@@ -256,7 +256,7 @@ test('F48-AC120: Given a note, When its marker is drawn here, Then it is shown a
   expect(watched.find('9')).toBeUndefined()
 })
 
-test('F48-AC120: Given a marker that is drawn here, When the service answers, Then it holds over what was asked before it was saved, and no longer', async () => {
+test('F48-AC161: Given a marker that is drawn here, When the service answers, Then it holds over what was asked before it was saved, and no longer', async () => {
   const late = Promise.withResolvers<Response>()
   const fetchNotes = vi
     .fn<typeof fetch>()
@@ -277,7 +277,7 @@ test('F48-AC120: Given a marker that is drawn here, When the service answers, Th
   expect(isMarked()).toBe(false)
 })
 
-test('F48-AC120: Given the notes are asked for again, When a marker is drawn before the answer, Then the answer does not take it away, and once the reader was elsewhere it is as the service has it', async () => {
+test('F48-AC161: Given the notes are asked for again, When a marker is drawn before the answer, Then the answer does not take it away, and once the reader was elsewhere it is as the service has it', async () => {
   const late = Promise.withResolvers<Response>()
   const { watched } = watch(
     [noteOn(2)],
