@@ -9,6 +9,7 @@ import { communityTitleTranslation } from '../../communities/handle-routes'
 import { externalDocumentRelatedSection } from '../../communities/external-document-related-page'
 import { homePagePolicy } from '../../decks/pages'
 import { langOf } from '../../site/lang'
+import type { LinkKind } from '../../links/link'
 import { readLinkCard } from '../../links/link-card-store'
 import { eventPagePath } from '../../links/link-address'
 import {
@@ -62,8 +63,8 @@ async function redirectClaimedDocument<E extends { Bindings: Env }>(
   return null
 }
 
-/** How many meetings of one document are read for a community card (F45-AC50). */
-const MAX_MEETING_CARDS = 10
+/** How many meetings of one document are read for their heading (F45-AC64). */
+const MAX_MEETINGS_READ = 10
 
 export default defineHandler(
   async (c: Context<{ Bindings: Env }>, next: Next) => {
@@ -96,10 +97,13 @@ export default defineHandler(
     const { listings, source } = document
     const first = listings[0]
     if (!first) return c.notFound()
-    const meetings = new Map<string, string>()
+    const meetings = new Map<string, { kind: LinkKind; label: string }>()
     const posts = new Set<string>()
     for (const listing of listings) {
-      meetings.set(eventPagePath(listing.key), listing.meetingUrl)
+      meetings.set(eventPagePath(listing.key), {
+        kind: 'event',
+        label: listing.meetingUrl,
+      })
       const post =
         listing.presenterPostUrl && externalHttpUrl(listing.presenterPostUrl)
       if (post) posts.add(post)
@@ -117,16 +121,16 @@ export default defineHandler(
       ),
       viewerNotesOn(c.env.DB, viewer, document.registered.url),
     ])
-    for (const { href, label } of related.nativeMeetings) {
-      if (!meetings.has(href)) meetings.set(href, label)
+    for (const { href, ...meeting } of related.nativeMeetings) {
+      if (!meetings.has(href)) meetings.set(href, meeting)
     }
     const meetingLinks = await Promise.all(
-      [...meetings].map(async ([href, label], index) => {
-        // Reading a page for its card is the heavy part of this page, so only
-        // the first few meetings are asked; the rest stay plain links. A card
-        // is an extra: a page that cannot be read leaves the plain link.
+      [...meetings].map(async ([href, { kind, label }], index) => {
+        // Reading a page for its heading is the heavy part of this page, so only
+        // the first few meetings are asked, and the others are shown by their
+        // address, as is a page that cannot be read.
         const card =
-          index < MAX_MEETING_CARDS &&
+          index < MAX_MEETINGS_READ &&
           href.startsWith(routeOf('GET /link') + '/')
             ? await readLinkCard(
                 c.env.DB,
@@ -134,8 +138,8 @@ export default defineHandler(
               ).catch(() => null)
             : null
         return card
-          ? { href, label: card.label, community: card.community }
-          : { href, label }
+          ? { kind, href, label: card.label, community: card.community }
+          : { kind, href, label }
       }),
     )
     const lang = langOf(c)

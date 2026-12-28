@@ -27,12 +27,12 @@ const hosts = {
   byRepo: new Map<string, typeof community>(),
 }
 
-it('F45-AC45: event links use the event community even when their host matches', () => {
+it('F45-AC61: event links use the event community even when their host matches', () => {
   expect(communityOfLink(event, events, hosts)).toBe(community)
   expect(communityOfLink({ ...event, eventId: 7 }, events, hosts)).toBeNull()
 })
 
-it('F45-AC45: other links with event URLs use their case-normalized host and preserve www', () => {
+it('F45-AC61: other links with event URLs use their case-normalized host and preserve www', () => {
   expect(communityOfLink(other, events, hosts)).toBe(hostCommunity)
   expect(
     communityOfLink(
@@ -43,7 +43,7 @@ it('F45-AC45: other links with event URLs use their case-normalized host and pre
   ).toBeNull()
 })
 
-it('F45-AC45: empty maps give neither kind a community', () => {
+it('F45-AC61: empty maps give neither kind a community', () => {
   for (const link of [event, other])
     expect(
       communityOfLink(link, new Map(), {
@@ -53,7 +53,7 @@ it('F45-AC45: empty maps give neither kind a community', () => {
     ).toBeNull()
 })
 
-it('F45-AC45: only links with both a page and a match receive a community', () => {
+it('F45-AC61: only links with both a page and a match receive a community', () => {
   const shown = { ...other, pagePath: '/links/group' }
   const unmatched = { ...shown, href: 'https://example.org' }
   expect(

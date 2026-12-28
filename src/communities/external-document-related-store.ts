@@ -121,7 +121,8 @@ export async function externalDocumentRelated(
   source: { deckId: string; path: string } | null,
 ) {
   const links = source ? await listShownLinks(database, source.deckId) : []
-  const nativeMeetings = links.map(({ path }) => ({
+  const nativeMeetings = links.map(({ path, kind }) => ({
+    kind,
     href: path,
     label: 'https://' + path.slice((routeOf('GET /link') + '/').length),
   }))

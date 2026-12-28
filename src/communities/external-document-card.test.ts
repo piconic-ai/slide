@@ -63,7 +63,7 @@ async function relatedLinks(path: string) {
   return section?.[1] ?? ''
 }
 
-test('F45-AC50: Given a listing for a community meeting, When its external viewer opens, Then the card links to the meeting with its community and heading', async () => {
+test('F45-AC64: Given a listing for a community meeting, When its external viewer opens, Then the row leads to the meeting with its community and heading', async () => {
   await listDocument(source)
   await seedPublic(db, 'notes', 100, 'Notes')
   await seedTalkLink(db, {
@@ -73,12 +73,12 @@ test('F45-AC50: Given a listing for a community meeting, When its external viewe
   })
   const section = await relatedLinks(externalDocumentPath(source))
   expect(section).toMatch(
-    /<a class="related-link-card" href="\/link\/connpass.com\/event\/42"[^>]*>(?:(?!<\/a>)[\s\S])*?<small>Readers<\/small><strong>Reading meetup<\/strong>/,
+    /<a class="related-link" href="\/link\/connpass.com\/event\/42">(?:(?!<\/li>)[\s\S])*?>Reading meetup<(?:(?!<\/li>)[\s\S])*?>Readers</,
   )
   expect(section.replace(/<[^>]*>/g, '')).not.toContain(meetingUrl)
 })
 
-test('F45-AC51: Given a listed native document with a meeting outside any community, When its external viewer opens, Then that meeting keeps its plain URL link', async () => {
+test('F45-AC64: Given a listed native document with a meeting outside any community, When its external viewer opens, Then that meeting is shown by its address', async () => {
   const native = TEST_ORIGIN + '/@owner/notes'
   await seedPublic(db, 'notes', 100, 'Notes')
   await listDocument(native)
@@ -86,15 +86,25 @@ test('F45-AC51: Given a listed native document with a meeting outside any commun
     deckId: 'notes',
     url: 'https://other.connpass.com/event/73/',
   })
+  // The page of an article that two authors carry is no meeting.
+  await signIn(env, 'other', { id: '2' })
+  await seedPublic(db, 'reply', 200, 'Reply', '2')
+  const article = { kind: 'article', url: 'https://zine.example/a/b' } as const
+  await seedTalkLink(db, { deckId: 'reply', owner: '2', ...article })
+  await seedTalkLink(db, { deckId: 'notes', ...article })
   const section = await relatedLinks(externalDocumentPath(native))
   const path = '/link/connpass.com/event/73'
-  expect(section).toContain(
-    `<li><a class="related-link" href="${path}">https://connpass.com/event/73</a></li>`,
-  )
-  expect(section).not.toContain(`class="related-link-card" href="${path}"`)
+  const rowOf = (href: string) =>
+    section.split('<li>').find((part) => part.includes(href))
+  expect(rowOf('/link/zine.example/a/b')).toContain('>記事 </span>')
+  const row = rowOf(path)
+  expect(row).toContain('>イベント </span>')
+  expect(row).toContain(`<a class="related-link" href="${path}">`)
+  expect(row).toContain('>https://connpass.com/event/73</span>')
+  expect(row).not.toContain('Readers')
 })
 
-test('F45-AC49: Given an author-registered external slide with links inside and outside a community, When its viewer opens, Then the community link becomes a card and the other stays a chip', async () => {
+test('F45-AC63: Given an author-registered external slide with links inside and outside a community, When its viewer opens, Then the community link leads to its page and the other to the site', async () => {
   await seedDeck(db, 'talk')
   await db
     .prepare(
@@ -130,25 +140,33 @@ test('F45-AC49: Given an author-registered external slide with links inside and 
     kind: 'article',
     url: 'https://group.connpass.com/untitled',
   })
+  const post = 'https://x.com/speaker/status/20'
+  await seedTalkLink(db, { deckId: 'talk', kind: 'other', url: post })
   const section = await relatedLinks('/@owner/slides.example/one')
-  // With no title, the card shows the site name, not the address (F45-AC45).
-  expect(section).toContain('<strong>group.connpass.com</strong>')
+  // With no title it shows the site name, not the address (F45-AC61).
+  expect(section).toContain(
+    '<span class="related-link-title">group.connpass.com</span>',
+  )
   expect(section.replace(/<[^>]*>/g, '')).not.toContain(
     'https://group.connpass.com/untitled',
   )
   expect(section).toContain(
-    '<a class="related-link-card" href="/link/group.connpass.com/notes" title="Readers Reading notes">',
+    '<a class="related-link" href="/link/group.connpass.com/notes">',
   )
-  expect(section).toContain(
-    '<small>Readers</small><strong>Reading notes</strong>',
-  )
+  const row = section
+    .split('<li>')
+    .find((part) => part.includes('Reading notes'))
+  expect(row).toContain('<p class="related-link-under">Readers</p>')
   expect(section).not.toContain(article.url)
+  // Its policy lets no post on X stand here, so the link to one stays (F03-AC210).
+  expect(section).toContain(`<a class="related-link" href="${post}"`)
+  expect(section).not.toContain('<iframe')
   expect(section).toMatch(
-    /<a class="related-link" href="https:\/\/notes\.example\/alone"[^>]*>Other notes ↗<\/a>/,
+    /<a class="related-link" href="https:\/\/notes\.example\/alone"[^>]*data-link-check[^]*?>Other notes<\/span><\/a>/,
   )
 })
 
-test('F45-AC50: Given a document listed at twelve meetings of a community, When its external viewer opens, Then only the first ten become cards and the rest stay plain links', async () => {
+test('F45-AC64: Given a document listed at twelve meetings of a community, When its external viewer opens, Then only the first ten name the community and the rest are shown by their address', async () => {
   for (let index = 1; index <= 12; index++) {
     const added = await addExternalTalk(db, {
       communityId: 77,
@@ -163,8 +181,14 @@ test('F45-AC50: Given a document listed at twelve meetings of a community, When 
     expect(added.kind).toBe('added')
   }
   const section = await relatedLinks(externalDocumentPath(source))
-  expect(section.match(/class="related-link-card"/g)).toHaveLength(10)
-  expect(section.match(/<a class="related-link" href="\/link\//g)).toHaveLength(
-    2,
-  )
+  const rows = section
+    .split('<li>')
+    .filter((row) => row.includes('<a class="related-link" href="/link/'))
+  expect(rows.map((row) => row.includes('>Readers</p>'))).toEqual([
+    ...Array<boolean>(10).fill(true),
+    false,
+    false,
+  ])
+  for (const row of rows.slice(10))
+    expect(row).toMatch(/title">https:\/\/[^<]*event\/\d+/)
 })

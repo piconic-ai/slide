@@ -485,7 +485,7 @@ export const slidePageStyle = html`<style>
   /*
    * The disc, for the words, is a stack of floats: each is as wide as the disc
    * is at its top. Lines follow the circle itself. What cannot be cut to a
-   * circle (an image, a table, a row of links) gets the width that is free
+   * circle (an image, a table) gets the width that is free
    * beside it, and goes further down when that is under 240px.
    */
   .slide-curve {
@@ -507,7 +507,7 @@ export const slidePageStyle = html`<style>
   ${raw(curveSteps())} .slide-words > :not(.slide-curve) {
     max-width: 720px;
   }
-  .slide-words :is(pre, table, hr, .viewer-event, .related-links > ul) {
+  .slide-words :is(pre, table, hr, .viewer-event) {
     min-width: min(100%, 240px);
   }
   /*
