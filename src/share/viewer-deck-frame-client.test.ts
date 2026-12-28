@@ -86,23 +86,34 @@ test('F03-AC275: Given nobody has gone to a control, When the viewer opens, Then
   expect(other.frame.setAttribute).not.toHaveBeenCalled()
 })
 
-test('F03-AC275: Given slides that come after the viewer gave their frame the focus, When they say something or are all there, Then they get the keys, unless the reader has gone to something else', () => {
+test('F03-AC275: Given slides that come after the viewer gave their frame the focus, When they say something or are there, Then they get the keys once, unless the reader has gone to something else', () => {
+  const slides = { origin: 'https://version.example', data: { type: 'slide' } }
   const v = viewer(false)
+  v.message({ ...slides, source: {} })
+  // From a page of the service that stands in the frame for a moment.
+  v.message()
+  v.place('service')
   expect(v.keys).not.toHaveBeenCalled()
-  v.message({ source: {} })
-  expect(v.keys).not.toHaveBeenCalled()
-  // Whatever it is: it tells that they are there.
-  v.message({ origin: 'https://version.example', data: { type: 'slide' } })
+  v.message(slides)
   expect(v.keys).toHaveBeenCalledOnce()
-  v.message({ origin: 'https://version.example', data: { type: 'slide' } })
+  // One may be writing in a page that stands in them by now.
+  v.message(slides)
+  v.place('deck')
   expect(v.keys).toHaveBeenCalledOnce()
-  v.place('deck')
-  expect(v.keys).toHaveBeenCalledTimes(2)
-  v.goTo({})
-  v.place('deck')
-  expect(v.keys).toHaveBeenCalledTimes(2)
-  const elsewhere = viewer(false, undefined, true)
-  elsewhere.message({ origin: 'https://version.example' })
+
+  const silent = viewer(false)
+  silent.place('deck')
+  silent.place('deck')
+  expect(silent.keys).toHaveBeenCalledOnce()
+  // They are put in place again when the reader comes back to them.
+  silent.place('service')
+  silent.window.dispatchEvent(new Event('pageshow'))
+  silent.place('deck')
+  expect(silent.keys).toHaveBeenCalledTimes(2)
+
+  const elsewhere = viewer(false)
+  elsewhere.goTo({})
+  elsewhere.message(slides)
   elsewhere.place('deck')
   expect(elsewhere.keys).not.toHaveBeenCalled()
 })
