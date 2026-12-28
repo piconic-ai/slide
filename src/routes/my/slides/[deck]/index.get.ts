@@ -43,7 +43,6 @@ import {
 import { readTakedown } from '../../../../publication/takedown-store'
 import {
   deckPathSchema,
-  OwnDeckSummary,
   sourceViewOf,
   shareUrlOf,
   takedownOf,

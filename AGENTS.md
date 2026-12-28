@@ -98,7 +98,7 @@ BarefootJS と Hono を使い、Cloudflare Workers・D1・非公開の R2 で動
   PR をリンクする。受け入れ条件や人の確認が残っている間は、issue を閉じない。
 - 1 つの commit は、1 つの動作またはリファクタリングに絞り、それを確かめる
   テストを含める。
-- 整形には oxfmt を使う。検証コマンドは
+- 整形には oxfmt、書き方の検査には oxlint を使う。検証コマンドは
   [開発手順](docs/dev/development.md#変更を確認する)に従う。
 - 生成物を手で編集しない。元のソースを変えて、生成し直す。
 
@@ -148,6 +148,7 @@ BarefootJS と Hono を使い、Cloudflare Workers・D1・非公開の R2 で動
 | 規則 | 検査 |
 | --- | --- |
 | oxfmt で整形する | CI の `pnpm format:check` |
+| 使っていない import・変数・引数や、必ず誤りか無駄になる書き方を残さない | CI の `pnpm lint`(oxlint。規則は `.oxlintrc.jsonc`) |
 | アプリのソースで手書きの Custom Element を登録しない | CI の `scripts/component-boundary.test.mjs`。状態を持つ UI の置き場所と状態の持ち主は、PR のソースと動作確認で見る |
 | 型が合う | CI の `pnpm exec tsc --noEmit` |
 | ファイル名が表す層の外に触れない(既知の例外は減らすだけ)。`components/` のサーバーコンポーネントは、pages の層と同じ決まりで見る | CI の `pnpm test:coverage`(`scripts/layers.test.mjs`) |

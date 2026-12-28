@@ -4,7 +4,6 @@ import { langOf } from '../../../../../site/lang'
 import { externalAddTitle } from '../../../../../communities/external-talk-page'
 import {
   defineHandler,
-  ExternalEnv,
   addReturnPath,
 } from '../../../../../communities/external-talk-shared-routes'
 

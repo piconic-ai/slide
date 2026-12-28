@@ -26,10 +26,6 @@ afterAll(async () => {
 
 // Other browser tests run at the same time.
 const SETTLE = { timeout: 10000 }
-const PIXEL = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
-  'base64',
-)
 
 // WebKit's interceptor omits the session cookie it sends on the network.
 test.skipIf(process.env.BROWSER === 'webkit')(

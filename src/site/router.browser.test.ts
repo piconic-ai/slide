@@ -1074,22 +1074,6 @@ async function useViewer(page: Page, slug: string, turn = 3) {
   )
 }
 
-/**
- * Goes back until the page shows the address. The slides in the frame keep
- * a history of their own (a page turned by a hash), so one step back may
- * only turn them back.
- */
-async function backTo(page: Page, address: string) {
-  for (let step = 0; step < 4 && path(page) !== address; step += 1) {
-    await page.goBack()
-    await expect
-      .poll(() => path(page), { timeout: 2000 })
-      .toBe(address)
-      .catch(() => {})
-  }
-  expect(path(page)).toBe(address)
-}
-
 /** Opens the viewer by its link on the top page: a page load of its own. */
 async function openViewer(page: Page, slug: string) {
   await page.goto(`${TEST_ORIGIN}/`)

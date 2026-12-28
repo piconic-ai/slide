@@ -89,7 +89,7 @@ afterAll(async () => {
   await platform.dispose()
 })
 
-test('F22-AC9: Given a visitor who is not signed in, When they pick a file on the page to upload, Then the frame shows the file\’s name and size with the way to sign in, and nothing is sent to the service', async () => {
+test('F22-AC9: Given a visitor who is not signed in, When they pick a file on the page to upload, Then the frame shows the file’s name and size with the way to sign in, and nothing is sent to the service', async () => {
   const { page, exchanges, errors } = await pickSignedOut()
   const zone = page.locator(ZONE)
 
@@ -474,7 +474,7 @@ test.each([
   ['kept more than 24 hours ago', { ageMs: 24 * 60 * 60 * 1000 + 1000 }],
   ['that is not a file at all', { broken: true }],
 ])(
-  'F22-AC11: Given something %s in the browser\’s storage, When a signed-in author opens the page, Then nothing is sent, no error shows, and the storage is cleared',
+  'F22-AC11: Given something %s in the browser’s storage, When a signed-in author opens the page, Then nothing is sent, no error shows, and the storage is cleared',
   async (_name, stale) => {
     const first = await openPage(browser, env, PAGE)
     await ready(first.page)

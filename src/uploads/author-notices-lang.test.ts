@@ -7,7 +7,6 @@ import {
   resetTables,
   seedDeck,
   seedDeployment,
-  signIn,
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'

@@ -21,7 +21,6 @@ import {
   FLAT_SHOT_BYTES,
   MAX_SHOT_PAGE,
   PAGE_SHOTS_PER_MINUTE,
-  pageShotPath,
 } from './shot'
 
 const platform = await getPlatformProxy<Env>({ persist: false })

@@ -26,10 +26,8 @@ import {
   ownOrigin,
   jsonOnly,
   readJsonWithin,
-  JsonBody,
   publicDeck,
   translationPorts,
-  storagePorts,
 } from '../../../../translations/shared-routes'
 
 type TitleBatch = Extract<ReturnType<typeof parseTitleRequest>, { kind: 'ok' }>
@@ -93,7 +91,7 @@ async function translateTitles(
   limits: TranslationLimitsOn,
   { items, target }: TitleBatch,
 ) {
-  const pages = new Array<PageTranslation | null>(items.length)
+  const pages = Array.from<PageTranslation | null>({ length: items.length })
   await runTitleGroups(titleGroups(items), async (group, title) => {
     const decks = new Map<string, ReturnType<typeof publicDeck>>()
     const limited: { deckId: DeckId; indexes: number[] }[] = []

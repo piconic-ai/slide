@@ -8,15 +8,11 @@ import { applyAuthorCommand } from '../../../../publication/author'
 import {
   deckPathSchema,
   deckPublicationSchema,
-  revisionSchema,
   ownOrigin,
   authorRequestSchema,
   commandOf,
-  AuthorRequest,
   now,
   respond,
-  messageOf,
-  statusOf,
 } from '../../../../publication/shared-routes'
 
 export default defineHandler({

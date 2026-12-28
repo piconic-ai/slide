@@ -83,7 +83,7 @@ test('Given the editor form, when restoring browser input before mount, then pre
   const [path, options] = e.fetch.mock.calls[0]!
   expect(path).toBe('/my/slides/article/article/render')
   expect(options?.method).toBe('POST')
-  expect((options?.body as URLSearchParams).get('body')).toBe(box.value)
+  expect((options!.body as URLSearchParams).get('body')).toBe(box.value)
   expect(pane.innerHTML).toBe('<p>restored</p>')
   await vi.advanceTimersByTimeAsync(1100)
   expect(revision.value).toBe('2')

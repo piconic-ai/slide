@@ -12,7 +12,7 @@ import {
   oembedSize,
   parseOEmbedUrl,
 } from '../embed/oembed'
-import { defineHandler, EmbedEnv } from '../embed/shared-routes'
+import { defineHandler } from '../embed/shared-routes'
 
 /**
  * oEmbed: tells a site how to embed a share URL it was given. Only public

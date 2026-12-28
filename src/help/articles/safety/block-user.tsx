@@ -58,7 +58,7 @@ export default defineArticle({
         their slides and citations go from your pages and notifications.
       </>
     ),
-    body: (n) => (
+    body: () => (
       <>
         <p>They are not told.</p>
         <h2>How to block</h2>

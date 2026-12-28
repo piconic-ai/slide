@@ -13,8 +13,6 @@ import {
   KEPT_REQUEST_COOKIE,
   failed,
   decide,
-  Fields,
-  MAX_CLIENT_ID_LENGTH,
   SIGN_IN_FOR_AGENT,
   now,
   consentPage,

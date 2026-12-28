@@ -19,7 +19,6 @@ import {
   INVITED_ID,
   OWNER_ID,
   resetTables,
-  seedDeployment,
   seedPublic,
   signIn,
   TEST_ORIGIN,
