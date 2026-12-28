@@ -425,6 +425,20 @@ test('F48-AC141: Given a card that is closed, When its memo is kept, or was empt
     expect(c.deps.left).not.toHaveBeenCalled()
 })
 
+test('F48-AC141: Given a memo on its way, When the card is closed, out again and closed once more before it fails, Then it goes on the sheet once', async () => {
+  const c = card()
+  const answer = Promise.withResolvers<SheetResult>()
+  c.deps.save.mockReturnValueOnce(answer.promise)
+  c.write('Memo')
+  const first = c.close()
+  c.open(9)
+  expect(c.text()).toBe('Memo')
+  const second = c.close()
+  answer.resolve({ kind: 'failed' })
+  await Promise.all([first, second])
+  expect(c.deps.left).toHaveBeenCalledOnce()
+})
+
 test('F48-AC141: Given a memo whose note was deleted elsewhere, When that is found out as the card goes, Then the memo goes on the sheet as a new one, but not where its reader was told and let it go', async () => {
   const told = card(noteOf('Memo'))
   const untold = card(noteOf('Memo'))

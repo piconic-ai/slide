@@ -449,6 +449,20 @@ test('F48-AC141: Given what the card of the last page could not keep, When it go
   }
 })
 
+test('F48-AC141: Given a sheet whose reader has to sign in, When the card has something for it, Then what is on the sheet stays there for afterwards', async () => {
+  const s = sheetOn()
+  const answer = Promise.withResolvers<SheetResult>()
+  s.save.mockReturnValueOnce(answer.promise)
+  s.press()
+  s.write('Memo')
+  const sending = s.press()
+  s.takeOver(ofCard('changeError'))
+  answer.resolve({ kind: 'login' })
+  await sending
+  expect(s.seen.login).toHaveBeenCalledOnce()
+  expect(s.text()).toBe('Memo')
+})
+
 test('F48-AC141: Given a sheet that is being kept, When the card has something for it, Then that comes out once the sheet is kept, and not after its reader has left', async () => {
   for (const isGone of [false, true]) {
     const s = sheetOn()

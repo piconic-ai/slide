@@ -13,6 +13,7 @@ const signedIn = (login: string): SessionView => ({
   unread: 0,
 })
 const settled = () => new Promise(setImmediate)
+const whole = { of: 'mei', at: 1000, sheet, text: 'A draft' }
 
 /** The storage of a tab, whose keys are its own properties, as in a browser. */
 class Tab {
@@ -199,9 +200,10 @@ test('F48-AC111: Given a page that the browser kept, When its reader comes back 
   forgetDrafts()
   back(false)
   expect(show.clear).not.toHaveBeenCalled()
-  // Signed in again, they write for other slides before they go back.
+  // Somebody is there again, and writes for other slides before the way back.
+  sessionStorage.setItem('note-draft:/old', JSON.stringify(whole))
   vi.setSystemTime(3000)
-  const other = await page(signedIn('mei'), '/other')
+  const other = await page(signedIn('rin'), '/other')
   other.write({ sheet, text: 'Another' })
   back(true)
   expect(show.clear).toHaveBeenCalledOnce()
@@ -256,7 +258,6 @@ test('Given a page that is left, or that hears of the session late, When it is t
   expect(late).toHaveBeenCalledOnce()
 })
 
-const whole = { of: 'mei', at: 1000, sheet, text: 'A draft' }
 test.each([
   ['no JSON', '{'],
   ['nothing', 'null'],

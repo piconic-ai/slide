@@ -169,9 +169,11 @@ export function createCardMemo<Timer>(deps: {
       const mine = opening
       refused = null
       await keep()
-      const text = deps.memo.get().trim()
-      if (refused && text && mine === opening && !isOut)
-        deps.left({ sheet: sheet(), text, why: refused })
+      if (!refused || mine !== opening || isOut) return
+      const [why, text] = [refused, deps.memo.get().trim()]
+      // The card may have been out and closed once more meanwhile.
+      refused = null
+      if (text) deps.left({ sheet: sheet(), text, why })
     },
     written() {
       isLost = false

@@ -81,23 +81,22 @@ export function connectDraft(
     const draft = readDraft(key)
     if (draft?.of === reader) show.resume(draft.sheet, draft.text)
   }
-  /** The reader has left. Of the drafts in the tab only those of who is there stay. */
-  function leave(next: string) {
+  /** The reader has left. Those of who is there now stay in the tab. */
+  function leave(next?: string) {
     if (isOver) return
     isOver = true
-    clearTab(next)
+    clearTab(({ of }) => next === undefined || of === next)
     show.clear()
   }
   // In another tab they sign out, or somebody else signs in.
   const elsewhere = ({ key: changed }: StorageEvent) => {
     const now = hintedLogin()
-    if (changed === LEFT) leave(reader)
+    if (changed === LEFT) leave()
     else if (changed === HINT && now !== null && now !== reader) leave(now)
   }
   // Nothing of that is heard by a page that the browser keeps for the way back.
   const back = ({ persisted }: PageTransitionEvent) => {
-    // What they wrote since they are back, for other slides, stays.
-    if (persisted && leftAt() > since) leave(reader)
+    if (persisted && leftAt() > since) leave()
   }
   window.addEventListener('storage', elsewhere)
   window.addEventListener('pageshow', back)
@@ -126,12 +125,14 @@ export function connectDraft(
   }
 }
 
-/** Takes the drafts from this tab, but for those of one reader. */
-function clearTab(except?: string) {
+/** Takes the drafts from this tab that are from before somebody left, and more. */
+function clearTab(stays: (draft: Draft) => boolean) {
   try {
-    for (const key of Object.keys(sessionStorage))
-      if (key.startsWith(DRAFT) && !(except && readDraft(key)?.of === except))
+    for (const key of Object.keys(sessionStorage)) {
+      const draft = key.startsWith(DRAFT) ? readDraft(key) : undefined
+      if (draft === null || (draft && !stays(draft)))
         sessionStorage.removeItem(key)
+    }
   } catch {}
 }
 
@@ -140,5 +141,5 @@ export function forgetDrafts(except?: string) {
   try {
     if (!except) localStorage.setItem(LEFT, `${Date.now()}`)
   } catch {}
-  clearTab(except)
+  clearTab(({ of }) => of === except)
 }

@@ -169,7 +169,8 @@ export function createNoteSheet<Timer>(deps: {
     deps.showSaving(false)
     if (isCleared) return
     answered(open, result)
-    if (waiting) takeOver(waiting)
+    // One who has to sign in leaves with what is on the sheet.
+    if (waiting && result.kind !== 'login') takeOver(waiting)
     waiting = null
   }
 
