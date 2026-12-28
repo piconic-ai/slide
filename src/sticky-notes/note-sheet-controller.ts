@@ -14,6 +14,13 @@ export type SheetError =
   | 'changeForbidden'
   | 'gone'
   | 'there'
+  | 'tooLong'
+/** What the card of the last page could not keep, and why (F48-AC141). */
+export type LeftMemo = Readonly<{
+  sheet: OpenSheet
+  text: string
+  why: SheetError | 'login'
+}>
 export type SheetResult =
   | Readonly<{ kind: 'saved'; note: ViewerNote }>
   /** Nothing was kept: another memo is there, which this one would replace. */
@@ -90,14 +97,16 @@ export function createNoteSheet<Timer>(deps: {
     deps.focusButton()
   }
 
+  function giveUp(left: OpenSheet, text: string) {
+    withdraw()
+    given = { sheet: left, text }
+    deps.showOffer(true)
+    offer = deps.schedule(withdraw, OFFER_MS)
+  }
   /** Keeps what is on the sheet for a moment, if anything was written or changed. */
   function offerBack() {
     const text = deps.memo.get()
-    if (sheet.kind === 'away' || !isTouched(sheet, text)) return
-    withdraw()
-    given = { sheet, text }
-    deps.showOffer(true)
-    offer = deps.schedule(withdraw, OFFER_MS)
+    if (sheet.kind !== 'away' && isTouched(sheet, text)) giveUp(sheet, text)
   }
   function close() {
     if (sheet.kind === 'away' || isSaving) return
@@ -164,6 +173,18 @@ export function createNoteSheet<Timer>(deps: {
     resume(left: OpenSheet, text: string) {
       if (sheet.kind === 'away' || !isTouched(sheet, deps.memo.get()))
         take(left, text)
+    },
+    /** What could not be kept elsewhere on the page goes on here. */
+    takeOver(left: OpenSheet, text: string, why: SheetError) {
+      // The sheet that is being kept goes away by itself.
+      if (isSaving) return giveUp(left, text)
+      offerBack()
+      take(left, text)
+      // The card says the same of a note that it was to make and of one that is there.
+      const isNew = left.kind === 'new'
+      if (isNew && why === 'changeError') deps.showError('error')
+      else if (isNew && why === 'changeForbidden') deps.showError('forbidden')
+      else deps.showError(why)
     },
     /** The reader is gone, and all that they had written here goes with them. */
     clear() {

@@ -50,7 +50,7 @@ function card(there?: ViewerNote) {
     remove: vi.fn(async (_note: ViewerNote) => true),
     saved: vi.fn((note: ViewerNote) => void beside.set(note.id, note)),
     gone: vi.fn(),
-    login: vi.fn(),
+    left: vi.fn(),
     say: vi.fn(),
     schedule: (run: () => void, delay: number) => setTimeout(run, delay),
     cancel: (timer: ReturnType<typeof setTimeout> | undefined) =>
@@ -355,13 +355,85 @@ test('F48-AC124: Given a page that has got a note while the card was out, When t
   expect(c.says()).toBe('savedShort')
 })
 
-test('F48-AC127: Given a session that ended, When the memo is sent, Then its reader is led to sign in', async () => {
-  const c = card()
-  c.deps.save.mockResolvedValueOnce({ kind: 'login' })
-  c.write('Memo')
-  await c.keep()
-  expect(c.deps.login).toHaveBeenCalledOnce()
+test('F48-AC141: Given a session that ended, When the memo is sent, Then all that is written by then goes on the sheet, for its reader to sign in', async () => {
+  const c = card(noteOf('Memo'))
+  const answer = Promise.withResolvers<SheetResult>()
+  c.deps.save.mockReturnValueOnce(answer.promise)
+  c.write('Memo, and')
+  const sending = c.keep()
+  c.write('Memo, and more ')
+  answer.resolve({ kind: 'login' })
+  await sending
+  expect(c.deps.left).toHaveBeenCalledExactlyOnceWith({
+    sheet: { kind: 'edit', id: 'a', page: 9, was: 'Memo' },
+    text: 'Memo, and more',
+    why: 'login',
+  })
   expect(c.deps.saved).not.toHaveBeenCalled()
+})
+
+test.each([
+  ['fails', 'Memo', 'failed', 'changeError'],
+  ['refuses the account', 'Memo', 'forbidden', 'changeForbidden'],
+  ['would get too much', 'a'.repeat(301), 'saved', 'tooLong'],
+] as const)(
+  'F48-AC141: Given a service that %s, When the card is closed with a memo, Then that goes on the sheet with the reason, and not before',
+  async (_, text, kind, why) => {
+    const c = card()
+    if (kind !== 'saved') c.deps.save.mockResolvedValue({ kind })
+    c.write(text)
+    await c.keep()
+    expect(c.says()).toBe(why)
+    expect(c.deps.left).not.toHaveBeenCalled()
+    await c.close()
+    expect(c.deps.left).toHaveBeenCalledExactlyOnceWith({
+      sheet: { kind: 'new', page: 9 },
+      text,
+      why,
+    })
+  },
+)
+
+test('F48-AC141: Given a card that is closed, When its memo is kept, or was emptied and the note could not be deleted, or the card is out again before the answer, Then nothing goes on the sheet', async () => {
+  const kept = card()
+  kept.write('Memo')
+  await kept.close()
+
+  const emptied = card(noteOf('Memo'))
+  emptied.deps.remove.mockResolvedValue(false)
+  emptied.write('')
+  await emptied.close()
+
+  const again = card()
+  const answer = Promise.withResolvers<SheetResult>()
+  again.deps.save.mockReturnValueOnce(answer.promise)
+  again.write('Memo')
+  const closing = again.close()
+  again.open(9)
+  answer.resolve({ kind: 'failed' })
+  await closing
+  expect(again.says()).toBe('changeError')
+
+  for (const c of [kept, emptied, again])
+    expect(c.deps.left).not.toHaveBeenCalled()
+})
+
+test('F48-AC141: Given a memo whose note was deleted elsewhere, When that is found out as the card goes, Then the memo goes on the sheet as a new one, but not where its reader was told and let it go', async () => {
+  const told = card(noteOf('Memo'))
+  const untold = card(noteOf('Memo'))
+  for (const c of [told, untold]) {
+    c.deps.save.mockResolvedValueOnce({ kind: 'gone' })
+    c.write('Changed')
+  }
+  await told.keep()
+  await told.close()
+  expect(told.deps.left).not.toHaveBeenCalled()
+  await untold.close()
+  expect(untold.deps.left).toHaveBeenCalledExactlyOnceWith({
+    sheet: { kind: 'new', page: 9 },
+    text: 'Changed',
+    why: 'gone',
+  })
 })
 
 test('F48-AC119: Given the card with a note, When that is deleted beside the slides, Then the card is empty, and has it again with what was changed when it is back', async () => {

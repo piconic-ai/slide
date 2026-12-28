@@ -49,7 +49,8 @@ export function bindEndCard(
         new CustomEvent('sticky-note-saved', { detail: { note } }),
       ),
     gone: (id) => tellGone(viewer, id),
-    login: () => controller.login(),
+    left: (detail) =>
+      viewer?.dispatchEvent(new CustomEvent('sticky-note-left', { detail })),
     say: view.setSaid,
   })
   const controller = createEndCardController<number>({
@@ -60,7 +61,6 @@ export function bindEndCard(
     isSignedIn: props.endpoint !== null,
     href: () => location.href,
     replace: (address) => history.replaceState(history.state, '', address),
-    assign: (path) => location.assign(path),
     page: () => viewer?.dataset ?? {},
     promptLogin: () =>
       root()

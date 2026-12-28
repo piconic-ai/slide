@@ -39,7 +39,6 @@ function fixture(
     cancel(timer?: () => void) {
       if (timer) timers.delete(timer)
     },
-    assign: vi.fn(),
     replace: vi.fn(),
     listen: vi.fn(() => disconnect),
     fullscreen: vi.fn(() => false),
@@ -133,21 +132,6 @@ test('F48-AC33, F48-AC127: Given a login return, when mounted and later toggling
   await advance(1000)
   expect(deps.open()).toBe(true)
 })
-
-test.each([
-  [1, '/talk?sticky=card'],
-  [2, '/talk/2?sticky=card'],
-] as const)(
-  'F48-AC127: Given the card on page %i and a session that ended, When one signs in, Then they are back on that page',
-  async (page, to) => {
-    const { card, deps, advance } = fixture({ page })
-    await advance(1000)
-    card.login()
-    expect(deps.assign).toHaveBeenCalledExactlyOnceWith(
-      '/login?to=' + encodeURIComponent(to),
-    )
-  },
-)
 
 test.each([false, true])(
   'F48-AC127: Given signedOut=%s, when requesting memo input, then only a visitor opens the login prompt, and only a reader has a memo',

@@ -413,6 +413,50 @@ test('F48-AC111: Given a page that was left with a draft, When it is open again,
   }
 })
 
+test('F48-AC141: Given what the card of the last page could not keep, When it goes on the sheet, Then the sheet says why, and what was on it can be had back', () => {
+  const left = { kind: 'new', page: 9 } as const
+  const s = sheetOn()
+  s.takeOver(left, 'Of the card', 'changeError')
+  expect([s.sheet(), s.text()]).toEqual([left, 'Of the card'])
+  expect(s.seen.focus).toHaveBeenLastCalledWith('memo')
+  expect(s.seen.offer).not.toHaveBeenCalled()
+
+  const other = sheetOn()
+  other.press()
+  other.write('A draft')
+  other.takeOver(left, 'Of the card', 'tooLong')
+  expect(other.text()).toBe('Of the card')
+  other.undo()
+  expect(other.text()).toBe('A draft')
+
+  const edit = { kind: 'edit', id: 'a', page: 9, was: 'Memo' } as const
+  for (const [sheet, why, says] of [
+    [left, 'changeError', 'error'],
+    [left, 'changeForbidden', 'forbidden'],
+    [left, 'gone', 'gone'],
+    [edit, 'changeError', 'changeError'],
+    [edit, 'changeForbidden', 'changeForbidden'],
+    [edit, 'tooLong', 'tooLong'],
+  ] as const) {
+    s.takeOver(sheet, 'Of the card', why)
+    expect(s.seen.error).toHaveBeenLastCalledWith(says)
+  }
+})
+
+test('F48-AC141: Given a sheet that is being kept, When the card has something for it, Then the sheet goes away as it is kept, and the other can be had', async () => {
+  const s = sheetOn()
+  s.press()
+  s.write('Memo')
+  const sending = s.press()
+  s.takeOver({ kind: 'new', page: 9 }, 'Of the card', 'changeError')
+  expect(s.text()).toBe('Memo')
+  await sending
+  expect(s.seen.saved).toHaveBeenCalledOnce()
+  expect(s.seen.offer).toHaveBeenLastCalledWith(true)
+  s.undo()
+  expect(s.text()).toBe('Of the card')
+})
+
 test('F48-AC111: Given a reader who wrote something and gave up something else, When they are gone, Then neither is there for whoever comes next', () => {
   const s = sheetOn()
   s.press()

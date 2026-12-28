@@ -1,4 +1,3 @@
-import { routeOf } from '@/zero/shared'
 import type { createCardMemo } from './card-memo-controller'
 import { cardPhase } from './end-card'
 
@@ -20,7 +19,6 @@ interface Dependencies<Timer> extends EndCardView {
   cancel(timer: Timer | undefined): void
   href(): string
   replace(url: URL): void
-  assign(path: string): void
   promptLogin(): void
   markOpen(value: boolean): void
   captureFocus(): () => void
@@ -46,7 +44,6 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
   let returning = false
   let arm: Timer | undefined
   let disconnect: (() => void) | undefined
-  let page: number | null = null
 
   function requireLogin(event: Pick<Event, 'preventDefault'>) {
     if (deps.isSignedIn) return false
@@ -54,12 +51,6 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
     deps.promptLogin()
     return true
   }
-  /** The session has ended: signed in, one is back on the card. */
-  function login() {
-    const path = new URL(deps.url).pathname + (page === 1 ? '' : '/' + page)
-    deps.assign(routeOf('GET /login', { query: { to: path + '?sticky=card' } }))
-  }
-
   function hide() {
     if (!open()) return
     if (deps.isSignedIn) void deps.memo.close()
@@ -75,7 +66,6 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
   function show(at: number) {
     returning = false
     arm = undefined
-    page = at
     restoreFocus = deps.captureFocus()
     setOpen(true)
     // A backdrop filter does not blur what a cross-origin frame draws in every
@@ -150,5 +140,5 @@ export function createEndCardController<Timer>(deps: Dependencies<Timer>) {
     deps.markOpen(false)
     disconnect?.()
   }
-  return { mount, cleanup, refresh, escape, close, login, requireLogin }
+  return { mount, cleanup, refresh, escape, close, requireLogin }
 }

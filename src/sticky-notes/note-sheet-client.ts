@@ -111,6 +111,8 @@ export async function saveSheet(
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      // One may leave the page as soon as it is written.
+      keepalive: true,
       signal: AbortSignal.timeout(PATIENCE_MS),
     })
     if (response.status === 401) return { kind: 'login' }

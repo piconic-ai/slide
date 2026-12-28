@@ -276,7 +276,22 @@ test('F48-AC124, F48-AC119: Given a signed-in reader on the last page, When they
   expect(field.value).toBe('')
   store.undo('one')
   expect(field.value).toBe('Another')
+  // The connection is gone as the card is closed.
+  const left = vi.fn()
+  viewer.addEventListener('sticky-note-left', (event) =>
+    left((event as CustomEvent).detail),
+  )
+  fetched.mockRejectedValue(new TypeError('offline'))
+  field.value = 'Another, and more'
+  card.written(new Event('input'))
+  card.close()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(left).toHaveBeenCalledExactlyOnceWith({
+    sheet: { kind: 'edit', id: 'one', page: 1, was: 'Another' },
+    text: 'Another, and more',
+    why: 'changeError',
+  })
   card.cleanup()
   store.remove({ id: 'one', page: 1 })
-  expect(field.value).toBe('Another')
+  expect(field.value).toBe('Another, and more')
 })
