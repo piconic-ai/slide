@@ -47,7 +47,9 @@ function card(there?: ViewerNote) {
     ),
     now: (id: string) => beside.get(id),
     save,
-    remove: vi.fn(async (_note: ViewerNote) => true),
+    remove: vi.fn(async (_note: ViewerNote): Promise<SheetResult> => ({
+      kind: 'gone',
+    })),
     saved: vi.fn((note: ViewerNote) => void beside.set(note.id, note)),
     gone: vi.fn(),
     login: vi.fn(),
@@ -137,6 +139,7 @@ test('F48-AC124: Given a memo that is kept, When it is emptied, Then its note is
   c.write('  ')
   await c.keep()
   expect(c.deps.remove).toHaveBeenCalledExactlyOnceWith(noteOf('Memo'))
+  expect(c.deps.gone).toHaveBeenCalledExactlyOnceWith('a')
   expect(c.deps.save).not.toHaveBeenCalled()
   expect(c.says()).toBe('savedShort')
   c.write('Other')
@@ -144,10 +147,45 @@ test('F48-AC124: Given a memo that is kept, When it is emptied, Then its note is
   expect(c.sent()).toEqual([['new', 'Other']])
 })
 
-test('F48-AC124: Given a memo that cannot be emptied, When one empties it, Then the card says so once, and its note is still the one that is written on', async () => {
+test('F48-AC124: Given a memo that is emptied to be written anew, When one thinks about it for a while, Then it is still the same note', async () => {
   const c = card(noteOf('Memo'))
-  c.deps.remove.mockResolvedValueOnce(false)
   c.write('')
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(c.deps.remove).not.toHaveBeenCalled()
+  c.write('Anew')
+  await vi.advanceTimersByTimeAsync(700)
+  expect(c.sent()).toEqual([['a', 'Anew']])
+})
+
+test('F48-AC140: Given a memo that another tab has written on, When the card is left with none, Then that one is on the card, before what was written meanwhile, and its note stays', async () => {
+  const c = card(noteOf('Memo'))
+  /** The service has another memo by now. */
+  const refuse = (note: string) => {
+    c.write('')
+    c.elsewhere('a', note)
+    const answer = Promise.withResolvers<SheetResult>()
+    c.deps.remove.mockReturnValueOnce(answer.promise)
+    const left = c.keep()
+    return () => {
+      answer.resolve({ kind: 'there', note: noteOf(note) })
+      return left
+    }
+  }
+  await refuse('Of another tab')()
+  expect(c.text()).toBe('Of another tab')
+  expect(c.sent()).toEqual([])
+  const answer = refuse('Once more')
+  c.write('And here')
+  await answer()
+  expect(c.sent()).toEqual([['a', 'Once more\nAnd here']])
+  expect(c.deps.gone).not.toHaveBeenCalled()
+})
+
+test('F48-AC124: Given a memo that cannot be emptied, When one leaves it so, Then the card says so once, and its note is still the one that is written on', async () => {
+  const c = card(noteOf('Memo'))
+  c.deps.remove.mockResolvedValueOnce({ kind: 'failed' })
+  c.write('')
+  await c.keep()
   await vi.advanceTimersByTimeAsync(5000)
   expect(c.deps.remove).toHaveBeenCalledOnce()
   expect(c.says()).toBe('changeError')
@@ -158,13 +196,13 @@ test('F48-AC124: Given a memo that cannot be emptied, When one empties it, Then 
 
 test('F48-AC124: Given a memo that is being emptied, When the card is out over another page and the deletion fails, Then what is written there goes to its own note', async () => {
   const c = card(noteOf('Memo'))
-  const answer = Promise.withResolvers<boolean>()
+  const answer = Promise.withResolvers<SheetResult>()
   c.deps.remove.mockReturnValueOnce(answer.promise)
   c.write('')
   const emptied = c.keep()
   c.deps.there.mockReturnValueOnce(undefined)
   c.open(10)
-  answer.resolve(false)
+  answer.resolve({ kind: 'failed' })
   await emptied
   c.write('Of ten')
   await c.keep()

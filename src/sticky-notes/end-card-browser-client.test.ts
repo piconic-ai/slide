@@ -225,7 +225,7 @@ test('F48-AC124, F48-AC119: Given a signed-in reader on the last page, When they
     }),
   )
   vi.stubGlobal('fetch', fetched)
-  const { store, commit } = deleteFixture()
+  const { store } = deleteFixture()
   const gone = new Set<string>()
   // The notes beside the slides tell of it.
   store.subscribe((id) => {
@@ -260,12 +260,22 @@ test('F48-AC124, F48-AC119: Given a signed-in reader on the last page, When they
   await vi.advanceTimersByTimeAsync(700)
   expect(told.mock.calls).toEqual([['A memo']])
   expect(seen.setSaid).toHaveBeenLastCalledWith('savedShort')
+  const lost = vi.fn()
+  viewer.addEventListener('sticky-note-gone', (event) =>
+    lost((event as CustomEvent).detail),
+  )
+  fetched.mockResolvedValueOnce(new Response(null, { status: 204 }))
   field.value = ''
   card.written(new Event('input'))
   card.keep()
   await vi.advanceTimersByTimeAsync(0)
-  expect(commit).toHaveBeenCalledExactlyOnceWith('one', { keepalive: true })
-  expect(fetched).toHaveBeenCalledOnce()
+  expect(lost).toHaveBeenCalledExactlyOnceWith({ id: 'one' })
+  const [url, init] = fetched.mock.lastCall!
+  expect([init.method, url, init.body]).toEqual([
+    'DELETE',
+    '/api/sticky-notes/one',
+    JSON.stringify({ was: 'A memo' }),
+  ])
 
   field.value = 'Another'
   card.written(new Event('input'))

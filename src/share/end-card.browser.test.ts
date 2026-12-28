@@ -195,10 +195,11 @@ test('F48-AC124: Given an empty card, when the reader writes, writes on and empt
     await report(page, 2, 2)
     await card.waitFor()
     await expect.poll(() => memo.inputValue()).toBe('first, and more')
+    // An empty one goes as the card is left, and not before.
     await memo.fill('')
-    await expect.poll(list).toEqual([])
     await card.locator('.end-close').click()
-    expect(await page.locator('.papers > li').count()).toBe(0)
+    await expect.poll(list).toEqual([])
+    await expect.poll(() => page.locator('.papers > li').count()).toBe(0)
   })
 })
 test('F48-AC127: Given a visitor on the last page, when they press into the memo then the login prompt returns to a card that opens immediately', async () => {
@@ -451,6 +452,7 @@ test.each([
       expect(words.y).toBeGreaterThanOrEqual(field.y + field.height)
       expect(words.y + words.height).toBeLessThan(paper.y + paper.height)
       await memo.fill('')
+      await memo.blur()
       await expect
         .poll(() => page.locator('.viewer').getAttribute('data-sticky-pages'))
         .toBeNull()

@@ -159,6 +159,16 @@ test.each([3, null])(
     expect(await change('newer', 'private memo')).toEqual([200, 'newer'])
     // A page from before this rule does not say what it changed.
     expect(await change('last')).toEqual([200, 'last'])
+    // A memo that is emptied takes its note along, if it is still that one.
+    expect(await send('DELETE', '/' + id, { was: 'newer' })).toEqual([
+      409,
+      'last',
+    ])
+    const drop = (body?: string) => api('DELETE', '/' + id, alice, body)
+    for (const wrong of ['{', '[]', '{"was":1}', '{"note":"last"}'])
+      expect((await drop(wrong)).status).toBe(400)
+    expect((await drop('{"was":"last"}')).status).toBe(204)
+    expect((await drop('{"was":"last"}')).status).toBe(404)
   },
 )
 

@@ -3,6 +3,7 @@ import type { OpenSheet } from './note-sheet-controller'
 import type { NoteAsked } from './notes-beside-client'
 import {
   comesBackToWrite,
+  dropNote,
   givesUp,
   keepNote,
   makeRoomForKeys,
@@ -151,7 +152,7 @@ test('F48-AC140: Given a service that has another memo, When a new one or a chan
   ])
 })
 
-test('F48-AC140: Given memos that were kept and whose answers were lost, When one writes on and sends it, Then it goes on in that note, but not in one of another page that says the same', async () => {
+test('F48-AC140: Given memos that were kept and whose answers were lost, When one writes on and sends it, Then it goes on in that note, but not with another sheet', async () => {
   const { keep } = keeper()
   let there = 'A'
   const conflict = () =>
@@ -160,7 +161,7 @@ test('F48-AC140: Given memos that were kept and whose answers were lost, When on
   answering(lost)
   expect(await keep(NEW, 'A')).toEqual({ kind: 'failed' })
 
-  // The note is there, and so is what is written into it next. Neither is told.
+  // The note is there, and so is what is written on it next. Neither is told.
   let fetched = answering(() =>
     fetched.mock.calls.length === 1 ? conflict() : lost(),
   )
@@ -172,11 +173,13 @@ test('F48-AC140: Given memos that were kept and whose answers were lost, When on
   there = 'AB'
 
   fetched = answering(conflict)
-  expect(await keep({ kind: 'new', page: 4 }, 'Mine')).toMatchObject({
-    kind: 'there',
-    note: { note: 'AB' },
-  })
-  expect(fetched).toHaveBeenCalledOnce()
+  // Another page, and another sheet for the same one: that is not what is written here.
+  for (const page of [4, 3])
+    expect(await keep({ kind: 'new', page }, 'Mine')).toMatchObject({
+      kind: 'there',
+      note: { note: 'AB' },
+    })
+  expect(fetched).toHaveBeenCalledTimes(2)
 
   fetched = answering(() =>
     fetched.mock.calls.length === 1
@@ -197,6 +200,30 @@ test('F48-AC140: Given memos that were kept and whose answers were lost, When on
   answering(conflict)
   expect(await keep(NEW, 'ABCD')).toMatchObject({ kind: 'there' })
 })
+
+test.each([
+  ['it is deleted', new Response(null, { status: 204 }), { kind: 'gone' }],
+  ['it was gone', new Response(null, { status: 404 }), { kind: 'gone' }],
+  [
+    'it says something else by now',
+    Response.json({ note: kept }, { status: 409 }),
+    { kind: 'there', note: { id: 'a', note: 'Memo' } },
+  ],
+  [
+    'the service is down',
+    new Response(null, { status: 503 }),
+    { kind: 'failed' },
+  ],
+])(
+  'F48-AC140: Given a memo that was emptied, When its note is to go, Then the page is told that %s',
+  async (_, answer, told) => {
+    const fetched = answering(() => answer)
+    expect(await dropNote({ id: 'a b', note: 'Older' })).toMatchObject(told)
+    expect(sent(fetched)).toEqual([
+      ['DELETE', '/api/sticky-notes/a%20b', { was: 'Older' }],
+    ])
+  },
+)
 
 test('F48-AC119: Given a page whose note is being deleted, When a new one is kept there, Then the old one is gone first, or it would be in the way', async () => {
   const fetched = answering(() => Response.json({ note: kept }))

@@ -26,6 +26,11 @@ export const externalStickyNoteSchema = createStickyNoteSchema
   .extend({ key: z.string().max(2000) })
 export type CreateStickyNote = z.infer<typeof createStickyNoteSchema>
 
+/** The memo that a change is to. Another one is not written over (F48-AC140). */
+const was = z.string().max(10_000).optional()
+/** Without it a note is deleted whatever it says. */
+export const deleteStickyNoteSchema = z.strictObject({ was })
+
 const changes = {
   note: noteText.optional(),
   color: stickyColorSchema.optional(),
@@ -36,8 +41,7 @@ export const updateStickyNoteSchema = z.union([
   z.strictObject({
     ...changes,
     note: noteText,
-    /** The memo that was changed. Another one is not written over (F48-AC140). */
-    was: z.string().max(10_000).optional(),
+    was,
   }),
   z.strictObject({ ...changes, color: stickyColorSchema }),
   z.strictObject({ ...changes, marked: z.boolean() }),

@@ -5,7 +5,13 @@ import {
   type EndCardView,
 } from './end-card-controller'
 import { noteLength } from './note-rules'
-import { keepNote, noteNow, noteThere, tellGone } from './note-sheet-client'
+import {
+  dropNote,
+  keepNote,
+  noteNow,
+  noteThere,
+  tellGone,
+} from './note-sheet-client'
 import { requestSettled } from './sticky-settle'
 import type { pendingDeletes } from './undo-store'
 
@@ -40,10 +46,7 @@ export function bindEndCard(
     now: (id) => noteNow(viewer, id),
     save: (sheet, text) =>
       keepNote({ endpoint: props.endpoint! }, deletes(), sheet, text),
-    async remove({ id, page }) {
-      deletes().remove({ id, page })
-      return (await deletes().commitNow(id)) !== 'failed'
-    },
+    remove: (note) => dropNote(note),
     saved: (note) =>
       viewer?.dispatchEvent(
         new CustomEvent('sticky-note-saved', { detail: { note } }),

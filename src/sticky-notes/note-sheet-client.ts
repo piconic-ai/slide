@@ -2,7 +2,7 @@ import { routeOf } from '@/zero/shared'
 import type { OpenSheet, SheetResult } from './note-sheet-controller'
 import type { NoteAsked } from './notes-beside-client'
 import type { pendingDeletes } from './undo-store'
-import { readViewerNotes } from './viewer-list'
+import { readViewerNotes, type ViewerNote } from './viewer-list'
 
 /**
  * Whether the reader is back from signing in to write a note here (F48-AC123). The mark
@@ -44,10 +44,10 @@ export const tellGone = (viewer: Viewer, id: string) =>
   viewer?.dispatchEvent(new CustomEvent('sticky-note-gone', { detail: { id } }))
 
 /**
- * What was sent for a page, or for a note, and got no answer. The service may have kept
- * it all the same.
+ * What was sent and got no answer, by the note that it was for or by the sheet that is
+ * to become one. The service may have kept it all the same.
  */
-const unanswered = new Map<string | number | null, Set<string>>()
+const unanswered = new Map<string | OpenSheet, Set<string>>()
 
 /** Keeps what was written, unless the service has a memo that nobody saw here. */
 export async function keepNote(
@@ -62,8 +62,8 @@ export async function keepNote(
   // What is being deleted on the page is there until it is gone.
   const going = sheet.kind === 'new' && deletes.pendingOnPage(sheet.page)
   if (going) await deletes.commitNow(going.id)
-  const place = sheet.kind === 'edit' ? sheet.id : sheet.page
-  const sent = unanswered.get(place) ?? new Set()
+  const draft = sheet.kind === 'edit' ? sheet.id : sheet
+  const sent = unanswered.get(draft) ?? new Set()
   let result = await saveSheet(target, sheet, text)
   if (result.kind === 'there' && sent.has(result.note.note)) {
     // That one is from here, and only the answer to it was lost.
@@ -74,37 +74,45 @@ export async function keepNote(
       text,
     )
   }
-  if (result.kind === 'failed') unanswered.set(place, sent.add(text))
-  if (result.kind === 'saved') unanswered.delete(place)
+  if (result.kind === 'failed') unanswered.set(draft, sent.add(text))
+  if (result.kind === 'saved') unanswered.delete(draft)
   return result
 }
 
-/** What the service is asked: a new note, or another memo for one that is there. */
-function requestOf(
+/** Deletes the note of a memo that was emptied, if it says nothing else by now. */
+export const dropNote = ({ id, note }: Pick<ViewerNote, 'id' | 'note'>) =>
+  send(
+    'DELETE',
+    routeOf('DELETE /api/sticky-notes/:id', { params: { id } }),
+    { was: note },
+    false,
+  )
+
+/** Keeps what the sheet says: a new note, or another memo for one that is there. */
+export function saveSheet(
   { endpoint, externalKey }: Target,
   sheet: OpenSheet,
   note: string,
 ) {
-  if (sheet.kind === 'edit')
-    return {
-      method: 'PATCH',
-      url: routeOf('PATCH /api/sticky-notes/:id', { params: { id: sheet.id } }),
-      body: { note, was: sheet.was },
-    }
-  const body =
-    externalKey === undefined
-      ? { note, page: sheet.page }
-      : { note, key: externalKey }
-  return { method: 'POST', url: endpoint, body }
+  const isExternal = externalKey !== undefined
+  if (sheet.kind === 'edit') {
+    const url = routeOf('PATCH /api/sticky-notes/:id', {
+      params: { id: sheet.id },
+    })
+    return send('PATCH', url, { note, was: sheet.was }, isExternal)
+  }
+  const body = isExternal
+    ? { note, key: externalKey }
+    : { note, page: sheet.page }
+  return send('POST', endpoint, body, isExternal)
 }
 
-/** Keeps what the sheet says. */
-export async function saveSheet(
-  target: Target,
-  sheet: OpenSheet,
-  note: string,
+async function send(
+  method: 'POST' | 'PATCH' | 'DELETE',
+  url: string,
+  body: object,
+  isExternal: boolean,
 ): Promise<SheetResult> {
-  const { method, url, body } = requestOf(target, sheet, note)
   try {
     const response = await fetch(url, {
       method,
@@ -113,17 +121,16 @@ export async function saveSheet(
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(PATIENCE_MS),
     })
-    if (response.status === 401) return { kind: 'login' }
-    if (response.status === 403) return { kind: 'forbidden' }
-    if (response.status === 404 && sheet.kind === 'edit')
+    const { status, ok } = response
+    if (status === 401) return { kind: 'login' }
+    if (status === 403) return { kind: 'forbidden' }
+    // It is not there any more, whether that was asked for or not.
+    if (status === 204 || (status === 404 && method !== 'POST'))
       return { kind: 'gone' }
-    if (response.ok || response.status === 409) {
+    if (ok || status === 409) {
       const kept: { note?: unknown } = await response.json()
-      const [there] = readViewerNotes(
-        { notes: [kept.note] },
-        target.externalKey !== undefined,
-      )
-      if (there) return { kind: response.ok ? 'saved' : 'there', note: there }
+      const [there] = readViewerNotes({ notes: [kept.note] }, isExternal)
+      if (there) return { kind: ok ? 'saved' : 'there', note: there }
     }
   } catch {
     // What was written stays on the sheet, to be sent again.
