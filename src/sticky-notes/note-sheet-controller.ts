@@ -162,6 +162,12 @@ export function createNoteSheet<Timer>(deps: {
       if (sheet.kind === 'away' || !isTouched(sheet, deps.memo.get()))
         take(left, text)
     },
+    /** The reader is gone, and all that they had written here goes with them. */
+    clear() {
+      withdraw()
+      if (sheet.kind !== 'away') show(AWAY)
+      deps.memo.set('')
+    },
     undo() {
       // While the sheet is being kept, what is on it stays.
       if (!given || isSaving) return

@@ -1,4 +1,4 @@
-import { hintedLogin, toldSession } from '../site/told-session-client'
+import { toldSession } from '../site/told-session-client'
 import { isStickyPage } from './note-rules'
 import type { OpenSheet } from './note-sheet-controller'
 
@@ -38,15 +38,21 @@ function readDraft(key: string): Draft | null {
   }
 }
 
-/** Keeps the draft for some slides, and has back what the tab holds of its reader. */
+/**
+ * Keeps the draft for some slides, and has back what the tab holds of the reader that
+ * the page was made for. Once that one has left, the page keeps nothing more of them.
+ */
 export function connectDraft(
   slides: string,
-  resume: (sheet: OpenSheet, text: string) => void,
+  reader: string,
+  show: {
+    resume(sheet: OpenSheet, text: string): void
+    /** The reader signed out, or somebody else is there: nothing of theirs stays. */
+    clear(): void
+  },
 ) {
   const key = DRAFT + slides
-  // Who it is may be as the browser remembers, until the service has said it. To be
-  // shown a draft takes the latter.
-  let login = hintedLogin()
+  /** The service has said that the reader is there. Nobody else is shown a draft. */
   let isTold = false
   let written: Written | null = null
   /** One has written on this page. What the tab held before does not count any more. */
@@ -55,40 +61,65 @@ export function connectDraft(
   function store() {
     try {
       if (!written) return sessionStorage.removeItem(key)
-      const draft = { of: login, at: Date.now(), ...written }
-      if (login !== null) sessionStorage.setItem(key, JSON.stringify(draft))
+      const draft: Draft = { of: reader, at: Date.now(), ...written }
+      sessionStorage.setItem(key, JSON.stringify(draft))
     } catch {
       // A tab that keeps nothing: it is gone with the page.
     }
   }
+  function resume() {
+    if (isOver || !isTold || isBegun) return
+    const draft = readDraft(key)
+    if (draft?.of === reader) show.resume(draft.sheet, draft.text)
+  }
+  function leave() {
+    if (isOver) return
+    isOver = true
+    show.clear()
+  }
+  const leftElsewhere = (event: StorageEvent) => {
+    if (event.key !== LEFT) return
+    clearTab()
+    leave()
+  }
+  window.addEventListener('storage', leftElsewhere)
   void toldSession().then((session) => {
     if (isOver || !session?.signedIn) return
+    if (session.login !== reader) return leave()
     isTold = true
-    login = session.login
-    if (isBegun) return store()
-    const draft = readDraft(key)
-    if (draft?.of === login) resume(draft.sheet, draft.text)
+    resume()
   })
   return {
     /** Null: nothing is being written, or no more. */
     write(next: Written | null) {
+      if (isOver) return
       written = next
       isBegun ||= next !== null
       // The sheet came out by itself, and there may be a draft for it.
       if (isBegun || isTold) store()
     },
+    /** Asks once more for what the tab holds, where it could not be shown. */
+    resume,
     dispose() {
       isOver = true
+      window.removeEventListener('storage', leftElsewhere)
     },
   }
+}
+
+/** Takes the drafts from this tab, but for those of one reader. */
+function clearTab(except?: string) {
+  try {
+    for (const key of Object.keys(sessionStorage))
+      if (key.startsWith(DRAFT) && !(except && readDraft(key)?.of === except))
+        sessionStorage.removeItem(key)
+  } catch {}
 }
 
 /** The drafts of all but one reader go as that one signs in, and all as one signs out. */
 export function forgetDrafts(except?: string) {
   try {
     if (!except) localStorage.setItem(LEFT, `${Date.now()}`)
-    for (const key of Object.keys(sessionStorage))
-      if (key.startsWith(DRAFT) && !(except && readDraft(key)?.of === except))
-        sessionStorage.removeItem(key)
   } catch {}
+  clearTab(except)
 }

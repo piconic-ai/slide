@@ -203,6 +203,7 @@ export async function showViewerPreview(
         coverFace,
         offline: null,
         controls: 'none',
+        reader: owner.login,
         editPath: null,
         author: {
           name: parts?.author?.name ?? null,
