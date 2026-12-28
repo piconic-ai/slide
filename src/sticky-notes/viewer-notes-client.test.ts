@@ -105,7 +105,10 @@ test('F48-AC112: Given the same slides in two tabs, When one goes from one to th
   const fetchNotes = vi
     .fn<typeof fetch>()
     .mockImplementation(async () => answer(3, 4))
-  const { seen, watched } = watch([noteOn(3)], fetchNotes)
+  const { seen, watched, viewer } = watch([noteOn(3)], fetchNotes)
+  // The card of the last page has one of them, and looks at it again.
+  const looked = vi.fn()
+  viewer.addEventListener('viewer-notes-changed', looked)
   const show = (visibilityState: string) => {
     Object.assign(document, { visibilityState })
     document.dispatchEvent(new Event('visibilitychange'))
@@ -113,8 +116,10 @@ test('F48-AC112: Given the same slides in two tabs, When one goes from one to th
   }
   await show('hidden')
   expect(fetchNotes).not.toHaveBeenCalled()
+  expect(looked).not.toHaveBeenCalled()
   await show('visible')
   expect(seen).toEqual([[3], [3, 4]])
+  expect(looked).toHaveBeenCalledOnce()
   watched.dispose()
   await show('visible')
   expect(fetchNotes).toHaveBeenCalledOnce()
