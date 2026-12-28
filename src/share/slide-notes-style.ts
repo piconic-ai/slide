@@ -275,6 +275,17 @@ export const slideNotesStyle = html`<style>
   .viewer:has(.note-undo-toast:not(.of-draft, [hidden])) .of-draft {
     bottom: calc(136px + var(--floor));
   }
+  @media (max-width: 400px) {
+    /* The bar under it needs a second line for two things at once. */
+    .viewer:has(
+        .note-undo-toast:not(.of-draft)
+          > span:not([hidden])
+          ~ span:not([hidden])
+      )
+      .of-draft {
+      bottom: calc(158px + var(--floor));
+    }
+  }
   /* Tells the script where the lower edge is that fixed parts stand on. */
   .note-floor {
     position: fixed;
