@@ -745,7 +745,9 @@ test('F44-AC21, F44-AC32, F44-AC46: Given a reader who follows nobody, When they
   await page.waitForLoadState('load')
   expect(await bob.getAttribute('aria-busy')).toBeNull()
   // What could not be loaded is told on the console as well.
-  expect(errors.filter((error) => !/^Failed to load/.test(error))).toEqual([])
+  expect(errors.filter((error) => !error.startsWith('Failed to load'))).toEqual(
+    [],
+  )
   await page.context().close()
 })
 

@@ -11,10 +11,8 @@ import {
   ownOrigin,
   jsonOnly,
   readJsonWithin,
-  JsonBody,
   publicDeck,
   translationPorts,
-  storagePorts,
 } from '../../../../../translations/shared-routes'
 
 export default defineHandler({

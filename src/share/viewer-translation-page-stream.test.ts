@@ -33,7 +33,7 @@ function viewer(enabled = true, limits = caps) {
 
   const bodies: ReadableStreamDefaultController<Uint8Array>[] = []
   const third = Promise.withResolvers<void>()
-  const fetch = vi.fn(async (url: string, init: RequestInit) => {
+  const fetch = vi.fn(async (url: string, _init: RequestInit) => {
     if (url === endpoint)
       return Response.json({ translated: true, texts: ['Sky'] })
     const body = new ReadableStream<Uint8Array>({

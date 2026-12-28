@@ -39,7 +39,7 @@ export default defineArticle({
   en: {
     title: 'Check which files you can put up',
     lead: () => <>You can put up one HTML file or a zip.</>,
-    body: (n) => (
+    body: () => (
       <>
         <ul>
           <li>

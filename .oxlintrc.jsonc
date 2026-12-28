@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // What is wrong or useless whatever was meant. The other categories are mostly about
+  // taste here: take single rules of them, when one would have caught something.
+  "categories": { "correctness": "error" },
+  "rules": {
+    // A name that begins with "_", or that is taken out to leave the rest of an object,
+    // is unused on purpose.
+    "no-unused-vars": [
+      "error",
+      {
+        "args": "all",
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_",
+        "ignoreRestSiblings": true,
+      },
+    ],
+    // Names, titles and addresses are checked for control characters.
+    "no-control-regex": "off",
+    // It calls the copy useless that a loop needs while its set changes, and the one that
+    // makes a plain array of bytes.
+    "unicorn/no-useless-spread": "off",
+  },
+  "options": { "reportUnusedDisableDirectives": "error" },
+  // Built outputs of real tools, kept as test input. What the build writes is left out by
+  // .gitignore.
+  "ignorePatterns": ["scripts/fixtures/tools/"],
+}

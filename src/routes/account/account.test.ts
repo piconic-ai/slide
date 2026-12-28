@@ -283,6 +283,8 @@ test('F28-AC77: given the owner leaves, when the form is sent, then the cookie i
   expect(done.status).toBe(303)
   expect(done.headers.get('location')).toBe('/goodbye')
   expect(
-    done.headers.getSetCookie().some((v) => /^__Host-slide_owner=;/.test(v)),
+    done.headers
+      .getSetCookie()
+      .some((v) => v.startsWith('__Host-slide_owner=;')),
   ).toBe(true)
 })

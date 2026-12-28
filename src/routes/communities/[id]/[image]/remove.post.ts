@@ -4,9 +4,7 @@ import { isCommunityImage } from '../../../../communities/image-policy'
 import { removeCommunityImage } from '../../../../communities/image-store'
 import {
   imagePathSchema,
-  communityPathSchema,
   adminRequest,
-  AppEnv,
   communityIdOf,
   notFound,
   backToEdit,

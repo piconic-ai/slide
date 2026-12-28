@@ -7,7 +7,6 @@ import { autosaveArticle } from '../../../../../articles/store'
 import {
   deckPathSchema,
   ownDeck,
-  ArticleEnv,
   reply,
   now,
   defineHandler,

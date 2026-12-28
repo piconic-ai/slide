@@ -196,6 +196,8 @@ export function estimate(inputs, prices = PRICES) {
         'GB',
       )
 
+  // R2 egress is free, so we do not measure it.
+  const egressGb = 0
   const items = [
     item(
       'workersBase',
@@ -249,7 +251,7 @@ export function estimate(inputs, prices = PRICES) {
       perMillion(classB, p('r2ClassBIncluded'), p('r2ClassBPerMillion')),
       'operations',
     ),
-    item('r2Egress', 'R2 egress', 0, 0, 0 * p('r2EgressPerGb'), 'GB'),
+    item('r2Egress', 'R2 egress', 0, 0, egressGb * p('r2EgressPerGb'), 'GB'),
     item(
       'd1RowsRead',
       'D1 rows read',

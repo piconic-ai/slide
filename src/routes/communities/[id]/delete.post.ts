@@ -6,7 +6,6 @@ import { deleteCommunity } from '../../../communities/admin-store'
 import {
   communityPathSchema,
   adminRequest,
-  AppEnv,
   communityIdOf,
   notFound,
   editPage,

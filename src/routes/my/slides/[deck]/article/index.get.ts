@@ -12,8 +12,6 @@ import type { EditNotice } from '../../../../../articles/edit-page'
 import {
   deckPathSchema,
   showEditor,
-  ArticleEnv,
-  Deck,
   defineHandler,
 } from '../../../../../articles/shared-routes'
 

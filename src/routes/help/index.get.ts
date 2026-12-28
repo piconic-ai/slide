@@ -8,7 +8,7 @@ import {
 } from '../../help/pages'
 import { HELP_QUERY_PARAM } from '../../help/paths'
 import { parseQuery, searchHelp } from '../../help/search'
-import { viewOf, View, views, pageHeaders } from '../../help/shared-routes'
+import { viewOf, pageHeaders } from '../../help/shared-routes'
 
 export const early = true
 

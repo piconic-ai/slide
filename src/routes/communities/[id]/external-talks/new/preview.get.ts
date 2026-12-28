@@ -2,10 +2,7 @@ import { handleSchema } from '../../../../../share/handle'
 import { z } from 'zod'
 import { readSharedDeployment } from '../../../../../share/store'
 import { localDeckPath } from '../../../../../communities/linked-deck-url'
-import {
-  defineHandler,
-  ExternalEnv,
-} from '../../../../../communities/external-talk-shared-routes'
+import { defineHandler } from '../../../../../communities/external-talk-shared-routes'
 
 export default defineHandler({
   response: z.strictObject({ title: z.string(), author: handleSchema }),

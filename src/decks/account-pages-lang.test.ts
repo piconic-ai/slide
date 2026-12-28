@@ -1,8 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
-import { drizzle } from 'drizzle-orm/d1'
-import { accounts } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import { japaneseOutside } from '../site/test-japanese'
 import {

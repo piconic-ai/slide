@@ -2,7 +2,6 @@ import { z } from 'zod'
 import { listCommunityModerators } from '../../../../communities/moderator-store'
 import {
   defineHandler,
-  ModeratorEnv,
   moderatorSchema,
 } from '../../../../communities/moderator-shared-routes'
 

@@ -231,7 +231,7 @@ test('Given slides of that name wait to be purged, When the author changes to it
   )
 })
 
-test('F22-AC25: Given another author has slides of that name, When the author changes to it, Then it changes: names are each author\’s own', async () => {
+test('F22-AC25: Given another author has slides of that name, When the author changes to it, Then it changes: names are each author’s own', async () => {
   await seedDeck(database, 'key-bob', INVITED_ID, 'shared')
 
   expect((await rename('talk', 'shared')).headers.get('location')).toBe(

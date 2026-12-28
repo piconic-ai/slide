@@ -100,7 +100,7 @@ export default defineArticle({
         that URL’s page of links.
       </>
     ),
-    body: (n) => (
+    body: () => (
       <>
         <p>The organizers do not need to register the event.</p>
         <h2>How to list slides</h2>

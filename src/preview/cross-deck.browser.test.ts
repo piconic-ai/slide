@@ -499,7 +499,7 @@ test.skipIf(engineName === 'webkit')(
 test.skipIf(engineName === 'webkit')(
   'F02-AC24: Given another deck whose frame is sent through another site to the draft, When it arrives, Then the session does not count and the draft is not shown',
   async () => {
-    await withSignedInContext(async (context, seen) => {
+    await withSignedInContext(async (context) => {
       const form = await launchForm('draft-frame')
       staticPages.set(
         'https://evil.example/hop',

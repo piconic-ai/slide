@@ -47,7 +47,7 @@ export default defineArticle({
   },
   en: {
     title: 'Put a page of slides in an article',
-    lead: (n) => (
+    lead: () => (
       <>
         Write a share URL with a page number (
         <code>https://…/@handle/name/3</code>) alone on a line in its own

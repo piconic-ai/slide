@@ -5,7 +5,6 @@ import { readCommunityImage } from '../../../../communities/image-store'
 import { findCommunity } from '../../../../communities/page-store'
 import {
   imagePathSchema,
-  communityPathSchema,
   communityIdOf,
 } from '../../../../communities/edit-shared-routes'
 

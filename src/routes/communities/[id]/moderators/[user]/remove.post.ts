@@ -3,7 +3,6 @@ import { csrf } from 'hono/csrf'
 import { removeModerator } from '../../../../../communities/moderator-store'
 import {
   defineHandler,
-  ModeratorEnv,
   mutationResult,
 } from '../../../../../communities/moderator-shared-routes'
 

@@ -1,5 +1,5 @@
 import { answerTranslatedCoverPath } from '../../../covers/translated-image-shot-routes'
-import { defineHandler, CoverEnv } from '../../../covers/cover-shared-routes'
+import { defineHandler } from '../../../covers/cover-shared-routes'
 
 export const constraints = { rest: '.+' }
 
