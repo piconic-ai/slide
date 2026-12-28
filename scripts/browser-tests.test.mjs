@@ -83,7 +83,7 @@ const KNOWN = {
   'src/share/link-check.browser.test.ts': 12,
   'src/share/list-title-translation.browser.test.ts': 3,
   'src/share/notes-beside.browser.test.ts': 5,
-  'src/share/page-nav.browser.test.ts': 6,
+  'src/share/page-nav.browser.test.ts': 7,
   'src/share/reading-stream.browser.test.ts': 2,
   'src/share/reading-title-translation.browser.test.ts': 4,
   'src/share/reading-translation-choice.browser.test.ts': 3,
