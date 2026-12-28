@@ -244,6 +244,8 @@ test('F48-AC112, F48-AC137, F48-AC115, F48-AC130, F03-AC268, F48-AC143: Given a 
         [across, down],
       ),
     ).toBe('deck')
+    // One writes there as on any other page.
+    await bringOut(page)
   })
 }, 60_000)
 
@@ -372,13 +374,20 @@ test('F48-AC116, F48-AC117, F48-AC118, F48-AC119, F48-AC120: Given the note of t
     expect(await marked.count()).toBe(1)
 
     // Only Chromium lets a test read the clipboard.
-    await page.evaluate(() => {
-      navigator.clipboard.writeText = async (text) =>
-        void Object.assign(window, { copied: text })
-    })
+    const reads = (process.env.BROWSER ?? 'chromium') === 'chromium'
+    if (reads)
+      await page
+        .context()
+        .grantPermissions(['clipboard-read', 'clipboard-write'])
+    else
+      await page.evaluate(() => {
+        navigator.clipboard.readText = async () => Reflect.get(window, 'copied')
+        navigator.clipboard.writeText = async (text) =>
+          void Object.assign(window, { copied: text })
+      })
     await choose('コピー')
     await here(page).getByText('コピーしました').waitFor()
-    expect(await page.evaluate(() => Reflect.get(window, 'copied'))).toBe(
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
       `${await marked.innerText()}\n— 猫の首輪に、加速度センサー 3 ページ ${TEST_ORIGIN}/@owner/noted/3`,
     )
 
