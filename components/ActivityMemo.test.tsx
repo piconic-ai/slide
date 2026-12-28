@@ -56,14 +56,14 @@ function* elements(node: unknown): Generator<JSXNode> {
   }
 }
 
-test('F54-AC9, F54-AC10: Given notes with and without a memo, When they are drawn, Then each can be pressed, says whether it is marked, and one without a memo says so', () => {
+test('F54-AC21, F54-AC22: Given notes with and without a memo, When they are drawn, Then each can be pressed, says whether it is marked, and one without a memo says so', () => {
   const { html } = memo({ marked: true })
   expect(html).toContain('aria-pressed="true"')
   expect(html).toContain('>Memo<')
   expect(memo({ text: '' }).html).toContain('A note without a memo')
 })
 
-test('F54-AC10: Given a marker that cannot be saved, When the memo is pressed twice, Then it went back in between, and that is said, so both presses draw it', async () => {
+test('F54-AC22: Given a marker that cannot be saved, When the memo is pressed twice, Then it went back in between, and that is said, so both presses draw it', async () => {
   vi.mocked(saveMark).mockResolvedValue(false)
   const { press } = memo()
   press()
@@ -82,7 +82,7 @@ test.each([
   [3, [true]],
   [4, [true, false]],
 ])(
-  'F54-AC10: Given a memo that is pressed %i times at once, When the first answer comes, Then only what the last press chose is sent after it, unless it is so already: %j',
+  'F54-AC22: Given a memo that is pressed %i times at once, When the first answer comes, Then only what the last press chose is sent after it, unless it is so already: %j',
   async (presses, sent) => {
     const first = Promise.withResolvers<boolean>()
     vi.mocked(saveMark)

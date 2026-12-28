@@ -19,7 +19,7 @@ import { Toggle } from './ui/toggle'
 
 /**
  * What a note says. A press draws the marker over it, and another one takes the
- * marker away (F54-AC10). It holds at once, and goes back when it was not saved. A
+ * marker away (F54-AC22). It holds at once, and goes back when it was not saved. A
  * note on slides that nobody can open has its menu here, and not on them (F54-AC14).
  */
 export function ActivityMemo(props: {

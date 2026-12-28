@@ -97,7 +97,7 @@ test('F54-AC1: Given nobody signed in, When the activity is opened, Then it asks
   expect(more.status).toBe(401)
 })
 
-test('F54-AC2, F54-AC5, F54-AC9: Given two readers with notes, When one opens the activity, Then only theirs are there, counted, and read once notes are asked for', async () => {
+test('F54-AC2, F54-AC5, F54-AC21: Given two readers with notes, When one opens the activity, Then only theirs are there, counted, and read once notes are asked for', async () => {
   await note('night', noon(20) + 60, { page: 5 })
   await note('morning', noon(20), { page: 7 })
   await note('of another', noon(20), { userId: INVITED_ID })
@@ -109,18 +109,15 @@ test('F54-AC2, F54-AC5, F54-AC9: Given two readers with notes, When one opens th
   expect(days(await page('?kind=notes'))).toEqual([
     ['12月20日', { href, under: 'morning <b>&amp;night <b>&amp;' }],
   ])
-  expect(days(await page('?kind=marked'))).toEqual([])
   await updateStickyNote(db, {
     userId: OWNER_ID,
     id: 'morning',
     patch: { marked: true },
     now: noon(21),
   })
-  const marked = await page('?kind=marked')
-  expect(days(marked)).toEqual([
-    ['12月20日', { href: '/@speaker/talk/7', under: 'morning <b>&amp;' }],
-  ])
-  expect(marked).toMatch(/<button[^>]* aria-pressed="true"/)
+  const pressed = (html: string) =>
+    [...html.matchAll(/<button[^>]* aria-pressed="(\w+)"/g)].map(([, is]) => is)
+  expect(pressed(await page('?kind=notes'))).toEqual(['true', 'false'])
 })
 
 test('F54-AC11, F54-AC12: Given notes, When words are searched for, Then the field holds them, the kinds keep them, and what does not have them is not there', async () => {
@@ -130,7 +127,7 @@ test('F54-AC11, F54-AC12: Given notes, When words are searched for, Then the fie
   expect(days(found)).toHaveLength(1)
   expect(found).toMatch(/<input[^>]* value="FIRST"/)
   expect(found).toMatch(/<input[^>]* name="kind" value="notes"/)
-  expect(found).toContain('href="/my/activity?kind=marked&amp;q=FIRST"')
+  expect(found).toContain('href="/my/activity?kind=slides&amp;q=FIRST"')
   const none = await page('?q=%3Cnowhere%3E')
   expect(days(none)).toEqual([])
   expect(none).toContain('「&lt;nowhere&gt;」を含むものはありません。')
@@ -229,7 +226,7 @@ test('F54-AC16: Given somebody who did nothing yet, When the activity is opened,
   expect(html).not.toContain('kind=notes')
 })
 
-test('F54-AC8, F54-AC17: Given one note, When another kind is asked for in English, Then the page says that there is none yet, and leads back to all of it', async () => {
+test('F54-AC20, F54-AC17: Given one note, When another kind is asked for in English, Then the page says that there is none yet, and leads back to all of it', async () => {
   await note('first', noon(20))
   const html = await page('?kind=articles&lang=en')
   expect(html).toContain('You have no published articles yet.')

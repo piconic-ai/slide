@@ -64,7 +64,7 @@ test.each([
   },
 )
 
-test('F54-AC9: Given notes with and without a memo, When they are to be read, Then each is there as it was stuck, with its marker', () => {
+test('F54-AC21: Given notes with and without a memo, When they are to be read, Then each is there as it was stuck, with its marker', () => {
   const { slides } = view(
     {
       notes: [

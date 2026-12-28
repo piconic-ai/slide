@@ -7,7 +7,6 @@ export const activityText = messages({
     kinds: {
       all: 'すべて',
       notes: '付箋',
-      marked: 'マーカー',
       slides: 'スライド',
       articles: '記事',
       follows: 'フォロー',
@@ -30,8 +29,6 @@ export const activityText = messages({
     none: {
       all: '',
       notes: '付箋はまだありません。',
-      marked:
-        'マーカーの付いた付箋はまだありません。「付箋」でメモを押すと、マーカーが付きます。',
       slides: '公開したスライドはまだありません。',
       articles: '公開した記事はまだありません。',
       follows: 'フォローした人やコミュニティはまだありません。',
@@ -48,7 +45,6 @@ export const activityText = messages({
     kinds: {
       all: 'All',
       notes: 'Notes',
-      marked: 'Marked',
       slides: 'Slides',
       articles: 'Articles',
       follows: 'Follows',
@@ -71,8 +67,6 @@ export const activityText = messages({
     none: {
       all: '',
       notes: 'You have no notes yet.',
-      marked:
-        'You have no marked notes yet. Press a memo under “Notes” to mark it.',
       slides: 'You have no published slides yet.',
       articles: 'You have no published articles yet.',
       follows: 'You do not follow anyone yet.',

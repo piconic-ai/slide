@@ -153,13 +153,13 @@ test('F54-AC14: Given days that others follow and the last ones, When they are d
   expect(said(null)).not.toContain('hidden')
 })
 
-test('F54-AC8, F54-AC11: Given a page that is narrowed, When its head is drawn, Then the kinds lead to each other and keep the words, and the search closes to the same kind', () => {
+test('F54-AC20, F54-AC11: Given a page that is narrowed, When its head is drawn, Then the kinds lead to each other and keep the words, and the search closes to the same kind', () => {
   const head = (raw: Parameters<typeof parseActivityQuery>[0]) =>
     createRoot(() =>
       ActivityHead({ lang: 'en', query: parseActivityQuery(raw) }),
     )
   const html = String(head({ kind: 'notes', q: 'cat', days: '30' }))
-  expect(html).toContain('href="/my/activity?kind=marked&amp;q=cat"')
+  expect(html).toContain('href="/my/activity?kind=slides&amp;q=cat"')
   expect(html).toContain('href="/my/activity?q=cat"')
   expect(html).toMatch(/href="\/my\/activity\?kind=notes"[^>]*>/)
   expect(html).toMatch(/<input[^>]* name="kind" value="notes"/)

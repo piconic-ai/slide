@@ -13,7 +13,7 @@ import type { Lang } from '../src/site/i18n'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
 
-/** The name of the page, which gives way to the search, and the kinds (F54-AC8, F54-AC11). */
+/** The name of the page, which gives way to the search, and the kinds (F54-AC20, F54-AC11). */
 export function ActivityHead(props: { lang: Lang; query: ActivityQuery }) {
   const t = activityText[props.lang]
   const [searching, setSearching] = createSignal(props.query.words !== '')
