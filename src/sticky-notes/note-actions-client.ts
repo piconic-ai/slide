@@ -1,11 +1,10 @@
 import { savingInTurn } from '../site/save-in-turn'
 import { saveMark } from './mark-client'
+import type { NoteSaid } from './note-said-client'
 import type { ViewerNote } from './viewer-list'
 
 /** What the menu of a note has, from what is wanted most (F48-AC116). */
 export type NoteAct = 'edit' | 'mark' | 'copy' | 'remove'
-/** What a note says of the last thing that was done with it. */
-export type NoteSaid = 'copied' | 'copyFailed' | 'changeError'
 
 /** Does with a note beside the slides what its reader chose from its menu. */
 export function createNoteActions(deps: {
@@ -18,7 +17,7 @@ export function createNoteActions(deps: {
   remove(note: ViewerNote): void
   /** The memo with where it is from (F48-AC118). */
   quote(note: ViewerNote): string
-  say(id: string, what: NoteSaid | null): void
+  say(what: NoteSaid | null): void
 }) {
   const saving = new Map<string, ReturnType<typeof savingInTurn<boolean>>>()
 
@@ -32,7 +31,7 @@ export function createNoteActions(deps: {
       (to) => saveMark(id, to),
       (kept) => {
         deps.showMark(id, kept)
-        deps.say(id, 'changeError')
+        deps.say('changeError')
       },
     )
     saving.set(id, turns)
@@ -45,9 +44,9 @@ export function createNoteActions(deps: {
   async function copy(note: ViewerNote) {
     try {
       await navigator.clipboard.writeText(deps.quote(note))
-      deps.say(note.id, 'copied')
+      deps.say('copied')
     } catch {
-      deps.say(note.id, 'copyFailed')
+      deps.say('copyFailed')
     }
   }
 
@@ -56,7 +55,7 @@ export function createNoteActions(deps: {
     act(what: NoteAct, id: string) {
       const note = deps.find(id)
       if (!note) return
-      deps.say(id, null)
+      deps.say(null)
       void acts[what](note)
     },
     /** The page is being left: what waits for its turn is saved now. */

@@ -88,12 +88,11 @@ const all: Deeds = {
 }
 test.each([
   ['notes', [['2026-12-27', ['plain', 'good']]]],
-  ['marked', [['2026-12-27', ['good']]]],
   ['slides', [['2026-12-26', 'published mine', 'published unwritten']]],
   ['articles', [['2026-12-25', 'wrote mine']]],
   ['follows', [['2026-12-24', '@friend']]],
 ])(
-  'F54-AC8, F54-AC19: Given deeds of every kind, When only %s are asked for, Then only those are left, and an article without a day is not there',
+  'F54-AC20, F54-AC19: Given deeds of every kind, When only %s are asked for, Then only those are left, and an article without a day is not there',
   (kind, days) => expect(told(ask(all, { kind }))).toEqual(days),
 )
 
@@ -122,9 +121,11 @@ test.each([
   (q, days) => expect(told(ask(all, { q }))).toEqual(days),
 )
 
-test('F54-AC8, F54-AC11: Given marked notes, When a word is searched for among them, Then both narrow what is left', () => {
-  expect(told(ask(all, { kind: 'marked', q: 'plain' }))).toEqual([])
-  expect(told(ask(all, { kind: 'marked', q: 'good' }))).toHaveLength(1)
+test('F54-AC20, F54-AC11: Given deeds of every kind, When a word is searched for among those of one, Then both narrow what is left', () => {
+  expect(told(ask(all, { kind: 'slides', q: 'plain' }))).toEqual([])
+  expect(told(ask(all, { kind: 'notes', q: 'good' }))).toEqual([
+    ['2026-12-27', ['good']],
+  ])
 })
 
 test('F54-AC11, F54-AC14: Given notes on slides that nobody can read, When searched, Then what they were called finds those that are gone and not those that the operator hid', () => {

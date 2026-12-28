@@ -11,7 +11,7 @@ import {
 } from './ui/dropdown-menu'
 
 /**
- * A note as it stands beside the slides (F48-AC114): a white sheet with its menu
+ * A note as it stands beside the slides (F48-AC147): a white sheet with its menu
  * (F48-AC116), or a faint one where another page is in view, to which a press on it
  * leads.
  */
@@ -24,8 +24,6 @@ export function ViewerNote(props: {
   /** The page it is on, and where that is; null for a note that is on none. */
   page: number | null
   href: string | null
-  /** What came of the last thing that was done with it. */
-  said: string
   onGo: (page: number) => void
   onAct: (what: NoteAct) => void
 }) {
@@ -51,7 +49,6 @@ export function ViewerNote(props: {
           {props.text || t.noMemo}
         </span>
       </p>
-      <p role="status">{props.said}</p>
       <DropdownMenuTrigger
         menu={menu}
         className="button-icon"

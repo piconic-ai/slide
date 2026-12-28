@@ -1,3 +1,4 @@
+import { say } from './note-said-client'
 import { createUndoToast } from './undo-toast-client'
 import { afterEach, expect, test, vi } from 'vitest'
 import { deleteStickyNote } from './delete-client'
@@ -79,11 +80,11 @@ test('Given two pending notes in fullscreen, when undoing the newest then failin
   }
   const id = vi.fn()
   const failed = vi.fn()
+  const said = vi.fn()
   const toast = createUndoToast(
     () => store,
     () => element as unknown as HTMLElement,
-    id,
-    failed,
+    { id, failed, said },
   )
   store.remove({ id: 'a', page: null })
   toast.connect()
@@ -112,7 +113,16 @@ test('Given two pending notes in fullscreen, when undoing the newest then failin
   await vi.advanceTimersByTimeAsync(1)
   expect(failed).toHaveBeenLastCalledWith(false)
   expect(shown).toBe(false)
+  // So does what came of a marker or a copy (F48-AC146).
+  say('changeError')
+  expect(said).toHaveBeenLastCalledWith('changeError')
+  expect(shown).toBe(true)
+  await vi.advanceTimersByTimeAsync(4000)
+  expect(said).toHaveBeenLastCalledWith(null)
+  expect(shown).toBe(false)
   toast.disconnect()
+  say('copied')
+  expect(said).toHaveBeenLastCalledWith(null)
   store.remove({ id: 'd', page: null })
   doc.dispatchEvent(new Event('fullscreenchange'))
   expect(shown).toBe(false)
@@ -121,7 +131,11 @@ test('Given two pending notes in fullscreen, when undoing the newest then failin
 
 test('Given no browser, when connecting and cleaning up a toast, then it never accesses the page store', () => {
   const store = vi.fn()
-  const toast = createUndoToast(store, () => undefined, vi.fn(), vi.fn())
+  const toast = createUndoToast(store, () => undefined, {
+    id: vi.fn(),
+    failed: vi.fn(),
+    said: vi.fn(),
+  })
   toast.connect()
   toast.disconnect()
   expect(store).not.toHaveBeenCalled()

@@ -40,24 +40,21 @@ test('F48-AC116: Given a note, When one of its menu is chosen, Then it is done w
   expect(deps.remove).toHaveBeenCalledExactlyOnceWith(note)
   expect(deps.showMark).not.toHaveBeenCalled()
   // What it said of the last thing is over.
-  expect(deps.say.mock.calls).toEqual([
-    ['a', null],
-    ['a', null],
-  ])
+  expect(deps.say.mock.calls).toEqual([[null], [null]])
 })
 
-test('F48-AC118: Given a clipboard that takes it or not, When a note is copied, Then the memo goes with its source, and the note says what came of it', async () => {
+test('F48-AC118: Given a clipboard that takes it or not, When a note is copied, Then the memo goes with its source, and it is said what came of it', async () => {
   const writeText = vi.fn(async () => {})
   vi.stubGlobal('navigator', { clipboard: { writeText } })
   const { act, deps } = actions()
   act('copy', 'a')
   await settled()
   expect(writeText).toHaveBeenCalledExactlyOnceWith('Memo\n— Talk')
-  expect(deps.say).toHaveBeenLastCalledWith('a', 'copied')
+  expect(deps.say).toHaveBeenLastCalledWith('copied')
   writeText.mockRejectedValue(new Error('denied'))
   act('copy', 'a')
   await settled()
-  expect(deps.say).toHaveBeenLastCalledWith('a', 'copyFailed')
+  expect(deps.say).toHaveBeenLastCalledWith('copyFailed')
 })
 
 test('F48-AC120: Given a marker that is drawn and taken away at once, When the first answer comes, Then what was chosen last is saved after it, and it is shown throughout', async () => {
@@ -88,14 +85,14 @@ test('F48-AC120: Given a marker that is drawn and taken away at once, When the f
   expect(saveMark).toHaveBeenLastCalledWith('a', true)
 })
 
-test('F48-AC120: Given a marker that cannot be saved, When it is drawn, Then it goes back, and the note says so', async () => {
+test('F48-AC120: Given a marker that cannot be saved, When it is drawn, Then it goes back, and that is said', async () => {
   vi.mocked(saveMark).mockResolvedValue(false)
   const { act, deps, note } = actions()
   act('mark', 'a')
   expect(note.marked).toBe(true)
   await settled()
   expect(note.marked).toBe(false)
-  expect(deps.say).toHaveBeenLastCalledWith('a', 'changeError')
+  expect(deps.say).toHaveBeenLastCalledWith('changeError')
 })
 
 test('F48-AC120: Given a marker that waits for the answer to the one before, When the page is left, Then it is saved on the way', () => {

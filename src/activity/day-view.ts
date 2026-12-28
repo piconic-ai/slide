@@ -78,9 +78,9 @@ export type DaySlideView = DayView['slides'][number]
 export type FollowedView = DayView['follows'][number]
 export type MemoView = z.infer<typeof memoSchema>
 
-/** Whether the notes are there to be read, and not only counted (F54-AC9). */
+/** Whether the notes are there to be read, and not only counted (F54-AC21). */
 export const showsMemos = ({ kind, words }: ActivityQuery) =>
-  kind === 'notes' || kind === 'marked' || words !== ''
+  kind === 'notes' || words !== ''
 
 const openSlide = (
   { title, cover, ownCover, previewPages }: ListedSlide,

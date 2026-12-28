@@ -2,7 +2,8 @@ import { framePageNavigation } from '../share/frame-page-navigation-client'
 import { moveSlides } from '../share/slide-room-client'
 import type { Lang } from '../site/i18n'
 import { buildCopyText } from './copy-text'
-import { createNoteActions, type NoteSaid } from './note-actions-client'
+import { createNoteActions } from './note-actions-client'
+import { say } from './note-said-client'
 import { pageOfNote, type InView } from './notes-in-view'
 import type { ViewerNote } from './viewer-list'
 import {
@@ -43,8 +44,6 @@ export function connectNotes(
     view: (view: InView) => void
     /** Whether one writes on the sheet. */
     writing: (isWriting: boolean) => void
-    /** What the note with the ID says of itself; null for none. */
-    said: (said: { id: string; what: NoteSaid } | null) => void
   },
 ) {
   const viewer = list.closest<HTMLElement>('.viewer')
@@ -72,7 +71,6 @@ export function connectNotes(
     )
   viewer.addEventListener('viewer-writing-changed', readWriting)
   let total: number | null = null
-  let saying: number | undefined
   const { act, leave } = createNoteActions({
     find: watched.find,
     showMark: watched.mark,
@@ -90,11 +88,7 @@ export function connectNotes(
       const url = notes.externalKey ?? location.origin + path
       return buildCopyText({ lang, title, memo: note.note, page, url })
     },
-    say(id, what) {
-      window.clearTimeout(saying)
-      show.said(what && { id, what })
-      if (what) saying = window.setTimeout(() => show.said(null), 5000)
-    },
+    say,
   })
   window.addEventListener('pagehide', leave)
   const stops = [
@@ -102,7 +96,6 @@ export function connectNotes(
     () => viewer.removeEventListener('sticky-note-ask', answer),
     () => viewer.removeEventListener('viewer-writing-changed', readWriting),
     () => window.removeEventListener('pagehide', leave),
-    () => window.clearTimeout(saying),
     watched.dispose,
   ]
   const frame = viewer.querySelector<HTMLIFrameElement>(
@@ -142,7 +135,7 @@ export function showPlace(list: HTMLElement, isOut: boolean) {
 
 /**
  * Scrolls the notes, and nothing else, so that those of the page in view are seen:
- * all of them where there is room, or else from the first on (F48-AC114). They move
+ * all of them where there is room, or else from the first on (F48-AC147). They move
  * there once the page turns, and are there at once where all of it changes.
  */
 export function bringIntoView(list: HTMLElement, isAtOnce: boolean) {

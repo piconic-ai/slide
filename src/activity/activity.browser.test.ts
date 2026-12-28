@@ -66,7 +66,7 @@ afterAll(async () => {
 const days = (page: Page) => page.locator('.day').count()
 const address = (page: Page) => page.evaluate(() => location.search)
 
-test('F54-AC10, F54-AC12, F54-AC13, F54-AC17: Given eleven days of notes on a phone, When a memo is pressed, the rest is asked for and a slide is opened, Then the marker stays, the day comes under the others, and the way back leads to the same place', async () => {
+test('F54-AC22, F54-AC12, F54-AC13, F54-AC17: Given eleven days of notes on a phone, When a memo is pressed, the rest is asked for and a slide is opened, Then the marker stays, the day comes under the others, and the way back leads to the same place', async () => {
   const context = await browser.newContext({
     viewport: { width: 390, height: 800 },
     reducedMotion: 'reduce',

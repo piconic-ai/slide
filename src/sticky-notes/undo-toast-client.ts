@@ -1,42 +1,53 @@
+import { hearSaid, type NoteSaid } from './note-said-client'
 import type { pendingDeletes } from './undo-store'
 
 export function createUndoToast(
   storeForPage: () => ReturnType<typeof pendingDeletes>,
   element: () => HTMLElement | undefined,
-  setId: (value: string) => void,
-  setFailed: (value: boolean) => void,
+  show: {
+    /** The note that can be had back; empty for none. */
+    id(value: string): void
+    failed(value: boolean): void
+    said(what: NoteSaid | null): void
+  },
 ) {
-  let unsubscribe: (() => void) | undefined
+  let stop: (() => void) | undefined
   return {
     connect() {
       if (typeof window === 'undefined') return
       const store = storeForPage()
+      let said: NoteSaid | null = null
+      const isShown = () =>
+        said !== null || store.getPending().length > 0 || store.failed()
       function fullscreen() {
         const toast = element()
         if (!toast) return
-        if (
-          document.fullscreenElement &&
-          (store.getPending().length || store.failed())
-        ) {
+        if (document.fullscreenElement && isShown()) {
           toast.popover = 'manual'
           if (!toast.matches(':popover-open')) toast.showPopover()
         } else toast.removeAttribute('popover')
       }
       function update() {
-        setId(store.getPending().at(-1)?.id ?? '')
-        setFailed(store.failed())
+        show.id(store.getPending().at(-1)?.id ?? '')
+        show.failed(store.failed())
         fullscreen()
       }
-      const stop = store.subscribe(update)
+      const unsubscribe = store.subscribe(update)
+      const deafen = hearSaid((what) => {
+        said = what
+        show.said(what)
+        fullscreen()
+      })
       document.addEventListener('fullscreenchange', fullscreen)
-      unsubscribe = () => {
-        stop()
+      stop = () => {
+        unsubscribe()
+        deafen()
         document.removeEventListener('fullscreenchange', fullscreen)
       }
       update()
     },
     disconnect() {
-      unsubscribe?.()
+      stop?.()
     },
     undo(id: string) {
       storeForPage().undo(id)
