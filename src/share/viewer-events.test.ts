@@ -8,6 +8,7 @@ import {
   seedTalkLink,
 } from '../communities/test-communities'
 import { externalTalks } from '../db/schema'
+import { linkTargetOf } from '../links/link-address'
 import { applyMigrations } from '../db/test-migrations'
 import {
   OWNER_ID,
@@ -114,33 +115,62 @@ test('F24-AC57, F27-AC53: Given an event that only slides nobody else may open a
   expect(page).toContain('class="link-check"')
 })
 
-test('F24-AC57, F45-AC39: Given an event whose page is there for slides on another site alone, When an author opens slides of it that nobody else may, Then it leads to that page', async () => {
-  const cookie = await signIn(env)
-  const url = 'https://perl.connpass.com/event/9/'
-  await seedCommunity(db, {
-    id: 5,
-    handle: 'perl',
-    links: ['https://perl.connpass.com/'],
-  })
-  await drizzle(db).insert(externalTalks).values({
-    community_id: 5,
-    gather_key: 'https://connpass.com/event/9',
-    meeting_url: url,
-    url: 'https://slides.example/a',
-    normalized_url: 'https://slides.example/a',
-    title: 'Elsewhere',
-    presenter: '',
-    added_by: OWNER_ID,
-    created_at: 1,
-  })
-  await seedDeck(db, 'draft')
-  const deployment = await seedDeployment(db, 'draft')
-  await seedTalkLink(db, { deckId: 'draft', url, title: 'Next month' })
-  const { who } = await parts(`/@owner/draft?v=${deployment}`, cookie)
-  expect(who).toMatch(
-    /class="author-event" href="\/link\/connpass\.com\/event\/9"/,
-  )
-})
+const group = 'https://group.example/conf'
+const wwwGroup = 'https://www.group.example/conf'
+test.each([
+  [
+    'an event',
+    'https://perl.connpass.com/event/9/',
+    ['https://perl.connpass.com/event/9/'],
+    '/link/connpass.com/event/9',
+  ],
+  [
+    'an event, and another with no www. before it',
+    wwwGroup,
+    [group, wwwGroup],
+    '/link/www.group.example/conf',
+  ],
+  [
+    'only the event with no www. before it',
+    wwwGroup,
+    [group],
+    '/link/group.example/conf',
+  ],
+])(
+  'F24-AC57, F45-AC39, F45-AC35: Given pages for slides on another site alone of %s, When an author opens slides of it that nobody else may, Then it leads to its own, or else to the one there is',
+  async (_, url, meetings, page) => {
+    const cookie = await signIn(env)
+    await seedCommunity(db, {
+      id: 5,
+      handle: 'perl',
+      links: ['https://perl.connpass.com/', group, wwwGroup].map(
+        (link) => new URL('/', link).href,
+      ),
+    })
+    for (const [n, meeting] of meetings.entries())
+      await drizzle(db)
+        .insert(externalTalks)
+        .values({
+          community_id: 5,
+          gather_key: linkTargetOf(meeting).eventKey!,
+          meeting_url: meeting,
+          url: 'https://slides.example/' + n,
+          normalized_url: 'https://slides.example/' + n,
+          title: 'Elsewhere',
+          presenter: '',
+          added_by: OWNER_ID,
+          created_at: 1,
+        })
+    await seedDeck(db, 'draft')
+    const deployment = await seedDeployment(db, 'draft')
+    await seedTalkLink(db, { deckId: 'draft', url, title: 'Next month' })
+    const { who } = await parts(`/@owner/draft?v=${deployment}`, cookie)
+    expect(who).toContain(`class="author-event" href="${page}"`)
+    // And it is there.
+    const answer = await server.fetch(new Request(TEST_ORIGIN + page), env)
+    expect(answer.status).toBe(200)
+  },
+)
 
 test('F24-AC57: Given a slide with no event, When its viewer opens, Then nothing stands under the name', async () => {
   expect((await parts()).page).not.toContain('author-event"')
