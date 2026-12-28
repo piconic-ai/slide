@@ -150,9 +150,9 @@ export function ViewerStickyNote(props: {
       ),
     saved(note) {
       setSaid(t.savedShort)
-      tellNote(viewer(), note)
+      tellNote(viewer(), note, true)
     },
-    found: (note) => void tellNote(viewer(), note),
+    found: (note) => void tellNote(viewer(), note, false),
     gone: (id) => void tellGone(viewer(), id),
     login: toLogin,
     schedule: (run, delay) => window.setTimeout(run, delay),

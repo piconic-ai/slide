@@ -134,7 +134,7 @@ test('F48-AC108: Given the slides on page five, When the button is pressed, a me
     { kind: 'new', page: 5 },
     'A memo',
   )
-  expect(tellNote).toHaveBeenCalledWith(viewer, note)
+  expect(tellNote).toHaveBeenCalledWith(viewer, note, true)
   expect(tellWriting).toHaveBeenLastCalledWith(expect.anything(), false)
 })
 

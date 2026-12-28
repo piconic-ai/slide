@@ -291,11 +291,11 @@ test('F48-AC140: Given a memo that the service has, When the notes beside the sl
       heard(name, (event as CustomEvent).detail),
     )
   const note = { id: 'a', page: 3, note: 'Memo', marked: false, createdAt: 1 }
-  tellNote(viewer, note)
+  tellNote(viewer, note, true)
   tellGone(viewer, 'a')
-  tellNote(null, note)
+  tellNote(null, note, true)
   expect(heard.mock.calls).toEqual([
-    ['sticky-note-saved', { note }],
+    ['sticky-note-saved', { note, isKept: true }],
     ['sticky-note-gone', { id: 'a' }],
   ])
 })
