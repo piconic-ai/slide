@@ -1,15 +1,8 @@
 import { routeOf } from '@/zero/shared'
 import { searchedWords } from '../sticky-notes/search'
 
-/** What the page can be narrowed to, in the order of the row (F54-AC8). */
-export const KINDS = [
-  'all',
-  'notes',
-  'marked',
-  'slides',
-  'articles',
-  'follows',
-] as const
+/** What the page can be narrowed to, in the order of the row (F54-AC20). */
+export const KINDS = ['all', 'notes', 'slides', 'articles', 'follows'] as const
 export type Kind = (typeof KINDS)[number]
 
 /** How many days come at once (F54-AC13). */

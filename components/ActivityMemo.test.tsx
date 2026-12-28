@@ -3,11 +3,13 @@ import { isValidElement, type JSXNode } from 'hono/jsx'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { goOnFrom } from '../src/activity/activity-client'
 import { saveMark } from '../src/sticky-notes/mark-client'
+import { say } from '../src/sticky-notes/note-said-client'
 import { pendingDeletes, watchRemoval } from '../src/sticky-notes/undo-store'
 import { ActivityMemo } from './ActivityMemo'
 
 vi.mock('../src/activity/activity-client')
 vi.mock('../src/sticky-notes/mark-client')
+vi.mock('../src/sticky-notes/note-said-client')
 vi.mock('../src/sticky-notes/undo-store')
 beforeEach(() => vi.stubGlobal('window', new EventTarget()))
 afterEach(() => {
@@ -54,20 +56,20 @@ function* elements(node: unknown): Generator<JSXNode> {
   }
 }
 
-test('F54-AC9, F54-AC10: Given notes with and without a memo, When they are drawn, Then each can be pressed, says whether it is marked, and one without a memo says so', () => {
+test('F54-AC21, F54-AC22: Given notes with and without a memo, When they are drawn, Then each can be pressed, says whether it is marked, and one without a memo says so', () => {
   const { html } = memo({ marked: true })
   expect(html).toContain('aria-pressed="true"')
   expect(html).toContain('>Memo<')
   expect(memo({ text: '' }).html).toContain('A note without a memo')
 })
 
-test('F54-AC10: Given a marker that cannot be saved, When the memo is pressed twice, Then it went back in between, so both presses draw it', async () => {
+test('F54-AC22: Given a marker that cannot be saved, When the memo is pressed twice, Then it went back in between, and that is said, so both presses draw it', async () => {
   vi.mocked(saveMark).mockResolvedValue(false)
   const { press } = memo()
   press()
-  await vi.waitFor(() => expect(saveMark).toHaveBeenCalledTimes(1))
-  await Promise.resolve()
+  await vi.waitFor(() => expect(say).toHaveBeenLastCalledWith('changeError'))
   press()
+  expect(say).toHaveBeenLastCalledWith(null)
   await vi.waitFor(() => expect(saveMark).toHaveBeenCalledTimes(2))
   expect(vi.mocked(saveMark).mock.calls).toEqual([
     ['n', true],
@@ -80,7 +82,7 @@ test.each([
   [3, [true]],
   [4, [true, false]],
 ])(
-  'F54-AC10: Given a memo that is pressed %i times at once, When the first answer comes, Then only what the last press chose is sent after it, unless it is so already: %j',
+  'F54-AC22: Given a memo that is pressed %i times at once, When the first answer comes, Then only what the last press chose is sent after it, unless it is so already: %j',
   async (presses, sent) => {
     const first = Promise.withResolvers<boolean>()
     vi.mocked(saveMark)
@@ -108,13 +110,15 @@ test('F54-AC14: Given notes on slides that can be opened and on some that cannot
   expect(empty).not.toContain('Copy')
 })
 
-test('F54-AC14: Given a note on slides that nobody can open, When it is copied, Then the memo alone is, with no source', async () => {
+test('F54-AC14: Given a note on slides that nobody can open, When it is copied, Then the memo alone is, with no source, and it is said what came of it', async () => {
   const writeText = vi.fn(async () => {})
   vi.stubGlobal('navigator', { clipboard: { writeText } })
   await memo({ closed: true, text: 'Two\nlines' }).choose('Copy')
   expect(writeText).toHaveBeenCalledExactlyOnceWith('Two\nlines')
+  expect(say).toHaveBeenLastCalledWith('copied')
   writeText.mockRejectedValue(new Error('denied'))
-  await expect(memo({ closed: true }).choose('Copy')).resolves.toBeUndefined()
+  await memo({ closed: true }).choose('Copy')
+  expect(say).toHaveBeenLastCalledWith('copyFailed')
 })
 
 test('F54-AC14: Given the only note of a day, When it is deleted, Then one goes on from its day once it is away', () => {

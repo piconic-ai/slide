@@ -10,13 +10,17 @@ import {
   tellNote,
   tellWriting,
 } from '../src/sticky-notes/note-sheet-client'
+import { focusSlides } from '../src/share/viewer-deck-frame-client'
 import { connectDraft } from '../src/sticky-notes/note-draft-client'
+import { hearNoteKey } from '../src/sticky-notes/note-key-client'
 import { pendingDeletes } from '../src/sticky-notes/undo-store'
 import { ViewerStickyNote } from './ViewerStickyNote'
 
 vi.mock('../src/sticky-notes/note-sheet-client')
 vi.mock('../src/sticky-notes/undo-store')
 vi.mock('../src/sticky-notes/note-draft-client')
+vi.mock('../src/sticky-notes/note-key-client')
+vi.mock('../src/share/viewer-deck-frame-client')
 afterEach(() => {
   vi.resetAllMocks()
   vi.unstubAllGlobals()
@@ -33,6 +37,7 @@ function* elements(node: unknown): Generator<JSXNode> {
 
 const field = { value: '', focus: vi.fn(), setSelectionRange: vi.fn() }
 const button = { focus: vi.fn() }
+const slides = {}
 const draft = { write: vi.fn(), dispose: vi.fn() }
 /** What is written is told to the tab once the press is over. */
 const settled = () => new Promise(setImmediate)
@@ -58,7 +63,10 @@ function draw(
   given: Partial<Parameters<typeof ViewerStickyNote>[0]> = {},
   dataset: DOMStringMap = { currentSlide: '/@owner/talk/5' },
 ) {
-  const viewer = Object.assign(new EventTarget(), { dataset })
+  const viewer = Object.assign(new EventTarget(), {
+    dataset,
+    querySelector: () => slides,
+  })
   const drawn = createRoot(() =>
     ViewerStickyNote({
       lang: 'ja',
@@ -73,6 +81,7 @@ function draw(
     closest: () => viewer,
     querySelector: (selector: string) =>
       selector === 'textarea' ? field : button,
+    contains: (part: unknown) => part === button || part === field,
   })
   const pressed = all.filter(({ props }) => props.onClick)
   const written = all.find(({ props }) => props.onKeyDown)!
@@ -183,6 +192,41 @@ test('F48-AC110: Given a draft, When it is given up and had back, Then it is on 
   undo()
   expect(field.value).toBe('A draft')
   giveUp()
+})
+
+test('F48-AC148, F48-AC149: Given one who turns the slides, stands elsewhere or nowhere on the page, When M brings the sheet out and it is given up, Then they are back where they were, or at the button', () => {
+  class Link {
+    isConnected = true
+    focus = vi.fn()
+  }
+  const { giveUp, press } = draw()
+  const [heard, frame, byKey] = vi.mocked(hearNoteKey).mock.lastCall!
+  expect([heard, frame]).toEqual([button, slides])
+  const link = new Link()
+  const gone = Object.assign(new Link(), { isConnected: false })
+  const body = new Link()
+  Object.assign(document, { body })
+  for (const [at, back] of [
+    [slides, focusSlides],
+    [link, link.focus],
+    [gone, button.focus],
+    [body, button.focus],
+    [button, button.focus],
+  ] as const) {
+    vi.mocked(focusSlides).mockClear()
+    button.focus.mockClear()
+    Object.assign(document, { activeElement: at })
+    byKey()
+    expect(tellWriting).toHaveBeenLastCalledWith(expect.anything(), true)
+    giveUp()
+    expect(back).toHaveBeenCalledOnce()
+  }
+  // The next one is brought out with the button.
+  Object.assign(document, { activeElement: slides })
+  vi.mocked(focusSlides).mockClear()
+  press()
+  giveUp()
+  expect(focusSlides).not.toHaveBeenCalled()
 })
 
 test('F48-AC117: Given the menu of a note, When it asks for the note to be edited, Then its memo is on the sheet', () => {

@@ -20,7 +20,7 @@ test.each([
   ['a page past the end, on the last one', 9, { page: 5, total: 5 }, true],
   ['a page past the end, before the last one', 9, { page: 4, total: 5 }, false],
 ] as const)(
-  'F48-AC104, F48-AC114, F48-AC129: Given a note on %s, When the page is looked at, Then it is told whether it is there',
+  'F48-AC104, F48-AC147, F48-AC129: Given a note on %s, When the page is looked at, Then it is told whether it is there',
   (_, page, view, isThere) => {
     expect(isInView({ page }, view)).toBe(isThere)
   },
@@ -40,7 +40,7 @@ test.each([
   ['they are further up', [70, 130], 400, 58],
   ['there is no room for all, so from the first on', [140, 410], 400, 128],
 ] as const)(
-  'F48-AC114, F48-AC145: Given notes in their place, When %s, Then it is scrolled as far as that needs',
+  'F48-AC147, F48-AC145: Given notes in their place, When %s, Then it is scrolled as far as that needs',
   (_, [top, bottom], scrolled, to) => {
     expect(scrolledTo({ top, bottom }, { scrolled, height: 200 })).toBe(to)
   },

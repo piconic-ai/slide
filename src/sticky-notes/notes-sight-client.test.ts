@@ -58,7 +58,7 @@ function place(count: number, here: number[]) {
   }
 }
 
-test('F48-AC114: Given the notes of the page in view further down, When their place is there, and when the page turns, Then they are brought to where they are seen, and move only as it turns, unless the device shows no motion', () => {
+test('F48-AC147: Given the notes of the page in view further down, When their place is there, and when the page turns, Then they are brought to where they are seen, and move only as it turns, unless the device shows no motion', () => {
   const { moves, turn } = place(10, [4, 5])
   resized()
   turn([8])
@@ -98,7 +98,7 @@ test('F48-AC145: Given more notes of a page than fit, When one more is stuck the
   expect(moves).toEqual([{ top: 292, behavior: 'auto' }])
 })
 
-test('F48-AC114: Given room for all the notes there are, or none on the page in view, When it turns, Then nothing is scrolled', () => {
+test('F48-AC147: Given room for all the notes there are, or none on the page in view, When it turns, Then nothing is scrolled', () => {
   for (const [count, here] of [
     [2, [1]],
     [10, []],

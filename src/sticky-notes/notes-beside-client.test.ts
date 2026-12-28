@@ -2,11 +2,13 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { framePageNavigation } from '../share/frame-page-navigation-client'
 import { moveSlides } from '../share/slide-room-client'
 import { connectNotes, showPlace, type NoteAsked } from './notes-beside-client'
+import { say } from './note-said-client'
 import type { ViewerNote } from './viewer-list'
 import { watchPageInView, watchViewerNotes } from './viewer-notes-client'
 
 vi.mock('../share/frame-page-navigation-client')
 vi.mock('../share/slide-room-client')
+vi.mock('./note-said-client')
 vi.mock('./viewer-notes-client')
 afterEach(() => {
   vi.useRealTimers()
@@ -70,7 +72,6 @@ function connect(
     notes: vi.fn(),
     view: vi.fn(),
     writing: vi.fn(),
-    said: vi.fn(),
   }
   const deletes = { subscribe: vi.fn(), isRemoved: vi.fn(), remove: vi.fn() }
   let isWriting = false
@@ -114,7 +115,7 @@ function connect(
   }
 }
 
-test('F48-AC112, F48-AC114: Given slides that turn their pages here, When their notes are shown, Then the page in view is followed, a note leads to its page, and all of it ends with the page', () => {
+test('F48-AC112, F48-AC147: Given slides that turn their pages here, When their notes are shown, Then the page in view is followed, a note leads to its page, and all of it ends with the page', () => {
   const { connection, viewer, deletes, show, open, stop } =
     connect('/@owner/talk')
   expect(watchViewerNotes).toHaveBeenCalledExactlyOnceWith({
@@ -155,7 +156,6 @@ test('Given notes that stand on no page of slides, When they are connected, Then
     notes: vi.fn(),
     view: vi.fn(),
     writing: vi.fn(),
-    said: vi.fn(),
   }
   const deletes = { subscribe: vi.fn(), isRemoved: vi.fn(), remove: vi.fn() }
   const notes = {
@@ -197,9 +197,9 @@ test.each([
   ['on slides that do not say how many pages they have', null, '9'],
   ['past the end of slides', 5, '5'],
 ])(
-  'F48-AC118: Given a note %s, When it is copied, Then its source is named with the page it is shown on, and that is said for a while',
+  'F48-AC118: Given a note %s, When it is copied, Then its source is named with the page it is shown on, and that is said',
   async (_, total, page) => {
-    const { connection, show } = connect('/@owner/talk')
+    const { connection } = connect('/@owner/talk')
     vi.mocked(watchPageInView).mock.lastCall![2]({ page: 1, total })
     const writeText = vi.fn(async () => {})
     vi.stubGlobal('navigator', { clipboard: { writeText } })
@@ -208,9 +208,7 @@ test.each([
     expect(writeText).toHaveBeenCalledExactlyOnceWith(
       `Memo\n— Talk ${page} ページ ${shown}/${page}`,
     )
-    expect(show.said).toHaveBeenLastCalledWith({ id: 'a', what: 'copied' })
-    vi.advanceTimersByTime(5000)
-    expect(show.said).toHaveBeenLastCalledWith(null)
+    expect(vi.mocked(say).mock.calls).toEqual([[null], ['copied']])
   },
 )
 

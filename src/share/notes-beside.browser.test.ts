@@ -231,6 +231,24 @@ test('F48-AC112, F48-AC137, F48-AC115, F48-AC130, F03-AC268, F48-AC143: Given a 
       }, others)
       for (const [beside, without] of heights) expect(beside, at).toBe(without)
     }
+    // What can be had back of a sheet stays clear of the bar under it, which takes two
+    // lines on a narrow phone where it says two things at once.
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 568 })
+      const [high, low] = await page.evaluate(() => {
+        const bars = [...document.querySelectorAll('.note-undo-toast')]
+        bars.sort((a) => (a.matches('.of-draft') ? -1 : 1))
+        const [sheet, note] = bars as [HTMLElement, HTMLElement]
+        const [said, failed] = note.children as unknown as HTMLElement[]
+        const shown = [sheet, note, ...sheet.children, ...note.children]
+        for (const part of shown) part.toggleAttribute('hidden', false)
+        sheet.querySelector('span')!.textContent = '書きかけの付箋を消しました'
+        said!.textContent = 'コピーしました'
+        failed!.hidden = true
+        return bars.map((bar) => bar.getBoundingClientRect().toJSON())
+      })
+      expect(high.bottom, `${width}`).toBeLessThanOrEqual(low.top)
+    }
     // However long one stays on the last page, nothing comes over the slides.
     await page.clock.install()
     await page.goto(TEST_ORIGIN + '/@owner/read/24')
@@ -253,7 +271,7 @@ test('F48-AC112, F48-AC137, F48-AC115, F48-AC130, F03-AC268, F48-AC143: Given a 
   })
 }, 60_000)
 
-test('F48-AC101, F48-AC114, F48-AC119, F48-AC122, F48-AC137: Given notes on many pages, or none yet, When one of another page is pressed, the slides are turned, all are put away, and two notes are stuck on one page and deleted, Then the page and the notes follow each other, and the slides make room and take it back', async () => {
+test('F48-AC101, F48-AC147, F48-AC119, F48-AC122, F48-AC137: Given notes on many pages, or none yet, When one of another page is pressed, the slides are turned, all are put away, and two notes are stuck on one page and deleted, Then the page and the notes follow each other, and the slides make room and take it back', async () => {
   await withPage('noted/3', [1280, 720], async (page) => {
     await expect.poll(() => label(page)).toBe('3 / 24')
     expect(await here(page).innerText()).toContain('3 ページのメモ')
@@ -359,7 +377,36 @@ test('F48-AC101, F48-AC114, F48-AC119, F48-AC122, F48-AC137: Given notes on many
   })
 }, 60_000)
 
-test('F48-AC116, F48-AC117, F48-AC118, F48-AC119, F48-AC120: Given the note of the page in view, When it is marked, copied, edited and deleted from its menu, Then each is done, with the focus where one goes on, and the marker is still there after a reload', async () => {
+test('F48-AC148, F48-AC149: Given one who turns the slides with the keys, When M is pressed there, a memo written and stuck with Enter, Then it is on the page in view, and the keys turn the slides again', async () => {
+  await withPage('plain/6', [1280, 720], async (page) => {
+    await expect.poll(() => label(page)).toBe('6 / 24')
+    const inSlides = () =>
+      page.evaluate(() => document.activeElement?.id === 'deck')
+    await expect.poll(inSlides).toBe(true)
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => label(page)).toBe('7 / 24')
+    const memo = page.locator('.note-sheet textarea')
+    // A press before the page is awake does nothing.
+    const isOut = async () => {
+      if (await inSlides()) await page.keyboard.press('m')
+      return memo.isVisible()
+    }
+    await expect.poll(isOut).toBe(true)
+    await expect
+      .poll(() => memo.evaluate((m) => m === document.activeElement))
+      .toBe(true)
+    await page.keyboard.type('mの字も書ける')
+    expect(await memo.inputValue()).toBe('mの字も書ける')
+    await page.keyboard.press('Enter')
+    const stuck = here(page).locator('.marker')
+    await expect.poll(() => stuck.allInnerTexts()).toEqual(['mの字も書ける'])
+    expect(await inSlides()).toBe(true)
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => label(page)).toBe('8 / 24')
+  })
+}, 60_000)
+
+test('F48-AC116, F48-AC117, F48-AC118, F48-AC119, F48-AC120, F48-AC146: Given the note of the page in view, When it is marked, copied, edited and deleted from its menu, Then each is done, with the focus where one goes on, and the marker is still there after a reload', async () => {
   await withPage('noted/3', [1280, 720], async (page) => {
     await expect.poll(() => label(page)).toBe('3 / 24')
     const menu = here(page).getByRole('button', { name: '付箋の操作' })
@@ -398,8 +445,12 @@ test('F48-AC116, F48-AC117, F48-AC118, F48-AC119, F48-AC120: Given the note of t
         navigator.clipboard.writeText = async (text) =>
           void Object.assign(window, { copied: text })
       })
+    const size = await box(here(page))
     await choose('コピー')
-    await here(page).getByText('コピーしました').waitFor()
+    const toast = page.locator('.note-undo-toast:not(.of-draft)')
+    await expect.poll(() => toast.innerText()).toBe('コピーしました')
+    // It is not said in the note, which has the size and the place that it had.
+    expect(await box(here(page))).toEqual(size)
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
       `${await marked.innerText()}\n— 猫の首輪に、加速度センサー 3 ページ ${TEST_ORIGIN}/@owner/noted/3`,
     )

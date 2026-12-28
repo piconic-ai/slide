@@ -5,7 +5,7 @@ const TOUCHES = ['pointerdown', 'wheel', 'touchmove', 'focusin']
 
 /**
  * Keeps the notes of the page in view where they are seen, by scrolling the notes and
- * nothing else (F48-AC114). Once their reader is at them, they stay where they are until
+ * nothing else (F48-AC147). Once their reader is at them, they stay where they are until
  * the page turns, whatever becomes of them (F48-AC145).
  */
 export function keepInSight(list: HTMLElement) {

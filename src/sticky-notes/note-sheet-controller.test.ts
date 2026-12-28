@@ -27,7 +27,7 @@ function sheetOn(page: number | null = 3) {
     saving: vi.fn(),
     error: vi.fn(),
     offer: vi.fn(),
-    focus: vi.fn((_where: 'memo' | 'button') => {}),
+    focus: vi.fn((_where: 'memo' | 'elsewhere') => {}),
     saved: vi.fn(),
     found: vi.fn(),
     gone: vi.fn(),
@@ -52,7 +52,7 @@ function sheetOn(page: number | null = 3) {
       },
       focus: () => seen.focus('memo'),
     },
-    focusButton: () => seen.focus('button'),
+    leave: () => seen.focus('elsewhere'),
     page: () => page,
     newId: () => `sheet ${++sheets}`,
     save,
@@ -105,8 +105,20 @@ test('F48-AC107, F48-AC108: Given a page in view, When the button is pressed, a 
   )
   expect(s.sheet()).toEqual({ kind: 'away' })
   expect(s.seen.saved).toHaveBeenCalledExactlyOnceWith(note, true)
-  expect(s.seen.focus).toHaveBeenLastCalledWith('button')
+  expect(s.seen.focus).toHaveBeenLastCalledWith('elsewhere')
   expect(s.seen.saving.mock.calls).toEqual([[true], [false]])
+})
+
+test('F48-AC148: Given the key for a note, When it is pressed, and pressed again while one writes, Then the sheet comes out, and one goes on in it, with nothing sent', () => {
+  const s = sheetOn(3)
+  s.bring()
+  expect(s.sheet()).toEqual({ kind: 'new', page: 3, id: 'sheet 1' })
+  s.write('Memo')
+  s.seen.focus.mockClear()
+  s.bring()
+  expect(s.seen.focus.mock.calls).toEqual([['memo']])
+  expect(s.text()).toBe('Memo')
+  expect(s.save).not.toHaveBeenCalled()
 })
 
 test('F48-AC103, F48-AC108: Given an empty sheet, or one that is being kept, When the button is pressed again, Then nothing more is sent, and it stays until the answer', async () => {
@@ -212,7 +224,7 @@ test('F48-AC110: Given something was written, When the sheet is given up, Then i
   s.write('A draft')
   s.close()
   expect(s.sheet().kind).toBe('away')
-  expect(s.seen.focus).toHaveBeenLastCalledWith('button')
+  expect(s.seen.focus).toHaveBeenLastCalledWith('elsewhere')
   expect(s.seen.offer).toHaveBeenLastCalledWith(true)
   vi.advanceTimersByTime(4999)
   s.undo()

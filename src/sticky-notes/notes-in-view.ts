@@ -12,7 +12,7 @@ export const pageOfNote = (
 
 /**
  * Whether a note is on the page in view. One that has no page always is, and all
- * are where the slides do not tell theirs (F48-AC104, F48-AC114).
+ * are where the slides do not tell theirs (F48-AC104, F48-AC147).
  */
 export function isInView(
   note: Pick<ViewerNote, 'page'>,
@@ -27,7 +27,7 @@ const EDGE = 12
 
 /**
  * How far the notes are scrolled for those from `top` to `bottom` to be seen, which is
- * no further than that takes (F48-AC114). Where there is no room for all of them, it is
+ * no further than that takes (F48-AC147). Where there is no room for all of them, it is
  * from the first on (F48-AC145).
  */
 export function scrolledTo(

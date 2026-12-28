@@ -51,7 +51,7 @@ const draw = (
 const notes = (...given: Parameters<typeof draw>) => String(draw(...given))
 const items = (html: string) => html.match(/<li[^>]*>.*?<\/li>/gs) ?? []
 
-test('F48-AC112, F48-AC137, F48-AC114: Given notes on three pages, When the slides open on one of them, Then all are there, that one is in view, and the others lead to their pages', () => {
+test('F48-AC112, F48-AC137, F48-AC147: Given notes on three pages, When the slides open on one of them, Then all are there, that one is in view, and the others lead to their pages', () => {
   const [two, three, four] = items(notes([noteOn(2), noteOn(3), noteOn(4)]))
   expect(three).toMatch(/<li[^>]*data-here="page"/)
   expect(three).toMatch(/<a[^>]*hidden/)
@@ -95,7 +95,7 @@ test('F48-AC137: Given a reader without notes, When the page is drawn, Then the 
   expect(notes([noteOn(1)])).not.toMatch(/<ul[^>]*hidden/)
 })
 
-test('F48-AC112, F48-AC114: Given the place for the notes, When the page starts, Then it hears of the notes and of the page in view, and makes room', async () => {
+test('F48-AC112, F48-AC147: Given the place for the notes, When the page starts, Then it hears of the notes and of the page in view, and makes room', async () => {
   const first = [noteOn(2), noteOn(3)]
   const list = {} as HTMLElement
   const deletes = {}
@@ -118,7 +118,6 @@ test('F48-AC112, F48-AC114: Given the place for the notes, When the page starts,
       notes: expect.any(Function),
       view: expect.any(Function),
       writing: expect.any(Function),
-      said: expect.any(Function),
     },
   )
   await Promise.resolve()
@@ -160,7 +159,7 @@ test('F48-AC122, F48-AC137: Given notes, When they are put away or brought out i
   }
 })
 
-test('F48-AC114, F48-AC145: Given notes beside the slides, When the page turns, one is stuck and one is changed, Then only the page that turned brings its first ones back, and the new one is shown where it is on the page in view', async () => {
+test('F48-AC147, F48-AC145: Given notes beside the slides, When the page turns, one is stuck and one is changed, Then only the page that turned brings its first ones back, and the new one is shown where it is on the page in view', async () => {
   const list = { children: ['two', 'three', 'new'] }
   const place = draw([noteOn(2), noteOn(3)])
   place.props.ref(list)
@@ -201,7 +200,6 @@ function one(given: Partial<Parameters<typeof ViewerNote>[0]> = {}) {
       isHere: false,
       page: 4,
       href: '/@owner/talk/4',
-      said: '',
       onGo,
       onAct,
       ...given,
@@ -219,7 +217,7 @@ function* elements(node: unknown): Generator<JSXNode> {
   }
 }
 
-test('F48-AC114: Given a note of another page, When it is pressed, Then the slides turn to its page, and with a key of the browser the page opens as that key says', () => {
+test('F48-AC147: Given a note of another page, When it is pressed, Then the slides turn to its page, and with a key of the browser the page opens as that key says', () => {
   const press = (
     keys: Partial<MouseEvent> = {},
     page: number | null | undefined = 4,

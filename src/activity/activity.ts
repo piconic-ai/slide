@@ -57,23 +57,18 @@ const saying = (words: string) => {
     texts.some((text) => text.toLowerCase().includes(sought))
 }
 
-/** Which of the deeds a query asks for (F54-AC8, F54-AC11). */
+/** Which of the deeds a query asks for (F54-AC20, F54-AC11). */
 function narrowed(
   { notes, slides, follows }: Deeds,
   { kind, words }: ActivityQuery,
 ) {
   const has = saying(words)
-  const asked = (...kinds: readonly Kind[]) =>
-    kind === 'all' || kinds.includes(kind)
+  const asked = (one: Kind) => kind === 'all' || kind === one
   const own = slides.filter(({ handle, slide }) =>
     has(slide.title, slide.under?.name ?? '', '@' + handle),
   )
   return {
-    notes: asked('notes', 'marked')
-      ? notes
-          .filter((note) => kind !== 'marked' || note.marked)
-          .filter(noteSays(words))
-      : [],
+    notes: asked('notes') ? notes.filter(noteSays(words)) : [],
     published: asked('slides') ? own : [],
     wrote: asked('articles') ? own : [],
     follows: asked('follows')

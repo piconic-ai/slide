@@ -3,7 +3,6 @@
 import { createEffect, createSignal, onCleanup } from '@barefootjs/client'
 import type { Lang } from '../src/site/i18n'
 import { deleteStickyNote } from '../src/sticky-notes/delete-client'
-import type { NoteSaid } from '../src/sticky-notes/note-actions-client'
 import { areAway, watchAway } from '../src/sticky-notes/notes-away-client'
 import {
   connectNotes,
@@ -43,17 +42,10 @@ export function ViewerNotes(props: {
     page: props.page,
     total: null,
   })
-  const [said, setSaid] = createSignal<{ id: string; what: NoteSaid } | null>(
-    null,
-  )
   const [isWriting, setWriting] = createSignal(false)
   const [isAway, setAway] = createSignal(props.canPutAway && areAway())
   const hrefOf = (page: number | null) =>
     props.slide === null || page === null ? null : props.slide + '/' + page
-  const wordsOf = (id: string) => {
-    const last = said()
-    return last?.id === id ? t[last.what] : ''
-  }
   let list: HTMLElement | undefined
   let connection: ReturnType<typeof connectNotes> | undefined
   let sight: ReturnType<typeof keepInSight> | undefined
@@ -84,7 +76,6 @@ export function ViewerNotes(props: {
         },
         view: setView,
         writing: setWriting,
-        said: setSaid,
       },
     )
     if (props.canPutAway) unwatch = watchAway(setAway)
@@ -140,7 +131,6 @@ export function ViewerNotes(props: {
           isHere={isInView(note, view())}
           page={pageOfNote(note, view().total)}
           href={hrefOf(pageOfNote(note, view().total))}
-          said={wordsOf(note.id)}
           onGo={go}
           onAct={(what) => connection?.act(what, note.id)}
         />

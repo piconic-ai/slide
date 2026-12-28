@@ -2782,6 +2782,10 @@ test.each([
       async (context) => {
         await context.clearCookies()
         const page = await context.newPage()
+        // A wait is told of once it has lasted. The time is ours, so that a slow
+        // runner still finds the line as it was before that.
+        await page.clock.install({ time: 0 })
+        await page.clock.pauseAt(new Date(60_000))
         await page.goto(`${TEST_ORIGIN}/@owner/${slug}?lang=en`)
         const part = page.locator('[data-viewer-translation]')
         const row = part.locator('.viewer-notice')
@@ -2805,7 +2809,14 @@ test.each([
         expect(blank.y + blank.height).toBeLessThanOrEqual(before.title.y)
         expect(blank.x + blank.width).toBeLessThanOrEqual(bar.x + bar.width)
 
-        await row.getByText('Translating…', { exact: true }).waitFor()
+        const waiting = row.getByText('Translating…', { exact: true })
+        await expect
+          .poll(async () => {
+            await page.clock.runFor(100)
+            return waiting.isVisible()
+          })
+          .toBe(true)
+        await page.clock.resume()
         expect(await row.locator('button').isHidden()).toBe(true)
         expect(await rectOf(row)).toEqual(blank)
         expect(await parts()).toEqual(before)
