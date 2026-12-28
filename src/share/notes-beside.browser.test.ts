@@ -315,8 +315,11 @@ test('F48-AC153, F48-AC154, F48-AC155, F48-AC157, F48-AC130: Given a reader with
       expect(await words.isVisible(), at).toBe(true)
       expect(await here(page).isVisible(), at).toBe(true)
       await page.emulateMedia({ media: null })
+      await own!.waitFor()
       await own!.press('ArrowLeft')
-      expect(await about!.getAttribute('aria-selected'), at).toBe('true')
+      await expect
+        .poll(() => about!.getAttribute('aria-selected'), { message: at })
+        .toBe('true')
       expect(await words.isVisible(), at).toBe(true)
       // The tab puts them away.
       await page.locator('.more-menu > summary').click()
