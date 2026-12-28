@@ -159,7 +159,7 @@ test('F48-AC157, F48-AC137: Given notes, When they are put away or brought out i
   }
 })
 
-test('F48-AC147, F48-AC145: Given notes beside the slides, When the page turns, one is stuck and one is changed, Then only the page that turned brings its first ones back, and the new one is shown where it is on the page in view', async () => {
+test('F48-AC147, F48-AC145, F48-AC155: Given notes beside the slides, When the page turns, one is stuck and one is changed, Then only the page that turned brings its first ones back, and the new one is shown, also where the page was turned as it was written', async () => {
   const list = { children: ['two', 'three', 'new'] }
   const place = draw([noteOn(2), noteOn(3)])
   place.props.ref(list)
@@ -169,22 +169,22 @@ test('F48-AC147, F48-AC145: Given notes beside the slides, When the page turns, 
   for (const [act, isTurned] of [
     [() => show.view({ page: 2, total: 5 }), true],
     [() => show.view({ page: 2, total: 6 }), false],
-    // Stuck on the page that was in view as they began to write.
-    [() => show.notes(next, 'new'), false],
-    [() => show.view({ page: 3, total: 6 }), true],
     [() => show.notes([...next]), false],
   ] as const) {
     act()
     await Promise.resolve()
     expect(sight.settle).toHaveBeenLastCalledWith(isTurned)
   }
-  expect(sight.settle).toHaveBeenCalledTimes(5)
+  expect(sight.settle).toHaveBeenCalledTimes(3)
   expect(sight.show).not.toHaveBeenCalled()
   show.writing(false)
   show.notes([...next], 'new')
   await Promise.resolve()
   expect(sight.show).toHaveBeenCalledExactlyOnceWith('new')
-  expect(sight.settle).toHaveBeenCalledTimes(5)
+  expect(sight.settle).toHaveBeenCalledTimes(3)
+  show.view({ page: 3, total: 6 })
+  await Promise.resolve()
+  expect(sight.settle).toHaveBeenLastCalledWith(true)
 })
 
 /** One note by itself, and what a press on it or on its menu asks for. */

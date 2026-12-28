@@ -90,10 +90,7 @@ export function ViewerNotes(props: {
     showPlace(list, isOut())
     const now = view()
     const isTurned = now.page !== shown
-    // They may have turned the page while they wrote on the one before.
-    const at = notes().findIndex(
-      (note) => note.id === stuck && isInView(note, now),
-    )
+    const at = notes().findIndex((note) => note.id === stuck)
     shown = now.page
     stuck = undefined
     if (at >= 0) sight?.show(list.children[at] as HTMLElement)
