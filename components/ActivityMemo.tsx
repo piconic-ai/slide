@@ -7,6 +7,7 @@ import type { Lang } from '../src/site/i18n'
 import { savingInTurn } from '../src/site/save-in-turn'
 import { deleteStickyNote } from '../src/sticky-notes/delete-client'
 import { saveMark } from '../src/sticky-notes/mark-client'
+import { say } from '../src/sticky-notes/note-said-client'
 import { pendingDeletes, watchRemoval } from '../src/sticky-notes/undo-store'
 import { MenuMark } from './MenuMark'
 import {
@@ -30,7 +31,6 @@ export function ActivityMemo(props: {
 }) {
   const t = activityText[props.lang]
   const [marked, setMarked] = createSignal(props.marked)
-  const [said, setSaid] = createSignal('')
   const [removed, setRemoved] = createSignal(false)
   const menu = 'note-menu-' + props.id
   let row: HTMLElement | undefined
@@ -39,21 +39,21 @@ export function ActivityMemo(props: {
     (to) => saveMark(props.id, to),
     (kept) => {
       setMarked(kept)
-      setSaid(t.markFailed)
+      say('changeError')
     },
   )
   const press = () => {
-    setSaid('')
+    say(null)
     setMarked(!marked())
     void saving.choose(marked())
   }
   const copy = async () => {
-    setSaid('')
+    say(null)
     try {
       await navigator.clipboard.writeText(props.text)
-      setSaid(t.copied)
+      say('copied')
     } catch {
-      setSaid(t.copyFailed)
+      say('copyFailed')
     }
   }
   const remove = () => {
@@ -113,7 +113,6 @@ export function ActivityMemo(props: {
           </DropdownMenuItem>
         </DropdownMenuContent>
       )}
-      <p role="status">{said()}</p>
     </li>
   )
 }

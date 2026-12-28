@@ -181,7 +181,6 @@ main:has(.day-slides) {
 }
 .day-memo {
   display: flex;
-  flex-wrap: wrap;
   align-items: start;
 }
 .day-memo > button:not(.button-icon) {
@@ -200,14 +199,6 @@ main:has(.day-slides) {
   white-space: pre-wrap;
   word-break: auto-phrase;
   cursor: pointer;
-}
-.day-memo > p {
-  flex: 0 0 100%;
-  margin: 0;
-  font-size: var(--text-note);
-}
-.day-memo > p:empty {
-  display: none;
 }
 .day-none {
   color: var(--muted-foreground);

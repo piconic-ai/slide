@@ -111,12 +111,6 @@ export const slideNotesStyle = html`<style>
     margin: 0;
     white-space: pre-wrap;
   }
-  .papers [role='status'] {
-    font-size: var(--text-note);
-  }
-  .papers [role='status']:empty {
-    display: none;
-  }
   /* Its menu, at the upper right. The words keep off it also where it is not there,
      so they do not move as the page turns. */
   .papers .button-icon {

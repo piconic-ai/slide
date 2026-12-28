@@ -1,6 +1,8 @@
 import { createRoot } from '@barefootjs/client'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { NoteUndoToast } from './NoteUndoToast'
+
+vi.mock('../src/sticky-notes/note-said-client')
 
 test.each([
   ['ja', '付箋を削除しました', '元に戻す', '付箋を削除できませんでした。'],

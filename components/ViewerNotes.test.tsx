@@ -113,7 +113,6 @@ test('F48-AC112, F48-AC114: Given the place for the notes, When the page starts,
       notes: expect.any(Function),
       view: expect.any(Function),
       writing: expect.any(Function),
-      said: expect.any(Function),
     },
   )
   await Promise.resolve()
@@ -167,7 +166,6 @@ function one(given: Partial<Parameters<typeof ViewerNote>[0]> = {}) {
       isHere: false,
       page: 4,
       href: '/@owner/talk/4',
-      said: '',
       onGo,
       onAct,
       ...given,

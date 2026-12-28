@@ -350,7 +350,7 @@ test('F48-AC114, F48-AC119, F48-AC122, F48-AC137: Given notes on many pages, or 
   })
 }, 60_000)
 
-test('F48-AC116, F48-AC117, F48-AC118, F48-AC119, F48-AC120: Given the note of the page in view, When it is marked, copied, edited and deleted from its menu, Then each is done, with the focus where one goes on, and the marker is still there after a reload', async () => {
+test('F48-AC116, F48-AC117, F48-AC118, F48-AC119, F48-AC120, F48-AC146: Given the note of the page in view, When it is marked, copied, edited and deleted from its menu, Then each is done, with the focus where one goes on, and the marker is still there after a reload', async () => {
   await withPage('noted/3', [1280, 720], async (page) => {
     await expect.poll(() => label(page)).toBe('3 / 24')
     const menu = here(page).getByRole('button', { name: '付箋の操作' })
@@ -389,8 +389,12 @@ test('F48-AC116, F48-AC117, F48-AC118, F48-AC119, F48-AC120: Given the note of t
         navigator.clipboard.writeText = async (text) =>
           void Object.assign(window, { copied: text })
       })
+    const size = await box(here(page))
     await choose('コピー')
-    await here(page).getByText('コピーしました').waitFor()
+    const toast = page.locator('.note-undo-toast:not(.of-draft)')
+    await expect.poll(() => toast.innerText()).toBe('コピーしました')
+    // It is not said in the note, which has the size and the place that it had.
+    expect(await box(here(page))).toEqual(size)
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
       `${await marked.innerText()}\n— 猫の首輪に、加速度センサー 3 ページ ${TEST_ORIGIN}/@owner/noted/3`,
     )

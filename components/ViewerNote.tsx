@@ -24,8 +24,6 @@ export function ViewerNote(props: {
   /** The page it is on, and where that is; null for a note that is on none. */
   page: number | null
   href: string | null
-  /** What came of the last thing that was done with it. */
-  said: string
   onGo: (page: number) => void
   onAct: (what: NoteAct) => void
 }) {
@@ -51,7 +49,6 @@ export function ViewerNote(props: {
           {props.text || t.noMemo}
         </span>
       </p>
-      <p role="status">{props.said}</p>
       <DropdownMenuTrigger
         menu={menu}
         className="button-icon"
