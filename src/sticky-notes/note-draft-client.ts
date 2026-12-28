@@ -81,8 +81,8 @@ export function connectDraft(
     const draft = readDraft(key)
     if (draft?.of === reader) show.resume(draft.sheet, draft.text)
   }
-  /** The reader has left, and somebody else may be there, whose drafts stay. */
-  function leave(next?: string) {
+  /** The reader has left. Of the drafts in the tab only those of who is there stay. */
+  function leave(next: string) {
     if (isOver) return
     isOver = true
     clearTab(next)
@@ -91,12 +91,13 @@ export function connectDraft(
   // In another tab they sign out, or somebody else signs in.
   const elsewhere = ({ key: changed }: StorageEvent) => {
     const now = hintedLogin()
-    if (changed === LEFT) leave()
+    if (changed === LEFT) leave(reader)
     else if (changed === HINT && now !== null && now !== reader) leave(now)
   }
   // Nothing of that is heard by a page that the browser keeps for the way back.
   const back = ({ persisted }: PageTransitionEvent) => {
-    if (persisted && leftAt() > since) leave()
+    // What they wrote since they are back, for other slides, stays.
+    if (persisted && leftAt() > since) leave(reader)
   }
   window.addEventListener('storage', elsewhere)
   window.addEventListener('pageshow', back)
