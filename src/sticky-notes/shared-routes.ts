@@ -4,7 +4,7 @@ import { deckSlugSchema } from '../decks/deck-id'
 import { handleSchema } from '../share/handle'
 import { readSharedDeployment } from '../share/store'
 import { isOwnOrigin } from '../uploads/start-request'
-import { stickyNoteViewSchema } from './note'
+import { stickyNoteViewSchema, type StickyNoteView } from './note'
 
 export const ownOrigin: MiddlewareHandler = async (c, next) => {
   if (!isOwnOrigin(c.req.header('origin'), c.req.url))
@@ -45,6 +45,13 @@ export async function publicDeck(
 export const notFound = { error: 'Not found' }
 
 export const invalid = { error: 'Invalid sticky note request' }
+
+/**
+ * A memo that was written on another page of the reader stays, and comes back, for both
+ * to be seen (F48-AC140). To send the same twice is no such thing: an answer may be lost.
+ */
+export const statusOf = (note: StickyNoteView, memo: string | undefined) =>
+  memo === undefined || note.note === memo ? 200 : 409
 
 export const now = () => Math.floor(Date.now() / 1000)
 

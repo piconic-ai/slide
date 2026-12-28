@@ -16,17 +16,22 @@ const noteOf = (note: string, id = 'a'): ViewerNote => ({
 
 const idOf = (sheet: OpenSheet) => (sheet.kind === 'edit' ? sheet.id : 'new')
 
-/** The card open on page nine, over a service that keeps what it is sent. */
+/**
+ * The card open on page nine, over a service that keeps what it is sent, but for a memo
+ * that another tab has written.
+ */
 function card(there?: ViewerNote) {
   let text = ''
   const removed = new Set<string>()
   /** The notes beside the slides. */
   const beside = new Map(there && [[there.id, there]])
   const save = vi.fn(
-    async (sheet: OpenSheet, note: string): Promise<SheetResult> => ({
-      kind: 'saved',
-      note: noteOf(note, idOf(sheet)),
-    }),
+    async (sheet: OpenSheet, note: string): Promise<SheetResult> => {
+      const now = sheet.kind === 'edit' ? beside.get(sheet.id) : undefined
+      return now && sheet.kind === 'edit' && now.note !== sheet.was
+        ? { kind: 'there', note: now }
+        : { kind: 'saved', note: noteOf(note, idOf(sheet)) }
+    },
   )
   const deps = {
     memo: {
@@ -42,8 +47,11 @@ function card(there?: ViewerNote) {
     ),
     now: (id: string) => beside.get(id),
     save,
-    remove: vi.fn(async (_note: ViewerNote) => true),
+    remove: vi.fn(async (_note: ViewerNote): Promise<SheetResult> => ({
+      kind: 'gone',
+    })),
     saved: vi.fn((note: ViewerNote) => void beside.set(note.id, note)),
+    found: vi.fn((note: ViewerNote) => void beside.set(note.id, note)),
     gone: vi.fn(),
     login: vi.fn(),
     say: vi.fn(),
@@ -132,6 +140,7 @@ test('F48-AC124: Given a memo that is kept, When it is emptied, Then its note is
   c.write('  ')
   await c.keep()
   expect(c.deps.remove).toHaveBeenCalledExactlyOnceWith(noteOf('Memo'))
+  expect(c.deps.gone).toHaveBeenCalledExactlyOnceWith('a')
   expect(c.deps.save).not.toHaveBeenCalled()
   expect(c.says()).toBe('savedShort')
   c.write('Other')
@@ -139,10 +148,62 @@ test('F48-AC124: Given a memo that is kept, When it is emptied, Then its note is
   expect(c.sent()).toEqual([['new', 'Other']])
 })
 
-test('F48-AC124: Given a memo that cannot be emptied, When one empties it, Then the card says so once, and its note is still the one that is written on', async () => {
+test('F48-AC124: Given a memo that is emptied to be written anew, When one thinks about it for a while, Then it is still the same note', async () => {
   const c = card(noteOf('Memo'))
-  c.deps.remove.mockResolvedValueOnce(false)
   c.write('')
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(c.deps.remove).not.toHaveBeenCalled()
+  c.write('Anew')
+  await vi.advanceTimersByTimeAsync(700)
+  expect(c.sent()).toEqual([['a', 'Anew']])
+})
+
+test('F48-AC124: Given a memo that is on its way, When it is emptied before the answer, Then its note is there until one leaves the card', async () => {
+  const c = card(noteOf('Memo'))
+  const answer = Promise.withResolvers<SheetResult>()
+  c.deps.save.mockReturnValueOnce(answer.promise)
+  c.write('Memo, and')
+  await vi.advanceTimersByTimeAsync(700)
+  c.write('')
+  answer.resolve({ kind: 'saved', note: noteOf('Memo, and') })
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(c.deps.remove).not.toHaveBeenCalled()
+  expect(c.says()).toBeNull()
+  await c.keep()
+  expect(c.deps.remove).toHaveBeenCalledExactlyOnceWith(noteOf('Memo, and'))
+})
+
+test('F48-AC140: Given a memo that another tab has written on, When the card is left with none, Then that one is on the card, before what was written meanwhile, and its note stays', async () => {
+  const c = card(noteOf('Memo'))
+  /** The service has another memo by now. */
+  const refuse = (note: string) => {
+    c.write('')
+    c.elsewhere('a', note)
+    const answer = Promise.withResolvers<SheetResult>()
+    c.deps.remove.mockReturnValueOnce(answer.promise)
+    const left = c.keep()
+    return () => {
+      answer.resolve({ kind: 'there', note: noteOf(note) })
+      return left
+    }
+  }
+  await refuse('Of another tab')()
+  expect(c.text()).toBe('Of another tab')
+  // The notes beside the slides may not know of it.
+  expect(c.deps.found).toHaveBeenCalledExactlyOnceWith(noteOf('Of another tab'))
+  expect(c.sent()).toEqual([])
+  const answer = refuse('Once more')
+  c.write('And here')
+  await answer()
+  expect(c.sent()).toEqual([['a', 'Once more\nAnd here']])
+  expect(c.deps.gone).not.toHaveBeenCalled()
+})
+
+test('F48-AC124: Given a memo that cannot be emptied, When one leaves it so, Then the card says so once, and its note is still the one that is written on', async () => {
+  const c = card(noteOf('Memo'))
+  c.deps.remove.mockResolvedValueOnce({ kind: 'failed' })
+  c.write('')
+  await c.keep()
   await vi.advanceTimersByTimeAsync(5000)
   expect(c.deps.remove).toHaveBeenCalledOnce()
   expect(c.says()).toBe('changeError')
@@ -153,13 +214,13 @@ test('F48-AC124: Given a memo that cannot be emptied, When one empties it, Then 
 
 test('F48-AC124: Given a memo that is being emptied, When the card is out over another page and the deletion fails, Then what is written there goes to its own note', async () => {
   const c = card(noteOf('Memo'))
-  const answer = Promise.withResolvers<boolean>()
+  const answer = Promise.withResolvers<SheetResult>()
   c.deps.remove.mockReturnValueOnce(answer.promise)
   c.write('')
   const emptied = c.keep()
   c.deps.there.mockReturnValueOnce(undefined)
   c.open(10)
-  answer.resolve(false)
+  answer.resolve({ kind: 'failed' })
   await emptied
   c.write('Of ten')
   await c.keep()
@@ -259,16 +320,62 @@ test('F48-AC119: Given a note that was deleted beside the slides and had back, W
   expect(c.deps.save).not.toHaveBeenCalled()
 })
 
-test('F48-AC119: Given a note that was deleted beside the slides, When another tab writes on it before it is had back, Then the card has it as it is there', async () => {
+test('F48-AC119, F48-AC140: Given a note that was deleted beside the slides, When another tab writes on it before it is had back, Then the card has it as it is there, and after that what was written here and not kept', async () => {
+  const kept = card(noteOf('Memo'))
+  const changed = card(noteOf('Memo'))
+  changed.write('Memo, changed')
+  for (const c of [kept, changed]) {
+    c.beside('a', true)
+    c.elsewhere('a', 'Of another tab')
+    expect(c.text()).toBe('')
+    c.beside('a', false)
+    await c.keep()
+  }
+  expect(kept.text()).toBe('Of another tab')
+  expect(kept.deps.save).not.toHaveBeenCalled()
+  expect(changed.text()).toBe('Of another tab\nMemo, changed')
+  expect(changed.sent()).toEqual([
+    ['a', 'Memo, changed'],
+    ['a', 'Of another tab\nMemo, changed'],
+  ])
+})
+
+test('F48-AC119: Given a memo that was emptied, When its note is deleted beside the slides before that is kept, and had back, Then the card has it as it was', async () => {
   const c = card(noteOf('Memo'))
-  c.write('Memo, changed')
+  c.write('')
   c.beside('a', true)
-  c.elsewhere('a', 'Of another tab')
-  expect(c.text()).toBe('')
   c.beside('a', false)
-  expect(c.text()).toBe('Of another tab')
-  await c.close()
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(c.text()).toBe('Memo')
+  expect(c.deps.remove).not.toHaveBeenCalled()
+})
+
+test('F48-AC140: Given a new memo whose answer was lost, When its note was deleted elsewhere before one writes on, Then the card says so, and makes a new one with the next letter', async () => {
+  const c = card()
+  c.deps.save.mockResolvedValueOnce({ kind: 'gone' })
+  c.write('Memo')
+  await c.keep()
+  expect(c.says()).toBe('gone')
+  expect(c.deps.gone).not.toHaveBeenCalled()
+  c.write('Memo!')
+  await c.keep()
+  expect(c.sent().at(-1)).toEqual(['new', 'Memo!'])
+})
+
+test('F48-AC140: Given a memo that does not fit, When another tab writes on its note, and that is deleted beside the slides and had back, Then all that was written is still on the card, and goes with the other once it fits', async () => {
+  const c = card(noteOf('Memo'))
+  c.write('a'.repeat(301))
+  await c.keep()
+  c.elsewhere('a', 'Of another tab')
+  c.beside('a', true)
+  c.beside('a', false)
+  await c.keep()
+  expect(c.text()).toBe('a'.repeat(301))
+  expect(c.says()).toBe('tooLong')
   expect(c.deps.save).not.toHaveBeenCalled()
+  c.write('Short')
+  await c.keep()
+  expect(c.text()).toBe('Of another tab\nShort')
 })
 
 test('F48-AC124: Given a memo that is not kept yet, or on its way, When its note is another one by now, Then what is written stays on the card', async () => {

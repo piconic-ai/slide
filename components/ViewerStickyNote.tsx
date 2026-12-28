@@ -13,6 +13,7 @@ import {
   noteThere,
   sends,
   tellGone,
+  tellNote,
   tellWriting,
 } from '../src/sticky-notes/note-sheet-client'
 import {
@@ -136,17 +137,15 @@ export function ViewerStickyNote(props: {
     save: (open, text) =>
       keepNote(
         { endpoint: props.endpoint, externalKey: props.externalKey },
-        viewer(),
         pendingDeletes(deleteStickyNote),
         open,
         text,
       ),
     saved(note) {
       setSaid(t.savedShort)
-      viewer()?.dispatchEvent(
-        new CustomEvent('sticky-note-saved', { detail: { note } }),
-      )
+      tellNote(viewer(), note)
     },
+    found: (note) => void tellNote(viewer(), note),
     gone: (id) => void tellGone(viewer(), id),
     login: () =>
       location.assign(

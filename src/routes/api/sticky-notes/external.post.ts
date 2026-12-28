@@ -11,6 +11,7 @@ import {
   invalid,
   notFound,
   now,
+  statusOf,
 } from '../../../sticky-notes/shared-routes'
 
 export default defineHandler({ response: createdNoteSchema })(
@@ -41,7 +42,7 @@ export default defineHandler({ response: createdNoteSchema })(
       body.data,
       now(),
     )
-    c.status(note.id === id ? 201 : 200)
+    c.status(note.id === id ? 201 : statusOf(note, body.data.note))
     return { note }
   },
 )

@@ -137,6 +137,41 @@ test('F48-AC120: Given a note, when its owner draws the marker and takes it away
   }
 })
 
+test.each([3, null])(
+  'F48-AC140: Given a memo that another page has written on page %s, when one is stuck there or changes the one of before, then the first stays and comes back, and to send the same twice is no conflict',
+  async (page) => {
+    const note = await create(page)
+    const { id } = note
+    const send = async (method: string, path: string, body: unknown) => {
+      const response = await api(method, path, alice, JSON.stringify(body))
+      const answer = await response.json<{ note: StickyNoteView }>()
+      expect(answer.note.id).toBe(id)
+      return [response.status, answer.note.note]
+    }
+    const stick = (memo: string) => send('POST', slide, { page, note: memo })
+    const change = (memo: string, was?: string) =>
+      send('PATCH', '/' + id, { note: memo, was })
+    expect(await stick('another')).toEqual([409, 'private memo'])
+    expect(await stick('private memo')).toEqual([200, 'private memo'])
+    await expectList(slide, alice, [note])
+    expect(await change('newer', 'private memo')).toEqual([200, 'newer'])
+    expect(await change('older', 'private memo')).toEqual([409, 'newer'])
+    expect(await change('newer', 'private memo')).toEqual([200, 'newer'])
+    // A page from before this rule does not say what it changed.
+    expect(await change('last')).toEqual([200, 'last'])
+    // A memo that is emptied takes its note along, if it is still that one.
+    expect(await send('DELETE', '/' + id, { was: 'newer' })).toEqual([
+      409,
+      'last',
+    ])
+    const drop = (body?: string) => api('DELETE', '/' + id, alice, body)
+    for (const wrong of ['{', '[]', '{"was":1}', '{"note":"last"}'])
+      expect((await drop(wrong)).status).toBe(400)
+    expect((await drop('{"was":"last"}')).status).toBe(204)
+    expect((await drop('{"was":"last"}')).status).toBe(404)
+  },
+)
+
 test('F48-AC8: Given a public viewer, when a reader adds a note, then its public cache policy and visible slide stay the same', async () => {
   const viewer = () => fetchPath('/@bob/talk')
   const before = await viewer()
@@ -282,28 +317,6 @@ test('F48-AC27: Given two readers with notes, when the author deletes their slid
     )
   }
 })
-
-test.each([3, null])(
-  'F48-AC4: Given a note on page %s, when posting again, then the same note is updated',
-  async (page) => {
-    const original = await create(page)
-    const response = await api(
-      'POST',
-      slide,
-      alice,
-      JSON.stringify({ page, note: 'revised', color: 'green' }),
-    )
-    expect(response.status).toBe(200)
-    const { note } = await response.json<{ note: StickyNoteView }>()
-    expect(note).toEqual({
-      ...original,
-      note: 'revised',
-      color: 'green',
-      updatedAt: expect.any(Number),
-    })
-    await expectList(slide, alice, [note])
-  },
-)
 
 test('Given a new note whose body fails its schema, when it is sent, then the 400 names the field without echoing the value', async () => {
   const response = await api(

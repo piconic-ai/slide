@@ -11,6 +11,7 @@ import {
   publicDeck,
   notFound,
   now,
+  statusOf,
 } from '../../../../sticky-notes/shared-routes'
 
 // Trial of defineHandler (#1372): the request body and the response are
@@ -32,6 +33,6 @@ export default defineHandler({
     input: json,
     now: now(),
   })
-  c.status(note.id === id ? 201 : 200)
+  c.status(note.id === id ? 201 : statusOf(note, json.note))
   return { note }
 })

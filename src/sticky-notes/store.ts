@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { stickyNotes } from '../db/schema'
 import { normalizedUrlOf } from '../links/normalize'
@@ -18,42 +18,33 @@ type DeckSnapshot = {
 }
 
 /**
- * Adds a note, or changes the one this reader has there already, in one
- * statement. It names none of the indexes that keep one note a page, as Drizzle
- * would have it do: so it also runs on a database without them, and a later release
- * can drop them (F48-AC101).
+ * Adds a note, and gives the one that is on its page then. That is another one where the
+ * page had it already: nobody has seen its memo, and it stays (F48-AC140). It names none
+ * of the indexes that keep one note a page, so that a later release can drop them
+ * (F48-AC101).
  */
-async function saveNote(
+async function addNote(
   database: D1Database,
   values: typeof stickyNotes.$inferInsert,
 ) {
-  const row = await drizzle(database).get<
-    typeof stickyNotes.$inferSelect | undefined
-  >(sql`
-    INSERT INTO sticky_notes (
-      id, user_id, target_kind, deck_id, external_url, page, note, color,
-      slide_title, author_handle, slide_slug, created_at, updated_at
-    ) VALUES (
-      ${values.id}, ${values.user_id}, ${values.target_kind},
-      ${values.deck_id ?? null}, ${values.external_url ?? null},
-      ${values.page ?? null}, ${values.note}, ${values.color},
-      ${values.slide_title}, ${values.author_handle},
-      ${values.slide_slug ?? null}, ${values.created_at}, ${values.updated_at}
-    )
-    ON CONFLICT DO UPDATE SET
-      note = excluded.note,
-      color = excluded.color,
-      -- Refreshed like a new note's snapshot.
-      slide_title = excluded.slide_title,
-      author_handle = excluded.author_handle,
-      slide_slug = excluded.slide_slug,
-      updated_at = excluded.updated_at
-    WHERE user_id = excluded.user_id
-      AND deck_id IS excluded.deck_id
-      AND external_url IS excluded.external_url
-      AND page IS excluded.page
-    RETURNING *`)
-  if (!row) throw new Error('A sticky note was neither added nor changed')
+  const db = drizzle(database)
+  const [, [row]] = await db.batch([
+    db.insert(stickyNotes).values(values).onConflictDoNothing(),
+    db
+      .select()
+      .from(stickyNotes)
+      .where(
+        and(
+          eq(stickyNotes.user_id, values.user_id),
+          sql`${stickyNotes.deck_id} IS ${values.deck_id ?? null}`,
+          sql`${stickyNotes.external_url} IS ${values.external_url ?? null}`,
+          sql`${stickyNotes.page} IS ${values.page ?? null}`,
+        ),
+      )
+      .orderBy(desc(eq(stickyNotes.id, values.id)))
+      .limit(1),
+  ])
+  if (!row) throw new Error('A sticky note was neither added nor found')
   return toStickyNoteView(row)
 }
 
@@ -71,7 +62,7 @@ export async function createStickyNote(
     now: number
   },
 ) {
-  return saveNote(database, {
+  return addNote(database, {
     id,
     user_id: userId,
     target_kind: 'deck',
@@ -109,6 +100,10 @@ function ownedNote({ userId, id }: OwnedNote) {
   return and(eq(stickyNotes.user_id, userId), eq(stickyNotes.id, id))
 }
 
+/**
+ * Changes a note, and gives it as it is then; null where there is none. A memo that is
+ * not the one the reader changed was written on another page since, and stays (F48-AC140).
+ */
 export async function updateStickyNote(
   database: D1Database,
   {
@@ -119,26 +114,46 @@ export async function updateStickyNote(
   }: OwnedNote & { patch: UpdateStickyNote; now: number },
 ) {
   const { note, color, marked } = patch
-  const row = await drizzle(database)
-    .update(stickyNotes)
-    .set({
-      note,
-      color,
-      ...(marked !== undefined && { marked_at: marked ? now : null }),
-      // To draw the marker is not to edit the note.
-      ...((note ?? color) !== undefined && { updated_at: now }),
-    })
-    .where(ownedNote({ userId, id }))
-    .returning()
-    .get()
+  const known =
+    'was' in patch && patch.was !== undefined ? [patch.was, patch.note] : null
+  const mine = ownedNote({ userId, id })
+  const db = drizzle(database)
+  const [, [row]] = await db.batch([
+    db
+      .update(stickyNotes)
+      .set({
+        note,
+        color,
+        ...(marked !== undefined && { marked_at: marked ? now : null }),
+        // To draw the marker is not to edit the note.
+        ...((note ?? color) !== undefined && { updated_at: now }),
+      })
+      .where(known ? and(mine, inArray(stickyNotes.note, known)) : mine),
+    db.select().from(stickyNotes).where(mine),
+  ])
   return row ? toStickyNoteView(row) : null
 }
 
-export async function removeStickyNote(database: D1Database, owner: OwnedNote) {
-  const result = await drizzle(database)
-    .delete(stickyNotes)
-    .where(ownedNote(owner))
-  return result.meta.changes > 0
+/**
+ * Deletes a note, and gives what is there then: nothing, or the note with the memo that
+ * was written on another page since the one that the reader emptied (F48-AC140). Says
+ * whether there was any.
+ */
+export async function removeStickyNote(
+  database: D1Database,
+  owner: OwnedNote,
+  was?: string,
+) {
+  const mine = ownedNote(owner)
+  const db = drizzle(database)
+  const [{ meta }, [row]] = await db.batch([
+    db
+      .delete(stickyNotes)
+      .where(was === undefined ? mine : and(mine, eq(stickyNotes.note, was))),
+    db.select().from(stickyNotes).where(mine),
+  ])
+  if (row) return { kind: 'there', note: toStickyNoteView(row) } as const
+  return { kind: meta.changes > 0 ? 'deleted' : 'none' } as const
 }
 
 export async function createExternalNote(
@@ -149,7 +164,7 @@ export async function createExternalNote(
   input: Pick<CreateStickyNote, 'note' | 'color'>,
   now: number,
 ) {
-  return saveNote(database, {
+  return addNote(database, {
     id,
     user_id: userId,
     target_kind: 'external',
