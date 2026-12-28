@@ -1,7 +1,9 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { answerSettled } from './sticky-settle'
 import { bindEndCard } from './end-card-browser-client'
+import type { NoteAsked } from './notes-beside-client'
 import { deleteFixture } from './test-pending-delete'
+import type { ViewerNote } from './viewer-list'
 
 const view = () => ({
   setUrl: vi.fn(),
@@ -232,9 +234,15 @@ test('F48-AC124, F48-AC119: Given a signed-in reader on the last page, When they
   })
   const isRemoved = (id: string) => store.isPending(id) || gone.has(id)
   const told = vi.fn()
-  viewer.addEventListener('sticky-note-saved', (event) =>
-    told((event as CustomEvent).detail.note.note),
-  )
+  let beside: ViewerNote | undefined
+  viewer.addEventListener('sticky-note-saved', (event) => {
+    beside = (event as CustomEvent).detail.note
+    told(beside!.note)
+  })
+  viewer.addEventListener('sticky-note-ask', (event) => {
+    const { detail } = event as CustomEvent<NoteAsked>
+    if ('id' in detail && detail.id === beside?.id) detail.note = beside
+  })
   let open = false
   const seen = { ...view(), open: () => open }
   const card = bindEndCard(
