@@ -229,7 +229,6 @@ test.each([
       const received = page.waitForResponse(
         (response) => new URL(response.url()).pathname === target,
       )
-      // The end card carries its own follow link, hidden until it opens.
       await page.locator('a[href^="' + target + '?"]').click()
       expect((await received).status()).toBe(status)
       const url = new URL(page.url())
