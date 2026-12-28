@@ -94,7 +94,14 @@ test.each([
       expect(original).toMatchObject([
         { id: slug, createdAt: expect.any(Number) },
       ])
-      await beside.waitFor()
+      // On a phone they have a tab of their own, which a press before the page is awake
+      // does not choose.
+      const tab = page.getByRole('tab', { name: 'Notes', exact: true })
+      const seen = async () => {
+        if (width < 761 && !(await beside.isVisible())) await tab.click()
+        return beside.isVisible()
+      }
+      await expect.poll(seen).toBe(true)
       await removeBeside(page)
       await beside.waitFor({ state: 'detached' })
       await toast.waitFor()
