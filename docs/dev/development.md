@@ -111,7 +111,7 @@ cccc .
 
 `pnpm exec tsc --noEmit` は、`pnpm build` の最後に `cf workers types --no-include-runtime` が書く `.cloudflare/types/index.d.ts`(`Env` の型。`cloudflare.config.ts` から作る)を読む。このファイルは git に入れないので、`tsc` の前に `pnpm build` を動かす。`ctx.exports` の入口の名前の型は、設定ではなく `src/app/cached-entrypoints.ts` が、`src/app/worker-routes.ts` の export から導く。
 
-`pnpm lint` は、oxlint で、必ず誤りか無駄になる書き方(`correctness` の規則)を調べる。リポジトリ全体で 1 秒かからず、`pnpm build` は要らない。使っていない import などは `pnpm lint --fix` で直せる。使う規則と、外した規則の理由は、`.oxlintrc.jsonc` にある。引数を使わないことが意図なら、名前を `_` で始める。わざと規則を破る行には、`// oxlint-disable-next-line <規則> -- <英語の理由>` を直前に置く。要らなくなったこの指定も、指摘になる。
+`pnpm lint` は、oxlint で、必ず誤りか無駄になる書き方(`correctness` の規則)を調べる。リポジトリ全体で 1 秒かからず、`pnpm build` は要らない。使っていない import などは、`pnpm lint --fix --fix-suggestions` で消せる。1 回では消えきらないことがあるので、指摘がなくなるまで繰り返す。動作が変わる直し方も含むので、直したあとの差分を必ず読む。使う規則と、外した規則の理由は、`.oxlintrc.jsonc` にある。引数を使わないことが意図なら、名前を `_` で始める。わざと規則を破る行には、`// oxlint-disable-next-line <規則> -- <英語の理由>` を直前に置く。要らなくなったこの指定も、指摘になる。
 
 `pnpm format` で oxfmt による整形を行う。生成物とドキュメントは整形対象から除外している。ブラウザ回帰テストには Chromium が必要で、CI は `pnpm exec playwright install --with-deps chromium` で実行環境を用意する。共有 URL の viewer のテストは、`pnpm exec playwright install webkit firefox` の後に `BROWSER=webkit pnpm exec vitest run src/share/viewer.browser.test.ts`（`firefox` も同様）で他の engine でも動かせる。プロフィール画像をブラウザで縮めるテスト(`src/profile/picture-auto.browser.test.ts`)と、付箋のテスト(`src/share/notes-beside.browser.test.ts`、`src/share/delete-viewer.browser.test.ts`)も同じ方法で動かせる。CI は別の job で、両方の engine で、これらを動かす。
 
