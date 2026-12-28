@@ -218,8 +218,10 @@ export function ViewerStickyNote(props: {
           // It was kept after all, as the page was left.
           const isKept =
             noteThere(viewer(), left.page)?.note.trim() === text.trim()
-          if (isKept) draft?.write(null)
-          else controller.resume(left, text)
+          if (isKept) return draft?.write(null)
+          controller.resume(left, text)
+          // They may have told their page only after it was written.
+          controller.place(pageNow())
         },
         clear: controller.clear,
       },

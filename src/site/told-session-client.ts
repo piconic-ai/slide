@@ -1,7 +1,7 @@
 import type { SESSION_HINT_KEY } from './account-menu-client'
 import type { SessionView } from './session-view'
 
-const HINT: typeof SESSION_HINT_KEY = 'slide:session'
+export const HINT: typeof SESSION_HINT_KEY = 'slide:session'
 type Told = SessionView | null
 type Host = Window & { slideSession?: Promise<Told> }
 

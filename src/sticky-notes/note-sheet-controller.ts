@@ -64,6 +64,8 @@ export function createNoteSheet<Timer>(deps: {
 }) {
   let sheet: Sheet = AWAY
   let isSaving = false
+  /** Its reader is gone: what the service answers from then on is for nobody. */
+  let isCleared = false
   let given: { sheet: OpenSheet; text: string } | null = null
   let offer: Timer | undefined
 
@@ -136,10 +138,11 @@ export function createNoteSheet<Timer>(deps: {
     isSaving = true
     deps.showSaving(true)
     deps.showError(null)
+    isCleared = false
     const result = await deps.save(open, text)
     isSaving = false
     deps.showSaving(false)
-    answered(open, result)
+    if (!isCleared) answered(open, result)
   }
 
   return {
@@ -164,6 +167,7 @@ export function createNoteSheet<Timer>(deps: {
     },
     /** The reader is gone, and all that they had written here goes with them. */
     clear() {
+      isCleared = true
       withdraw()
       if (sheet.kind !== 'away') show(AWAY)
       deps.memo.set('')

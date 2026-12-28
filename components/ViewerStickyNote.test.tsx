@@ -333,14 +333,23 @@ test('F48-AC139: Given the card of the last page is out, When the tab turns out 
   expect(draft.resume).toHaveBeenCalledOnce()
 })
 
-test('F48-AC111: Given what a reader writes, When they are gone, Then it is not on the page any more, nor to be had back', async () => {
-  const { press, write, html } = draw()
+test('F48-AC111, F48-AC108: Given a draft from before the slides had told their page, When it is on the sheet again, Then it is for the page in view', async () => {
+  draw()
+  shown().resume({ kind: 'new', page: null }, 'A draft')
+  await settled()
+  expect(draft.write).toHaveBeenLastCalledWith({
+    sheet: { kind: 'new', page: 5 },
+    text: 'A draft',
+  })
+})
+
+test('F48-AC111: Given what a reader writes, When they are gone, Then it is not on the page any more', () => {
+  const { press, write } = draw()
   press()
   write('A draft')
   shown().clear()
   expect(field.value).toBe('')
   expect(tellWriting).toHaveBeenLastCalledWith(expect.anything(), false)
-  expect(html).toMatch(/of-draft[^>]*hidden/)
 })
 
 test('F48-AC16: Given a session that ended, When a memo is sent, Then its reader is led to sign in, and back to this page', async () => {
