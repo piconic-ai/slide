@@ -36,7 +36,7 @@ beforeAll(async () => {
   await applyMigrations(env.DB)
   await signIn(env)
   reader = await signIn(env, 'reader', { id: 'reader' })
-  for (const slug of ['noted', 'plain', 'blank']) {
+  for (const slug of ['noted', 'plain', 'blank', 'read']) {
     const id = await seedPublic(env.DB, slug, 1, '猫の首輪に、加速度センサー')
     await store(env, id, 'index.html', Buffer.from(handwritten))
   }
@@ -233,7 +233,7 @@ test('F48-AC112, F48-AC137, F48-AC115, F48-AC130, F03-AC268, F48-AC143: Given a 
     }
     // However long one stays on the last page, nothing comes over the slides.
     await page.clock.install()
-    await page.goto(TEST_ORIGIN + '/@owner/noted/24')
+    await page.goto(TEST_ORIGIN + '/@owner/read/24')
     await expect.poll(() => label(page)).toBe('24 / 24')
     await page.clock.runFor(60_000)
     const { x, y, width, height } = await box(page.locator('.stage'))
@@ -246,6 +246,10 @@ test('F48-AC112, F48-AC137, F48-AC115, F48-AC130, F03-AC268, F48-AC143: Given a 
     ).toBe('deck')
     // One writes there as on any other page.
     await bringOut(page)
+    await page.keyboard.type('終わりのメモ')
+    await page.keyboard.press('Enter')
+    const last = here(page).locator('.marker')
+    await expect.poll(() => last.allInnerTexts()).toEqual(['終わりのメモ'])
   })
 }, 60_000)
 
