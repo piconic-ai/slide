@@ -1900,6 +1900,64 @@ export const pageStyle = html`<style>
     background: var(--slide-reader);
     color: var(--slide-reader-ink);
   }
+  /* What a button is for, and its key, to the left of it (components/ui/tooltip). Only
+     where one can point at something without pressing it. */
+  .tooltip {
+    display: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    /* Along the lower edge: beside the button of the note, the row of the pages ends
+       right above it. */
+    .tooltip {
+      position: absolute;
+      right: calc(100% + 10px);
+      bottom: -2px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-sizing: border-box;
+      height: 34px;
+      padding: 0 17px;
+      border-radius: var(--radius-full);
+      background: var(--primary);
+      color: var(--primary-foreground);
+      font: 700 var(--text-note) / 1 var(--font-head);
+      white-space: nowrap;
+      visibility: hidden;
+      opacity: 0;
+      transform: translateX(8px);
+      transition:
+        opacity 0.1s,
+        transform 0.16s ease-out;
+      pointer-events: none;
+    }
+    .tooltip:has(> kbd:not([hidden])) {
+      padding-right: 6px;
+    }
+    .tooltip > kbd:not([hidden]) {
+      display: grid;
+      place-items: center;
+      box-sizing: border-box;
+      min-width: 24px;
+      height: 24px;
+      padding: 0 7px;
+      border-radius: 7px;
+      background: var(--background);
+      color: var(--foreground);
+      font: inherit;
+      font-weight: 800;
+    }
+    :is(:hover, :focus-visible) > .tooltip {
+      visibility: visible;
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tooltip {
+      transition: none;
+    }
+  }
   .note-undo-toast:not([hidden]) {
     position: fixed;
     z-index: 100;

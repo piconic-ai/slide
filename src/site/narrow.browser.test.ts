@@ -694,9 +694,12 @@ test.each([1280, 375])(
         '.viewer-actions summary:visible, .viewer-screens > button:visible, .viewer-screens .viewer-reading > button:visible, .sticky-trigger:visible',
       )
       .evaluateAll((elements) =>
-        elements.map(
-          (el) => el.getAttribute('aria-label') ?? el.textContent?.trim(),
-        ),
+        elements.map((el) => {
+          const copy = el.cloneNode(true) as Element
+          for (const part of copy.querySelectorAll('[aria-hidden]'))
+            part.remove()
+          return el.getAttribute('aria-label') ?? copy.textContent?.trim()
+        }),
       )
     // What is done with the slides stands with their author, before them.
     expect(order).toEqual([

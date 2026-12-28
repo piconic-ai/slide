@@ -1,0 +1,27 @@
+{
+  "name": "tooltip",
+  "title": "Tooltip",
+  "category": "overlay",
+  "description": "What something is for, and the key that does the same, beside it for one who points at it or comes to it with the keys. It is from the BarefootJS registry and drawn as DESIGN.md says: the stylesheet shows it, so it holds no state, and works before any script. It goes into the button that it is about, which has a name of its own for a screen reader. A page without state takes `./server`.",
+  "tags": [
+    "aria"
+  ],
+  "stateful": false,
+  "props": [],
+  "examples": [],
+  "accessibility": {
+    "ariaAttributes": [
+      "aria-hidden"
+    ],
+    "dataAttributes": []
+  },
+  "dependencies": {
+    "internal": [],
+    "external": []
+  },
+  "related": [
+    "hover-card",
+    "popover"
+  ],
+  "source": "components/ui/tooltip/index.tsx"
+}

@@ -1,0 +1,32 @@
+{
+  "name": "textarea",
+  "title": "Textarea",
+  "category": "input",
+  "description": "The field of many lines of a `'use client'` part, from the BarefootJS registry and drawn as DESIGN.md says. A page without state takes `./server`.",
+  "tags": [],
+  "stateful": false,
+  "props": [
+    {
+      "name": "className",
+      "type": "string",
+      "required": false,
+      "description": ""
+    }
+  ],
+  "examples": [],
+  "accessibility": {
+    "ariaAttributes": [],
+    "dataAttributes": []
+  },
+  "dependencies": {
+    "internal": [
+      "field"
+    ],
+    "external": []
+  },
+  "related": [
+    "input",
+    "label"
+  ],
+  "source": "components/ui/textarea/index.tsx"
+}

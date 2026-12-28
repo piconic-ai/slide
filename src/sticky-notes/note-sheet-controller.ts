@@ -158,7 +158,7 @@ export function createNoteSheet<Timer>(deps: {
     if (!isCleared) answered(open, result)
   }
 
-  /** The sheet comes out, or is where one goes on (F48-AC148). */
+  /** The sheet comes out, or is where one goes on (F48-AC152). */
   function bring() {
     if (sheet.kind !== 'away') return deps.memo.focus()
     take({ kind: 'new', page: deps.page(), id: deps.newId() }, '')

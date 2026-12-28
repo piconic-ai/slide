@@ -16,7 +16,7 @@ const isInSight = (button: HTMLElement) =>
   getComputedStyle(button).visibility === 'visible'
 
 /**
- * Hears the key that does what the button of the note does (F48-AC148): on the page,
+ * Hears the key that does what the button of the note does (F48-AC152): on the page,
  * and in its slides, which have the keyboard most of the time and pass the key on where
  * they have no use for it.
  */

@@ -4,6 +4,7 @@ import type { ViewerAuthorState } from '../follows/pages'
 import { MoreMenu } from '@/components/MoreMenu'
 import { NotesAway } from '@/components/NotesAway'
 import { StickyMark } from '@/components/StickyMark'
+import { PageTooltip } from '@/components/ui/tooltip/server'
 import { ViewerFullscreen } from '@/components/ViewerFullscreen'
 import { ViewerReading } from '@/components/ViewerReading'
 import { ViewerNotes } from '@/components/ViewerNotes'
@@ -265,7 +266,8 @@ export const viewerNote = (view: ViewerActionsView, lang: Lang) =>
           href={stickyLoginHref(view.slide)}
         >
           <StickyMark />
-          <span>{stickyText[lang].label}</span>
+          <span class="visually-hidden">{stickyText[lang].label}</span>
+          <PageTooltip words={stickyText[lang].toStick} />
         </a>
       ) : (
         <ViewerStickyNote

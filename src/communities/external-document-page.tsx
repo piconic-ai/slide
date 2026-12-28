@@ -2,6 +2,7 @@
 import { routeOf } from '@/zero/shared'
 import { NoteUndoToast } from '@/components/NoteUndoToast'
 import { StickyMark } from '@/components/StickyMark'
+import { PageTooltip } from '@/components/ui/tooltip/server'
 import { ViewerNotes } from '@/components/ViewerNotes'
 import { ViewerStickyNote } from '@/components/ViewerStickyNote'
 import type { ViewerNote } from '../sticky-notes/viewer-list'
@@ -172,7 +173,8 @@ function stickyControls(
           href={stickyLoginHref(slide)}
         >
           <StickyMark />
-          <span>{stickyText[lang].label}</span>
+          <span class="visually-hidden">{stickyText[lang].label}</span>
+          <PageTooltip words={stickyText[lang].toStick} />
         </a>
         {loginPrompt('sticky', slide, lang)}
       </>

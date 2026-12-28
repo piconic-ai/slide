@@ -253,10 +253,6 @@ export const slideNotesStyle = html`<style>
     display: none;
   }
   /* What the button does now: bring a sheet out, stick it, or keep what it says. */
-  .sticky-trigger > :is(.stick-mark, .keep-mark) {
-    width: 28px;
-    height: 28px;
-  }
   .sticky-trigger:not([data-sheet='new']) > .stick-mark,
   .sticky-trigger:not([data-sheet='edit']) > .keep-mark,
   .sticky-trigger:is([data-sheet='new'], [data-sheet='edit']) > .sticky-mark {
@@ -266,6 +262,9 @@ export const slideNotesStyle = html`<style>
     background: var(--primary);
     color: rgb(255 255 255 / 45%);
     cursor: default;
+  }
+  .sticky-trigger:disabled > .tooltip {
+    display: none;
   }
   /* What was given up on the sheet stands over what was deleted, where both can be
      had back. */
@@ -391,6 +390,10 @@ export const slideNotesStyle = html`<style>
     .slide-page[data-writing] .sticky-trigger {
       width: 62px;
       height: 62px;
+    }
+    /* The sheet is where it would be. */
+    .slide-page[data-writing] .sticky-trigger > .tooltip {
+      display: none;
     }
     .slide-page[data-writing] .papers {
       max-height: none;

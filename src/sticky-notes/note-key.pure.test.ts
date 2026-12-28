@@ -39,7 +39,7 @@ test.each([
   ['M with the command key', { metaKey: true }, false],
   ['M with the option key', { altKey: true, key: 'µ' }, false],
 ])(
-  'F48-AC148: Given %s, When it is pressed on the page or in the slides, Then both agree on whether it asks for a note',
+  'F48-AC152: Given %s, When it is pressed on the page or in the slides, Then both agree on whether it asks for a note',
   (_, given, isAsked) => {
     expect(asksForNote(key(given))).toBe(isAsked)
     expect(inSlides.asksForNote(key(given))).toBe(isAsked)
@@ -56,7 +56,7 @@ test.each([
   ['[role="menu"]', true],
   ['section', false],
 ])(
-  'F48-AC148: Given a key that is pressed in the slides within %s, When it is told whose it is, Then that of a field or of something open is theirs: %s',
+  'F48-AC152: Given a key that is pressed in the slides within %s, When it is told whose it is, Then that of a field or of something open is theirs: %s',
   (around, isTheirs) => {
     const closest = (selector: string) =>
       selector.split(', ').includes(around) ? {} : null
