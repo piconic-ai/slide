@@ -4,6 +4,7 @@ import { createEffect, createSignal, onCleanup } from '@barefootjs/client'
 import type { Lang } from '../src/site/i18n'
 import { deleteStickyNote } from '../src/sticky-notes/delete-client'
 import type { NoteSaid } from '../src/sticky-notes/note-actions-client'
+import { areAway, watchAway } from '../src/sticky-notes/notes-away-client'
 import {
   bringIntoView,
   connectNotes,
@@ -31,6 +32,8 @@ export function ViewerNotes(props: {
   /** The page they open on. */
   page: number | null
   first: Note[]
+  /** Whether the page has a menu to put them away with (F48-AC122). */
+  canPutAway: boolean
   endpoint: string
   externalKey?: string
 }) {
@@ -45,7 +48,8 @@ export function ViewerNotes(props: {
   )
   const [isCovered, setCovered] = createSignal(false)
   const [isWriting, setWriting] = createSignal(false)
-  const [isOut, setOut] = createSignal(props.first.length > 0)
+  const [isAway, setAway] = createSignal(props.canPutAway && areAway())
+  const [isOut, setOut] = createSignal(props.first.length > 0 && !isAway())
   const hrefOf = (page: number | null) =>
     props.slide === null || page === null ? null : props.slide + '/' + page
   const wordsOf = (id: string) => {
@@ -54,6 +58,7 @@ export function ViewerNotes(props: {
   }
   let list: HTMLElement | undefined
   let connection: ReturnType<typeof connectNotes> | undefined
+  let unwatch: (() => void) | undefined
   let isDrawn = false
   const mount = (element: HTMLElement) => {
     list = element
@@ -77,13 +82,20 @@ export function ViewerNotes(props: {
         said: setSaid,
       },
     )
+    if (props.canPutAway)
+      unwatch = watchAway(({ isAway: next, isAsked }) => {
+        setAway(next)
+        // Also where the card of the last page lies over the slides.
+        if (isAsked) setOut(needed())
+      })
   }
+  /** Room for the notes, unless they are put away, and for the sheet (F48-AC137). */
+  const needed = () => (notes().length > 0 && !isAway()) || isWriting()
   const go = (page: number) => connection?.go(page)
   createEffect(() => {
-    // For the sheet, too (F48-AC137).
-    const needed = notes().length > 0 || isWriting()
+    const next = needed()
     // The slides stay as they are under a card that one writes on (F48-AC136).
-    if (!isCovered()) setOut(needed)
+    if (!isCovered()) setOut(next)
   })
   createEffect(() => {
     const out = isOut()
@@ -97,12 +109,15 @@ export function ViewerNotes(props: {
       isDrawn = true
     })
   })
-  onCleanup(() => connection?.dispose())
+  onCleanup(() => {
+    connection?.dispose()
+    unwatch?.()
+  })
   return (
     <ul
       className="papers"
       aria-label={t.yours}
-      hidden={!isOut() || notes().length === 0}
+      hidden={!isOut() || isAway() || notes().length === 0}
       ref={mount}
     >
       {notes().map((note) => (

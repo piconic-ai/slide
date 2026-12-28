@@ -1,5 +1,6 @@
 import { pixelsOf } from './opened-picture-read'
 import type { SHOWN_MESSAGE } from '../pages/script'
+import type { NOTES_AWAY } from '../sticky-notes/notes-away'
 import type {
   OPENED_SLIDE,
   OpenedSlide,
@@ -17,6 +18,7 @@ const KEY: typeof OPENED_SLIDE = 'opened-slide'
 const WIDTH: typeof PICTURE_WIDTH = 480
 const HEIGHT: typeof PICTURE_HEIGHT = 270
 const SHOWN: typeof SHOWN_MESSAGE = 'slide:shown'
+const AWAY: typeof NOTES_AWAY = 'notes-away'
 
 /**
  * After so long the frame shows whatever it has: slides that load something
@@ -91,18 +93,37 @@ function stand(cover: HTMLElement, frame: HTMLIFrameElement) {
   setTimeout(there, LONGEST_MS[frame.id === 'deck' ? 'slides' : 'player'])
 }
 
-const cover = coverHere()
-if (cover && document.readyState === 'loading') {
-  // The page is read on from here. The frame gets its cover as it comes, before
-  // the browser draws either.
+/** The reader has put their notes away: the slides make no room for them (F48-AC122). */
+function areAway() {
+  try {
+    return localStorage.getItem(AWAY) !== null
+  } catch {
+    return false
+  }
+}
+
+/** Does it with the first element that there is of a kind, as the page is read on. */
+function asItComes(selector: string, act: (element: Element) => void) {
   const reading = new MutationObserver(() => {
-    const frame = document.querySelector<HTMLIFrameElement>(
-      '.slide-page > .stage > iframe',
-    )
-    if (!frame) return
+    const element = document.querySelector(selector)
+    if (!element) return
     reading.disconnect()
-    stand(cover, frame)
+    act(element)
   })
   reading.observe(document, { childList: true, subtree: true })
   document.addEventListener('DOMContentLoaded', () => reading.disconnect())
+}
+
+const cover = coverHere()
+if (document.readyState === 'loading') {
+  // The page is read on from here, and the browser draws none of it before that.
+  if (cover)
+    asItComes('.slide-page > .stage > iframe', (frame) =>
+      stand(cover, frame as HTMLIFrameElement),
+    )
+  if (areAway())
+    asItComes('.slide-page', (page) => {
+      if (page.getAttribute('data-notes') === '')
+        page.removeAttribute('data-notes')
+    })
 }

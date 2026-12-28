@@ -45,6 +45,7 @@ export function ActivitySlide(props: {
     <li
       className="day-slide"
       data-colours={props.shown.colours}
+      data-leads-to-notes={notes.length > 0 ? '' : undefined}
       hidden={notes.length > 0 && removed() === notes.length}
     >
       {props.shown.slide.kind === 'open' ? (

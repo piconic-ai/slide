@@ -1,5 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import type { Child } from 'hono/jsx'
+import { NOTES_STAY } from '../sticky-notes/notes-away'
 import { CURVE_STEPS } from './slide-page-style'
 
 /**
@@ -24,6 +25,8 @@ export const slidePageFrame = (
     head: Child
     /** Whether there is any of that, which the slides make room for. */
     hasNotes?: boolean
+    /** Whether they can be put away: the page has a menu ⋯ for it (F48-AC122). */
+    canPutAway?: boolean
     /** The description, the links and the article. */
     words: Child
     /** Other slides. */
@@ -32,7 +35,9 @@ export const slidePageFrame = (
 ) => (
   <div
     class="viewer-layout slide-page"
-    data-notes={parts.hasNotes ? '' : undefined}
+    data-notes={
+      parts.hasNotes ? (parts.canPutAway ? '' : NOTES_STAY) : undefined
+    }
   >
     <div class="slide-discs" aria-hidden="true"></div>
     {parts.author}

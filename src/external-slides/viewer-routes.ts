@@ -210,6 +210,7 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
       colours: deckColours({ id: doc.key, colours: doc.colours }),
       upload: 'none',
       opened: 'slide',
+      hasNotes: Boolean(view.sticky?.notes?.length),
       head: html`${view.head ?? ''}${
         doc.description
           ? html`<meta name="description" content="${doc.description}" />

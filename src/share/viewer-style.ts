@@ -717,6 +717,14 @@ export const viewerStyle = html`<style>
     align-items: center;
     white-space: nowrap;
   }
+  /* In line with the links under it. */
+  .notes-away > button {
+    justify-content: flex-start;
+  }
+  /* The author of slides on another site has nothing else in it. */
+  .more-menu:has(.notes-away[hidden]:only-child) {
+    display: none;
+  }
   /* Beside the state, the action must read as something to press. */
   .action-menu [data-mute-status] {
     padding-left: 12px;

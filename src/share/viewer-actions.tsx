@@ -2,6 +2,7 @@
 import type { Child } from 'hono/jsx'
 import type { ViewerAuthorState } from '../follows/pages'
 import { MoreMenu } from '@/components/MoreMenu'
+import { NotesAway } from '@/components/NotesAway'
 import { StickyMark } from '@/components/StickyMark'
 import { ViewerFullscreen } from '@/components/ViewerFullscreen'
 import { ViewerReading } from '@/components/ViewerReading'
@@ -80,6 +81,8 @@ export type ViewerActionsView = Readonly<{
   stickySlug?: string | undefined
   /** Whom the page is made for; null for a guest. */
   reader: string | null
+  /** Whether the reader has notes on them. */
+  hasNotes?: boolean
   controls: ViewerAuthorState
   previewLaunch?: import('./reading-launch-client').ReadingPreviewLaunch
   /** Slides not yet public have no sharing or reporting. */
@@ -132,11 +135,18 @@ function blockMenuItem(view: ViewerActionsView, lang: Lang) {
 }
 
 /**
- * What a reader rarely needs: reporting the slides, muting or blocking their
- * author.
+ * What a reader rarely needs: putting their notes away, reporting the slides, muting
+ * or blocking their author.
  */
 const viewerMoreMenu = (view: ViewerActionsView, lang: Lang, mute: Child) => (
   <MoreMenu lang={lang}>
+    {view.stickySlug && view.controls !== 'signed-out' && (
+      <NotesAway
+        __instanceId="NotesAway_viewer"
+        lang={lang}
+        hasNotes={view.hasNotes ?? false}
+      />
+    )}
     <a
       data-slide-return=""
       data-login-prompt={view.controls === 'signed-out' ? 'report' : undefined}
@@ -233,6 +243,7 @@ export function viewerNotes(
       slide={new URL(view.shareUrl).pathname}
       page={reportedPage(view.slide)}
       first={[...notes]}
+      canPutAway={true}
       endpoint={routeOf('GET /api/sticky-notes/:handle/:slug', {
         params: { handle, slug },
       })}

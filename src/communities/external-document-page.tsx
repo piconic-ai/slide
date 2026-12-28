@@ -14,6 +14,7 @@ import type { EventCommunityView } from './community'
 import { communityCard, viewerLinkPage } from '../share/viewer-links-frame'
 import { ViewerShareMenu } from '@/components/ViewerShareMenu'
 import { MoreMenu } from '@/components/MoreMenu'
+import { NotesAway } from '@/components/NotesAway'
 import { slidePageFrame } from '../share/slide-page-frame'
 import { viewerEditLink } from '../share/viewer-actions'
 import {
@@ -90,15 +91,29 @@ const fallbackText = {
   },
 }
 
-function disputeMenu(path: string | undefined, lang: Lang) {
-  if (!path) return null
+/** Slides that only a community has listed have no menu, and their notes stay (F47-AC64). */
+const canPutAway = ({ author }: DocumentView) => 'handle' in author
+
+function moreMenu(view: DocumentView, lang: Lang) {
+  const { disputePath: path } = view
+  const notes = canPutAway(view) ? view.sticky?.notes : null
+  if (!path && !notes) return null
   return (
     <MoreMenu lang={lang}>
-      <a href={path}>
-        {lang === 'ja'
-          ? 'この資料の作者として異議を申し立てる'
-          : 'Dispute authorship of this document'}
-      </a>
+      {notes && (
+        <NotesAway
+          __instanceId="NotesAway_external"
+          lang={lang}
+          hasNotes={notes.length > 0}
+        />
+      )}
+      {path && (
+        <a href={path}>
+          {lang === 'ja'
+            ? 'この資料の作者として異議を申し立てる'
+            : 'Dispute authorship of this document'}
+        </a>
+      )}
     </MoreMenu>
   )
 }
@@ -192,7 +207,7 @@ function documentActions(view: DocumentView, lang: Lang) {
           lang={lang}
         />
       )}
-      {disputeMenu(view.disputePath, lang)}
+      {moreMenu(view, lang)}
     </div>
   )
 }
@@ -279,12 +294,14 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
                 slide={null}
                 page={null}
                 first={[...notes]}
+                canPutAway={canPutAway(view)}
                 {...notesOf(view)}
               />
             )}
           </>
         ),
         hasNotes: Boolean(notes?.length),
+        canPutAway: canPutAway(view),
         words: (
           <>
             {view.description && (

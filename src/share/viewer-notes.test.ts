@@ -62,7 +62,11 @@ test('F48-AC137, F48-AC8: Given a reader with notes on public slides, When they,
   const own = await view('/@owner/talk/2', reader)
   expect(own.headers.get('Cache-Control')).toContain('private, no-store')
   const page = await own.text()
-  expect(page).toMatch(/class="[^"]*slide-page"[^>]*data-notes/)
+  expect(page).toMatch(/class="[^"]*slide-page"[^>]*data-notes=""/)
+  // Those that were put away have no room from the first frame on (F48-AC122).
+  const early = /<script src="[^"]*opened-slide-[^"]*"><\/script>/
+  expect(page).toMatch(early)
+  expect(page).toMatch(/<div class="notes-away"(?![^>]*hidden)/)
   const [none, two, twelve] = page.match(/<li[^>]*class="paper".*?<\/li>/gs)!
   expect(none).toMatch(/data-here.*Memo on null/s)
   expect(two).toMatch(/data-here.*data-marked.*Memo on 2/s)
@@ -76,6 +80,8 @@ test('F48-AC137, F48-AC8: Given a reader with notes on public slides, When they,
     const html = await other.text()
     expect(html).not.toContain('data-notes')
     expect(html).not.toContain('Memo on')
+    expect(html).not.toMatch(early)
+    expect(/<div class="notes-away"[^>]*hidden/.test(html)).toBe(cookie !== '')
     // For the first note of who is signed in.
     expect(html.includes('class="papers"')).toBe(cookie !== '')
   }

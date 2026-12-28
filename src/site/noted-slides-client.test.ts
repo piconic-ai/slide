@@ -181,3 +181,14 @@ test('Given an answer that is no list of slides, When it comes, Then it is not k
   await learnNoted()
   expect(JSON.parse(sessionStorage.getItem(NOTED_SLIDES)!).slides).toEqual([])
 })
+
+test('F48-AC122: Given notes that are put away on this device, When a cover is pressed, Then the slides make no room for them, but where the page has no menu to bring them out', async () => {
+  const listed = '/view/slides.example.org/talk'
+  answering(['/@speaker/talk', listed])
+  await learnNoted()
+  localStorage.setItem('notes-away', '')
+  expect(isNoted('/@speaker/talk/3')).toBe(false)
+  expect(isNoted(listed)).toBe(true)
+  localStorage.removeItem('notes-away')
+  expect(isNoted('/@speaker/talk/3')).toBe(true)
+})

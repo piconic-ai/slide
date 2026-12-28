@@ -6,6 +6,7 @@ import {
   connectNotes,
   showPlace,
 } from '../src/sticky-notes/notes-beside-client'
+import { areAway, watchAway } from '../src/sticky-notes/notes-away-client'
 import { pendingDeletes } from '../src/sticky-notes/undo-store'
 import type { ViewerNote as Note } from '../src/sticky-notes/viewer-list'
 import { ViewerNote } from './ViewerNote'
@@ -13,6 +14,7 @@ import { ViewerNotes } from './ViewerNotes'
 
 vi.mock('../src/sticky-notes/notes-beside-client')
 vi.mock('../src/sticky-notes/undo-store')
+vi.mock('../src/sticky-notes/notes-away-client')
 beforeEach(() => vi.resetAllMocks())
 
 const noteOn = (page: number | null, given: Partial<Note> = {}): Note => ({
@@ -36,6 +38,7 @@ const draw = (
       slide: '/@owner/talk',
       page: 3,
       first,
+      canPutAway: true,
       endpoint: '/notes',
       ...given,
     }),
@@ -118,6 +121,40 @@ test('F48-AC112, F48-AC114: Given the place for the notes, When the page starts,
   expect(showPlace).toHaveBeenCalledExactlyOnceWith(list, true)
   // As it opens, the place itself sees to where its notes are.
   expect(bringIntoView).not.toHaveBeenCalled()
+})
+
+test('F48-AC122: Given notes that are put away on this device, When the slides open, Then there is no room for them, unless the page has no menu to bring them out with', async () => {
+  vi.mocked(areAway).mockReturnValue(true)
+  for (const [canPutAway, isOut] of [
+    [true, false],
+    [false, true],
+  ] as const) {
+    const place = draw([noteOn(3)], { canPutAway })
+    expect(/<ul[^>]*hidden/.test(String(place))).toBe(!isOut)
+    place.props.ref({})
+    await Promise.resolve()
+    expect(showPlace).toHaveBeenLastCalledWith({}, isOut)
+  }
+  expect(watchAway).toHaveBeenCalledOnce()
+})
+
+test('F48-AC122, F48-AC136: Given the card of the last page, When the notes are put away or brought out in the menu, Then their place follows at once, and where a note is stuck on the card only once that is away', async () => {
+  const place = draw([noteOn(3)])
+  place.props.ref({})
+  const { card } = vi.mocked(connectNotes).mock.lastCall![3]
+  const change = vi.mocked(watchAway).mock.lastCall![0]
+  card(true)
+  for (const isAway of [true, false, true]) {
+    change({ isAway, isAsked: true })
+    await Promise.resolve()
+    expect(showPlace).toHaveBeenLastCalledWith({}, !isAway)
+  }
+  change({ isAway: false, isAsked: false })
+  await Promise.resolve()
+  expect(showPlace).toHaveBeenLastCalledWith({}, false)
+  card(false)
+  await Promise.resolve()
+  expect(showPlace).toHaveBeenLastCalledWith({}, true)
 })
 
 /** One note by itself, and what a press on it or on its menu asks for. */

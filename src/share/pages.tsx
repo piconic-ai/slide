@@ -730,6 +730,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
     controls,
     reader: view.reader,
     stickySlug: publicDeck ? view.slug : undefined,
+    hasNotes: view.notes.length > 0,
     preview: launch !== null,
     previewLaunch,
   }
@@ -766,6 +767,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
           </>
         ),
         hasNotes: view.notes.length > 0,
+        canPutAway: true,
         words: viewerWords(view, lang, publicDeck),
         lists: (
           <>
@@ -793,6 +795,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
       colours: view.colours,
       upload: 'none',
       opened: 'slide',
+      hasNotes: view.notes.length > 0,
       head: viewerHead(name, deckUrl, view),
     },
   )

@@ -14,6 +14,8 @@ export const stickyText = messages({
         ? tabJa(pages[0])
         : pages.join('・') + ' ページの付箋へ',
     yours: 'あなたの付箋',
+    putAway: '付箋をしまう',
+    bringOut: '付箋を出す',
     marked: 'マーカー付き',
     edit: '編集',
     mark: 'マーカーを引く',
@@ -53,6 +55,8 @@ export const stickyText = messages({
         ? tabEn(pages[0])
         : 'To the notes on pages ' + pages.join(', '),
     yours: 'Your notes',
+    putAway: 'Put notes away',
+    bringOut: 'Show notes',
     marked: 'Marked',
     edit: 'Edit',
     mark: 'Add marker',
