@@ -32,13 +32,24 @@ export function connectNotesTab(
 export function showNotes(row: HTMLElement, isOut: boolean) {
   const page = pageOf(row)
   if (!page) return
-  const wereHeld = areAtEdge(heldSlides(page))
+  const held = heldSlides(page)
   page.toggleAttribute(NOTES_TAB, isOut)
   if (isOut) page.removeAttribute(AT_EDGE)
   const slides = page.querySelector('.stage')
-  if (isOut || !wereHeld || !slides) return
-  // No longer held at the upper edge of the window, they stay there.
-  page.setAttribute(AT_EDGE, '')
-  const { top } = slides.getBoundingClientRect()
-  window.scrollBy({ top, behavior: 'instant' })
+  if (isOut || !held || !slides) return
+  // No longer held at the upper edge of the window, the slides stay there. If the page
+  // was still on its way to the notes, and they were not there yet, it stops.
+  const wereAtEdge = areAtEdge(held)
+  page.toggleAttribute(AT_EDGE, wereAtEdge)
+  const at = window.scrollY
+  const stay = () => {
+    const { top } = slides.getBoundingClientRect()
+    const to = wereAtEdge ? window.scrollY + top : at
+    // Sent to where it is, a page that is on its way goes on in Firefox.
+    for (const place of [Math.abs(to - 1), to])
+      window.scrollTo({ top: place, behavior: 'instant' })
+  }
+  stay()
+  // Chrome lets a little of the way come after that.
+  requestAnimationFrame(stay)
 }

@@ -26,13 +26,17 @@ function page(top = -120, sticky = true) {
   const row = {
     closest: (selector: string) => (selector === '.viewer' ? viewer : element),
   } as unknown as HTMLElement
-  const scrollBy = vi.fn()
-  vi.stubGlobal('window', { scrollBy })
+  const scrollTo = vi.fn()
+  vi.stubGlobal('window', { scrollY: 300, scrollTo })
+  const frames: (() => void)[] = []
+  vi.stubGlobal('requestAnimationFrame', (draw: () => void) => {
+    frames.push(draw)
+  })
   vi.stubGlobal('getComputedStyle', () => ({
     gridTemplateRows: '80px 200px 52px',
     getPropertyValue: () => (held() ? '1' : ''),
   }))
-  return { row, viewer, attributes, scrollBy }
+  return { row, viewer, attributes, scrollTo, frames }
 }
 
 test('F48-AC162: Given the overview, When notes are chosen and then dismissed, Then data-notes-tab is added and removed', () => {
@@ -43,41 +47,52 @@ test('F48-AC162: Given the overview, When notes are chosen and then dismissed, T
   expect(attributes.has('data-notes-tab')).toBe(false)
 })
 
-test('F48-AC162: Given slides held at the upper edge, When the overview returns, Then the slides stay at the edge instantly, on a page that is long enough for as long as the overview is there', () => {
-  const { row, scrollBy, attributes } = page()
+test('F48-AC162: Given slides held at the upper edge, When the overview returns, Then the slides stay at the edge, also a frame later, on a page that is long enough for as long as the overview is there', () => {
+  const { row, scrollTo, frames, attributes } = page()
   showNotes(row, true)
-  expect(scrollBy).not.toHaveBeenCalled()
+  expect(scrollTo).not.toHaveBeenCalled()
   expect(attributes.has('data-at-edge')).toBe(false)
   showNotes(row, false)
+  // Sent from a pixel off, or Firefox would go on with a move that is under way.
+  const places = () => scrollTo.mock.calls.splice(0).map(([to]) => to)
+  const stay = [179, 180].map((top) => ({ top, behavior: 'instant' }))
+  expect(places()).toEqual(stay)
+  frames.splice(0).forEach((draw) => draw())
+  expect(places()).toEqual(stay)
   showNotes(row, false)
   expect(attributes.has('data-at-edge')).toBe(true)
-  expect(scrollBy).toHaveBeenCalledExactlyOnceWith({
-    top: -120,
-    behavior: 'instant',
-  })
+  expect(frames).toEqual([])
+  showNotes(row, true)
+  expect(attributes.has('data-at-edge')).toBe(false)
 })
 
-test.each([
-  ['slides below the upper edge', 50, true],
-  ['slides that are never held', -120, false],
-])(
-  'F48-AC162: Given %s, When the reader switches to notes and back, Then the page stays put',
-  (_, top, sticky) => {
-    const { row, scrollBy, attributes } = page(top, sticky)
-    showNotes(row, true)
-    showNotes(row, false)
-    expect(scrollBy).not.toHaveBeenCalled()
-    expect(attributes.size).toBe(0)
-  },
-)
+test('F48-AC162: Given a page on its way to the notes, When the overview returns before the slides are at the upper edge, Then it stops where it is', () => {
+  const { row, scrollTo, frames, attributes } = page(50)
+  showNotes(row, true)
+  showNotes(row, false)
+  frames.splice(0).forEach((draw) => draw())
+  expect(scrollTo.mock.calls.map(([to]) => to.top)).toEqual([
+    299, 300, 299, 300,
+  ])
+  expect(attributes.size).toBe(0)
+})
+
+test('F48-AC162: Given slides that are never held, When the reader switches to notes and back, Then the page stays put', () => {
+  const { row, scrollTo, frames, attributes } = page(-120, false)
+  showNotes(row, true)
+  showNotes(row, false)
+  expect(scrollTo).not.toHaveBeenCalled()
+  expect(frames).toEqual([])
+  expect(attributes.size).toBe(0)
+})
 
 test('F48-AC162: Given tabs outside a slide page, When the selection changes, Then nothing moves', () => {
   const row = { closest: () => null } as unknown as HTMLElement
-  const scrollBy = vi.fn()
-  vi.stubGlobal('window', { scrollBy })
+  const scrollTo = vi.fn()
+  vi.stubGlobal('window', { scrollTo })
   showNotes(row, true)
   showNotes(row, false)
-  expect(scrollBy).not.toHaveBeenCalled()
+  expect(scrollTo).not.toHaveBeenCalled()
 })
 
 test('F48-AC155: Given a day of the activity that led to the notes, or a note that is stuck, When the page hears of it, Then the notes are chosen, and it hears how many there are', () => {

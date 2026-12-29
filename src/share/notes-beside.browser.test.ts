@@ -199,6 +199,19 @@ async function expectReadable(page: Page) {
   await wear(own, false)
 }
 
+/** Waits until the page has not moved for some frames. */
+const expectStill = (page: Page) =>
+  expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const at = window.scrollY
+        for (let frame = 0; frame < 12; frame++)
+          await new Promise(requestAnimationFrame)
+        return window.scrollY === at
+      }),
+    )
+    .toBe(true)
+
 /** Moves the page by so much, at once. */
 const movePage = (page: Page, by: number) =>
   page.evaluate(
@@ -527,6 +540,7 @@ test('F48-AC153, F48-AC162, F48-AC160, F48-AC155, F48-AC157, F48-AC130: Given a 
     await expect.poll(async () => (await box(slides)).y).toBe(0)
     await expectReadable(page)
     await expectApart(page)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await expectWindowFilled(page)
 
     // As the words come back the slides stay, and the title is under them again.
@@ -536,11 +550,29 @@ test('F48-AC153, F48-AC162, F48-AC160, F48-AC155, F48-AC157, F48-AC130: Given a 
     )
     await about!.click()
     await expect.poll(() => words.isVisible()).toBe(true)
-    // Firefox may stop a pixel off, on Linux.
-    expect(Math.abs((await box(slides)).y)).toBeLessThanOrEqual(1)
+    expect((await box(slides)).y).toBeCloseTo(0, 0)
     expect((await box(page.locator('.viewer-title'))).y).toBeGreaterThan(
       await edge(),
     )
+    // Also from a page that is still on its way to the notes, before the slides are at
+    // the edge and after that. It goes no further.
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    for (const isThere of [false, true]) {
+      await movePage(page, -9999)
+      await page.evaluate(async (isThere) => {
+        const tabs = document.querySelectorAll<HTMLElement>('[role="tab"]')
+        const slides = document.querySelector('.stage')!
+        const isOnTheWay = () =>
+          isThere ? slides.getBoundingClientRect().top <= 0 : window.scrollY > 0
+        tabs[1]!.click()
+        while (!isOnTheWay()) await new Promise(requestAnimationFrame)
+        tabs[0]!.click()
+      }, isThere)
+      await expectStill(page)
+      const { y } = await box(slides)
+      if (isThere) expect(y).toBeCloseTo(0, 0)
+      else expect(y).toBeGreaterThan(-1)
+    }
     await own!.click()
     await expect.poll(() => isSeen(here(page))).toBe(true)
 
