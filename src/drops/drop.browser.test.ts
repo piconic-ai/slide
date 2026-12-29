@@ -1559,8 +1559,11 @@ test('F47-AC9, F47-AC10, F47-AC36, F47-AC51, F47-AC46, F47-AC61, F03-AC282: Give
           .last()
           .textContent(),
       ).toBe('@alice')
+      // Also in the menu, which is closed.
       expect(
-        await reader.page.getByRole('link', { name: '編集する' }).count(),
+        await reader.page
+          .getByRole('link', { name: '編集する', includeHidden: true })
+          .count(),
       ).toBe(0)
       await page.goto(TEST_ORIGIN + canonical)
       await page.getByLabel('そのほかの操作').click()
