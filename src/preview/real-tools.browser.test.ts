@@ -1222,21 +1222,24 @@ test.each([
 
 test('F03-AC190: Given the real output of reveal.js whose page 3 shows its lines one at a time, When the reader steps through them, Then the address stays at page 3 until the next page', async () => {
   await withPage(async (page) => {
+    // The slides may tell a page again that they have told.
+    const told: number[] = []
+    await page.exposeFunction('told', (n: number) => {
+      if (told.at(-1) !== n) told.push(n)
+    })
+    await page.addInitScript(() =>
+      addEventListener('message', ({ source, data }) => {
+        // Pages of theirs are in the article under them, and tell theirs too.
+        const slides = document.querySelector<HTMLIFrameElement>('iframe#deck')
+        if (data?.type === 'slide:page' && source === slides?.contentWindow)
+          (window as unknown as { told: (n: number) => void }).told(data.page)
+      }),
+    )
     await page.goto(`${TEST_ORIGIN}/@owner/revealjs-fragments/3`)
     const deck = page.frameLocator('iframe#deck')
     await expect
       .poll(() => revealShown(deck), { timeout: 20000 })
       .toContain('charlie')
-    const told: number[] = []
-    await page.exposeFunction('told', (n: number) => told.push(n))
-    await page.evaluate(() =>
-      addEventListener('message', (event) => {
-        if (event.data?.type === 'slide:page')
-          (window as unknown as { told: (n: number) => void }).told(
-            event.data.page,
-          )
-      }),
-    )
     for (const step of ['first-step', 'second-step']) {
       await pressInDeck(page, 'ArrowRight')
       await expect
@@ -1247,7 +1250,7 @@ test('F03-AC190: Given the real output of reveal.js whose page 3 shows its lines
       await new Promise((resolve) => setTimeout(resolve, 500))
       expect(addressOf(page)).toBe('/@owner/revealjs-fragments/3')
     }
-    expect(told).toEqual([])
+    expect(told).toEqual([3])
     await pressInDeck(page, 'ArrowRight')
     await expect
       .poll(() => revealShown(deck), { timeout: 20000 })
@@ -1255,7 +1258,7 @@ test('F03-AC190: Given the real output of reveal.js whose page 3 shows its lines
     await page.waitForURL(
       (url) => url.pathname === '/@owner/revealjs-fragments/4',
     )
-    expect(told).toEqual([4])
+    expect(told).toEqual([3, 4])
   })
 }, 60000)
 
