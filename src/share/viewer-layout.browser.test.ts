@@ -523,6 +523,81 @@ test('F03-AC272, F03-AC274: Given a screen that is not wide, When the viewer ope
   await close(page)
 }, 30_000)
 
+test('F03-AC281, F03-AC236: Given a screen that is not wide, When the viewer opens, Then the slides stand in the middle of the window, no farther down than leaves the disc of their author whole, also under a band, and the logo is on that disc', async () => {
+  const page = await openViewer('/@owner/talk', { width: 402, height: 714 })
+  const logo = page.locator('.site-header .brand')
+  // As the author's own page has it (F03-AC236): two lines on a phone.
+  const band = page.locator('.page > .viewer-notice')
+  const addBand = () =>
+    page
+      .locator('.slide-page')
+      .evaluate((part) =>
+        part.insertAdjacentHTML(
+          'beforebegin',
+          '<div class="viewer-notice"><p>いま見ているのは、まだ公開していない新しい版です。</p><form><button type="button">公開する</button></form></div>',
+        ),
+      )
+  for (const [width, height, where] of [
+    [402, 714, 'whole'],
+    [320, 568, 'whole'],
+    [440, 956, 'whole'],
+    [375, 553, 'middle'],
+    [760, 1000, 'middle'],
+    [820, 1180, 'middle'],
+    [844, 390, 'low'],
+    [600, 480, 'low'],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await expect.poll(async () => (await box(slide(page))).width).toBe(width)
+    const s = await box(slide(page))
+    const middle = s.y + s.height / 2
+    expect(s.y).toBe(Math.round(s.y))
+    if (where === 'middle') near(middle, height / 2)
+    // The disc begins at the upper edge of the window, and the slides would be lower.
+    if (where === 'whole') {
+      near(s.y, s.height)
+      expect(middle).toBeLessThan(height / 2)
+    }
+    // Under the header and the author, who would not have their room otherwise.
+    if (where === 'low') {
+      near(s.y, 148)
+      expect(middle).toBeGreaterThan(height / 2)
+    }
+    const [disc] = await discs(page)
+    const l = await box(logo)
+    for (const x of [l.x, l.x + l.width])
+      expect(
+        Math.hypot(x - disc!.x, l.y - disc!.y),
+        `${width}px: the logo`,
+      ).toBeLessThanOrEqual(disc!.radius)
+    // A band takes its place from the room over the author, where there is enough.
+    await addBand()
+    const b = await box(band)
+    const under = await box(slide(page))
+    expect(b.y + b.height).toBeLessThanOrEqual((await box(author(page))).y)
+    if (width >= 402 && where !== 'low')
+      expect(under.y, `${width}px: under a band`).toBe(s.y)
+    else expect(under.y).toBeGreaterThan(s.y)
+    await band.evaluate((part) => part.remove())
+  }
+  await page.setViewportSize({ width: 402, height: 714 })
+  for (const [colours, ink] of [
+    ['strawberry-milk', 'rgb(0, 0, 0)'],
+    ['black-sesame', 'rgb(255, 255, 255)'],
+  ] as const) {
+    await page.evaluate((name) => {
+      document.body.dataset.colours = name
+    }, colours)
+    await expect(
+      logo.evaluate((mark) => [
+        getComputedStyle(mark).color,
+        getComputedStyle(mark.closest('header')!).backgroundColor,
+      ]),
+    ).resolves.toEqual([ink, 'rgba(0, 0, 0, 0)'])
+  }
+  await close(page)
+}, 30_000)
+
 test('F48-AC150, F48-AC151: Given screens of several sizes, When the viewer opens, Then the button of the note is a circle on the lower right of the window, or under the pages where the window is full of slides, covers neither of them, nor do the words beside it, and goes while the slides are out of the window', async () => {
   const page = await openViewer('/@owner/talk')
   const button = page.locator('.viewer-note')

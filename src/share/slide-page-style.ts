@@ -44,8 +44,8 @@ const curveSteps = () =>
   }).join('\n  ')
 
 /**
- * The page of a slide (F03-AC229 to F03-AC239, F03-AC265 to F03-AC274): src/share/pages.tsx has its
- * parts in the order they are read, and here they are laid out.
+ * The page of a slide (F03-AC229 to F03-AC239, F03-AC265 to F03-AC274, F03-AC281):
+ * src/share/pages.tsx has its parts in the order they are read, and here they are laid out.
  *
  * Nothing on the way to the frames of the slides, the last-page card and full
  * screen may make a stacking context or hold what is fixed: those cover the whole
@@ -649,16 +649,37 @@ export const slidePageStyle = html`<style>
       width: auto;
       margin-inline: calc(-1 * var(--pad));
     }
-    /* On a dark disc the header and the author's row bring their own ground: what
-       is written there goes on past the disc. */
-    :is(body:has(> main .slide-page), .opening) > .site-header {
-      background: var(--slide-author-ground);
-      color: var(--foreground);
-    }
+    /*
+     * The slides stand in the middle of what is seen, away from the header and with
+     * their author (F03-AC281). The author's disc reaches the upper edge all the same:
+     * there is no more over the slides than they are high. So the page has the shape
+     * of the logo. In a window too low for that they follow the header (148px).
+     *
+     * That room is a row of its own, and what only the author is told stands in it. It
+     * ends at a whole pixel, as the slides are drawn from one.
+     */
     .page.viewer:has(> .slide-page) {
+      --highest: 56.25vw;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-content: start;
       padding-top: 8px;
     }
+    .page.viewer:has(> .slide-page)::before {
+      content: '';
+      grid-area: 1 / 1;
+      height: calc(min(var(--highest), 50svh - 28.125vw) - 148px);
+      height: round(down, min(var(--highest), 50svh - 28.125vw) - 148px, 1px);
+    }
+    /* The name beside the logo stands on the disc too. */
+    @media (min-width: 761px) {
+      .page.viewer:has(> .slide-page) {
+        --highest: 45vw;
+      }
+    }
     .page.viewer:has(> .slide-page) > .viewer-notice:not(.viewer-notice-quiet) {
+      grid-area: 1 / 1;
+      align-self: start;
       position: static;
       translate: none;
       justify-content: space-between;
@@ -682,6 +703,8 @@ export const slidePageStyle = html`<style>
       justify-items: stretch;
       margin: 0 0 20px;
       border-radius: var(--radius-full);
+      /* On a dark disc the row brings its own ground: what is written there goes on
+         past the disc. */
       background: var(--slide-author-ground);
       color: var(--foreground);
     }
