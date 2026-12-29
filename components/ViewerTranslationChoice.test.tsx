@@ -12,6 +12,11 @@ import { ViewerTranslation } from './ViewerTranslation'
 
 // Assign the component ref before running its mount callback, as hydration does.
 const mount = vi.hoisted(() => vi.fn<(callback: () => void) => void>())
+vi.mock('../src/share/translation-told-client', () => ({
+  isNewsAt: () => false,
+  keepTold() {},
+}))
+
 vi.mock('@barefootjs/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@barefootjs/client')>()),
   onMount: mount,

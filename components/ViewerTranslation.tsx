@@ -21,6 +21,7 @@ import {
   type TranslationWords,
 } from '../src/share/translation-mark'
 import { createTranslationChoice } from '../src/share/translation-choice-client'
+import { isNewsAt, keepTold } from '../src/share/translation-told-client'
 import { watchViewerText } from '../src/share/viewer-text-translation-client'
 import { watchViewerTranslation } from '../src/share/viewer-translation-client'
 import { createTranslationSource } from '../src/share/viewer-translation-source-client'
@@ -54,6 +55,8 @@ export function ViewerTranslation(props: {
   )
   const [words, setWords] = createSignal<TranslationWords>('none')
   const [waiting, setWaiting] = createSignal(false)
+  /** The words are seen as well, for a moment (F50-AC284). */
+  const [isTelling, setTelling] = createSignal(false)
   let waitTimer: ReturnType<typeof setTimeout> | undefined
   let root: HTMLElement
   let controls: ReturnType<typeof watchViewerTranslation> | undefined
@@ -65,6 +68,12 @@ export function ViewerTranslation(props: {
   let stopArticle: (() => void) | undefined
   let stopArticleFrames: (() => void) | undefined
   let chooseAuto: (() => void) | undefined
+  /** They have seen the words. */
+  const told = () => {
+    if (!isTelling()) return
+    setTelling(false)
+    keepTold()
+  }
   /** From the translation to the slides' own words, or back. */
   const turn = () => {
     if (mark() !== 'off') return controls?.showOriginal()
@@ -118,14 +127,16 @@ export function ViewerTranslation(props: {
         waiting: waiting(),
       })
       setMark(next)
-      setWords(
-        nextTranslationWords(words(), {
-          mark: next,
-          notice,
-          isPageShown: main === 'shown',
-          waiting: waiting(),
-        }),
-      )
+      const before = words()
+      const now = nextTranslationWords(before, {
+        mark: next,
+        notice,
+        isPageShown: main === 'shown',
+        waiting: waiting(),
+      })
+      setWords(now)
+      if (now !== 'translated') told()
+      else if (before !== now) setTelling(isNewsAt(root))
     }
     chooseAuto = () => {
       pending = new Set(resumable)
@@ -343,7 +354,12 @@ export function ViewerTranslation(props: {
           <path d="m22 22-5-10-5 10 M14 18h6" />
         </svg>
       </Toggle>
-      <span className="visually-hidden" role="status" aria-live="polite">
+      <span
+        className={isTelling() ? 'translation-words' : 'visually-hidden'}
+        role="status"
+        aria-live="polite"
+        onAnimationEnd={told}
+      >
         {words() === 'waiting'
           ? props.pending
           : words() === 'translated'

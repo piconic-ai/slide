@@ -10,6 +10,11 @@ const { mount, signals } = vi.hoisted(() => ({
   mount: vi.fn<(callback: () => void) => void>(),
   signals: { index: 0, values: [] as unknown[] },
 }))
+vi.mock('../src/share/translation-told-client', () => ({
+  isNewsAt: () => false,
+  keepTold() {},
+}))
+
 vi.mock('@barefootjs/client', async (original) => {
   const client = await original<typeof import('@barefootjs/client')>()
   return {
