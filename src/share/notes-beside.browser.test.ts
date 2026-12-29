@@ -199,23 +199,35 @@ async function expectReadable(page: Page) {
   await wear(own, false)
 }
 
+/** Moves the page by so much, at once. */
+const movePage = (page: Page, by: number) =>
+  page.evaluate(
+    (top) => window.scrollBy({ top, behavior: 'instant' }),
+    Math.round(by),
+  )
+
+/** Turns the slides by a note of another page. */
+async function turnTo(page: Page, number: number) {
+  const name = `${number} ページの付箋へ`
+  await page.getByRole('link', { name, exact: true }).click()
+  await expect.poll(() => label(page)).toBe(`${number}/24`)
+}
+
 /** The upper notes of a phone lie over the disc, and white goes on round them
  *  (F48-AC160). */
 async function expectApart(page: Page) {
-  const turnTo = async (number: number) => {
-    const name = `${number} ページの付箋へ`
-    await page.getByRole('link', { name, exact: true }).click()
-    await expect.poll(() => label(page)).toBe(`${number}/24`)
-  }
-  await turnTo(1)
-  const place = page.locator('.papers')
-  await expect
-    .poll(async () => (await box(here(page))).y - (await box(place)).y)
-    .toBeCloseTo(0, 0)
-  const { x, y, width } = await box(here(page))
-  // Also of one that is cut off where the list begins.
-  for (const top of [0, 20]) {
-    await place.evaluate((list, top) => list.scrollTo({ top }), top)
+  // The page stands still wherever it is measured.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await turnTo(page, 1)
+  await movePage(page, (await box(page.locator('.stage'))).y)
+  const row = await box(page.locator('.viewer-nav'))
+  const edge = row.y + row.height
+  // Under the tabs, and as it goes under the row of pages and is cut off there.
+  for (const under of [40, -20]) {
+    await movePage(page, (await box(here(page))).y - edge - under)
+    const { x, y, width } = await box(here(page))
+    expect(y).toBeCloseTo(edge + under, 0)
+    const top = Math.max(y, edge + 5)
     for (const [toRight, down, isEdge] of [
       [-20, -9, false],
       [-20, -3, true],
@@ -223,11 +235,57 @@ async function expectApart(page: Page) {
       [9, 2, false],
     ] as const)
       expect(
-        await isWhite(page, x + width + toRight, y + down),
-        `${toRight}, ${down} from the upper right corner, scrolled by ${top}`,
+        await isWhite(page, x + width + toRight, top + down),
+        `${toRight}, ${down} from the upper right corner, ${under} under the row`,
       ).toBe(isEdge)
   }
-  await turnTo(12)
+  await turnTo(page, 12)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+}
+
+/** What fills the window from where the slides and their pages stand does so over the
+ *  notes too, though the slides are held there (F48-AC162). */
+async function expectWindowFilled(page: Page) {
+  const slides = page.locator('.stage')
+  const at = (x: number, y: number) =>
+    page.evaluate(
+      ([x, y]) => {
+        const part = document.elementFromPoint(x!, y!)
+        return part?.closest('.reading-screen') ? 'pages' : part?.id
+      },
+      [x, y],
+    )
+  const everywhere = async () =>
+    new Set([await at(12, 12), await at(200, 300), await at(60, 640)])
+  await page.locator('.viewer-vertical-trigger').click()
+  await expect.poll(everywhere).toEqual(new Set(['pages']))
+  await page.locator('.reading-back').click()
+  await expect.poll(async () => (await box(slides)).y).toBe(0)
+  // As on an iPhone, which has no full screen for a frame.
+  const fill = (isFull: boolean) =>
+    page
+      .locator('#deck')
+      .evaluate(
+        (frame, isFull) =>
+          frame.toggleAttribute('data-pseudo-fullscreen', isFull),
+        isFull,
+      )
+  await fill(true)
+  expect(await everywhere()).toEqual(new Set(['deck']))
+  // One turns them there, and comes back to the notes of another page. The row of pages
+  // is behind them, and the focus would move the page to it.
+  await page
+    .getByRole('slider')
+    .evaluate((slider) => slider.focus({ preventScroll: true }))
+  await page.keyboard.press('Home')
+  await expect.poll(() => label(page)).toBe('1/24')
+  await fill(false)
+  expect((await box(slides)).y).toBe(0)
+  const row = await box(page.locator('.viewer-nav'))
+  await expect
+    .poll(async () => (await box(here(page))).y)
+    .toBeGreaterThanOrEqual(row.y + row.height)
+  await turnTo(page, 12)
 }
 
 /** Where the parts of the page are, and the reader's disc. */
@@ -323,13 +381,12 @@ test('F48-AC112, F48-AC137, F48-AC130, F03-AC268, F48-AC143: Given a reader with
   })
 }, 60_000)
 
-test('F48-AC153, F48-AC159, F48-AC160, F48-AC155, F48-AC157, F48-AC130: Given a reader with many notes on slides, When they open on screens that are not wide, the notes are chosen, the phone is turned and one writes, Then only the words were there before, and all notes come in their place, under a title and a disc that stay as they are, with the slides in sight', async () => {
+test('F48-AC153, F48-AC162, F48-AC160, F48-AC155, F48-AC157, F48-AC130: Given a reader with many notes on slides, When they open on screens that are not wide, the notes are chosen and read to the last, the phone is turned and one writes, Then only the words were there before, and all notes come in their place, under a title and a disc that stay as they are, with the slides in sight all the while', async () => {
   await withPage('noted/12', [390, 664], async (page) => {
     const [about, own] = ['概要', '付箋'].map((name) =>
       page.getByRole('tab', { name, exact: true }),
     )
     const words = page.locator('.slide-about')
-    const place = page.locator('.papers')
     /** What the tabs leave as it is: where it is from the slides on, and its colours. */
     const aboveNotes = () =>
       page.evaluate(() => {
@@ -340,7 +397,8 @@ test('F48-AC153, F48-AC159, F48-AC160, F48-AC155, F48-AC157, F48-AC130: Given a 
           (part) => {
             const { x, y, width, height } = rect(part)
             const place = [x - slides.x, y - slides.y, width, height]
-            return [part, ...place.map(Math.round)]
+            // The height of the slides ends with some eighths of a pixel.
+            return [part, ...place.map((side) => Math.round(side * 8) / 8)]
           },
         )
         const styleOf = (part: string, pseudo?: string) =>
@@ -354,12 +412,16 @@ test('F48-AC153, F48-AC159, F48-AC160, F48-AC155, F48-AC157, F48-AC130: Given a 
           ),
         }
       })
-    const listBottom = async () => {
-      const list = await box(place)
-      return list.y + list.height
+    const slides = page.locator('.stage')
+    /** Where what is held at the upper edge of the window ends. */
+    const edge = async () => {
+      const row = await box(page.locator('.viewer-nav'))
+      return row.y + row.height
     }
-    const isAboveFooter = async () =>
-      (await listBottom()) <= (await box(page.locator('.site-footer'))).y
+    const isSeen = async (note: Locator) => {
+      const { y, height } = await box(note)
+      return y >= (await edge()) && y + height <= page.viewportSize()!.height
+    }
     for (const [width, height] of [
       [390, 664],
       [320, 568],
@@ -398,34 +460,55 @@ test('F48-AC153, F48-AC159, F48-AC160, F48-AC155, F48-AC157, F48-AC130: Given a 
       )
       expect(await words.isVisible(), at).toBe(false)
       expect(await heights(), at).toEqual(before)
-      expect(await aboveNotes(), at).toEqual(overview)
-      const s = page.locator('.stage')
       const isSideways = height < 480
-      // The slides stay where they are seen, and what is left is for the notes.
-      if (!isSideways) await expect.poll(async () => (await box(s)).y).toBe(0)
-      const p = await box(place)
+      if (!isSideways) {
+        // That of the page in view is seen, however many there are before it, and the
+        // slides are over it.
+        await expect.poll(() => isSeen(here(page)), { message: at }).toBe(true)
+        expect((await box(slides)).y, at).toBe(0)
+      }
       const n = await box(here(page))
       const button = await box(page.locator('.sticky-trigger'))
-      expect(await isAboveFooter(), at).toBe(true)
       expect(n.x + n.width, at).toBeLessThanOrEqual(button.x)
-      expect(await pastTheWindow(page), at).toBeLessThanOrEqual(0)
-      const moved = await place.evaluate((list) => {
-        list.scrollTop = 0
-        list.scrollTop = 40
-        return list.scrollTop
+      // The curve that the title goes along breaks none of them, the first neither.
+      const [first, other] = await page.evaluate(() => {
+        const [first, other] = document.querySelectorAll('.papers > li')
+        const parts = [first!, other!].map((note) => {
+          const words = note.querySelector('.marker')!
+          const own = words.textContent
+          words.textContent = 'M'.repeat(300)
+          const { height } = note.getBoundingClientRect()
+          words.textContent = own
+          return height
+        })
+        return parts
       })
-      expect(moved, at).toBe(isSideways ? 0 : 40)
-      if (!isSideways) {
-        expect(p.y + p.height, at).toBeLessThanOrEqual(height + 1)
-        // That of the page in view is seen, however many there are before it.
-        expect(n.y, at).toBeGreaterThanOrEqual(p.y)
-        expect(n.y + n.height, at).toBeLessThanOrEqual(p.y + p.height)
+      expect(first, at).toBe(other)
+      expect(await pastTheWindow(page), at).toBeLessThanOrEqual(0)
+      // One reads on to the last of them by moving the page. Nothing comes after it.
+      await movePage(page, 9999)
+      const last = await box(notes(page).last())
+      expect(height - last.y - last.height, at).toBeCloseTo(24, 0)
+      const { x, y, width: across, height: high } = await box(slides)
+      if (isSideways) expect(y + high, at).toBeLessThan(0)
+      else {
+        expect(y, at).toBe(0)
+        expect(await isSeen(notes(page).last()), at).toBe(true)
+        // They go by under the slides.
+        const over = await page.evaluate(
+          ([x, y]) => document.elementFromPoint(x!, y!)?.id,
+          [x + across / 3, high / 2],
+        )
+        expect(over, at).toBe('deck')
       }
+      await movePage(page, -9999)
+      expect(await aboveNotes(), at).toEqual(overview)
       await own!.press('ArrowLeft')
       await expect
         .poll(() => about!.getAttribute('aria-selected'), { message: at })
         .toBe('true')
       expect(await words.isVisible(), at).toBe(true)
+      expect(await page.locator('.site-footer').isVisible(), at).toBe(true)
       // The tab puts them away.
       await page.locator('.more-menu > summary').click()
       const away = page.getByRole('button', { name: '付箋をしまう' })
@@ -436,22 +519,26 @@ test('F48-AC153, F48-AC159, F48-AC160, F48-AC155, F48-AC157, F48-AC130: Given a 
     // Held sideways one has read on down the page.
     await choose(own!)
     await notes(page).last().scrollIntoViewIfNeeded()
-    const slides = page.locator('.stage')
     expect((await box(slides)).y).toBeLessThan(-200)
     await page.setViewportSize({ width: 390, height: 664 })
     await expect.poll(async () => (await box(slides)).y).toBe(0)
-    expect(await isAboveFooter()).toBe(true)
     await expectReadable(page)
     await expectApart(page)
-    // A translated title is longer and starts a little higher.
-    await page.locator('.viewer-title').evaluate((title) => {
-      title.style.marginTop = '-14px'
-      title.firstElementChild!.textContent += ' in a language of longer words'
-    })
-    await expect.poll(listBottom).toBeCloseTo(664, 0)
-    await bringOut(page)
-    expect(await isAboveFooter()).toBe(true)
-    await page.keyboard.press('Escape')
+    await expectWindowFilled(page)
+
+    // As the words come back the slides stay, and the title is under them again.
+    await movePage(page, (await box(own!)).y - (await edge()) - 4)
+    expect((await box(page.locator('.viewer-title'))).y).toBeLessThan(
+      await edge(),
+    )
+    await about!.click()
+    await expect.poll(() => words.isVisible()).toBe(true)
+    expect((await box(slides)).y).toBeCloseTo(0, 0)
+    expect((await box(page.locator('.viewer-title'))).y).toBeGreaterThan(
+      await edge(),
+    )
+    await own!.click()
+    await expect.poll(() => isSeen(here(page))).toBe(true)
 
     // The page is turned while one writes: the note is of the page before, and is seen.
     const next = page.getByRole('button', { name: '次のページ' })
@@ -463,13 +550,10 @@ test('F48-AC153, F48-AC159, F48-AC160, F48-AC155, F48-AC157, F48-AC130: Given a 
     await expect.poll(() => label(page)).toBe('14/24')
     await page.getByRole('button', { name: '貼る' }).click()
     const late = notes(page).filter({ hasText: 'めくってから貼る' })
-    const isSeen = async (note: Locator) => {
-      const [n, list] = [await box(note), await box(place)]
-      return n.y >= list.y && n.y + n.height <= list.y + list.height
-    }
     await expect.poll(() => isSeen(late)).toBe(true)
-    // From then on those of the page in view are.
-    await page.getByRole('link', { name: '24 ページの付箋へ' }).click()
+    // From then on those of the page in view are, and move by themselves.
+    await page.getByRole('slider').press('Home')
+    await expect.poll(() => label(page)).toBe('1/24')
     await expect.poll(() => isSeen(here(page))).toBe(true)
     expect(await isSeen(late)).toBe(false)
     // On paper the words come after them.
@@ -731,7 +815,7 @@ test('F48-AC116, F48-AC117, F48-AC118, F48-AC156, F48-AC161, F48-AC146: Given th
   })
 }, 60_000)
 
-test('F48-AC107, F48-AC109, F48-AC110, F48-AC123, F48-AC159: Given a wide screen, and a phone with its keyboard to which its reader is back from signing in, When the sheet is out, Then it stands by its button, on a strip that is all that is coloured on the phone, and covers neither the slides nor their pages, which can be turned, and a draft that was given up can be had back', async () => {
+test('F48-AC107, F48-AC109, F48-AC110, F48-AC123, F48-AC162: Given a wide screen, and a phone with its keyboard to which its reader is back from signing in, When the sheet is out, Then it stands by its button, on a strip that is all that is coloured on the phone, and covers neither the slides nor their pages, which can be turned, and a draft that was given up can be had back', async () => {
   for (const [path, width, height, seen, slides] of [
     ['blank/3', 1280, 720, 720, 84],
     ['blank/3?sticky=new', 390, 664, 374, 0],

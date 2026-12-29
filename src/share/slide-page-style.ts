@@ -27,7 +27,10 @@ const FULL_OF_SLIDES = [
     ([over, width]) =>
       `(min-width: ${over}.02px) and (max-width: ${width}px) and (max-height: ${Math.ceil((width * 9) / 16) + 282}px)`,
   ),
-].join(', ')
+]
+
+/** The others, on which there is room to read under the slides. */
+export const ROOM_UNDER_SLIDES = `not (${FULL_OF_SLIDES.map((screens) => `(${screens})`).join(' or ')})`
 
 /** How many floats stand for the reader's disc beside the words. */
 export const CURVE_STEPS = 12
@@ -48,6 +51,8 @@ const curveSteps = () =>
  * screen may make a stacking context or hold what is fixed: those cover the whole
  * window from where they stand. So the discs go behind everything (z-index -1),
  * and no part here has a z-index, a transform or a container above such a frame.
+ * Where a phone holds the slides over the notes they do have one, for as long as
+ * nothing fills the window (ON_NOTES in src/share/slide-notes-style.ts).
  *
  * `.opening` is this page before it is here, drawn over a list while a cover of
  * it moves to where the slide will be (src/site/open-slide-client.ts).
@@ -772,7 +777,7 @@ export const slidePageStyle = html`<style>
       padding-right: calc(94px + env(safe-area-inset-right));
     }
     /* It stands below them, on the disc that the words go around. */
-    @media ${raw(FULL_OF_SLIDES)} {
+    @media ${raw(FULL_OF_SLIDES.join(', '))} {
       .slide-page > .viewer-note {
         position: relative;
         inset: auto;

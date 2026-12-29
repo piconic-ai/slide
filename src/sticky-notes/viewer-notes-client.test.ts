@@ -367,6 +367,14 @@ test.each([
     })
     viewer.dispatchEvent(new Event('viewer-page-changed'))
     expect(show).toHaveBeenLastCalledWith({ page: 5, total: 9 })
+    // They tell how many they are anew with the page.
+    Object.assign(viewer.dataset, { currentSlide: '/@owner/talk/6' })
+    delete viewer.dataset.slideTotal
+    viewer.dispatchEvent(new Event('viewer-page-changed'))
+    expect(show).toHaveBeenLastCalledWith({ page: 6, total: 9 })
+    viewer.dataset.currentSlide = '/@owner/talk/10'
+    viewer.dispatchEvent(new Event('viewer-page-changed'))
+    expect(show).toHaveBeenLastCalledWith({ page: 10, total: null })
     show.mockClear()
     // The notes stay where their reader scrolled them to.
     viewer.dispatchEvent(new Event('viewer-page-changed'))

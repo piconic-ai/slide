@@ -2,9 +2,10 @@ import { framePageNavigation } from '../share/frame-page-navigation-client'
 import { moveSlides } from '../share/slide-room-client'
 import type { Lang } from '../site/i18n'
 import { buildCopyText } from './copy-text'
+import { heldSlides, movePage, type Change } from './held-slides-client'
 import { createNoteActions } from './note-actions-client'
 import { say } from './note-said-client'
-import { pageOfNote, type InView } from './notes-in-view'
+import { pageOfNote, scrolledTo, type InView } from './notes-in-view'
 import type { ViewerNote } from './viewer-list'
 import {
   watchPageInView,
@@ -51,7 +52,12 @@ export function connectNotes(
   const viewer = list.closest<HTMLElement>('.viewer')
   if (!viewer) return null
   // Also when it opens, and when the window gets another size.
-  const observer = new ResizeObserver(() => bringIntoView(list, true))
+  let isShown = false
+  const observer = new ResizeObserver(() => {
+    const wasShown = isShown
+    isShown = list.clientHeight > 0
+    if (isShown) bringIntoView(list, wasShown ? 'resized' : 'opened')
+  })
   observer.observe(list)
   const watched = watchViewerNotes({
     ...notes,
@@ -125,9 +131,6 @@ export function connectNotes(
   }
 }
 
-/** What is left free over and under the notes that are brought to where they are seen. */
-const EDGE = 12
-
 /** Gives the notes their place on the disc of the reader, or takes it back (F48-AC112). */
 export function showPlace(list: HTMLElement, isOut: boolean) {
   const page = list.closest('.slide-page')
@@ -140,21 +143,30 @@ export function showPlace(list: HTMLElement, isOut: boolean) {
 }
 
 /**
- * Scrolls only the list to the newly stuck note, even if the reader turned the
- * page while writing (F48-AC155). Otherwise shows the current page's notes,
- * starting with the first if they do not all fit (F48-AC160).
+ * Brings the newly stuck note into sight, even if the reader turned the page while
+ * writing (F48-AC155), or else those of the page in view, starting with the first if they
+ * do not all fit (F48-AC160). Beside the slides only the list is scrolled, and under them
+ * the page (F48-AC162).
  */
-export function bringIntoView(list: HTMLElement, isAtOnce: boolean) {
+export function bringIntoView(list: HTMLElement, change: Change) {
   const stuck = list.querySelectorAll<HTMLElement>('[data-new]')
   const target = stuck.length
     ? stuck
     : list.querySelectorAll<HTMLElement>('[data-here="page"]')
   const [first, last] = [target[0], target[target.length - 1]]
+  const page = list.closest('.slide-page')
+  if (page && heldSlides(page)) {
+    movePage(page, list, [first, last], change)
+    return
+  }
   if (!first || !last || list.scrollHeight <= list.clientHeight) return
-  const from = first.offsetTop - EDGE
-  const to = last.offsetTop + last.offsetHeight + EDGE - list.clientHeight
-  const top = Math.min(from, Math.max(list.scrollTop, to))
-  const still =
-    isAtOnce || matchMedia('(prefers-reduced-motion: reduce)').matches
-  list.scrollTo({ top, behavior: still ? 'auto' : 'smooth' })
+  const top = scrolledTo(
+    { top: first.offsetTop, bottom: last.offsetTop + last.offsetHeight },
+    { scrolled: list.scrollTop, height: list.clientHeight },
+  )
+  const isStill =
+    change === 'opened' ||
+    change === 'resized' ||
+    matchMedia('(prefers-reduced-motion: reduce)').matches
+  list.scrollTo({ top, behavior: isStill ? 'auto' : 'smooth' })
 }

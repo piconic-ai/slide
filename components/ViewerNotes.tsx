@@ -19,9 +19,17 @@ import type { ViewerNote as Note } from '../src/sticky-notes/viewer-list'
 import { stickyText } from '../src/sticky-notes/viewer-text'
 import { ViewerNote } from './ViewerNote'
 
+/** The page in view and the note that was stuck just now, as the notes are drawn. */
+type Drawn = Readonly<{ page: number | null; stuck: string | null }>
+
+const changeFrom = (last: Drawn, now: Drawn) => {
+  if (now.stuck !== null && now.stuck !== last.stuck) return 'stuck'
+  return now.page === last.page ? 'other' : 'turned'
+}
+
 /**
  * What a reader noted on the slides, in the order of the pages: on their disc beside the
- * slides (F48-AC112), or under the title, on a tab of their own (F48-AC159).
+ * slides (F48-AC112), or under the title, on a tab of their own (F48-AC162).
  */
 export function ViewerNotes(props: {
   lang: Lang
@@ -51,7 +59,7 @@ export function ViewerNotes(props: {
   let list: HTMLElement | undefined
   let connection: ReturnType<typeof connectNotes> | undefined
   let unwatch: (() => void) | undefined
-  let isDrawn = false
+  let drawn: Drawn | undefined
   const mount = (element: HTMLElement) => {
     list = element
     connection = connectNotes(
@@ -87,14 +95,13 @@ export function ViewerNotes(props: {
   createEffect(() => {
     const out = isOut()
     notes()
-    view()
-    stuck()
+    const now = { page: view().page, stuck: stuck() }
     // Once the notes are drawn.
     queueMicrotask(() => {
       if (!list) return
       showPlace(list, out)
-      if (isDrawn) bringIntoView(list, false)
-      isDrawn = true
+      if (drawn) bringIntoView(list, changeFrom(drawn, now))
+      drawn = now
     })
   })
   onCleanup(() => {

@@ -167,7 +167,12 @@ export function watchPageInView(
       reportedPage(viewer.dataset.currentSlide) ??
       addressPage(location.pathname) ??
       untold
-    const total = readingPageCount(viewer.dataset.slideTotal)
+    // Some slides tell how many they are anew with each page, a moment after it. Until
+    // then they are as many as before, unless that page is past them.
+    const before = last?.total ?? null
+    const total =
+      readingPageCount(viewer.dataset.slideTotal) ??
+      ((page ?? 0) > (before ?? 0) ? null : before)
     // Nothing moves for being told the same again.
     if (last && page === last.page && total === last.total) return
     last = { page, total }
