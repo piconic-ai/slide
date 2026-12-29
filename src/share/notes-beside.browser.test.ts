@@ -128,6 +128,37 @@ async function choose(tab: Locator) {
   await expect.poll(isChosen).toBe('true')
 }
 
+/**
+ * Tells whether a tab is chosen, and with it where the next key went: a press that chose
+ * nothing has been seen in CI, and not why (#1722).
+ */
+async function followKey(page: Page, tab: Locator) {
+  await page.evaluate(() => {
+    const heard = document.body.dataset
+    delete heard.key
+    addEventListener(
+      'keydown',
+      ({ key, target }) => {
+        const { tagName, textContent } = target as Element
+        heard.key = `${key} at ${tagName} ${textContent?.trim().slice(0, 20)}`
+      },
+      { capture: true, once: true },
+    )
+  })
+  return async () => {
+    const isChosen = await tab.getAttribute('aria-selected')
+    const way = await page.evaluate(() => {
+      const { tagName, textContent } = document.activeElement!
+      return [
+        `key: ${document.body.dataset.key}`,
+        `focus: ${tagName} ${textContent?.trim().slice(0, 20)}`,
+        `address: ${location.pathname}`,
+      ].join('; ')
+    })
+    return `${isChosen}; ${way}`
+  }
+}
+
 /** A keyboard over the lower part of the window. The browsers of the tests have none. */
 const bringKeys = (page: Page, seen: number) =>
   page.evaluate((height) => {
@@ -519,10 +550,9 @@ test('F48-AC153, F48-AC162, F48-AC160, F48-AC155, F48-AC157, F48-AC130: Given a 
       }
       await movePage(page, -9999)
       expect(await aboveNotes(), at).toEqual(overview)
+      const wayOfKey = await followKey(page, about!)
       await own!.press('ArrowLeft')
-      await expect
-        .poll(() => about!.getAttribute('aria-selected'), { message: at })
-        .toBe('true')
+      await expect.poll(wayOfKey, { message: at }).toMatch(/^true/)
       expect(await words.isVisible(), at).toBe(true)
       expect(await page.locator('.site-footer').isVisible(), at).toBe(true)
       // The tab puts them away.
