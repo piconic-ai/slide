@@ -28,6 +28,33 @@ function forgetRequestsOnClose(browser: Browser) {
   return browser
 }
 
+/** Takes the mark of the opening off a page of slides before anything of it is drawn. */
+function withoutOpening() {
+  if (window !== top) return
+  const mark = 'data-opening'
+  const gone = () => document.documentElement.removeAttribute(mark)
+  new MutationObserver(gone).observe(document, {
+    subtree: true,
+    attributeFilter: [mark],
+  })
+}
+
+/**
+ * A page of slides has only some of its parts for its first moments, and a press on what
+ * is not there yet does nothing (F03-AC286, F03-AC288). Tests measure and press at once,
+ * so their pages are there as a whole. Only what is about the opening asks for it.
+ */
+export function leaveOpeningOut(browser: Browser) {
+  const newContext = browser.newContext.bind(browser)
+  // `browser.newPage` goes this way too.
+  browser.newContext = async (options) => {
+    const context = await newContext(options)
+    await context.addInitScript(withoutOpening)
+    return context
+  }
+  return browser
+}
+
 /** The engine that `BROWSER` names for this run. */
 function engineOfRun(): BrowserType {
   const name = process.env.BROWSER ?? 'chromium'
@@ -37,8 +64,12 @@ function engineOfRun(): BrowserType {
 }
 
 /** Closing a connected browser releases only this suite's contexts and connection. */
-export async function openTestBrowser(engine: BrowserType = engineOfRun()) {
-  return forgetRequestsOnClose(await launchOrConnect(engine))
+export async function openTestBrowser(
+  engine: BrowserType = engineOfRun(),
+  { withOpening = false } = {},
+) {
+  const browser = forgetRequestsOnClose(await launchOrConnect(engine))
+  return withOpening ? browser : leaveOpeningOut(browser)
 }
 
 async function launchOrConnect(engine: BrowserType) {

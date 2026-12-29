@@ -28,6 +28,7 @@ async function open(hash = '') {
     },
   })
   vi.stubGlobal('location', { hash })
+  vi.stubGlobal('matchMedia', () => ({ matches: true }))
   vi.stubGlobal('document', page)
   vi.stubGlobal('window', view)
   await import('./slides-first-client')

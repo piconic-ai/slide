@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http'
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import { chromium, firefox, webkit, type Page } from 'playwright'
-import { openTestBrowser } from '../test-open-browser'
+import { leaveOpeningOut, openTestBrowser } from '../test-open-browser'
 
 /**
  * D-95: whether a service worker and Cache Storage work inside the frame
@@ -124,7 +124,7 @@ const openTop = async (
   use: (page: Page) => Promise<void>,
 ) => {
   const browser = launch
-    ? await engine.launch(launch)
+    ? leaveOpeningOut(await engine.launch(launch))
     : await openTestBrowser(engine)
   try {
     const page = await (await browser.newContext()).newPage()

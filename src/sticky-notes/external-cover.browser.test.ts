@@ -1,3 +1,4 @@
+import { leaveOpeningOut } from '../test-open-browser'
 import { execFileSync } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -115,12 +116,14 @@ beforeAll(async () => {
     throw new Error('Missing HTTPS port')
   // The cover host resolves to loopback here; on the Internet it is a public
   // site, so Chromium's local-network check does not belong in this test.
-  browser = await chromium.launch({
-    args: [
-      `--host-resolver-rules=MAP covers.example.com:443 127.0.0.1:${address.port}`,
-      '--disable-features=LocalNetworkAccessChecks',
-    ],
-  })
+  browser = leaveOpeningOut(
+    await chromium.launch({
+      args: [
+        `--host-resolver-rules=MAP covers.example.com:443 127.0.0.1:${address.port}`,
+        '--disable-features=LocalNetworkAccessChecks',
+      ],
+    }),
+  )
 })
 
 afterAll(async () => {

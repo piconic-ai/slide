@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
-import { chromium, type Browser } from 'playwright'
+import type { Browser } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
+import { openTestBrowser } from '../test-open-browser'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { seedCommunity, seedTalkLink } from '../communities/test-communities'
@@ -59,7 +60,7 @@ beforeAll(async () => {
       ...link,
     })
   }
-  browser = await chromium.launch()
+  browser = await openTestBrowser()
 })
 afterAll(async () => {
   await browser?.close()

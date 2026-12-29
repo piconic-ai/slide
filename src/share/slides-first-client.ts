@@ -1,4 +1,5 @@
 import type { TO_NOTES } from '../sticky-notes/notes-tab'
+import { openSlides } from './slide-opening-client'
 import type { SLIDES_FIRST } from './slides-first'
 
 /**
@@ -13,6 +14,7 @@ const UNDER = '.notes-tabs, .slide-about, .slide-lists, .site-footer'
 const THRESHOLD = 8
 
 if (location.hash !== NOTES) {
+  openSlides()
   const root = document.documentElement
   root.setAttribute(MARK, '')
   const listening = new AbortController()

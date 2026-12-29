@@ -460,7 +460,8 @@ test.each([
     expect(viewerPolicies).toEqual([policy])
     await root.locator('.reading-header .reading-switch').click()
     const menuButton = root.locator('.fullscreen-menu-button')
-    await menuButton.waitFor()
+    // Drawn over the slides, or they would get the press.
+    await scrolledTo(menuButton)
     await menuButton.click()
     await root.getByRole('menuitem', { name: back, exact: true }).click()
     await root.locator('.reading-screen').waitFor({ state: 'hidden' })

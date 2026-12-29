@@ -1,4 +1,3 @@
-import { readOn, wordsAtOnce } from './test-slides-first'
 import { translationMark } from './test-viewer-stream'
 // Only the model is simulated. The viewer, fragments and title API use the app.
 import { eq } from 'drizzle-orm'
@@ -169,7 +168,6 @@ for (const width of [390, 1280]) {
         r.url().includes('/api/viewer-lists/owner/talk'),
       )
       await pauseHolds(page)
-      await page.addInitScript(wordsAtOnce)
       await page.goto(TEST_ORIGIN + '/@owner/talk?lang=ja')
       await stylesApplied(page)
       const { html } = await (await response).json()
@@ -338,7 +336,6 @@ test('F50-AC162: Given a translated slide and citation, When the list selects or
   await saveCitations(db, sync.id, [{ handle: 'owner', slug: 'moon', page: 0 }])
   await withReader('sync', async (page, model, posts) => {
     model.open()
-    await readOn(page)
     await page.locator('.viewer-lists-anchor').scrollIntoViewIfNeeded()
     const heading = page.frameLocator('iframe#deck').locator('svg.current h1')
     await expect.poll(() => heading.textContent()).toBe(english(1))

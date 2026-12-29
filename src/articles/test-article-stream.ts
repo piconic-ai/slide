@@ -1,4 +1,3 @@
-import { wordsAtOnce } from '../share/test-slides-first'
 import { drizzle } from 'drizzle-orm/d1'
 import type { Page } from 'playwright'
 import { beforeAll, expect } from 'vitest'
@@ -113,7 +112,6 @@ export async function articleReader(stream: boolean) {
     const legacy: string[][] = []
     const deliver = (n: number) => gates[n - 1].resolve()
     async function prepare(page: Page) {
-      await page.addInitScript(wordsAtOnce)
       if (holdMain) await page.addInitScript(articlesFirst)
       if (stream) {
         await page.exposeFunction(

@@ -1,4 +1,5 @@
 // The model is a stand-in. These tests do not establish that Workers AI works.
+import { wordsAtOnce } from './test-slides-first'
 import type { drizzle as connect } from 'drizzle-orm/d1'
 import {
   chromium,
@@ -142,6 +143,8 @@ export async function readingTranslationTests(
     })
     try {
       await context.route('**/*', (route) => serve(route, environment, server))
+      // What is drawn is looked at from the first picture on.
+      await context.addInitScript(wordsAtOnce)
       const page = await context.newPage()
       const posts = trackTranslationPosts(page)
       if (clock) await page.clock.install({ time: 0 })

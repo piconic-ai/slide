@@ -963,7 +963,8 @@ test('F48-AC107, F48-AC109, F48-AC110, F48-AC123, F48-AC162: Given a wide screen
             element.getAnimations().map((one) => one.finished),
           ),
         )
-      await expect.poll(async () => (await box(stage)).y).toBe(slides)
+      // Firefox may leave a thirtieth of a pixel.
+      await expect.poll(async () => (await box(stage)).y).toBeCloseTo(slides, 0)
       const s = await box(sheet)
       const next = page.getByRole('button', { name: '次のページ' })
       for (const part of [stage, next, button]) {
