@@ -523,6 +523,23 @@ test('F03-AC272, F03-AC274: Given a screen that is not wide, When the viewer ope
   await close(page)
 }, 30_000)
 
+type Box = Awaited<ReturnType<typeof box>>
+/** Where the slides stand on a screen that is not wide. */
+const stands = {
+  middle: (s: Box, height: number) => near(s.y + s.height / 2, height / 2),
+  // The disc of the author begins at the upper edge of the window, and the middle of it
+  // is lower.
+  whole: (s: Box, height: number) => {
+    near(s.y, s.height)
+    expect(s.y + s.height / 2).toBeLessThan(height / 2)
+  },
+  // Under the header and the author, who would not have their room in the middle.
+  low: (s: Box, height: number) => {
+    near(s.y, 148)
+    expect(s.y + s.height / 2).toBeGreaterThan(height / 2)
+  },
+}
+
 test('F03-AC281, F03-AC236: Given a screen that is not wide, When the viewer opens, Then the slides stand in the middle of the window, no farther down than leaves the disc of their author whole, also under a band, and the logo is on that disc', async () => {
   const page = await openViewer('/@owner/talk', { width: 402, height: 714 })
   const logo = page.locator('.site-header .brand')
@@ -537,32 +554,21 @@ test('F03-AC281, F03-AC236: Given a screen that is not wide, When the viewer ope
           '<div class="viewer-notice"><p>いま見ているのは、まだ公開していない新しい版です。</p><form><button type="button">公開する</button></form></div>',
         ),
       )
-  for (const [width, height, where] of [
-    [402, 714, 'whole'],
-    [320, 568, 'whole'],
-    [440, 956, 'whole'],
-    [375, 553, 'middle'],
-    [760, 1000, 'middle'],
-    [820, 1180, 'middle'],
-    [844, 390, 'low'],
-    [600, 480, 'low'],
+  for (const [width, height, where, hasRoom] of [
+    [402, 714, 'whole', true],
+    [320, 568, 'whole', false],
+    [440, 956, 'whole', true],
+    [375, 553, 'middle', false],
+    [760, 1000, 'middle', true],
+    [820, 1180, 'middle', true],
+    [844, 390, 'low', false],
+    [600, 480, 'low', false],
   ] as const) {
     await page.setViewportSize({ width, height })
     await expect.poll(async () => (await box(slide(page))).width).toBe(width)
     const s = await box(slide(page))
-    const middle = s.y + s.height / 2
     expect(s.y).toBe(Math.round(s.y))
-    if (where === 'middle') near(middle, height / 2)
-    // The disc begins at the upper edge of the window, and the slides would be lower.
-    if (where === 'whole') {
-      near(s.y, s.height)
-      expect(middle).toBeLessThan(height / 2)
-    }
-    // Under the header and the author, who would not have their room otherwise.
-    if (where === 'low') {
-      near(s.y, 148)
-      expect(middle).toBeGreaterThan(height / 2)
-    }
+    stands[where](s, height)
     const [disc] = await discs(page)
     const l = await box(logo)
     for (const x of [l.x, l.x + l.width])
@@ -573,11 +579,9 @@ test('F03-AC281, F03-AC236: Given a screen that is not wide, When the viewer ope
     // A band takes its place from the room over the author, where there is enough.
     await addBand()
     const b = await box(band)
-    const under = await box(slide(page))
     expect(b.y + b.height).toBeLessThanOrEqual((await box(author(page))).y)
-    if (width >= 402 && where !== 'low')
-      expect(under.y, `${width}px: under a band`).toBe(s.y)
-    else expect(under.y).toBeGreaterThan(s.y)
+    const { y } = await box(slide(page))
+    expect(y === s.y, `${width}px: the slides stay under a band`).toBe(hasRoom)
     await band.evaluate((part) => part.remove())
   }
   // The ink of the disc. Where a band may push the disc away, the header has its own ground.
