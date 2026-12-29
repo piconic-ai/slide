@@ -255,6 +255,15 @@ const movePage = (page: Page, by: number) =>
     Math.round(by),
   )
 
+/** Reads on, for the tabs to come (F03-AC285), and goes back to the top. */
+async function readOn(page: Page) {
+  await movePage(page, 40)
+  const place = () =>
+    page.locator('.notes-tabs').evaluate((el) => getComputedStyle(el).translate)
+  await expect.poll(place).toBe('none')
+  await movePage(page, -40)
+}
+
 /** Turns the slides by a note of another page. */
 async function turnTo(page: Page, number: number) {
   const name = `${number} ページの付箋へ`
@@ -484,6 +493,7 @@ test('F48-AC153, F48-AC162, F48-AC160, F48-AC155, F48-AC157, F48-AC130: Given a 
       await page.setViewportSize({ width, height })
       await page.reload()
       await expect.poll(() => label(page)).toBe('12/24')
+      await readOn(page)
       expect(await about!.getAttribute('aria-selected'), at).toBe('true')
       expect(await here(page).isVisible(), at).toBe(false)
       expect(await words.isVisible(), at).toBe(true)

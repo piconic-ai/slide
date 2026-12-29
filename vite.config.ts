@@ -13,6 +13,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 
 /** Scripts that a page waits for before it is drawn, by the name of their file. */
 const BEFORE_PAINT = {
+  'slides-first': 'src/share/slides-first-client.ts',
   'opened-slide': 'src/share/opened-slide-client.ts',
   'known-account': 'src/site/known-account-client.ts',
 }

@@ -4,6 +4,8 @@ import {
   EDGE_TO_EDGE,
   SLIDE_BY_HEIGHT,
 } from '../site/poster-shape'
+import { SET } from '../site/springs'
+import { SLIDES_FIRST } from './slides-first'
 
 /** Not a wide screen (DESIGN.md, "並べ方"). */
 export const NARROW = ['(max-width: 760px)', ...EDGE_TO_EDGE].join(', ')
@@ -44,7 +46,7 @@ const curveSteps = () =>
   }).join('\n  ')
 
 /**
- * The page of a slide (F03-AC229 to F03-AC239, F03-AC268 to F03-AC274, F03-AC281 to F03-AC284):
+ * The page of a slide (F03-AC229 to F03-AC239, F03-AC268 to F03-AC274, F03-AC281 to F03-AC285):
  * src/share/pages.tsx has its parts in the order they are read, and here they are laid out.
  *
  * Nothing on the way to the frames of the slides, the last-page card and full
@@ -828,6 +830,33 @@ export const slidePageStyle = html`<style>
     }
     .slide-words .article-embed > .article-embed-caption {
       max-width: none;
+    }
+    /*
+     * The slides have the window to themselves until one reads on (F03-AC285): what is
+     * under the title comes then, a little from below. The footer does not move, or the
+     * page would be longer for it.
+     */
+    @media screen {
+      /* However little there is on it, one can read on: the page goes a little past the
+         window, also past one without the bars of its browser. */
+      body:has(.slide-page) {
+        min-height: calc(100lvh + 16px);
+      }
+      [${SLIDES_FIRST}]
+        :is(.notes-tabs, .slide-about, .slide-lists, .site-footer) {
+        opacity: 0;
+        /* A finger or a mouse goes past them. Who hears the page still presses them. */
+        pointer-events: none;
+      }
+      [${SLIDES_FIRST}] :is(.notes-tabs, .slide-about, .slide-lists) {
+        translate: 0 14px;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        :is(.notes-tabs, .slide-about, .slide-lists, .site-footer) {
+          transition: ${SET.duration}ms ${raw(SET.easing)};
+          transition-property: opacity, translate;
+        }
+      }
     }
   }
 </style>`

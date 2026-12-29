@@ -1,3 +1,4 @@
+import { SLIDES_FIRST } from '../share/slides-first'
 import { areAtEdge, heldSlides, standAt } from './held-slides-client'
 import { AT_EDGE, NOTES_TAB } from './notes-tab'
 
@@ -30,6 +31,7 @@ export function connectNotesTab(
 
 /** Shows the notes in the place of the words under the slides, or the words again (F48-AC162). */
 export function showNotes(row: HTMLElement, isOut: boolean) {
+  if (isOut) row.closest('html')?.removeAttribute(SLIDES_FIRST)
   const page = pageOf(row)
   if (!page) return
   const held = heldSlides(page)

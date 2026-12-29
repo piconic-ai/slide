@@ -13,6 +13,7 @@ import {
 import { pageReady, stylesApplied } from '../test-page-ready'
 import { keepPublicFragment, publicFragmentKey } from './public-fragments'
 import { keepArticle, readArticle } from './store'
+import { wordsAtOnce } from '../share/test-slides-first'
 
 const { db, seedSlides, withReader } = await readingTranslationTests(
   server,
@@ -177,6 +178,7 @@ function reader(
     model.open()
     await page.setViewportSize({ width, height: 844 })
     await page.addInitScript(observeArticle)
+    await page.addInitScript(wordsAtOnce)
     const gate = await gateArticle(page)
     try {
       await use(page, gate)

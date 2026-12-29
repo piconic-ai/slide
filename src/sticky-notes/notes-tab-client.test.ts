@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
+import { SLIDES_FIRST } from '../share/slides-first'
 import { connectNotesTab, showNotes } from './notes-tab-client'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -23,8 +24,13 @@ function page(top = -120, sticky = true) {
     removeAttribute: (name: string) => attributes.delete(name),
   }
   const viewer = new EventTarget()
+  const marks = new Set([SLIDES_FIRST])
+  const root = { removeAttribute: (name: string) => marks.delete(name) }
   const row = {
-    closest: (selector: string) => (selector === '.viewer' ? viewer : element),
+    closest: (selector: string) => {
+      if (selector === 'html') return root
+      return selector === '.viewer' ? viewer : element
+    },
   } as unknown as HTMLElement
   const scrollTo = vi.fn()
   vi.stubGlobal('window', { scrollY: 300, scrollTo })
@@ -36,8 +42,16 @@ function page(top = -120, sticky = true) {
     gridTemplateRows: '80px 200px 52px',
     getPropertyValue: () => (held() ? '1' : ''),
   }))
-  return { row, viewer, attributes, scrollTo, frames }
+  return { row, viewer, attributes, scrollTo, frames, marks }
 }
+
+test('F03-AC285: Given slides first, When the reader chooses notes, Then the mark stays until that choice', () => {
+  const { row, marks } = page()
+  showNotes(row, false)
+  expect(marks.has(SLIDES_FIRST)).toBe(true)
+  showNotes(row, true)
+  expect(marks.has(SLIDES_FIRST)).toBe(false)
+})
 
 test('F48-AC162: Given the overview, When notes are chosen and then dismissed, Then data-notes-tab is added and removed', () => {
   const { row, attributes } = page()
