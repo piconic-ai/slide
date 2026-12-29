@@ -231,7 +231,7 @@ test.each([false, true])(
   },
 )
 
-test('F50-AC281: Given a page that was translated, When the next one is waited for and no translation comes, Then the switch stays on, and it is not said to be translated', async () => {
+test('F50-AC283: Given a page that was translated, When the next one is waited for and no translation comes, Then the switch stays on, and it is not said to be translated', async () => {
   const v = view()
   v.text(2, v.id)
   v.translated()

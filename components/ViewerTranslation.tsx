@@ -122,6 +122,7 @@ export function ViewerTranslation(props: {
         nextTranslationWords(words(), {
           mark: next,
           notice,
+          isPageShown: main === 'shown',
           waiting: waiting(),
         }),
       )

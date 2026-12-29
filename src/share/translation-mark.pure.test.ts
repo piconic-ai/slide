@@ -48,26 +48,37 @@ it('F50-AC279 Given no expectation, When the wait persists, Then the mark takes 
   )
 })
 
-it('F50-AC277, F50-AC281 Given a translation that was told of, When the reader goes on to pages without one, Then it is told again only after a wait that brings one', () => {
-  const on = { mark: 'on', notice: 'hidden', waiting: false } as const
-  const told = nextTranslationWords('none', { ...on, notice: 'shown' })
+const on = {
+  mark: 'on',
+  notice: 'hidden',
+  isPageShown: false,
+  waiting: false,
+} as const
+
+it('F50-AC277 Given a translation that was told of, When the reader goes on to pages without one, Then it is not told again', () => {
+  const page = { ...on, notice: 'shown', isPageShown: true } as const
+  const told = nextTranslationWords('none', page)
   expect(told).toBe('translated')
   expect(nextTranslationWords(told, on)).toBe('translated')
-  const waiting = nextTranslationWords(told, { ...on, waiting: true })
+  expect(nextTranslationWords('none', { ...on, notice: 'shown' })).toBe(
+    'translated',
+  )
+})
+
+it('F50-AC283 Given a page that is waited for under a translated title, When no translation of it comes, Then nothing is told until there is one of a page', () => {
+  const title = { ...on, notice: 'shown' } as const
+  const told = nextTranslationWords('none', title)
+  const waiting = nextTranslationWords(told, { ...title, waiting: true })
   expect(waiting).toBe('waiting')
-  expect(nextTranslationWords(waiting, on)).toBe('none')
-  expect(nextTranslationWords(waiting, { ...on, notice: 'shown' })).toBe(
+  const inVain = nextTranslationWords(waiting, title)
+  expect(inVain).toBe('in-vain')
+  expect(nextTranslationWords(inVain, title)).toBe('in-vain')
+  expect(nextTranslationWords(inVain, { ...title, isPageShown: true })).toBe(
     'translated',
   )
 })
 
 it('F50-AC279 Given a switch that is not on, When nothing is waited for, Then nothing is read out', () => {
   for (const mark of ['absent', 'place', 'off'] as const)
-    expect(
-      nextTranslationWords('translated', {
-        mark,
-        notice: 'hidden',
-        waiting: false,
-      }),
-    ).toBe('none')
+    expect(nextTranslationWords('translated', { ...on, mark })).toBe('none')
 })

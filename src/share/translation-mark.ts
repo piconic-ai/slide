@@ -25,22 +25,32 @@ export function nextTranslationMark(
   return 'absent'
 }
 
-/** What is read out beside the switch: that one waits, or that there is a translation. */
-export type TranslationWords = 'none' | 'waiting' | 'translated'
+/** What is read out beside the switch. A wait that brought nothing ends without a word. */
+export type TranslationWords = 'none' | 'waiting' | 'in-vain' | 'translated'
 
 /**
- * What is read out next. It is said once that there is a translation, and not on every
- * page again; after a wait only where one came.
+ * What is read out next. That there is a translation is said once, and not on every page
+ * again; after a wait only where it was for the page that one waited for.
  */
 export function nextTranslationWords(
   words: TranslationWords,
   {
     mark,
     notice,
+    isPageShown,
     waiting,
-  }: { mark: TranslationMark; notice: NoticeState; waiting: boolean },
+  }: {
+    mark: TranslationMark
+    /** Of the page and the words around it. */
+    notice: NoticeState
+    /** Whether the page itself is seen translated. */
+    isPageShown: boolean
+    waiting: boolean
+  },
 ): TranslationWords {
   if (waiting) return 'waiting'
   if (mark !== 'on') return 'none'
+  if (isPageShown) return 'translated'
+  if (words === 'waiting' || words === 'in-vain') return 'in-vain'
   return notice === 'shown' || words === 'translated' ? 'translated' : 'none'
 }
