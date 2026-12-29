@@ -559,7 +559,13 @@ test('F48-AC153, F48-AC162, F48-AC160, F48-AC155, F48-AC157, F48-AC130: Given a 
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await expectWindowFilled(page)
 
-    // As the words come back the slides stay, and the title is under them again.
+    // As the words come back the slides stay, and the title is under them again. So it is
+    // with few words and the lowest of footers.
+    await page.evaluate(() => {
+      const low = new CSSStyleSheet()
+      low.replaceSync('.site-footer { height: 80px; overflow: hidden }')
+      document.adoptedStyleSheets.push(low)
+    })
     await movePage(page, (await box(own!)).y - (await edge()) - 4)
     expect((await box(page.locator('.viewer-title'))).y).toBeLessThan(
       await edge(),
