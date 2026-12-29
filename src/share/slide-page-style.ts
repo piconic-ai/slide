@@ -677,6 +677,15 @@ export const slidePageStyle = html`<style>
         --highest: 45vw;
       }
     }
+    /* It may be higher than that room and push the slides down, and their disc from
+       under the logo, which on a dark one would be white on white. */
+    body:has(
+        .page.viewer > .viewer-notice:not(.viewer-notice-quiet) ~ .slide-page
+      )
+      > .site-header {
+      background: var(--slide-author-ground);
+      color: var(--foreground);
+    }
     .page.viewer:has(> .slide-page) > .viewer-notice:not(.viewer-notice-quiet) {
       grid-area: 1 / 1;
       align-self: start;

@@ -580,20 +580,27 @@ test('F03-AC281, F03-AC236: Given a screen that is not wide, When the viewer ope
     else expect(under.y).toBeGreaterThan(s.y)
     await band.evaluate((part) => part.remove())
   }
-  await page.setViewportSize({ width: 402, height: 714 })
-  for (const [colours, ink] of [
-    ['strawberry-milk', 'rgb(0, 0, 0)'],
-    ['black-sesame', 'rgb(255, 255, 255)'],
+  // The ink of the disc. Where a band may push the disc away, the header has its own ground.
+  const [black, white, none] = [
+    'rgb(0, 0, 0)',
+    'rgb(255, 255, 255)',
+    'rgba(0, 0, 0, 0)',
+  ]
+  for (const [colours, isUnderBand, seen] of [
+    ['strawberry-milk', false, [black, none]],
+    ['black-sesame', false, [white, none]],
+    ['black-sesame', true, [black, white]],
   ] as const) {
     await page.evaluate((name) => {
       document.body.dataset.colours = name
     }, colours)
+    if (isUnderBand) await addBand()
     await expect(
       logo.evaluate((mark) => [
         getComputedStyle(mark).color,
         getComputedStyle(mark.closest('header')!).backgroundColor,
       ]),
-    ).resolves.toEqual([ink, 'rgba(0, 0, 0, 0)'])
+    ).resolves.toEqual(seen)
   }
   await close(page)
 }, 30_000)
