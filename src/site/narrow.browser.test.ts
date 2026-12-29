@@ -329,11 +329,37 @@ test('F03-AC38 F03-AC252: Given a row of the list of slides at 1280px and 375px,
   })
 }, 20000)
 
+/** The rooms between so many marks at the right end of the header, which take no more
+ *  than that of its width, in what is painted. */
+async function roomsBetween(page: Page, marks: number, width: number) {
+  const x = page.viewportSize()!.width - width
+  const clip = { x, y: 0, width, height: 64 }
+  const picture = (await page.screenshot({ clip })).toString('base64')
+  const rooms = await page.evaluate(async (data) => {
+    const bytes = Uint8Array.from(atob(data), (byte) => byte.charCodeAt(0))
+    const image = await createImageBitmap(new Blob([bytes]))
+    const canvas = document.createElement('canvas')
+    Object.assign(canvas, { width: image.width, height: image.height })
+    const paint = canvas.getContext('2d')!
+    paint.drawImage(image, 0, 0)
+    const isDark = (x: number) => {
+      const { data } = paint.getImageData(x, 0, 1, image.height)
+      return data.some((part, n) => n % 4 === 0 && part < 128)
+    }
+    const dark = Array.from({ length: image.width }, (_, x) => x).filter(isDark)
+    return dark.slice(1).map((x, n) => x - dark[n]! - 1)
+  }, picture)
+  // Less is within the button of one who is to sign in.
+  const between = rooms.filter((room) => room > 14)
+  expect(between).toHaveLength(marks - 1)
+  return between
+}
+
 test.each([
   ['signed-in', '/settings', true],
   ['signed-out', '/communities', false],
 ] as const)(
-  'F03-AC241, F03-AC220, F03-AC250: Given the %s header on a 320px screen, When it settles, Then the logo is its mark alone, the language and the way to upload are only their marks and keep their names, the account area keeps its size on one line, and nothing runs past the screen, nor does the open menu of languages',
+  'F03-AC276, F03-AC220, F03-AC250: Given the %s header on a 320px screen, When it settles, Then the logo, the language and the way to upload are only their marks and keep their names, all stand evenly apart, the account area has the same size on one line whoever reads, and nothing runs past the screen, nor does the open menu of languages',
   async (_state, path, signedIn) => {
     const page = await settled(path, 320, signedIn)
     try {
@@ -369,6 +395,9 @@ test.each([
       expect((upload?.x ?? 0) + 44).toBeLessThanOrEqual(
         measured.account?.left ?? 0,
       )
+      expect(measured.account?.width).toBe(91)
+      for (const room of await roomsBetween(page, signedIn ? 4 : 3, 218))
+        expect(Math.abs(room - 22)).toBeLessThanOrEqual(1)
       // One line of the way in, so the header keeps its height.
       expect(measured.header).toBeLessThanOrEqual(69)
       if (!signedIn) expect(measured.signInHeight).toBeLessThanOrEqual(44)
@@ -389,23 +418,23 @@ test.each([
         expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44)
       await page.keyboard.press('Escape')
       expect(await menu.isVisible()).toBe(false)
-      // The viewer has no way to upload, so there is room for the name.
-      if (!signedIn) {
-        const viewer = await settled('/@owner/talk', 360, false)
-        const name = await viewer.locator('.brand .logo').boundingBox()
-        await viewer.close()
-        expect(name?.width).toBeGreaterThanOrEqual(160)
-        expect(name?.width).toBeLessThan(199)
-      }
-      // From 414px on the name is there, 160px wide or more with its mark, and
-      // clear of what follows it.
-      await page.setViewportSize({ width: 414, height: 700 })
-      const whole = (await logo.boundingBox())!
-      expect(whole.width).toBeGreaterThanOrEqual(160)
-      expect((await brand.boundingBox())?.width).toBe(whole.width)
-      expect((await globe.boundingBox())!.x).toBeGreaterThanOrEqual(
-        whole.x + whole.width + 10,
-      )
+      // The viewer has no way to upload, and room for the name, but goes without it too.
+      const viewer = await settled('/@owner/talk', 402, signedIn)
+      const mark = viewer.locator('.site-header .brand')
+      expect((await mark.boundingBox())?.width).toBe(44)
+      for (const room of await roomsBetween(viewer, signedIn ? 3 : 2, 160))
+        expect(Math.abs(room - 22)).toBeLessThanOrEqual(1)
+      await viewer.close()
+      // Nothing moved as it became known who is here: before, the area was empty.
+      const before = await page.evaluate(() => {
+        document.querySelector('.site-header .account')!.replaceChildren()
+        const globe = document.querySelector('.language summary')!
+        return globe.getBoundingClientRect().x
+      })
+      expect(before).toBe(language?.x)
+      // The name is there on a wide screen.
+      await page.setViewportSize({ width: 761, height: 700 })
+      expect((await brand.boundingBox())?.width).toBeCloseTo(239, 0)
     } finally {
       await page.close()
     }
