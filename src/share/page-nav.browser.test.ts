@@ -150,9 +150,7 @@ test.each([
       const bar = items[2]
       expect(bar.x + bar.width).toBeCloseTo(bounds.x + bounds.width - 19, 0)
       // No number is seen, in the row or beside it.
-      expect(await page.locator('.viewer-nav').innerText()).not.toMatch(
-        /[0-9]+ ?\/ ?[0-9]+/,
-      )
+      expect(await page.locator('.viewer-nav').innerText()).not.toMatch(/[0-9]/)
       for (const item of items.slice(0, 2))
         expect(item).toMatchObject({ width: 44, height: 44 })
       for (const [i, item] of items.entries()) {
@@ -223,11 +221,15 @@ test('F03-AC247: Given five pages, when the reader uses keys, clicks the line or
 test('F03-AC284, F03-AC246: Given page 12 of 24, when the viewport narrows to 390px, then the row fits with full-height buttons, and the page is told in words alone', async () => {
   await withViewer('handwritten/12', 'ja', async (page) => {
     await expectPage(page, 'handwritten', 12, 24)
-    expect(await page.getByRole('slider').getAttribute('aria-valuetext')).toBe(
-      '24 ページ中 12 ページ目',
-    )
-    await page.setViewportSize({ width: 390, height: 800 })
     const row = page.locator('.viewer-page-controls')
+    async function expectWords() {
+      expect(
+        await page.getByRole('slider').getAttribute('aria-valuetext'),
+      ).toBe('24 ページ中 12 ページ目')
+      expect(await row.innerText()).not.toMatch(/[0-9]/)
+    }
+    await expectWords()
+    await page.setViewportSize({ width: 390, height: 800 })
     const bounds = await box(row)
     expect(bounds.x).toBeGreaterThanOrEqual(0)
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(390)
@@ -237,6 +239,7 @@ test('F03-AC284, F03-AC246: Given page 12 of 24, when the viewport narrows to 39
     const buttons = await row.getByRole('button').all()
     expect(buttons).toHaveLength(2)
     for (const button of buttons) expect((await box(button)).height).toBe(44)
+    await expectWords()
   })
 })
 
