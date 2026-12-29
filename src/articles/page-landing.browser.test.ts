@@ -12,7 +12,7 @@ import {
   testEnv,
 } from '../publication/test-support'
 import { openTestBrowser } from '../test-open-browser'
-import { stylesApplied } from '../test-page-ready'
+import { pageReady, stylesApplied } from '../test-page-ready'
 import { getPlatformProxy } from '../test-platform'
 import { keepArticle } from './store'
 
@@ -85,6 +85,8 @@ async function opened(
     hold: (_method, path) => (path === '/' ? hold : undefined),
   })
   await stylesApplied(page)
+  // Before that a press on a page of the article would leave for its address.
+  await pageReady(page)
   const three = page.locator('[data-article-frame-page="3"]')
   await three.scrollIntoViewIfNeeded()
   if (!hold)
