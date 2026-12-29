@@ -9,6 +9,7 @@ import {
   LONGEST,
   OPENING,
   REST,
+  WORD,
 } from './slide-opening'
 import { openSlides } from './slide-opening-client'
 
@@ -154,6 +155,7 @@ test('F03-AC286: Given a late slide of another service, which tells nothing, Whe
   vi.advanceTimersByTime(1)
   expect(page.state()).toBe('named')
   page.load()
+  vi.advanceTimersByTime(WORD)
   expect(page.state()).toBe('whole')
   vi.advanceTimersByTime(BEAT + LIGHT + REST + 19)
   expect(page.state()).toBe('whole')
@@ -165,9 +167,10 @@ test('F03-AC286: Given a late slide of another service, which tells nothing, Whe
 test('F03-AC286: Given slides that draw themselves long after they have loaded, When they load, Then nothing is lit before they say that they are drawn', () => {
   const page = open()
   page.paint()
-  page.message(undefined, 'slide:page')
+  // In WebKit and Firefox their first word comes after it.
   page.load()
-  vi.advanceTimersByTime(HOLD)
+  page.message(undefined, 'slide:page')
+  vi.advanceTimersByTime(HOLD + WORD)
   expect(page.state()).toBe('blank')
   page.message()
   expect(page.state()).toBe('lit')
@@ -290,10 +293,11 @@ test('F03-AC286: Given slides that only their author may see, When the empty fra
   page.paint()
   page.frame.contentWindow.location = { href: 'about:blank' }
   page.load()
-  vi.advanceTimersByTime(HOLD)
+  vi.advanceTimersByTime(HOLD + WORD)
   expect(page.state()).toBe('blank')
   delete page.frame.contentWindow.location
   page.load()
+  vi.advanceTimersByTime(WORD)
   expect(page.state()).toBe('lit')
 })
 

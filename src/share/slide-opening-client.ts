@@ -10,6 +10,7 @@ import {
   OPENING,
   type Opening,
   REST,
+  WORD,
 } from './slide-opening'
 import type { HOLD_ATTRIBUTE } from './viewer-translation-hold'
 
@@ -105,11 +106,16 @@ export function openSlides() {
     },
     { signal },
   )
-  // Those of the service tell when they have drawn something, which may be long after this.
+  // Slides that have the script of the service tell when they have drawn something, which
+  // may be long after this. Of others there is no better sign.
+  const loaded = () => {
+    if (!doTell) drawn()
+  }
   document.addEventListener(
     'load',
     ({ target }) => {
-      if (!doTell && target && target === frame() && !isEmpty(frame()!)) drawn()
+      if (target && target === frame() && !isEmpty(frame()!))
+        after(WORD, loaded)
     },
     { capture: true, signal },
   )
