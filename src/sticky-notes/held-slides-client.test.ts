@@ -93,7 +93,6 @@ test.each([
   ],
   ['the notes are below the window', 300, false, 900, 372],
   ['the notes are under the slides', 300, false, 480, 228],
-  ['the author is visible', 50, false, 900, null],
   ['the reader is writing', 300, true, 900, null],
 ])(
   'F48-AC162: Given %s, When the reader turns a page, Then the page follows hidden notes only while reading at the edge',
@@ -108,6 +107,15 @@ test.each([
       })
   },
 )
+
+test('F48-AC162: Given a page that may be on its way to other notes, with slides not at the upper edge yet, When the reader turns them, Then it stops where it is', () => {
+  const { move, scrollTo } = layout({ scrollY: 50 })
+  move('turned', 900)
+  // Sent from a pixel off, or Firefox would go on with the move.
+  expect(scrollTo.mock.calls).toEqual(
+    [49, 50].map((top) => [{ top, behavior: 'instant' }]),
+  )
+})
 
 test.each([
   ['the author is visible', 50, false, false, 'smooth'],

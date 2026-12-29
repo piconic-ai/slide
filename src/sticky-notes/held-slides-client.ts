@@ -28,6 +28,13 @@ export function heldSlides(page: Element) {
 export const areAtEdge = (held: ReturnType<typeof heldSlides>) =>
   held !== null && held.top < 1
 
+/** Stands the page there, whatever move of it is under way. */
+export function standAt(top: number) {
+  // Sent to where it is, a page that is on its way goes on in Firefox.
+  for (const near of [Math.abs(top - 1), top])
+    window.scrollTo({ top: near, behavior: 'instant' })
+}
+
 /** What became of the notes, or of the page in view. */
 export type Change = 'opened' | 'resized' | 'turned' | 'stuck' | 'other'
 
@@ -44,6 +51,9 @@ function openedAt(page: Element, list: Element, under: number) {
   return areSeen ? null : most
 }
 
+/** What a reader does, and so an end to the move that the page may be on. */
+const DEEDS: readonly Change[] = ['opened', 'turned', 'stuck']
+
 /**
  * Moves the page under the slides that are held, no further than it takes for some of the
  * notes to be seen, from the first of them to the last. Where one reads is up to them: it
@@ -57,13 +67,12 @@ export function movePage(
   change: Change,
 ) {
   const held = heldSlides(page)
-  const isWriting = page.hasAttribute('data-writing')
-  const isMoved =
-    change === 'opened' ||
-    change === 'stuck' ||
-    (change === 'turned' && areAtEdge(held) && !isWriting)
-  if (!held || !isMoved) return
+  if (!held || !DEEDS.includes(change)) return
   const at = window.scrollY
+  if (change === 'turned') {
+    if (page.hasAttribute('data-writing')) return
+    if (!areAtEdge(held)) return standAt(at)
+  }
   const { under } = held
   const scrolled = change === 'opened' ? openedAt(page, list, under) : at
   if (scrolled === null) return

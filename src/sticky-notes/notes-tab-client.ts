@@ -1,4 +1,4 @@
-import { areAtEdge, heldSlides } from './held-slides-client'
+import { areAtEdge, heldSlides, standAt } from './held-slides-client'
 import { AT_EDGE, NOTES_TAB } from './notes-tab'
 
 const pageOf = (row: Element) => row.closest<HTMLElement>('.slide-page')
@@ -42,14 +42,11 @@ export function showNotes(row: HTMLElement, isOut: boolean) {
   const wereAtEdge = areAtEdge(held)
   page.toggleAttribute(AT_EDGE, wereAtEdge)
   const at = window.scrollY
-  const stay = () => {
-    const { top } = slides.getBoundingClientRect()
-    const to = wereAtEdge ? window.scrollY + top : at
-    // Sent to where it is, a page that is on its way goes on in Firefox.
-    for (const place of [Math.abs(to - 1), to])
-      window.scrollTo({ top: place, behavior: 'instant' })
-  }
-  stay()
+  const stand = () =>
+    standAt(
+      wereAtEdge ? window.scrollY + slides.getBoundingClientRect().top : at,
+    )
+  stand()
   // Chrome lets a little of the way come after that.
-  requestAnimationFrame(stay)
+  requestAnimationFrame(stand)
 }

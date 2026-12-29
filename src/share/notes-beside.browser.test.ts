@@ -573,8 +573,17 @@ test('F48-AC153, F48-AC162, F48-AC160, F48-AC155, F48-AC157, F48-AC130: Given a 
       if (isThere) expect(y).toBeCloseTo(0, 0)
       else expect(y).toBeGreaterThan(-1)
     }
-    await own!.click()
-    await expect.poll(() => isSeen(here(page))).toBe(true)
+    // And if one presses a note of another page meanwhile, that one is seen.
+    await movePage(page, -9999)
+    await page.evaluate(async () => {
+      document.querySelectorAll<HTMLElement>('[role="tab"]')[1]!.click()
+      while (window.scrollY === 0) await new Promise(requestAnimationFrame)
+      document.querySelector<HTMLElement>('.papers a:not([hidden])')!.click()
+    })
+    await expect.poll(() => label(page)).toBe('1/24')
+    await expectStill(page)
+    expect(await isSeen(here(page))).toBe(true)
+    await turnTo(page, 12)
 
     // The page is turned while one writes: the note is of the page before, and is seen.
     const next = page.getByRole('button', { name: '次のページ' })
