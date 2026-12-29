@@ -19,6 +19,11 @@ vi.mock('../src/articles/article-frame-translation-client', () => ({
 vi.mock('../src/share/viewer-text-translation-client', () => ({
   watchViewerText: text,
 }))
+vi.mock('../src/share/translation-told-client', () => ({
+  isNewsAt: () => false,
+  keepTold() {},
+}))
+
 vi.mock('@barefootjs/client', async (original) => {
   const client = await original<typeof import('@barefootjs/client')>()
   return {

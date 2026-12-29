@@ -181,7 +181,6 @@ export const viewerStyle = html`<style>
    * label there.
    */
   .translation-mark {
-    position: relative;
     flex: none;
   }
   /* The vertical reading over it has a switch and a notice of its own. */
@@ -203,6 +202,33 @@ export const viewerStyle = html`<style>
     border-radius: var(--radius-full);
     background: none;
     color: inherit;
+  }
+  /* What it stands for, in words, the first time that one reads a translation
+     (F50-AC284). They are under the end of the row, clear of the title, and go with
+     their animation. Nothing moves for them. */
+  .translation-words {
+    position: absolute;
+    z-index: 1;
+    top: calc(100% - 6px);
+    right: 0;
+    padding: 4px 10px;
+    border-radius: var(--radius-full);
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font: 700 12px / 1 var(--font-head);
+    white-space: nowrap;
+    pointer-events: none;
+    animation: translation-words 3.4s;
+  }
+  @keyframes translation-words {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    6%,
+    94% {
+      opacity: 1;
+    }
   }
   .translation-mark[data-waiting] svg {
     animation: translation-wait 1.4s ease-in-out infinite;

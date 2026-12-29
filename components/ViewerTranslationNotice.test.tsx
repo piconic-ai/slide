@@ -5,7 +5,8 @@ import { TRANSLATION_SHOWN_EVENT } from '../src/share/viewer-translation-events'
 import type { NoticeText } from '../src/share/viewer-translation-notice'
 import { ViewerTranslation } from './ViewerTranslation'
 
-const { mount, get, signals } = vi.hoisted(() => ({
+const { mount, get, signals, told } = vi.hoisted(() => ({
+  told: { isNewsAt: vi.fn(() => false), keepTold: vi.fn() },
   mount: vi.fn<(callback: () => void) => void>(),
   get: vi.fn<() => Promise<string[] | null>>(),
   signals: { index: 0, values: [] as unknown[] },
@@ -14,6 +15,8 @@ const { mount, get, signals } = vi.hoisted(() => ({
 vi.mock('../src/share/viewer-translation-source-client', () => ({
   createTranslationSource: () => ({ answered: () => undefined, get }),
 }))
+
+vi.mock('../src/share/translation-told-client', () => told)
 
 vi.mock('@barefootjs/client', async (original) => {
   const client = await original<typeof import('@barefootjs/client')>()
@@ -50,8 +53,10 @@ function snapshot(target: NoticeText = 'title') {
   if (!isValidElement(tree)) throw new Error('Missing translation mark')
   const [button, status] = tree.children
   if (!isValidElement(button)) throw new Error('Missing translation switch')
+  if (!isValidElement(status)) throw new Error('Missing words')
   return {
     tree,
+    words: status,
     status: String(status).replace(/<!--[\s\S]*?-->/g, ''),
     button,
   }
@@ -219,6 +224,57 @@ test.each(['description', 'article'] as const)(
     }
   },
 )
+
+test('F50-AC284: Given a reader who sees their first translation, When the words go, or the mark is pressed meanwhile, Then they are seen no more, and are still read out', async () => {
+  for (const end of ['gone', 'pressed', 'known'] as const) {
+    told.isNewsAt.mockReturnValue(end !== 'known')
+    told.keepTold.mockClear()
+    signals.values.length = 0
+    const viewer = mountViewer()
+    try {
+      expect(snapshot().status).toContain('visually-hidden')
+      viewer.reply.resolve(['Starry sky'])
+      await viewer.reply.promise
+      const { status } = snapshot()
+      expect(status).toContain('Auto-translated from Japanese')
+      expect(status).toContain(
+        end === 'known' ? 'visually-hidden' : 'translation-words',
+      )
+      if (end === 'gone') snapshot().words.props.onAnimationEnd()
+      else viewer.click()
+      expect(snapshot().status).toContain('visually-hidden')
+      expect(told.keepTold).toHaveBeenCalledTimes(end === 'known' ? 0 : 1)
+    } finally {
+      viewer.dispose()
+      told.isNewsAt.mockReset().mockReturnValue(false)
+    }
+  }
+})
+
+test('F50-AC284: Given a title that is translated ahead of the page, When a wait for the page cuts the words short, Then they are seen again once it is there', async () => {
+  told.isNewsAt.mockReturnValue(true)
+  told.keepTold.mockClear()
+  vi.useFakeTimers()
+  const viewer = mountViewer()
+  try {
+    viewer.report({ type: 'slide:page', page: 2 })
+    viewer.reply.resolve(['Starry sky'])
+    await viewer.reply.promise
+    expect(snapshot().status).toContain('translation-words')
+    vi.advanceTimersByTime(600)
+    expect(snapshot().status).toContain('Translating…')
+    expect(snapshot().status).toContain('visually-hidden')
+    const { id } = viewer.postMessage.mock.lastCall![0]
+    viewer.report({ type: 'slide:translated', id })
+    expect(snapshot().status).toContain('Auto-translated from Japanese')
+    expect(snapshot().status).toContain('translation-words')
+    expect(told.keepTold).not.toHaveBeenCalled()
+  } finally {
+    viewer.dispose()
+    vi.useRealTimers()
+    told.isNewsAt.mockReset().mockReturnValue(false)
+  }
+})
 
 test('F50-AC123 F50-AC279: Given a textless frame and a pending title, When the title is refused, Then the mark keeps its idle place', async () => {
   const viewer = mountViewer()

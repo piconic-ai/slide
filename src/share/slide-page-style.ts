@@ -455,6 +455,7 @@ export const slidePageStyle = html`<style>
   /* The row of pages, as wide as the slide. It goes on over the reader's disc, so
      on a dark one it brings its own ground. */
   .slide-page > .viewer-nav {
+    position: relative;
     grid-area: pages;
     display: flex;
     align-items: center;
@@ -807,6 +808,10 @@ export const slidePageStyle = html`<style>
         align-self: start;
         justify-self: end;
         margin-top: 8px;
+      }
+      /* Beside it, not under it. */
+      .slide-page .translation-words {
+        right: 76px;
       }
     }
     .slide-words {

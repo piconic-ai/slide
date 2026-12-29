@@ -2611,7 +2611,7 @@ async function translationReader(
   return { run, environment }
 }
 
-test('F50-AC7 F50-AC277 F50-AC278 F50-AC24: Given public Japanese slides and an English reader, When they read a page and then ask for the original language, Then the page shows the translation as text with an English translation mark, and afterwards every page stays in Japanese', async () => {
+test('F50-AC7 F50-AC277 F50-AC278 F50-AC284 F50-AC24: Given public Japanese slides and an English reader, When they read a page and then ask for the original language, Then the page shows the translation as text with an English translation mark, and afterwards every page stays in Japanese', async () => {
   const { run, environment } = await translationReader('translated')
   await withContext({ serving: { environment } }, async (context) => {
     await context.clearCookies()
@@ -2623,6 +2623,28 @@ test('F50-AC7 F50-AC277 F50-AC278 F50-AC24: Given public Japanese slides and an 
     await expect.poll(() => first.textContent()).toBe('<b>EN</b> 一ページ目')
     expect(await first.locator('*').count()).toBe(0)
     await expectMark(page, 'on')
+    // The first translation in a browser is told in words that are seen, until they go.
+    const isSeen = async () => (await rectOf(mark.status)).height > 1
+    expect(await isSeen()).toBe(true)
+    // They are clear of the title, in the smallest window too.
+    const size = page.viewportSize()!
+    await page.setViewportSize({ width: 320, height: 480 })
+    const words = await rectOf(mark.status)
+    const heading = await rectOf(page.locator('.viewer-title'))
+    expect(words.y + words.height).toBeLessThanOrEqual(heading.y)
+    await page.setViewportSize(size)
+    const told = await mark.status.evaluate((words) =>
+      words.getAnimations().map((animation) => {
+        animation.finish()
+        return animation.effect!.getComputedTiming().endTime
+      }),
+    )
+    expect(told).toEqual([3400])
+    await expect.poll(isSeen).toBe(false)
+    await expectMark(page, 'on')
+    await page.reload()
+    await expectMark(page, 'on')
+    expect(await isSeen()).toBe(false)
     await mark.button.click()
     await expect.poll(() => first.textContent()).toBe('一ページ目')
     await expectMark(page, 'off')
