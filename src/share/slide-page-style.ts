@@ -123,6 +123,15 @@ export const slidePageStyle = html`<style>
   .slide-page > .stage > :is(iframe, .deck-cover) {
     max-height: none;
   }
+  /* The slides may end between two pixels, and are drawn up to the one before. So is the
+     black of their frame, or it would be a line under them, as on an iPhone 390px wide. */
+  html:not(.reading-fullscreen)
+    .slide-page
+    > .stage
+    > iframe:not(:fullscreen, [data-pseudo-fullscreen]) {
+    background: linear-gradient(var(--stage) 0 0) no-repeat 0 0 / 100%
+      round(down, 100%, 1px);
+  }
   /* The cover a list was left by, until the slides are there. */
   .opened-cover {
     position: absolute;

@@ -97,7 +97,7 @@ const KNOWN = {
   'src/share/viewer-text-only-original.browser.test.ts': 2,
   'src/share/viewer-text-only-resume.browser.test.ts': 1,
   'src/share/viewer-title-translation.browser.test.ts': 8,
-  'src/share/viewer.browser.test.ts': 57,
+  'src/share/viewer.browser.test.ts': 58,
   'src/site/account-link.browser.test.ts': 9,
   'src/site/account-picker.browser.test.tsx': 8,
   'src/site/fonts.browser.test.ts': 2,
