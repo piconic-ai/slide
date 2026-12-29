@@ -204,6 +204,12 @@ test('F03-AC286, F03-AC287: Given slides that come late, When their page is open
   const stay = [HOLD, LATE, LONGEST]
   const touched = await opened({ never: stay })
   await expect.poll(async () => (await touched.seen()).at(-1)).toEqual(blank)
+  // On paper all of it is there in any case.
+  await touched.page.emulateMedia({ media: 'print' })
+  expect(
+    await touched.page.evaluate(() => (window as unknown as Watched).look()),
+  ).toMatchObject({ state: 'blank', sheet: 0, names, rest: [1, 1, 1] })
+  await touched.page.emulateMedia({ media: null })
   const share = touched.page.locator('details.share-menu')
   const isOpen = () => share.evaluate((menu: HTMLDetailsElement) => menu.open)
   const at = (await share.locator('summary').boundingBox())!
