@@ -523,6 +523,107 @@ test('F03-AC272, F03-AC274: Given a screen that is not wide, When the viewer ope
   await close(page)
 }, 30_000)
 
+type Box = Awaited<ReturnType<typeof box>>
+/** Where the slides stand on a screen that is not wide. */
+const stands = {
+  middle: (s: Box, height: number) => near(s.y + s.height / 2, height / 2),
+  // The disc of the author begins at the upper edge of the window, and the middle of it
+  // is lower.
+  whole: (s: Box, height: number) => {
+    near(s.y, s.height)
+    expect(s.y + s.height / 2).toBeLessThan(height / 2)
+  },
+  // Its upper edge is cut off, and it is as wide there as the logo with its name.
+  named: (s: Box, height: number) => {
+    near(s.y, 0.8 * s.height)
+    expect(s.y + s.height / 2).toBeLessThan(height / 2)
+  },
+  // Under the header and the author, who would not have their room in the middle.
+  low: (s: Box, height: number) => {
+    near(s.y, 148)
+    expect(s.y + s.height / 2).toBeGreaterThan(height / 2)
+  },
+}
+
+test('F03-AC281, F03-AC236: Given a screen that is not wide, When the viewer opens, Then the slides stand in the middle of the window, no farther down than leaves the disc of their author whole, also under a band, and the logo is on that disc', async () => {
+  const page = await openViewer('/@owner/talk', { width: 402, height: 714 })
+  const logo = page.locator('.site-header .brand')
+  // As the author's own page has it (F03-AC236): two lines on a phone.
+  const band = page.locator('.page > .viewer-notice')
+  const addBand = () =>
+    page
+      .locator('.slide-page')
+      .evaluate((part) =>
+        part.insertAdjacentHTML(
+          'beforebegin',
+          '<div class="viewer-notice"><p>いま見ているのは、まだ公開していない新しい版です。</p><form><button type="button">公開する</button></form></div>',
+        ),
+      )
+  for (const [width, height, where, hasRoom] of [
+    [402, 714, 'whole', true],
+    [320, 568, 'whole', false],
+    [440, 956, 'whole', true],
+    [375, 553, 'middle', false],
+    [760, 1000, 'middle', true],
+    [820, 1180, 'middle', true],
+    [800, 1280, 'named', true],
+    [844, 390, 'low', false],
+    [600, 480, 'low', false],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await expect.poll(async () => (await box(slide(page))).width).toBe(width)
+    const s = await box(slide(page))
+    expect(s.y).toBe(Math.round(s.y))
+    stands[where](s, height)
+    const [disc] = await discs(page)
+    const l = await box(logo)
+    for (const x of [l.x, l.x + l.width])
+      expect(
+        Math.hypot(x - disc!.x, l.y - disc!.y),
+        `${width}px: the logo`,
+      ).toBeLessThanOrEqual(disc!.radius)
+    // A band takes its place from the room over the author, where there is enough.
+    await addBand()
+    const b = await box(band)
+    expect(b.y + b.height).toBeLessThanOrEqual((await box(author(page))).y)
+    const { y } = await box(slide(page))
+    expect(y === s.y, `${width}px: the slides stay under a band`).toBe(hasRoom)
+    await band.evaluate((part) => part.remove())
+  }
+  /** As it is while a version kept by the browser is read. */
+  const storedBand = page.locator('.stage > [data-stored-band]')
+  // The ink of the disc. Where a band may push the disc away, the header has its own ground.
+  const [black, white, none] = [
+    'rgb(0, 0, 0)',
+    'rgb(255, 255, 255)',
+    'rgba(0, 0, 0, 0)',
+  ]
+  for (const [colours, over, seen] of [
+    ['strawberry-milk', '', [black, none]],
+    ['black-sesame', '', [white, none]],
+    ['black-sesame', 'stored', [black, white]],
+    ['black-sesame', 'draft', [black, white]],
+  ] as const) {
+    await page.evaluate((name) => {
+      document.body.dataset.colours = name
+    }, colours)
+    await storedBand.evaluate(
+      (part, words) => {
+        part.innerHTML = words
+      },
+      over === 'stored' ? '<p>Kept</p>' : '',
+    )
+    if (over === 'draft') await addBand()
+    await expect(
+      logo.evaluate((mark) => [
+        getComputedStyle(mark).color,
+        getComputedStyle(mark.closest('header')!).backgroundColor,
+      ]),
+    ).resolves.toEqual(seen)
+  }
+  await close(page)
+}, 30_000)
+
 test('F48-AC150, F48-AC151: Given screens of several sizes, When the viewer opens, Then the button of the note is a circle on the lower right of the window, or under the pages where the window is full of slides, covers neither of them, nor do the words beside it, and goes while the slides are out of the window', async () => {
   const page = await openViewer('/@owner/talk')
   const button = page.locator('.viewer-note')
