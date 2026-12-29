@@ -11,6 +11,12 @@ import { serviceCssInputs, writeServiceCss } from './scripts/service-css.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
+/** Scripts that a page waits for before it is drawn, by the name of their file. */
+const BEFORE_PAINT = {
+  'opened-slide': 'src/share/opened-slide-client.ts',
+  'known-account': 'src/site/known-account-client.ts',
+}
+
 export default defineConfig({
   base: '/components/',
   resolve: {
@@ -46,8 +52,12 @@ export default defineConfig({
       input: {
         router: resolve(HERE, 'src/site/router-client.ts'),
         'picture-client': resolve(HERE, 'src/profile/picture-client.ts'),
-        // Before the page of a slide is drawn (src/share/opened-slide-page.tsx).
-        'opened-slide': resolve(HERE, 'src/share/opened-slide-client.ts'),
+        ...Object.fromEntries(
+          Object.entries(BEFORE_PAINT).map(([name, path]) => [
+            name,
+            resolve(HERE, path),
+          ]),
+        ),
       },
       output: {
         entryFileNames: (chunk) =>
@@ -72,27 +82,29 @@ export default defineConfig({
           await writeServiceCss(HERE, server)
       },
     },
-    // Asked for on every page of a slide, so its name changes with it and a
-    // browser keeps it. The pages read the name from here.
+    // Asked for on every page, so their names change with them and a browser keeps
+    // them. The pages read the names from here.
     {
-      name: 'slide-opened-slide',
+      name: 'slide-before-paint',
       apply: 'build',
-      // It is no module, for the page to wait for it, and has no scope of its own.
+      // They are no modules, for the page to wait for them, and have no scope of their own.
       renderChunk: (code, chunk) =>
-        chunk.name === 'opened-slide'
+        chunk.name in BEFORE_PAINT
           ? { code: `(()=>{${code}})()`, map: null }
           : null,
       writeBundle(_, bundle) {
-        const chunk = Object.values(bundle).find(
-          (file) => file.type === 'chunk' && file.name === 'opened-slide',
-        )
-        if (chunk?.type !== 'chunk' || chunk.imports.length > 0)
-          throw new Error('opened-slide-client.ts loads another file')
         mkdirSync(resolve(HERE, 'dist'), { recursive: true })
-        writeFileSync(
-          resolve(HERE, 'dist/opened-slide.json'),
-          JSON.stringify({ src: `/components/${chunk.fileName}` }),
-        )
+        for (const [name, path] of Object.entries(BEFORE_PAINT)) {
+          const chunk = Object.values(bundle).find(
+            (file) => file.type === 'chunk' && file.name === name,
+          )
+          if (chunk?.type !== 'chunk' || chunk.imports.length > 0)
+            throw new Error(`${path} loads another file`)
+          writeFileSync(
+            resolve(HERE, `dist/${name}.json`),
+            JSON.stringify({ src: `/components/${chunk.fileName}` }),
+          )
+        }
       },
     },
     // The static top page names the hashed client chunks, so it is written

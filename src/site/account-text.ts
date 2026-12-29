@@ -13,7 +13,6 @@ export const accountText = messages({
     menu: 'メニュー',
     profile: 'プロフィール',
     settings: '設定',
-    logout: 'ログアウト',
   },
   en: {
     activity: 'Activity',
@@ -26,6 +25,5 @@ export const accountText = messages({
     menu: 'Menu',
     profile: 'Profile',
     settings: 'Settings',
-    logout: 'Sign out',
   },
 })

@@ -580,6 +580,11 @@ export const pageStyle = html`<style>
       min-width: 104px;
     }
   }
+  /* The page has what either sees, and this browser tells which of them it is. */
+  .site-header .account:not([data-who='guest']) > .sign-in,
+  .site-header .account:not([data-who='member']) > :is(.bell, .menu) {
+    display: none;
+  }
   /* On a phone the way to sign in is as wide as the bell and the face together are to
      the eye. */
   @media (max-width: 760px) {
@@ -660,13 +665,19 @@ export const pageStyle = html`<style>
     color: var(--background);
     font-size: var(--text-label);
   }
-  /* The author's picture covers their initial, which stays if it fails. */
+  .site-header .avatar > span::before {
+    content: attr(data-letter);
+  }
+  /* Their picture covers the initial, which stays if there is none or it fails. */
   .site-header .avatar img {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+  .site-header .avatar img:not([src]) {
+    display: none;
   }
   .site-header summary::-webkit-details-marker {
     display: none;
@@ -685,14 +696,8 @@ export const pageStyle = html`<style>
     border-radius: var(--radius);
     background: var(--card);
   }
-  .site-header .menu-items form {
-    max-width: none;
-    margin: 0;
-    border-top: 1px solid var(--border);
-  }
   .site-header .menu-items a,
-  .site-header .menu-items span,
-  .site-header .menu-items button {
+  .site-header .menu-items span {
     display: flex;
     align-items: center;
     box-sizing: border-box;
@@ -708,8 +713,10 @@ export const pageStyle = html`<style>
     text-decoration: none;
     cursor: pointer;
   }
-  .site-header .menu-items a:hover,
-  .site-header .menu-items button:hover {
+  .site-header .menu-items [hidden] {
+    display: none;
+  }
+  .site-header .menu-items a:hover {
     background: var(--secondary);
   }
   /* Links in a row, and in a second where they do not fit. The icon ends the

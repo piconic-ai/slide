@@ -17,18 +17,29 @@ import type { SessionView } from '../src/site/session-view'
 import { accountText } from '../src/site/account-text'
 import {
   accountLoginPath,
+  knownAccount,
   mountAccountMenu,
   readSession,
 } from '../src/site/account-menu-client'
 
-export function AccountMenu(props: { lang: Lang }) {
+/**
+ * The way in, or the bell and the menu of who is signed in. A page comes with both, as it
+ * is the same for everybody, and shows neither until this browser tells who it is: before
+ * the page is drawn if it knows (known-account-client.ts), or else once the service says.
+ */
+export function AccountMenu(props: { lang: Lang; path: string }) {
   const t = accountText[props.lang]
-  const [view, setView] = createSignal<SessionView | null>(null)
-  const [loginHref, setLoginHref] = createSignal(routeOf('GET /login'))
+  const [view, setView] = createSignal<SessionView | null>(
+    knownAccount() ?? null,
+  )
+  const [loginHref, setLoginHref] = createSignal(accountLoginPath(props.path))
   const member = createMemo(() => {
     const current = view()
     return current?.signedIn ? current : null
   })
+  const who = createMemo(() =>
+    view() ? (member() ? 'member' : 'guest') : undefined,
+  )
   // Asking for JSON makes the server answer 204 instead of the form's 303.
   const [, endSession] = createMutation(() =>
     http.post<undefined>(routeOf('POST /auth/logout'), new URLSearchParams(), {
@@ -62,70 +73,62 @@ export function AccountMenu(props: { lang: Lang }) {
       data-account-menu=""
       data-service-menus=""
       data-cover-fallbacks=""
+      data-who={who()}
     >
-      {view() && !member() && (
-        <a className="sign-in" href={loginHref()}>
-          {t.signIn}
-        </a>
-      )}
-      {member() && (
-        <>
+      <a className="sign-in" href={loginHref()}>
+        {t.signIn}
+      </a>
+      <a
+        className="bell"
+        href={routeOf('GET /notifications')}
+        data-unread={t.unread}
+        aria-label={
+          member()?.unread
+            ? t.unread.replace('{count}', String(member()?.unread))
+            : t.notifications
+        }
+      >
+        <span>
+          <svg viewBox="0 0 26 26" aria-hidden="true">
+            <path d="M6 18V11.5a7 7 0 0 1 14 0V18l2 1.5H4L6 18Zm5 4.6h4" />
+          </svg>
+          <span className="unread-dot" hidden={!member()?.unread}></span>
+        </span>
+      </a>
+      <details className="menu" data-menu="">
+        <summary
+          className="avatar"
+          title={member()?.login}
+          aria-label={member() ? `${t.menu} (${member()?.login})` : t.menu}
+        >
+          <span data-letter={member()?.login.slice(0, 1)}>
+            <img
+              src={member()?.avatarUrl ?? undefined}
+              srcset={faceSrcsetOf(member()?.avatarUrl)}
+              sizes={faceSizes(FACE_SHOWN.header)}
+              alt=""
+              referrerpolicy="no-referrer"
+              onError={(event: Event) => {
+                const picture = event.currentTarget as HTMLImageElement
+                picture.removeAttribute('srcset')
+                picture.removeAttribute('src')
+              }}
+            />
+          </span>
+        </summary>
+        <div className="menu-items">
           <a
-            className="bell"
-            href={routeOf('GET /notifications')}
-            aria-label={
-              member()?.unread
-                ? t.unread.replace('{count}', String(member()?.unread))
-                : t.notifications
-            }
+            href={member()?.handle ? `/@${member()?.handle}` : undefined}
+            hidden={!member()?.handle}
           >
-            <span>
-              <svg viewBox="0 0 26 26" aria-hidden="true">
-                <path d="M6 18V11.5a7 7 0 0 1 14 0V18l2 1.5H4L6 18Zm5 4.6h4" />
-              </svg>
-              {Boolean(member()?.unread) && (
-                <span className="unread-dot"></span>
-              )}
-            </span>
+            {t.profile}
           </a>
-          <details className="menu" data-menu="">
-            <summary
-              className="avatar"
-              title={member()?.login}
-              aria-label={t.menu + ' (' + member()?.login + ')'}
-              aria-expanded="false"
-            >
-              <span>
-                {member()?.login.slice(0, 1)}
-                {member()?.avatarUrl && (
-                  <img
-                    src={member()?.avatarUrl ?? undefined}
-                    srcset={faceSrcsetOf(member()?.avatarUrl)}
-                    sizes={faceSizes(FACE_SHOWN.header)}
-                    alt=""
-                    referrerpolicy="no-referrer"
-                    onError={(event: Event) =>
-                      (event.currentTarget as HTMLImageElement).remove()
-                    }
-                  />
-                )}
-              </span>
-            </summary>
-            <div className="menu-items">
-              {member()?.handle && (
-                <a href={'/@' + member()?.handle}>{t.profile}</a>
-              )}
-              <a href={routeOf('GET /my/slides')}>{t.decks}</a>
-              <a href={routeOf('GET /my/communities')}>{t.communities}</a>
-              <a href={routeOf('GET /my/activity')}>{t.activity}</a>
-              <a href={routeOf('GET /settings')}>{t.settings}</a>
-              <form method="post" action={routeOf('POST /auth/logout')}>
-                <button type="submit">{t.logout}</button>
-              </form>
-            </div>
-          </details>
-        </>
-      )}
+          <a href={routeOf('GET /my/slides')}>{t.decks}</a>
+          <a href={routeOf('GET /my/communities')}>{t.communities}</a>
+          <a href={routeOf('GET /my/activity')}>{t.activity}</a>
+          <a href={routeOf('GET /settings')}>{t.settings}</a>
+        </div>
+      </details>
     </span>
   )
 }

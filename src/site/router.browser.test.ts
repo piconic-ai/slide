@@ -270,11 +270,9 @@ async function viaMenu(page: Page, href: string) {
   await follow(page, `.site-header .menu-items a[href="${href}"]`)
 }
 
-async function waitForHeader(page: Page) {
-  await expect
-    .poll(() => page.locator('.site-header summary.avatar').count(), SETTLE)
-    .toBe(1)
-}
+/** The menu may be seen before its component is awake, which alone gives it a title. */
+const waitForHeader = (page: Page) =>
+  page.locator('.site-header summary.avatar[title]').waitFor(SETTLE)
 
 /** Different stylesheet builds require the destination's complete document. */
 const sharesStylesheet = (page: Page, target: string) =>
@@ -676,11 +674,10 @@ test('F03-AC55: Given a visitor who is not signed in, When they press the way in
 
 test('F03-AC55: Given a signed-in author, When they sign out, Then the page is loaded again, whole, as a visitor', async () => {
   await withPage(await newReaderSession(), async (page) => {
-    await page.goto(`${TEST_ORIGIN}/help`)
+    await page.goto(`${TEST_ORIGIN}/settings/account`)
     await waitForHeader(page)
     await mark(page)
-    await page.locator('.site-header summary.avatar').click()
-    await page.getByRole('button', { name: 'ログアウト' }).click()
+    await page.getByRole('button', { name: 'この端末からログアウト' }).click()
     await expect
       .poll(() => page.evaluate(() => (window as Marked).__page), SETTLE)
       .toBeUndefined()

@@ -28,6 +28,7 @@ import {
   testEnv,
 } from '../publication/test-support'
 import { PAIRS_PER_PAGE } from './pair-store'
+import { atAddress } from '../site/test-address'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const database = platform.env.DB
@@ -397,7 +398,7 @@ test.each(['cited', 'citing'])(
     const profile = await get('/@nobody')
     expect(missing.status).toBe(404)
     expect(await missing.text()).toBe(
-      (await profile.text()).replaceAll('/@nobody', `/@nobody/${list}`),
+      atAddress(await profile.text(), '/@nobody', `/@nobody/${list}`),
     )
     await db.insert(suspensions).values({
       user_id: INVITED_ID,

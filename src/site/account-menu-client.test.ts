@@ -78,7 +78,7 @@ function header(hint?: string) {
     document: Object.assign(new EventTarget(), {
       documentElement: { style: { visibility: '' } },
     }),
-    location: { reload: vi.fn() },
+    location: { reload: vi.fn(), assign: vi.fn() },
     localStorage: {
       getItem: (key: string) => stored.get(key) ?? null,
       setItem: (key: string, value: string) => stored.set(key, value),
@@ -178,7 +178,7 @@ test('F48-AC111: Given what a reader had written, When another one is signed in,
     }),
   ).toBe(0)
 })
-test('ending a session suppresses duplicate submissions and late reads, then forgets the hint and reloads the page', async () => {
+test('F28-AC112: ending a session suppresses duplicate submissions and late reads, then forgets the hint and opens the top page', async () => {
   const h = header(JSON.stringify(member))
   const logout = Promise.withResolvers<unknown>()
   h.end.mockReturnValueOnce(logout.promise)
@@ -193,7 +193,7 @@ test('ending a session suppresses duplicate submissions and late reads, then for
   await logout.promise
   await Promise.resolve()
   expect(h.stored.has(SESSION_HINT_KEY)).toBe(false)
-  expect(h.host.location.reload).toHaveBeenCalledOnce()
+  expect(h.host.location.assign).toHaveBeenCalledExactlyOnceWith('/')
   h.dispose()
 })
 test('a failed sign-out keeps the account and can be pressed again, disposal ignores pending reads and removes the document handler', async () => {
@@ -208,7 +208,7 @@ test('a failed sign-out keeps the account and can be pressed again, disposal ign
   await Promise.resolve()
   await Promise.resolve()
   expect(h.end).toHaveBeenCalledTimes(2)
-  expect(h.host.location.reload).not.toHaveBeenCalled()
+  expect(h.host.location.assign).not.toHaveBeenCalled()
   expect(h.stored.has(SESSION_HINT_KEY)).toBe(true)
   expect(h.submit('/account/delete')).toBe(false)
   expect(h.stored.has(SESSION_HINT_KEY)).toBe(false)
@@ -273,7 +273,7 @@ test('Given a pending session read, When it answers after logout has finished, T
   h.end.mockResolvedValueOnce(undefined)
   h.submit('/auth/logout')
   await Promise.resolve()
-  expect(h.host.location.reload).toHaveBeenCalledOnce()
+  expect(h.host.location.assign).toHaveBeenCalledOnce()
   h.read.resolve(member)
   expect(await pending).toBeNull()
   expect(h.stored.has(SESSION_HINT_KEY)).toBe(false)

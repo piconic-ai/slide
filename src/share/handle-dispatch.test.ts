@@ -4,6 +4,7 @@ import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { accounts, citations, handles } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
+import { atAddress } from '../site/test-address'
 import { viewerAuthorIn } from './test-viewer-author'
 import { coloursOf } from '../decks/slide-colours'
 import { HANDLE_HOLD_SECONDS } from '../handles/hold'
@@ -397,8 +398,7 @@ test.each(['draft', 'stopped'] as const)(
       expect(external.status).toBe(404)
       expect(external.status).toBe(uploaded.status)
       const body = await external.text()
-      // Only the language switch names the address that was opened.
-      expect(body.replaceAll(key.slice(8), 'closed-upload')).toBe(
+      expect(atAddress(body, key.slice(8), 'closed-upload')).toBe(
         await uploaded.text(),
       )
       expect(body).not.toContain('Closed slide')
