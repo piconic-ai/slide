@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { isInView, pageOfNote } from './notes-in-view'
+import { isInView, pageOfNote, scrolledTo } from './notes-in-view'
 
 test.each([
   ['the same page', 3, { page: 3, total: 5 }, true],
@@ -33,3 +33,15 @@ test('F48-AC158: Given slides that have fewer pages than before, When a note sta
   expect(pageOfNote({ page: 9 }, 12)).toBe(9)
   expect(pageOfNote({ page: null }, 5)).toBeNull()
 })
+
+test.each([
+  ['they are seen already', [70, 130], 0, 0],
+  ['they are further down', [280, 410], 0, 222],
+  ['they are further up', [70, 130], 400, 58],
+  ['there is no room for all, so from the first on', [140, 410], 400, 128],
+] as const)(
+  'F48-AC160: Given notes in their place, When %s, Then it is scrolled as far as that needs',
+  (_, [top, bottom], scrolled, to) => {
+    expect(scrolledTo({ top, bottom }, { scrolled, height: 200 })).toBe(to)
+  },
+)

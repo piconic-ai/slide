@@ -21,3 +21,19 @@ export function isInView(
   const on = pageOfNote(note, total)
   return on === null || page === null || on === page
 }
+
+/** What is left free over and under the notes that are brought to where they are seen. */
+const EDGE = 12
+
+/**
+ * How far the notes are scrolled for those from `top` to `bottom` to be seen, which is
+ * no further than that takes (F48-AC160). Where there is no room for all of them, it is
+ * from the first on.
+ */
+export function scrolledTo(
+  { top, bottom }: Readonly<{ top: number; bottom: number }>,
+  place: Readonly<{ scrolled: number; height: number }>,
+) {
+  const last = bottom + EDGE - place.height
+  return Math.min(top - EDGE, Math.max(place.scrolled, last))
+}

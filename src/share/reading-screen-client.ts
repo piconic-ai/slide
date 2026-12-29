@@ -60,6 +60,10 @@ export function createReadingHistoryPort(win: Window): ReadingHistoryPort {
   return {
     push(state) {
       try {
+        // Behind the screen the page may be moved to the notes of a page that is turned
+        // to (F48-AC162). As one goes back the browser would put it to where it was. From
+        // now on page-entries-client.ts keeps its place instead, also when it is left.
+        win.history.scrollRestoration = 'manual'
         win.history.pushState(carried(state), '')
         return true
       } catch {

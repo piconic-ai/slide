@@ -1,12 +1,25 @@
 import { html, raw } from 'hono/html'
 import { SLIDE_BY_HEIGHT } from '../site/poster-shape'
-import { NARROW } from './slide-page-style'
+import { NARROW, ROOM_UNDER_SLIDES } from './slide-page-style'
+
+/**
+ * The page of slides whose notes are read on a tab, under slides that are held. Not under
+ * the band of a kept version, whose height is not known here.
+ */
+const HOLDING =
+  '.slide-page[data-notes-tab]:not(:has(> .stage > [data-stored-band] > *))'
+/**
+ * The same while neither the slides nor their pages fill the window: no part above them
+ * may keep them from it (slidePageStyle).
+ */
+const ON_NOTES = `html:not(.reading-open, .reading-fullscreen) ${HOLDING}:not(:has(> .stage > [data-pseudo-fullscreen]))`
 
 /**
  * The notes of a reader on the page of a slide. On a wide screen the slides make room
  * for them on the right, where they stand on the reader's disc (F48-AC112). Else two tabs
  * under the title change between the words of the slides and the notes. The disc stays
- * where it is, and the sheets take its colour (F48-AC153, F48-AC159, F48-AC160).
+ * where it is, and the sheets take its colour (F48-AC153, F48-AC160). The slides stay in
+ * sight as one reads on down the notes (F48-AC162).
  */
 export const slideNotesStyle = html`<style>
   /* A note is a white sheet. The corner of the one that is written on is folded, as on
@@ -306,15 +319,25 @@ export const slideNotesStyle = html`<style>
       display: none;
     }
     .slide-page[data-notes-tab] .papers:not([hidden]) {
-      display: grid;
+      display: flow-root;
     }
     @media screen {
       .notes-tabs:not([hidden]) {
         display: block;
         margin-top: 12px;
       }
-      .slide-page[data-notes-tab] :is(.slide-about, .slide-lists) {
+      /* The notes alone are under the tabs, down to the end of the page. */
+      .slide-page[data-notes-tab] :is(.slide-about, .slide-lists),
+      main:has(.slide-page[data-notes-tab]) + .site-footer {
         display: none;
+      }
+      main:has(.slide-page[data-notes-tab]) {
+        padding-bottom: 0;
+      }
+      /* The words may be fewer than the notes were. With the header and the footer this
+         is long enough for the slides to stay where they were held (showNotes). */
+      main:has(.slide-page[data-at-edge]) {
+        min-height: 100lvh;
       }
     }
     /* Beside the button of the note, which floats over the lower edge. The curve that
@@ -324,12 +347,10 @@ export const slideNotesStyle = html`<style>
     .slide-page[data-writing] .papers {
       --beside: min(100cqi - 68px, 420px);
       position: static;
-      grid-template-columns: var(--beside);
       width: 0;
       max-height: none;
-      margin-top: 14px;
+      margin-block: 14px calc(24px + env(safe-area-inset-bottom));
       overflow: visible;
-      gap: 8px;
     }
     @media screen {
       /* On the white of the page the sheets have the colour of the disc. That white
@@ -365,25 +386,82 @@ export const slideNotesStyle = html`<style>
           );
         }
       }
-      /* The list that is moved by itself adds nothing to the length of the page, which
-         has to be enough to bring the slides to the upper edge of the window. */
-      .slide-page[data-notes-tab] > .slide-words > .slide-head {
-        min-height: calc(100lvh - var(--slide) * 9 / 16 - var(--below));
-      }
-      /* They are moved in the height that is left under the title, so the slides stay
-         in sight, and from their end on the page is (notes-tab-client.ts). */
-      .slide-page[data-notes-tab='scroll'] .papers {
-        position: absolute;
-        top: auto;
-        left: auto;
-        width: calc(var(--beside) + 10px);
-        max-height: calc(100svh - var(--above-notes));
-        margin-left: -5px;
-        padding: 0 5px calc(20px + env(safe-area-inset-bottom));
-        /* The white over the sheet that is cut off at the upper edge. */
-        box-shadow: 0 -5px var(--background);
-        overflow-y: auto;
-        overscroll-behavior: auto;
+      /*
+       * The slides, the row of their pages and the discs are held at the upper edge of
+       * the window as the page is moved. In the grid each has all rows from its own
+       * on to move over, which then have their heights from elsewhere.
+       */
+      @media ${raw(ROOM_UNDER_SLIDES)} {
+        /* For the script that moves the page (held-slides-client.ts). */
+        ${raw(HOLDING)} {
+          --held: 1;
+        }
+        ${raw(ON_NOTES)} {
+          /* A little more where a bar for scrolling takes its place in the window. */
+          --slides: calc(100vw * 9 / 16);
+          --pages: 52px;
+          grid-template-rows: minmax(72px, auto) auto var(--pages);
+        }
+        ${raw(ON_NOTES)}:not(:has(> .viewer-nav)) {
+          --pages: 0px;
+        }
+        ${raw(ON_NOTES)}::before {
+          content: '';
+          grid-area: slide;
+          align-self: start;
+          aspect-ratio: 16 / 9;
+          margin-inline: calc(-1 * var(--pad));
+        }
+        ${raw(ON_NOTES)} > :is(.slide-discs, .stage, .viewer-nav) {
+          position: sticky;
+          top: 0;
+          grid-row-end: lists;
+          align-self: start;
+          /* Under the sheet that one writes on, and its button. */
+          z-index: 2;
+        }
+        ${raw(ON_NOTES)} > .slide-discs {
+          z-index: -1;
+        }
+        ${raw(ON_NOTES)} > .viewer-nav {
+          top: calc(var(--slides) + 4px);
+        }
+        /* Slides that are not there yet let what goes by under them show through. And
+           Safari paints the room behind the clock with the colour of the slide at its
+           upper edge, but with the black of the frame where that is the only ground. */
+        ${raw(ON_NOTES)} > .stage {
+          background: var(--background);
+        }
+        /* What goes by is not seen through the row of pages, but the disc is. */
+        ${raw(ON_NOTES)} > .stage::after {
+          content: '';
+          position: absolute;
+          top: 100%;
+          inset-inline: 0;
+          height: calc(var(--slides) + var(--pages) - 100%);
+          background: radial-gradient(
+            circle farthest-side at 100% 0,
+            var(--slide-reader) calc(56.25% - 0.5px),
+            var(--background) calc(56.25% + 0.5px)
+          );
+        }
+        /* The white over the note that goes under that row. */
+        ${raw(ON_NOTES)} .papers::before {
+          content: '';
+          position: sticky;
+          top: calc(var(--slides) + var(--pages) + 5px);
+          z-index: 1;
+          display: block;
+          width: calc(var(--beside) + 10px);
+          height: 5px;
+          margin: 0 0 -5px -5px;
+          background: var(--background);
+          translate: 0 -5px;
+        }
+        /* What the keyboard goes to is not left under them. */
+        ${raw(ON_NOTES)} .slide-head :is(a, button) {
+          scroll-margin-top: calc(var(--slides) + var(--pages) + 12px);
+        }
       }
     }
     /* The tab does it. */
@@ -392,8 +470,13 @@ export const slideNotesStyle = html`<style>
       display: none;
     }
     .papers > .paper {
+      box-sizing: border-box;
+      width: var(--beside);
       padding: 10px 42px 11px 14px;
       font-size: 16px;
+    }
+    .papers > .paper + .paper {
+      margin-top: 8px;
     }
     .papers .button-icon {
       top: 1px;

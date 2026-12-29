@@ -7,12 +7,14 @@ import {
   showPlace,
   type NoteAsked,
 } from './notes-beside-client'
+import { heldSlides, movePage } from './held-slides-client'
 import { say } from './note-said-client'
 import type { ViewerNote } from './viewer-list'
 import { watchPageInView, watchViewerNotes } from './viewer-notes-client'
 
 vi.mock('../share/frame-page-navigation-client')
 vi.mock('../share/slide-room-client')
+vi.mock('./held-slides-client')
 vi.mock('./note-said-client')
 vi.mock('./viewer-notes-client')
 afterEach(() => {
@@ -33,6 +35,7 @@ function listOf(notes: number, here: number[], scrollTop = 0, stuck?: number) {
   }))
   const scrollTo = vi.fn()
   const list = {
+    closest: () => null,
     querySelectorAll: (selector: string) => {
       if (selector === '[data-new]' && stuck !== undefined) return [all[stuck]]
       return selector === '[data-here="page"]' ? here.map((n) => all[n]) : []
@@ -42,7 +45,10 @@ function listOf(notes: number, here: number[], scrollTop = 0, stuck?: number) {
     scrollHeight: notes * 70 - 10,
     scrollTo,
   }
-  bringIntoView(list as unknown as HTMLElement, false)
+  bringIntoView(
+    list as unknown as HTMLElement,
+    stuck === undefined ? 'turned' : 'stuck',
+  )
   return scrollTo.mock.calls[0]?.[0].top
 }
 
@@ -64,30 +70,25 @@ test.each([
   },
 )
 
-test('F48-AC160: Given a page that opens, or a device that shows no motion, When the notes are scrolled, Then they are there at once', () => {
-  const scrollTo = vi.fn()
-  const note = { offsetTop: 500, offsetHeight: 60 }
-  const list = {
-    querySelectorAll: () => [note],
-    scrollTop: 0,
-    clientHeight: 200,
-    scrollHeight: 900,
-    scrollTo,
-  } as unknown as HTMLElement
-  for (const [matches, isOpening] of [
-    [false, false],
-    [false, true],
-    [true, false],
-  ] as const) {
+test.each([
+  ['opened', false, 'auto'],
+  ['resized', false, 'auto'],
+  ['turned', false, 'smooth'],
+  ['stuck', false, 'smooth'],
+  ['other', false, 'smooth'],
+  ['turned', true, 'auto'],
+] as const)(
+  'F48-AC160: Given a %s change and reduced motion set to %s, When a note is out of view, Then the list uses %s scrolling',
+  (change, matches, behavior) => {
+    const { list } = connect('/@owner/talk')
     vi.stubGlobal('matchMedia', () => ({ matches }))
-    bringIntoView(list, isOpening)
-  }
-  expect(scrollTo.mock.calls.map(([to]) => to.behavior)).toEqual([
-    'smooth',
-    'auto',
-    'auto',
-  ])
-})
+    bringIntoView(list as unknown as HTMLElement, change)
+    expect(list.scrollTo).toHaveBeenCalledExactlyOnceWith({
+      top: 172,
+      behavior,
+    })
+  },
+)
 
 test('F48-AC112, F48-AC137: Given the first note or the last, When it comes or goes, Then the page makes room or takes it back, and nothing moves where all is as it was', () => {
   let isOut = false
@@ -150,11 +151,13 @@ function connect(
   }
   const deletes = { subscribe: vi.fn(), isRemoved: vi.fn(), remove: vi.fn() }
   let isWriting = false
+  const target = { offsetTop: 300, offsetHeight: 60 }
   const slidePage = { hasAttribute: () => isWriting }
   const list = {
     closest: (selector: string) =>
       selector === '.viewer' ? viewer : slidePage,
-    querySelectorAll: () => [{ offsetTop: 300, offsetHeight: 60 }],
+    querySelectorAll: (selector: string) =>
+      selector === '[data-here="page"]' ? [target] : [],
     scrollTop: 0,
     clientHeight: 200,
     scrollHeight: 900,
@@ -205,7 +208,12 @@ function connect(
     open,
     stop,
     list,
-    resized: () => resized(),
+    slidePage,
+    target,
+    resize: (height: number) => {
+      list.clientHeight = height
+      resized()
+    },
   }
 }
 
@@ -274,13 +282,33 @@ test('Given notes that stand on no page of slides, When they are connected, Then
   expect(watchViewerNotes).not.toHaveBeenCalled()
 })
 
-test('F48-AC160: Given a page that gets another size, When its notes stand elsewhere then, Then those of the page in view are there at once', () => {
-  const { list, resized } = connect('/@owner/talk')
-  resized()
-  expect(list.scrollTo).toHaveBeenCalledExactlyOnceWith({
-    top: 172,
-    behavior: 'auto',
-  })
+test('F48-AC160: Given a hidden list, When it opens and then grows, Then it scrolls immediately only at visible sizes', () => {
+  const { list, resize } = connect('/@owner/talk')
+  resize(0)
+  expect(list.scrollTo).not.toHaveBeenCalled()
+  resize(200)
+  resize(250)
+  expect(list.scrollTo.mock.calls).toEqual([
+    [{ top: 172, behavior: 'auto' }],
+    [{ top: 122, behavior: 'auto' }],
+  ])
+})
+
+test('F48-AC162: Given held slides, When notes open, resize and reopen, Then the page follows the current note and the list never scrolls', () => {
+  vi.mocked(heldSlides).mockReturnValue({ top: -50, under: 240 })
+  const { list, slidePage, target, resize } = connect('/@owner/talk')
+  resize(0)
+  expect(movePage).not.toHaveBeenCalled()
+  resize(200)
+  resize(250)
+  resize(0)
+  resize(200)
+  expect(vi.mocked(movePage).mock.calls).toEqual([
+    [slidePage, list, [target, target], 'opened'],
+    [slidePage, list, [target, target], 'resized'],
+    [slidePage, list, [target, target], 'opened'],
+  ])
+  expect(list.scrollTo).not.toHaveBeenCalled()
 })
 
 test('F48-AC137: Given the sheet, When it comes out and goes away, Then the notes hear of it, until the page ends', () => {

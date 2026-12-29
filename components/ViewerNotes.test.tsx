@@ -131,9 +131,35 @@ test('F48-AC155: Given notes beside the slides, When the page hears that one was
   show.stuck('2')
   expect(bringIntoView).not.toHaveBeenCalled()
   await Promise.resolve()
-  expect(bringIntoView).toHaveBeenCalledExactlyOnceWith(list, false)
+  expect(bringIntoView).toHaveBeenCalledExactlyOnceWith(list, 'stuck')
   expect(one({ isNew: true }).html).toMatch(/<li[^>]*data-new/)
   expect(one().html).not.toContain('data-new')
+})
+
+test('F48-AC158, F48-AC160, F48-AC162: Given notes on slides of unknown length, When their length is told, the page turns, a note comes from elsewhere, and one is stuck, Then only a page that turns or is the last by then, and the note that is stuck, count as such, and that once', async () => {
+  const list = {} as HTMLElement
+  draw([noteOn(3)]).props.ref(list)
+  await Promise.resolve()
+  const show = vi.mocked(connectNotes).mock.lastCall![3]
+  for (const change of [
+    () => show.view({ page: 3, total: 5 }),
+    () => show.view({ page: 4, total: 5 }),
+    () => show.notes([noteOn(3), noteOn(4)]),
+    () => show.stuck('4'),
+    () => show.view({ page: 4, total: 6 }),
+    () => show.view({ page: 4, total: 4 }),
+  ]) {
+    change()
+    await Promise.resolve()
+  }
+  expect(vi.mocked(bringIntoView).mock.calls.map(([, what]) => what)).toEqual([
+    'other',
+    'turned',
+    'other',
+    'stuck',
+    'other',
+    'turned',
+  ])
 })
 
 test('F48-AC157: Given notes that are put away on this device, When the slides open, Then there is no room for them, unless the page has no menu to bring them out with', async () => {
