@@ -14,7 +14,10 @@ class Details extends Element {
     selector === 'details[open]'
       ? this.children.filter((child) => child.open)
       : []
-  querySelector = () => this.summary
+  /** The list of the menu, which was scrolled the last time. */
+  items = { scrollTop: 45 }
+  querySelector = (selector: string) =>
+    selector === 'summary' ? this.summary : this.items
   closest = (): Details | null => null
   scrollIntoView = vi.fn()
 }
@@ -57,7 +60,15 @@ test('F03-AC279: Given an open account menu, When the language row opens, Then t
   const before = scene(menu)
   expect(row.open).toBe(false)
   before.dispose()
+  // Unfolded in one that is still open: all of it comes into sight.
   menu.open = true
+  row.open = true
+  scene(menu).dispose()
+  expect(row.open).toBe(true)
+  expect(row.scrollIntoView.mock.calls.splice(0)).toEqual([
+    [{ block: 'nearest' }],
+  ])
+  row.open = false
   const view = scene(menu)
   view.send('click', { target: row })
   row.open = true
@@ -70,6 +81,8 @@ test('F03-AC279: Given an open account menu, When the language row opens, Then t
   // The word that the menu opened may come after that.
   view.send('toggle', { target: menu, oldState: 'closed' })
   expect(row.open).toBe(true)
+  // It begins at its first line.
+  expect(menu.items.scrollTop).toBe(0)
   // And the word that it closed after it is open again.
   view.send('toggle', { target: menu, oldState: 'open' })
   expect(menu.open).toBe(true)

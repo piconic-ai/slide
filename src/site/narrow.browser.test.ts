@@ -395,6 +395,12 @@ async function expectLanguages(page: Page, signedIn: boolean) {
   await expect.poll(lowest).toBeLessThanOrEqual(330)
   await page.keyboard.press('Escape')
   expect(await menu.isVisible()).toBe(false)
+  // The menu begins at its first line again.
+  await page.locator(signedIn ? '.account .avatar' : row).click()
+  await expect
+    .poll(async () => (await boxOf(page, `${items} :is(a, span)`))!.top)
+    .toBeGreaterThanOrEqual(opened!.top)
+  await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 320, height: 800 })
 }
 
