@@ -15,22 +15,18 @@ const url = new URL('https://example.test/')
 
 /** The way to another language, which LanguageMenu's own test looks into. */
 const language = /<div class="language"[\s\S]*?<\/details><\/div>/
+/** And the account, which AccountMenu's own test looks into. */
+const account = /<span class="account"[\s\S]*?<\/details><\/span>/
 
 const upload = (word: string) =>
   `<a class="button-primary to-upload" href="/upload"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 18.5V4.5M8.5 10l5.5-5.5 5.5 5.5M4 17v6.5h20v-6.5"></path></svg><span>${word}</span></a>`
 
 const cases = [
   [
-    'Japanese fallback',
+    'a header without a child',
     <SiteHeader lang="ja" url={url} />,
     upload('アップロード') +
-      '<span class="account" data-account="" data-sign-in="ログイン" data-decks="スライドの管理" data-communities="コミュニティの管理" data-notifications="お知らせ" data-unread="お知らせ({count})" data-menu="メニュー" data-profile="プロフィール" data-settings="設定" data-logout="ログアウト"></span><noscript><a href="/login">ログイン</a></noscript></header>',
-  ],
-  [
-    'English fallback',
-    <SiteHeader lang="en" url={url} account="shown" />,
-    upload('Upload') +
-      '<span class="account" data-account="" data-sign-in="Sign in" data-decks="Your slides" data-communities="Your communities" data-notifications="Notifications" data-unread="Notifications ({count})" data-menu="Menu" data-profile="Profile" data-settings="Settings" data-logout="Sign out"></span><noscript><a href="/login">Sign in</a></noscript></header>',
+      '<noscript><a href="/login">ログイン</a></noscript></header>',
   ],
   [
     'hidden account with child',
@@ -75,19 +71,19 @@ const cases = [
     'Japanese menu',
     serviceHeader('ja', url),
     upload('アップロード') +
-      '<span class="account" data-account-menu="" data-service-menus="" data-cover-fallbacks="" bf-r="" bf-p="{&quot;lang&quot;:&quot;ja&quot;}"></span><noscript><a href="/login">ログイン</a></noscript></header>',
+      'ACCOUNT<noscript><a href="/login">ログイン</a></noscript></header>',
   ],
   [
     'English menu',
     serviceHeader('en', url),
     upload('Upload') +
-      '<span class="account" data-account-menu="" data-service-menus="" data-cover-fallbacks="" bf-r="" bf-p="{&quot;lang&quot;:&quot;en&quot;}"></span><noscript><a href="/login">Sign in</a></noscript></header>',
+      'ACCOUNT<noscript><a href="/login">Sign in</a></noscript></header>',
   ],
   ['hidden menu', serviceHeader('en', url, { account: 'none' }), '</header>'],
   [
     'menu without the way to upload',
     serviceHeader('ja', url, { upload: 'none' }),
-    '<span class="account" data-account-menu="" data-service-menus="" data-cover-fallbacks="" bf-r="" bf-p="{&quot;lang&quot;:&quot;ja&quot;}"></span><noscript><a href="/login">ログイン</a></noscript></header>',
+    'ACCOUNT<noscript><a href="/login">ログイン</a></noscript></header>',
   ],
 ] as const
 test.each(cases)(
@@ -95,7 +91,9 @@ test.each(cases)(
   (_, node, tail) => {
     const markup = withoutBfMarks(String(node))
     expect(markup.match(language)).not.toBeNull()
-    expect(markup.replace(language, '')).toBe(brand + tail)
+    expect(markup.replace(language, '').replace(account, 'ACCOUNT')).toBe(
+      brand + tail,
+    )
   },
 )
 

@@ -59,6 +59,18 @@ export function accountLoginPath(path: string) {
   return routeOf('GET /login')
 }
 /**
+ * The account that a page of the service read last in this browser, null when it was
+ * signed out since, and undefined where the browser tells nothing.
+ */
+export function knownAccount(host?: Window) {
+  try {
+    const kept = (host ?? window).localStorage.getItem(SESSION_HINT_KEY)
+    return kept ? accountView(JSON.parse(kept)) : null
+  } catch {
+    return undefined
+  }
+}
+/**
  * Asks the service who is signed in, by a request of its own each time. For a
  * list it says that nothing is to be written down (unkept-middleware.ts).
  */
@@ -105,19 +117,7 @@ export function mountAccountMenu(
     forget()
     forgetDrafts()
   }
-  /**
-   * The account that a page of the service read last in this browser, null when it
-   * was signed out since, and undefined where the browser tells nothing.
-   */
-  function hinted() {
-    try {
-      const kept = host.localStorage.getItem(SESSION_HINT_KEY)
-      return kept ? accountView(JSON.parse(kept)) : null
-    } catch {
-      return undefined
-    }
-  }
-  const hint = hinted()
+  const hint = knownAccount(host)
   if (hint) draw((told = hint))
   function invalidate() {
     generation++
@@ -163,7 +163,7 @@ export function mountAccountMenu(
       // network error rejects.
       await endSession()
       leave()
-      if (!disposed) host.location.reload()
+      if (!disposed) host.location.assign(routeOf('GET /'))
     } catch {
       signingOut = false
       if (!disposed) void refresh()
@@ -200,7 +200,7 @@ export function mountAccountMenu(
       conceal(host)
       host.location.reload()
     }
-    const last = hinted()
+    const last = knownAccount(host)
     if (last !== undefined && isOthers(last)) return readAnew()
     const now = await refresh()
     if (now && isOthers(now)) readAnew()

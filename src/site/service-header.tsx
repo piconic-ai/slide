@@ -16,7 +16,11 @@ export const serviceHeader = (
 ) => (
   <SiteHeader lang={lang} url={url} {...options}>
     {options.account === 'none' ? undefined : (
-      <AccountMenu __instanceId="AccountMenu_header" lang={lang} />
+      <AccountMenu
+        __instanceId="AccountMenu_header"
+        lang={lang}
+        path={url.pathname}
+      />
     )}
   </SiteHeader>
 )

@@ -10,6 +10,7 @@ import { SiteFooter } from '@/components/SiteFooter'
 import { openedSlideScript } from '../share/opened-slide-page'
 import { serviceHeader } from './service-header'
 import type { Lang } from './i18n'
+import { knownAccountScript } from './known-account'
 import { langOf } from './lang'
 import type { SlideColours } from '../decks/slide-colours'
 import { SERVICE_NAME } from './service'
@@ -58,6 +59,7 @@ export async function servicePage(
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           {/* Ahead of the stylesheet, which it would wait for. */}
           {opened && openedSlideScript(true)}
+          {options.account !== 'none' && knownAccountScript()}
           <title lang={options.titleLang}>
             {title} - {SERVICE_NAME}
           </title>

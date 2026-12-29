@@ -18,6 +18,7 @@ import { href as stylesheet } from '../../dist/service-css.json'
 import { loginPrompt } from './login-prompt'
 import { LANGS, type Lang } from './i18n'
 import { NameFaces } from './name-faces'
+import { knownAccountScript } from './known-account'
 import { PageScripts } from './page-scripts'
 import { SiteIcons } from './site-icons'
 import { SERVICE_NAME } from './service'
@@ -85,6 +86,7 @@ const homePage = (lang: Lang) => (
     <meta name="twitter:card" content="summary_large_image" />
     <SiteIcons />
     <NameFaces />
+    {knownAccountScript()}
     <link rel="stylesheet" href={stylesheet} data-service-stylesheet="" />
     <PageScripts />
     <body>
