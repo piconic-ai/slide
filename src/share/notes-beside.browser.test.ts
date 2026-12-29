@@ -259,9 +259,22 @@ async function expectWindowFilled(page: Page) {
     new Set([await at(12, 12), await at(200, 300), await at(60, 640)])
   await page.locator('.viewer-vertical-trigger').click()
   await expect.poll(everywhere).toEqual(new Set(['pages']))
-  await page.locator('.reading-back').click()
+  // One turns them in full screen, and comes back to the notes of another page. The row
+  // of pages is behind the slides, and the focus would move the page to it.
+  await page.locator('.reading-switch').click()
+  await page
+    .getByRole('slider')
+    .evaluate((slider) => slider.focus({ preventScroll: true }))
+  await page.keyboard.press('Home')
+  await expect.poll(() => label(page)).toBe('1/24')
+  await page.goBack()
   await expect.poll(async () => (await box(slides)).y).toBe(0)
-  // As on an iPhone, which has no full screen for a frame.
+  const row = await box(page.locator('.viewer-nav'))
+  await expect
+    .poll(async () => (await box(here(page))).y)
+    .toBeGreaterThanOrEqual(row.y + row.height)
+  await turnTo(page, 12)
+  // As on an iPhone held sideways, which has no full screen for a frame.
   const fill = (isFull: boolean) =>
     page
       .locator('#deck')
@@ -272,20 +285,8 @@ async function expectWindowFilled(page: Page) {
       )
   await fill(true)
   expect(await everywhere()).toEqual(new Set(['deck']))
-  // One turns them there, and comes back to the notes of another page. The row of pages
-  // is behind them, and the focus would move the page to it.
-  await page
-    .getByRole('slider')
-    .evaluate((slider) => slider.focus({ preventScroll: true }))
-  await page.keyboard.press('Home')
-  await expect.poll(() => label(page)).toBe('1/24')
   await fill(false)
   expect((await box(slides)).y).toBe(0)
-  const row = await box(page.locator('.viewer-nav'))
-  await expect
-    .poll(async () => (await box(here(page))).y)
-    .toBeGreaterThanOrEqual(row.y + row.height)
-  await turnTo(page, 12)
 }
 
 /** Where the parts of the page are, and the reader's disc. */
