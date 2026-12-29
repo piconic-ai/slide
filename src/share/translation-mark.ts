@@ -24,3 +24,23 @@ export function nextTranslationMark(
   if (notice === 'reserved' || waiting || mark === 'place') return 'place'
   return 'absent'
 }
+
+/** What is read out beside the switch: that one waits, or that there is a translation. */
+export type TranslationWords = 'none' | 'waiting' | 'translated'
+
+/**
+ * What is read out next. It is said once that there is a translation, and not on every
+ * page again; after a wait only where one came.
+ */
+export function nextTranslationWords(
+  words: TranslationWords,
+  {
+    mark,
+    notice,
+    waiting,
+  }: { mark: TranslationMark; notice: NoticeState; waiting: boolean },
+): TranslationWords {
+  if (waiting) return 'waiting'
+  if (mark !== 'on') return 'none'
+  return notice === 'shown' || words === 'translated' ? 'translated' : 'none'
+}

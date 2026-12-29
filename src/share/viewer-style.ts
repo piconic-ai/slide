@@ -409,6 +409,16 @@ export const viewerStyle = html`<style>
   .viewer-fullscreen-trigger::before {
     mask: url('/fullscreen.svg') center / contain no-repeat;
   }
+  /* Colours that the reader chose take that of a background away. */
+  @media (forced-colors: active) {
+    :is(
+        .translation-switch,
+        .reading-translation-button
+      )[aria-pressed='false']::after,
+    :is(.viewer-vertical-trigger, .viewer-fullscreen-trigger)::before {
+      background: ButtonText;
+    }
+  }
   /* The actions wrap onto a row of their own on a narrow screen. */
   .viewer-reading {
     display: contents;

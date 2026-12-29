@@ -16,7 +16,9 @@ import {
 } from '../src/share/viewer-translation-notice'
 import {
   nextTranslationMark,
+  nextTranslationWords,
   type TranslationMark,
+  type TranslationWords,
 } from '../src/share/translation-mark'
 import { createTranslationChoice } from '../src/share/translation-choice-client'
 import { watchViewerText } from '../src/share/viewer-text-translation-client'
@@ -50,6 +52,7 @@ export function ViewerTranslation(props: {
   const [mark, setMark] = createSignal<TranslationMark>(
     props.expected || props.candidates?.length ? 'place' : 'absent',
   )
+  const [words, setWords] = createSignal<TranslationWords>('none')
   const [waiting, setWaiting] = createSignal(false)
   let waitTimer: ReturnType<typeof setTimeout> | undefined
   let root: HTMLElement
@@ -109,9 +112,15 @@ export function ViewerTranslation(props: {
         textShown || framesShown || readingShown,
         pending,
       )
-      setMark(
-        nextTranslationMark(mark(), {
-          choice: current,
+      const next = nextTranslationMark(mark(), {
+        choice: current,
+        notice,
+        waiting: waiting(),
+      })
+      setMark(next)
+      setWords(
+        nextTranslationWords(words(), {
+          mark: next,
           notice,
           waiting: waiting(),
         }),
@@ -334,7 +343,11 @@ export function ViewerTranslation(props: {
         </svg>
       </Toggle>
       <span className="visually-hidden" role="status" aria-live="polite">
-        {waiting() ? props.pending : mark() === 'on' ? props.notice : ''}
+        {words() === 'waiting'
+          ? props.pending
+          : words() === 'translated'
+            ? props.notice
+            : ''}
       </span>
     </div>
   )

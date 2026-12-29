@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { nextTranslationMark } from './translation-mark'
+import { nextTranslationMark, nextTranslationWords } from './translation-mark'
 
 const unseen = {
   choice: { kind: 'auto-unseen' },
@@ -46,4 +46,28 @@ it('F50-AC279 Given no expectation, When the wait persists, Then the mark takes 
   expect(nextTranslationMark('absent', { ...unseen, waiting: true })).toBe(
     'place',
   )
+})
+
+it('F50-AC277, F50-AC281 Given a translation that was told of, When the reader goes on to pages without one, Then it is told again only after a wait that brings one', () => {
+  const on = { mark: 'on', notice: 'hidden', waiting: false } as const
+  const told = nextTranslationWords('none', { ...on, notice: 'shown' })
+  expect(told).toBe('translated')
+  expect(nextTranslationWords(told, on)).toBe('translated')
+  const waiting = nextTranslationWords(told, { ...on, waiting: true })
+  expect(waiting).toBe('waiting')
+  expect(nextTranslationWords(waiting, on)).toBe('none')
+  expect(nextTranslationWords(waiting, { ...on, notice: 'shown' })).toBe(
+    'translated',
+  )
+})
+
+it('F50-AC279 Given a switch that is not on, When nothing is waited for, Then nothing is read out', () => {
+  for (const mark of ['absent', 'place', 'off'] as const)
+    expect(
+      nextTranslationWords('translated', {
+        mark,
+        notice: 'hidden',
+        waiting: false,
+      }),
+    ).toBe('none')
 })
