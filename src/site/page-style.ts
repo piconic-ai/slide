@@ -431,27 +431,24 @@ export const pageStyle = html`<style>
     font-size: var(--text-note);
     line-height: 1.7;
   }
-  /* All that the rest of the header leaves, so that the logo goes by it. */
+  /* All that the rest of the header leaves. */
   .site-header .brand-room {
     flex: 1 1 0;
     min-width: 0;
-    container-type: inline-size;
   }
   .site-header .brand {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    max-width: 100%;
     color: inherit;
     text-decoration: none;
     vertical-align: top;
   }
-  /* 36px tall, or 30px up to 760px; smaller where what follows leaves less
-     room. */
+  /* 36px tall, or 30px up to 760px. */
   .site-header .brand .logo {
     display: block;
+    flex: none;
     width: 239px;
-    max-width: 100%;
     height: auto;
   }
   .site-header :is(.to-upload, .bell, .language) svg {
@@ -516,11 +513,18 @@ export const pageStyle = html`<style>
     border-width: 0 2.6px 2.6px 0;
     rotate: 45deg;
   }
-  /* Only the mark shows; the word is still read out. */
+  /* Of the logo, the language and the way to upload only the marks show; their names
+     are still read out. 22px are between one mark and the next, as they are seen
+     (F03-AC276). Of these the globe and the bell have 11px at each side within the 44px
+     that take a press. */
   @media (max-width: 760px) {
     .site-header {
       position: relative;
-      gap: 4px;
+      gap: 0;
+    }
+    .site-header .brand {
+      width: 44px;
+      overflow: hidden;
     }
     .site-header .language summary {
       width: 44px;
@@ -539,16 +543,13 @@ export const pageStyle = html`<style>
       top: 60px;
       right: var(--pad);
     }
-    /* With the gap, what the logo needs around it. */
-    .site-header .brand-room {
-      padding-right: 8px;
-    }
     .site-header .brand .logo {
       width: 199px;
     }
     .site-header .to-upload {
       position: relative;
       width: 44px;
+      margin-inline: 11px;
       padding: 0;
     }
     .site-header .to-upload svg {
@@ -561,18 +562,6 @@ export const pageStyle = html`<style>
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
-    }
-  }
-  /* The name would be under 160px here, too small to read, so the mark stands
-     alone (DESIGN.md, "ロゴ"). */
-  @container (max-width: 159.9px) {
-    .site-header .brand {
-      width: 44px;
-      overflow: hidden;
-    }
-    .site-header .brand .logo {
-      flex: none;
-      max-width: none;
     }
   }
   /* Holds its height while empty, so the header does not move when filled. */
@@ -589,6 +578,26 @@ export const pageStyle = html`<style>
     .site-header .account {
       justify-content: flex-end;
       min-width: 104px;
+    }
+  }
+  /* On a phone the way to sign in is as wide as the bell and the face together are to
+     the eye. */
+  @media (max-width: 760px) {
+    .site-header .account {
+      gap: 7px;
+    }
+    .site-header > noscript a,
+    .site-header .account > a.sign-in {
+      min-width: 80px;
+      padding-inline: 7px;
+    }
+    .site-header > noscript {
+      margin-left: 11px;
+    }
+  }
+  @media (scripting: enabled) and (max-width: 760px) {
+    .site-header .account {
+      min-width: 91px;
     }
   }
   /* The circle is 36px to the eye; the area that takes a press is 44px. */
