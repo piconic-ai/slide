@@ -10,16 +10,28 @@ import {
 import { HOLD_ATTRIBUTE } from '../src/share/viewer-translation-hold'
 import { ViewerTranslation } from './ViewerTranslation'
 
-const mount = vi.hoisted(() => vi.fn<(callback: () => void) => void>())
-vi.mock('@barefootjs/client', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@barefootjs/client')>()),
-  onMount: mount,
+const { mount, signals } = vi.hoisted(() => ({
+  mount: vi.fn<(callback: () => void) => void>(),
+  signals: [] as Array<() => unknown>,
 }))
+vi.mock('@barefootjs/client', async (importOriginal) => {
+  const client = await importOriginal<typeof import('@barefootjs/client')>()
+  return {
+    ...client,
+    onMount: mount,
+    createSignal: <T,>(value: T) => {
+      const pair = client.createSignal(value)
+      signals.push(pair[0])
+      return pair
+    },
+  }
+})
 vi.mock('../src/share/viewer-translation-source-client', () => ({
   createTranslationSource: () => ({ answered: () => ['Hello'] }),
 }))
 
 afterEach(() => {
+  signals.length = 0
   mount.mockClear()
   vi.useRealTimers()
   vi.unstubAllGlobals()
@@ -67,7 +79,7 @@ function makeFrame() {
   }
 }
 
-function renderViewer() {
+function renderViewer(expected = true) {
   vi.useFakeTimers()
   vi.stubGlobal(
     'window',
@@ -94,7 +106,7 @@ function renderViewer() {
     },
   )
   const main = makeFrame()
-  main.marks.add(HOLD_ATTRIBUTE)
+  if (expected) main.marks.add(HOLD_ATTRIBUTE)
   const reading = makeFrame()
   const box = {
     firstElementChild: reading.frame,
@@ -136,7 +148,7 @@ function renderViewer() {
       notice: 'Translated',
       pending: 'Translating',
       label: 'Automatic translation',
-      expected: true,
+      expected,
     }),
     dispose,
   }))
@@ -145,6 +157,8 @@ function renderViewer() {
   mount.mock.lastCall![0]()
   return {
     states,
+    /** What stands in the row of pages. */
+    mark: () => signals[0]!(),
     main,
     reading,
     shown,
@@ -190,6 +204,16 @@ test('F50-AC84 F50-AC87: Given an open column When switching to original and bac
     { kind: 'auto-seen', readingShown: true },
     { kind: 'auto-seen', readingShown: false },
   ])
+  v.dispose()
+})
+
+test('F50-AC282: Given slides of which no translation was expected, When they are read translated in the column and then in their own words, Then the viewer has the switch to come back with', () => {
+  const v = renderViewer(false)
+  expect(v.mark()).toBe('absent')
+  v.reading.translate()()
+  v.request({ kind: 'original' })
+  v.close()
+  expect(v.mark()).toBe('off')
   v.dispose()
 })
 

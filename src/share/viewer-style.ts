@@ -188,7 +188,9 @@ export const viewerStyle = html`<style>
   .translation-mark[hidden] {
     display: none;
   }
-  .translation-mark[data-idle] {
+  /* The vertical reading over it has a switch of its own. */
+  .translation-mark[data-idle],
+  html:is(.reading-open, .reading-fullscreen) .translation-mark {
     visibility: hidden;
   }
   .translation-switch {
@@ -224,9 +226,9 @@ export const viewerStyle = html`<style>
     svg {
     mask: linear-gradient(
       to bottom right,
-      #000 calc(50% - 2.4px),
+      currentColor calc(50% - 2.4px),
       transparent 0 calc(50% + 2.4px),
-      #000 0
+      currentColor 0
     );
   }
   :is(

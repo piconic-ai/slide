@@ -100,12 +100,13 @@ export function ViewerTranslation(props: {
     let resumable: NoticeText[] = []
     let textShown = false
     let framesShown = false
+    let readingShown = false
     const updateNotice = () => {
       const current = choice.read()
       const notice = viewerTranslationNotice(
         current,
         main,
-        textShown || framesShown,
+        textShown || framesShown || readingShown,
         pending,
       )
       setMark(
@@ -136,7 +137,6 @@ export function ViewerTranslation(props: {
         choice.dispatch(event)
       },
     }
-    let readingShown = false
     const notify = () => {
       viewer.dispatchEvent(
         new CustomEvent(READING_TRANSLATION_STATE_EVENT, {
@@ -237,6 +237,7 @@ export function ViewerTranslation(props: {
           if (readingShown || !paused() || !choiceAllowsTranslation(state))
             return
           readingShown = true
+          updateNotice()
           if (state.kind === 'auto-seen') notify()
           else choice.dispatch({ kind: 'shown' })
         },
