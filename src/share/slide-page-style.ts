@@ -659,7 +659,8 @@ export const slidePageStyle = html`<style>
      * ends at a whole pixel, as the slides are drawn from one.
      */
     .page.viewer:has(> .slide-page) {
-      --highest: 56.25vw;
+      /* The name beside the logo stands on the disc too. */
+      --highest: 45vw;
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       align-content: start;
@@ -671,10 +672,10 @@ export const slidePageStyle = html`<style>
       height: calc(min(var(--highest), 50svh - 28.125vw) - 148px);
       height: round(down, min(var(--highest), 50svh - 28.125vw) - 148px, 1px);
     }
-    /* The name beside the logo stands on the disc too. */
-    @media (min-width: 761px) {
+    /* Where the logo is its mark alone. */
+    @media (max-width: 760px) {
       .page.viewer:has(> .slide-page) {
-        --highest: 45vw;
+        --highest: 56.25vw;
       }
     }
     /* It may be higher than that room and push the slides down, and their disc from

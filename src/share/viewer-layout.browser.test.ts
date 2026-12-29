@@ -533,6 +533,11 @@ const stands = {
     near(s.y, s.height)
     expect(s.y + s.height / 2).toBeLessThan(height / 2)
   },
+  // Its upper edge is cut off, and it is as wide there as the logo with its name.
+  named: (s: Box, height: number) => {
+    near(s.y, 0.8 * s.height)
+    expect(s.y + s.height / 2).toBeLessThan(height / 2)
+  },
   // Under the header and the author, who would not have their room in the middle.
   low: (s: Box, height: number) => {
     near(s.y, 148)
@@ -561,6 +566,7 @@ test('F03-AC281, F03-AC236: Given a screen that is not wide, When the viewer ope
     [375, 553, 'middle', false],
     [760, 1000, 'middle', true],
     [820, 1180, 'middle', true],
+    [800, 1280, 'named', true],
     [844, 390, 'low', false],
     [600, 480, 'low', false],
   ] as const) {
