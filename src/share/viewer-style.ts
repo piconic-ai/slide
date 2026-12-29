@@ -209,13 +209,13 @@ export const viewerStyle = html`<style>
   .translation-words {
     position: absolute;
     z-index: 1;
-    top: calc(100% - 4px);
+    top: calc(100% - 6px);
     right: 0;
-    padding: 6px 11px;
+    padding: 4px 10px;
     border-radius: var(--radius-full);
     background: var(--primary);
     color: var(--primary-foreground);
-    font: 700 13px / 1 var(--font-head);
+    font: 700 12px / 1 var(--font-head);
     white-space: nowrap;
     pointer-events: none;
     animation: translation-words 3.4s;

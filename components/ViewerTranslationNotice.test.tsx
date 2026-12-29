@@ -251,6 +251,31 @@ test('F50-AC284: Given a reader who sees their first translation, When the words
   }
 })
 
+test('F50-AC284: Given a title that is translated ahead of the page, When a wait for the page cuts the words short, Then they are seen again once it is there', async () => {
+  told.isNewsAt.mockReturnValue(true)
+  told.keepTold.mockClear()
+  vi.useFakeTimers()
+  const viewer = mountViewer()
+  try {
+    viewer.report({ type: 'slide:page', page: 2 })
+    viewer.reply.resolve(['Starry sky'])
+    await viewer.reply.promise
+    expect(snapshot().status).toContain('translation-words')
+    vi.advanceTimersByTime(600)
+    expect(snapshot().status).toContain('Translating…')
+    expect(snapshot().status).toContain('visually-hidden')
+    const { id } = viewer.postMessage.mock.lastCall![0]
+    viewer.report({ type: 'slide:translated', id })
+    expect(snapshot().status).toContain('Auto-translated from Japanese')
+    expect(snapshot().status).toContain('translation-words')
+    expect(told.keepTold).not.toHaveBeenCalled()
+  } finally {
+    viewer.dispose()
+    vi.useRealTimers()
+    told.isNewsAt.mockReset().mockReturnValue(false)
+  }
+})
+
 test('F50-AC123 F50-AC279: Given a textless frame and a pending title, When the title is refused, Then the mark keeps its idle place', async () => {
   const viewer = mountViewer()
   try {

@@ -68,7 +68,7 @@ export function ViewerTranslation(props: {
   let stopArticle: (() => void) | undefined
   let stopArticleFrames: (() => void) | undefined
   let chooseAuto: (() => void) | undefined
-  /** They have seen the words. */
+  /** They have seen the words for as long as these stay, or pressed the mark meanwhile. */
   const told = () => {
     if (!isTelling()) return
     setTelling(false)
@@ -135,8 +135,10 @@ export function ViewerTranslation(props: {
         waiting: waiting(),
       })
       setWords(now)
-      if (now !== 'translated') told()
-      else if (before !== now) setTelling(isNewsAt(root))
+      if (now === 'none') told()
+      // Cut short by a wait, as after a title that came ahead, they come once more.
+      else if (before !== now)
+        setTelling(now === 'translated' && isNewsAt(root))
     }
     chooseAuto = () => {
       pending = new Set(resumable)

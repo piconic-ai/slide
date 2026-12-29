@@ -2626,6 +2626,13 @@ test('F50-AC7 F50-AC277 F50-AC278 F50-AC284 F50-AC24: Given public Japanese slid
     // The first translation in a browser is told in words that are seen, until they go.
     const isSeen = async () => (await rectOf(mark.status)).height > 1
     expect(await isSeen()).toBe(true)
+    // They are clear of the title, in the smallest window too.
+    const size = page.viewportSize()!
+    await page.setViewportSize({ width: 320, height: 480 })
+    const words = await rectOf(mark.status)
+    const heading = await rectOf(page.locator('.viewer-title'))
+    expect(words.y + words.height).toBeLessThanOrEqual(heading.y)
+    await page.setViewportSize(size)
     const told = await mark.status.evaluate((words) =>
       words.getAnimations().map((animation) => {
         animation.finish()

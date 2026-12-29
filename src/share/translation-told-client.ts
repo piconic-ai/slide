@@ -2,7 +2,7 @@
 const TOLD = 'translation-told'
 
 /** So far under the mark do the words reach. */
-const WORDS = 24
+const WORDS = 14
 
 /** For a browser that keeps nothing. */
 let isTold = false
