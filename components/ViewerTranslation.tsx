@@ -297,11 +297,12 @@ export function ViewerTranslation(props: {
     controls?.dispose()
   })
 
+  // The region that is read out is there, and empty, before there is anything to say:
+  // one that comes with its words may go unheard.
   return (
     <div
       className="translation-mark"
       data-translation-mark=""
-      hidden={mark() === 'absent'}
       data-idle={mark() === 'place' && !waiting() ? '' : undefined}
       data-waiting={waiting() ? '' : undefined}
       ref={(element: HTMLElement) => {
@@ -311,6 +312,7 @@ export function ViewerTranslation(props: {
       <Toggle
         type="button"
         className="translation-switch"
+        hidden={mark() === 'absent'}
         aria-label={props.label}
         pressed={mark() !== 'off'}
         disabled={mark() === 'place'}

@@ -181,24 +181,22 @@ export const viewerStyle = html`<style>
    * label there.
    */
   .translation-mark {
+    position: relative;
     flex: none;
-    width: 44px;
-    height: 44px;
   }
-  .translation-mark[hidden] {
-    display: none;
-  }
-  /* The vertical reading over it has a switch of its own. */
-  .translation-mark[data-idle],
+  /* The vertical reading over it has a switch and a notice of its own. */
+  .translation-mark[data-idle] > .translation-switch,
   html:is(.reading-open, .reading-fullscreen) .translation-mark {
     visibility: hidden;
   }
+  .translation-switch:not([hidden]) {
+    display: grid;
+  }
   .translation-switch {
     position: relative;
-    display: grid;
     place-items: center;
-    width: 100%;
-    height: 100%;
+    width: 44px;
+    height: 44px;
     min-height: 0;
     padding: 0;
     border: 0;

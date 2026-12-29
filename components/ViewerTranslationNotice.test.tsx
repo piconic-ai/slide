@@ -166,7 +166,7 @@ function mountViewer(target: NoticeText = 'title') {
 test('F50-AC123 F50-AC278: Given a textless frame and a translated title, When the reader presses the mark, Then both titles revert and the mark turns off', async () => {
   const viewer = mountViewer()
   try {
-    expect(snapshot().tree.props.hidden).toBe(false)
+    expect(snapshot().button.props.hidden).toBe(false)
     expect(snapshot().tree.props['data-idle']).toBe('')
     viewer.reply.resolve(['Starry sky'])
     await viewer.reply.promise
@@ -174,7 +174,7 @@ test('F50-AC123 F50-AC278: Given a textless frame and a translated title, When t
     expect(document.title).toBe('Starry sky - @owner - slide.community')
     expect(viewer.shown.mock.calls).toEqual([[false]])
     const { tree, status, button } = snapshot()
-    expect(tree.props.hidden).toBe(false)
+    expect(button.props.hidden).toBe(false)
     expect(tree.props['data-idle']).toBeUndefined()
     expect(status).toContain('Auto-translated from Japanese')
     expect(button.props.disabled).toBe(false)
@@ -184,7 +184,7 @@ test('F50-AC123 F50-AC278: Given a textless frame and a translated title, When t
     expect(viewer.heading.textContent).toBe('星空')
     expect(document.title).toBe('星空 - @owner - slide.community')
     const next = snapshot()
-    expect(next.tree.props.hidden).toBe(false)
+    expect(next.button.props.hidden).toBe(false)
     expect(next.tree.props['data-idle']).toBeUndefined()
     expect(String(next.button)).toContain('aria-pressed="false"')
     expect(next.status).toContain('></span>')
@@ -198,19 +198,19 @@ test.each(['description', 'article'] as const)(
   async (target) => {
     const viewer = mountViewer(target)
     try {
-      expect(snapshot(target).tree.props.hidden).toBe(false)
+      expect(snapshot(target).button.props.hidden).toBe(false)
       viewer.reply.resolve(['Starry sky'])
       await viewer.reply.promise
       expect(viewer.heading.textContent).toBe('Starry sky')
-      const { tree, status, button } = snapshot(target)
-      expect(tree.props.hidden).toBe(false)
+      const { status, button } = snapshot(target)
+      expect(button.props.hidden).toBe(false)
       expect(status).toContain('Auto-translated from Japanese')
       expect(button.props.disabled).toBe(false)
       expect(button.props.pressed).toBe(true)
       viewer.click()
       expect(viewer.heading.textContent).toBe('星空')
       const next = snapshot(target)
-      expect(next.tree.props.hidden).toBe(false)
+      expect(next.button.props.hidden).toBe(false)
       expect(next.tree.props['data-idle']).toBeUndefined()
       expect(String(next.button)).toContain('aria-pressed="false"')
       expect(next.status).toContain('></span>')
@@ -223,12 +223,12 @@ test.each(['description', 'article'] as const)(
 test('F50-AC123 F50-AC279: Given a textless frame and a pending title, When the title is refused, Then the mark keeps its idle place', async () => {
   const viewer = mountViewer()
   try {
-    expect(snapshot().tree.props.hidden).toBe(false)
+    expect(snapshot().button.props.hidden).toBe(false)
     expect(snapshot().tree.props['data-idle']).toBe('')
     viewer.reply.resolve(null)
     await viewer.reply.promise
     const next = snapshot()
-    expect(next.tree.props.hidden).toBe(false)
+    expect(next.button.props.hidden).toBe(false)
     expect(next.tree.props['data-idle']).toBe('')
     expect(next.button.props.disabled).toBe(true)
     expect(next.status).toContain('></span>')
@@ -251,7 +251,7 @@ test('F50-AC277: Given a translated page, When the next page has no text to tran
     expect(request.type).toBe('slide:text-request')
     viewer.report({ type: 'slide:text', id: request.id, page: 3, texts: [] })
     const { tree, button } = snapshot()
-    expect(tree.props.hidden).toBe(false)
+    expect(button.props.hidden).toBe(false)
     expect(tree.props['data-idle']).toBeUndefined()
     expect(button.props.disabled).toBe(false)
     expect(String(button)).toContain('aria-pressed="true"')

@@ -110,7 +110,7 @@ test('F50-AC279 F50-AC226 F50-AC213: Given a textless first slide, When only the
       .poll(() => mark.root.getAttribute('data-first-height'))
       .toBe('44')
     expect(await mark.root.getAttribute('data-idle')).toBe('')
-    expect(await mark.root.getAttribute('hidden')).toBeNull()
+    expect(await mark.button.getAttribute('hidden')).toBeNull()
     expect(await mark.button.isVisible()).toBe(false)
     expect(await mark.button.isDisabled()).toBe(true)
     expect(await mark.status.textContent()).toBe('')

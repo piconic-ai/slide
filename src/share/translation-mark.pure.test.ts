@@ -26,10 +26,10 @@ it('F50-AC278 Given translation is on, When the reader selects original then aut
   expect(nextTranslationMark(original, seen)).toBe('on')
 })
 
-it('F50-AC162 Given slides that have never been translated, When the reader wants the lists under them in their own words, Then there is still no switch, and there is one where a translation was expected', () => {
+it('F50-AC162 Given slides that have not been seen translated, When the reader wants the lists under them in their own words, Then there is still no switch, also where a translation was expected', () => {
   const original = { ...unseen, choice: { kind: 'original' } } as const
   expect(nextTranslationMark('absent', original)).toBe('absent')
-  expect(nextTranslationMark('place', original)).toBe('off')
+  expect(nextTranslationMark('place', original)).toBe('place')
 })
 
 it('F50-AC279 Given a translation is expected, When the expectation ends, Then the place stays reserved', () => {

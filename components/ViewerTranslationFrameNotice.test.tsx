@@ -57,7 +57,7 @@ function snapshot(candidates: NoticeText[] = ['article-frame']) {
   if (!isValidElement(button)) throw new Error('Missing translation switch')
   return {
     tree,
-    hidden: tree.props.hidden,
+    hidden: button.props.hidden,
     idle: tree.props['data-idle'],
     pressed: button.props.pressed,
     disabled: button.props.disabled,
