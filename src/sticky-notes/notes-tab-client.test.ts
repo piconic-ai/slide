@@ -19,6 +19,8 @@ function page(top = -120, sticky = true) {
     hasAttribute: (name: string) => attributes.has(name),
     toggleAttribute: (name: string, isOn: boolean) =>
       isOn ? attributes.set(name, '') : attributes.delete(name),
+    setAttribute: (name: string, to: string) => attributes.set(name, to),
+    removeAttribute: (name: string) => attributes.delete(name),
   }
   const viewer = new EventTarget()
   const row = {
@@ -41,11 +43,14 @@ test('F48-AC162: Given the overview, When notes are chosen and then dismissed, T
   expect(attributes.has('data-notes-tab')).toBe(false)
 })
 
-test('F48-AC162: Given slides held at the upper edge, When the overview returns, Then the slides stay at the edge instantly', () => {
-  const { row, scrollBy } = page()
+test('F48-AC162: Given slides held at the upper edge, When the overview returns, Then the slides stay at the edge instantly, on a page that is long enough for as long as the overview is there', () => {
+  const { row, scrollBy, attributes } = page()
   showNotes(row, true)
   expect(scrollBy).not.toHaveBeenCalled()
+  expect(attributes.has('data-at-edge')).toBe(false)
   showNotes(row, false)
+  showNotes(row, false)
+  expect(attributes.has('data-at-edge')).toBe(true)
   expect(scrollBy).toHaveBeenCalledExactlyOnceWith({
     top: -120,
     behavior: 'instant',
@@ -58,10 +63,11 @@ test.each([
 ])(
   'F48-AC162: Given %s, When the reader switches to notes and back, Then the page stays put',
   (_, top, sticky) => {
-    const { row, scrollBy } = page(top, sticky)
+    const { row, scrollBy, attributes } = page(top, sticky)
     showNotes(row, true)
     showNotes(row, false)
     expect(scrollBy).not.toHaveBeenCalled()
+    expect(attributes.size).toBe(0)
   },
 )
 

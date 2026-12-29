@@ -334,6 +334,11 @@ export const slideNotesStyle = html`<style>
       main:has(.slide-page[data-notes-tab]) {
         padding-bottom: 0;
       }
+      /* The words may be fewer than the notes were. With the header and the footer this
+         is long enough for the slides to stay where they were held (showNotes). */
+      main:has(.slide-page[data-at-edge]) {
+        min-height: 100lvh;
+      }
     }
     /* Beside the button of the note, which floats over the lower edge. The curve that
        breaks the title is still there, and would push them down: for it they have no

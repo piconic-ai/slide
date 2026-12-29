@@ -1,5 +1,5 @@
 import { areAtEdge, heldSlides } from './held-slides-client'
-import { NOTES_TAB } from './notes-tab'
+import { AT_EDGE, NOTES_TAB } from './notes-tab'
 
 const pageOf = (row: Element) => row.closest<HTMLElement>('.slide-page')
 
@@ -34,11 +34,11 @@ export function showNotes(row: HTMLElement, isOut: boolean) {
   if (!page) return
   const wereHeld = areAtEdge(heldSlides(page))
   page.toggleAttribute(NOTES_TAB, isOut)
+  if (isOut) page.removeAttribute(AT_EDGE)
   const slides = page.querySelector('.stage')
+  if (isOut || !wereHeld || !slides) return
   // No longer held at the upper edge of the window, they stay there.
-  if (!isOut && wereHeld && slides)
-    window.scrollBy({
-      top: slides.getBoundingClientRect().top,
-      behavior: 'instant',
-    })
+  page.setAttribute(AT_EDGE, '')
+  const { top } = slides.getBoundingClientRect()
+  window.scrollBy({ top, behavior: 'instant' })
 }

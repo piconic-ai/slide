@@ -266,7 +266,9 @@ async function expectWindowFilled(page: Page) {
     .getByRole('slider')
     .evaluate((slider) => slider.focus({ preventScroll: true }))
   await page.keyboard.press('Home')
-  await expect.poll(() => label(page)).toBe('1/24')
+  // The label is hidden there.
+  const told = page.locator('.viewer-page-label')
+  await expect.poll(() => told.textContent()).toMatch(/^1 ?\/ ?24$/)
   await page.goBack()
   await expect.poll(async () => (await box(slides)).y).toBe(0)
   const row = await box(page.locator('.viewer-nav'))
