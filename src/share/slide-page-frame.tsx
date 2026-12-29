@@ -5,7 +5,7 @@ import { CURVE_STEPS } from './slide-page-style'
 
 /**
  * The page of a slide, wherever the slide lives: the slide between two discs
- * (F03-AC266 to F03-AC274), its author on the one at the upper left with what is
+ * (F03-AC268 to F03-AC274), its author on the one at the upper left with what is
  * done with it, and the reader's notes on the one at the lower right. Under it stand the words in
  * one column, and last come other slides. The markup has the order in which they
  * are read; src/share/slide-page-style.ts lays them out for a wide screen and for

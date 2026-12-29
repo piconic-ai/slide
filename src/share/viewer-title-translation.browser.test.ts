@@ -1,3 +1,4 @@
+import { expectMark, translationMark } from './test-viewer-stream'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import type { Page } from 'playwright'
@@ -260,20 +261,23 @@ test('F50-AC116 F50-AC117 F50-AC118: Given translated titles, When choosing orig
         .poll(() => main(page).textContent())
         .toBe(translated ? english(1) : original(title, 1))
     }
-    const button = page
-      .locator('[data-viewer-translation]')
-      .getByRole('button', { name: 'Show original' })
+    const mark = translationMark(page)
     await check(true)
-    await button.click()
+    await expectMark(page, 'on')
+    await mark.button.click()
     await check(false)
     await openReading(page, 4)
     await titles(page, title)
-    await page.getByRole('button', { name: 'Automatic translation' }).click()
+    await page
+      .locator('.reading-screen')
+      .getByRole('button', { name: 'Automatic translation' })
+      .click()
     await titles(page, translation)
     await page.locator('.reading-back').click()
     await page.locator('.reading-screen').waitFor({ state: 'hidden' })
     await check(true)
-    await button.click()
+    await expectMark(page, 'on')
+    await mark.button.click()
     await check(false)
     await page.reload()
     await check(true)
@@ -313,8 +317,11 @@ function watchLayout() {
   const selectors = [
     '#deck',
     '.viewer-page-controls',
-    '[data-viewer-translation] .viewer-notice',
+    '[data-translation-mark]',
     '.viewer-title h1',
+    '.viewer-page-controls',
+    '.viewer-title',
+    '.stage',
     '.viewer-actions',
     '.viewer-author',
     '.viewer-description',
@@ -343,7 +350,7 @@ function watchLayout() {
     const last = bounds()
     return {
       heightChange: last[3][3] - first[3][3],
-      maximum: max.slice(0, 4),
+      maximum: max.slice(0, 7),
       movement: Object.fromEntries(
         selectors.map((s, i) => [s, last[i][1] - first[i][1]]),
       ),
@@ -364,9 +371,7 @@ for (const width of [390, 1280]) {
         await page.goto(url('stars'))
         await gate.asked
         await stylesApplied(page)
-        await page
-          .getByRole('button', { name: 'Show original', exact: true })
-          .waitFor()
+        await expectMark(page, 'on')
         await page.evaluate(async () => {
           await document.fonts.ready
         })
@@ -374,7 +379,8 @@ for (const width of [390, 1280]) {
         gate.open()
         await painted(page, text)
         const result = await stop.evaluate((finish) => finish())
-        if (kind === 'one line') expect(result.maximum).toEqual([0, 0, 0, 0])
+        if (kind === 'one line')
+          expect(result.maximum).toEqual([0, 0, 0, 0, 0, 0, 0])
         else {
           console.log('F50-AC119', { width, ...result })
           expect(result.heightChange).toBeGreaterThan(0)

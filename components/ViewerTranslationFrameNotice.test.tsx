@@ -48,14 +48,21 @@ function snapshot(candidates: NoticeText[] = ['article-frame']) {
     maxTotalChars: 1000,
     notice: 'Auto-translated from Japanese',
     pending: 'Translating…',
-    original: 'Show original',
+    label: 'Automatic translation',
     expected: false,
     candidates,
   })
-  if (!isValidElement(tree)) throw new Error('Missing translation row')
-  const row = tree.children[0]
-  if (!isValidElement(row)) throw new Error('Missing notice')
-  return { tree, hidden: tree.props.hidden, aria: row.props['aria-hidden'] }
+  if (!isValidElement(tree)) throw new Error('Missing translation mark')
+  const [button, status] = tree.children
+  if (!isValidElement(button)) throw new Error('Missing translation switch')
+  return {
+    tree,
+    hidden: button.props.hidden,
+    idle: tree.props['data-idle'],
+    pressed: button.props.pressed,
+    disabled: button.props.disabled,
+    status: String(status),
+  }
 }
 
 function mountViewer(candidates?: NoticeText[]) {
@@ -96,52 +103,71 @@ function mountViewer(candidates?: NoticeText[]) {
   }
 }
 
-test('F50-AC225 F50-AC226: Given only an article frame, When its notice changes, Then the row shows, reserves space and collapses', () => {
+test('F50-AC279 F50-AC226: Given only an article frame, When its notice changes, Then the mark stays on after the first translation', () => {
   const viewer = mountViewer()
   try {
-    viewer.notice('shown')
-    expect(snapshot()).toMatchObject({ hidden: false, aria: 'false' })
-    viewer.notice('reserved')
-    expect(snapshot()).toMatchObject({ hidden: false, aria: 'true' })
-    viewer.notice('hidden')
-    expect(snapshot().hidden).toBe(true)
-    viewer.notice('reserved')
-    expect(snapshot()).toMatchObject({ hidden: false, aria: 'true' })
+    for (const state of ['shown', 'reserved', 'hidden', 'reserved'] as const) {
+      viewer.notice(state)
+      expect(snapshot()).toMatchObject({
+        hidden: false,
+        idle: undefined,
+        pressed: true,
+        disabled: false,
+        status: expect.stringContaining('Auto-translated from Japanese'),
+      })
+    }
   } finally {
     viewer.dispose()
   }
 })
 
-test('F50-AC39 F50-AC225: Given no candidates, When a frame reports reserved then hidden, Then the row stays collapsed throughout', () => {
+test('F50-AC279: Given no candidates, When a frame reports reserved then hidden, Then the mark stays hidden throughout', () => {
   const viewer = mountViewer([])
   try {
-    expect(snapshot([])).toMatchObject({ hidden: true, aria: 'true' })
+    const absent = {
+      hidden: true,
+      idle: undefined,
+      status: expect.not.stringContaining('Auto-translated from Japanese'),
+    }
+    expect(snapshot([])).toMatchObject(absent)
     viewer.notice('reserved')
-    expect(snapshot([])).toMatchObject({ hidden: true, aria: 'true' })
+    expect(snapshot([])).toMatchObject(absent)
     viewer.notice('hidden')
-    expect(snapshot([])).toMatchObject({ hidden: true, aria: 'true' })
+    expect(snapshot([])).toMatchObject(absent)
   } finally {
     viewer.dispose()
   }
 })
 
-test('F50-AC226: Given no candidates, When a frame reports shown, Then the row opens and the notice is visible', () => {
+test('F50-AC226: Given no candidates, When a frame reports shown, Then the mark turns on', () => {
   const viewer = mountViewer([])
   try {
     viewer.notice('shown')
-    expect(snapshot([])).toMatchObject({ hidden: false, aria: 'false' })
+    expect(snapshot([])).toMatchObject({
+      hidden: false,
+      idle: undefined,
+      pressed: true,
+      disabled: false,
+      status: expect.stringContaining('Auto-translated from Japanese'),
+    })
   } finally {
     viewer.dispose()
   }
 })
 
-test('F50-AC225: Given translated text and a translated frame, When the frame hides, Then the text keeps the notice visible', () => {
+test('F50-AC279: Given translated text and a translated frame, When the frame hides, Then the mark stays on', () => {
   const viewer = mountViewer()
   try {
     viewer.notice('shown')
     viewer.showText()
     viewer.notice('hidden')
-    expect(snapshot()).toMatchObject({ hidden: false, aria: 'false' })
+    expect(snapshot()).toMatchObject({
+      hidden: false,
+      idle: undefined,
+      pressed: true,
+      disabled: false,
+      status: expect.stringContaining('Auto-translated from Japanese'),
+    })
   } finally {
     viewer.dispose()
   }

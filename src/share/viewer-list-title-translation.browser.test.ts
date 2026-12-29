@@ -1,3 +1,4 @@
+import { translationMark } from './test-viewer-stream'
 // Only the model is simulated. The viewer, fragments and title API use the app.
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
@@ -201,7 +202,8 @@ for (const width of [390, 1280]) {
       await expect
         .poll(() => page.locator(cards + ' img[data-cover][hidden]').count())
         .toBe(titles.length)
-      const main = page.locator('.slide-words > [data-viewer-translation]')
+      const { root: main } = translationMark(page)
+      expect(await main.count()).toBe(1)
       expect(await main.isVisible()).toBe(false)
 
       await orm.delete(citations).where(eq(citations.deployment_id, version))
@@ -345,7 +347,9 @@ test('F50-AC162: Given a translated slide and citation, When the list selects or
     await expect.poll(() => heading.textContent()).toBe(original(name, 1))
     expect(await pairs(page)).toEqual(expected([moon]))
     await openReading(page, 1)
-    const toggle = page.getByRole('button', { name: 'Automatic translation' })
+    const toggle = page
+      .locator('.reading-screen')
+      .getByRole('button', { name: 'Automatic translation' })
     expect(await toggle.getAttribute('aria-pressed')).toBe('false')
     await toggle.click()
     await expect.poll(() => pairs(page)).toEqual(expected([english(2)]))

@@ -60,12 +60,12 @@ async function publicArticle(environment: Env) {
 test('F50-AC214: Given translation is enabled, When a reader opens the article, Then the viewer includes both the page frame and translation controls', async () => {
   const html = await publicArticle(enabled)
   expect(html).toContain('bf-s="ViewerTranslation_viewer"')
-  expect(html).toContain('data-viewer-translation')
+  expect(html).toContain('data-translation-mark')
 })
 
 test('F50-AC214: Given the service has no translation limits configured, When a reader opens the article, Then the page frame remains without translation controls', async () => {
   expect(await publicArticle(env)).not.toMatch(
-    /ViewerTranslation_viewer|data-viewer-translation/,
+    /ViewerTranslation_viewer|data-translation-mark/,
   )
 })
 
@@ -73,7 +73,7 @@ test('F50-AC214: Given the author opted out, When a reader opens the article, Th
   await setTranslationAllowed(db, OWNER_ID, false, 1)
   try {
     expect(await publicArticle(enabled)).not.toMatch(
-      /ViewerTranslation_viewer|data-viewer-translation/,
+      /ViewerTranslation_viewer|data-translation-mark/,
     )
   } finally {
     await setTranslationAllowed(db, OWNER_ID, true, 2)

@@ -1,3 +1,4 @@
+import { expectMark, translationMark } from './test-viewer-stream'
 import { drizzle } from 'drizzle-orm/d1'
 import { beforeAll, expect, test } from 'vitest'
 import server from '../app/routes'
@@ -21,7 +22,7 @@ beforeAll(async () => {
   await seedSlides('resume', title, 1)
 })
 
-test('F50-AC116 F50-AC117 F50-AC124: Given only a translated title at 390px, When the reader chooses original and resumes translation in vertical reading, Then the viewer restores the notice and can show the original again', () =>
+test('F50-AC116 F50-AC117 F50-AC278: Given only a translated title at 390px, When the reader chooses original and resumes translation in vertical reading, Then the viewer turns the mark back on and can show the original again', () =>
   withReader('start', async (page, model, posts) => {
     await page.setViewportSize({ width: 390, height: 844 })
     // Both frames run the real page script on a slide without text.
@@ -53,24 +54,25 @@ test('F50-AC116 F50-AC117 F50-AC124: Given only a translated title at 390px, Whe
     )
     await empty.waitFor()
     model.open()
-    const row = page.locator('[data-viewer-translation]')
+    const mark = translationMark(page)
     const heading = page.locator('.viewer-title h1')
     const restoreOriginal = async () => {
       await expect.poll(() => heading.textContent()).toBe(english(1))
-      await row
-        .getByText('Auto-translated from Japanese', { exact: true })
-        .waitFor()
-      await row.getByRole('button', { name: 'Show original' }).click()
+      await expectMark(page, 'on')
+      await mark.button.click()
       await expect.poll(() => heading.textContent()).toBe(title)
-      await expect.poll(() => row.getAttribute('hidden')).not.toBeNull()
+      await expectMark(page, 'off')
     }
     await restoreOriginal()
     await openReading(page, 1)
     const header = page.locator('.reading-title')
     await expect.poll(() => header.textContent()).toBe(title)
-    await page.getByRole('button', { name: 'Automatic translation' }).click()
+    await page
+      .locator('.reading-screen')
+      .getByRole('button', { name: 'Automatic translation' })
+      .click()
     await expect.poll(() => header.textContent()).toBe(english(1))
-    // Check the restored notice after the main frame has answered again.
+    // Check the reactivated mark after the main frame has answered again.
     await page
       .locator('#deck')
       .evaluate((el) => el.removeAttribute('data-empty-reply'))

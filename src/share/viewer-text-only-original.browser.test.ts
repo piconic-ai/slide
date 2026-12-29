@@ -1,3 +1,4 @@
+import { expectMark, translationMark } from './test-viewer-stream'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import type { Page } from 'playwright'
@@ -19,7 +20,6 @@ const { db, seedSlides, withReader } = await readingTranslationTests(
   process.env.BROWSER,
 )
 const suffix = ' - @owner - slide.community'
-const row = '[data-viewer-translation]'
 const prose = original('月の観察', 5)
 // The fake model translates chapter numbers. Distinct inputs keep the second
 // viewport from receiving the first one's stored answers before the gate opens.
@@ -81,11 +81,13 @@ async function openTextlessSlide(page: Page, slug: string, width: number) {
   await page
     .locator('#deck[data-empty-reply]:not([data-translation-hold])')
     .waitFor({ state: 'attached' })
-  const line = page.locator(row + ' .viewer-notice')
-  expect(await line.getAttribute('aria-hidden')).toBe('true')
-  expect(await line.isVisible()).toBe(false)
-  const height = await line.evaluate((el) => el.getBoundingClientRect().height)
-  expect(height).toBeGreaterThanOrEqual(44)
+  const { root, button, status } = translationMark(page)
+  expect(await root.getAttribute('data-idle')).toBe('')
+  expect(await button.getAttribute('hidden')).toBeNull()
+  expect(await button.isVisible()).toBe(false)
+  expect(await button.isDisabled()).toBe(true)
+  expect(await status.textContent()).toBe('')
+  expect(await root.evaluate((el) => el.getBoundingClientRect().width)).toBe(44)
   return response.text()
 }
 
@@ -102,32 +104,52 @@ async function checkText(page: Page, title: string, description: string) {
 }
 
 async function originalButton(page: Page) {
-  const part = page.locator(row)
-  await part
-    .getByText('Auto-translated from Japanese', { exact: true })
-    .waitFor()
-  const button = part.getByRole('button', {
-    name: 'Show original',
-    exact: true,
-  })
-  await button.waitFor()
-  return button
+  const mark = translationMark(page)
+  await expectMark(page, 'on')
+  const size = page.viewportSize()!
+  const next =
+    size.width > 760
+      ? page.getByRole('button', { name: /full\s?screen/i })
+      : page.locator('.viewer-vertical-trigger')
+  const box = await mark.button.boundingBox()
+  const adjacent = await next.boundingBox()
+  if (!box || !adjacent) throw new Error('Missing page controls')
+  expect(box).toMatchObject({ width: 44, height: 44 })
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.y).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(size.width)
+  expect(box.y + box.height).toBeLessThanOrEqual(size.height)
+  expect(adjacent.x - box.x).toBeGreaterThanOrEqual(44)
+  expect(adjacent.x - box.x).toBeLessThan(88)
+  expect(box.y + 22).toBeCloseTo(adjacent.y + adjacent.height / 2, 0)
+  return mark.button
 }
 
 function watchPositions() {
-  const elements = ['.viewer-title h1', '.viewer-description'].map((selector) =>
-    document.querySelector(selector)!,
-  )
+  const elements = [
+    '.viewer-title h1',
+    '.viewer-description',
+    '[data-translation-mark]',
+    '.viewer-page-controls',
+    '.viewer-title',
+    '.stage',
+  ].map((selector) => document.querySelector(selector)!)
   const initial = elements.map((el) => el.getBoundingClientRect())
   let movement = 0
   let active = true
   function sample() {
     elements.forEach((el, i) => {
-      const { x, y } = el.getBoundingClientRect()
+      const { x, y, width, height } = el.getBoundingClientRect()
       movement = Math.max(
         movement,
         Math.abs(x - initial[i].x),
         Math.abs(y - initial[i].y),
+        ...(i < 2
+          ? []
+          : [
+              Math.abs(width - initial[i].width),
+              Math.abs(height - initial[i].height),
+            ]),
       )
     })
     if (active) requestAnimationFrame(sample)
@@ -141,7 +163,7 @@ function watchPositions() {
 }
 
 test.each(decks)(
-  'F50-AC94 F50-AC116 F50-AC123 F50-AC124: Given a textless slide at $width px, When only the title and description translate, Then the HTML stays original, the notice moves neither element and Show original restores both and the tab',
+  'F50-AC94 F50-AC116 F50-AC279 F50-AC278: Given a textless slide at $width px, When only the title and description translate, Then the HTML stays original, the mark moves neither element and switching it off restores both and the tab',
   ({ slug, width, chapter }) =>
     withReader('start', async (page, model) => {
       const title = original('星空', chapter)
@@ -166,11 +188,11 @@ test.each(decks)(
       expect(await stop.evaluate((finish) => finish())).toBe(0)
       await button.click()
       await checkText(page, title, description)
-      await page.locator(row + '[hidden]').waitFor({ state: 'attached' })
+      await expectMark(page, 'off')
     }),
 )
 
-test('F50-AC116 F50-AC123 F50-AC124: Given an English title and a textless slide, When only the published article translates, Then Show original restores the article and collapses the notice', () =>
+test('F50-AC116 F50-AC279 F50-AC278: Given an English title and a textless slide, When only the published article translates, Then switching the mark off restores the article and leaves the mark visible', () =>
   withReader('start', async (page, model, posts) => {
     const html = await openTextlessSlide(page, 'article', 1280)
     const source = await page.evaluate((html) => {
@@ -182,6 +204,7 @@ test('F50-AC116 F50-AC123 F50-AC124: Given an English title and a textless slide
     await article.scrollIntoViewIfNeeded()
     model.open()
     await expect.poll(() => article.textContent()).toBe(english(5))
+    await translationMark(page).button.scrollIntoViewIfNeeded()
     const button = await originalButton(page)
     expect(await page.title()).toBe('Moon' + suffix)
     expect(
@@ -193,5 +216,5 @@ test('F50-AC116 F50-AC123 F50-AC124: Given an English title and a textless slide
     ).toEqual([[prose]])
     await button.click()
     await expect.poll(() => article.textContent()).toBe(prose)
-    await page.locator(row + '[hidden]').waitFor({ state: 'attached' })
+    await expectMark(page, 'off')
   }))

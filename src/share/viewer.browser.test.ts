@@ -1,5 +1,9 @@
 import { openTestBrowser } from '../test-open-browser'
-import { testViewerStream } from './test-viewer-stream'
+import {
+  expectMark,
+  testViewerStream,
+  translationMark,
+} from './test-viewer-stream'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, expect, test, vi, type Mock } from 'vitest'
 import type { ChatMessage } from '../translations/prompt'
@@ -2607,7 +2611,7 @@ async function translationReader(
   return { run, environment }
 }
 
-test('F50-AC7 F50-AC276 F50-AC38 F50-AC24: Given public Japanese slides and an English reader, When they read a page and then ask for the original language, Then the page shows the translation as text under a notice in English, and afterwards every page stays in Japanese', async () => {
+test('F50-AC7 F50-AC277 F50-AC278 F50-AC24: Given public Japanese slides and an English reader, When they read a page and then ask for the original language, Then the page shows the translation as text with an English translation mark, and afterwards every page stays in Japanese', async () => {
   const { run, environment } = await translationReader('translated')
   await withContext({ serving: { environment } }, async (context) => {
     await context.clearCookies()
@@ -2615,19 +2619,13 @@ test('F50-AC7 F50-AC276 F50-AC38 F50-AC24: Given public Japanese slides and an E
     await page.goto(`${TEST_ORIGIN}/@owner/translated?lang=en`)
     const frame = page.frameLocator('iframe#deck')
     const first = frame.locator('section[id="1"] h1')
-    const notice = page.locator('[data-viewer-translation] .viewer-notice')
+    const mark = translationMark(page)
     await expect.poll(() => first.textContent()).toBe('<b>EN</b> 一ページ目')
     expect(await first.locator('*').count()).toBe(0)
-    await notice
-      .getByText('Auto-translated from Japanese', { exact: true })
-      .waitFor({ state: 'visible' })
-    await notice
-      .getByRole('button', { name: 'Show original', exact: true })
-      .click()
+    await expectMark(page, 'on')
+    await mark.button.click()
     await expect.poll(() => first.textContent()).toBe('一ページ目')
-    await notice.waitFor({ state: 'hidden' })
-    // The button hid with the notice: the focus moved to the slides, not to the page.
-    expect(await page.evaluate(() => document.activeElement?.id)).toBe('deck')
+    await expectMark(page, 'off')
 
     // The next page may have been translated ahead before the original was asked
     // for (F50-AC60); from then on, nothing more is asked for.
@@ -2638,7 +2636,7 @@ test('F50-AC7 F50-AC276 F50-AC38 F50-AC24: Given public Japanese slides and an E
     await second.waitFor({ state: 'visible' })
     await page.waitForURL(`${TEST_ORIGIN}/@owner/translated/2?lang=en`)
     expect(await second.textContent()).toBe('二ページ目')
-    expect(await notice.isVisible()).toBe(false)
+    await expectMark(page, 'off')
     expect(run).toHaveBeenCalledTimes(asked)
   })
 }, 30000)
@@ -2748,7 +2746,7 @@ test.each([
   ['wide', { width: 1100, height: 900 }],
   ['phone', { width: 390, height: 844 }],
 ])(
-  'F50-AC39 F50-AC42 F03-AC230 F03-AC266: Given Japanese slides and an English reader on a %s screen, When the translation is awaited and then shown, Then the line is blank in its place, says it is translating after a while, nothing above, below or beside it moves, and it can be read whole, also over a dark disc',
+  'F50-AC277 F50-AC278 F50-AC279 F50-AC280 F50-AC281 F03-AC230: Given a %s viewer, When translation arrives after a delay, Then the reserved mark announces progress, toggles without moving the layout or losing focus and keeps the choice across pages',
   async (_screen, viewport) => {
     const slug = `quiet-line-${viewport.width}`
     const heading = `静かな行${viewport.width}`
@@ -2756,8 +2754,9 @@ test.each([
       slug,
       `Quiet line ${viewport.width}`,
       heading,
+      '二ページ目',
     )
-    // The English title stays fixed. Reserve the row from the description
+    // The English title stays fixed. Reserve the mark from the description
     // and share the first slide's gated request with it.
     await db
       .prepare('UPDATE deployments SET description = ? WHERE deck_id = ?')
@@ -2771,42 +2770,42 @@ test.each([
         await context.clearCookies()
         const page = await context.newPage()
         // A wait is told of once it has lasted. The time is ours, so that a slow
-        // runner still finds the line as it was before that.
+        // runner still finds the mark as it was before that.
         await page.clock.install({ time: 0 })
         await page.clock.pauseAt(new Date(60_000))
         await page.goto(`${TEST_ORIGIN}/@owner/${slug}?lang=en`)
-        const part = page.locator('[data-viewer-translation]')
-        const row = part.locator('.viewer-notice')
-        const deck = page.locator('iframe#deck')
-        const title = page.locator('.viewer-title h1')
-        // Blank and unseen, but in its place from the first render.
-        await row.waitFor({ state: 'attached' })
-        expect(await row.getAttribute('aria-hidden')).toBe('true')
-        expect(await row.isVisible()).toBe(false)
-        const blank = await rectOf(row)
-        expect(blank.height).toBeGreaterThanOrEqual(44)
+        const mark = translationMark(page)
+        await mark.root.waitFor({ state: 'attached' })
+        expect(await mark.button.getAttribute('hidden')).toBeNull()
+        // Who hears the page has the place of the notice, before there is one.
+        expect(await mark.root.getByRole('status').count()).toBe(1)
+        expect(await mark.root.getAttribute('data-idle')).toBe('')
+        expect(await mark.button.isVisible()).toBe(false)
+        expect(await mark.button.isDisabled()).toBe(true)
+        expect(await mark.status.textContent()).toBe('')
         const parts = async () => ({
-          deck: await rectOf(deck),
-          title: await rectOf(title),
+          mark: await rectOf(mark.root),
+          label: await rectOf(page.locator('.viewer-page-controls')),
+          title: await rectOf(page.locator('.viewer-title')),
+          stage: await rectOf(page.locator('.stage')),
+          deck: await rectOf(page.locator('iframe#deck')),
+          bar: await rectOf(page.locator('[data-viewer-page-nav]')),
           note: await rectOf(page.locator('.viewer-note')),
         })
         const before = await parts()
-        // Between the row of pages and the title, no wider than they are.
-        const bar = await rectOf(page.locator('[data-viewer-page-nav]'))
-        expect(blank.y).toBeGreaterThanOrEqual(bar.y + bar.height)
-        expect(blank.y + blank.height).toBeLessThanOrEqual(before.title.y)
-        expect(blank.x + blank.width).toBeLessThanOrEqual(bar.x + bar.width)
-
-        const waiting = row.getByText('Translating…', { exact: true })
+        expect(before.mark).toMatchObject({ width: 44, height: 44 })
+        await page.clock.runFor(599)
+        expect(await mark.status.textContent()).toBe('')
+        expect(await mark.button.isVisible()).toBe(false)
         await expect
           .poll(async () => {
             await page.clock.runFor(100)
-            return waiting.isVisible()
+            return mark.status.textContent()
           })
-          .toBe(true)
+          .toBe('Translating…')
         await page.clock.resume()
-        expect(await row.locator('button').isHidden()).toBe(true)
-        expect(await rectOf(row)).toEqual(blank)
+        expect(await mark.root.getAttribute('data-waiting')).toBe('')
+        expect(await mark.button.isVisible()).toBe(true)
         expect(await parts()).toEqual(before)
 
         model.open()
@@ -2816,59 +2815,88 @@ test.each([
         await expect
           .poll(() => first.textContent())
           .toBe('<b>EN</b> ' + heading)
-        const original = row.getByRole('button', {
-          name: 'Show original',
-          exact: true,
-        })
-        await original.waitFor({ state: 'visible' })
-        await row
-          .getByText('Auto-translated from Japanese', { exact: true })
-          .waitFor({ state: 'visible' })
-        expect(await rectOf(row)).toEqual(blank)
-        expect(await rectOf(original).then((box) => box.height)).toBe(40)
+        await expectMark(page, 'on')
+        expect(await mark.root.getAttribute('data-waiting')).toBeNull()
         expect(await parts()).toEqual(before)
 
-        // The narrowest screen of each layout, where the line meets the disc.
+        await mark.button.press('Space')
+        await expect.poll(() => first.textContent()).toBe(heading)
+        await expectMark(page, 'off')
+        expect(
+          await mark.button.evaluate((el) => el === document.activeElement),
+        ).toBe(true)
+        expect(await parts()).toEqual(before)
+        await page.keyboard.press('Space')
+        await expect
+          .poll(() => first.textContent())
+          .toBe('<b>EN</b> ' + heading)
+        await expectMark(page, 'on')
+        expect(
+          await mark.button.evaluate((el) => el === document.activeElement),
+        ).toBe(true)
+        expect(await parts()).toEqual(before)
+
         await page.evaluate(() => {
           document.body.dataset.colours = 'choco-mint'
         })
-        await page.setViewportSize({
-          width: viewport.width > 760 ? 761 : 320,
-          height: 640,
-        })
-        const said = row.locator('p')
-        const drawn = await said.evaluate((line) => {
-          const { backgroundColor, color } = getComputedStyle(line)
-          const words = line.querySelector('span')!
-          return {
-            backgroundColor,
-            color,
-            cut: Math.max(0, words.scrollWidth - words.clientWidth),
-            marked: line.querySelector('svg')!.getClientRects().length > 0,
-          }
-        })
-        expect(drawn).toEqual({
-          backgroundColor: 'rgb(255, 255, 255)',
-          color: 'rgb(0, 0, 0)',
-          cut: 0,
-          marked: true,
-        })
+        for (const size of [
+          viewport,
+          { width: viewport.width > 760 ? 761 : 320, height: 640 },
+        ]) {
+          await page.setViewportSize(size)
+          const next =
+            size.width > 760
+              ? page.getByRole('button', { name: /full\s?screen/i })
+              : page.locator('.viewer-vertical-trigger')
+          const box = await rectOf(mark.button)
+          const adjacent = await rectOf(next)
+          expect(box).toMatchObject({ width: 44, height: 44 })
+          expect(box.x).toBeGreaterThanOrEqual(0)
+          expect(box.y).toBeGreaterThanOrEqual(0)
+          expect(box.x + box.width).toBeLessThanOrEqual(size.width)
+          expect(box.y + box.height).toBeLessThanOrEqual(size.height)
+          expect(box.y + 22).toBeCloseTo(adjacent.y + adjacent.height / 2, 0)
+          const gap = adjacent.x - box.x - box.width
+          expect(gap).toBeGreaterThanOrEqual(0)
+          expect(gap).toBeLessThan(44)
+          expect(await mark.button.locator('svg').isVisible()).toBe(true)
+        }
+
+        await page.setViewportSize(viewport)
+        const frame = page.frameLocator('iframe#deck')
+        if (_screen === 'phone') {
+          await mark.button.press('Space')
+          await expect.poll(() => first.textContent()).toBe(heading)
+        }
+        await frame.getByRole('button', { name: '次へ' }).click()
+        const second = frame.locator('section[id="2"] h1')
+        await second.waitFor()
+        if (_screen === 'phone') {
+          expect(await second.textContent()).toBe('二ページ目')
+          await expectMark(page, 'off')
+        } else {
+          await expect
+            .poll(() => second.textContent())
+            .toBe('<b>EN</b> 二ページ目')
+          await expectMark(page, 'on')
+        }
       },
     )
   },
   30000,
 )
 
-test('F50-AC39: Given an English reader and slides that need no translation, When the page is read, Then the line takes no room', async () => {
+test('F50-AC279: Given an English reader and slides that need no translation, When the page is read, Then the mark takes no room', async () => {
   const { environment } = await translationReader('quiet-none', 'Talk', '1234')
   await withContext({ serving: { environment } }, async (context) => {
     await context.clearCookies()
     const page = await context.newPage()
     await page.goto(`${TEST_ORIGIN}/@owner/quiet-none?lang=en`)
-    const part = page.locator('[data-viewer-translation]')
-    // The slides have nothing to translate: the line goes, and stays gone.
-    await expect.poll(() => part.isHidden()).toBe(true)
-    expect(await part.evaluate((el) => el.getBoundingClientRect().height)).toBe(
+    const { root: part, button } = translationMark(page)
+    await expect.poll(() => button.getAttribute('hidden')).not.toBeNull()
+    expect(await button.isHidden()).toBe(true)
+    expect(await part.getByRole('status').count()).toBe(1)
+    expect(await part.evaluate((el) => el.getBoundingClientRect().width)).toBe(
       0,
     )
   })
@@ -2901,7 +2929,7 @@ testViewerStream(translationReader, WATCH_ORIGINAL_SHOWN, (environment, use) =>
   ),
 )
 
-test('F50-AC35 F50-AC36: Given a translated first page, When the reader turns to a page whose translation is still awaited, Then the original of that page is never seen, the frame and the line stay where they are, and the page then appears at once', async () => {
+test('F50-AC35 F50-AC36: Given a translated first page, When the reader turns to a page whose translation is still awaited, Then the original of that page is never seen, the frame and the mark stay where they are, and the page then appears at once', async () => {
   const { run, environment } = await translationReader(
     'quiet-turn',
     'Quiet turn',
@@ -2918,18 +2946,21 @@ test('F50-AC35 F50-AC36: Given a translated first page, When the reader turns to
     await page.goto(`${TEST_ORIGIN}/@owner/quiet-turn?lang=en`)
     const frame = page.frameLocator('iframe#deck')
     const deck = page.locator('iframe#deck')
-    const row = page.locator('[data-viewer-translation] .viewer-notice')
+    const mark = translationMark(page)
     await expect
       .poll(() => frame.locator('section[id="1"] h1').textContent())
       .toBe('<b>EN</b> 静かな一ページ目')
-    await row.getByRole('button', { name: 'Show original' }).waitFor()
+    await expectMark(page, 'on')
     // The first page faded in; no page after it does.
     expect(await deck.getAttribute('data-translation-turned')).toBeNull()
-    const before = {
+    const parts = async () => ({
       deck: await rectOf(deck),
-      row: await rectOf(row),
-      title: await rectOf(page.locator('.viewer-title h1')),
-    }
+      mark: await rectOf(mark.root),
+      label: await rectOf(page.locator('.viewer-page-controls')),
+      title: await rectOf(page.locator('.viewer-title')),
+      stage: await rectOf(page.locator('.stage')),
+    })
+    const before = await parts()
     await frame
       .locator('body')
       .evaluate(WATCH_ORIGINAL_SHOWN, '静かな二ページ目')
@@ -2937,16 +2968,13 @@ test('F50-AC35 F50-AC36: Given a translated first page, When the reader turns to
     const second = frame.locator('section[id="2"] h1')
     await second.waitFor({ state: 'visible' })
     await page.waitForURL(`${TEST_ORIGIN}/@owner/quiet-turn/2?lang=en`)
-    // Waiting for a translation: the line speaks of it, in the same place.
-    await row.getByText('Translating…', { exact: true }).waitFor()
+    await expect.poll(() => mark.status.textContent()).toBe('Translating…')
+    expect(await mark.root.getAttribute('data-waiting')).toBe('')
+    expect(await mark.button.isVisible()).toBe(true)
     expect(
       await second.evaluate((heading) => getComputedStyle(heading).color),
     ).toBe('rgba(0, 0, 0, 0)')
-    expect({
-      deck: await rectOf(deck),
-      row: await rectOf(row),
-      title: await rectOf(page.locator('.viewer-title h1')),
-    }).toEqual(before)
+    expect(await parts()).toEqual(before)
     model.open()
     await expect
       .poll(() => second.textContent())
@@ -2964,19 +2992,17 @@ test('F50-AC35 F50-AC36: Given a translated first page, When the reader turns to
     expect(
       await second.evaluate((heading) => getComputedStyle(heading).color),
     ).not.toBe('rgba(0, 0, 0, 0)')
-    expect({
-      deck: await rectOf(deck),
-      row: await rectOf(row),
-      title: await rectOf(page.locator('.viewer-title h1')),
-    }).toEqual(before)
+    await expectMark(page, 'on')
+    expect(await mark.root.getAttribute('data-waiting')).toBeNull()
+    expect(await parts()).toEqual(before)
   })
 }, 30000)
 
-test('F50-AC35: Given a translated first page and a failed title translation, When the next page cannot be translated, Then the original page appears and the notice collapses', async () => {
+test('F50-AC35: Given a translated first page and a failed title translation, When the next page cannot be translated, Then the original page appears and the mark stays on without a waiting indicator', async () => {
   const firstHeading = '静かな解放ページ'
   const { run, environment } = await translationReader(
     'quiet-release',
-    '案内行をたたむ発表',
+    'しるしが残る発表',
     firstHeading,
     '静かな解放の二ページ目',
   )
@@ -3005,9 +3031,9 @@ test('F50-AC35: Given a translated first page and a failed title translation, Wh
       .poll(() => second.evaluate((heading) => getComputedStyle(heading).color))
       .not.toBe('rgba(0, 0, 0, 0)')
     expect(await second.textContent()).toBe('静かな解放の二ページ目')
-    await expect
-      .poll(() => page.locator('[data-viewer-translation]').isHidden())
-      .toBe(true)
+    const mark = translationMark(page)
+    await expectMark(page, 'on')
+    expect(await mark.root.getAttribute('data-waiting')).toBeNull()
   })
 }, 30000)
 

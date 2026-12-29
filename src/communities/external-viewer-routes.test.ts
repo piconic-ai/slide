@@ -160,7 +160,7 @@ test('F46-AC14: Given a Speaker Deck listing without a player, When opened, Then
   }
 })
 
-test('F47-AC65, F50-AC3, F50-AC4, F52-AC4: Given an external talk and translation switched on, When its viewer is opened in Japanese and in English, Then the page has the colours of its address, the presenter’s name without a link, the meeting under it and no marks but the note, no translation notice and no way back to an original language', async () => {
+test('F47-AC65, F50-AC3, F50-AC4, F52-AC4: Given an external talk and translation switched on, When its viewer is opened in Japanese and in English, Then the page has the colours of its address, the presenter’s name without a link, the meeting under it and no marks but the note, no translation mark and no way back to an original language', async () => {
   const bindings = {
     ...env,
     TRANSLATION_LIMITS: {
@@ -217,10 +217,12 @@ test('F47-AC65, F50-AC3, F50-AC4, F52-AC4: Given an external talk and translatio
     expect(html).not.toContain('share-menu')
     expect(html).not.toContain('class="action-menu more-menu"')
     for (const marker of [
-      'data-viewer-translation',
+      'data-translation-mark',
       '英語から自動翻訳',
+      '自動翻訳',
       '原文を表示',
       'Auto-translated from Japanese',
+      'Automatic translation',
       'Show original',
     ]) {
       expect(html).not.toContain(marker)

@@ -174,12 +174,76 @@ export const viewerStyle = html`<style>
     }
   }
   /*
-   * The translation notice is one quiet line under the seek bar, so that it
-   * covers nothing. The line is kept from the start while a translation is
-   * expected, and shows blank until it has something to say, so that it moves
-   * nothing when it speaks. Full screen has no such line: the slides carry
-   * their own label there.
+   * What translates the slides is one mark in the row of their pages, so that it
+   * takes nothing from them. Its place is kept from the start while a translation is
+   * expected, so that nothing in the row moves when it comes. A page whose words are
+   * long in coming has it pulse. Full screen has no mark: the slides carry their own
+   * label there.
    */
+  .translation-mark {
+    position: relative;
+    flex: none;
+  }
+  /* The vertical reading over it has a switch and a notice of its own. */
+  .translation-mark[data-idle] > .translation-switch,
+  html:is(.reading-open, .reading-fullscreen) .translation-mark {
+    visibility: hidden;
+  }
+  .translation-switch:not([hidden]) {
+    display: grid;
+  }
+  .translation-switch {
+    position: relative;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-full);
+    background: none;
+    color: inherit;
+  }
+  .translation-mark[data-waiting] svg {
+    animation: translation-wait 1.4s ease-in-out infinite;
+  }
+  @keyframes translation-wait {
+    50% {
+      opacity: 0.25;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .translation-mark[data-waiting] svg {
+      animation: none;
+      opacity: 0.5;
+    }
+  }
+  /* Crossed out while the slides are in their own words, also where they are read one
+     page under another. The line runs between the two letters, or it would hide them. */
+  :is(.translation-switch, .reading-translation-button)[aria-pressed='false']
+    svg {
+    mask: linear-gradient(
+      to bottom right,
+      currentColor calc(50% - 2.4px),
+      transparent 0 calc(50% + 2.4px),
+      currentColor 0
+    );
+  }
+  :is(
+      .translation-switch,
+      .reading-translation-button
+    )[aria-pressed='false']::after {
+    content: '';
+    position: absolute;
+    top: calc(50% - 1px);
+    left: calc(50% - 13px);
+    width: 26px;
+    height: 2px;
+    border-radius: 1px;
+    background: currentColor;
+    rotate: -45deg;
+  }
+  /* The line over a list whose titles are translated. Its place is kept in the same way. */
   [data-viewer-translation][hidden] {
     display: none;
   }
@@ -525,13 +589,6 @@ export const viewerStyle = html`<style>
     position: relative;
     border-radius: var(--radius-full);
     cursor: pointer;
-  }
-  .reading-translation-button[aria-pressed='true']::after {
-    content: '';
-    position: absolute;
-    inset: 4px;
-    border: var(--line) solid currentColor;
-    border-radius: inherit;
   }
   .reading-translation-notice {
     height: 24px;

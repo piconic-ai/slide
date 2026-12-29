@@ -63,7 +63,7 @@ function start() {
   return { node, reply, onUntranslated, notice, stop }
 }
 
-test('F50-AC113 F50-AC123 F50-AC124: Given only an article, When the reply arrives after the batch timeout, Then the reserved row becomes a notice without collapsing', async () => {
+test('F50-AC113 F50-AC123 F50-AC278: Given only an article, When the reply arrives after the batch timeout, Then the pending article reports a translation to the mark', async () => {
   const { node, reply, onUntranslated, notice, stop } = start()
   vi.advanceTimersByTime(15_000)
   expect(node.data).toBe('月')
