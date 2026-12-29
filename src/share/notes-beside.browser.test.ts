@@ -538,6 +538,15 @@ test('F48-AC153, F48-AC162, F48-AC160, F48-AC155, F48-AC157, F48-AC130: Given a 
     expect((await box(slides)).y).toBeLessThan(-200)
     await page.setViewportSize({ width: 390, height: 664 })
     await expect.poll(async () => (await box(slides)).y).toBe(0)
+    // Safari paints the room behind the clock with the only background colour of what is
+    // at the upper edge. Where there is none, the slide goes on there.
+    const colours = await page.evaluate(() =>
+      ['.stage', '.stage > iframe'].map(
+        (part) =>
+          getComputedStyle(document.querySelector(part)!).backgroundColor,
+      ),
+    )
+    expect(colours).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)'])
     await expectReadable(page)
     await expectApart(page)
     await page.emulateMedia({ reducedMotion: 'reduce' })
