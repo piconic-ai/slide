@@ -426,11 +426,18 @@ export const slideNotesStyle = html`<style>
         ${raw(ON_NOTES)} > .viewer-nav {
           top: calc(var(--slides) + 4px);
         }
-        /* Slides that are not there yet let what goes by under them show through. And
-           Safari paints the room behind the clock with the colour of the slide at its
-           upper edge, but with the black of the frame where that is the only ground. */
+        /* Slides that are not there yet let what goes by under them show through. Safari
+           paints the room behind the clock with the only background colour of what is at
+           the upper edge, or else with what it sees there: the slide. So this is none, as
+           the black of the frame is none. */
         ${raw(ON_NOTES)} > .stage {
-          background: var(--background);
+          background: linear-gradient(var(--background) 0 0);
+        }
+        /* Colours that the reader chose leave a gradient out. */
+        @media (forced-colors: active) {
+          ${raw(ON_NOTES)} > .stage {
+            background: Canvas;
+          }
         }
         /* What goes by is not seen through the row of pages, but the disc is. */
         ${raw(ON_NOTES)} > .stage::after {
