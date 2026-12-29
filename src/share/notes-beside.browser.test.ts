@@ -129,33 +129,37 @@ async function choose(tab: Locator) {
 }
 
 /**
- * Tells whether a tab is chosen, and with it where the next key went: a press that chose
- * nothing has been seen in CI, and not why (#1722).
+ * Tells whether a tab is chosen, and with it where the next key went, in the page or in
+ * the slides: a press that chose nothing has been seen in CI, and not why (#1722).
  */
 async function followKey(page: Page, tab: Locator) {
-  await page.evaluate(() => {
-    const heard = document.body.dataset
-    delete heard.key
-    addEventListener(
-      'keydown',
-      ({ key, target }) => {
-        const { tagName, textContent } = target as Element
-        heard.key = `${key} at ${tagName} ${textContent?.trim().slice(0, 20)}`
-      },
-      { capture: true, once: true },
-    )
-  })
+  for (const frame of page.frames())
+    await frame.evaluate(() => {
+      const heard = document.documentElement.dataset
+      delete heard.key
+      addEventListener(
+        'keydown',
+        ({ key, target }) => {
+          const { tagName, textContent } = target as Element
+          heard.key = `${key} at ${tagName} ${textContent?.trim().slice(0, 20)}`
+        },
+        { capture: true, once: true },
+      )
+    })
   return async () => {
     const isChosen = await tab.getAttribute('aria-selected')
+    const keys = page.frames().map(async (frame) => {
+      const key = await frame.evaluate(
+        () => document.documentElement.dataset.key,
+      )
+      return `${frame === page.mainFrame() ? 'page' : 'slides'}: ${key}`
+    })
     const way = await page.evaluate(() => {
       const { tagName, textContent } = document.activeElement!
-      return [
-        `key: ${document.body.dataset.key}`,
-        `focus: ${tagName} ${textContent?.trim().slice(0, 20)}`,
-        `address: ${location.pathname}`,
-      ].join('; ')
+      const focus = `${tagName} ${textContent?.trim().slice(0, 20)}`
+      return `focus: ${focus}; address: ${location.pathname}`
     })
-    return `${isChosen}; ${way}`
+    return [isChosen, ...(await Promise.all(keys)), way].join('; ')
   }
 }
 
