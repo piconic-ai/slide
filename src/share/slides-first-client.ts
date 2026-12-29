@@ -29,12 +29,11 @@ if (location.hash !== NOTES) {
     },
     { passive: true, signal },
   )
-  // Whoever goes there with the keys sees where they are.
-  document.addEventListener(
-    'focusin',
-    ({ target }) => {
-      if (target instanceof Element && target.closest(UNDER)) readOn()
-    },
-    { signal },
-  )
+  // Whoever goes there with the keys sees where they are. Of a frame, such as a post of
+  // X, the page only hears that the focus has left it, and Firefox tells where to later.
+  const goThere = () => {
+    if (document.activeElement?.closest(UNDER)) readOn()
+  }
+  document.addEventListener('focusin', goThere, { signal })
+  window.addEventListener('blur', () => setTimeout(goThere), { signal })
 }

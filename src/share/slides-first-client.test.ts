@@ -1,54 +1,60 @@
 import { getEventListeners } from 'node:events'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { TO_NOTES } from '../sticky-notes/notes-tab'
 import { SLIDES_FIRST } from './slides-first'
 
+beforeEach(() => vi.useFakeTimers())
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.resetModules()
 })
+
+class Part {
+  constructor(private readonly within: string) {}
+  closest(selector: string) {
+    return selector.split(', ').includes(this.within) ? this : null
+  }
+}
 
 async function open(hash = '') {
   const marks = new Map<string, string>()
   const view = Object.assign(new EventTarget(), { scrollY: 0 })
   const page = Object.assign(new EventTarget(), {
+    activeElement: null as Part | null,
     documentElement: {
       setAttribute: (name: string, value: string) => marks.set(name, value),
       removeAttribute: (name: string) => marks.delete(name),
     },
   })
-  class Part {
-    constructor(private readonly within: string) {}
-    closest(selector: string) {
-      return selector.split(', ').includes(this.within) ? this : null
-    }
-  }
   vi.stubGlobal('location', { hash })
   vi.stubGlobal('document', page)
   vi.stubGlobal('window', view)
-  vi.stubGlobal('Element', Part)
   await import('./slides-first-client')
   return {
     isMarked: () => marks.has(SLIDES_FIRST),
     listening: () => [
       ...getEventListeners(view, 'scroll'),
       ...getEventListeners(page, 'focusin'),
+      ...getEventListeners(view, 'blur'),
     ],
     scroll(y: number) {
       view.scrollY = y
       view.dispatchEvent(new Event('scroll'))
     },
-    focus(within: string) {
-      const event = new Event('focusin')
-      Object.defineProperty(event, 'target', { value: new Part(within) })
-      page.dispatchEvent(event)
+    /** The page is told of its own parts, and of its frames only that it lost the focus. */
+    focus(within: string, isFrame = false) {
+      page.activeElement = new Part(within)
+      if (isFrame) view.dispatchEvent(new Event('blur'))
+      else page.dispatchEvent(new Event('focusin'))
+      vi.runAllTimers()
     },
   }
 }
 
 test('F03-AC285: Given a page of slides, When it is moved by more than 8px, Then the mark goes for good, and nothing listens any more', async () => {
   const page = await open()
-  expect(page.listening()).toHaveLength(2)
+  expect(page.listening()).toHaveLength(3)
   page.scroll(8)
   expect(page.isMarked()).toBe(true)
   page.scroll(9)
@@ -58,13 +64,19 @@ test('F03-AC285: Given a page of slides, When it is moved by more than 8px, Then
   expect(page.isMarked()).toBe(false)
 })
 
-test.each(['.notes-tabs', '.slide-about', '.slide-lists', '.site-footer'])(
-  'F03-AC285: Given a page of slides, When the focus comes to %s, and not when it is on the slides, Then the mark goes',
-  async (part) => {
+test.each([
+  ['.notes-tabs'],
+  ['.slide-about'],
+  ['.slide-lists'],
+  ['.site-footer'],
+  ['.slide-about', true],
+])(
+  'F03-AC285: Given a page of slides, When the focus comes to %s (a frame there: %s), and not when it is on the slides, Then the mark goes',
+  async (part, isFrame = false) => {
     const page = await open()
-    page.focus('.stage')
+    page.focus('.stage', true)
     expect(page.isMarked()).toBe(true)
-    page.focus(part)
+    page.focus(part, isFrame)
     expect(page.isMarked()).toBe(false)
     expect(page.listening()).toEqual([])
   },
