@@ -536,7 +536,8 @@ test('F48-AC153, F48-AC162, F48-AC160, F48-AC155, F48-AC157, F48-AC130: Given a 
     )
     await about!.click()
     await expect.poll(() => words.isVisible()).toBe(true)
-    expect((await box(slides)).y).toBeCloseTo(0, 0)
+    // Firefox may stop a pixel off, on Linux.
+    expect(Math.abs((await box(slides)).y)).toBeLessThanOrEqual(1)
     expect((await box(page.locator('.viewer-title'))).y).toBeGreaterThan(
       await edge(),
     )
