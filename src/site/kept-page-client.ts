@@ -59,8 +59,11 @@ export function mountKeptPage(host: Window, readAnew: () => void) {
     ({ target }) => {
       if (!(target instanceof HTMLFormElement) || target.method !== 'post')
         return
-      if (new URL(target.action).pathname !== routeOf('POST /auth/logout'))
-        noteWrite(host)
+      // Its `action` is a field of the form where one is called so, as in all that
+      // publish slides or take them back.
+      const address = target.getAttribute('action') ?? ''
+      const { pathname } = new URL(address, host.document.baseURI)
+      if (pathname !== routeOf('POST /auth/logout')) noteWrite(host)
     },
     true,
   )
