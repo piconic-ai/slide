@@ -56,5 +56,7 @@ export const slidePageFrame = (
       </div>
     </div>
     <div class="slide-lists">{parts.lists}</div>
+    {/* For a moment at the upper edge (behind-the-clock-client.ts). */}
+    <span class="notes-ground" aria-hidden="true" hidden></span>
   </div>
 )
