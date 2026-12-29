@@ -108,7 +108,7 @@ export const slidePageStyle = html`<style>
   .slide-page > .stage {
     grid-area: slide;
     position: relative;
-    /* The slides end at a whole pixel. In a frame that does not, its black would
+    /* The slides end at a whole pixel. In a frame that does not, its white would
        show at the right edge. */
     width: round(up, 100%, 1px);
   }
@@ -130,13 +130,15 @@ export const slidePageStyle = html`<style>
   .slide-page > .stage > :is(iframe, .deck-cover) {
     max-height: none;
   }
-  /* The slides may end between two pixels, and are drawn up to the one before. So is the
-     black of their frame, or it would be a line under them, as on an iPhone 390px wide. */
+  /* The ground of the slides is white, as in a window of their own: those that say nothing
+     of it have black words, and at first none of them is there yet (F03-AC289). Only full
+     screen has a black one. They may end between two pixels, and are drawn up to the one
+     before. So is that white, or it would be a line under them, as on an iPhone 390px wide. */
   html:not(.reading-fullscreen)
     .slide-page
     > .stage
     > iframe:not(:fullscreen, [data-pseudo-fullscreen]) {
-    background: linear-gradient(var(--stage) 0 0) no-repeat 0 0 / 100%
+    background: linear-gradient(var(--background) 0 0) no-repeat 0 0 / 100%
       round(down, 100%, 1px);
   }
   /* The cover a list was left by, until the slides are there. */

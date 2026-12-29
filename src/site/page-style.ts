@@ -2585,7 +2585,7 @@ export const pageStyle = html`<style>
     width: 100%;
     aspect-ratio: 16 / 9;
     border: 0;
-    background: var(--stage);
+    background: var(--background);
     outline: 1.5px solid var(--border);
     outline-offset: -1.5px;
   }

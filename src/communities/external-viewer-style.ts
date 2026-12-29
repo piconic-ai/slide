@@ -30,7 +30,7 @@ export const externalViewerCss = `
     flex: 1 1 0;
     min-height: 0;
     border: 0;
-    background: var(--stage);
+    background: var(--background);
   }
   footer,
   nav {

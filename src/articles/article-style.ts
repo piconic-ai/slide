@@ -112,7 +112,7 @@ export const articleStyle = html`<style>
     position: relative;
     overflow: hidden;
     aspect-ratio: 16 / 9;
-    background: var(--stage);
+    background: var(--background);
   }
   [data-article-frame] > iframe {
     position: absolute;

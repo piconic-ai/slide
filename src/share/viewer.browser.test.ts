@@ -839,36 +839,46 @@ test('F03-AC217: native fullscreen uses the current iframe and exits with the br
   })
 })
 
-test('Given a phone on which the slides end between two pixels, When they are shown, Then the black of their frame is no line under them', async () => {
-  const slides = '<style>html{background:#fed}</style><section>1</section>'
-  await seedPage('edge', 1, slides)
-  const phone = { viewport: { width: 390, height: 664 }, deviceScaleFactor: 3 }
-  await withContext({ ...phone, locale: 'ja-JP' }, async (context) => {
-    const page = await context.newPage()
-    await page.goto(`${TEST_ORIGIN}/@owner/edge`)
-    const box = (await page.locator('.stage').boundingBox())!
-    const y = Math.floor(box.y + box.height) - 3
-    /** The lightest and the darkest of what is painted down the lower edge of the slides,
-     *  between the two discs. */
-    const tones = async () => {
-      const clip = { x: 100, y, width: 1, height: 6 }
-      const picture = (await page.screenshot({ clip })).toString('base64')
-      return page.evaluate(async (data) => {
-        const bytes = Uint8Array.from(atob(data), (byte) => byte.charCodeAt(0))
-        const image = await createImageBitmap(new Blob([bytes]))
-        const paint = document.createElement('canvas').getContext('2d')!
-        paint.drawImage(image, 0, 0)
-        const blues = Array.from(
-          { length: image.height },
-          (_, row) => paint.getImageData(0, row, 1, 1).data[2]!,
-        )
-        return [Math.max(...blues), Math.min(...blues)]
-      }, picture)
+test.each([
+  ['edge', '<style>html{background:#fed}</style><section>1</section>', 221],
+  ['plain', '<section>1</section>', 255],
+])(
+  'F03-AC289: Given a phone on which the slides (%s) end between two pixels, When they are shown, Then nothing of their frame is a line under them, and without a ground of their own they stand on white',
+  async (deck, slides, ground) => {
+    await seedPage(deck, 1, slides)
+    const phone = {
+      viewport: { width: 390, height: 664 },
+      deviceScaleFactor: 3,
     }
-    // White under them, and the slides themselves.
-    await expect.poll(tones).toEqual([255, 221])
-  })
-})
+    await withContext({ ...phone, locale: 'ja-JP' }, async (context) => {
+      const page = await context.newPage()
+      await page.goto(`${TEST_ORIGIN}/@owner/${deck}`)
+      const box = (await page.locator('.stage').boundingBox())!
+      const y = Math.floor(box.y + box.height) - 3
+      /** The lightest and the darkest of what is painted down the lower edge of the slides,
+       *  between the two discs. */
+      const tones = async () => {
+        const clip = { x: 100, y, width: 1, height: 6 }
+        const picture = (await page.screenshot({ clip })).toString('base64')
+        return page.evaluate(async (data) => {
+          const bytes = Uint8Array.from(atob(data), (byte) =>
+            byte.charCodeAt(0),
+          )
+          const image = await createImageBitmap(new Blob([bytes]))
+          const paint = document.createElement('canvas').getContext('2d')!
+          paint.drawImage(image, 0, 0)
+          const blues = Array.from(
+            { length: image.height },
+            (_, row) => paint.getImageData(0, row, 1, 1).data[2]!,
+          )
+          return [Math.max(...blues), Math.min(...blues)]
+        }, picture)
+      }
+      // White under them, and the slides themselves.
+      await expect.poll(tones).toEqual([255, ground])
+    })
+  },
+)
 
 test('F49-AC59: Given a phone viewer, When the reader opens vertical reading, switches to fullscreen and goes back, Then each page frame loads its page once and the viewer comes back', async () => {
   await seedPage(
