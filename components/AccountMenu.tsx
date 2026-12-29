@@ -1,5 +1,6 @@
 'use client'
 import { routeOf } from '@/zero/shared'
+import type { Child } from '../types'
 import { FACE_SHOWN, faceSizes, faceSrcsetOf } from '../src/profile/face-size'
 import {
   createMemo,
@@ -27,7 +28,11 @@ import {
  * is the same for everybody, and shows neither until this browser tells who it is: before
  * the page is drawn if it knows (known-account-client.ts), or else once the service says.
  */
-export function AccountMenu(props: { lang: Lang; path: string }) {
+export function AccountMenu(props: {
+  lang: Lang
+  path: string
+  children?: Child
+}) {
   const t = accountText[props.lang]
   const [view, setView] = createSignal<SessionView | null>(
     knownAccount() ?? null,
@@ -126,7 +131,10 @@ export function AccountMenu(props: { lang: Lang; path: string }) {
           <a href={routeOf('GET /my/slides')}>{t.decks}</a>
           <a href={routeOf('GET /my/communities')}>{t.communities}</a>
           <a href={routeOf('GET /my/activity')}>{t.activity}</a>
-          <a href={routeOf('GET /settings')}>{t.settings}</a>
+          <div className="menu-tail">
+            <a href={routeOf('GET /settings')}>{t.settings}</a>
+            {props.children}
+          </div>
         </div>
       </details>
     </span>

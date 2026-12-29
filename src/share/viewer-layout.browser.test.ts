@@ -833,7 +833,7 @@ test.skipIf(engineName === 'webkit')(
     ] as const) {
       await page.setViewportSize({ width, height })
       expect((await box(notice)).y).toBeGreaterThanOrEqual(0)
-      for (const part of ['.brand', '.language summary', '.account', '.stage'])
+      for (const part of ['.brand', '.account', '.stage'])
         expect(
           await apart(notice, page.locator(part).first()),
           `${part} at ${width}x${height}`,

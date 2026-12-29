@@ -634,7 +634,7 @@ test.each([
       const top = await heading()
       const parts = await holdParts(page)
       const menu = page.locator('.site-header .account details[data-menu]')
-      await menu.locator('summary').click()
+      await menu.locator('summary.avatar').click()
       await menu.locator('a[href="/my/slides"]').click()
       await expect.poll(heading, SETTLE).not.toBe(top)
       const slides = await heading()
@@ -931,6 +931,42 @@ test('F03-AC68: Given moves between the top page and the page of the slides, Whe
     expect((await kept(page)).document).toBe(false)
   })
 }, 60000)
+
+test('F03-AC279, F03-AC251: Given a signed-in author who went to another page inside the frame, When they choose another language in the menu of their account by the keyboard, Then the page they are on comes whole in that language, and the menu has it folded', async () => {
+  await withPage(await newReaderSession(), async (page) => {
+    await page.goto(`${TEST_ORIGIN}/help?q=slide`)
+    await waitForHeader(page)
+    await mark(page)
+    await follow(page, '.site-footer a[href="/help"]')
+    await expect.poll(() => page.url(), SETTLE).toBe(`${TEST_ORIGIN}/help`)
+    expect(await kept(page)).toMatchObject({ document: true, header: true })
+    const icon = page.locator('.site-header summary.avatar')
+    const row = page.locator('.site-header .language-row summary')
+    const english = row.locator('..').getByRole('link', { name: 'English' })
+    /** The menu is open or not, and the page was told so. */
+    const isTold = (isOpen: boolean) =>
+      expect
+        .poll(() => icon.getAttribute('aria-expanded'), SETTLE)
+        .toBe(String(isOpen))
+    await icon.press('Enter')
+    await isTold(true)
+    await row.press('Enter')
+    await english.waitFor(SETTLE)
+    // Folded again the next time.
+    await page.keyboard.press('Escape')
+    await isTold(false)
+    await icon.press('Enter')
+    await isTold(true)
+    expect(await english.isVisible()).toBe(false)
+
+    await row.press('Enter')
+    await english.press('Enter')
+    await page.waitForURL(`${TEST_ORIGIN}/help?lang=en`)
+    expect(await page.locator('main h1').first().textContent()).toBe('Help')
+    expect(await page.evaluate(() => (window as Marked).__page)).toBeUndefined()
+    expect(await row.getAttribute('aria-label')).toBe('Language: English')
+  })
+}, 30000)
 
 test('F03-AC53, F03-AC233, F03-AC251: Given a visitor on the help search results, When they open help and choose another language by the keyboard, Then the help heading takes focus on the first move and the second loads the translated page whole', async () => {
   await withPage(null, async (page) => {
