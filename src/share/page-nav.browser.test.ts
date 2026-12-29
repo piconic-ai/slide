@@ -284,7 +284,7 @@ test('F03-AC284: Given a deck without a total, when only the page or neither val
     const row = page.locator('.viewer-page-controls')
     const known = await box(row)
     for (const [slug, value] of [
-      ['uncounted', '12'],
+      ['uncounted', '12 ページ目'],
       ['silent', ''],
     ]) {
       await page.goto(TEST_ORIGIN + '/@owner/' + slug)
@@ -295,7 +295,9 @@ test('F03-AC284: Given a deck without a total, when only the page or neither val
           exact: true,
         })
         .waitFor()
-      await expect.poll(() => pageTold(page)).toBe(value)
+      await expect
+        .poll(() => row.locator('.visually-hidden').textContent())
+        .toBe(value)
       expect(await page.locator('.viewer-seek:visible').count()).toBe(0)
       expect(await box(row)).toEqual(known)
     }
