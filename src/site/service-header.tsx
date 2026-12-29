@@ -1,5 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import { AccountMenu } from '@/components/AccountMenu'
+import { LanguageRow } from '@/components/LanguageRow'
 import { SiteHeader } from '@/components/SiteHeader'
 import type { Lang } from './i18n'
 
@@ -16,7 +17,13 @@ export const serviceHeader = (
 ) => (
   <SiteHeader lang={lang} url={url} {...options}>
     {options.account === 'none' ? undefined : (
-      <AccountMenu __instanceId="AccountMenu_header" lang={lang} />
+      <AccountMenu
+        __instanceId="AccountMenu_header"
+        lang={lang}
+        path={url.pathname}
+      >
+        <LanguageRow lang={lang} url={url} routed={options.routed} />
+      </AccountMenu>
     )}
   </SiteHeader>
 )

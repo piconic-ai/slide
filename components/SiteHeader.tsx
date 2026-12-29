@@ -10,7 +10,7 @@ import { SIGN_IN_PATH } from '../src/site/header'
 import { UPLOAD_MARK } from '../src/site/upload-mark'
 import { LanguageMenu } from './LanguageMenu'
 
-/** Previously served document shells use the data attributes with their account script. */
+/** What every page begins with. Its child is the account, at the right end. */
 export function SiteHeader(props: {
   lang: Lang
   /** The page as the reader has it, for the way to it in another language. */
@@ -42,21 +42,7 @@ export function SiteHeader(props: {
       )}
       {props.account !== 'none' && (
         <>
-          {props.children ?? (
-            <span
-              className="account"
-              data-account=""
-              data-sign-in={t.signIn}
-              data-decks={t.decks}
-              data-communities={t.communities}
-              data-notifications={t.notifications}
-              data-unread={t.unread}
-              data-menu={t.menu}
-              data-profile={t.profile}
-              data-settings={t.settings}
-              data-logout={t.logout}
-            ></span>
-          )}
+          {props.children}
           <noscript>
             <a href={SIGN_IN_PATH}>{t.signIn}</a>
           </noscript>

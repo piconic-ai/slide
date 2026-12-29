@@ -15,7 +15,7 @@ test.each([
   ['ja', '表示言語: 日本語', '日本語'],
   ['en', 'Language: English', 'English'],
 ] as const)(
-  'F03-AC250: Given a page in %s, When drawn, Then the menu is named %s and shows %s beside the globe',
+  'F03-AC280: Given a page in %s, When drawn, Then the menu is named %s and shows %s beside the globe',
   (lang, named, shown) => {
     const markup = draw(lang, '/help')
     expect(markup).toContain(`<summary aria-label="${named}">`)

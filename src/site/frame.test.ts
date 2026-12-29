@@ -119,7 +119,7 @@ test.each(PAGES)(
   },
 )
 
-test('Given a page as written, When no script has run, Then the header link is empty and the way in is offered without scripts', async () => {
+test('F03-AC277: Given a page as written, When no script has run, Then it does not say who reads it, the way in is offered without scripts, and what draws the account that a browser knows comes ahead of the stylesheet', async () => {
   const page = withoutBfMarks(
     await (await server.fetch(new Request(`${TEST_ORIGIN}/help`), env)).text(),
   )
@@ -129,12 +129,16 @@ test('Given a page as written, When no script has run, Then the header link is e
     root.children,
   )
   expect(account).toBeTruthy()
-  expect(DomUtils.textContent(account!).trim()).toBe('')
-  expect(DomUtils.findOne(() => true, account!.children)).toBeNull()
+  expect(account!.attribs).not.toHaveProperty('data-who')
   expect(page).toContain('<noscript><a href="/login">ログイン</a></noscript>')
+  const early = page.search(
+    /<script src="[^"]*\/known-account-[^"]*"><\/script>/,
+  )
+  expect(early).toBeGreaterThan(0)
+  expect(early).toBeLessThan(page.indexOf('rel="stylesheet"'))
 })
 
-test('F03-AC6, F03-AC250: Given the shared header and footer, When a page is opened in Japanese, Then the footer links the help, the terms and the privacy policy, and the header alone offers the other language', async () => {
+test('F03-AC6, F03-AC279, F03-AC280: Given the shared header and footer, When a page is opened in Japanese, Then the footer links the help, the terms and the privacy policy, and the header alone offers the other language', async () => {
   const page = await (
     await server.fetch(new Request(`${TEST_ORIGIN}/help`), env)
   ).text()
@@ -189,7 +193,7 @@ test.each(MOVING_PAGES)(
     const page = await response.text()
     expect(
       [...page.matchAll(/bf-region="([^"]+)"/g)].map((match) => match[1]),
-    ).toEqual(['language', 'page'])
+    ).toEqual(['language', 'language-row', 'page'])
     const header = page.slice(
       page.indexOf('<header'),
       page.indexOf('</header>'),

@@ -83,6 +83,9 @@ async function gathering(name: string, slides: number, at: number) {
     await talk(at + n, `${name} / ${n}`, name, n % 2 ? BOB : CAROL)
 }
 
+/** The scripts, but for the one that the page waits for (known-account.tsx). */
+const isLate = (path: string) =>
+  path.endsWith('.js') && !path.includes('/known-account-')
 const posters = (page: Page) => page.locator('.poster')
 const pressed = (mark: Locator) => mark.getAttribute('aria-pressed')
 /** Presses a button by the keyboard, and waits until its request is answered. */
@@ -276,7 +279,7 @@ test.each([
       hold: (_method, path) =>
         path.startsWith('/fonts/')
           ? faces.promise
-          : path.endsWith('.js')
+          : isLate(path)
             ? scripts.promise
             : undefined,
     })
@@ -475,7 +478,7 @@ test('F53-AC12, F53-AC15: Given a signed-in reader, When they have the top page 
     expect(told('fetch').join()).toContain(asked)
   expect(told('fetch').filter((line) => line.includes('no-store'))).toEqual([])
 
-  await page.locator('.site-header .account summary').last().click()
+  await page.locator('.site-header .account summary.avatar').click()
   await page.locator('.site-header a[href="/settings"]').click()
   await page.getByRole('heading', { level: 1, name: '設定' }).waitFor(POLL)
   expect(told('fetch').at(-1)).toMatch(/^fetch \/settings: .*no-store/)
@@ -837,8 +840,7 @@ test('F03-AC10, F44-AC52, F44-AC54: Given covers on a poster and in the list, Wh
     const scripts = Promise.withResolvers<void>()
     const { page: bare } = await openPage(browser, env, '/', {
       waitUntil: 'commit',
-      hold: (_method, path) =>
-        path.endsWith('.js') ? scripts.promise : undefined,
+      hold: (_method, path) => (isLate(path) ? scripts.promise : undefined),
     })
     const images = bare.locator('main a.slide img[data-cover]')
     const states = () =>

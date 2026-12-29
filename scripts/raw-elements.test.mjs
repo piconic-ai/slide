@@ -14,7 +14,6 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
  * rename or a split, move the entry. A new file has no entry.
  */
 const KNOWN = {
-  'components/AccountMenu.tsx': { button: 1 },
   'components/CommunityPictureField.tsx': { input: 1 },
   'components/DropZone.tsx': { input: 1 },
   'components/ExternalPlayerControls.tsx': { button: 3 },

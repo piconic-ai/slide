@@ -355,11 +355,60 @@ async function roomsBetween(page: Page, marks: number, width: number) {
   return between
 }
 
+/** The globe stands between the logo and the way to upload, for a visitor alone. */
+async function expectGlobe(page: Page, isThere: boolean) {
+  const globe = page.locator('.language summary')
+  const place = await globe.boundingBox()
+  if (!isThere) return expect(place).toBeNull()
+  expect([place!.width, place!.height]).toEqual([44, 44])
+  expect(await globe.locator('span').isVisible()).toBe(false)
+  const logo = await boxOf(page, '.site-header .brand')
+  expect(logo!.right).toBeLessThanOrEqual(place!.x)
+  const upload = await boxOf(page, '.to-upload')
+  expect(place!.x + 44).toBeLessThanOrEqual(upload!.left)
+}
+
+/** The languages open within a screen of 320px, in the menu of who is signed in or
+ *  under the globe, each high enough to press, and close by Escape. In a window that is
+ *  too low for all of the menu, they are in sight. */
+async function expectLanguages(page: Page, signedIn: boolean) {
+  await page.setViewportSize({ width: 320, height: 330 })
+  if (signedIn) await page.locator('.account .avatar').click()
+  const [row, items] = signedIn
+    ? ['.language-row summary', '.account .menu-items']
+    : ['.language summary', '.language .menu-items']
+  expect(await page.locator(row).getAttribute('aria-label')).toBe(
+    '表示言語: 日本語',
+  )
+  await page.locator(row).click()
+  const menu = page.locator(items)
+  const opened = await boxOf(page, items)
+  expect(opened!.left).toBeGreaterThanOrEqual(18)
+  expect(opened!.right).toBeLessThanOrEqual(320 - 18)
+  const heights = await menu
+    .locator('li')
+    .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().height))
+  expect(heights).toHaveLength(2)
+  expect(Math.min(...heights)).toBeGreaterThanOrEqual(44)
+  const lowest = async () =>
+    (await boxOf(page, `${items} li:last-child`))!.bottom
+  await expect.poll(lowest).toBeLessThanOrEqual(330)
+  await page.keyboard.press('Escape')
+  expect(await menu.isVisible()).toBe(false)
+  // The menu begins at its first line again.
+  await page.locator(signedIn ? '.account .avatar' : row).click()
+  await expect
+    .poll(async () => (await boxOf(page, `${items} :is(a, span)`))!.top)
+    .toBeGreaterThanOrEqual(opened!.top)
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 320, height: 800 })
+}
+
 test.each([
   ['signed-in', '/settings', true],
   ['signed-out', '/communities', false],
 ] as const)(
-  'F03-AC276, F03-AC220, F03-AC250: Given the %s header on a 320px screen, When it settles, Then the logo, the language and the way to upload are only their marks and keep their names, all stand evenly apart, the account area has the same size on one line whoever reads, and nothing runs past the screen, nor does the open menu of languages',
+  'F03-AC276, F03-AC220, F03-AC279, F03-AC280: Given the %s header on a 320px screen, When it settles, Then the logo, the way to upload and the languages of a visitor are only their marks and keep their names, all stand evenly apart, the account area has the same size on one line whoever reads, and nothing runs past the screen, nor do the open languages',
   async (_state, path, signedIn) => {
     const page = await settled(path, 320, signedIn)
     try {
@@ -383,20 +432,15 @@ test.each([
         .getByRole('link', { name: 'アップロード', exact: true })
         .boundingBox()
       expect([upload?.width, upload?.height]).toEqual([44, 44])
-      const globe = page.locator('.language summary')
-      const language = await globe.boundingBox()
-      expect([language?.width, language?.height]).toEqual([44, 44])
-      expect(await globe.getAttribute('aria-label')).toBe('表示言語: 日本語')
       const word = await page.locator('.to-upload span').boundingBox()
       expect([word?.width, word?.height]).toEqual([1, 1])
-      expect(await globe.locator('span').isVisible()).toBe(false)
-      expect(measured.brandRight).toBeLessThanOrEqual(language?.x ?? 0)
-      expect((language?.x ?? 0) + 44).toBeLessThanOrEqual(upload?.x ?? 0)
+      expect(measured.brandRight).toBeLessThanOrEqual(upload?.x ?? 0)
+      await expectGlobe(page, !signedIn)
       expect((upload?.x ?? 0) + 44).toBeLessThanOrEqual(
         measured.account?.left ?? 0,
       )
       expect(measured.account?.width).toBe(91)
-      for (const room of await roomsBetween(page, signedIn ? 4 : 3, 218))
+      for (const room of await roomsBetween(page, 3, signedIn ? 160 : 218))
         expect(Math.abs(room - 22)).toBeLessThanOrEqual(1)
       // One line of the way in, so the header keeps its height.
       expect(measured.header).toBeLessThanOrEqual(69)
@@ -409,29 +453,22 @@ test.each([
       const logo = brand.locator('.logo')
       expect((await brand.boundingBox())?.width).toBe(44)
       expect((await logo.boundingBox())?.height).toBeGreaterThan(29)
-      await globe.click()
-      const menu = page.locator('.language .menu-items')
-      const opened = (await menu.boundingBox())!
-      expect(opened.x).toBeGreaterThanOrEqual(18)
-      expect(opened.x + opened.width).toBeLessThanOrEqual(320 - 18)
-      for (const row of await menu.locator('li').all())
-        expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44)
-      await page.keyboard.press('Escape')
-      expect(await menu.isVisible()).toBe(false)
+      await expectLanguages(page, signedIn)
       // The viewer has no way to upload, and room for the name, but goes without it too.
       const viewer = await settled('/@owner/talk', 402, signedIn)
       const mark = viewer.locator('.site-header .brand')
       expect((await mark.boundingBox())?.width).toBe(44)
-      for (const room of await roomsBetween(viewer, signedIn ? 3 : 2, 160))
+      for (const room of await roomsBetween(viewer, 2, signedIn ? 110 : 160))
         expect(Math.abs(room - 22)).toBeLessThanOrEqual(1)
       await viewer.close()
       // Nothing moved as it became known who is here: before, the area was empty.
       const before = await page.evaluate(() => {
-        document.querySelector('.site-header .account')!.replaceChildren()
-        const globe = document.querySelector('.language summary')!
-        return globe.getBoundingClientRect().x
+        const area = document.querySelector('.site-header .account')!
+        area.removeAttribute('data-who')
+        const upload = document.querySelector('.to-upload')!
+        return [area, upload].map((part) => part.getBoundingClientRect().x)
       })
-      expect(before).toBe(language?.x)
+      expect(before).toEqual([measured.account?.x, upload?.x])
       // The name is there on a wide screen.
       await page.setViewportSize({ width: 761, height: 700 })
       expect((await brand.boundingBox())?.width).toBeCloseTo(239, 0)

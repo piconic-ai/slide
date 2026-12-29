@@ -451,7 +451,7 @@ export const pageStyle = html`<style>
     width: 239px;
     height: auto;
   }
-  .site-header :is(.to-upload, .bell, .language) svg {
+  .site-header :is(.to-upload, .bell, .language, .language-row) svg {
     flex: none;
     fill: none;
     stroke: currentColor;
@@ -471,6 +471,11 @@ export const pageStyle = html`<style>
   .site-header .language {
     flex: none;
   }
+  /* Who is signed in has them in the menu of their account. The place stays: the
+     router looks for the regions of a page, and moves the focus by them. */
+  .site-header:has(> .account[data-who='member']) > .language > .menu {
+    display: none;
+  }
   .site-header .language summary {
     display: flex;
     align-items: center;
@@ -487,31 +492,13 @@ export const pageStyle = html`<style>
     height: 28px;
     stroke-width: 2.6;
   }
-  .site-header .language .menu-items {
+  .site-header .language .menu-items,
+  .site-header .language-choices {
     margin: 0;
-    max-height: calc(100svh - 72px);
-    box-sizing: border-box;
-    overflow-y: auto;
     list-style: none;
   }
-  /* Each name in the face of the device: an English page would load the Japanese
-     file for the word 日本語, and the service has none for other scripts. */
-  .site-header .language .menu-items :is(a, span) {
-    padding-left: 38px;
-    font-family: var(--font-sans);
-  }
-  .site-header .language .menu-items span {
-    background: var(--secondary);
-    cursor: default;
-  }
-  .site-header .language .menu-items span::before {
-    content: '';
-    width: 7px;
-    height: 14px;
-    margin: -4px 11.4px 0 -21px;
-    border: solid currentColor;
-    border-width: 0 2.6px 2.6px 0;
-    rotate: 45deg;
+  .site-header .language-choices {
+    padding: 0;
   }
   /* Of the logo, the language and the way to upload only the marks show; their names
      are still read out. 22px are between one mark and the next, as they are seen
@@ -579,6 +566,11 @@ export const pageStyle = html`<style>
       justify-content: flex-end;
       min-width: 104px;
     }
+  }
+  /* The page has what either sees, and this browser tells which of them it is. */
+  .site-header .account:not([data-who='guest']) > .sign-in,
+  .site-header .account:not([data-who='member']) > :is(.bell, .menu) {
+    display: none;
   }
   /* On a phone the way to sign in is as wide as the bell and the face together are to
      the eye. */
@@ -660,13 +652,19 @@ export const pageStyle = html`<style>
     color: var(--background);
     font-size: var(--text-label);
   }
-  /* The author's picture covers their initial, which stays if it fails. */
+  .site-header .avatar > span::before {
+    content: attr(data-letter);
+  }
+  /* Their picture covers the initial, which stays if there is none or it fails. */
   .site-header .avatar img {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+  .site-header .avatar img:not([src]) {
+    display: none;
   }
   .site-header summary::-webkit-details-marker {
     display: none;
@@ -679,20 +677,16 @@ export const pageStyle = html`<style>
     right: 0;
     top: 48px;
     z-index: 10;
+    box-sizing: border-box;
     min-width: 200px;
+    max-height: calc(100svh - 72px);
     padding: 6px;
+    overflow-y: auto;
     border: var(--line) solid var(--foreground);
     border-radius: var(--radius);
     background: var(--card);
   }
-  .site-header .menu-items form {
-    max-width: none;
-    margin: 0;
-    border-top: 1px solid var(--border);
-  }
-  .site-header .menu-items a,
-  .site-header .menu-items span,
-  .site-header .menu-items button {
+  .site-header .menu-items :is(a, summary, li > span) {
     display: flex;
     align-items: center;
     box-sizing: border-box;
@@ -708,9 +702,63 @@ export const pageStyle = html`<style>
     text-decoration: none;
     cursor: pointer;
   }
-  .site-header .menu-items a:hover,
-  .site-header .menu-items button:hover {
+  /* What is for the service as a whole, apart from the places of the reader. */
+  .site-header .menu-tail {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+  }
+  /* The globe of the header, as wide as leaves the name over those that unfold. */
+  .site-header .language-row summary {
+    gap: 7px;
+    list-style: none;
+  }
+  .site-header .language-row svg {
+    width: 21px;
+    height: 21px;
+    margin-left: -2px;
+    stroke-width: 3.2;
+  }
+  .site-header .language-row summary::after {
+    content: '';
+    width: 7px;
+    height: 7px;
+    margin: -4px 4px 0 auto;
+    border: solid currentColor;
+    border-width: 0 2.6px 2.6px 0;
+    rotate: 45deg;
+  }
+  .site-header .language-row details[open] > summary::after {
+    margin-top: 4px;
+    rotate: 225deg;
+  }
+  /* Each name in the face of the device: an English page would load the Japanese
+     file for the word 日本語, and the service has none for other scripts. */
+  .site-header .menu-items li > :is(a, span) {
+    padding-left: 38px;
+    font-family: var(--font-sans);
+  }
+  .site-header .menu-items li > span {
     background: var(--secondary);
+    cursor: default;
+  }
+  .site-header .menu-items li > span::before {
+    content: '';
+    width: 7px;
+    height: 14px;
+    margin: -4px 14px 0 -21px;
+    border: solid currentColor;
+    border-width: 0 2.6px 2.6px 0;
+    rotate: 45deg;
+  }
+  .site-header .menu-items [hidden] {
+    display: none;
+  }
+  /* Where a finger presses, a hover would stay on the row that unfolds. */
+  @media (hover: hover) {
+    .site-header .menu-items :is(a, summary):hover {
+      background: var(--secondary);
+    }
   }
   /* Links in a row, and in a second where they do not fit. The icon ends the
      first, and never stands in a line alone. */
