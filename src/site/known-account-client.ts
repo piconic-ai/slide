@@ -15,8 +15,9 @@ type Kept = Readonly<Record<string, unknown>>
 /** What a page of the service was told last, which may be from an older one. */
 function known(): Kept | null {
   try {
-    const kept: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    return typeof kept === 'object' ? (kept as Kept | null) : null
+    const kept = localStorage.getItem(KEY)
+    // Whatever else is kept there is of nobody.
+    return kept ? Object(JSON.parse(kept)) : null
   } catch {
     return null
   }
@@ -24,6 +25,9 @@ function known(): Kept | null {
 
 const matching = (value: unknown, form: RegExp) =>
   typeof value === 'string' && form.test(value) ? value : null
+
+/** The way to their profile, the last part that is set. Once it is read, all are there. */
+const LAST = '.menu-items > a'
 
 /**
  * Sets what AccountMenu does, which then finds all of it as it would have drawn it. Of
@@ -42,13 +46,18 @@ function draw(area: Element, account: Kept) {
     picture.srcset = `${path}${path.includes('?') ? '&' : '?'}s=96 96w, ${path} 256w`
     picture.src = path
   }
-  area.querySelector<HTMLElement>('.unread-dot')!.hidden = !(
-    Number.isSafeInteger(account.unread) && Number(account.unread) > 0
-  )
+  const { unread } = account
+  if (Number.isSafeInteger(unread) && Number(unread) > 0) {
+    const bell = area.querySelector<HTMLElement>('.bell')!
+    const name = bell.dataset.unread!.replace('{count}', String(unread))
+    bell.setAttribute('aria-label', name)
+    bell.querySelector<HTMLElement>('.unread-dot')!.hidden = false
+  }
   const handle = matching(account.handle, /^[a-z0-9][a-z0-9-]{0,38}$/)
-  const profile = area.querySelector<HTMLAnchorElement>('.menu-items > a')!
-  if (handle) profile.href = `/@${handle}`
-  profile.hidden = !handle
+  if (!handle) return
+  const profile = area.querySelector<HTMLAnchorElement>(LAST)!
+  profile.href = `/@${handle}`
+  profile.hidden = false
 }
 
 const account = known()
@@ -56,8 +65,7 @@ if (account) {
   // The page is read on from here, and the browser draws none of it before that.
   const reading = new MutationObserver(() => {
     const area = document.querySelector('.site-header > .account')
-    // All of it is there once something follows it.
-    if (!area?.nextElementSibling) return
+    if (!area?.querySelector(LAST)) return
     reading.disconnect()
     draw(area, account)
   })

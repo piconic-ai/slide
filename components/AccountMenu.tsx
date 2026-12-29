@@ -81,6 +81,7 @@ export function AccountMenu(props: { lang: Lang; path: string }) {
       <a
         className="bell"
         href={routeOf('GET /notifications')}
+        data-unread={t.unread}
         aria-label={
           member()?.unread
             ? t.unread.replace('{count}', String(member()?.unread))

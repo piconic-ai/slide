@@ -339,6 +339,8 @@ test('F03-AC277: Given a browser that was told who reads in it, When a page come
   expect(before.picture).toEqual([face, faceSrcset(face), '44px'])
   expect(await letterOf(icon)).toBe('"k"')
 
+  const bell = page.locator('.site-header .bell')
+  expect(await bell.getAttribute('aria-label')).toBe('お知らせ(2)')
   await icon.click()
   const profile = page
     .locator(ITEMS)
