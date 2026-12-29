@@ -21,7 +21,7 @@ import { ViewerNote } from './ViewerNote'
 
 /**
  * What a reader noted on the slides, in the order of the pages: on their disc beside the
- * slides (F48-AC112), or under the title, on a tab of their own (F48-AC159).
+ * slides (F48-AC112), or under the title, on a tab of their own (F48-AC162).
  */
 export function ViewerNotes(props: {
   lang: Lang
@@ -51,8 +51,8 @@ export function ViewerNotes(props: {
   let sight: ReturnType<typeof keepInSight> | undefined
   let unwatch: (() => void) | undefined
   let isDrawn = false
-  /** The page that was in view when the notes were scrolled last. */
-  let shown = props.page
+  /** What was in view when the notes were scrolled last. */
+  let shown: InView = { page: props.page, total: null }
   let stuck: string | undefined
   const mount = (element: HTMLElement) => {
     list = element
@@ -89,9 +89,11 @@ export function ViewerNotes(props: {
     if (!list) return
     showPlace(list, isOut())
     const now = view()
-    const isTurned = now.page !== shown
+    // The last page has those of pages that are gone, once it is known to be the last.
+    const isLast = now.page === now.total && now.total !== shown.total
+    const isTurned = isLast || now.page !== shown.page
     const at = notes().findIndex((note) => note.id === stuck)
-    shown = now.page
+    shown = now
     stuck = undefined
     if (at >= 0) sight?.show(list.children[at] as HTMLElement)
     else if (isDrawn) sight?.settle(isTurned)

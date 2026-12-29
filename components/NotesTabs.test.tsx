@@ -40,7 +40,7 @@ test('F48-AC153, F48-AC130: Given slides with notes or without, When their page 
   expect(String(draw({ hasNotes: false }))).toMatch(/^<div[^>]*hidden/)
 })
 
-test('F48-AC159, F48-AC155: Given the tabs, When one is chosen, a note is stuck, the last is deleted and brought back, Then the notes are shown for as long as they are chosen and there are any', async () => {
+test('F48-AC162, F48-AC155: Given the tabs, When one is chosen, a note is stuck, the last is deleted and brought back, Then the notes are shown for as long as they are chosen and there are any', async () => {
   const row = {} as HTMLElement
   const drawn = draw()
   drawn.props.ref(row)

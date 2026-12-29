@@ -128,7 +128,7 @@ test('F54-AC22, F54-AC5, F54-AC12, F54-AC13, F54-AC17: Given eleven days of note
     // Not the words under the slides, which are what else comes first.
     const chosen = page.locator('[role="tab"][aria-selected="true"]')
     await expect.poll(() => chosen.allInnerTexts()).toEqual(['付箋'])
-    expect(await page.locator('.papers').isVisible()).toBe(true)
+    expect(await page.locator('.papers > li').first().isVisible()).toBe(true)
     await page.goBack()
     await expect.poll(() => days(page)).toBe(11)
     await expect.poll(place).toBe(before)

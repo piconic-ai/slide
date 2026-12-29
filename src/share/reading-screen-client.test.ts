@@ -45,6 +45,18 @@ test('F49-AC4 F49-AC59: Given an entry whose state the page marked, When reading
   ])
 })
 
+test('F48-AC162: Given a page behind the reading screen, When reading pushes, Then the browser does not scroll the page on the way back', () => {
+  const { history, port } = setup()
+  const seen: unknown[] = []
+  Object.assign(history, {
+    scrollRestoration: 'auto',
+    pushState: () => seen.push(Reflect.get(history, 'scrollRestoration')),
+  })
+  port.push({ reading: 'vertical' })
+  // It is said of the entry one comes back to.
+  expect(seen).toEqual(['manual'])
+})
+
 test('F49-AC3: Given an entry whose state is not an object, When reading pushes, Then the state holds only the reading mode', () => {
   for (const state of [null, 'page', 3]) {
     const { history, port } = setup()

@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { heldSlides, movePage } from './held-slides-client'
 import { keepInSight } from './notes-sight-client'
+
+vi.mock('./held-slides-client')
 
 let resized = () => {}
 let fonts: EventTarget
@@ -34,7 +37,9 @@ function place(count: number, here: number[]) {
     isConnected: true,
   })) as HTMLElement[]
   const moves: ScrollToOptions[] = []
+  const page = {}
   const list = Object.assign(new EventTarget(), {
+    closest: () => page,
     querySelectorAll: (selector: string) =>
       selector === '[data-here="page"]' ? here.map((n) => all[n]) : [],
     scrollTop: 0,
@@ -121,6 +126,37 @@ test('F48-AC155: Given a note of another page that is stuck while the list has n
   expect(tops()).toEqual([58])
   turn([11])
   expect(tops()).toEqual([642])
+})
+
+test('F48-AC162, F48-AC145: Given notes under slides that are held, When they come out, their reader comes to them, one is marked, the page turns, one is stuck, and they come out anew, Then it is the page that is moved, and not for what becomes of the notes', () => {
+  vi.mocked(heldSlides).mockReturnValue({ top: -50, under: 270 })
+  const { all, moves, list, scroll, settle, show, turn } = place(12, [1])
+  const changes = () =>
+    vi
+      .mocked(movePage)
+      .mock.calls.splice(0)
+      .map(([, , notes, change]) => [
+        change,
+        ...notes.map((note) => all.indexOf(note as HTMLElement)),
+      ])
+  resized()
+  scroll(0)
+  settle(false)
+  resized()
+  expect(changes()).toEqual([['opened', 1, 1]])
+  turn([4, 5])
+  show(all[7]!)
+  expect(changes()).toEqual([
+    ['turned', 4, 5],
+    ['stuck', 7, 7],
+  ])
+  scroll(0)
+  Object.assign(list, { clientHeight: 0 })
+  resized()
+  Object.assign(list, { clientHeight: 800 })
+  resized()
+  expect(changes()).toEqual([['opened', 4, 5]])
+  expect(moves).toEqual([])
 })
 
 test('F48-AC160: Given room for all the notes there are, or none on the page in view, When it turns, Then nothing is scrolled', () => {
