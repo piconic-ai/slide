@@ -11,10 +11,12 @@ import {
   type Opening,
   REST,
 } from './slide-opening'
+import type { HOLD_ATTRIBUTE } from './viewer-translation-hold'
 
 const KEY: typeof OPENED_SLIDE = 'opened-slide'
 const SHOWN: typeof SHOWN_MESSAGE = 'slide:shown'
 const PRESSED: typeof KEY_MESSAGE = 'slide:key'
+const WAITS: typeof HOLD_ATTRIBUTE = 'data-translation-hold'
 
 /** What an author alone may see is sent for by a form, and the frame begins empty. */
 function isEmpty(frame: HTMLIFrameElement) {
@@ -66,10 +68,15 @@ export function openSlides() {
   const frame = () => document.querySelector<HTMLIFrameElement>('.stage iframe')
   let isHeld = false
   let isDrawn = false
+  let isDue = false
   let isLit = false
+  let doTell = false
+
+  /** Slides that wait for their translation are not seen before they have it. */
+  const isThere = () => isDrawn && !frame()?.hasAttribute(WAITS)
 
   function light() {
-    if (!isHeld || !isDrawn || isLit) return
+    if (isLit || !isHeld || !(isThere() || isDue)) return
     isLit = true
     if (root.getAttribute(OPENING) === 'named') mark('whole')
     else {
@@ -84,19 +91,25 @@ export function openSlides() {
     light()
   }
 
+  const translated = new MutationObserver(light)
+  translated.observe(document, { subtree: true, attributeFilter: [WAITS] })
+  signal.addEventListener('abort', () => translated.disconnect())
   window.addEventListener(
     'message',
     ({ source, data }) => {
       if (!source || source !== frame()?.contentWindow) return
-      if (data?.type === SHOWN) drawn()
-      if (data?.type === PRESSED) end()
+      const type = String(data?.type)
+      doTell ||= type.startsWith('slide:')
+      if (type === SHOWN) drawn()
+      if (type === PRESSED) end()
     },
     { signal },
   )
+  // Those of the service tell when they have drawn something, which may be long after this.
   document.addEventListener(
     'load',
     ({ target }) => {
-      if (target && target === frame() && !isEmpty(frame()!)) drawn()
+      if (!doTell && target && target === frame() && !isEmpty(frame()!)) drawn()
     },
     { capture: true, signal },
   )
@@ -119,16 +132,19 @@ export function openSlides() {
 
   function firstPicture() {
     if (signal.aborted) return
-    // A cover, or whatever else is in their place, needs no word of theirs.
-    if (!frame()) drawn()
     after(HOLD, () => {
       isHeld = true
+      // A cover, or whatever else is in their place, needs no word of theirs.
+      if (!frame()) isDrawn = true
       light()
     })
     after(LATE, () => {
       if (!isLit) mark('named')
     })
-    after(LONGEST, drawn)
+    after(LONGEST, () => {
+      isDue = true
+      light()
+    })
   }
 
   function findStage() {

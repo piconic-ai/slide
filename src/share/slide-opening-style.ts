@@ -19,7 +19,8 @@ const REST_OF_IT = `:is(${[
 /**
  * How a page of slides opens (F03-AC286, F03-AC287), for as long as slide-opening-client.ts
  * says so. The sheet over the slides is what the logo has between its discs. The frame
- * under it is not see-through: Chromium would not say that it has drawn its slides.
+ * under it is never wholly see-through: Chromium would not say that it has drawn its
+ * slides, and not even once they are seen.
  */
 export const slideOpeningStyle = html`<style>
   /* It takes a press, which ends the opening: the slides would turn unseen. */
@@ -34,6 +35,11 @@ export const slideOpeningStyle = html`<style>
     pointer-events: none;
     opacity: 0;
     animation: opening-sheet 70ms linear ${BEAT}ms backwards;
+  }
+  @media screen {
+    [${OPENING}] .stage > iframe[data-translation-hold] {
+      opacity: 0.001;
+    }
   }
   /* One that waits for its translation has a clock of its own. */
   :is([${OPENING}=lit], [${OPENING}=whole])

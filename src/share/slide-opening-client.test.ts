@@ -32,10 +32,26 @@ function open({
     removeAttribute: (key: string) => marks.delete(key),
   }
   const view = new EventTarget()
+  let isWaiting = false
   // Reading the address of another origin throws, as that of the slides does.
   const frame = {
     contentWindow: {} as { location?: { href: string } },
+    hasAttribute: (name: string) =>
+      isWaiting && name === 'data-translation-hold',
   }
+  let changed: (() => void) | null = null
+  class Observer {
+    constructor(callback: () => void) {
+      changed = callback
+    }
+    observe(_: unknown, options: MutationObserverInit) {
+      expect(options.attributeFilter).toEqual(['data-translation-hold'])
+    }
+    disconnect() {
+      changed = null
+    }
+  }
+  vi.stubGlobal('MutationObserver', Observer)
   let stage = false
   const page = Object.assign(new EventTarget(), {
     documentElement: root,
@@ -76,8 +92,13 @@ function open({
       ...getEventListeners(view, 'pagehide'),
       ...getEventListeners(page, 'load'),
       ...getEventListeners(page, 'mousedown'),
+      ...(changed ? [changed] : []),
     ],
     act: (type: string) => view.dispatchEvent(new Event(type)),
+    waitForTranslation(wait: boolean) {
+      isWaiting = wait
+      changed?.()
+    },
     paint() {
       vi.advanceTimersByTime(48)
       stage = true
@@ -88,7 +109,7 @@ function open({
         Object.assign(new Event('message'), { source, data: { type } }),
       )
     },
-    load(target = frame) {
+    load(target: { contentWindow: object } = frame) {
       const event = new Event('load')
       Object.defineProperty(event, 'target', { value: target })
       page.dispatchEvent(event)
@@ -106,7 +127,7 @@ function open({
 test('F03-AC286: Given an early slide, When the hold ends, Then it lights before the rest appears', () => {
   const page = open({ stored: '{"path":"/slides/ab","title":"Other"}' })
   expect(page.state()).toBe('blank')
-  expect(page.listeners()).toHaveLength(7)
+  expect(page.listeners()).toHaveLength(8)
   page.paint()
   page.message()
   vi.advanceTimersByTime(HOLD - 1)
@@ -125,7 +146,7 @@ test('F03-AC286: Given an early slide, When the hold ends, Then it lights before
   expect(vi.getTimerCount()).toBe(0)
 })
 
-test('F03-AC286: Given a late slide, When its frame loads, Then the named page becomes whole', () => {
+test('F03-AC286: Given a late slide of another service, which tells nothing, When its frame loads, Then the named page becomes whole', () => {
   const page = open({ blocked: true })
   page.paint()
   vi.advanceTimersByTime(LATE - 1)
@@ -137,6 +158,42 @@ test('F03-AC286: Given a late slide, When its frame loads, Then the named page b
   vi.advanceTimersByTime(BEAT + LIGHT + REST + 19)
   expect(page.state()).toBe('whole')
   vi.advanceTimersByTime(1)
+  expect(page.state()).toBeNull()
+  expect(page.listeners()).toHaveLength(0)
+})
+
+test('F03-AC286: Given slides that draw themselves long after they have loaded, When they load, Then nothing is lit before they say that they are drawn', () => {
+  const page = open()
+  page.paint()
+  page.message(undefined, 'slide:page')
+  page.load()
+  vi.advanceTimersByTime(HOLD)
+  expect(page.state()).toBe('blank')
+  page.message()
+  expect(page.state()).toBe('lit')
+})
+
+test('F03-AC286: Given slides that wait for their translation, When they are drawn, Then they are lit once they have it', () => {
+  const page = open()
+  page.waitForTranslation(true)
+  page.paint()
+  page.message()
+  vi.advanceTimersByTime(HOLD)
+  expect(page.state()).toBe('blank')
+  page.waitForTranslation(false)
+  expect(page.state()).toBe('lit')
+})
+
+test('F03-AC287: Given slides whose translation does not come, When the longest wait ends, Then the opening finishes', () => {
+  const page = open()
+  page.waitForTranslation(true)
+  page.paint()
+  page.message()
+  vi.advanceTimersByTime(LATE)
+  expect(page.state()).toBe('named')
+  vi.advanceTimersByTime(LONGEST - LATE)
+  expect(page.state()).toBe('whole')
+  vi.runAllTimers()
   expect(page.state()).toBeNull()
   expect(page.listeners()).toHaveLength(0)
 })

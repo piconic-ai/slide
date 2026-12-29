@@ -66,9 +66,15 @@ function engineOfRun(): BrowserType {
 /** Closing a connected browser releases only this suite's contexts and connection. */
 export async function openTestBrowser(
   engine: BrowserType = engineOfRun(),
-  { withOpening = false } = {},
+  {
+    withOpening = false,
+    chromiumArgs,
+  }: { withOpening?: boolean; chromiumArgs?: string[] } = {},
 ) {
-  const browser = forgetRequestsOnClose(await launchOrConnect(engine))
+  const args = engine.name() === 'chromium' ? chromiumArgs : undefined
+  const browser = forgetRequestsOnClose(
+    await (args ? engine.launch({ args }) : launchOrConnect(engine)),
+  )
   return withOpening ? browser : leaveOpeningOut(browser)
 }
 

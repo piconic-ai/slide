@@ -37,7 +37,12 @@ beforeAll(async () => {
       media_type: 'text/html; charset=utf-8',
       object_key: key,
     })
-  browser = await openTestBrowser(undefined, { withOpening: true })
+  browser = await openTestBrowser(undefined, {
+    withOpening: true,
+    // The slides are drawn along with their page, as in Chrome on many a phone. They tell
+    // less of it than in a process of their own.
+    chromiumArgs: ['--disable-site-isolation-trials'],
+  })
 }, 60_000)
 afterAll(async () => {
   await browser?.close()
@@ -101,16 +106,48 @@ const names = [1, 1]
 const still = ['none', 'none']
 const moves = ['opening-beat', 'opening-light']
 const blank = { state: 'blank', sheet: 1, names, rest: [0, 0, 0], moves: still }
-const lit = { state: 'lit', sheet: 0, names, rest: [0, 0, 0], moves }
+/** The sheet is on its way, and all else in the state after that. */
+const lit = {
+  state: 'lit',
+  sheet: expect.any(Number),
+  names,
+  rest: [0, 0, 0],
+  moves,
+}
 const named = { state: 'named', sheet: 1, names, rest: [1, 1, 1], moves: still }
-const whole = { state: 'whole', sheet: 0, names, rest: [1, 1, 1], moves }
-const after = { ...whole, state: null, moves: still }
+const after = { state: null, sheet: 0, names, rest: [1, 1, 1], moves: still }
+const whole = {
+  state: 'whole',
+  sheet: 0,
+  names,
+  rest: expect.anything(),
+  moves,
+}
+
+/** The slides wait for their translation, as those do that the server marks. */
+function waitForTranslation() {
+  const frames = new MutationObserver(() => {
+    const frame = document.querySelector('.stage iframe')
+    if (!frame) return
+    frames.disconnect()
+    frame.setAttribute('data-translation-hold', '')
+  })
+  frames.observe(document, { childList: true, subtree: true })
+  addEventListener('message', ({ data }) => {
+    if (data?.type === 'slide:shown') Object.assign(window, { areDrawn: true })
+  })
+}
 
 /** The page of the slides, which come once `slides` lets them. */
-async function opened(slides?: Promise<void>, never = [LONGEST]) {
+async function opened({
+  slides,
+  never = [LONGEST],
+  isWaiting = false,
+}: { slides?: Promise<void>; never?: number[]; isWaiting?: boolean } = {}) {
   const context = await browser.newContext({ locale: 'ja-JP', hasTouch: true })
   await context.addInitScript(watch)
   await context.addInitScript(waitForEver, never)
+  if (isWaiting) await context.addInitScript(waitForTranslation)
   const { page } = await openPage(browser, env, '/@owner/talk', {
     context,
     contentHost: 'content.example',
@@ -126,17 +163,16 @@ async function opened(slides?: Promise<void>, never = [LONGEST]) {
 
 test('F03-AC286, F03-AC287: Given slides that come late, When their page is opened by its address, Then it begins with a blank slide and whose it is, all else comes without them, and once they are drawn they are lit', async () => {
   const slides = Promise.withResolvers<void>()
-  const { seen, close } = await opened(slides.promise)
+  const { seen, close } = await opened({ slides: slides.promise })
   await expect.poll(seen).toEqual([blank, named])
   slides.resolve()
   await expect.poll(seen).toEqual([blank, named, whole, after])
   await close()
 
-  // Those that are there in time are lit first. A slow machine may still have them late.
-  const early = await opened()
-  await expect.poll(async () => (await early.seen()).at(-1)).toEqual(after)
-  const [, next] = await early.seen()
-  expect(next).toEqual(next!.state === 'lit' ? lit : named)
+  // Those that are there in time are lit first. On a slow machine none would be.
+  const inTime = [LATE, LONGEST]
+  const early = await opened({ never: inTime })
+  await expect.poll(early.seen).toEqual([blank, lit, whole, after])
   // The sheet over them takes a press.
   const heading = early.page.frameLocator('#deck').locator('h1')
   const { x, y } = (await early.page.locator('.stage').boundingBox())!
@@ -149,10 +185,24 @@ test('F03-AC286, F03-AC287: Given slides that come late, When their page is open
   await expect.poll(() => heading.textContent()).toBe('Pressed')
   await early.close()
 
+  // Those that wait for their translation tell that they are drawn, unseen as they are, and
+  // are lit once they have it.
+  const foreign = await opened({ never: inTime, isWaiting: true })
+  await expect
+    .poll(() => foreign.page.evaluate(() => 'areDrawn' in window))
+    .toBe(true)
+  const states = async () => (await foreign.seen()).map(({ state }) => state)
+  expect(await states()).toEqual(['blank'])
+  await foreign.page
+    .locator('#deck')
+    .evaluate((frame) => frame.removeAttribute('data-translation-hold'))
+  await expect.poll(states).toEqual(['blank', 'lit', 'whole', null])
+  await foreign.close()
+
   // Whoever is at it while it is blank has all of the page at once: by a touch, which is
   // not for the button that comes with it, and by a key, which the slides have.
   const stay = [HOLD, LATE, LONGEST]
-  const touched = await opened(undefined, stay)
+  const touched = await opened({ never: stay })
   await expect.poll(async () => (await touched.seen()).at(-1)).toEqual(blank)
   const share = touched.page.locator('details.share-menu')
   const isOpen = () => share.evaluate((menu: HTMLDetailsElement) => menu.open)
@@ -166,7 +216,7 @@ test('F03-AC286, F03-AC287: Given slides that come late, When their page is open
   await expect.poll(isOpen).toBe(true)
   await touched.close()
 
-  const typed = await opened(undefined, stay)
+  const typed = await opened({ never: stay })
   await typed.page.frameLocator('#deck').locator('h1').waitFor()
   await expect.poll(async () => (await typed.seen()).at(-1)).toEqual(blank)
   await expect
