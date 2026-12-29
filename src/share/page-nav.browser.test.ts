@@ -40,6 +40,10 @@ beforeAll(async () => {
     uncounted:
       '<!doctype html><html><body><script>history.replaceState(null,"","?slide=12")</script><h1>Page twelve</h1></body></html>',
     silent: '<h1>No page report</h1>',
+    leaving: handwritten.replace(
+      '</body>',
+      '<button onclick="parent.focus()">Leave</button></body>',
+    ),
   })) {
     await store(
       platform.env,
@@ -333,4 +337,22 @@ test('F03-AC275: Given slides that come only once their page is at work, When no
   } finally {
     await page.close()
   }
+})
+
+test('F03-AC275: Given slides that have the keys, When the browser hands them back to the page and the reader has gone nowhere, Then they still turn the slides', async () => {
+  await withViewer('leaving/3', 'ja', async (page) => {
+    await expectPage(page, 'leaving', 3, 24)
+    const frame = page.frames().find((child) => child.parentFrame())!
+    const isWithSlides = () => frame.evaluate(() => document.hasFocus())
+    await expect.poll(isWithSlides).toBe(true)
+    // As Chromium does once more while the process of the slides starts.
+    await page.evaluate(() =>
+      addEventListener('focus', () => (document.body.dataset.back = '')),
+    )
+    await frame.evaluate(() => document.querySelector('button')!.click())
+    await page.locator('body[data-back]').waitFor()
+    await expect.poll(isWithSlides).toBe(true)
+    await page.keyboard.press('ArrowRight')
+    await expectPage(page, 'leaving', 4, 24)
+  })
 })
