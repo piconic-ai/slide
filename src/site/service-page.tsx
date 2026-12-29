@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { slidesFirstScript } from '../share/slides-first-page'
 import type { JSXNode } from 'hono/jsx'
 import type { HtmlEscapedString } from 'hono/utils/html'
 import { BfScripts } from '@barefootjs/hono/scripts'
@@ -58,6 +59,7 @@ export async function servicePage(
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           {/* Ahead of the stylesheet, which it would wait for. */}
+          {options.opened && slidesFirstScript()}
           {opened && openedSlideScript(true)}
           {options.account !== 'none' && knownAccountScript()}
           <title lang={options.titleLang}>

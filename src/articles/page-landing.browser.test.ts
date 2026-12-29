@@ -104,7 +104,8 @@ const pressed = (page: Page, number = 3) =>
   page.evaluate((number) => {
     const box = (element: Element) => {
       const { left, top, width, height } = element.getBoundingClientRect()
-      return [left, top, width, height].map(Math.round)
+      // Never -0, which is not 0 to the test.
+      return [left, top, width, height].map((side) => Math.round(side) + 0)
     }
     const one = document.querySelector<HTMLElement>(
       `[data-article-frame-page="${number}"]`,

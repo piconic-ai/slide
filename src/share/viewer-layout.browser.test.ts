@@ -624,6 +624,73 @@ test('F03-AC281, F03-AC236: Given a screen that is not wide, When the viewer ope
   await close(page)
 }, 30_000)
 
+test('F03-AC285: Given a screen that is not wide, When the viewer opens, Then nothing is seen under the title until its reader reads on, and all of it from then on', async () => {
+  const parts = [
+    '.viewer-title',
+    '.slide-about',
+    '.slide-lists',
+    '.site-footer',
+  ]
+  const all = parts.map(() => 1)
+  const slidesAlone = [1, 0, 0, 0]
+  const seen = (page: Page) =>
+    page.evaluate(
+      (parts) =>
+        parts.map((part) =>
+          Number(getComputedStyle(document.querySelector(part)!).opacity),
+        ),
+      parts,
+    )
+  const moveTo = (page: Page, top: number) =>
+    page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), top)
+  const link = (page: Page) => links(page).getByRole('link').first()
+  const phone = { width: 402, height: 714 }
+
+  const page = await openViewer('/@owner/talk', phone)
+  expect(await seen(page)).toEqual(slidesAlone)
+  await moveTo(page, 40)
+  await expect.poll(() => seen(page)).toEqual(all)
+  await moveTo(page, 0)
+  await page.waitForFunction(() => scrollY === 0)
+  expect(await seen(page)).toEqual(all)
+
+  // What cannot be seen yet is not pressed.
+  await page.reload()
+  const { x, y, width, height } = await box(link(page))
+  const middle = [x + width / 2, y + height / 2] as const
+  expect(
+    await page.evaluate(
+      (at) => document.elementFromPoint(...at)?.closest('.slide-about'),
+      middle,
+    ),
+  ).toBe(null)
+  await page.mouse.click(...middle)
+  expect(await seen(page)).toEqual(slidesAlone)
+  await page.reload()
+  await link(page).focus()
+  await expect.poll(() => seen(page)).toEqual(all)
+
+  // However little there is on it, the page can be moved so far.
+  await page.setViewportSize({ width: 402, height: 6000 })
+  await page.reload()
+  expect(await seen(page)).toEqual(slidesAlone)
+  await moveTo(page, 6000)
+  await expect.poll(() => seen(page)).toEqual(all)
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThanOrEqual(16)
+  await moveTo(page, 0)
+
+  // On paper, and on a wide screen, it is all there.
+  await page.setViewportSize(phone)
+  await page.reload()
+  await page.emulateMedia({ media: 'print' })
+  await expect.poll(() => seen(page)).toEqual(all)
+  await page.emulateMedia({ media: 'screen' })
+  await expect.poll(() => seen(page)).toEqual(slidesAlone)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect.poll(() => seen(page)).toEqual(all)
+  await close(page)
+}, 60_000)
+
 test('F48-AC150, F48-AC151: Given screens of several sizes, When the viewer opens, Then the button of the note is a circle on the lower right of the window, or under the pages where the window is full of slides, covers neither of them, nor do the words beside it, and goes while the slides are out of the window', async () => {
   const page = await openViewer('/@owner/talk')
   const button = page.locator('.viewer-note')
