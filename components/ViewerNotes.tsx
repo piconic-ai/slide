@@ -19,12 +19,14 @@ import type { ViewerNote as Note } from '../src/sticky-notes/viewer-list'
 import { stickyText } from '../src/sticky-notes/viewer-text'
 import { ViewerNote } from './ViewerNote'
 
-/** The page in view and the note that was stuck just now, as the notes are drawn. */
-type Drawn = Readonly<{ page: number | null; stuck: string | null }>
+/** What is in view and the note that was stuck just now, as the notes are drawn. */
+type Drawn = InView & Readonly<{ stuck: string | null }>
 
 const changeFrom = (last: Drawn, now: Drawn) => {
   if (now.stuck !== null && now.stuck !== last.stuck) return 'stuck'
-  return now.page === last.page ? 'other' : 'turned'
+  // The last page has those of pages that are gone, once it is known to be the last.
+  const isLast = now.page === now.total && now.total !== last.total
+  return isLast || now.page !== last.page ? 'turned' : 'other'
 }
 
 /**
@@ -95,7 +97,7 @@ export function ViewerNotes(props: {
   createEffect(() => {
     const out = isOut()
     notes()
-    const now = { page: view().page, stuck: stuck() }
+    const now = { ...view(), stuck: stuck() }
     // Once the notes are drawn.
     queueMicrotask(() => {
       if (!list) return

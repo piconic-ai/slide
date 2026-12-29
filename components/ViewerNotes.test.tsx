@@ -136,7 +136,7 @@ test('F48-AC155: Given notes beside the slides, When the page hears that one was
   expect(one().html).not.toContain('data-new')
 })
 
-test('F48-AC160, F48-AC162: Given notes on slides of unknown length, When their length is told, the page turns, a note comes from elsewhere, and one is stuck, Then only the page that turns and the note that is stuck count as such, and that once', async () => {
+test('F48-AC158, F48-AC160, F48-AC162: Given notes on slides of unknown length, When their length is told, the page turns, a note comes from elsewhere, and one is stuck, Then only a page that turns or is the last by then, and the note that is stuck, count as such, and that once', async () => {
   const list = {} as HTMLElement
   draw([noteOn(3)]).props.ref(list)
   await Promise.resolve()
@@ -147,6 +147,7 @@ test('F48-AC160, F48-AC162: Given notes on slides of unknown length, When their 
     () => show.notes([noteOn(3), noteOn(4)]),
     () => show.stuck('4'),
     () => show.view({ page: 4, total: 6 }),
+    () => show.view({ page: 4, total: 4 }),
   ]) {
     change()
     await Promise.resolve()
@@ -157,6 +158,7 @@ test('F48-AC160, F48-AC162: Given notes on slides of unknown length, When their 
     'other',
     'stuck',
     'other',
+    'turned',
   ])
 })
 
