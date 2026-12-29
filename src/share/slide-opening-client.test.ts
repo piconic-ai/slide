@@ -2,6 +2,7 @@ import { getEventListeners } from 'node:events'
 import { afterEach, expect, test, vi } from 'vitest'
 import {
   BEAT,
+  CLICK,
   HOLD,
   LATE,
   LIGHT,
@@ -69,10 +70,12 @@ function open({
     state: () => root.getAttribute(OPENING),
     listeners: () => [
       ...getEventListeners(view, 'message'),
-      ...getEventListeners(view, 'pointerdown'),
+      ...getEventListeners(view, 'pointerup'),
+      ...getEventListeners(view, 'pointercancel'),
       ...getEventListeners(view, 'keydown'),
       ...getEventListeners(view, 'pagehide'),
       ...getEventListeners(page, 'load'),
+      ...getEventListeners(page, 'mousedown'),
     ],
     act: (type: string) => view.dispatchEvent(new Event(type)),
     paint() {
@@ -90,13 +93,20 @@ function open({
       Object.defineProperty(event, 'target', { value: target })
       page.dispatchEvent(event)
     },
+    pressOn(part: string) {
+      const event = new Event('mousedown', { cancelable: true })
+      const matches = (selector: string) => selector === part
+      Object.defineProperty(event, 'target', { value: { matches } })
+      page.dispatchEvent(event)
+      return event
+    },
   }
 }
 
 test('F03-AC286: Given an early slide, When the hold ends, Then it lights before the rest appears', () => {
   const page = open({ stored: '{"path":"/slides/ab","title":"Other"}' })
   expect(page.state()).toBe('blank')
-  expect(page.listeners()).toHaveLength(5)
+  expect(page.listeners()).toHaveLength(7)
   page.paint()
   page.message()
   vi.advanceTimersByTime(HOLD - 1)
@@ -154,10 +164,10 @@ test('F03-AC286: Given other frames, When they report or load, Then only the sli
 })
 
 test.each([
-  ['pointerdown', 0],
   ['keydown', 0],
   ['pagehide', 0],
-  ['pointerdown', HOLD],
+  // A finger that moves the page.
+  ['pointercancel', HOLD],
   ['keydown', HOLD + BEAT + LIGHT],
 ])(
   'F03-AC288: Given an opening on its way, When there is a %s after %i ms, Then all is there at once, and nothing comes after it',
@@ -174,9 +184,44 @@ test.each([
   },
 )
 
+test('F03-AC288: Given an opening on its way, When there is a press, Then what comes with it is not there before the click, and all is there right after it', () => {
+  const page = open()
+  page.paint()
+  page.act('pointerdown')
+  page.act('pointerup')
+  vi.advanceTimersByTime(CLICK - 1)
+  expect(page.state()).toBe('blank')
+  vi.advanceTimersByTime(1)
+  expect(page.state()).toBeNull()
+  expect(page.listeners()).toHaveLength(0)
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+test.each([
+  ['.stage', true],
+  ['.viewer-title', false],
+])(
+  'F03-AC288: Given slides that have the keyboard, When %s is pressed before they are there, Then they keep it: %s',
+  (part, keep) => {
+    const page = open()
+    page.paint()
+    expect(page.pressOn(part).defaultPrevented).toBe(keep)
+  },
+)
+
+test('F03-AC288: Given slides that have the keyboard, When they say that a key was pressed in them, Then all is there at once, and other frames cannot say so', () => {
+  const page = open()
+  page.paint()
+  page.message({}, 'slide:key')
+  expect(page.state()).toBe('blank')
+  page.message(undefined, 'slide:key')
+  expect(page.state()).toBeNull()
+  expect(page.listeners()).toHaveLength(0)
+})
+
 test('F03-AC288: Given a page that is still on its way, When there is a press, Then its first picture has all of it', () => {
   const page = open()
-  page.act('pointerdown')
+  page.act('pointerup')
   page.paint()
   page.message()
   vi.runAllTimers()

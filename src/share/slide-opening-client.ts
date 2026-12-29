@@ -1,7 +1,8 @@
-import type { SHOWN_MESSAGE } from '../pages/script'
+import type { KEY_MESSAGE, SHOWN_MESSAGE } from '../pages/script'
 import type { OPENED_SLIDE } from './opened-slide'
 import {
   BEAT,
+  CLICK,
   HOLD,
   LATE,
   LIGHT,
@@ -13,6 +14,7 @@ import {
 
 const KEY: typeof OPENED_SLIDE = 'opened-slide'
 const SHOWN: typeof SHOWN_MESSAGE = 'slide:shown'
+const PRESSED: typeof KEY_MESSAGE = 'slide:key'
 
 /** What an author alone may see is sent for by a form, and the frame begins empty. */
 function isEmpty(frame: HTMLIFrameElement) {
@@ -85,8 +87,9 @@ export function openSlides() {
   window.addEventListener(
     'message',
     ({ source, data }) => {
-      if (data?.type === SHOWN && source && source === frame()?.contentWindow)
-        drawn()
+      if (!source || source !== frame()?.contentWindow) return
+      if (data?.type === SHOWN) drawn()
+      if (data?.type === PRESSED) end()
     },
     { signal },
   )
@@ -97,9 +100,20 @@ export function openSlides() {
     },
     { capture: true, signal },
   )
-  // Whoever is at it already has all of it at once.
-  window.addEventListener('pointerdown', end, { capture: true, signal })
+  // Whoever is at it already has all of it at once. But a press is not for what comes with
+  // it: a touch looks for what is under it only once the finger has gone.
+  const pressed = () => after(CLICK, end)
+  window.addEventListener('pointerup', pressed, { capture: true, signal })
+  window.addEventListener('pointercancel', end, { capture: true, signal })
   window.addEventListener('keydown', end, { capture: true, signal })
+  // One on the blank slide leaves the slides the keyboard, as one on themselves would.
+  document.addEventListener(
+    'mousedown',
+    (event) => {
+      if ((event.target as Element).matches('.stage')) event.preventDefault()
+    },
+    { signal },
+  )
   // Nor does it go on where it was when somebody comes back.
   window.addEventListener('pagehide', end, { signal })
 

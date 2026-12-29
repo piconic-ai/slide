@@ -25,3 +25,5 @@ export const REST = 180
 export const LATE = 900
 /** After so long their place shows whatever it has. */
 export const LONGEST = 3000
+/** For so long after a finger has gone, its click may still look for what it is on. */
+export const CLICK = 50

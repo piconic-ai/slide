@@ -40,6 +40,11 @@ export const PAGE_REQUEST = 'slide:page-request'
  * their page long before that: this script runs ahead of all of theirs.
  */
 export const SHOWN_MESSAGE = 'slide:shown'
+/**
+ * The first key that a reader pressed in the slides. These have the keyboard, and the
+ * viewer hears nothing of it (F03-AC288).
+ */
+export const KEY_MESSAGE = 'slide:key'
 /** The viewer asks for the signature of the visible page. */
 export const SIGN_REQUEST = 'slide:sign-request'
 /** The slides return the signature with the request id. */
@@ -619,6 +624,14 @@ export const pageScript = (viewerOrigin: string) => `(() => {
       } else latched = true
     }, SETTLE_MS)
   }, { passive: true })
+  if (viewed) {
+    const pressed = (event) => {
+      if (!event.isTrusted) return
+      removeEventListener('keydown', pressed, true)
+      parent.postMessage({ type: ${JSON.stringify(KEY_MESSAGE)} }, ${JSON.stringify(viewerOrigin)})
+    }
+    addEventListener('keydown', pressed, true)
+  }
   // The slides have the keyboard, so the viewer does not hear the key for a note. It is
   // passed on once they have had it and left it alone.
   if (viewed) addEventListener('keydown', (event) => {

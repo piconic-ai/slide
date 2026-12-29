@@ -7,7 +7,7 @@ import { openPage } from '../drops/test-browser'
 import { seedPublic, signIn, testEnv } from '../publication/test-support'
 import { openTestBrowser } from '../test-open-browser'
 import { getPlatformProxy } from '../test-platform'
-import { LONGEST } from './slide-opening'
+import { HOLD, LATE, LONGEST } from './slide-opening'
 
 // The pages are from `pnpm build`; CI builds before testing.
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -90,11 +90,11 @@ function watch() {
   requestAnimationFrame(tick)
 }
 
-/** The page never gives up waiting for the slides. */
-function waitForEver(longest: number) {
+/** What the page would do after so long never happens. */
+function waitForEver(times: number[]) {
   const { setTimeout } = window
   window.setTimeout = ((run: () => void, ms?: number) =>
-    ms === longest ? 0 : setTimeout(run, ms)) as typeof window.setTimeout
+    times.includes(ms!) ? 0 : setTimeout(run, ms)) as typeof window.setTimeout
 }
 
 const names = [1, 1]
@@ -107,10 +107,10 @@ const whole = { state: 'whole', sheet: 0, names, rest: [1, 1, 1], moves }
 const after = { ...whole, state: null, moves: still }
 
 /** The page of the slides, which come once `slides` lets them. */
-async function opened(slides?: Promise<void>) {
-  const context = await browser.newContext({ locale: 'ja-JP' })
+async function opened(slides?: Promise<void>, never = [LONGEST]) {
+  const context = await browser.newContext({ locale: 'ja-JP', hasTouch: true })
   await context.addInitScript(watch)
-  await context.addInitScript(waitForEver, LONGEST)
+  await context.addInitScript(waitForEver, never)
   const { page } = await openPage(browser, env, '/@owner/talk', {
     context,
     contentHost: 'content.example',
@@ -149,10 +149,30 @@ test('F03-AC286, F03-AC287: Given slides that come late, When their page is open
   await expect.poll(() => heading.textContent()).toBe('Pressed')
   await early.close()
 
-  // A press on the blank slide is not for the slides, and brings all of the page.
-  const never = await opened(new Promise(() => {}))
-  await expect.poll(async () => (await never.seen()).at(0)?.state).toBe('blank')
-  await never.page.locator('.stage').click()
-  await expect.poll(async () => (await never.seen()).at(-1)).toEqual(after)
-  await never.close()
+  // Whoever is at it while it is blank has all of the page at once: by a touch, which is
+  // not for the button that comes with it, and by a key, which the slides have.
+  const stay = [HOLD, LATE, LONGEST]
+  const touched = await opened(undefined, stay)
+  await expect.poll(async () => (await touched.seen()).at(-1)).toEqual(blank)
+  const share = touched.page.locator('details.share-menu')
+  const isOpen = () => share.evaluate((menu: HTMLDetailsElement) => menu.open)
+  const at = (await share.locator('summary').boundingBox())!
+  const touch = () =>
+    touched.page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2)
+  await touch()
+  await expect.poll(async () => (await touched.seen()).at(-1)).toEqual(after)
+  expect(await isOpen()).toBe(false)
+  await touch()
+  await expect.poll(isOpen).toBe(true)
+  await touched.close()
+
+  const typed = await opened(undefined, stay)
+  await typed.page.frameLocator('#deck').locator('h1').waitFor()
+  await expect.poll(async () => (await typed.seen()).at(-1)).toEqual(blank)
+  await expect
+    .poll(() => typed.page.evaluate(() => document.activeElement?.id))
+    .toBe('deck')
+  await typed.page.keyboard.press('ArrowRight')
+  await expect.poll(async () => (await typed.seen()).at(-1)).toEqual(after)
+  await typed.close()
 }, 60_000)
