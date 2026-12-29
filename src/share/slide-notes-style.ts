@@ -116,6 +116,7 @@ export const slideNotesStyle = html`<style>
   .papers[hidden],
   .papers[data-away],
   .slide-page:not([data-notes]) .papers,
+  .notes-ground,
   .notes-tabs {
     display: none;
   }
@@ -338,6 +339,19 @@ export const slideNotesStyle = html`<style>
          is long enough for the slides to stay where they were held (showNotes). */
       main:has(.slide-page[data-at-edge]) {
         min-height: calc(100lvh + var(--over-author));
+      }
+      /* For a moment, and on an iPhone alone (behind-the-clock-client.ts). */
+      @supports (-webkit-touch-callout: none) {
+        .notes-ground:not([hidden]) {
+          display: block;
+          position: fixed;
+          z-index: 1;
+          inset: 0 0 auto;
+          height: 12px;
+          background-color: var(--background);
+          opacity: 0.1;
+          pointer-events: none;
+        }
       }
     }
     /* Beside the button of the note, which floats over the lower edge. The curve that

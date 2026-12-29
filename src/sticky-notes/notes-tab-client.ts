@@ -1,4 +1,5 @@
 import { SLIDES_FIRST } from '../share/slides-first'
+import { clearTheClock } from './behind-the-clock-client'
 import { areAtEdge, heldSlides, standAt } from './held-slides-client'
 import { AT_EDGE, NOTES_TAB } from './notes-tab'
 
@@ -23,7 +24,10 @@ export function connectNotesTab(
   const stuck = () => tell.choose(true)
   viewer?.addEventListener('viewer-notes-changed', counted)
   viewer?.addEventListener('viewer-note-stuck', stuck)
+  const ground = page?.querySelector<HTMLElement>('.notes-ground')
+  const leaveClock = page && ground ? clearTheClock(page, ground) : null
   return () => {
+    leaveClock?.()
     viewer?.removeEventListener('viewer-notes-changed', counted)
     viewer?.removeEventListener('viewer-note-stuck', stuck)
   }
