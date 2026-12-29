@@ -1,3 +1,4 @@
+import { expectMark, translationMark } from '../share/test-viewer-stream'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import type { Page } from 'playwright'
@@ -41,10 +42,11 @@ const long = [
 ].join('\n\n')
 const root = '.article-text'
 const piece = root + ' [data-article-piece]'
-const button = (page: Page) =>
-  page
-    .locator('[data-viewer-translation]')
-    .getByRole('button', { name: 'Show original' })
+async function translatedButton(page: Page) {
+  const mark = translationMark(page)
+  await expectMark(page, 'on')
+  return mark.button
+}
 
 beforeAll(async () => {
   await seedSlides('start', 'Start', 1)
@@ -280,7 +282,7 @@ test('F50-AC109: Given a distant article, When scrolling to one screen before it
       observer.observe(document, { childList: true, subtree: true })
     })
     await page.goto(url('sky'))
-    await button(page).waitFor()
+    await translatedButton(page)
     const article = page.locator(root)
     await page.locator(root + ':not([data-translation-hold])').waitFor()
     const distance = () =>
@@ -296,7 +298,7 @@ test('F50-AC109: Given a distant article, When scrolling to one screen before it
     gate.open()
     await painted(page, literal)
     await article.scrollIntoViewIfNeeded()
-    await button(page).waitFor()
+    await translatedButton(page)
     expect(gate.requests).toEqual([[prose, label]])
   }))
 
@@ -313,7 +315,7 @@ async function unmarked(page: Page, text: string) {
 test('F26-AC2 F26-AC3 F50-AC106: Given a draft, When a reader opens it and its author views and previews it, Then only the author sees it and no article request or marks appear', () =>
   reader(390, async (page, gate) => {
     await page.goto(url('draft'))
-    await button(page).waitFor()
+    await translatedButton(page)
     expect(await page.locator(root).count()).toBe(0)
     const cookie = await signIn(testEnv({ DB: db } as Env))
     const [name, value] = cookie.split('=')
@@ -323,7 +325,7 @@ test('F26-AC2 F26-AC3 F50-AC106: Given a draft, When a reader opens it and its a
       .addCookies([{ name, value, url: TEST_ORIGIN + '/', secure: true }])
     await page.goto(url('draft'))
     await unmarked(page, draft)
-    await button(page).waitFor()
+    await translatedButton(page)
     expect(gate.requests).toEqual([])
     await page.goto(TEST_ORIGIN + '/my/slides/draft/article?lang=en')
     const preview = '保存前の本文'
@@ -433,11 +435,15 @@ test('F50-AC116 F50-AC117 F50-AC118: Given a translated article, When choosing o
     gate.open()
     await page.goto(url('sky'))
     await painted(page, literal)
-    await button(page).click()
+    const mark = await translatedButton(page)
+    await mark.click()
     await painted(page, prose)
     expect(await page.locator(piece).allTextContents()).toEqual([prose, label])
     await openReading(page, 4)
-    await page.getByRole('button', { name: 'Automatic translation' }).click()
+    await page
+      .locator('.reading-screen')
+      .getByRole('button', { name: 'Automatic translation' })
+      .click()
     await page.locator('.reading-back').click()
     await page.locator('.reading-screen').waitFor({ state: 'hidden' })
     await painted(page, literal)
@@ -448,7 +454,10 @@ function watchLayout() {
   const elements = [
     '#deck',
     '.viewer-page-controls',
-    '[data-viewer-translation] .viewer-notice',
+    '[data-translation-mark]',
+    '.viewer-page-controls',
+    '.viewer-title',
+    '.stage',
     '.viewer-title h1',
     '.viewer-description',
     '.article-text',
@@ -458,11 +467,17 @@ function watchLayout() {
   const movement = initial.map(() => 0)
   let active = true
   function tick() {
-    bounds().forEach(({ x, y }, i) => {
+    bounds().forEach(({ x, y, width, height }, i) => {
       movement[i] = Math.max(
         movement[i],
         Math.abs(x - initial[i].x),
         Math.abs(y - initial[i].y),
+        ...(i === elements.length - 1
+          ? []
+          : [
+              Math.abs(width - initial[i].width),
+              Math.abs(height - initial[i].height),
+            ]),
       )
     })
     if (active) requestAnimationFrame(tick)
@@ -486,7 +501,7 @@ for (const width of [390, 1280]) {
         await page.goto(url('layout'))
         await gate.asked()
         await stylesApplied(page)
-        await button(page).waitFor()
+        await translatedButton(page)
         await expect
           .poll(() => page.locator('.viewer-description').textContent())
           .toBe('Winter sky')
@@ -501,11 +516,11 @@ for (const width of [390, 1280]) {
         const result = await stop.evaluate((finish) => finish())
         if (kind === 'one line') {
           expect(result.growth).toBe(0)
-          expect(result.movement).toEqual([0, 0, 0, 0, 0, 0])
+          expect(result.movement).toEqual(Array(9).fill(0))
         } else {
           console.log('F50-AC119', { width, ...result })
           expect(result.growth).toBeGreaterThan(0)
-          expect(result.movement.slice(0, 5)).toEqual([0, 0, 0, 0, 0])
+          expect(result.movement.slice(0, -1)).toEqual(Array(8).fill(0))
         }
       }),
   )

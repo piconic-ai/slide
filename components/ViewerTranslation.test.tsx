@@ -5,18 +5,18 @@ const copy = {
   ja: {
     notice: '英語から自動翻訳',
     pending: '翻訳しています…',
-    original: '原文を表示',
+    label: '自動翻訳',
   },
   en: {
     notice: 'Auto-translated from Japanese',
     pending: 'Translating…',
-    original: 'Show original',
+    label: 'Automatic translation',
   },
 }
 
 function render(
   target: 'ja' | 'en',
-  notice = copy[target].notice,
+  label = copy[target].label,
   expected = true,
 ) {
   return String(
@@ -26,60 +26,51 @@ function render(
       maxSentences: 10,
       maxSentenceChars: 100,
       maxTotalChars: 1000,
-      notice,
+      notice: copy[target].notice,
       pending: copy[target].pending,
-      original: copy[target].original,
+      label,
       expected,
     }),
   ).replace(/<!--[\s\S]*?-->/g, '')
 }
 
 test.each(['ja', 'en'] as const)(
-  'F50-AC276: Given the viewer in %s, When the part is rendered before hydration, Then the notice and the button carry the texts given, inside a region that is read out',
+  'F50-AC277: Given the viewer in %s, When the mark renders before hydration, Then the switch has a localized name and a separate polite status',
   (target) => {
     const markup = render(target)
-    const region = markup.match(
-      /<div\b(?=[^>]*\brole="status")(?=[^>]*\baria-live="polite")(?=[^>]*\bdata-viewer-translation="")[^>]*>\s*<div\b(?=[^>]*\bclass="viewer-notice")[^>]*>([\s\S]*?)<\/div>\s*<\/div>/,
+    expect(markup).toMatch(
+      /<div\b(?=[^>]*class="translation-mark")(?=[^>]*data-translation-mark="")[^>]*>\s*<button\b[^>]*>[\s\S]*?<\/button>\s*<span\b(?=[^>]*class="visually-hidden")(?=[^>]*role="status")(?=[^>]*aria-live="polite")[^>]*><\/span>\s*<\/div>/,
     )
-    expect(region?.[1]).toMatch(
-      new RegExp(
-        `<p\\b[^>]*>[\\s\\S]*<span\\b[^>]*>${copy[target].notice}</span></p>`,
-      ),
-    )
-    expect(region?.[1]).toMatch(
-      new RegExp(
-        `<button\\b[^>]*class="button-secondary"[^>]*>${copy[target].original}</button>`,
-      ),
-    )
+    const button = markup.match(/<button\b[^>]*>/)?.[0]
+    expect(button).toContain(`aria-label="${copy[target].label}"`)
+    expect(button).toContain('aria-pressed="true"')
   },
 )
 
-test('F50-AC276: Given the part, When rendered, Then the line starts with a decorative translate icon', () => {
+test('F50-AC277: Given the mark, When rendered, Then the switch contains a decorative translate icon', () => {
   expect(render('en')).toMatch(
-    /<p\b[^>]*>\s*<svg\b(?=[^>]*\baria-hidden="true")[^>]*>[\s\S]*?<\/svg>\s*<span\b/,
+    /<button\b[^>]*>\s*<svg\b(?=[^>]*\baria-hidden="true")[^>]*>[\s\S]*?<\/svg>\s*<\/button>/,
   )
 })
 
-test('F50-AC39: Given a translation is expected, When the part is rendered before hydration, Then the line takes its place blank: hidden from sight and from readers, and not collapsed', () => {
+test('F50-AC279: Given an expected translation, When rendered before hydration, Then the idle mark keeps its place with the switch disabled', () => {
   const markup = render('en')
-  const notice = markup.match(/<div\b[^>]*class="viewer-notice"[^>]*>/)?.[0]
-  expect(notice).toMatch(/\bdata-idle=""/)
-  expect(notice).toMatch(/\baria-hidden="true"/)
-  expect(
-    markup.match(/<div\b[^>]*data-viewer-translation=""[^>]*>/)?.[0],
-  ).not.toMatch(/\bhidden\b/)
+  const mark = markup.match(/<div\b[^>]*data-translation-mark=""[^>]*>/)?.[0]
+  expect(mark).toContain('data-idle=""')
+  expect(mark).not.toMatch(/\bhidden\b|data-waiting/)
+  expect(markup.match(/<button\b[^>]*>/)?.[0]).toMatch(/\bdisabled\b/)
 })
 
-test('F50-AC39: Given no translation is expected, When the part is rendered before hydration, Then the line is collapsed', () => {
-  const markup = render('en', copy.en.notice, false)
+test('F50-AC279: Given no translation is expected, When the part is rendered before hydration, Then the mark is hidden', () => {
+  const markup = render('en', copy.en.label, false)
   expect(
-    markup.match(/<div\b[^>]*data-viewer-translation=""[^>]*>/)?.[0],
+    markup.match(/<div\b[^>]*data-translation-mark=""[^>]*>/)?.[0],
   ).toMatch(/\bhidden=""/)
 })
 
-test('F50-AC42: Given the part, When rendered before hydration, Then the button is shown and the text is the notice, not the one for waiting', () => {
+test('F50-AC42: Given the part, When rendered before hydration, Then the mark announces neither a translation nor a wait', () => {
   const markup = render('en')
-  expect(markup.match(/<span\b[^>]*>([^<]*)<\/span>/)?.[1]).toBe(copy.en.notice)
+  expect(markup.match(/<span\b[^>]*>([^<]*)<\/span>/)?.[1]).toBe('')
   expect(markup.match(/<button\b[^>]*>/)?.[0]).not.toMatch(/\bhidden\b/)
 })
 
@@ -87,6 +78,6 @@ test('Given the part, When rendered, Then the button is a plain button that subm
   expect(render('en')).toMatch(/<button\b[^>]*\btype="button"/)
 })
 
-test('F50-AC24: Given a notice text that holds a tag, When rendered, Then the tag is escaped', () => {
+test('F50-AC24: Given a mark label that holds a tag, When rendered, Then the tag is escaped', () => {
   expect(render('en', '<b>x</b>')).toContain('&lt;b&gt;x&lt;/b&gt;')
 })

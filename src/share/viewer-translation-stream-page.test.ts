@@ -82,7 +82,7 @@ test.each([
     const html = await view(flag)
     const nodes = parseDocument(html).children
     const part = DomUtils.findOne(
-      (node) => 'data-viewer-translation' in node.attribs,
+      (node) => 'data-translation-mark' in node.attribs,
       nodes,
     )
     if (!part) throw new Error('Missing translation part')
@@ -108,7 +108,7 @@ test.each([
 )
 
 function expectDisabled(html: string) {
-  expect(html).not.toContain('data-viewer-translation')
+  expect(html).not.toContain('data-translation-mark')
   expect(html).not.toMatch(/<(?:iframe|h1|p)\b[^>]*data-translation-hold/)
 }
 

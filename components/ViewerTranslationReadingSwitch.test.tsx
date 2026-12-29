@@ -135,12 +135,12 @@ function renderViewer() {
       maxTotalChars: 1000,
       notice: 'Translated',
       pending: 'Translating',
-      original: 'Show original',
+      label: 'Automatic translation',
       expected: true,
     }),
     dispose,
   }))
-  if (!isValidElement(tree)) throw new Error('Missing translation row')
+  if (!isValidElement(tree)) throw new Error('Missing translation mark')
   tree.props.ref({ closest: () => viewer })
   mount.mock.lastCall![0]()
   return {
@@ -193,7 +193,7 @@ test('F50-AC84 F50-AC87: Given an open column When switching to original and bac
   v.dispose()
 })
 
-test('F50-AC84 F50-AC85: Given another viewer or invalid detail When a request arrives Then only a local valid request changes the choice and closing in original keeps the main frame stopped', () => {
+test('F50-AC84 F50-AC282: Given another viewer or invalid detail When a request arrives Then only a local valid request changes the choice and closing in original keeps the main frame stopped', () => {
   const v = renderViewer()
   v.request({ kind: 'original' }, new EventTarget())
   v.request({ kind: 'original' }, document)

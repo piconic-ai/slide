@@ -43,18 +43,18 @@ function snapshot(target: NoticeText = 'title') {
     maxTotalChars: 1000,
     notice: 'Auto-translated from Japanese',
     pending: 'Translating…',
-    original: 'Show original',
+    label: 'Automatic translation',
     expected: target === 'title',
     candidates: [target],
   })
-  if (!isValidElement(tree)) throw new Error('Missing translation row')
-  const row = tree.children[0]
-  if (!isValidElement(row)) throw new Error('Missing notice')
-  const button = row.children.find(
-    (child) => isValidElement(child) && child.props.type === 'button',
-  )
-  if (!isValidElement(button)) throw new Error('Missing original button')
-  return { tree, row, button }
+  if (!isValidElement(tree)) throw new Error('Missing translation mark')
+  const [button, status] = tree.children
+  if (!isValidElement(button)) throw new Error('Missing translation switch')
+  return {
+    tree,
+    status: String(status).replace(/<!--[\s\S]*?-->/g, ''),
+    button,
+  }
 }
 
 function mountViewer(target: NoticeText = 'title') {
@@ -152,39 +152,49 @@ function mountViewer(target: NoticeText = 'title') {
   report({ type: 'slide:page', page: 1 })
   const id = postMessage.mock.lastCall![0].id
   report({ type: 'slide:text', id, page: 1, texts: [] })
-  return { reply, heading, shown, dispose, click: () => button.props.onClick() }
+  return {
+    report,
+    postMessage,
+    reply,
+    heading,
+    shown,
+    dispose,
+    click: () => button.props.onClick(),
+  }
 }
 
-test('F50-AC123 F50-AC124: Given a textless frame and a translated title, When the reader presses Show original in the notice, Then both titles revert and the row collapses', async () => {
+test('F50-AC123 F50-AC278: Given a textless frame and a translated title, When the reader presses the mark, Then both titles revert and the mark turns off', async () => {
   const viewer = mountViewer()
   try {
     expect(snapshot().tree.props.hidden).toBe(false)
-    expect(snapshot().row.props['aria-hidden']).toBe('true')
+    expect(snapshot().tree.props['data-idle']).toBe('')
     viewer.reply.resolve(['Starry sky'])
     await viewer.reply.promise
     expect(viewer.heading.textContent).toBe('Starry sky')
     expect(document.title).toBe('Starry sky - @owner - slide.community')
     expect(viewer.shown.mock.calls).toEqual([[false]])
-    const { tree, row, button } = snapshot()
+    const { tree, status, button } = snapshot()
     expect(tree.props.hidden).toBe(false)
-    expect(row.props['aria-hidden']).toBe('false')
-    expect(row.props['data-idle']).toBeUndefined()
-    const paragraph = row.children[0]
-    if (!isValidElement(paragraph)) throw new Error('Missing notice text')
-    expect(String(paragraph)).toContain('Auto-translated from Japanese')
-    expect(button.props.hidden).toBe(false)
-    expect(button.props.children).toBe('Show original')
+    expect(tree.props['data-idle']).toBeUndefined()
+    expect(status).toContain('Auto-translated from Japanese')
+    expect(button.props.disabled).toBe(false)
+    expect(button.props.pressed).toBe(true)
+    expect(button.props['aria-label']).toBe('Automatic translation')
     viewer.click()
     expect(viewer.heading.textContent).toBe('星空')
     expect(document.title).toBe('星空 - @owner - slide.community')
-    expect(snapshot().tree.props.hidden).toBe(true)
+    const next = snapshot()
+    expect(next.tree.props.hidden).toBe(false)
+    expect(next.tree.props['data-idle']).toBeUndefined()
+    expect(String(next.button)).toContain('aria-pressed="false"')
+    expect(next.status).toContain('></span>')
   } finally {
     viewer.dispose()
   }
 })
 
 test.each(['description', 'article'] as const)(
-  'F50-AC123 F50-AC124: Given only a translated %s, When the reader presses Show original, Then the text reverts and the notice collapses',
+  'F50-AC123 F50-AC278: Given only a translated %s, When the reader presses the mark, Then the text reverts and the mark turns off',
   async (target) => {
     const viewer = mountViewer(target)
     try {
@@ -192,26 +202,59 @@ test.each(['description', 'article'] as const)(
       viewer.reply.resolve(['Starry sky'])
       await viewer.reply.promise
       expect(viewer.heading.textContent).toBe('Starry sky')
-      const { tree, row, button } = snapshot(target)
+      const { tree, status, button } = snapshot(target)
       expect(tree.props.hidden).toBe(false)
-      expect(row.props['aria-hidden']).toBe('false')
-      expect(button.props.hidden).toBe(false)
+      expect(status).toContain('Auto-translated from Japanese')
+      expect(button.props.disabled).toBe(false)
+      expect(button.props.pressed).toBe(true)
       viewer.click()
       expect(viewer.heading.textContent).toBe('星空')
-      expect(snapshot(target).tree.props.hidden).toBe(true)
+      const next = snapshot(target)
+      expect(next.tree.props.hidden).toBe(false)
+      expect(next.tree.props['data-idle']).toBeUndefined()
+      expect(String(next.button)).toContain('aria-pressed="false"')
+      expect(next.status).toContain('></span>')
     } finally {
       viewer.dispose()
     }
   },
 )
 
-test('F50-AC123: Given a textless frame and a pending title, When the title is refused, Then the reserved row collapses', async () => {
+test('F50-AC123 F50-AC279: Given a textless frame and a pending title, When the title is refused, Then the mark keeps its idle place', async () => {
   const viewer = mountViewer()
   try {
     expect(snapshot().tree.props.hidden).toBe(false)
+    expect(snapshot().tree.props['data-idle']).toBe('')
     viewer.reply.resolve(null)
     await viewer.reply.promise
-    expect(snapshot().tree.props.hidden).toBe(true)
+    const next = snapshot()
+    expect(next.tree.props.hidden).toBe(false)
+    expect(next.tree.props['data-idle']).toBe('')
+    expect(next.button.props.disabled).toBe(true)
+    expect(next.status).toContain('></span>')
+  } finally {
+    viewer.dispose()
+  }
+})
+
+test('F50-AC277: Given a translated page, When the next page has no text to translate, Then the mark stays visible and pressed', async () => {
+  const viewer = mountViewer()
+  try {
+    viewer.reply.resolve(null)
+    await viewer.reply.promise
+    viewer.report({ type: 'slide:page', page: 2 })
+    const id = viewer.postMessage.mock.lastCall![0].id
+    viewer.report({ type: 'slide:translated', id })
+    expect(snapshot().status).toContain('Auto-translated from Japanese')
+    viewer.report({ type: 'slide:page', page: 3 })
+    const request = viewer.postMessage.mock.lastCall![0]
+    expect(request.type).toBe('slide:text-request')
+    viewer.report({ type: 'slide:text', id: request.id, page: 3, texts: [] })
+    const { tree, button } = snapshot()
+    expect(tree.props.hidden).toBe(false)
+    expect(tree.props['data-idle']).toBeUndefined()
+    expect(button.props.disabled).toBe(false)
+    expect(String(button)).toContain('aria-pressed="true"')
   } finally {
     viewer.dispose()
   }

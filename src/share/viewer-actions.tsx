@@ -180,14 +180,20 @@ export const viewerEditLink = (editPath: string | null, lang: Lang) =>
   )
 
 /**
- * How else to look at the slides, at the end of the row of pages: full screen,
- * or on a phone one page under another. The one that shows is chosen in CSS, and
- * full screen stays hidden where the browser cannot do it.
+ * How else to look at the slides, at the end of the row of pages: in their own words
+ * where they are translated, and full screen, or on a phone one page under another. Which
+ * of these two shows is chosen in CSS, and full screen stays hidden where the browser
+ * cannot do it.
  */
-export const viewerScreens = (view: ViewerActionsView, lang: Lang) => {
+export const viewerScreens = (
+  view: ViewerActionsView,
+  lang: Lang,
+  mark?: Child,
+) => {
   const t = text[lang]
   return (
     <div class="viewer-screens">
+      {mark}
       <ViewerFullscreen
         __instanceId="ViewerFullscreen_viewer"
         label={t.fullscreen}

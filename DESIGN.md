@@ -130,7 +130,7 @@ components:
 | `body` | 17px(幅 760px 以下は 16px) / 400 | 文章 |
 | `note` | 15px / 400 | 日時、補足 |
 
-15px より小さい字(12〜13px)は、スライドのページの、しるしの下の言葉(「共有」)、ページの番号、作者だけに出る帯、幅の狭い画面の翻訳の案内にだけ使う。スライドから場所を取らないためである。
+15px より小さい字(12〜13px)は、スライドのページの、しるしの下の言葉(「共有」)、ページの番号、作者だけに出る帯にだけ使う。スライドから場所を取らないためである。
 
 ## 色
 
@@ -251,7 +251,7 @@ components:
 | --- | --- |
 | トップ | [トップを、集まりのポスターから始める](docs/features/f44-home-timeline.md) の F44-AC37 から |
 | アップロード | [スライドを、ドロップして置く](docs/features/f22-browser-drop.md) の F22-AC55 から |
-| スライドのページ | [URL を渡して読んでもらう](docs/features/f03-sharing.md) の F03-AC266 から |
+| スライドのページ | [URL を渡して読んでもらう](docs/features/f03-sharing.md) の F03-AC268 から |
 | 集まりのページ | [同じリンクでスライドが集まる](docs/features/f45-link-gathering.md) の F45-AC52 から |
 | プロフィール | [気になる人を、フォローする](docs/features/f21-follow.md) の F21-AC70 から |
 | コミュニティ | [コミュニティをつくる](docs/features/f30-communities.md) の F30-AC97 から |

@@ -657,7 +657,7 @@ test('F47-AC61: Given another author registered the same document as a draft, Wh
   }
 })
 
-test('F50-AC3 F50-AC4: Given a slide an author registered from another place and translation switched on, When its page is opened in Japanese and in English, Then the page holds no translation notice and no way back to an original language', async () => {
+test('F50-AC3 F50-AC4: Given a slide an author registered from another place and translation switched on, When its page is opened in Japanese and in English, Then the page holds no translation mark and no way back to an original language', async () => {
   const bindings = {
     ...env,
     TRANSLATION_LIMITS: {
@@ -691,7 +691,7 @@ test('F50-AC3 F50-AC4: Given a slide an author registered from another place and
     new Request(TEST_ORIGIN + '/@alice/talk'),
     bindings,
   )
-  expect(await hosted.text()).toContain('data-viewer-translation')
+  expect(await hosted.text()).toContain('data-translation-mark')
   const path = '/@alice/slides.example/keynote'
   for (const lang of ['ja', 'en']) {
     const change = await server.fetch(
@@ -712,10 +712,12 @@ test('F50-AC3 F50-AC4: Given a slide an author registered from another place and
     expect(html).toContain(`<html lang="${lang}"`)
     expect(html).toContain('External keynote')
     for (const marker of [
-      'data-viewer-translation',
+      'data-translation-mark',
       '英語から自動翻訳',
+      '自動翻訳',
       '原文を表示',
       'Auto-translated from Japanese',
+      'Automatic translation',
       'Show original',
     ]) {
       expect(html).not.toContain(marker)

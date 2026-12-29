@@ -1,3 +1,4 @@
+import { expectMark } from './test-viewer-stream'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import type { Page } from 'playwright'
@@ -49,7 +50,9 @@ beforeAll(async () => {
 })
 
 const button = (page: Page) =>
-  page.getByRole('button', { name: 'Automatic translation', exact: true })
+  page
+    .locator('.reading-screen')
+    .getByRole('button', { name: 'Automatic translation', exact: true })
 
 async function checkSwitch(page: Page, pressed: boolean) {
   const control = button(page)
@@ -336,14 +339,12 @@ async function backToViewer(page: Page) {
   await page.locator('.reading-screen').waitFor({ state: 'hidden' })
 }
 
-test('F50-AC84 F50-AC85 F50-AC87 F50-AC88 F49-AC64: Given original was selected in reading When returning to the viewer before and after reselecting auto Then the main page follows the choice and its notice returns only with the translation', async () => {
+test('F50-AC84 F50-AC282 F50-AC87 F50-AC88 F49-AC64: Given original was selected in reading When returning to the viewer before and after reselecting auto Then the main page follows the choice and its translation mark stays visible and follows the choice', async () => {
   await withReader('returning', async (page, model) => {
     model.open()
     const heading = page.frameLocator('iframe#deck').locator('svg.current h1')
-    const row = page.locator('[data-viewer-translation]')
-    const showOriginal = row.getByRole('button', { name: 'Show original' })
     await expect.poll(() => heading.textContent()).toBe(english(1))
-    await showOriginal.waitFor()
+    await expectMark(page, 'on')
     await openReading(page, 4)
     await checkPages(page, firstScreen, english)
     await checkSwitch(page, true)
@@ -353,8 +354,7 @@ test('F50-AC84 F50-AC85 F50-AC87 F50-AC88 F49-AC64: Given original was selected 
     await checkPages(page, firstScreen, (n) => original(returning, n))
     await backToViewer(page)
     await expect.poll(() => heading.textContent()).toBe(original(returning, 1))
-    expect(await row.isVisible()).toBe(false)
-    expect(await showOriginal.count()).toBe(0)
+    await expectMark(page, 'off')
     await page.locator('.viewer-vertical-trigger').click()
     await checkPages(page, firstScreen, (n) => original(returning, n))
     await checkSwitch(page, false)
@@ -365,8 +365,7 @@ test('F50-AC84 F50-AC85 F50-AC87 F50-AC88 F49-AC64: Given original was selected 
     await checkSwitch(page, true)
     await backToViewer(page)
     await expect.poll(() => heading.textContent()).toBe(english(1))
-    await showOriginal.waitFor()
-    expect(await row.locator('.viewer-notice span').textContent()).toBe(notice)
+    await expectMark(page, 'on')
   })
 })
 
@@ -405,9 +404,7 @@ test('F50-AC84 F50-AC89: Given original was selected with a translation pending 
     await pageReady(page)
     await stylesApplied(page)
     await expect.poll(() => heading.textContent()).toBe(english(1))
-    await page
-      .getByRole('button', { name: 'Show original', exact: true })
-      .waitFor()
+    await expectMark(page, 'on')
   })
 })
 

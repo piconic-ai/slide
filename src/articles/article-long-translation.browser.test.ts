@@ -1,3 +1,4 @@
+import { expectMark, translationMark } from '../share/test-viewer-stream'
 import { drizzle } from 'drizzle-orm/d1'
 import type { Page } from 'playwright'
 import { beforeAll, expect, test } from 'vitest'
@@ -121,7 +122,17 @@ function positions(page: Page) {
     return [
       top('#deck'),
       top('.viewer-page-controls'),
-      top('[data-viewer-translation] .viewer-notice'),
+      ...[
+        '[data-translation-mark]',
+        '.viewer-page-controls',
+        '.viewer-title',
+        '.stage',
+      ].flatMap((selector) => {
+        const { x, y, width, height } = document
+          .querySelector(selector)!
+          .getBoundingClientRect()
+        return [x, y + scrollY, width, height]
+      }),
       top('.viewer-title h1'),
       article.top + scrollY,
       article.bottom + scrollY,
@@ -169,7 +180,7 @@ for (const width of [390, 1280]) {
   test(
     'F50-AC94 F50-AC109 F50-AC110 F50-AC111 F50-AC114 F50-AC116 F50-AC119: Given a long Japanese article at ' +
       width +
-      'px, When scrolling past a failed batch, Then nearby batches translate serially without flashing and Show original restores every paragraph',
+      'px, When scrolling past a failed batch, Then nearby batches translate serially without flashing and turning off the mark restores every paragraph',
     () =>
       withReader('start', async (page, model) => {
         model.open()
@@ -200,10 +211,9 @@ for (const width of [390, 1280]) {
           expect(await page.locator(paragraphs).allTextContents()).toEqual(
             answers.flatMap((texts, i) => (i === failed ? batches[i] : texts)),
           )
-          await page
-            .locator('[data-viewer-translation]')
-            .getByRole('button', { name: 'Show original' })
-            .click()
+          const mark = translationMark(page)
+          await expectMark(page, 'on')
+          await mark.button.click()
           await expect
             .poll(() => page.locator(paragraphs).allTextContents())
             .toEqual(batches.flat())

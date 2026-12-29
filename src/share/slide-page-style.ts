@@ -44,7 +44,7 @@ const curveSteps = () =>
   }).join('\n  ')
 
 /**
- * The page of a slide (F03-AC229 to F03-AC239, F03-AC266 to F03-AC274, F03-AC281, F03-AC282):
+ * The page of a slide (F03-AC229 to F03-AC239, F03-AC268 to F03-AC274, F03-AC281, F03-AC282):
  * src/share/pages.tsx has its parts in the order they are read, and here they are laid out.
  *
  * Nothing on the way to the frames of the slides, the last-page card and full
@@ -577,25 +577,6 @@ export const slidePageStyle = html`<style>
   .slide-words .article-embed > .article-embed-caption {
     max-width: 40cqi;
   }
-  /*
-   * The line of the translation stands over the disc where the disc is that
-   * wide. For the floats it has no width: they would push it down.
-   */
-  .slide-head > [data-viewer-translation] {
-    width: 0;
-    margin: -14px 0 14px;
-  }
-  .slide-words [data-viewer-translation] .viewer-notice {
-    box-sizing: border-box;
-    width: 100cqi;
-  }
-  /* On a dark disc its words bring their own ground. */
-  .slide-words [data-viewer-translation] .viewer-notice p {
-    padding-right: 8px;
-    border-radius: var(--radius-full);
-    background: var(--slide-reader-ground);
-    color: var(--foreground);
-  }
   .slide-words .article-text {
     max-width: none;
   }
@@ -841,26 +822,6 @@ export const slidePageStyle = html`<style>
     }
     .slide-words .article-embed > .article-embed-caption {
       max-width: none;
-    }
-    /* The button stands under the words. It keeps its place while it is not
-       there, so nothing below it moves. */
-    .slide-words [data-viewer-translation] .viewer-notice {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 0;
-      min-height: 64px;
-    }
-    .slide-words [data-viewer-translation] .viewer-notice p {
-      box-sizing: border-box;
-      max-width: 100%;
-      min-height: 24px;
-      font-size: 13px;
-    }
-    /* On the narrowest phones, so that its longest words are not cut. */
-    @container (max-width: 300px) {
-      .slide-words [data-viewer-translation] .viewer-notice p {
-        font-size: 12px;
-      }
     }
   }
 </style>`

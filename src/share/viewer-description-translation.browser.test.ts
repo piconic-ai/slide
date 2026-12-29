@@ -1,3 +1,4 @@
+import { expectMark, translationMark } from './test-viewer-stream'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import type { Page } from 'playwright'
@@ -114,10 +115,8 @@ test.each([390, 1280])(
       await expect.poll(() => h.textContent()).toBe('Stargazing')
       await page.clock.runFor(1000)
       expect(await p.evaluate((el) => getComputedStyle(el).opacity)).toBe('0')
-      const button = page
-        .locator('[data-viewer-translation]')
-        .getByRole('button', { name: 'Show original' })
-      await button.waitFor()
+      const mark = translationMark(page)
+      await expectMark(page, 'on')
       await page.evaluate(async () => {
         await document.fonts.ready
       })
@@ -126,13 +125,16 @@ test.each([390, 1280])(
           const selectors = [
             '#deck',
             '.viewer-page-controls',
-            '[data-viewer-translation] .viewer-notice',
+            '[data-translation-mark]',
+            '.viewer-page-controls',
+            '.viewer-title',
+            '.stage',
             '.viewer-title h1',
           ]
           return selectors.map((selector) => {
             const node = document.querySelector(selector)!
-            const { x, y } = node.getBoundingClientRect()
-            return [x, y]
+            const { x, y, width, height } = node.getBoundingClientRect()
+            return [x, y, width, height]
           })
         })
       const before = await bounds()
@@ -150,7 +152,7 @@ test.each([390, 1280])(
         description,
         description,
       ])
-      await button.click()
+      await mark.button.click()
       await expect.poll(() => p.textContent()).toBe(description)
       await expect.poll(() => h.textContent()).toBe(title)
     }),

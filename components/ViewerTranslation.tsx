@@ -1,6 +1,6 @@
 'use client'
 
-import { Button } from './ui/button'
+import { Toggle } from './ui/toggle'
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import { watchArticleFrameTranslation } from '../src/articles/article-frame-translation-client'
 import { watchArticleTranslation } from '../src/articles/article-translation-client'
@@ -14,6 +14,10 @@ import {
   type NoticeText,
   viewerTranslationNotice,
 } from '../src/share/viewer-translation-notice'
+import {
+  nextTranslationMark,
+  type TranslationMark,
+} from '../src/share/translation-mark'
 import { createTranslationChoice } from '../src/share/translation-choice-client'
 import { watchViewerText } from '../src/share/viewer-text-translation-client'
 import { watchViewerTranslation } from '../src/share/viewer-translation-client'
@@ -38,13 +42,13 @@ export function ViewerTranslation(props: {
   maxTotalChars: number
   notice: string
   pending: string
-  original: string
+  label: string
   /** Only legacy reading frames share the main frame's hold. */
   expected: boolean
   candidates?: NoticeText[]
 }) {
-  const [rowState, setRowState] = createSignal<NoticeState>(
-    props.expected || props.candidates?.length ? 'reserved' : 'hidden',
+  const [mark, setMark] = createSignal<TranslationMark>(
+    props.expected || props.candidates?.length ? 'place' : 'absent',
   )
   const [waiting, setWaiting] = createSignal(false)
   let waitTimer: ReturnType<typeof setTimeout> | undefined
@@ -57,7 +61,13 @@ export function ViewerTranslation(props: {
   let stopText: (() => void) | undefined
   let stopArticle: (() => void) | undefined
   let stopArticleFrames: (() => void) | undefined
-  let deck: HTMLIFrameElement | undefined
+  let chooseAuto: (() => void) | undefined
+  /** From the translation to the slides' own words, or back. */
+  const turn = () => {
+    if (mark() !== 'off') return controls?.showOriginal()
+    chooseAuto?.()
+    controls?.resume()
+  }
 
   onMount(() => {
     const viewer = root.closest('.viewer')
@@ -66,7 +76,6 @@ export function ViewerTranslation(props: {
       'iframe#deck[data-share]',
     )
     if (!frame) return
-    deck = frame
     const stream = props.stream === true
     const paused = () =>
       viewer.querySelector('.reading-screen:not([hidden])') !== null
@@ -92,14 +101,29 @@ export function ViewerTranslation(props: {
     let textShown = false
     let framesShown = false
     const updateNotice = () => {
-      setRowState(
-        viewerTranslationNotice(
-          choice.read(),
-          main,
-          textShown || framesShown,
-          pending,
-        ),
+      const current = choice.read()
+      const notice = viewerTranslationNotice(
+        current,
+        main,
+        textShown || framesShown,
+        pending,
       )
+      setMark(
+        nextTranslationMark(mark(), {
+          choice: current,
+          notice,
+          waiting: waiting(),
+        }),
+      )
+    }
+    chooseAuto = () => {
+      pending = new Set(resumable)
+      choice.dispatch({ kind: 'auto' })
+      updateNotice()
+    }
+    const updateWaiting = (value: boolean) => {
+      setWaiting(value)
+      updateNotice()
     }
     // A second 'shown' need not change the shared choice.
     const textChoice = {
@@ -139,9 +163,7 @@ export function ViewerTranslation(props: {
           request.kind === 'auto' &&
           choice.read().kind === 'original'
         ) {
-          pending = new Set(resumable)
-          choice.dispatch(request)
-          updateNotice()
+          chooseAuto?.()
           readingControls?.resume(!stream && props.expected)
         }
       },
@@ -242,8 +264,8 @@ export function ViewerTranslation(props: {
       // A short wait goes unsaid: only a wait that lasts says it is translating.
       onWaiting: (value) => {
         clearTimeout(waitTimer)
-        if (!value) setWaiting(false)
-        else waitTimer = setTimeout(() => setWaiting(true), 600)
+        if (!value) updateWaiting(false)
+        else waitTimer = setTimeout(() => updateWaiting(true), 600)
       },
       onShown: (value) => {
         main = value ? 'shown' : 'hidden'
@@ -276,43 +298,41 @@ export function ViewerTranslation(props: {
 
   return (
     <div
-      role="status"
-      aria-live="polite"
-      data-viewer-translation=""
-      hidden={rowState() === 'hidden' && !waiting()}
+      className="translation-mark"
+      data-translation-mark=""
+      hidden={mark() === 'absent'}
+      data-idle={mark() === 'place' && !waiting() ? '' : undefined}
+      data-waiting={waiting() ? '' : undefined}
       ref={(element: HTMLElement) => {
         root = element
       }}
     >
-      <div
-        className="viewer-notice"
-        aria-hidden={rowState() !== 'shown' && !waiting() ? 'true' : 'false'}
-        data-idle={rowState() !== 'shown' && !waiting() ? '' : undefined}
+      <Toggle
+        type="button"
+        className="translation-switch"
+        aria-label={props.label}
+        pressed={mark() !== 'off'}
+        disabled={mark() === 'place'}
+        onClick={turn}
       >
-        <p>
-          <svg aria-hidden="true" viewBox="0 0 24 24">
-            <path d="m5 8 6 6" />
-            <path d="m4 14 6-6 2-3" />
-            <path d="M2 5h12" />
-            <path d="M7 2h1" />
-            <path d="m22 22-5-10-5 10" />
-            <path d="M14 18h6" />
-          </svg>
-          <span>{waiting() ? props.pending : props.notice}</span>
-        </p>
-        <Button
-          type="button"
-          hidden={waiting()}
-          variant="outline"
-          onClick={() => {
-            controls?.showOriginal()
-            // The notice hides with this button, so keep the focus on the slides.
-            deck?.focus()
-          }}
+        <svg
+          viewBox="0 0 24 24"
+          width="20"
+          height="20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
         >
-          {props.original}
-        </Button>
-      </div>
+          <path d="m5 8 6 6 M4 14l6-6 2-3 M2 5h12 M7 2h1" />
+          <path d="m22 22-5-10-5 10 M14 18h6" />
+        </svg>
+      </Toggle>
+      <span className="visually-hidden" role="status" aria-live="polite">
+        {waiting() ? props.pending : mark() === 'on' ? props.notice : ''}
+      </span>
     </div>
   )
 }

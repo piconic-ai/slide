@@ -1,3 +1,4 @@
+import { expectMark, translationMark } from '../share/test-viewer-stream'
 import { drizzle } from 'drizzle-orm/d1'
 import type { Page } from 'playwright'
 import { beforeAll, expect, test } from 'vitest'
@@ -120,13 +121,15 @@ test('F50-AC206 F50-AC209 F50-AC213 F50-AC215 F50-AC217 F50-AC235: Given a publi
     })
     const check = await readBeforeTranslation(page)
     await check(english(3))
-    await page
-      .locator('[data-viewer-translation]')
-      .getByRole('button', { name: 'Show original' })
-      .click()
+    const mark = translationMark(page)
+    await expectMark(page, 'on')
+    await mark.button.click()
     await check(japanese, true)
     await openReading(page, 3)
-    await page.getByRole('button', { name: 'Automatic translation' }).click()
+    await page
+      .locator('.reading-screen')
+      .getByRole('button', { name: 'Automatic translation' })
+      .click()
     await page.locator('.reading-back').click()
     await page.locator('.reading-screen').waitFor({ state: 'hidden' })
     await check(english(3))

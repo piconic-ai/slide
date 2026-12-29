@@ -128,10 +128,9 @@ test('F50-AC97 F50-AC111 F50-AC115 F50-AC116 F50-AC117 F50-AC118 F50-AC119 F49-A
       }),
     ).toEqual(['nowrap', 'ellipsis', 'hidden', true, 0])
 
-    const button = page.getByRole('button', {
-      name: 'Automatic translation',
-      exact: true,
-    })
+    const button = page
+      .locator('.reading-screen')
+      .getByRole('button', { name: 'Automatic translation', exact: true })
     expect(await button.boundingBox()).toMatchObject({ width: 44, height: 44 })
     await button.click()
     await titles(page, original)
@@ -241,6 +240,7 @@ test('F50-AC97 F50-AC116 F50-AC117 F50-AC118: Given a translated title, When Sho
     await title.waitFor({ state: 'visible' })
     await titles(page, original)
     await page
+      .locator('.reading-screen')
       .getByRole('button', { name: 'Automatic translation', exact: true })
       .click()
     await titles(page, translated)

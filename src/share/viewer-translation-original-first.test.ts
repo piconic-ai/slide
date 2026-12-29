@@ -10,7 +10,7 @@ import {
 import { getPlatformProxy } from '../test-platform'
 import { ASSETS_DIRECTORY, resolvedWorker } from '../test-worker-config'
 
-test('F50-AC191 F50-AC39: Given a streaming viewer, When rendered, Then the deck has no hold or fade and the expected row stays below navigation', async () => {
+test('F50-AC191 F50-AC279: Given a streaming viewer, When rendered, Then the deck has no hold or fade and the idle mark starts the screen controls in navigation', async () => {
   const worker = await resolvedWorker('production')
   const platform = await getPlatformProxy<Env>({
     persist: false,
@@ -47,10 +47,11 @@ test('F50-AC191 F50-AC39: Given a streaming viewer, When rendered, Then the deck
     const deck = html.match(/<iframe[^>]*id="deck"[^>]*>/)?.[0]
     expect(deck).toContain('data-translation-turned')
     expect(deck).not.toContain('data-translation-hold')
-    const row = html.match(/<div[^>]*data-viewer-translation[^>]*>/)?.[0]
-    expect(row).not.toMatch(/\bhidden\b/)
-    expect(html).toMatch(
-      /data-viewer-page-nav.*ViewerPageNav_viewer.*data-viewer-translation.*viewer-notice[^>]*data-idle.*<h1/s,
+    const mark = html.match(/<div[^>]*data-translation-mark[^>]*>/)?.[0]
+    expect(mark).not.toMatch(/\bhidden\b/)
+    expect(mark).toContain('data-idle=""')
+    expect(html.replace(/<!--[\s\S]*?-->/g, '')).toMatch(
+      /data-viewer-page-nav.*ViewerPageNav_viewer.*viewer-screens[^>]*>\s*<div\b[^>]*data-translation-mark.*<h1/s,
     )
   } finally {
     await platform.dispose()

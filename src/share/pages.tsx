@@ -67,7 +67,6 @@ const text = messages({
     translationLabel: '自動翻訳',
     translationNotice: '英語から自動翻訳',
     translationPending: '翻訳しています…',
-    translationOriginal: '原文を表示',
     exitFullscreen: '全画面を閉じる',
     previewDraft: 'まだ公開していません。いまはあなただけが見ています。',
     previewPaused: '公開を止めています。いま読者には見えません。',
@@ -95,7 +94,6 @@ const text = messages({
     translationLabel: 'Automatic translation',
     translationNotice: 'Auto-translated from Japanese',
     translationPending: 'Translating…',
-    translationOriginal: 'Show original',
     exitFullscreen: 'Exit full screen',
     previewDraft: 'Not public yet. Only you can see this now.',
     previewPaused: 'Publishing is paused. Readers cannot see this now.',
@@ -516,6 +514,7 @@ function pageNavRow(
   view: ViewerPageData,
   actions: ViewerActionsView,
   lang: Lang,
+  mark: ReturnType<typeof translationMark>,
 ) {
   if (view.coverFace) return ''
   return (
@@ -524,13 +523,13 @@ function pageNavRow(
         __instanceId="ViewerPageNav_viewer"
         {...pageNavText[lang]}
       />
-      {viewerScreens(actions, lang)}
+      {viewerScreens(actions, lang, mark)}
     </div>
   )
 }
 
-/** The line that says the slides are translated, above their title. */
-function translationLine(
+/** What translates the slides, and says so in the row of their pages (F50-AC277). */
+function translationMark(
   view: ViewerPageData,
   name: string,
   lang: Lang,
@@ -551,7 +550,7 @@ function translationLine(
       pending={text[lang].translationPending}
       expected={holdMark(view.translation, name, lang) === ''}
       candidates={noticeCandidates(view, lang, publicDeck)}
-      original={text[lang].translationOriginal}
+      label={text[lang].translationLabel}
     />
   )
 }
@@ -618,21 +617,12 @@ function viewerLists(view: ViewerPageData, lang: Lang, publicDeck: boolean) {
   )
 }
 
-/** The title, under the line that says that it is translated. */
-const viewerHeading = (
-  view: ViewerPageData,
-  name: string,
-  lang: Lang,
-  publicDeck: boolean,
-) => (
-  <>
-    {translationLine(view, name, lang, publicDeck)}
-    <div class="viewer-title">
-      <h1 data-translation-hold={holdsTitle(view, lang) ? '' : undefined}>
-        {name}
-      </h1>
-    </div>
-  </>
+const viewerHeading = (view: ViewerPageData, name: string, lang: Lang) => (
+  <div class="viewer-title">
+    <h1 data-translation-hold={holdsTitle(view, lang) ? '' : undefined}>
+      {name}
+    </h1>
+  </div>
 )
 
 /** What is read under the title: what it is about, where to go on, the article. */
@@ -720,11 +710,16 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
           },
         ),
         stage: viewerStage(view, name, lang),
-        pages: pageNavRow(view, actions, lang),
+        pages: pageNavRow(
+          view,
+          actions,
+          lang,
+          translationMark(view, name, lang, publicDeck),
+        ),
         note: viewerNote(actions, lang),
         head: (
           <>
-            {viewerHeading(view, name, lang, publicDeck)}
+            {viewerHeading(view, name, lang)}
             {viewerNotes(actions, view.notes, lang)}
           </>
         ),

@@ -1,3 +1,4 @@
+import { expectMark, translationMark } from './test-viewer-stream'
 import { drizzle } from 'drizzle-orm/d1'
 import type { Page } from 'playwright'
 import { beforeAll, expect, test } from 'vitest'
@@ -34,10 +35,10 @@ beforeAll(async () => {
 
 async function chooseOriginal(page: Page, from: 'viewer' | 'fullscreen') {
   if (from === 'viewer') {
-    await page
-      .locator('[data-viewer-translation]')
-      .getByRole('button', { name: 'Show original', exact: true })
-      .click()
+    const mark = translationMark(page)
+    await expectMark(page, 'on')
+    await mark.button.click()
+    await expectMark(page, 'off')
     return
   }
   // Enter phone fullscreen through the reading header with the clock paused.
@@ -110,7 +111,7 @@ async function read(from: keyof typeof titles) {
           .toBe(original(titles[from], 1))
       }
       const held = await page.evaluateHandle(watchHolds)
-      // Show original stops prefetching, but earlier POSTs may still reach the model.
+      // Selecting the original stops prefetching, but earlier POSTs may still reach the model.
       await posts.waitForIdle()
       const before = model.run.mock.calls.length
       const { requests } = posts
@@ -140,7 +141,7 @@ async function read(from: keyof typeof titles) {
   )
 }
 
-test('F50-AC86: Given a translated viewer, When the reader chooses Show original and opens vertical reading, Then all frames show Japanese without holds or translation requests', () =>
+test('F50-AC86: Given a translated viewer, When the reader turns off the translation mark and opens vertical reading, Then all frames show Japanese without holds or translation requests', () =>
   read('viewer'))
 
 test('F50-AC86: Given a translated phone fullscreen, When the reader chooses Show original in the menu and switches to vertical reading, Then all frames show Japanese without holds or translation requests', () =>

@@ -116,7 +116,7 @@ test('F50-AC94: Given public Japanese slides with translation enabled and saved 
   const nodes = parseDocument(html).children
   const deck = DomUtils.findOne((el) => el.attribs.id === 'deck', nodes)
   const translation = DomUtils.findOne(
-    (el) => 'data-viewer-translation' in el.attribs,
+    (el) => 'data-translation-mark' in el.attribs,
     nodes,
   )
   if (!deck || !translation)

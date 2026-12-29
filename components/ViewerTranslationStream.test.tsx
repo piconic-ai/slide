@@ -8,22 +8,19 @@ import { ViewerTranslation } from './ViewerTranslation'
 
 const { mount, signals } = vi.hoisted(() => ({
   mount: vi.fn<(callback: () => void) => void>(),
-  signals: [] as Array<() => unknown>,
+  signals: { index: 0, values: [] as unknown[] },
 }))
 vi.mock('@barefootjs/client', async (original) => {
   const client = await original<typeof import('@barefootjs/client')>()
   return {
     ...client,
     onMount: mount,
-    createSignal: <T,>(value: T) => {
-      const pair = client.createSignal(value)
-      signals.push(pair[0])
-      return pair
-    },
+    createSignal: <T,>(value: T) =>
+      (signals.values[signals.index++] ??= client.createSignal(value)),
   }
 })
 afterEach(() => {
-  signals.length = 0
+  signals.values.length = 0
   mount.mockClear()
   vi.useRealTimers()
   vi.unstubAllGlobals()
@@ -66,9 +63,9 @@ function view() {
   // Leave the previous page in flight on the other connection.
   fetch.mockReturnValueOnce(new Promise<Response>(() => {}))
   vi.stubGlobal('fetch', fetch)
-  const { tree, dispose } = createRoot((dispose) => ({
-    dispose,
-    tree: ViewerTranslation({
+  const snapshot = () => {
+    signals.index = 0
+    const tree = ViewerTranslation({
       stream: true,
       expected: true,
       endpoint: '/translate',
@@ -78,10 +75,15 @@ function view() {
       maxTotalChars: 40,
       notice: 'Translated',
       pending: 'Translating…',
-      original: 'Show original',
-    }),
+      label: 'Automatic translation',
+    })
+    if (!isValidElement(tree)) throw new Error('Missing translation mark')
+    return tree
+  }
+  const { tree, dispose } = createRoot((dispose) => ({
+    tree: snapshot(),
+    dispose,
   }))
-  if (!isValidElement(tree)) throw new Error('Missing notice')
   tree.props.ref({ closest: () => viewer })
   mount.mock.lastCall![0]()
   const report = (data: object) =>
@@ -122,6 +124,7 @@ function view() {
       ),
     )
   return {
+    snapshot,
     ask,
     text,
     report,
@@ -137,36 +140,37 @@ function view() {
 
 test.each([
   { result: 'applied', id: 'F50-AC196' },
-  { result: 'excluded', id: 'F50-AC39' },
+  { result: 'excluded', id: 'F50-AC279' },
   { result: 'rejected', id: 'F50-AC228' },
   { result: 'refused', id: 'F50-AC233' },
   { result: 'expired', id: 'F50-AC234' },
 ])(
-  'F50-AC201 F50-AC202 $id: Given two slow pages, When the current page is $result, Then its delayed notice ends',
+  'F50-AC280 F50-AC281 $id: Given two slow pages, When the current page is $result, Then the mark stops announcing the wait',
   async ({ result }) => {
     const v = view()
-    const [row, waiting] = signals
     v.report({ type: 'slide:translated', id: v.id })
-    expect(row()).not.toBe('shown')
+    expect(v.snapshot().props['data-idle']).toBe('')
     if (result !== 'excluded') v.text(2, v.id)
     await vi.advanceTimersByTimeAsync(599)
-    expect(waiting()).toBe(false)
+    expect(v.snapshot().props['data-waiting']).toBeUndefined()
     await vi.advanceTimersByTimeAsync(1)
-    expect(waiting()).toBe(true)
+    expect(v.snapshot().props['data-waiting']).toBe('')
+    expect(String(v.snapshot().children[1])).toContain('Translating…')
+    expect(v.snapshot().props['data-idle']).toBeUndefined()
     await vi.advanceTimersByTimeAsync(4000)
     v.frame.dispatchEvent(
       Object.assign(new Event('animationend'), {
         animationName: 'translation-hold-release',
       }),
     )
-    expect(waiting()).toBe(true)
+    expect(v.snapshot().props['data-waiting']).toBe('')
     if (result === 'excluded') {
       v.report({ type: 'slide:text', page: 2, id: v.id, texts: [] })
     } else if (result === 'refused') {
       v.reply.resolve(new Response(null, { status: 429 }))
     } else if (result === 'expired') {
       await vi.advanceTimersByTimeAsync(25_399)
-      expect(waiting()).toBe(true)
+      expect(v.snapshot().props['data-waiting']).toBe('')
       await vi.advanceTimersByTimeAsync(1)
     } else {
       v.translated()
@@ -174,15 +178,21 @@ test.each([
       expect(v.post.mock.lastCall![0].type).toBe('slide:translation')
       v.report({ type: TRANSLATION_REJECTED, id: 'old' })
       v.report({ type: 'slide:translated', id: 'old' })
-      expect(waiting()).toBe(true)
-      expect(row()).not.toBe('shown')
+      expect(v.snapshot().props['data-waiting']).toBe('')
+      expect(String(v.snapshot().children[1])).toContain('Translating…')
       const type =
         result === 'applied' ? 'slide:translated' : TRANSLATION_REJECTED
       v.report({ type, id: v.id })
     }
     await vi.advanceTimersByTimeAsync(0)
-    expect(waiting()).toBe(false)
-    expect(row()).toBe(result === 'applied' ? 'shown' : 'hidden')
+    expect(v.snapshot().props['data-waiting']).toBeUndefined()
+    const mark = v.snapshot()
+    expect(mark.props.hidden).toBe(false)
+    expect(mark.props['data-idle']).toBe(result === 'applied' ? undefined : '')
+    expect(String(mark.children[1]).includes('Translated')).toBe(
+      result === 'applied',
+    )
+    expect(String(mark.children[1])).not.toContain('Translating…')
     expect(v.frame.toggleAttribute).not.toHaveBeenCalled()
     if (result === 'rejected') {
       v.report({ type: 'slide:page', page: 2 })
@@ -195,7 +205,7 @@ test.each([
 )
 
 test.each([false, true])(
-  'F50-AC202: Given applying=%s, When the frame stays silent, Then the wait ends at its own deadline and ignores late replies',
+  'F50-AC281: Given applying=%s, When the frame stays silent, Then the wait ends at its own deadline and ignores late replies',
   async (applying) => {
     const v = view()
     if (applying) {
@@ -207,11 +217,11 @@ test.each([false, true])(
       v.ask(2)
     }
     await vi.advanceTimersByTimeAsync(applying ? 29_999 : 29_499)
-    expect(signals[1]()).toBe(true)
+    expect(v.snapshot().props['data-waiting']).toBe('')
     await vi.advanceTimersByTimeAsync(1)
     v.report({ type: 'slide:translated', id: v.id })
-    expect(signals[1]()).toBe(false)
-    expect(signals[0]()).not.toBe('shown')
+    expect(v.snapshot().props['data-waiting']).toBeUndefined()
+    expect(v.snapshot().props['data-idle']).toBe('')
     v.frame.dispatchEvent(new Event('load'))
     expect(v.post.mock.lastCall![0].type).toBe('slide:page-request')
     v.ask(3)
