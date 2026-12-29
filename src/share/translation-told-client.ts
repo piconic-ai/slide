@@ -1,8 +1,8 @@
 /** Kept in this browser once its reader has seen in words that a translation is one. */
 const TOLD = 'translation-told'
 
-/** So far under the mark do the words reach. */
-const WORDS = 14
+/** So far under the mark do the words reach: 14px under the row, which ends 2px below it. */
+const WORDS = 16
 
 /** For a browser that keeps nothing. */
 let isTold = false

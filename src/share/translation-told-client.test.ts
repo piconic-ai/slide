@@ -52,8 +52,8 @@ test('F50-AC284: Given a browser whose reader has not seen the words, When they 
 
 test.each([
   ['over the window', -30, false],
-  ['with just room for the words under it', 642, true],
-  ['without that room', 643, false],
+  ['with just room for the words under it', 640, true],
+  ['without that room', 641, false],
   ['under the window', 800, false],
 ])(
   'F50-AC284: Given a mark %s, When the first translation comes, Then the words are for now: %s',
