@@ -11,6 +11,7 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
+import { readOn } from '../share/test-slides-first'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const env = testEnv(platform.env)
@@ -146,6 +147,7 @@ test.each([375, 1280])(
       'notes.example',
       itsPage,
     ])
+    await readOn(page)
     await ways.last().scrollIntoViewIfNeeded()
     const pressed = await ways.evaluateAll((all) =>
       all.map((way) => {
