@@ -5,9 +5,18 @@ class Element extends EventTarget {}
 class Details extends Element {
   open = false
   summary = { focus: vi.fn(), setAttribute: vi.fn() }
-  matches = () => true
-  contains = (target: Node) => Object.is(target, this)
+  children: Details[] = []
+  matches = (selector: string): boolean => selector === '[data-menu]'
+  contains = (target: Node) =>
+    Object.is(target, this) ||
+    this.children.some((child) => Object.is(target, child))
+  querySelectorAll = (selector: string) =>
+    selector === 'details[open]'
+      ? this.children.filter((child) => child.open)
+      : []
   querySelector = () => this.summary
+  closest = (): Details | null => null
+  scrollIntoView = vi.fn()
 }
 class Frame extends Element {}
 function scene(...menus: Details[]) {
@@ -35,6 +44,43 @@ function scene(...menus: Details[]) {
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+})
+
+test('F03-AC279: Given an open account menu, When the language row opens, Then the menu stays open with all of the row in sight, and closing it collapses the row', () => {
+  const menu = new Details()
+  const row = new Details()
+  row.matches = () => false
+  row.closest = () => menu
+  menu.children.push(row)
+  // Unfolded in a menu that was closed again before the page was awake.
+  row.open = true
+  const before = scene(menu)
+  expect(row.open).toBe(false)
+  before.dispose()
+  menu.open = true
+  const view = scene(menu)
+  view.send('click', { target: row })
+  row.open = true
+  view.send('toggle', { target: row })
+  expect(menu.open).toBe(true)
+  expect(row.open).toBe(true)
+  expect(row.scrollIntoView).toHaveBeenCalledExactlyOnceWith({
+    block: 'nearest',
+  })
+  // The word that the menu opened may come after that.
+  view.send('toggle', { target: menu, oldState: 'closed' })
+  expect(row.open).toBe(true)
+  // And the word that it closed after it is open again.
+  view.send('toggle', { target: menu, oldState: 'open' })
+  expect(menu.open).toBe(true)
+  expect(row.open).toBe(false)
+  row.open = true
+  menu.open = false
+  view.send('toggle', { target: menu })
+  expect(row.open).toBe(false)
+  view.send('toggle', { target: row })
+  expect(row.scrollIntoView).toHaveBeenCalledOnce()
+  view.dispose()
 })
 
 test('Given a native menu opened before hydration, when another opens by keyboard, then the previous one closes and Escape returns focus', () => {

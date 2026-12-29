@@ -1069,7 +1069,10 @@ test('Given the viewer starts on page two, when slides move to page five, the la
     await expect
       .poll(() => new URL(page.url()).pathname)
       .toBe('/@owner/paged/5')
-    const link = page.locator('.language a[hreflang="ja"]')
+    // The cookies of WebKit do not reach the service here: there the reader is nobody.
+    const isMember = engineName !== 'webkit'
+    const languages = page.locator(isMember ? '.language-row' : '.language')
+    const link = languages.locator('a[hreflang="ja"]')
     const expected = TEST_ORIGIN + '/@owner/paged/5?ref=slides&lang=ja'
     const href = await link.evaluate((a: HTMLAnchorElement) => a.href)
     expect(href).toBe(expected)
@@ -1077,7 +1080,8 @@ test('Given the viewer starts on page two, when slides move to page five, the la
     await tab.goto(href)
     expect(tab.url()).toBe(expected)
     expect(await tab.locator('html').getAttribute('lang')).toBe('ja')
-    await page.locator('.language summary').click()
+    if (isMember) await page.locator('.account summary.avatar').click()
+    await languages.locator('summary').click()
     await link.click()
     await page.waitForURL(expected)
     expect(await page.locator('html').getAttribute('lang')).toBe('ja')

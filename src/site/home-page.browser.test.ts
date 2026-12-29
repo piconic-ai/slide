@@ -478,7 +478,7 @@ test('F53-AC12, F53-AC15: Given a signed-in reader, When they have the top page 
     expect(told('fetch').join()).toContain(asked)
   expect(told('fetch').filter((line) => line.includes('no-store'))).toEqual([])
 
-  await page.locator('.site-header .account summary').last().click()
+  await page.locator('.site-header .account summary.avatar').click()
   await page.locator('.site-header a[href="/settings"]').click()
   await page.getByRole('heading', { level: 1, name: '設定' }).waitFor(POLL)
   expect(told('fetch').at(-1)).toMatch(/^fetch \/settings: .*no-store/)

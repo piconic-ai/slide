@@ -138,7 +138,7 @@ test('F03-AC277: Given a page as written, When no script has run, Then it does n
   expect(early).toBeLessThan(page.indexOf('rel="stylesheet"'))
 })
 
-test('F03-AC6, F03-AC250: Given the shared header and footer, When a page is opened in Japanese, Then the footer links the help, the terms and the privacy policy, and the header alone offers the other language', async () => {
+test('F03-AC6, F03-AC279, F03-AC280: Given the shared header and footer, When a page is opened in Japanese, Then the footer links the help, the terms and the privacy policy, and the header alone offers the other language', async () => {
   const page = await (
     await server.fetch(new Request(`${TEST_ORIGIN}/help`), env)
   ).text()
@@ -193,7 +193,7 @@ test.each(MOVING_PAGES)(
     const page = await response.text()
     expect(
       [...page.matchAll(/bf-region="([^"]+)"/g)].map((match) => match[1]),
-    ).toEqual(['language', 'page'])
+    ).toEqual(['language', 'language-row', 'page'])
     const header = page.slice(
       page.indexOf('<header'),
       page.indexOf('</header>'),

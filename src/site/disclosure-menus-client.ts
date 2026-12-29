@@ -15,16 +15,33 @@ export function mountDisclosureMenus(doc: Document, host: Window) {
       ?.setAttribute('aria-expanded', String(menu.open))
     if (menu.open) closeOthers(menu)
   }
+  /** What was unfolded in a menu is folded once the menu closes, for the next time. */
+  const fold = (menu: HTMLDetailsElement) => {
+    for (const part of menu.querySelectorAll<HTMLDetailsElement>(
+      'details[open]',
+    ))
+      part.open = false
+  }
+  // They work before this does.
   for (const menu of doc.querySelectorAll<HTMLDetailsElement>(
     'details[data-menu]',
-  ))
+  )) {
     sync(menu)
+    if (!menu.open) fold(menu)
+  }
   doc.addEventListener(
     'toggle',
     (event) => {
       const menu = event.target
-      if (menu instanceof HTMLDetailsElement && menu.matches('[data-menu]'))
+      if (!(menu instanceof HTMLDetailsElement)) return
+      if (menu.matches('[data-menu]')) {
         sync(menu)
+        // It may be open again by now. One that only opened is as it is seen.
+        if ((event as ToggleEvent).oldState !== 'closed') fold(menu)
+      } else if (menu.open && menu.closest('[data-menu]')) {
+        // At the end of the menu it may be out of sight in a low window.
+        menu.scrollIntoView({ block: 'nearest' })
+      }
     },
     { ...options, capture: true },
   )

@@ -137,7 +137,8 @@ test('F03-AC251: Given a visitor who gets the page that all visitors share, When
     expect(page.headers.get('X-Home-Cache')).toBe(kept)
     const header = (await page.text()).split('</header>')[0]!
     const links = [...header.matchAll(/href="([^"]*)" lang="[a-z]+" hreflang/g)]
-    expect(links.map(([, to]) => to)).toEqual(['/?lang=en'])
+    // In the header, and in the menu of who is signed in.
+    expect(links.map(([, to]) => to)).toEqual(['/?lang=en', '/?lang=en'])
   }
   const english = await cache.get('/?lang=en')
   expect(english.status).toBe(200)
