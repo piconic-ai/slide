@@ -43,7 +43,6 @@ interface PageNavSinks {
   state(): PageNavState
   setState(state: PageNavState): void
   setPreview(fraction: number | null): void
-  setCompact(compact: boolean): void
 }
 
 export function connectPageNav(
@@ -64,11 +63,7 @@ export function connectPageNav(
   })
   const listeners = new AbortController()
   const options = { signal: listeners.signal }
-  const media = matchMedia('(max-width: 760px)')
-  const resize = () => sinks.setCompact(media.matches)
   viewer.addEventListener('viewer-page-changed', controller.update, options)
-  media.addEventListener('change', resize, options)
-  resize()
   controller.update()
 
   return {

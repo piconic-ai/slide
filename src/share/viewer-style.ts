@@ -224,8 +224,8 @@ export const viewerStyle = html`<style>
     svg {
     mask: linear-gradient(
       to bottom right,
-      currentColor calc(50% - 2.4px),
-      transparent 0 calc(50% + 2.4px),
+      currentColor calc(50% - 2.8px),
+      transparent 0 calc(50% + 2.8px),
       currentColor 0
     );
   }
@@ -235,11 +235,11 @@ export const viewerStyle = html`<style>
     )[aria-pressed='false']::after {
     content: '';
     position: absolute;
-    top: calc(50% - 1px);
-    left: calc(50% - 13px);
-    width: 26px;
-    height: 2px;
-    border-radius: 1px;
+    top: calc(50% - 1.2px);
+    left: calc(50% - 15px);
+    width: 30px;
+    height: 2.4px;
+    border-radius: 2px;
     background: currentColor;
     rotate: -45deg;
   }
@@ -402,12 +402,22 @@ export const viewerStyle = html`<style>
   .viewer-vertical-trigger::before,
   .viewer-fullscreen-trigger::before {
     content: '';
-    width: 20px;
-    height: 20px;
+    width: 28px;
+    height: 28px;
     background: currentColor;
   }
   .viewer-fullscreen-trigger::before {
     mask: url('/fullscreen.svg') center / contain no-repeat;
+  }
+  /* Colours that the reader chose take that of a background away. */
+  @media (forced-colors: active) {
+    :is(
+        .translation-switch,
+        .reading-translation-button
+      )[aria-pressed='false']::after,
+    :is(.viewer-vertical-trigger, .viewer-fullscreen-trigger)::before {
+      background: ButtonText;
+    }
   }
   /* The actions wrap onto a row of their own on a narrow screen. */
   .viewer-reading {
@@ -427,9 +437,6 @@ export const viewerStyle = html`<style>
     max-height: none;
     aspect-ratio: auto;
     z-index: 1003;
-  }
-  html.reading-fullscreen .viewer-page-label {
-    visibility: hidden;
   }
   .fullscreen-screen {
     position: fixed;
@@ -512,12 +519,7 @@ export const viewerStyle = html`<style>
     color: var(--primary-foreground);
   }
   .fullscreen-turn svg,
-  .fullscreen-menu-button svg {
-    display: block;
-  }
-  .reading-switch svg {
-    width: 20px;
-    height: 20px;
+  :is(.fullscreen-menu-button, .reading-switch) svg {
     display: block;
   }
   html.reading-fullscreen,
@@ -819,21 +821,12 @@ export const viewerStyle = html`<style>
     border-radius: 50%;
     background: var(--foreground);
   }
-  .viewer-page-label {
-    min-width: calc(var(--label-chars, 0) * 1ch);
-    text-align: right;
-    font: 700 var(--text-note) / 1 var(--font-head);
-    font-variant-numeric: tabular-nums;
-  }
   @media (max-width: 760px) {
     .viewer-screens .viewer-vertical-trigger:not([hidden]) {
       display: inline-grid;
     }
     .viewer-screens .viewer-fullscreen-trigger {
       display: none;
-    }
-    .viewer-page-label {
-      font-size: 13px;
     }
   }
   @media (max-width: 599px) {

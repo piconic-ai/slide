@@ -31,8 +31,8 @@ test.each([
 )
 
 test('F49-AC20: Given a current page When formatting the compact label Then only a known total is included', () => {
-  expect(pageNavLabel({ kind: 'seek', page: 3, total: 6 }, true)).toBe('3/6')
-  expect(pageNavLabel({ kind: 'page', page: 3 }, true)).toBe('3')
+  expect(pageNavLabel({ kind: 'seek', page: 3, total: 6 })).toBe('3/6')
+  expect(pageNavLabel({ kind: 'page', page: 3 })).toBe('3')
 })
 
 type Timer = { at: number; callback: () => void }

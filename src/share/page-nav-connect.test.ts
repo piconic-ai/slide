@@ -15,11 +15,6 @@ afterEach(() => {
 function view() {
   vi.useFakeTimers()
   vi.stubGlobal('window', { setTimeout, clearTimeout })
-  const media = Object.assign(new EventTarget(), { matches: true })
-  vi.stubGlobal(
-    'matchMedia',
-    vi.fn(() => media),
-  )
   const viewer = Object.assign(new EventTarget(), {
     dataset: {
       currentSlide: '/@owner/talk/2',
@@ -40,7 +35,6 @@ function view() {
     setState: vi.fn((next: PageNavState) => {
       state = next
     }),
-    setCompact: vi.fn(),
     setPreview: vi.fn(),
   }
   const connection = connectPageNav(
@@ -51,7 +45,6 @@ function view() {
   return {
     connection,
     viewer,
-    media,
     postMessage,
     navigation,
     sinks,
@@ -73,14 +66,9 @@ function pointer() {
   }
 }
 
-test('Given a connected viewer, page reports and media changes update the initial signals', () => {
-  const { viewer, media, sinks } = view()
+test('Given a connected viewer, page reports update the initial signals', () => {
+  const { viewer, sinks } = view()
   expect(sinks.state()).toEqual({ kind: 'seek', page: 2, total: 5 })
-  expect(matchMedia).toHaveBeenCalledWith('(max-width: 760px)')
-  expect(sinks.setCompact).toHaveBeenLastCalledWith(true)
-  media.matches = false
-  media.dispatchEvent(new Event('change'))
-  expect(sinks.setCompact).toHaveBeenLastCalledWith(false)
   viewer.dataset.currentSlide = '/@owner/talk/3'
   viewer.dataset.slideTotal = ''
   viewer.dispatchEvent(new Event('viewer-page-changed'))
@@ -160,7 +148,7 @@ test('Given a seekable page, only handled unmodified keys open a page and preven
 })
 
 test('Given pending grace and release timers, disposal stops timer and listener updates and releases the frame', () => {
-  const { connection, navigation, viewer, media, sinks } = view()
+  const { connection, navigation, viewer, sinks } = view()
   viewer.dataset.slideTotal = ''
   viewer.dispatchEvent(new Event('viewer-page-changed'))
   const event = pointer()
@@ -168,13 +156,10 @@ test('Given pending grace and release timers, disposal stops timer and listener 
   connection.up(event)
   connection.dispose()
   sinks.setState.mockClear()
-  sinks.setCompact.mockClear()
   sinks.setPreview.mockClear()
   viewer.dispatchEvent(new Event('viewer-page-changed'))
-  media.dispatchEvent(new Event('change'))
   vi.runAllTimers()
   expect(sinks.setState).not.toHaveBeenCalled()
-  expect(sinks.setCompact).not.toHaveBeenCalled()
   expect(sinks.setPreview).not.toHaveBeenCalled()
   expect(navigation.dispose).toHaveBeenCalledOnce()
 })

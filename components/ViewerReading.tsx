@@ -249,7 +249,7 @@ export function ViewerReading(props: {
               height="24"
               fill="none"
               stroke="currentColor"
-              stroke-width="2"
+              stroke-width="3"
               stroke-linecap="round"
               stroke-linejoin="round"
               aria-hidden="true"
@@ -272,16 +272,17 @@ export function ViewerReading(props: {
             onClick={() => history?.switchTo('fullscreen')}
           >
             <svg
-              viewBox="0 0 24 24"
-              width="20"
-              height="20"
+              viewBox="0 0 28 28"
+              width="28"
+              height="28"
               fill="none"
               stroke="currentColor"
-              stroke-width="2"
+              stroke-width="2.6"
+              stroke-linecap="round"
               stroke-linejoin="round"
               aria-hidden="true"
             >
-              <path d="M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6" />
+              <path d="M4.5 10V4.5H10 M18 4.5h5.5V10 M23.5 18v5.5H18 M10 23.5H4.5V18" />
             </svg>
           </button>
           {props.translation && (
@@ -295,12 +296,12 @@ export function ViewerReading(props: {
                 onClick={toggleTranslation}
               >
                 <svg
-                  viewBox="0 0 24 24"
-                  width="20"
-                  height="20"
+                  viewBox="-1 -1 26 26"
+                  width="28"
+                  height="28"
                   fill="none"
                   stroke="currentColor"
-                  stroke-width="2"
+                  stroke-width="2.4"
                   stroke-linecap="round"
                   stroke-linejoin="round"
                   aria-hidden="true"
@@ -475,11 +476,11 @@ export function ViewerReading(props: {
           >
             <svg
               viewBox="0 0 24 24"
-              width="20"
-              height="20"
+              width="24"
+              height="24"
               fill="none"
               stroke="currentColor"
-              stroke-width="2"
+              stroke-width="2.6"
               stroke-linecap="round"
               stroke-linejoin="round"
               aria-hidden="true"
@@ -495,11 +496,11 @@ export function ViewerReading(props: {
           >
             <svg
               viewBox="0 0 24 24"
-              width="20"
-              height="20"
+              width="24"
+              height="24"
               fill="none"
               stroke="currentColor"
-              stroke-width="2"
+              stroke-width="2.6"
               stroke-linecap="round"
               stroke-linejoin="round"
               aria-hidden="true"

@@ -2626,6 +2626,14 @@ test('F50-AC7 F50-AC277 F50-AC278 F50-AC24: Given public Japanese slides and an 
     await mark.button.click()
     await expect.poll(() => first.textContent()).toBe('一ページ目')
     await expectMark(page, 'off')
+    // The line through the mark is seen in the reader's own colours too.
+    await page.emulateMedia({ forcedColors: 'active' })
+    const [line, ground] = await mark.button.evaluate((button) => [
+      getComputedStyle(button, '::after').backgroundColor,
+      getComputedStyle(document.body).backgroundColor,
+    ])
+    expect(line).not.toBe(ground)
+    await page.emulateMedia({ forcedColors: 'none' })
 
     // The next page may have been translated ahead before the original was asked
     // for (F50-AC60); from then on, nothing more is asked for.

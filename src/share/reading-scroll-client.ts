@@ -19,7 +19,6 @@ export function observeReadingScroll(
           total === null
             ? { kind: 'page', page }
             : { kind: 'seek', page, total },
-          true,
         ),
       )
     },

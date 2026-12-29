@@ -8,19 +8,23 @@ import {
 } from '@barefootjs/client'
 import { createPageNavHandle } from '../src/share/page-nav-client'
 import {
-  pageNavLabel,
-  pageNavLabelChars,
+  pageNavWords,
   seekFraction,
   type PageNavState,
 } from '../src/share/page-nav'
 
+/**
+ * The row of the pages under the slides. It shows no number: whether the slides have
+ * numbers is up to their author (F03-AC284). Who hears the page is told which one it is.
+ */
 export function ViewerPageNav(props: {
   previousLabel: string
   nextLabel: string
   seekLabel: string
+  page: string
+  pageOf: string
 }) {
   const [state, setState] = createSignal<PageNavState>({ kind: 'hidden' })
-  const [compact, setCompact] = createSignal(false)
   const [preview, setPreview] = createSignal<number | null>(null)
   // Separate memos: the slider is kept (and its focus with it) while only
   // the page changes.
@@ -34,14 +38,13 @@ export function ViewerPageNav(props: {
     return current.kind === 'seek' ? current.page : 0
   })
   const progress = createMemo(() => preview() ?? seekFraction(state()))
+  // By name: the compiler hands the browser only the props that it sees used.
+  const words = createMemo(() =>
+    pageNavWords(state(), { page: props.page, pageOf: props.pageOf }),
+  )
   // The page's CSP refuses a style attribute, so the position goes through
   // the CSSOM as a custom property.
   let slider: HTMLElement | undefined
-  let label: HTMLElement | undefined
-  createEffect(() => {
-    const chars = String(pageNavLabelChars(state(), compact()))
-    label?.style.setProperty('--label-chars', chars)
-  })
   createEffect(() => {
     const position = String(progress())
     slider?.style.setProperty('--seek', position)
@@ -53,7 +56,7 @@ export function ViewerPageNav(props: {
       'iframe#deck[data-share]',
     )
     if (viewer && frame)
-      nav.connect(viewer, frame, { state, setState, setPreview, setCompact })
+      nav.connect(viewer, frame, { state, setState, setPreview })
   }
   onCleanup(nav.dispose)
   return (
@@ -85,6 +88,7 @@ export function ViewerPageNav(props: {
           aria-valuemin={1}
           aria-valuemax={seekTotal()}
           aria-valuenow={seekPage()}
+          aria-valuetext={words()}
           onPointerDown={nav.down}
           onPointerMove={nav.move}
           onPointerUp={nav.up}
@@ -96,14 +100,7 @@ export function ViewerPageNav(props: {
           </span>
         </div>
       </div>
-      <span
-        className="viewer-page-label"
-        ref={(element: HTMLElement) => {
-          label = element
-        }}
-      >
-        {pageNavLabel(state(), compact())}
-      </span>
+      <span className="visually-hidden">{seekable() ? '' : words()}</span>
     </div>
   )
 }
