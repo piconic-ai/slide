@@ -107,12 +107,17 @@ const fallbackText = {
 /** Slides that only a community has listed have no menu, and their notes stay (F47-AC65). */
 const canPutAway = ({ author }: DocumentView) => 'handle' in author
 
+const editLink = (view: DocumentView, lang: Lang) =>
+  viewerEditLink(view.editPath ?? null, lang)
+
 function moreMenu(view: DocumentView, lang: Lang) {
   const { disputePath: path } = view
   const notes = canPutAway(view) ? view.sticky?.notes : null
-  if (!path && !notes) return null
+  const edit = editLink(view, lang)
+  if (!edit && !path && !notes) return null
   return (
     <MoreMenu lang={lang}>
+      {edit}
       {notes && (
         <NotesAway
           __instanceId="NotesAway_external"
@@ -288,6 +293,7 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
   const notes = view.sticky?.notes
   const place = placeAndLinks(view, lang)
   const event = viewerEvent(place.event, lang)
+  const marks = documentActions(view, lang)
   return (
     <>
       {view.previewBand}
@@ -297,8 +303,8 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
             ? viewerPresenter(author.presenter, event)
             : viewerAuthor(author, {
                 event,
-                edit: viewerEditLink(view.editPath ?? null, lang),
-                actions: documentActions(view, lang),
+                edit: !marks && editLink(view, lang),
+                actions: marks,
               }),
         stage: <div class="stage">{documentStage(view, lang)}</div>,
         note: view.sticky && (

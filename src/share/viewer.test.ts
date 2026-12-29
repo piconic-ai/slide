@@ -520,15 +520,15 @@ const viewerAs = async (
   return response.text()
 }
 
-test('F03-AC265, F03-AC30: Given the author opens the viewer of their own public slides, When it is drawn, Then “edit” stands with their name, where a reader follows, and opens the slides’ editing page', async () => {
+test('F03-AC282, F03-AC30: Given the author opens the viewer of their own public slides, When it is drawn, Then “edit” opens the slides’ editing page from the menu alone, and a reader’s “+” is not there', async () => {
   await act({
     action: 'publish',
     deploymentId: await seedDeployment(db, 'talk'),
   })
   const page = await viewerAs(owner)
   const author = viewerAuthorIn(page)
-  expect(author).toMatch(
-    /<a class="viewer-edit" href="\/my\/slides\/talk"\s*>編集する<\/a/,
+  expect(author.split('more-menu')[1]).toMatch(
+    /<div class="menu-items"[^>]*>(?:<!--[^>]*-->)*<a class="viewer-edit" href="\/my\/slides\/talk"\s*>編集する<\/a/,
   )
   expect(author).not.toContain('フォロー')
   expect(page.match(/編集する/gu)).toHaveLength(1)
