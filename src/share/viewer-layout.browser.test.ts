@@ -590,21 +590,30 @@ test('F03-AC281, F03-AC236: Given a screen that is not wide, When the viewer ope
     expect(y === s.y, `${width}px: the slides stay under a band`).toBe(hasRoom)
     await band.evaluate((part) => part.remove())
   }
+  /** As it is while a version kept by the browser is read. */
+  const storedBand = page.locator('.stage > [data-stored-band]')
   // The ink of the disc. Where a band may push the disc away, the header has its own ground.
   const [black, white, none] = [
     'rgb(0, 0, 0)',
     'rgb(255, 255, 255)',
     'rgba(0, 0, 0, 0)',
   ]
-  for (const [colours, isUnderBand, seen] of [
-    ['strawberry-milk', false, [black, none]],
-    ['black-sesame', false, [white, none]],
-    ['black-sesame', true, [black, white]],
+  for (const [colours, over, seen] of [
+    ['strawberry-milk', '', [black, none]],
+    ['black-sesame', '', [white, none]],
+    ['black-sesame', 'stored', [black, white]],
+    ['black-sesame', 'draft', [black, white]],
   ] as const) {
     await page.evaluate((name) => {
       document.body.dataset.colours = name
     }, colours)
-    if (isUnderBand) await addBand()
+    await storedBand.evaluate(
+      (part, words) => {
+        part.innerHTML = words
+      },
+      over === 'stored' ? '<p>Kept</p>' : '',
+    )
+    if (over === 'draft') await addBand()
     await expect(
       logo.evaluate((mark) => [
         getComputedStyle(mark).color,
