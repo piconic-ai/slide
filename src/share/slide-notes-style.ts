@@ -337,7 +337,7 @@ export const slideNotesStyle = html`<style>
       /* The words may be fewer than the notes were. With the header and the footer this
          is long enough for the slides to stay where they were held (showNotes). */
       main:has(.slide-page[data-at-edge]) {
-        min-height: 100lvh;
+        min-height: calc(100lvh + var(--over-author));
       }
     }
     /* Beside the button of the note, which floats over the lower edge. The curve that

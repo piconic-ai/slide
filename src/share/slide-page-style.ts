@@ -658,9 +658,21 @@ export const slidePageStyle = html`<style>
      * That room is a row of its own, and what only the author is told stands in it. It
      * ends at a whole pixel, as the slides are drawn from one.
      */
-    .page.viewer:has(> .slide-page) {
+    :is(main, .opening-room):has(.slide-page) {
       /* The name beside the logo stands on the disc too. */
       --highest: 45vw;
+      --over-author: max(
+        0px,
+        round(down, min(var(--highest), 50svh - 28.125vw) - 148px, 1px)
+      );
+    }
+    /* Where the logo is its mark alone. */
+    @media (max-width: 760px) {
+      :is(main, .opening-room):has(.slide-page) {
+        --highest: 56.25vw;
+      }
+    }
+    .page.viewer:has(> .slide-page) {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       align-content: start;
@@ -669,19 +681,13 @@ export const slidePageStyle = html`<style>
     .page.viewer:has(> .slide-page)::before {
       content: '';
       grid-area: 1 / 1;
-      height: calc(min(var(--highest), 50svh - 28.125vw) - 148px);
-      height: round(down, min(var(--highest), 50svh - 28.125vw) - 148px, 1px);
+      height: var(--over-author);
     }
-    /* Where the logo is its mark alone. */
-    @media (max-width: 760px) {
-      .page.viewer:has(> .slide-page) {
-        --highest: 56.25vw;
-      }
-    }
-    /* It may be higher than that room and push the slides down, and their disc from
-       under the logo, which on a dark one would be white on white. */
+    /* What is said over the slides may push them down, and their disc from under the
+       logo, which on a dark one would be white on white. */
     body:has(
-        .page.viewer > .viewer-notice:not(.viewer-notice-quiet) ~ .slide-page
+        .page.viewer > .viewer-notice:not([hidden]) ~ .slide-page,
+        .stage > [data-stored-band] > *
       )
       > .site-header {
       background: var(--slide-author-ground);
