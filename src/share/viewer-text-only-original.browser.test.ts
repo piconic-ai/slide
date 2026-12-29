@@ -83,7 +83,7 @@ async function openTextlessSlide(page: Page, slug: string, width: number) {
     .waitFor({ state: 'attached' })
   const { root, button, status } = translationMark(page)
   expect(await root.getAttribute('data-idle')).toBe('')
-  expect(await root.getAttribute('hidden')).toBeNull()
+  expect(await button.getAttribute('hidden')).toBeNull()
   expect(await button.isVisible()).toBe(false)
   expect(await button.isDisabled()).toBe(true)
   expect(await status.textContent()).toBe('')

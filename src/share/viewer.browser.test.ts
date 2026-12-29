@@ -2776,7 +2776,9 @@ test.each([
         await page.goto(`${TEST_ORIGIN}/@owner/${slug}?lang=en`)
         const mark = translationMark(page)
         await mark.root.waitFor({ state: 'attached' })
-        expect(await mark.root.getAttribute('hidden')).toBeNull()
+        expect(await mark.button.getAttribute('hidden')).toBeNull()
+        // Who hears the page has the place of the notice, before there is one.
+        expect(await mark.root.getByRole('status').count()).toBe(1)
         expect(await mark.root.getAttribute('data-idle')).toBe('')
         expect(await mark.button.isVisible()).toBe(false)
         expect(await mark.button.isDisabled()).toBe(true)
@@ -2890,10 +2892,11 @@ test('F50-AC279: Given an English reader and slides that need no translation, Wh
     await context.clearCookies()
     const page = await context.newPage()
     await page.goto(`${TEST_ORIGIN}/@owner/quiet-none?lang=en`)
-    const { root: part } = translationMark(page)
-    await expect.poll(() => part.getAttribute('hidden')).not.toBeNull()
-    expect(await part.isHidden()).toBe(true)
-    expect(await part.evaluate((el) => el.getBoundingClientRect().height)).toBe(
+    const { root: part, button } = translationMark(page)
+    await expect.poll(() => button.getAttribute('hidden')).not.toBeNull()
+    expect(await button.isHidden()).toBe(true)
+    expect(await part.getByRole('status').count()).toBe(1)
+    expect(await part.evaluate((el) => el.getBoundingClientRect().width)).toBe(
       0,
     )
   })

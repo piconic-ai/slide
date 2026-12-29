@@ -61,11 +61,13 @@ test('F50-AC279: Given an expected translation, When rendered before hydration, 
   expect(markup.match(/<button\b[^>]*>/)?.[0]).toMatch(/\bdisabled\b/)
 })
 
-test('F50-AC279: Given no translation is expected, When the part is rendered before hydration, Then the mark is hidden', () => {
+test('F50-AC279: Given no translation is expected, When the part is rendered before hydration, Then the switch is hidden, and the empty status is there for who hears the page', () => {
   const markup = render('en', copy.en.label, false)
+  expect(markup.match(/<button\b[^>]*>/)?.[0]).toMatch(/\bhidden=""/)
   expect(
     markup.match(/<div\b[^>]*data-translation-mark=""[^>]*>/)?.[0],
-  ).toMatch(/\bhidden=""/)
+  ).not.toMatch(/\bhidden\b/)
+  expect(markup).toMatch(/<span\b(?=[^>]*role="status")[^>]*><\/span>/)
 })
 
 test('F50-AC42: Given the part, When rendered before hydration, Then the mark announces neither a translation nor a wait', () => {

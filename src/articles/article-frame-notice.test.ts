@@ -58,9 +58,12 @@ test.each([
     expect(html).toContain('data-viewer-article')
     expect(html.includes('<div data-article-frame=')).toBe(slug === 'frame')
     expect(html.includes('data-article-translation=""')).toBe(slug === 'prose')
-    const part = html.match(/<div\b[^>]*data-translation-mark=""[^>]*>/)?.[0]
+    const [, part, button] =
+      html.match(
+        /(<div\b[^>]*data-translation-mark=""[^>]*>)\s*(<button\b[^>]*>)/,
+      ) ?? []
     expect(part).toBeDefined()
-    expect(part?.includes(' hidden=""')).toBe(!reserved)
+    expect(button?.includes(' hidden=""')).toBe(!reserved)
     expect(part?.includes(' data-idle=""')).toBe(reserved)
     expect(part).not.toContain('data-waiting')
   },

@@ -187,7 +187,7 @@ test.each([
     await vi.advanceTimersByTimeAsync(0)
     expect(v.snapshot().props['data-waiting']).toBeUndefined()
     const mark = v.snapshot()
-    expect(mark.props.hidden).toBe(false)
+    expect(String(mark.children[0])).not.toMatch(/^<button[^>]*\shidden/)
     expect(mark.props['data-idle']).toBe(result === 'applied' ? undefined : '')
     expect(String(mark.children[1]).includes('Translated')).toBe(
       result === 'applied',

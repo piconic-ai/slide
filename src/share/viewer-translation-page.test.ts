@@ -132,28 +132,30 @@ test('F50-AC277: Given the translation mark, When the page is read, Then the mar
   )
 })
 
-const partMarkup = (page: string) =>
-  page.match(/<div\b[^>]*data-translation-mark=""[^>]*>/)?.[0] ?? ''
-
-test('F50-AC279: Given Japanese slides and an English reader, When the page is served, Then the idle mark reserves its place from the first render', async () => {
-  const page = await view('/@owner/nihongo?lang=en')
-  expect(partMarkup(page)).not.toMatch(/\bhidden\b/)
-  expect(partMarkup(page)).toMatch(/\bdata-idle=""/)
+function translationSwitch(page: string) {
   const button = DomUtils.findOne(
     (el) => el.name === 'button',
     translationPart(page).children,
   )
-  expect(button?.attribs).toHaveProperty('disabled')
+  if (!button) throw new Error('Missing translation switch')
+  return button
+}
+
+test('F50-AC279: Given Japanese slides and an English reader, When the page is served, Then the idle mark reserves its place from the first render', async () => {
+  const page = await view('/@owner/nihongo?lang=en')
+  expect(translationPart(page).attribs).toHaveProperty('data-idle')
+  expect(translationSwitch(page).attribs).not.toHaveProperty('hidden')
+  expect(translationSwitch(page).attribs).toHaveProperty('disabled')
 })
 
-test('F50-AC279: Given slides with an English title and an English reader, When the page is served, Then no translation is expected and the mark is hidden', async () => {
+test('F50-AC279: Given slides with an English title and an English reader, When the page is served, Then no translation is expected and the switch is hidden', async () => {
   const page = await view('/@owner/talk?lang=en')
-  expect(partMarkup(page)).toMatch(/\bhidden=""/)
+  expect(translationSwitch(page).attribs).toHaveProperty('hidden')
 })
 
-test('F50-AC279: Given Japanese slides and a reader in Japanese, When the page is served, Then the mark is hidden', async () => {
+test('F50-AC279: Given Japanese slides and a reader in Japanese, When the page is served, Then the switch is hidden', async () => {
   const page = await view('/@owner/nihongo?lang=ja')
-  expect(partMarkup(page)).toMatch(/\bhidden=""/)
+  expect(translationSwitch(page).attribs).toHaveProperty('hidden')
 })
 
 test('F50-AC29: Given an author who opted out, When a reader opens a public slide, Then the viewer has no translation mark', async () => {
