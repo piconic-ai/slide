@@ -318,11 +318,11 @@ export function ViewerTranslation(props: {
       >
         <svg
           viewBox="0 0 24 24"
-          width="20"
-          height="20"
+          width="24"
+          height="24"
           fill="none"
           stroke="currentColor"
-          stroke-width="2"
+          stroke-width="2.25"
           stroke-linecap="round"
           stroke-linejoin="round"
           aria-hidden="true"

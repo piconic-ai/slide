@@ -1,3 +1,4 @@
+import { pageTold } from './test-page-nav'
 import {
   chromium,
   firefox,
@@ -106,7 +107,7 @@ const widthOf = async (page: Page) =>
   Math.round((await box(page.locator('.stage'))).width)
 const notes = (page: Page) => page.locator('.papers > li')
 const here = (page: Page) => page.locator('.papers > [data-here]')
-const label = (page: Page) => page.locator('.viewer-page-label').innerText()
+const label = pageTold
 
 /** Brings the sheet out. A press before the page is awake does nothing. */
 async function bringOut(page: Page) {
@@ -280,8 +281,7 @@ async function expectWindowFilled(page: Page) {
     .evaluate((slider) => slider.focus({ preventScroll: true }))
   await page.keyboard.press('Home')
   // The label is hidden there.
-  const told = page.locator('.viewer-page-label')
-  await expect.poll(() => told.textContent()).toMatch(/^1 ?\/ ?24$/)
+  await expect.poll(() => label(page)).toBe('1/24')
   await page.goBack()
   await expect.poll(async () => (await box(slides)).y).toBe(0)
   const row = await box(page.locator('.viewer-nav'))
@@ -320,7 +320,7 @@ const parts = async (page: Page) => ({
 
 test('F48-AC112, F48-AC137, F48-AC130, F03-AC268, F48-AC143: Given a reader with many notes on slides, When they open on wide screens of several sizes, Then the slides make room for all of them on the disc, over the button, and nothing comes over the slides', async () => {
   await withPage('noted/12', [1280, 720], async (page) => {
-    await expect.poll(() => label(page)).toBe('12 / 24')
+    await expect.poll(() => label(page)).toBe('12/24')
     for (const [width, height, slides] of [
       [1280, 720, 800],
       // Rounded up to a whole pixel, as the frame of the slides is.
@@ -332,7 +332,7 @@ test('F48-AC112, F48-AC137, F48-AC130, F03-AC268, F48-AC143: Given a reader with
       const at = `${width}x${height}`
       await page.setViewportSize({ width, height })
       await page.reload()
-      await expect.poll(() => label(page)).toBe('12 / 24')
+      await expect.poll(() => label(page)).toBe('12/24')
       expect(await notes(page).count()).toBe(NOTED.length)
       expect(await page.getByRole('tab').count(), at).toBe(0)
       const p = await parts(page)
@@ -378,7 +378,7 @@ test('F48-AC112, F48-AC137, F48-AC130, F03-AC268, F48-AC143: Given a reader with
     // However long one stays on the last page, nothing comes over the slides.
     await page.clock.install()
     await page.goto(TEST_ORIGIN + '/@owner/read/24')
-    await expect.poll(() => label(page)).toBe('24 / 24')
+    await expect.poll(() => label(page)).toBe('24/24')
     await page.clock.runFor(60_000)
     const { x, y, width, height } = await box(page.locator('.stage'))
     const [across, down] = [x + width / 2, y + height / 2]
@@ -448,7 +448,7 @@ test('F48-AC153, F48-AC162, F48-AC160, F48-AC155, F48-AC157, F48-AC130: Given a 
       const at = `${width}x${height}`
       await page.setViewportSize({ width, height })
       await page.reload()
-      await expect.poll(() => label(page)).toMatch(/^12 ?\/ ?24$/)
+      await expect.poll(() => label(page)).toBe('12/24')
       expect(await about!.getAttribute('aria-selected'), at).toBe('true')
       expect(await here(page).isVisible(), at).toBe(false)
       expect(await words.isVisible(), at).toBe(true)
@@ -678,10 +678,10 @@ test('F48-AC153, F48-AC155, F48-AC156: Given slides without notes on a phone, Wh
 
 test('F48-AC160, F48-AC156, F48-AC157, F48-AC137: Given notes on many pages, or none yet, When one of another page is pressed, the slides are turned, all are put away, and the first note is stuck and deleted, Then the page and the notes follow each other, and the slides make room and take it back', async () => {
   await withPage('noted/3', [1280, 720], async (page) => {
-    await expect.poll(() => label(page)).toBe('3 / 24')
+    await expect.poll(() => label(page)).toBe('3/24')
     expect(await here(page).innerText()).toContain('3 ページのメモ')
     await page.getByRole('link', { name: '6 ページの付箋へ' }).click()
-    await expect.poll(() => label(page)).toBe('6 / 24')
+    await expect.poll(() => label(page)).toBe('6/24')
     await expect.poll(() => here(page).innerText()).toContain('6 ページのメモ')
     expect(new URL(page.url()).pathname).toBe('/@owner/noted/6')
     await page.getByRole('button', { name: '次のページ' }).click()
@@ -710,7 +710,7 @@ test('F48-AC160, F48-AC156, F48-AC157, F48-AC137: Given notes on many pages, or 
       requestAnimationFrame(look)
     })
     await page.reload()
-    await expect.poll(() => label(page)).toBe('8 / 24')
+    await expect.poll(() => label(page)).toBe('8/24')
     expect(
       await page.evaluate(() => [
         ...(window as unknown as { widthsSeen: Set<number> }).widthsSeen,
@@ -728,7 +728,7 @@ test('F48-AC160, F48-AC156, F48-AC157, F48-AC137: Given notes on many pages, or 
   })
   await withPage('plain/3', [1280, 720], async (page) => {
     const width = () => widthOf(page)
-    await expect.poll(() => label(page)).toBe('3 / 24')
+    await expect.poll(() => label(page)).toBe('3/24')
     expect(await width()).toBe(932)
     // They make room for the sheet already, and take it back where it is given up.
     await bringOut(page)
@@ -775,7 +775,7 @@ test('F48-AC160, F48-AC156, F48-AC157, F48-AC137: Given notes on many pages, or 
 
 test('F48-AC152, F48-AC149, F48-AC151: Given one who turns the slides with the keys, When M is pressed there, a memo written and stuck with Enter, Then it is on the page in view, and the keys turn the slides again, and the button tells of both keys to one who points at it', async () => {
   await withPage('plain/6', [1280, 720], async (page) => {
-    await expect.poll(() => label(page)).toBe('6 / 24')
+    await expect.poll(() => label(page)).toBe('6/24')
     // The page knows that the slides have the focus before the browser sends the keys
     // there. The slides know it once it does.
     const inSlides = async () => {
@@ -784,7 +784,7 @@ test('F48-AC152, F48-AC149, F48-AC151: Given one who turns the slides with the k
     }
     await expect.poll(inSlides).toBe(true)
     await page.keyboard.press('ArrowRight')
-    await expect.poll(() => label(page)).toBe('7 / 24')
+    await expect.poll(() => label(page)).toBe('7/24')
     const memo = page.locator('.note-sheet textarea')
     // A press before the page is awake does nothing.
     const isOut = async () => {
@@ -811,13 +811,13 @@ test('F48-AC152, F48-AC149, F48-AC151: Given one who turns the slides with the k
     await page.mouse.move(900, 690)
     await expect.poll(() => told.isVisible()).toBe(false)
     await page.keyboard.press('ArrowRight')
-    await expect.poll(() => label(page)).toBe('8 / 24')
+    await expect.poll(() => label(page)).toBe('8/24')
   })
 }, 60_000)
 
 test('F48-AC116, F48-AC117, F48-AC118, F48-AC156, F48-AC161, F48-AC146: Given the note of the page in view, When it is marked, copied, edited and deleted from its menu, Then each is done, with the focus where one goes on, and the marker is still there after a reload', async () => {
   await withPage('noted/3', [1280, 720], async (page) => {
-    await expect.poll(() => label(page)).toBe('3 / 24')
+    await expect.poll(() => label(page)).toBe('3/24')
     const menu = here(page).getByRole('button', { name: '付箋の操作' })
     const choose = async (name: string) => {
       await menu.click()
@@ -839,7 +839,7 @@ test('F48-AC116, F48-AC117, F48-AC118, F48-AC156, F48-AC161, F48-AC146: Given th
     expect(await menu.evaluate((b) => b === document.activeElement)).toBe(true)
     await saved
     await page.reload()
-    await expect.poll(() => label(page)).toBe('3 / 24')
+    await expect.poll(() => label(page)).toBe('3/24')
     expect(await marked.count()).toBe(1)
 
     // Only Chromium lets a test read the clipboard.
@@ -895,7 +895,7 @@ test('F48-AC107, F48-AC109, F48-AC110, F48-AC123, F48-AC162: Given a wide screen
     ['blank/3?sticky=new', 390, 664, 374, 0],
   ] as const)
     await withPage(path, [width, height], async (page) => {
-      await expect.poll(() => label(page)).toBe(width < 500 ? '3/24' : '3 / 24')
+      await expect.poll(() => label(page)).toBe('3/24')
       const button = page.locator('.sticky-trigger')
       if (path.endsWith('=new')) await page.locator('.note-sheet').waitFor()
       else await bringOut(page)

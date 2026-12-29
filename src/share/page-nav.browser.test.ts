@@ -1,3 +1,4 @@
+import { pageTold } from './test-page-nav'
 import { handwritten, serve, store } from './test-page-nav-browser'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -93,11 +94,8 @@ async function box(locator: Locator) {
 async function expectPage(page: Page, slug: string, n: number, total: number) {
   const path = '/@owner/' + slug + (n === 1 ? '' : '/' + n)
   await expect
-    .poll(async () => [
-      await page.locator('.viewer-page-label').innerText(),
-      new URL(page.url()).pathname,
-    ])
-    .toEqual([n + ' / ' + total, path])
+    .poll(async () => [await pageTold(page), new URL(page.url()).pathname])
+    .toEqual([n + '/' + total, path])
 }
 
 test.each([
@@ -126,7 +124,7 @@ test.each([
     first: 'alpha',
   },
 ] as const)(
-  'F03-AC245, F03-AC246: Given a $slug deck, when the reader uses the row below the slide, then its localized buttons turn the deck in both directions',
+  'F03-AC283, F03-AC246: Given a $slug deck, when the reader uses the row below the slide, then its localized buttons turn the deck in both directions',
   async ({ slug, total, lang, shown, first, second }) => {
     await withViewer(slug, lang, async (page) => {
       await expectPage(page, slug, 1, total)
@@ -146,17 +144,15 @@ test.each([
       expect(gap).toBeLessThan(5)
       expect(bounds.height).toBe(48)
       const items = await Promise.all(
-        [
-          previous,
-          next,
-          row.getByRole('slider'),
-          row.locator('.viewer-page-label'),
-        ].map(box),
+        [previous, next, row.getByRole('slider')].map(box),
       )
-      const label = items[3]
-      expect(
-        Math.abs(label.x + label.width - bounds.x - bounds.width),
-      ).toBeLessThan(1)
+      // The bar goes on to the end of the row, but for the 19px that its line has there.
+      const bar = items[2]
+      expect(bar.x + bar.width).toBeCloseTo(bounds.x + bounds.width - 19, 0)
+      // No number is seen, in the row or beside it.
+      expect(await page.locator('.viewer-nav').innerText()).not.toMatch(
+        /[0-9]+ ?\/ ?[0-9]+/,
+      )
       for (const item of items.slice(0, 2))
         expect(item).toMatchObject({ width: 44, height: 44 })
       for (const [i, item] of items.entries()) {
@@ -224,16 +220,13 @@ test('F03-AC247: Given five pages, when the reader uses keys, clicks the line or
   })
 })
 
-test('F03-AC248, F03-AC246: Given page 12 of 24, when the viewport narrows to 390px, then the label shrinks and the row fits with full-height buttons', async () => {
+test('F03-AC284, F03-AC246: Given page 12 of 24, when the viewport narrows to 390px, then the row fits with full-height buttons, and the page is told in words alone', async () => {
   await withViewer('handwritten/12', 'ja', async (page) => {
     await expectPage(page, 'handwritten', 12, 24)
-    const label = page.locator('.viewer-page-label')
-    const font = () =>
-      label.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
-    const wide = await font()
+    expect(await page.getByRole('slider').getAttribute('aria-valuetext')).toBe(
+      '24 ページ中 12 ページ目',
+    )
     await page.setViewportSize({ width: 390, height: 800 })
-    await expect.poll(() => label.innerText()).toBe('12/24')
-    expect(await font()).toBeLessThan(wide)
     const row = page.locator('.viewer-page-controls')
     const bounds = await box(row)
     expect(bounds.x).toBeGreaterThanOrEqual(0)
@@ -285,23 +278,11 @@ test('F03-AC247: Given the slider focused on page 1, When the reader presses a b
   })
 })
 
-test('F03-AC248: Given page 9 of 24, When the page turns to 10, Then the bar keeps its length although the label gains a digit', async () => {
-  await withViewer('handwritten/9', 'ja', async (page) => {
-    await expectPage(page, 'handwritten', 9, 24)
-    const slider = page.getByRole('slider')
-    const before = await box(slider)
-    await page.getByRole('button', { name: '次のページ' }).click()
-    await expectPage(page, 'handwritten', 10, 24)
-    const after = await box(slider)
-    expect([after.x, after.width]).toEqual([before.x, before.width])
-  })
-})
-
-test('F03-AC249: Given a deck without a total, when only the page or neither value is known, then the right edge holds just the known number and no slider occupies the row', async () => {
+test('F03-AC284: Given a deck without a total, when only the page or neither value is known, then the page alone is told in words, and no slider occupies the row', async () => {
   await withViewer('handwritten/12', 'ja', async (page) => {
-    const label = page.locator('.viewer-page-label')
     await expectPage(page, 'handwritten', 12, 24)
-    const known = await box(label)
+    const row = page.locator('.viewer-page-controls')
+    const known = await box(row)
     for (const [slug, value] of [
       ['uncounted', '12'],
       ['silent', ''],
@@ -314,14 +295,9 @@ test('F03-AC249: Given a deck without a total, when only the page or neither val
           exact: true,
         })
         .waitFor()
-      await expect.poll(() => label.innerText()).toBe(value)
+      await expect.poll(() => pageTold(page)).toBe(value)
       expect(await page.locator('.viewer-seek:visible').count()).toBe(0)
-      if (value) {
-        const bounds = await box(label)
-        expect(
-          Math.abs(bounds.x + bounds.width - known.x - known.width),
-        ).toBeLessThan(1)
-      }
+      expect(await box(row)).toEqual(known)
     }
   })
 })

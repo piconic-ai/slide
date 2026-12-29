@@ -2,15 +2,16 @@ import { describe, expect, it } from 'vitest'
 import {
   holdTotal,
   fractionOfPointer,
-  pageNavLabelChars,
   pageAtFraction,
   pageOfSlidePath,
   pageNavLabel,
+  pageNavWords,
   pageNavState,
   seekFraction,
   seekKeyTarget,
   type PageNavState,
 } from './page-nav'
+import { pageNavText } from './page-nav-text'
 import { MAX_PAGE } from './path'
 
 it.each([null, 0, -2, NaN, 1.5])(
@@ -84,15 +85,21 @@ it.each([
   },
 )
 
-it.each<[PageNavState, string, string]>([
-  [{ kind: 'hidden' }, '', ''],
-  [{ kind: 'page', page: 12 }, '12', '12'],
-  [{ kind: 'seek', page: 12, total: 24 }, '12 / 24', '12/24'],
+it.each<[PageNavState, string, string, string]>([
+  [{ kind: 'hidden' }, '', '', ''],
+  [{ kind: 'page', page: 12 }, '12', '12 ページ目', 'Page 12'],
+  [
+    { kind: 'seek', page: 12, total: 24 },
+    '12/24',
+    '24 ページ中 12 ページ目',
+    'Page 12 of 24',
+  ],
 ])(
-  'Given %j, When formatting normal and compact labels, Then they read "%s" and "%s"',
-  (state, normal, compact) => {
-    expect(pageNavLabel(state, false)).toBe(normal)
-    expect(pageNavLabel(state, true)).toBe(compact)
+  'F03-AC284: Given %j, When it is shown for a moment or read out in either language, Then it is "%s", "%s" and "%s"',
+  (state, shown, ja, en) => {
+    expect(pageNavLabel(state)).toBe(shown)
+    expect(pageNavWords(state, pageNavText.ja)).toBe(ja)
+    expect(pageNavWords(state, pageNavText.en)).toBe(en)
   },
 )
 
@@ -145,20 +152,6 @@ describe('holdTotal', () => {
     },
   )
 })
-
-it.each([
-  [{ kind: 'seek', page: 3, total: 24 }, false, 7],
-  [{ kind: 'seek', page: 3, total: 24 }, true, 5],
-  [{ kind: 'seek', page: 1, total: 1 }, false, 5],
-  [{ kind: 'seek', page: 9, total: 1000 }, false, 11],
-  [{ kind: 'page', page: 12 }, false, 2],
-  [{ kind: 'hidden' }, false, 0],
-] as [PageNavState, boolean, number][])(
-  'Given %j (compact %s), When sizing the label, Then it reserves %i characters',
-  (state, compact, chars) => {
-    expect(pageNavLabelChars(state, compact)).toBe(chars)
-  },
-)
 
 it.each([
   [100, 100, 40, 0],

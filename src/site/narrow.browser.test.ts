@@ -632,7 +632,6 @@ test('F49-AC5 F49-AC52 F49-AC53 F49-AC54 F49-AC58 F49-AC28 F49-AC30: Given a pho
     await page.keyboard.press('Escape')
     await full.locator('.fullscreen-menu').waitFor({ state: 'hidden' })
     expect(await page.locator('.reading-page-number').isHidden()).toBe(true)
-    expect(await page.locator('.viewer-page-label').isHidden()).toBe(true)
     for (const size of [portrait, { width: 844, height: 390 }, portrait]) {
       await page.setViewportSize(size)
       await expect

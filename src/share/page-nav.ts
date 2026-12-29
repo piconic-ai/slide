@@ -57,15 +57,29 @@ export function seekKeyTarget(
   }
 }
 
-export function pageNavLabel(state: PageNavState, compact: boolean): string {
+/** The page as the vertical reading shows it for a moment, "3/24". */
+export function pageNavLabel(state: PageNavState): string {
   switch (state.kind) {
     case 'hidden':
       return ''
     case 'page':
       return String(state.page)
     case 'seek':
-      return state.page + (compact ? '/' : ' / ') + state.total
+      return state.page + '/' + state.total
   }
+}
+
+/** The page as it is read out, in the words of the page's language. */
+export function pageNavWords(
+  state: PageNavState,
+  words: Readonly<{ page: string; pageOf: string }>,
+): string {
+  if (state.kind === 'hidden') return ''
+  const whole =
+    state.kind === 'seek'
+      ? words.pageOf.replace('{total}', String(state.total))
+      : words.page
+  return whole.replace('{page}', String(state.page))
 }
 
 /**
@@ -84,19 +98,6 @@ export function holdTotal(
   )
     return { kind: 'seek', page: next.page, total: previous.total }
   return next
-}
-
-/**
- * How many characters the label needs at most while the total stays the same,
- * so the bar beside it keeps one length as the page's digits change.
- */
-export function pageNavLabelChars(
-  state: PageNavState,
-  compact: boolean,
-): number {
-  return state.kind === 'seek'
-    ? pageNavLabel({ ...state, page: state.total }, compact).length
-    : pageNavLabel(state, compact).length
 }
 
 export function fractionOfPointer(

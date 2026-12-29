@@ -44,7 +44,7 @@ const curveSteps = () =>
   }).join('\n  ')
 
 /**
- * The page of a slide (F03-AC229 to F03-AC239, F03-AC268 to F03-AC274, F03-AC281, F03-AC282):
+ * The page of a slide (F03-AC229 to F03-AC239, F03-AC268 to F03-AC274, F03-AC281 to F03-AC284):
  * src/share/pages.tsx has its parts in the order they are read, and here they are laid out.
  *
  * Nothing on the way to the frames of the slides, the last-page card and full

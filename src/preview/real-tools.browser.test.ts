@@ -1293,7 +1293,7 @@ test.each([
   ['slidev', null],
   ['peitho', null],
 ] as const)(
-  'F03-AC248, F03-AC249: Given real %s slides, when the fifth page is reported, then the viewer total is %s',
+  'F03-AC284: Given real %s slides, when the fifth page is reported, then the viewer total is %s',
   async (slug, total) => {
     await withPage(async (page) => {
       await page.goto(TEST_ORIGIN + '/@owner/' + slug + '/5')
