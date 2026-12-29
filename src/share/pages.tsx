@@ -674,6 +674,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
   const { launch } = view
   const previewLaunch = previewLaunchOf(view)
   const publicDeck = !view.preview && !view.articlePreview && launch === null
+  const edit = viewerEditLink(editPath, lang)
   const actions: ViewerActionsView = {
     handle,
     title: name,
@@ -697,6 +698,12 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
     preview: launch !== null,
     previewLaunch,
   }
+  const marks = viewerActions(
+    actions,
+    lang,
+    muteControl(controls, handle, slide, lang),
+    edit,
+  )
   return servicePage(
     context,
     `${name} - @${handle}`,
@@ -708,12 +715,8 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
           {
             event: viewerEvent(event, lang),
             follow: !editPath && followControl(view, handle, slide, lang),
-            edit: viewerEditLink(editPath, lang),
-            actions: viewerActions(
-              actions,
-              lang,
-              muteControl(controls, handle, slide, lang),
-            ),
+            edit: !marks && edit,
+            actions: marks,
           },
         ),
         stage: viewerStage(view, name, lang),

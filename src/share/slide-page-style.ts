@@ -44,7 +44,7 @@ const curveSteps = () =>
   }).join('\n  ')
 
 /**
- * The page of a slide (F03-AC229 to F03-AC239, F03-AC265 to F03-AC274, F03-AC281):
+ * The page of a slide (F03-AC229 to F03-AC239, F03-AC266 to F03-AC274, F03-AC281, F03-AC282):
  * src/share/pages.tsx has its parts in the order they are read, and here they are laid out.
  *
  * Nothing on the way to the frames of the slides, the last-page card and full
@@ -267,14 +267,12 @@ export const slidePageStyle = html`<style>
     padding: 7px;
     outline: 3px solid var(--behind-words);
   }
-  /* The event and the way to the editing page put the marks, and so their menus, lower. */
+  /* The event puts the marks, and so their menus, lower. */
   .slide-page > .viewer-author:has(> .author-event) {
     --event: 71px;
   }
-  .slide-page > .viewer-author:has(> .viewer-edit) {
-    --edit: 56px;
-  }
-  .slide-page > .viewer-author a.viewer-edit {
+  /* Beside slides that are not public yet, which have no menu to put it in (F03-AC282). */
+  .slide-page > .viewer-author > a.viewer-edit {
     display: inline-flex;
     align-items: center;
     box-sizing: border-box;
@@ -289,7 +287,7 @@ export const slidePageStyle = html`<style>
     white-space: nowrap;
   }
   @media (hover: hover) {
-    .slide-page > .viewer-author a.viewer-edit:hover {
+    .slide-page > .viewer-author > a.viewer-edit:hover {
       background: var(--foreground);
       color: var(--background);
     }
@@ -351,10 +349,7 @@ export const slidePageStyle = html`<style>
     box-sizing: border-box;
     width: max-content;
     max-width: none;
-    max-height: max(
-      140px,
-      calc(100svh - 300px - var(--event, 0px) - var(--edit, 0px))
-    );
+    max-height: max(140px, calc(100svh - 300px - var(--event, 0px)));
     overflow-y: auto;
     overscroll-behavior: contain;
     color: var(--foreground);
@@ -779,10 +774,6 @@ export const slidePageStyle = html`<style>
       .slide-page > .viewer-author {
         --beside-face: 8px;
         gap: 6px;
-      }
-      .slide-page > .viewer-author a.viewer-edit {
-        padding: 0 8px;
-        font-size: 13px;
       }
     }
     /* At the end of the author's row. Their words are read out alone. */

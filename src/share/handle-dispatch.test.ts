@@ -242,6 +242,15 @@ test('F47-AC10, F47-AC11, F47-AC12, F47-AC13, F47-AC15, F47-AC46, F47-AC65: Give
     expect(redirect.status).toBe(301)
     expect(redirect.headers.get('location')).toBe(canonical)
   }
+  // Its author has the way to the editing page first in the menu (F03-AC282).
+  const own = viewerAuthorIn(
+    await (await openAs(await signIn(env, 'alice'), canonical, 'ja')).text(),
+  )
+  expect(own.split('more-menu')[1]).toMatch(
+    /<div class="menu-items"[^>]*>(?:<!--[^>]*-->)*<a class="viewer-edit" href="\/my\/slides\/external-keynote"/,
+  )
+  expect(own.match(/viewer-edit/g)).toHaveLength(1)
+  expect(author).not.toContain('viewer-edit')
   const redirect = await get(legacy)
   expect(redirect.status).toBe(302)
   expect(redirect.headers.get('location')).toBe(canonical)
@@ -488,7 +497,7 @@ test.each([
     'Publish again',
   ],
 ] as const)(
-  'F47-AC61, F03-AC265: Given a %s external slide that refuses frames, When its author opens its address in either language, Then the viewer has the band of an uploaded slide above the source link, and “edit” with their name',
+  'F47-AC61, F03-AC282: Given a %s external slide that refuses frames, When its author opens its address in either language, Then the viewer has the band of an uploaded slide above the source link, and “edit” with their name',
   async (state, ja, jaButton, en, enButton) => {
     const cookie = await signIn(env, 'alice')
     await seedClosed(state)

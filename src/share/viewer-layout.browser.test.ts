@@ -898,7 +898,7 @@ test.each(['ja', 'en'])(
 )
 
 test.skipIf(engineName === 'webkit')(
-  'F03-AC265, F03-AC236: Given slides only their author may open, When the author opens them, Then the band moves nothing on a wide screen and stands under the header elsewhere, and “edit” stands with their name, with no “+”',
+  'F03-AC282, F03-AC236: Given slides only their author may open, When the author opens them, Then the band moves nothing on a wide screen and stands under the header elsewhere, and “edit” stands with their name, with no “+”',
   async () => {
     const read = await openViewer('/@owner/bare', { signedIn: true })
     const usual = await box(slide(read))
@@ -959,8 +959,9 @@ test.skipIf(engineName === 'webkit')(
     // Slides that are not public yet have nothing to share beside it.
     near((await box(edit)).x + (await box(edit)).width, who.x + who.width)
     expect(await pastTheWindow(page)).toBeLessThanOrEqual(0)
-    // On the narrowest phone too a short name keeps to one line, and the slides
-    // stand where their cover from a list comes to (F53-AC4).
+    // Once they are public the author sees what a reader does, with the way to edit
+    // them in the menu. On the narrowest phone too a short name keeps to one line, and
+    // the slides stand where their cover from a list comes to (F53-AC4).
     const [own, visited] = [
       await openViewer('/@owner/bare', { signedIn: true, width: 320 }),
       await openViewer('/@owner/bare', { width: 320 }),
@@ -971,8 +972,13 @@ test.skipIf(engineName === 'webkit')(
         .evaluate((name) => {
           name.textContent = '山田太郎'
         })
-    expect(await author(own).locator('.viewer-edit').count()).toBe(1)
     expect(await box(slide(own))).toEqual(await box(slide(visited)))
+    const editing = author(own).getByRole('link', { name: '編集する' })
+    expect(await editing.count()).toBe(0)
+    for (const [n, mark] of marks(own).entries())
+      expect(await box(mark)).toEqual(await box(marks(visited)[n]!))
+    await marks(own)[1]!.click()
+    await editing.click({ trial: true })
     for (const one of [own, visited]) await close(one)
     await close(page)
   },

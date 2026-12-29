@@ -137,11 +137,17 @@ function blockMenuItem(view: ViewerActionsView, lang: Lang) {
 }
 
 /**
- * What a reader rarely needs: putting their notes away, reporting the slides, muting
- * or blocking their author.
+ * The author's way to the editing page, and what a reader rarely needs: putting their
+ * notes away, reporting the slides, muting or blocking their author.
  */
-const viewerMoreMenu = (view: ViewerActionsView, lang: Lang, mute: Child) => (
+const viewerMoreMenu = (
+  view: ViewerActionsView,
+  lang: Lang,
+  mute: Child,
+  edit: Child,
+) => (
   <MoreMenu lang={lang}>
+    {edit}
     {view.stickySlug && view.controls !== 'signed-out' && (
       <NotesAway
         __instanceId="NotesAway_viewer"
@@ -162,7 +168,10 @@ const viewerMoreMenu = (view: ViewerActionsView, lang: Lang, mute: Child) => (
   </MoreMenu>
 )
 
-/** The way to the editing page, for the author alone (F03-AC265). */
+/**
+ * The way to the editing page, for the author alone: the first line of the menu, or a
+ * button where slides are not public yet and there is no menu (F03-AC282).
+ */
 export const viewerEditLink = (editPath: string | null, lang: Lang) =>
   editPath && (
     <a class="viewer-edit" href={editPath}>
@@ -214,6 +223,7 @@ export const viewerActions = (
   view: ViewerActionsView,
   lang: Lang,
   mute: Child,
+  edit: Child = null,
 ) =>
   !view.preview && (
     <div class="viewer-actions" role="group" aria-label={text[lang].actions}>
@@ -224,7 +234,7 @@ export const viewerActions = (
         embedCode={view.embedCode}
         lang={lang}
       />
-      {viewerMoreMenu(view, lang, mute)}
+      {viewerMoreMenu(view, lang, mute, edit)}
     </div>
   )
 
