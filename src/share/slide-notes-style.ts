@@ -433,6 +433,12 @@ export const slideNotesStyle = html`<style>
         ${raw(ON_NOTES)} > .stage {
           background: linear-gradient(var(--background) 0 0);
         }
+        /* Colours that the reader chose leave a gradient out. */
+        @media (forced-colors: active) {
+          ${raw(ON_NOTES)} > .stage {
+            background: Canvas;
+          }
+        }
         /* What goes by is not seen through the row of pages, but the disc is. */
         ${raw(ON_NOTES)} > .stage::after {
           content: '';

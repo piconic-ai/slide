@@ -540,13 +540,20 @@ test('F48-AC153, F48-AC162, F48-AC160, F48-AC155, F48-AC157, F48-AC130: Given a 
     await expect.poll(async () => (await box(slides)).y).toBe(0)
     // Safari paints the room behind the clock with the only background colour of what is
     // at the upper edge. Where there is none, the slide goes on there.
-    const colours = await page.evaluate(() =>
-      ['.stage', '.stage > iframe'].map(
-        (part) =>
-          getComputedStyle(document.querySelector(part)!).backgroundColor,
-      ),
-    )
-    expect(colours).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)'])
+    const colours = () =>
+      page.evaluate(() =>
+        ['.stage', '.stage > iframe'].map(
+          (part) =>
+            getComputedStyle(document.querySelector(part)!).backgroundColor,
+        ),
+      )
+    expect(await colours()).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)'])
+    // Colours that the reader chose leave out what is drawn in place of one, and the
+    // notes would show through slides without a ground of their own.
+    await page.emulateMedia({ forcedColors: 'active' })
+    if (await page.evaluate(() => matchMedia('(forced-colors)').matches))
+      expect((await colours())[0]).toBe('rgb(255, 255, 255)')
+    await page.emulateMedia({ forcedColors: 'none' })
     await expectReadable(page)
     await expectApart(page)
     await page.emulateMedia({ reducedMotion: 'reduce' })
