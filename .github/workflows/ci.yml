@@ -101,7 +101,7 @@ jobs:
         run: pnpm check:watcher-build
       - if: env.CODE == 'true' && matrix.shard != 'pure'
         run: |
-          scripts/prefer-fast-mirror.sh
+          scripts/prefer-fast-mirror.sh chromium
           pnpm exec playwright install --with-deps chromium
       - if: env.CODE == 'true' && matrix.shard == 'pure'
         run: >-
@@ -215,7 +215,7 @@ jobs:
         run: pnpm build
       - if: env.VIEWER == 'true'
         run: |
-          scripts/prefer-fast-mirror.sh
+          scripts/prefer-fast-mirror.sh ${{ matrix.browser }}
           pnpm exec playwright install --with-deps ${{ matrix.browser }}
       - if: env.VIEWER == 'true'
         run: |
