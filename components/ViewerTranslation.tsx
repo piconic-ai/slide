@@ -24,6 +24,7 @@ import { createTranslationChoice } from '../src/share/translation-choice-client'
 import { isNewsAt, keepTold } from '../src/share/translation-told-client'
 import { watchViewerText } from '../src/share/viewer-text-translation-client'
 import { watchViewerTranslation } from '../src/share/viewer-translation-client'
+import { parseKeptPages } from '../src/share/kept-slides'
 import { createTranslationSource } from '../src/share/viewer-translation-source-client'
 import {
   parseTranslationRequestDetail,
@@ -38,6 +39,8 @@ export function ViewerTranslation(props: {
   /** Where this slide's sentences are posted for translation. */
   endpoint: string
   stream?: boolean
+  /** The version of the slides on the screen, for the service to tell what they are of. */
+  version?: string
   /** The reader's language. */
   target: 'ja' | 'en'
   maxSentences: number
@@ -214,13 +217,22 @@ export function ViewerTranslation(props: {
       maxSentenceChars: props.maxSentenceChars,
       maxTotalChars: props.maxTotalChars,
     }
+    const kept = parseKeptPages(
+      viewer.querySelector('script[data-kept-translations]')?.textContent,
+    )
     const source = stream
-      ? createTranslationSource(props.endpoint, props.target, {
-          caps,
-          signal: listeners.signal,
-          waitForMain: !!frame.contentWindow && !paused(),
-        })
-      : createTranslationSource(props.endpoint, props.target)
+      ? createTranslationSource(
+          props.endpoint,
+          props.target,
+          {
+            caps,
+            version: props.version,
+            signal: listeners.signal,
+            waitForMain: !!frame.contentWindow && !paused(),
+          },
+          kept,
+        )
+      : createTranslationSource(props.endpoint, props.target, undefined, kept)
     const textOptions = {
       source,
       choice: textChoice,

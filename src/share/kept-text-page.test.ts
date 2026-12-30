@@ -3,7 +3,12 @@ import { drizzle } from 'drizzle-orm/d1'
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import server from '../app/routes'
-import { deckTranslations, deployments, pageTranslations } from '../db/schema'
+import {
+  deckTranslations,
+  deployments,
+  pageTranslations,
+  slideTranslations,
+} from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import {
   OWNER_ID,
@@ -15,9 +20,10 @@ import {
 import { getPlatformProxy } from '../test-platform'
 import { setTranslationAllowed } from '../translations/author-setting-store'
 import { saveLinkedTranslation } from '../translations/deck-link-store'
-import { pageKeyOf } from '../translations/page-key'
+import { pageHashOf, pageKeyOf } from '../translations/page-key'
 import { TRANSLATION_VERSION } from '../translations/prompt'
 import type { StoredTranslation } from '../translations/store'
+import { openKept, parseKeptPages } from './kept-slides'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const db = platform.env.DB
@@ -42,26 +48,42 @@ const said = (text: string): StoredTranslation => ({
   kind: 'translated',
   texts: [text],
 })
-async function keep(sentence: string, translation: StoredTranslation) {
+let publicVersion = ''
+async function keep(
+  sentence: string,
+  translation: StoredTranslation,
+  page?: number,
+) {
   const key = await pageKeyOf({
     sentences: [sentence],
     target: 'en',
     version: TRANSLATION_VERSION,
   })
-  await saveLinkedTranslation(db, { deckId: 'talk', key, translation, now: 1 })
+  await saveLinkedTranslation(db, {
+    deckId: 'talk',
+    key,
+    translation,
+    now: 1,
+    seen: page ? { deploymentId: publicVersion, pages: [page] } : undefined,
+  })
 }
 
 beforeAll(async () => {
   await applyMigrations(db)
   await signIn(env)
   const id = await seedPublic(db, 'talk', 1, title)
+  publicVersion = id
   await orm
     .update(deployments)
     .set({ description })
     .where(eq(deployments.id, id))
 })
 beforeEach(async () => {
-  await orm.batch([orm.delete(deckTranslations), orm.delete(pageTranslations)])
+  await orm.batch([
+    orm.delete(deckTranslations),
+    orm.delete(slideTranslations),
+    orm.delete(pageTranslations),
+  ])
 })
 afterAll(() => platform.dispose())
 
@@ -70,9 +92,10 @@ async function read(
   headers: Record<string, string>,
   search = '',
   settings = env,
+  path = '/@owner/talk',
 ) {
   const response = await server.fetch(
-    new Request(`${TEST_ORIGIN}/@owner/talk${search}`, { headers }),
+    new Request(`${TEST_ORIGIN}${path}${search}`, { headers }),
     settings,
   )
   expect(response.status).toBe(200)
@@ -96,7 +119,14 @@ async function read(
     ({ attribs }) => 'data-translation-mark' in attribs,
     nodes,
   )
+  const kept = DomUtils.findOne(
+    ({ attribs }) => 'data-kept-translations' in attribs,
+    nodes,
+  )
   return {
+    /** What came for the slides themselves. */
+    pages: kept ? parseKeptPages(DomUtils.textContent(kept)) : null,
+    html,
     /** Whether it can be seen that this is a translation, without any script. */
     isMarked: !!mark && !('data-idle' in mark.attribs),
     heading: part((node) => node.name === 'h1'),
@@ -162,7 +192,7 @@ test('F50-AC287: Given a title that cannot be translated, When somebody opens th
     .where(eq(deployments.deck_id, 'talk'))
 })
 
-test('F50-AC286: Given a kept translation, When somebody asks for the page and tells no language, Then its words are those of the author, and one of the ways to tell it is enough for the translation', async () => {
+test('F50-AC286, F50-AC288: Given a kept translation, When somebody asks for the page and tells no language, Then its words are those of the author, and one of the ways to tell it is enough for the translation', async () => {
   // The language of a page for whom tells none is Japanese.
   await orm
     .update(deployments)
@@ -179,8 +209,25 @@ test('F50-AC286: Given a kept translation, When somebody asks for the page and t
     translation: said('星を見る'),
     now: 1,
   })
-  const words = async (headers: Record<string, string>, search?: string) =>
-    (await read(headers, search)).heading.text
+  const seen = { deploymentId: publicVersion, pages: [1] }
+  const slide = await pageKeyOf({
+    sentences: ['Look up'],
+    target: 'ja',
+    version: TRANSLATION_VERSION,
+  })
+  await saveLinkedTranslation(db, {
+    deckId: 'talk',
+    key: slide,
+    translation: said('見上げる'),
+    now: 1,
+    seen,
+  })
+  const words = async (headers: Record<string, string>, search?: string) => {
+    const { heading, pages } = await read(headers, search)
+    // The slides themselves go by the same rule (F50-AC288).
+    expect(pages === null).toBe(heading.original === undefined)
+    return heading.text
+  }
   expect(await words({})).toBe('Watching stars')
   expect(await words({}, '?lang=')).toBe('Watching stars')
   expect(await words({ 'Accept-Language': 'ja' })).toBe('星を見る')
@@ -201,4 +248,43 @@ test('F50-AC102: Given a kept translation, When its author stops translation, or
   expect((await read(english)).heading.text).toBe('Watching stars')
   const { TRANSLATION_LIMITS: _off, ...unset } = env
   expect((await read(english, '', unset as Env)).heading).toEqual(own)
+})
+
+test('F50-AC288: Given pages of the slides whose translations are kept, or that have none to make, When a reader of the other language opens one, Then those of it and of the two after it come along, to be opened by their words alone, and to somebody who tells no language none come', async () => {
+  await keep('一枚目', said('The first </script>'), 1)
+  await keep('コード', { kind: 'untranslatable' }, 3)
+  await keep('四枚目', said('The fourth'), 4)
+  await keep('消した段落', said('A paragraph that is gone'))
+  const opened = async (
+    path?: string,
+    headers: Record<string, string> = english,
+  ) => {
+    const { pages, html } = await read(headers, '', env, path)
+    expect(html).not.toMatch(/The first|The fourth|gone/)
+    const words = ['一枚目', 'コード', '四枚目', '消した段落']
+    const hashes = await Promise.all(words.map((text) => pageHashOf([text])))
+    return pages && hashes.map((hash) => openKept(pages, hash))
+  }
+  const [first, code, fourth] = [['The first </script>'], null, ['The fourth']]
+  expect(await opened()).toEqual([first, code, undefined, undefined])
+  expect(await opened('/@owner/talk/3')).toEqual([
+    undefined,
+    code,
+    fourth,
+    undefined,
+  ])
+  expect(await opened('/@owner/talk/5')).toBeNull()
+  expect(await opened(undefined, {})).toBeNull()
+})
+
+test('F50-AC288: Given a page whose translation is recorded, When the stream that records them is switched off, Then it goes on coming along, and the reader asks by the other way for the rest', async () => {
+  await keep('一枚目', said('The first'), 1)
+  const hash = await pageHashOf(['一枚目'])
+  const streams = '&quot;stream&quot;:true'
+  for (const flag of ['on', 'off']) {
+    const settings = { ...env, TRANSLATION_STREAM: flag } as unknown as Env
+    const { pages, html } = await read(english, '', settings)
+    expect(html.includes(streams), flag).toBe(flag === 'on')
+    expect(pages && openKept(pages, hash), flag).toEqual(['The first'])
+  }
 })

@@ -1,5 +1,8 @@
+import { eq } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/d1'
 import type { BrowserContext, Page } from 'playwright'
 import { expect, test } from 'vitest'
+import { decks, deployments } from '../db/schema'
 import { TEST_ORIGIN } from '../publication/test-support'
 import { getPlatformProxy } from '../test-platform'
 import {
@@ -211,7 +214,11 @@ function checkFrames({ defects, paint }: Samples) {
 
 type Watch = (body: Element, original: string) => void
 
-async function readPages(page: Page, watchOriginal: Watch) {
+async function readPages(
+  page: Page,
+  watchOriginal: Watch,
+  version: string | undefined,
+) {
   const gates = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
   const streams: unknown[] = []
   const legacy: unknown[] = []
@@ -304,6 +311,7 @@ async function readPages(page: Page, watchOriginal: Watch) {
     expect(streams).toEqual(
       [first, second].map((texts, index) => ({
         target: 'en',
+        version,
         pages: [{ page: index + 1, texts }],
       })),
     )
@@ -335,9 +343,15 @@ export function testViewerStream(
         '</h1><style>section[id="2"]:not(:target) h1 {display:none}</style>' +
         '<h1 hidden>',
     )
+    const slides = await drizzle(environment.DB)
+      .select({ version: deployments.id })
+      .from(deployments)
+      .innerJoin(decks, eq(decks.id, deployments.deck_id))
+      .where(eq(decks.slug, 'stream-turn'))
+      .get()
     await visit(await streaming(environment), async (context) => {
       await context.clearCookies()
-      await readPages(await context.newPage(), watchOriginal)
+      await readPages(await context.newPage(), watchOriginal, slides?.version)
     })
   }, 30000)
 }

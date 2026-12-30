@@ -161,8 +161,10 @@ test('F50-AC197: Given a page in the target language, When mixed with another, T
     { page: 4, kind: 'skipped' },
     translated(3),
   ])
+  // With the page that the words are of (F50-AC288).
   expect(ports.find).toHaveBeenCalledExactlyOnceWith(
     await pageKeyOf({ ...input, ...three }),
+    [3],
   )
   expect(ports.reserve).toHaveBeenCalledExactlyOnceWith(three.sentences)
   expectAsked(ports, [3])
@@ -178,6 +180,7 @@ test('F50-AC197: Given a model exclusion, When saved, Then the reader gets the d
   expect(ports.save).toHaveBeenCalledExactlyOnceWith(
     await pageKeyOf({ ...input, ...three }),
     { kind: 'untranslatable' },
+    [3],
   )
 })
 
@@ -244,6 +247,7 @@ test('F50-AC18: Given a save exception, When another answer arrives, Then both t
     2,
     await pageKeyOf({ ...input, ...four }),
     { kind: 'translated', texts: ['Page 4'] },
+    [4],
   )
 })
 

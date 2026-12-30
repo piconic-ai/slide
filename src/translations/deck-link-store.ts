@@ -1,19 +1,24 @@
-import { and, inArray, sql, type SQL } from 'drizzle-orm'
+import { and, eq, inArray, notInArray, sql, type SQL } from 'drizzle-orm'
 import { drizzle, type DrizzleD1Database } from 'drizzle-orm/d1'
 import {
   decks,
   deckTranslations,
   deployments,
   pageTranslations,
+  slideTranslations,
 } from '../db/schema'
 import { visibleSharedDeployment } from '../share/listed-source-store'
 import type { PageKey } from './page-key'
 import { findPageTranslation, sentences, type StoredTranslation } from './store'
 
-const visible = (deckId: string) => sql`EXISTS (
+/** Whether the deck is public now, and with this version of it, where one is named. */
+const visible = (deckId: string, deploymentId?: string) => sql`EXISTS (
   SELECT 1 FROM ${decks}
   INNER JOIN ${deployments} ON ${visibleSharedDeployment}
-  WHERE ${decks.id} = ${deckId}
+  WHERE ${and(
+    eq(decks.id, deckId),
+    deploymentId === undefined ? undefined : eq(deployments.id, deploymentId),
+  )}
 )`
 
 const keyValues = (key: PageKey) =>
@@ -35,13 +40,63 @@ function link(db: DrizzleD1Database, deckId: string, key: PageKey) {
     .onConflictDoNothing()
 }
 
+/** The version of the slides that a reader had on the screen, and pages of it. */
+export type SeenAs = Readonly<{
+  deploymentId: string
+  pages: readonly number[]
+}>
+
+/**
+ * Anybody may send any words as any page of some slides. So what is known of a page
+ * has an end, and one page cannot take the room of another. A page has several words
+ * where it goes in steps. What finds no room is asked for as before.
+ */
+const MOST_OF_A_PAGE = 20
+const LAST_PAGE = 500
+
+/**
+ * Pages of the slides were read by this translation. They are added to what is known
+ * of the version that is public: the same words may be on several.
+ */
+function seePages(
+  db: DrizzleD1Database,
+  deckId: string,
+  key: PageKey,
+  { deploymentId, pages }: SeenAs,
+) {
+  const known = slideTranslations
+  return db
+    .insert(known)
+    .select(sql`
+      SELECT ${deploymentId}, seen.value, ${keyColumns(pageTranslations)}, ${deckId}
+      FROM ${pageTranslations}, json_each(${JSON.stringify(pages)}) AS seen
+      WHERE (${keyColumns(pageTranslations)}) = (${keyValues(key)})
+        AND ${visible(deckId, deploymentId)}
+        AND seen.value <= ${LAST_PAGE}
+        AND (
+          SELECT count(*) FROM ${known}
+          WHERE ${known.deployment_id} = ${deploymentId}
+            AND ${known.page} = seen.value
+            AND ${known.target_lang} = ${key.targetLang}
+            AND ${known.version} = ${key.version}
+        ) < ${MOST_OF_A_PAGE}
+    `)
+    .onConflictDoNothing()
+}
+
 export async function findLinkedTranslation(
   db: D1Database,
   deckId: string,
   key: PageKey,
+  seen?: SeenAs,
 ): Promise<StoredTranslation | null> {
   const translation = await findPageTranslation(db, key)
-  if (translation) await link(drizzle(db), deckId, key)
+  const orm = drizzle(db)
+  if (translation)
+    await orm.batch([
+      link(orm, deckId, key),
+      ...(seen ? [seePages(orm, deckId, key, seen)] : []),
+    ])
   return translation
 }
 
@@ -52,9 +107,10 @@ export async function saveLinkedTranslation(
     key: PageKey
     translation: StoredTranslation
     now: number
+    seen?: SeenAs
   }>,
 ): Promise<void> {
-  const { deckId, key, translation, now } = input
+  const { deckId, key, translation, now, seen } = input
   if (
     translation.kind === 'translated' &&
     !sentences.safeParse(translation.texts).success
@@ -73,6 +129,7 @@ export async function saveLinkedTranslation(
       `)
       .onConflictDoNothing(),
     link(orm, deckId, key),
+    ...(seen ? [seePages(orm, deckId, key, seen)] : []),
   ])
 }
 
@@ -108,7 +165,25 @@ export function releaseInvisibleDeckTranslationSteps(
         sql`NOT EXISTS (SELECT 1 FROM ${deployments} WHERE ${visibleSharedDeployment})`,
       ),
     )
-  return releaseSteps(db, inArray(deckTranslations.deck_id, invisible))
+  const targets = db.select({ id: decks.id }).from(decks).where(ofTarget)
+  const shown = db
+    .select({ id: deployments.id })
+    .from(decks)
+    .innerJoin(deployments, visibleSharedDeployment)
+    .where(ofTarget)
+  return [
+    ...releaseSteps(db, inArray(deckTranslations.deck_id, invisible)),
+    // Pages of a version that was replaced are of no more use than those of a deck
+    // that nobody can open.
+    db
+      .delete(slideTranslations)
+      .where(
+        and(
+          inArray(slideTranslations.deck_id, targets),
+          notInArray(slideTranslations.deployment_id, shown),
+        ),
+      ),
+  ] as const
 }
 
 // Each ID is bound twice in the first delete. D1 allows 100 parameters.
@@ -124,6 +199,9 @@ export async function releaseDeckTranslations(
     const ids = deckIds.slice(i, i + chunkSize)
     statements.push(
       ...releaseSteps(orm, inArray(deckTranslations.deck_id, ids)),
+      orm
+        .delete(slideTranslations)
+        .where(inArray(slideTranslations.deck_id, ids)),
     )
   }
   const [first, ...rest] = statements

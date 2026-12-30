@@ -18,7 +18,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function open() {
+function open(version?: string) {
   let body!: ReadableStreamDefaultController<Uint8Array>
   const consumed = Promise.withResolvers<void>()
   const stream = new ReadableStream<Uint8Array>(
@@ -37,7 +37,14 @@ function open() {
   const stop = new AbortController()
   const received = Promise.withResolvers<StreamEvent>()
   const receive = vi.fn(received.resolve)
-  const result = readStream(endpoint, 'ja', pages, stop.signal, receive)
+  const result = readStream(
+    endpoint,
+    'ja',
+    pages,
+    stop.signal,
+    receive,
+    version,
+  )
   return {
     consumed: consumed.promise,
     body,
@@ -169,3 +176,26 @@ test('F50-AC234 F50-AC204: Given a stalled fetch or body, When thirty seconds el
   expect(await v.result).toEqual({ kind: 'timeout' })
   expect(v.receive).toHaveBeenCalledExactlyOnceWith(event)
 })
+
+test.each(['8476c257-859d-42f4-a2ba-b7f874dc746b', undefined])(
+  'F50-AC288: Given deployment %s, When posting numbered pages, Then the version is included only when provided',
+  async (version) => {
+    const v = open(version)
+    v.body.close()
+    await v.result
+    expect(v.fetch).toHaveBeenCalledWith(
+      endpoint + '/stream',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          target: 'ja',
+          ...(version ? { version } : {}),
+          pages: pages.map(({ page, sentences }) => ({
+            page,
+            texts: sentences,
+          })),
+        }),
+      }),
+    )
+  },
+)

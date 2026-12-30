@@ -160,6 +160,7 @@ export const DOMAINS = [
     tables: [
       'page_translations',
       'deck_translations',
+      'slide_translations',
       'translation_usage',
       'translation_opt_outs',
     ],

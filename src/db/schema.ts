@@ -1405,3 +1405,34 @@ export const deckTranslations = sqliteTable(
     ),
   ],
 )
+
+/**
+ * The pages of public slides that each kept translation was asked for as (F50-AC288).
+ * A row is of the version that is public. It is never changed, and goes when that
+ * version is public no more.
+ */
+export const slideTranslations = sqliteTable(
+  'slide_translations',
+  {
+    deployment_id: text().notNull(),
+    page: integer().notNull(),
+    page_hash: text().notNull(),
+    source_lang: text().notNull(),
+    target_lang: text().notNull(),
+    version: text().notNull(),
+    deck_id: text().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [
+        table.deployment_id,
+        table.page,
+        table.page_hash,
+        table.source_lang,
+        table.target_lang,
+        table.version,
+      ],
+    }),
+    index('slide_translations_deck').on(table.deck_id),
+  ],
+)

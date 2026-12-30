@@ -5,7 +5,7 @@ import { deadEnd } from '../site/dead-end'
 import { loginPrompt } from '../site/login-prompt'
 import type { Context } from 'hono'
 import { servicePage } from '../site/service-page'
-import { html } from 'hono/html'
+import { html, raw } from 'hono/html'
 import {
   signedOutFollowLink,
   viewerFollowLabels,
@@ -60,6 +60,7 @@ import { offlineShell, storedBandSlot } from '../offline/shell-pages'
 import { VIEWER_ATTRIBUTE } from '../offline/limits'
 import { holdMark } from './viewer-translation-hold'
 import { noticeCandidates } from './viewer-translation-candidates'
+import type { KeptPages } from './kept-slides'
 import { comesTranslated, type KeptText } from './kept-text'
 import { descriptionHoldMark, holdsTitle } from './viewer-text-translation'
 
@@ -350,6 +351,8 @@ type ViewerPageData = {
     stream?: boolean
     /** What came with the page, so that nothing is asked for or hidden meanwhile. */
     kept?: Readonly<{ title: KeptText | null; description: KeptText | null }>
+    /** The same of the slides themselves, for the viewer to hand to them. */
+    keptPages?: KeptPages
     caps: Readonly<{
       maxSentences: number
       maxSentenceChars: number
@@ -568,6 +571,7 @@ function translationMark(
       __instanceId="ViewerTranslation_viewer"
       endpoint={endpoint}
       stream={stream || undefined}
+      version={view.listsVersion ?? undefined}
       target={lang}
       maxSentences={caps.maxSentences}
       maxSentenceChars={caps.maxSentenceChars}
@@ -696,6 +700,7 @@ const viewerWords = (
  * iframe sandboxed without top navigation, popups, downloads, or forms.
  */
 export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
+  const keptPages = view.translation?.keptPages
   const name = view.title ?? view.slug
   const slide = new URL(view.shareUrl).pathname
   const { handle, controls, shareUrl, editPath } = view
@@ -775,6 +780,11 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
             <div data-reader-lists="cited-by"></div>
             <div class="posters" data-reader-lists="same-event"></div>
             <div class="posters" data-reader-lists="same-community"></div>
+            {keptPages && Object.keys(keptPages).length > 0 && (
+              <script type="application/json" data-kept-translations="">
+                {raw(JSON.stringify(keptPages))}
+              </script>
+            )}
           </>
         ),
       })}

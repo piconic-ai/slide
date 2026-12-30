@@ -11,6 +11,7 @@ const pageSchema = z.object({
 
 const schema = z.object({
   target: z.enum(LANGS),
+  version: z.uuid().optional(),
   pages: z
     .array(pageSchema)
     .min(1)
@@ -20,7 +21,13 @@ const schema = z.object({
 })
 
 export type StreamRequest =
-  | Readonly<{ kind: 'ok'; target: Lang; pages: readonly StreamPage[] }>
+  | Readonly<{
+      kind: 'ok'
+      target: Lang
+      /** Of the slides on the screen; a page from before this was told says none. */
+      version: string | undefined
+      pages: readonly StreamPage[]
+    }>
   | Readonly<{ kind: 'malformed' }>
   | Readonly<{ kind: 'too-large' }>
 
@@ -58,5 +65,10 @@ export function parseStreamRequest(
     )
   )
     return { kind: 'too-large' }
-  return { kind: 'ok', target, pages: normalized }
+  return {
+    kind: 'ok',
+    target,
+    version: parsed.data.version,
+    pages: normalized,
+  }
 }

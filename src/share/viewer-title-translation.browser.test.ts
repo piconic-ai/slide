@@ -407,27 +407,38 @@ test('F50-AC99: Given a title identical to the first slide, When opening and the
     expect(requests.filter((texts) => texts.includes(next))).toEqual([[next]])
   }))
 
-test('F50-AC285: Given a title whose translation is kept, When its page is opened, Then every frame with the title has it translated, nothing asks for it, and the mark leads to the original and back', () =>
+test('F50-AC285, F50-AC288: Given a title and a slide whose translations are kept, When the page is opened, Then every frame with the title has it translated, the slide is translated too, nothing is asked for, and the mark leads to the original and back', () =>
   reader(async (page, requests) => {
     const [own, kept] = ['海の観察', 'Watching the sea']
-    const key = await pageKeyOf({
-      sentences: [own],
-      target: 'en',
-      version: TRANSLATION_VERSION,
-    })
-    const translation = { kind: 'translated', texts: [kept] } as const
-    await saveLinkedTranslation(db, {
-      deckId: 'kept',
-      key,
-      translation,
-      now: 1,
-    })
+    const [{ seenIn }] = await drizzle(db)
+      .select({ seenIn: deployments.id })
+      .from(deployments)
+      .where(eq(deployments.deck_id, 'kept'))
+    for (const [sentence, text] of [
+      [own, kept],
+      [original(own, 1), english(1)],
+    ]) {
+      const key = await pageKeyOf({
+        sentences: [sentence],
+        target: 'en',
+        version: TRANSLATION_VERSION,
+      })
+      const translation = { kind: 'translated', texts: [text] } as const
+      const seen = { deploymentId: seenIn, pages: [1] }
+      const link = { deckId: 'kept', seen, key, translation, now: 1 }
+      await saveLinkedTranslation(db, link)
+    }
     await page.goto(url('kept'))
     const frames = await painted(page, kept)
     expect(frames.filter((f) => !f.visible || f.text !== kept)).toEqual([])
-    for (const words of [own, kept]) {
+    await expect.poll(() => main(page).textContent()).toBe(english(1))
+    for (const [title, slide] of [
+      [own, original(own, 1)],
+      [kept, english(1)],
+    ]) {
       await translationMark(page).button.click()
-      await titles(page, words)
+      await titles(page, title)
+      await expect.poll(() => main(page).textContent()).toBe(slide)
     }
-    expect(requests.filter(([text]) => text === own)).toEqual([])
+    expect(requests).toEqual([])
   }))
