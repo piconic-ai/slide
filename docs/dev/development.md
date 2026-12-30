@@ -113,11 +113,11 @@ cccc .
 
 `pnpm lint` は、oxlint で、必ず誤りか無駄になる書き方(`correctness` の規則)を調べる。リポジトリ全体で 1 秒かからず、`pnpm build` は要らない。使っていない import などは、`pnpm lint --fix --fix-suggestions` で消せる。1 回では消えきらないことがあるので、指摘がなくなるまで繰り返す。動作が変わる直し方も含むので、直したあとの差分を必ず読む。使う規則と、外した規則の理由は、`.oxlintrc.jsonc` にある。引数を使わないことが意図なら、名前を `_` で始める。わざと規則を破る行には、`// oxlint-disable-next-line <規則> -- <英語の理由>` を直前に置く。要らなくなったこの指定も、指摘になる。
 
-`pnpm format` で oxfmt による整形を行う。生成物とドキュメントは整形対象から除外している。ブラウザ回帰テストには Chromium が必要で、CI は `pnpm exec playwright install --with-deps chromium` で実行環境を用意する。共有 URL の viewer のテストは、`pnpm exec playwright install webkit firefox` の後に `BROWSER=webkit pnpm exec vitest run src/share/viewer.browser.test.ts`（`firefox` も同様）で他の engine でも動かせる。プロフィール画像をブラウザで縮めるテスト(`src/profile/picture-auto.browser.test.ts`)と、付箋のテスト(`src/share/notes-beside.browser.test.ts`、`src/share/delete-viewer.browser.test.ts`)も同じ方法で動かせる。CI は別の job で、両方の engine で、これらを動かす。
+`pnpm format` で oxfmt による整形を行う。生成物とドキュメントは整形対象から除外している。ブラウザ回帰テストには Chromium が必要で、CI は `pnpm exec playwright install --with-deps chromium` で実行環境を用意する。共有 URL の viewer のテストは、`pnpm exec playwright install webkit firefox` の後に `BROWSER=webkit pnpm exec vitest run src/share/viewer.browser.test.ts`（`firefox` も同様）で他の engine でも動かせる。プロフィール画像をブラウザで縮めるテスト(`src/profile/picture-auto.browser.test.ts`)と、付箋のテスト(`src/share/notes-beside.browser.test.ts`、`src/share/delete-viewer.browser.test.ts`)も同じ方法で動かせる。CI は別の job で、両方の engine で、これらを動かす(PR では、viewer に関わる変更のときだけ)。
 
 `pnpm test:coverage` は全テストを実行し、カバレッジを測る(`pnpm test` は測らずに実行する)。対象はリポジトリの TypeScript(`src/`、`components/` など)と `scripts/` の `.mjs` で、テストから読み込まれないファイルも 0% として数える。テスト、テスト用の補助、設定ファイル、生成物、子プロセスや手で動かす script(`upload.mjs`・`verify-upload.mjs`・`demo-citations.mjs`・`demo-scope4.mjs`)を除く。ブラウザで動く `public/` の script は測らない。`vitest.config.ts` の `thresholds` は目標ではなく下限で、計測値のすぐ下に置く。変更によってこの値を下回ると CI が失敗する。
 
-CI は純粋関数のテストを専用ジョブで実行する。残りのテストは Vitest の `--shard` で 6 組に分け、別々の runner で並列実行する。純粋テストのジョブではビルドと Chromium のインストールを省き、カバレッジ計測時の JSX 変換には他のジョブと同じ設定を使う。`Build, types and tests` は全 7 件の blob レポートがそろったことを確かめ、`--merge-reports` で統合して全体のカバレッジ下限を検査する。
+CI は純粋関数のテストを専用ジョブで実行する。残りのテストは Vitest の `--shard` で 12 組に分け、別々の runner で並列実行する。純粋テストのジョブではビルドと Chromium のインストールを省き、カバレッジ計測時の JSX 変換には他のジョブと同じ設定を使う。`Build, types and tests` は全 13 件の blob レポートがそろったことを確かめ、`--merge-reports` で統合して全体のカバレッジ下限を検査する。
 
 - 下回ったときは、足した処理のテストを書く。変更を通すために下限を下げない。
 - 処理を消した結果として割合が下がり、テストで補えないときは、下げる理由を PR に書いて下限を直す。
@@ -127,7 +127,9 @@ CI は純粋関数のテストを専用ジョブで実行する。残りのテ�
 
 `cccc` は [moznion/cccc](https://github.com/moznion/cccc) の v1.8.6 を使用する。設定は `cccc.toml` にまとめ、TypeScript・JavaScript・Python の関数単位で Cognitive Complexity が15を超えると CI を失敗させる。テストも計測対象とし、依存・生成物は Git の除外設定と明示設定で対象外にする。ファイル全体の合計や関数外の処理には、この閾値を適用しない。
 
-PR の変更がドキュメントだけ(`docs/` の `*.md` と `*.canvas`、ルート直下の `*.md`、`.agents/` の `*.md`。名前を変えたファイルは、元のパスも数える)なら、テスト、ビルド、Firefox・WebKit の確認、Cognitive Complexity の検査を省く(`ci.yml` の `changes`)。`Build, types and tests` は、省いたことを示して成功する。テストが読む `docs/dev/er-diagram.md` と `docs/dev/deploy.md` を変えたときは、省かない。main への push では、いつもすべてを実行する。
+PR の変更がドキュメントだけ(`docs/` の `*.md` と `*.canvas`、ルート直下の `*.md`、`.agents/` の `*.md`。名前を変えたファイルは、元のパスも数える)なら、テスト、ビルド、Firefox・WebKit の確認、Cognitive Complexity の検査を省く(`ci.yml` の `changes`。判断は `scripts/ci-scope.mjs`)。`Build, types and tests` は、省いたことを示して成功する。テストが読む `docs/dev/er-diagram.md` と `docs/dev/deploy.md` を変えたときは、省かない。main への push では、いつもすべてを実行する。
+
+Firefox・WebKit の確認(`Viewer on firefox`・`Viewer on webkit`)は、PR では、viewer に関わるファイル(`scripts/ci-scope.mjs` の `VIEWER`)を変えたときだけ動かす。変えていなければ、省いたことを示して成功する。省いた分は、merge の後の main の CI で動くので、main の CI が通ることを必ず見る。その 2 つの job で動かすテストを足すときは、テストのパスが `VIEWER` に入るようにする(`scripts/ci-scope.test.mjs` が確かめる)。
 
 PR に新しいコミットを push すると、同じ PR で前のコミットの CI が実行中なら、それを止めて新しいコミットで実行し直す(`ci.yml` の `concurrency`)。main への push はコミット SHA ごとに独立したグループで検査する。続けて merge しても待機中の別のコミットの検査が取り消されず、各 merge と、本番に反映するコミットの結果を個別に確かめられる。
 
