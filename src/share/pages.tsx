@@ -28,6 +28,7 @@ import {
   viewerMuteLabels,
   signedOutMuteLink,
 } from './viewer-actions'
+import type { FirstPicture } from './first-picture'
 import { viewerAuthor, viewerEvent } from './viewer-author'
 import { slidePageFrame } from './slide-page-frame'
 import type { ViewerArticle } from '../articles/viewer-article'
@@ -316,7 +317,7 @@ type ViewerPageData = {
   shareUrl: string
   contentUrl: string
   /** What stands in the place of the slides until they are there; null for nothing. */
-  firstPicture: string | null
+  firstPicture: FirstPicture | null
   /**
    * Set for slides only their author may open: the frame starts empty and
    * a form posts the one-time token to the slides' own origin, so the
@@ -382,10 +383,15 @@ type ViewerPageData = {
  * under the cover that a list was left by. Slides that are held back until they are
  * translated are never seen in their own words first.
  */
-const firstPictureFace = (picture: string | null, hold: '' | undefined) =>
+const firstPictureFace = (picture: FirstPicture | null, hold: '' | undefined) =>
   picture &&
   hold === undefined && (
-    <img class="first-picture" src={picture} alt="" fetchpriority="high" />
+    <img
+      class="first-picture"
+      {...picture}
+      alt=""
+      fetchpriority={picture.loading === 'eager' ? 'high' : undefined}
+    />
   )
 
 function viewerStage(view: ViewerPageData, name: string, lang: Lang) {

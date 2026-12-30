@@ -841,6 +841,7 @@ export async function answerShare(c: Context<ShareEnv>) {
         firstPicture: firstPicture(shared, {
           page,
           isPreview: preview !== null,
+          isLedHere: c.req.header('Sec-Fetch-Site') === 'same-origin',
         }),
         launch: preview?.launch ?? null,
         preview: preview?.notice ?? null,

@@ -162,8 +162,13 @@ export const slidePageStyle = html`<style>
     [${FIRST_PICTURE}='${GOING}'] .first-picture,
     .opened-cover.${GOING} {
       opacity: 0;
-      transition: opacity ${FADE_MS}ms ease-out;
       pointer-events: none;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      [${FIRST_PICTURE}='${GOING}'] .first-picture,
+      .opened-cover.${GOING} {
+        transition: opacity ${FADE_MS}ms ease-out;
+      }
     }
   }
   /* Where a slide is that cannot be shown here: as large as a slide. */

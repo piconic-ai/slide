@@ -554,7 +554,7 @@ test('F53-AC1, F53-AC4: Given a slide opened from a list whose slides say their 
     width: 1280,
     height: 800,
   })
-  const own = Promise.withResolvers<void>()
+  let own = Promise.withResolvers<void>()
   await page.route(DECK, async (route) => {
     const { pathname } = new URL(route.request().url())
     if (pathname === '/never.png') return
@@ -599,8 +599,12 @@ test('F53-AC1, F53-AC4: Given a slide opened from a list whose slides say their 
   await page.locator('main .slide-page').waitFor()
   await stylesApplied(page)
   const shown = page.locator('.stage > .opened-cover')
-  // There is one of them, not the picture of the first page as well (F03-AC290).
-  expect(await page.locator('.first-picture').isVisible()).toBe(false)
+  // There is one of them. The picture of the first page is not even sent for (F03-AC290).
+  const picture = page.locator('.first-picture')
+  expect(await picture.isVisible()).toBe(false)
+  expect(
+    await picture.evaluate((it: HTMLImageElement) => it.naturalWidth),
+  ).toBe(0)
   // It was there from the first picture that could show the frame.
   expect(
     await page.evaluate(() => (window as { covered?: boolean }).covered),
@@ -634,6 +638,21 @@ test('F53-AC1, F53-AC4: Given a slide opened from a list whose slides say their 
     await page.waitForFunction(() => document.readyState !== 'loading')
     expect(await shown.count()).toBe(0)
   }
+
+  // Turned before there is anything of them, they are not at the page of the cover.
+  own = Promise.withResolvers<void>()
+  await page.goto(`${TEST_ORIGIN}/link/connpass.com/event/1`)
+  await link.click()
+  await shown.waitFor()
+  await expect.poll(() => toldPage(page), POLL).toBe(true)
+  await page
+    .locator('iframe#deck')
+    .contentFrame()
+    .locator('html')
+    .evaluate(() => {
+      location.hash = '2'
+    })
+  await shown.waitFor(SOON)
   await page.context().close()
 })
 

@@ -1,5 +1,5 @@
 import { pixelsOf } from './opened-picture-read'
-import type { SHOWN_MESSAGE } from '../pages/script'
+import type { PAGE_MESSAGE, SHOWN_MESSAGE } from '../pages/script'
 import type { NOTES_AWAY } from '../sticky-notes/notes-away'
 import type { NOTES_TAB, TO_NOTES } from '../sticky-notes/notes-tab'
 import type {
@@ -20,6 +20,7 @@ const KEY: typeof OPENED_SLIDE = 'opened-slide'
 const WIDTH: typeof PICTURE_WIDTH = 480
 const HEIGHT: typeof PICTURE_HEIGHT = 270
 const SHOWN: typeof SHOWN_MESSAGE = 'slide:shown'
+const PAGE: typeof PAGE_MESSAGE = 'slide:page'
 const AWAY: typeof NOTES_AWAY = 'notes-away'
 const ASKED: typeof TO_NOTES = '#notes'
 const TAB: typeof NOTES_TAB = 'data-notes-tab'
@@ -102,7 +103,10 @@ function stand(cover: HTMLElement, frame: HTMLIFrameElement) {
       if (source !== frame.contentWindow) return
       const type = String(data?.type)
       doTell ||= type.startsWith('slide:')
-      if (type === SHOWN) there()
+      // They have the keys, and may be turned before there is anything of them.
+      const isTurned =
+        type === PAGE && data.page > 1 && !frame.src.includes('#')
+      if (type === SHOWN || isTurned) there()
     },
     { signal },
   )
