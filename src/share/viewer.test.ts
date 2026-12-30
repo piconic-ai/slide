@@ -97,7 +97,7 @@ test('F03-AC6: Given a missing profile or one of its lists, When opened in Engli
   }
 })
 
-test('F53-AC1, F53-AC4: Given a public deck, When its page is reached from a page of the service and from elsewhere, Then only the first waits for what shows the cover, ahead of the stylesheet', async () => {
+test('F53-AC1, F53-AC4, F53-AC17: Given a public deck, When its page is reached from a page of the service and from elsewhere, Then only the first waits for what shows the cover, ahead of the stylesheet, and is drawn no earlier than its title is read', async () => {
   await act({
     action: 'publish',
     deploymentId: await seedDeployment(db, 'talk'),
@@ -113,14 +113,27 @@ test('F53-AC1, F53-AC4: Given a public deck, When its page is reached from a pag
     const page = await response.text()
     const scripts = page.match(/<script [^>]*opened-slide-[^>]*>/g)!
     expect(scripts).toHaveLength(1)
+    // Of the title alone, which the page has but once.
+    expect(page.match(/id="slide-title"><h1>/g)).toHaveLength(1)
     return {
+      whole: /<link rel="expect" href="#slide-title" blocking="render"/.test(
+        page.split('<body')[0]!,
+      ),
       waits: !/ (defer|async|type="module")/.test(scripts[0]!),
       first: page.indexOf(scripts[0]!) < page.indexOf('rel="stylesheet"'),
     }
   }
-  expect(await read('same-origin')).toEqual({ waits: true, first: true })
+  expect(await read('same-origin')).toEqual({
+    whole: true,
+    waits: true,
+    first: true,
+  })
   for (const from of ['none', 'cross-site'])
-    expect(await read(from)).toEqual({ waits: false, first: false })
+    expect(await read(from)).toEqual({
+      whole: false,
+      waits: false,
+      first: false,
+    })
 })
 
 test('Given a public deck, When its share URL is opened, Then the viewer frames that deployment in a sandbox', async () => {

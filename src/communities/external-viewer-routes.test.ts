@@ -160,7 +160,7 @@ test('F46-AC14: Given a Speaker Deck listing without a player, When opened, Then
   }
 })
 
-test('F47-AC65, F50-AC3, F50-AC4, F52-AC4: Given an external talk and translation switched on, When its viewer is opened in Japanese and in English, Then the page has the colours of its address, the presenter’s name without a link, the meeting under it and no marks but the note, no translation mark and no way back to an original language', async () => {
+test('F47-AC65, F50-AC3, F50-AC4, F52-AC4, F53-AC17: Given an external talk and translation switched on, When its viewer is opened in Japanese and in English, Then the page has the colours of its address, the presenter’s name without a link, the meeting under it and no marks but the note, no translation mark and no way back to an original language', async () => {
   const bindings = {
     ...env,
     TRANSLATION_LIMITS: {
@@ -197,14 +197,19 @@ test('F47-AC65, F50-AC3, F50-AC4, F52-AC4: Given an external talk and translatio
     expect(change.headers.get('Location')).toBe(path)
     const cookie = change.headers.get('Set-Cookie')?.split(';')[0]
     if (!cookie) throw new Error('Missing language cookie')
+    // From a list, whose page stays until this one has its title (F53-AC17).
+    const headers = { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin' }
     const response = await server.fetch(
-      new Request(TEST_ORIGIN + path, { headers: { Cookie: cookie } }),
+      new Request(TEST_ORIGIN + path, { headers }),
       bindings,
     )
     expect(response.status).toBe(200)
     const html = await response.text()
     expect(html).toContain(`<html lang="${lang}"`)
-    expect(html).toContain('External keynote')
+    expect(html.split('<body')[0]).toContain(
+      '<link rel="expect" href="#slide-title" blocking="render"/>',
+    )
+    expect(html).toContain('id="slide-title"><h1>External keynote</h1>')
     const its = coloursOf('https://talks.openwebconf.org/external-keynote')
     expect(html).toContain(`<body data-colours="${its}">`)
     const presenter = viewerAuthorIn(html)

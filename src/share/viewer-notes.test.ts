@@ -66,6 +66,8 @@ test('F48-AC137, F48-AC153, F48-AC8: Given a reader with notes on public slides,
   // Those that were put away have no room from the first frame on (F48-AC157).
   const early = /<script src="[^"]*opened-slide-[^"]*"><\/script>/
   expect(page).toMatch(early)
+  // Nothing is on the screen that could stay until this is whole (F53-AC17).
+  expect(page).not.toContain('rel="expect"')
   for (const part of ['notes-away', 'notes-tabs'])
     expect(page).toMatch(new RegExp(`<div class="${part}"(?![^>]*hidden)`))
   const [none, two, twelve] = page.match(/<li[^>]*class="paper".*?<\/li>/gs)!

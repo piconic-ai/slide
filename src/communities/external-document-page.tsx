@@ -27,6 +27,7 @@ import { ViewerShareMenu } from '@/components/ViewerShareMenu'
 import { MoreMenu } from '@/components/MoreMenu'
 import { NotesAway } from '@/components/NotesAway'
 import { NotesTabs } from '@/components/NotesTabs'
+import { SLIDE_TITLE } from '../share/opened-slide-page'
 import { slidePageFrame } from '../share/slide-page-frame'
 import { viewerEditLink } from '../share/viewer-actions'
 import {
@@ -314,7 +315,7 @@ export function externalDocumentBody(view: DocumentView, lang: Lang) {
         ),
         head: (
           <>
-            <div class="viewer-title">
+            <div class="viewer-title" id={SLIDE_TITLE}>
               <h1>{view.title}</h1>
             </div>
             {notes && (
