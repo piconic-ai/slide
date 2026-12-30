@@ -8,7 +8,7 @@ import type { Context } from 'hono'
 import { html } from 'hono/html'
 import { href as stylesheet } from '../../dist/service-css.json'
 import { SiteFooter } from '@/components/SiteFooter'
-import { openedSlideScript } from '../share/opened-slide-page'
+import { openedSlideScript, wholeBeginning } from '../share/opened-slide-page'
 import { serviceHeader } from './service-header'
 import type { Lang } from './i18n'
 import { knownAccountScript } from './known-account'
@@ -48,10 +48,10 @@ export async function servicePage(
   const lang = langOf(context)
   const url = options.languageSwitchUrl ?? new URL(context.req.url)
   if (options.opened) context.header('Vary', 'Sec-Fetch-Site', { append: true })
-  const opened =
-    options.hasNotes ||
-    (options.opened !== undefined &&
-      context.req.header('Sec-Fetch-Site') === 'same-origin')
+  const isFromHere =
+    options.opened !== undefined &&
+    context.req.header('Sec-Fetch-Site') === 'same-origin'
+  const opened = options.hasNotes || isFromHere
   const document = (
     <RequestContext.Provider value={context}>
       <html lang={lang}>
@@ -60,6 +60,7 @@ export async function servicePage(
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           {/* Ahead of the stylesheet, which it would wait for. */}
           {options.opened && slidesFirstScript()}
+          {isFromHere && wholeBeginning()}
           {opened && openedSlideScript(true)}
           {options.account !== 'none' && knownAccountScript()}
           <title lang={options.titleLang}>

@@ -43,17 +43,11 @@ export async function stylesApplied(page: Page): Promise<void> {
 }
 
 /**
- * Settles once the text of the page stands in its own faces. The sheet of the
- * characters that only names have is linked for print, until the page's script
- * hands it to the screen (src/site/name-faces.tsx), and a face is asked for when
- * text in it is first drawn.
+ * Settles once the text of the page stands in its own faces. A face is asked for
+ * when text in it is first drawn.
  */
 export async function facesLoaded(page: Page): Promise<void> {
-  await page.waitForFunction(() =>
-    [
-      ...document.querySelectorAll<HTMLLinkElement>('link[data-name-faces]'),
-    ].every((link) => link.media !== 'print' && link.sheet !== null),
-  )
+  await stylesApplied(page)
   await page.evaluate(async () => {
     await new Promise((resolve) =>
       requestAnimationFrame(() => requestAnimationFrame(resolve)),

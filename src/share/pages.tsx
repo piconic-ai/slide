@@ -48,6 +48,7 @@ import type { SlideColours } from '../decks/slide-colours'
 import type { ReceiveCaps } from '../translations/receive-caps'
 import { ViewerLists } from '@/components/ViewerLists'
 import { ViewerPageNav } from '@/components/ViewerPageNav'
+import { SLIDE_TITLE } from './opened-slide-page'
 import { pageNavText } from './page-nav-text'
 import { ViewerTranslation } from '@/components/ViewerTranslation'
 import { ViewerDeckFrame } from '@/components/ViewerDeckFrame'
@@ -640,7 +641,7 @@ function viewerLists(view: ViewerPageData, lang: Lang, publicDeck: boolean) {
 }
 
 const viewerHeading = (view: ViewerPageData, name: string, lang: Lang) => (
-  <div class="viewer-title">
+  <div class="viewer-title" id={SLIDE_TITLE}>
     <h1 data-translation-hold={holdsTitle(view, lang) ? '' : undefined}>
       {name}
     </h1>

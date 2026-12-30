@@ -87,8 +87,8 @@ const homePage = (lang: Lang) => (
     />
     <meta name="twitter:card" content="summary_large_image" />
     <SiteIcons />
-    <NameFaces />
     {knownAccountScript()}
+    <NameFaces />
     <link rel="stylesheet" href={stylesheet} data-service-stylesheet="" />
     <PageScripts />
     <body>

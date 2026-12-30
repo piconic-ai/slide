@@ -42,11 +42,11 @@ export const fontFacesCss = [
 ].join('\n')
 
 /**
- * The faces of every character people write, for a sheet of their own that no
- * page waits for. A browser takes a character from the last rule that covers
- * it: this sheet stands before the shared one, so what the service's own
- * words have comes from there, and in here the characters used most, 12 to a
- * file, stand after the rest, which goes by blocks of code points.
+ * The faces of every character people write, for a sheet of their own, which a
+ * page waits for as well (F03-AC296). A browser takes a character from the last
+ * rule that covers it: this sheet stands before the shared one, so what the
+ * service's own words have comes from there, and in here the characters used
+ * most, 12 to a file, stand after the rest, which goes by blocks of code points.
  */
 export const nameFacesCss = [
   ...files.names.first.flatMap((first) => {

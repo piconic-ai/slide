@@ -78,18 +78,13 @@ test.each(PAGES)(
       ).map((el) => el.attribs.href),
     ).toEqual(['/favicon.ico', '/favicon.svg', '/apple-touch-icon.png'])
     expect(response.headers.get('X-Service-Stylesheet')).toBe(stylesheet)
-    expect(sheets.map((el) => el.attribs.href)).toEqual([
-      names,
-      names,
-      stylesheet,
-    ])
-    // No page waits for the faces of names: they are linked for print, and
-    // share.js hands them to the screen. Without scripts the page waits.
-    expect(sheets[0]!.attribs).toMatchObject({
-      media: 'print',
-      'data-name-faces': '',
-    })
-    expect(sheets[1]!.parent).toMatchObject({ name: 'noscript' })
+    // Both count before the page is drawn, those of names first (F03-AC296).
+    expect(sheets.map(({ attribs: { href, media } }) => [href, media])).toEqual(
+      [
+        [names, undefined],
+        [stylesheet, undefined],
+      ],
+    )
     // The faces of the sheet come from this origin and no other (F03-AC222).
     // The upload receipt is answered without a policy.
     if (path !== '/uploads/x')
@@ -119,24 +114,29 @@ test.each(PAGES)(
   },
 )
 
-test('F03-AC277: Given a page as written, When no script has run, Then it does not say who reads it, the way in is offered without scripts, and what draws the account that a browser knows comes ahead of the stylesheet', async () => {
-  const page = withoutBfMarks(
-    await (await server.fetch(new Request(`${TEST_ORIGIN}/help`), env)).text(),
-  )
-  const root = parseDocument(page)
-  const account = DomUtils.findOne(
-    (element) => Object.hasOwn(element.attribs, 'data-account-menu'),
-    root.children,
-  )
-  expect(account).toBeTruthy()
-  expect(account!.attribs).not.toHaveProperty('data-who')
-  expect(page).toContain('<noscript><a href="/login">ログイン</a></noscript>')
-  const early = page.search(
-    /<script src="[^"]*\/known-account-[^"]*"><\/script>/,
-  )
-  expect(early).toBeGreaterThan(0)
-  expect(early).toBeLessThan(page.indexOf('rel="stylesheet"'))
-})
+test.each(['/help', '/'])(
+  'F03-AC277: Given %s as written, When no script has run, Then it does not say who reads it, the way in is offered without scripts, and what draws the account that a browser knows comes ahead of the stylesheets',
+  async (path) => {
+    const page = withoutBfMarks(
+      await (
+        await server.fetch(new Request(`${TEST_ORIGIN}${path}`), env)
+      ).text(),
+    )
+    const root = parseDocument(page)
+    const account = DomUtils.findOne(
+      (element) => Object.hasOwn(element.attribs, 'data-account-menu'),
+      root.children,
+    )
+    expect(account).toBeTruthy()
+    expect(account!.attribs).not.toHaveProperty('data-who')
+    expect(page).toContain('<noscript><a href="/login">ログイン</a></noscript>')
+    const early = page.search(
+      /<script src="[^"]*\/known-account-[^"]*"><\/script>/,
+    )
+    expect(early).toBeGreaterThan(0)
+    expect(early).toBeLessThan(page.indexOf('rel="stylesheet"'))
+  },
+)
 
 test('F03-AC6, F03-AC279, F03-AC280: Given the shared header and footer, When a page is opened in Japanese, Then the footer links the help, the terms and the privacy policy, and the header alone offers the other language', async () => {
   const page = await (

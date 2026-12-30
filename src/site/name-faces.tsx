@@ -2,20 +2,10 @@
 import { href } from '../../dist/name-faces-css.json'
 
 /**
- * The faces of the characters that only names and titles have. Linked for
- * print, the sheet holds back neither the page nor its scripts, and
- * public/share.js hands it to the screen; until then such a character shows
- * in the face of the device. Without scripts the page waits for it. It stands
+ * The faces of the characters that only names and titles have. A page waits for
+ * this sheet, so that a character whose file the browser has kept is drawn once,
+ * in its own face, and never first in that of the device (F03-AC296). It stands
  * before the shared sheet, whose rules win for the service's own words
  * (src/site/font-faces.ts).
  */
-export function NameFaces() {
-  return (
-    <>
-      <link rel="stylesheet" href={href} media="print" data-name-faces="" />
-      <noscript>
-        <link rel="stylesheet" href={href} />
-      </noscript>
-    </>
-  )
-}
+export const NameFaces = () => <link rel="stylesheet" href={href} />
