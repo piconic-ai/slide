@@ -276,3 +276,15 @@ test('F50-AC288: Given pages of the slides whose translations are kept, or that 
   expect(await opened('/@owner/talk/5')).toBeNull()
   expect(await opened(undefined, {})).toBeNull()
 })
+
+test('F50-AC288: Given a page whose translation is recorded, When the stream that records them is switched off, Then it goes on coming along, and the reader asks by the other way for the rest', async () => {
+  await keep('一枚目', said('The first'), 1)
+  const hash = await pageHashOf(['一枚目'])
+  const streams = '&quot;stream&quot;:true'
+  for (const flag of ['on', 'off']) {
+    const settings = { ...env, TRANSLATION_STREAM: flag } as unknown as Env
+    const { pages, html } = await read(english, '', settings)
+    expect(html.includes(streams), flag).toBe(flag === 'on')
+    expect(pages && openKept(pages, hash), flag).toEqual(['The first'])
+  }
+})
