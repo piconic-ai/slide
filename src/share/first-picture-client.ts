@@ -38,6 +38,8 @@ export function showFirstPicture() {
     )
   }
   whenDrawn(end, signal)
+  const isOnIt = ({ target }: Event) =>
+    (target as Element).matches('.first-picture')
   // They have the keys from the start, and may be turned before there is anything of them.
   window.addEventListener(
     'message',
@@ -47,10 +49,16 @@ export function showFirstPicture() {
     },
     { signal },
   )
+  // One that does not come would lie there unseen and take what is meant for the slides.
+  document.addEventListener(
+    'error',
+    (event) => {
+      if (isOnIt(event)) end()
+    },
+    { capture: true, signal },
+  )
   // A press is not for something that cannot be seen: it shows what is there, and leaves
   // the slides the keys.
-  const isOnIt = ({ target }: Event) =>
-    (target as Element).matches('.first-picture')
   document.addEventListener(
     'mousedown',
     (event) => {

@@ -50,6 +50,7 @@ function open({ isFramed = true, hasCome = true } = {}) {
       [
         ...getEventListeners(view, 'message'),
         ...getEventListeners(page, 'load'),
+        ...getEventListeners(page, 'error'),
         ...getEventListeners(page, 'click'),
         ...getEventListeners(page, 'mousedown'),
       ].length === 0,
@@ -58,6 +59,8 @@ function open({ isFramed = true, hasCome = true } = {}) {
         Object.assign(new Event('message'), { source, data: { type, page } }),
       ),
     load: (target: object = frame) => at('load', target),
+    fail: (part: string) =>
+      at('error', { matches: (selector: string) => selector === part }),
     /** Whether the focus stays where it was as well. */
     press(part: string) {
       const target = { matches: (selector: string) => selector === part }
@@ -87,6 +90,17 @@ test('F03-AC290: Given slides on their way, When they have drawn something, Then
 test('F03-AC290: Given a picture that is still on its way itself, When the slides are drawn, Then it does not come over them any more', () => {
   const page = open({ hasCome: false })
   page.tell('slide:shown')
+  expect(page.isOver()).toBe(true)
+})
+
+test('F03-AC290: Given a picture that does not come, When the browser gives it up, Then it does not lie unseen over the slides, and another that fails changes nothing', () => {
+  const page = open()
+  page.fail('.author-face')
+  page.draw()
+  expect(page.isSeen()).toBe(true)
+  page.fail('.first-picture')
+  page.draw()
+  vi.advanceTimersByTime(FADE_MS)
   expect(page.isOver()).toBe(true)
 })
 

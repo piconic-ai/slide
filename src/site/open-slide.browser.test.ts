@@ -675,7 +675,11 @@ test('F03-AC290: Given late slides that were not opened from a list, When their 
     })
     const look = () => {
       const picture = document.querySelector<HTMLImageElement>('.first-picture')
-      const isThere = picture?.checkVisibility() && picture.naturalWidth > 0
+      const place = document.querySelector('.stage')?.getBoundingClientRect()
+      const isThere =
+        place &&
+        picture?.naturalWidth &&
+        document.elementFromPoint(place.width / 2, place.y + 40) === picture
       const isWhole = isThere && getComputedStyle(picture!).opacity === '1'
       const now = isWhole ? 'picture' : areDrawn ? 'slides' : 'nothing'
       if (document.querySelector('.stage > iframe') && seen.at(-1) !== now)
