@@ -34,6 +34,7 @@ export const homeSlideSchema = z.strictObject({
   ownCover: z.boolean(),
   colours: z.enum(SLIDE_COLOURS),
   previewPages: z.array(z.string()).readonly(),
+  translated: z.string().optional(),
   translationAllowed: z.boolean().optional(),
 })
 
@@ -57,6 +58,7 @@ export const homeListsSchema: z.ZodType<HomeLists> = z.strictObject({
           event: z.string().nullable(),
           cover: coverSchema.nullable(),
           colours: z.enum(SLIDE_COLOURS),
+          translated: z.string().optional(),
         }),
       ),
     }),

@@ -1,5 +1,5 @@
 import { DomUtils, parseDocument } from 'htmlparser2'
-import { counting } from '../cost/test-counting'
+import { counting, permissionLookups } from '../cost/test-counting'
 import { setTranslationAllowed } from '../translations/author-setting-store'
 import { withoutBfMarks } from '../site/test-bf-marks'
 import { gatheringSlides } from '../links/test-gathering-page'
@@ -518,9 +518,7 @@ describe("a community's page", () => {
       const page = await response.text()
       expect(postersOf(page)).toHaveLength(2)
       expect(page).not.toMatch(/data-translation-|data-viewer-translation/)
-      expect(
-        counted.log.filter(({ sql }) => sql.includes('translation_opt_outs')),
-      ).toEqual([])
+      expect(permissionLookups(counted.log)).toEqual([])
     } finally {
       counted.restore()
     }
@@ -553,9 +551,7 @@ describe("a community's page", () => {
           }),
           counted.env,
         )
-        const lookups = counted.log.filter(({ sql }) =>
-          sql.includes('translation_opt_outs'),
-        )
+        const lookups = permissionLookups(counted.log)
         expect(lookups).toHaveLength(1)
         const ids = lookups[0].params.find(
           (value) => typeof value === 'string' && value.startsWith('['),
@@ -608,9 +604,7 @@ describe("a community's page", () => {
       )
       expect(response.status).toBe(200)
       expect(gatheringSlides(await response.text())).toHaveLength(9)
-      expect(
-        counted.log.filter(({ sql }) => sql.includes('translation_opt_outs')),
-      ).toHaveLength(0)
+      expect(permissionLookups(counted.log)).toHaveLength(0)
     } finally {
       counted.restore()
     }
@@ -626,9 +620,7 @@ describe("a community's page", () => {
         new Request(TEST_ORIGIN + '/@kanagawapm/slides?lang=ja'),
         counted.env,
       )
-      expect(
-        counted.log.filter(({ sql }) => sql.includes('translation_opt_outs')),
-      ).toHaveLength(1)
+      expect(permissionLookups(counted.log)).toHaveLength(1)
     } finally {
       counted.restore()
     }

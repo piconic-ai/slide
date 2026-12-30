@@ -118,8 +118,13 @@ for (const width of [390, 1280]) {
       })
       model.open()
       const html = await openProfile(page)
-      expect(html).toContain(title(1))
-      expect(html).not.toContain(english(1))
+      // What is kept comes along, for the way to the slide alone (F53-AC18).
+      const names = html
+        .replace(/<!--.*?-->/g, '')
+        .matchAll(/class="deck-cover-name"[^>]*>([^<]*)</g)
+      expect(new Set([...names].map(([, name]) => name))).toEqual(
+        new Set([...originals, '123']),
+      )
       const tab = await page.title()
       const before = await positions(page)
       const near = (from: number) =>

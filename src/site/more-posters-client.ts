@@ -10,7 +10,11 @@ export async function addPosters(
   after: GatheringAfter,
 ): Promise<GatheringAfter | null> {
   const address = routeOf('GET /api/home/posters', {
-    query: { at: String(after.at), key: after.key },
+    query: {
+      at: String(after.at),
+      key: after.key,
+      titles: document.documentElement.lang,
+    },
   })
   const response = await fetch(address, { credentials: 'same-origin' })
   if (!response.ok) throw new Error(`The posters answered ${response.status}`)

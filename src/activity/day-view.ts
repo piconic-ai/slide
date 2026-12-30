@@ -6,6 +6,7 @@ import { dayParts } from '../share/dates'
 import { profilePath } from '../share/path'
 import type { Lang } from '../site/i18n'
 import { firstEventOf, type ListedSlide } from '../site/listed-slide'
+import { type KeptTitles, titled } from '../site/shown-slide'
 import { groupKey, notePath, type ListNote } from '../sticky-notes/list'
 import { TO_NOTES } from '../sticky-notes/notes-tab'
 import type { Day, DaySlide, Followed } from './activity'
@@ -23,6 +24,7 @@ const slideSchema = z.discriminatedUnion('kind', [
     event: z.string().nullable(),
     href: z.string(),
     title: z.string(),
+    translated: z.string().optional(),
     cover: z
       .union([
         z.strictObject({ kind: z.literal('deployment'), id: z.string() }),
@@ -86,12 +88,21 @@ export const showsMemos = ({ kind, words }: ActivityQuery) =>
   kind === 'notes' || words !== ''
 
 const openSlide = (
-  { title, speaker, event, cover, ownCover, previewPages }: ListedSlide,
+  {
+    title,
+    translated,
+    speaker,
+    event,
+    cover,
+    ownCover,
+    previewPages,
+  }: ListedSlide,
   href: string,
 ): DaySlideView['slide'] => ({
   kind: 'open',
   href,
   title,
+  ...(translated !== undefined && { translated }),
   speaker,
   event,
   cover,
@@ -108,10 +119,21 @@ const firstPage = (notes: readonly ListNote[]) => {
 /** Where slides were presented, by their decks. */
 type Events = ReadonlyMap<string, PresentedAt>
 
+/** What is known of the slides besides the day. */
+type Known = Readonly<{ presentedAt: Events; titles?: KeptTitles }>
+
+/** The slides that the covers of a day are of. */
+export const slidesOn = (day: Day): ListedSlide[] =>
+  day.slides.flatMap((shown) => {
+    if (shown.did !== 'noted') return [shown.of.slide]
+    const { look } = shown.notes[0]
+    return look.kind === 'open' ? [look.slide] : []
+  })
+
 /** The slide of some notes: nothing of one that nobody can read (F54-AC14). */
 function notedSlide(
   notes: readonly [ListNote, ...ListNote[]],
-  presentedAt: Events,
+  { presentedAt, titles }: Known,
 ) {
   const [first] = notes
   const { slide, look } = first
@@ -121,7 +143,7 @@ function notedSlide(
     const event =
       look.deckId === null ? '' : firstEventOf(presentedAt.get(look.deckId))
     return openSlide(
-      { ...look.slide, event },
+      titled({ ...look.slide, event }, titles),
       notePath(slide, firstPage(notes)) + TO_NOTES,
     )
   }
@@ -137,17 +159,15 @@ function notedSlide(
 function slideView(
   shown: DaySlide,
   memos: boolean,
-  presentedAt: Events,
+  known: Known,
 ): DaySlideView {
   if (shown.did !== 'noted') {
     const { deckId, slide } = shown.of
+    const event = firstEventOf(known.presentedAt.get(deckId))
     return {
       key: shown.did + ':' + deckId,
       colours: slide.colours,
-      slide: openSlide(
-        { ...slide, event: firstEventOf(presentedAt.get(deckId)) },
-        slide.href,
-      ),
+      slide: openSlide(titled({ ...slide, event }, known.titles), slide.href),
       under: { kind: shown.did },
     }
   }
@@ -160,7 +180,7 @@ function slideView(
       first.look.kind === 'open'
         ? first.look.slide.colours
         : coloursOf(groupKey(first)),
-    slide: notedSlide(notes, presentedAt),
+    slide: notedSlide(notes, known),
     under: memos
       ? {
           kind: 'memos',
@@ -185,24 +205,24 @@ export function dayView(
   day: Day,
   {
     place,
-    presentedAt,
     memos,
     lang,
     now,
-  }: Readonly<{
-    place: Place | null
-    presentedAt: Events
-    memos: boolean
-    lang: Lang
-    /** In milliseconds. */
-    now: number
-  }>,
+    ...known
+  }: Known &
+    Readonly<{
+      place: Place | null
+      memos: boolean
+      lang: Lang
+      /** In milliseconds. */
+      now: number
+    }>,
 ): DayView {
   return {
     key: day.key,
     date: dayParts(lang, Date.parse(day.key + 'T12:00:00+09:00'), now),
     place: place && { name: place.name, href: eventPagePath(place.url) },
-    slides: day.slides.map((slide) => slideView(slide, memos, presentedAt)),
+    slides: day.slides.map((slide) => slideView(slide, memos, known)),
     follows: day.follows.map(followView),
   }
 }

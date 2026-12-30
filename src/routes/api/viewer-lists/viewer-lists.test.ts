@@ -166,7 +166,7 @@ test('F50-AC270: Given only a later card is allowed, When hold is requested, The
   )
 })
 
-test('F50-AC267, F50-AC157: Given four lists and a mutual citation, When fetched, Then one extra read marks only allowed cards and keeps original names', async () => {
+test('F50-AC267, F50-AC157: Given four lists and a mutual citation, When fetched, Then one extra read marks only allowed cards, another has the titles that are kept, and original names stay', async () => {
   await withCommunity()
   const id = await seedPublic(db, 'reply', 200, 'Reply & notes', INVITED_ID)
   await saveCitations(db, talkDeployment, [
@@ -184,7 +184,7 @@ test('F50-AC267, F50-AC157: Given four lists and a mutual citation, When fetched
   expect(off.html).not.toContain('data-translation-')
   const { html, usage } = await fragments()
   expect(usage).toMatchObject({
-    d1Queries: off.usage.d1Queries + 1,
+    d1Queries: off.usage.d1Queries + 2,
     d1RowsWritten: 0,
     r2ClassA: 0,
     r2ClassB: 0,
@@ -233,7 +233,8 @@ test('F50-AC267, F50-AC268: Given a mutual citation in both events and nine othe
 
   const off = await fragments('off')
   const { html, usage, log } = await fragments()
-  expect(usage.d1Queries).toBe(off.usage.d1Queries + 1)
+  // The other reads the titles that are kept for the slides on the posters.
+  expect(usage.d1Queries).toBe(off.usage.d1Queries + 2)
   expect(html.match(/data-translation-slug="shared"/g)).toHaveLength(2)
   expect(html).toContain('/@owner/event-8')
   expect(html).not.toContain('/@owner/event-9')

@@ -21,6 +21,9 @@ import { createStickyNote } from '../sticky-notes/store'
 import { openTestBrowser } from '../test-open-browser'
 import { facesLoaded, stylesApplied } from '../test-page-ready'
 import { getPlatformProxy } from '../test-platform'
+import { saveLinkedTranslation } from '../translations/deck-link-store'
+import { pageKeyOf } from '../translations/page-key'
+import { TRANSLATION_VERSION } from '../translations/prompt'
 
 // The pages are from `pnpm build`; CI builds before testing.
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -30,6 +33,17 @@ const env = {
   CONTENT_ORIGIN: 'https://content.example',
   BROWSER: await drawnCovers(platform.env.IMAGES),
 } as unknown as Env
+const limits = {
+  uncheckedSentencesAccepted: true,
+  monthlyBudgetUnits: 100,
+  authorMonthlyBudgetUnits: 10,
+  unitsPerMillionChars: 100,
+  authorWindowSeconds: 60,
+  authorPagesPerWindow: 10,
+  maxSentences: 10,
+  maxSentenceChars: 100,
+  maxTotalChars: 1000,
+}
 const POLL = { timeout: 10_000 }
 
 let browser: Browser
@@ -135,9 +149,10 @@ async function list(
   hold?: Promise<void>,
   covers = 2,
   cookie = '',
+  service = env,
 ) {
   const context = await browser.newContext({ locale: 'ja-JP', viewport: size })
-  const { page } = await openPage(browser, env, path, {
+  const { page } = await openPage(browser, service, path, {
     context,
     cookie,
     hold: (_method, path) =>
@@ -337,6 +352,49 @@ test.each([
     await page.context().close()
   },
 )
+
+test('F53-AC18: Given lists in another language than the titles in them, When a slide is pressed and its page comes late, Then a title whose translation is kept stands at once where that page has it, in the words of the page, and one that nobody had translated is left to the page', async () => {
+  const service = { ...env, TRANSLATION_LIMITS: limits } as unknown as Env
+  const key = await pageKeyOf({
+    sentences: ['もう一度'],
+    target: 'en',
+    version: TRANSLATION_VERSION,
+  })
+  const translation = { kind: 'translated', texts: ['Once more'] } as const
+  await saveLinkedTranslation(db, {
+    deckId: 'talk-again',
+    key,
+    translation,
+    now: 1,
+  })
+  const title = AROUND.indexOf('.viewer-title > h1')
+  const size = { width: 390, height: 844 }
+  const late = Promise.withResolvers<void>()
+  const open = (event: number, covers: number) =>
+    list(
+      `/link/connpass.com/event/${event}`,
+      size,
+      late.promise,
+      covers,
+      'language=en',
+      service,
+    )
+  const unknown = await open(1, 2)
+  expect((await pressed(unknown)).rest.around[title]?.words ?? '').toBe('')
+  await unknown.context().close()
+
+  const page = await open(7, 1)
+  const { rest } = await pressed(page)
+  late.resolve()
+  await page.locator('main .slide-page').waitFor()
+  await stylesApplied(page)
+  await facesLoaded(page)
+  const there = await laid(page)
+  expect(rest.around[title]?.words).toBe('Once more')
+  expect(there.around[title]?.words).toBe('Once more')
+  near(rest.around[title]!.at, there.around[title]!.at, 'the title')
+  await page.context().close()
+})
 
 test.each([
   { width: 1280, height: 720 },

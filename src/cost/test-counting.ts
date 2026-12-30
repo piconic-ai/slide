@@ -233,3 +233,14 @@ export function counting(env: Env) {
     },
   }
 }
+
+/**
+ * The queries that ask whether authors let readers have their titles translated
+ * (F50-AC144). The titles that are kept in translation are read by another (F53-AC18).
+ */
+export const permissionLookups = (log: readonly StatementRecord[]) =>
+  log.filter(
+    ({ sql }) =>
+      sql.includes('translation_opt_outs') &&
+      !sql.includes('page_translations'),
+  )

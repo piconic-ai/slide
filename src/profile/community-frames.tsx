@@ -6,6 +6,7 @@ import type { ProfileCommunityTalk } from './communities-store'
 import { FollowOffer } from '@/components/FollowOffer'
 import { Poster } from '@/components/Poster'
 import { posterOf } from '../site/home-posters'
+import { type KeptTitles, titled } from '../site/shown-slide'
 import { neighbourPages, type PeopleReader } from '../follows/people'
 import type { Handle } from '../share/handle'
 import { communitiesPath, profilePath } from '../share/path'
@@ -43,18 +44,17 @@ function communityPoster(
   lang: Lang,
 ) {
   const { kind } = list.reader
+  const poster = posterOf({
+    title: community.name,
+    href: profilePath(community.handle),
+    // Its slides are of several events.
+    event: null,
+    decks: list.talks.get(community.id) ?? [],
+    talks: [],
+  })
+  const slides = poster.slides.map((slide) => titled(slide, list.titles))
   return (
-    <Poster
-      poster={posterOf({
-        title: community.name,
-        href: profilePath(community.handle),
-        // Its slides are of several events.
-        event: null,
-        decks: list.talks.get(community.id) ?? [],
-        talks: [],
-      })}
-      place="half"
-    >
+    <Poster poster={{ ...poster, slides }} place="half">
       <div class="poster-ways">
         {community.admin && adminBadge(lang)}
         {kind !== 'stopped' && (
@@ -82,6 +82,7 @@ export type CommunitiesList = Readonly<{
   communities: readonly ProfileCommunity[]
   /** The newest slides of each community, by its number. */
   talks: ReadonlyMap<number, readonly ProfileCommunityTalk[]>
+  titles?: KeptTitles
   page: number
   /** How many communities the whole list has, over all its pages. */
   total: number

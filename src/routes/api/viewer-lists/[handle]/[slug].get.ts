@@ -5,6 +5,7 @@ import {
   viewerSameCommunityFrame,
   viewerSameEventFrame,
 } from '../../../../share/viewer-recommendations-frame'
+import type { Lang } from '../../../../site/i18n'
 import { langOf } from '../../../../site/lang'
 import { currentOwner } from '../../../../auth/owner-middleware'
 import { toViewerCitations } from '../../../../citations/cards'
@@ -21,7 +22,8 @@ import {
 } from '../../../../share/list-title-translation'
 import { readHandleOwner, readSharedDeployment } from '../../../../share/store'
 import { readViewerTalks } from '../../../../share/viewer-talks-store'
-import { toViewerTalks } from '../../../../share/viewer-talks'
+import { toViewerTalks, type ViewerTalks } from '../../../../share/viewer-talks'
+import { withKeptTitles } from '../../../../share/kept-titles-store'
 
 async function visibleDeck(
   database: D1Database,
@@ -43,6 +45,20 @@ async function visibleDeck(
   }
   const shared = await readSharedDeployment(database, handle, slug)
   return shared?.id === version ? shared.deckId : null
+}
+
+/** The other talks with the titles that are kept for this reader (F53-AC18). */
+async function inTheirLanguage(env: Env, talks: ViewerTalks, lang: Lang) {
+  const [sameEvent, sameCommunity] = await withKeptTitles(
+    env,
+    [{ slides: talks.sameEvent }, { slides: talks.sameCommunity }],
+    lang,
+  )
+  return {
+    ...talks,
+    sameEvent: sameEvent!.slides,
+    sameCommunity: sameCommunity!.slides,
+  }
 }
 
 export default defineHandler({
@@ -79,11 +95,13 @@ export default defineHandler({
   ])
   const base = contentBaseOf(c.env)
   const cards = toViewerCitations(citations, base, citations.counts)
-  const talks = toViewerTalks(recommendations, cards)
   const lang = langOf(c)
-  const translation = preview
-    ? undefined
-    : await communityTitleTranslation(c.env, viewerCardSources(cards), lang)
+  const [talks, translation] = await Promise.all([
+    inTheirLanguage(c.env, toViewerTalks(recommendations, cards), lang),
+    preview
+      ? undefined
+      : communityTitleTranslation(c.env, viewerCardSources(cards), lang),
+  ])
   const hold = c.req.query('hold') === '1'
   const marked = markViewerCards(cards, translation, hold)
   const fragments = await Promise.all([
