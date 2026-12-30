@@ -268,12 +268,13 @@ test('F26-AC11, F26-AC12, F26-AC13, F26-AC14: Given hostile text, When the viewe
     expect(script).toMatch(/src="\/(share\.js|components\/)/)
 })
 
-test('F26-AC122: Given a paragraph of only the article’s own page 3 URL, When the viewer shows it, Then the frame has a link that moves the slides', async () => {
+test('F26-AC122: Given a paragraph of only the article’s own page 3 URL, When the viewer shows it, Then the frame has a link that moves the slides, and opens that page without JavaScript', async () => {
   await write(`${TEST_ORIGIN}/@owner/talk/3`)
   const section = sectionOf(await viewer()) ?? ''
   expect(section).toContain('class="article-embed"')
-  expect(section).toContain('href="/@owner/talk/3"')
-  expect(section).toContain('data-article-jump="3"')
+  // One link holds both, so without JavaScript it opens that page of the slides.
+  const link = /<a\b[^>]*data-article-jump="3"[^>]*>/.exec(section)?.[0]
+  expect(link).toContain('href="/@owner/talk/3"')
   expect(section).toContain(
     `data-article-frame="https://d-${talk}.content.example" data-article-frame-page="3"`,
   )

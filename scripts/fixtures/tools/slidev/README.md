@@ -1,7 +1,7 @@
 # Slidev fixture
 
 A real output of [Slidev](https://sli.dev), used by
-`src/preview/real-tools.browser.test.ts` (#694). The tests check that a page
+`src/preview/real-tools*.browser.test.ts` (#694). The tests check that a page
 number in the address opens that page and follows the reader (F03-AC191 and F03-AC192).
 
 - Source: `slides.md` (five pages, each with a word of its own).

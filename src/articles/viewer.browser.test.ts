@@ -200,7 +200,7 @@ test('F26-AC17, F26-AC20: Given another author’s page 5 with a missing image, 
 }, 30_000)
 
 test.each(['ja', 'en'])(
-  'Given a reader without scripts in %s, When opening a numbered viewer, Then the first document has the article, share metadata and viewer layout',
+  'F26-AC122: Given a reader without scripts in %s, When opening a numbered viewer, Then the first document has the article, share metadata and viewer layout, and a press on the box of a page reaches its link',
   async (lang) => {
     const page = await openViewer('/@owner/talk/3?lang=' + lang, {
       javaScriptEnabled: false,
@@ -232,6 +232,18 @@ test.each(['ja', 'en'])(
       expect(await page.locator('#deck').getAttribute('src')).toBe(
         deckOrigin + '/#3',
       )
+      // The link of the article's own page is what a press on its box reaches.
+      const link = page.locator('a[data-article-jump="3"]').first()
+      expect(await link.getAttribute('href')).toContain('/@owner/talk/3')
+      expect(
+        await link.evaluate((el) => {
+          el.scrollIntoView({ behavior: 'instant', block: 'center' })
+          const { left, top, width, height } = el.getBoundingClientRect()
+          return (
+            document.elementFromPoint(left + width / 2, top + height / 2) === el
+          )
+        }),
+      ).toBe(true)
     } finally {
       await page.close()
     }

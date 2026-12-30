@@ -1,7 +1,7 @@
 # Marp fixture
 
 A real output of [Marp CLI](https://github.com/marp-team/marp-cli), used by
-`src/preview/real-tools.browser.test.ts` (#694). Marp keeps the page in the
+`src/preview/real-tools*.browser.test.ts` (#694). Marp keeps the page in the
 fragment (`#N`, counting from 1), the form the service reads first, so this is
 the reference for slides that behave as expected.
 

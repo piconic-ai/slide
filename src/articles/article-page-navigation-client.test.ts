@@ -59,7 +59,7 @@ function setup(launch = false) {
   return { origin, source, frame, window, dispose, click, reply }
 }
 
-test('only the last reply from the displayed version clears its fallback', () => {
+test('F03-AC193: only the last reply from the displayed version clears its fallback', () => {
   const e = setup(true)
   for (const invalid of ['', '0', '10000', 'no'])
     expect(e.click(invalid)).toBe(false)
@@ -97,7 +97,23 @@ test('only the last reply from the displayed version clears its fallback', () =>
   e.dispose()
 })
 
-test('pending navigation ends on replacement, pagehide and disposal, including when location.replace is unavailable', () => {
+test('F03-AC193: Given pages 3 and 5 pressed within half a second, When the slides answer both, Then both are asked for in order and neither is moved again by the address', () => {
+  const e = setup()
+  e.click('3')
+  e.click('5')
+  expect(e.source.postMessage.mock.calls.map(([asked]) => asked)).toEqual([
+    { type: 'slide:open', page: 3, id: 1 },
+    { type: 'slide:open', page: 5, id: 2 },
+  ])
+  e.reply(1)
+  e.reply(2)
+  vi.advanceTimersByTime(5000)
+  expect(e.source.location.replace).not.toHaveBeenCalled()
+  expect(e.frame.src).toBe(e.origin + '/show')
+  e.dispose()
+})
+
+test('F03-AC193: pending navigation ends on replacement, pagehide and disposal, including when location.replace is unavailable', () => {
   const e = setup()
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
   e.click('7')
