@@ -105,6 +105,9 @@ import { CONTENT_ORIGIN_HEADER } from '../offline/limits'
 import { z } from 'zod'
 import { recordFrom } from '../metrics/record-routes'
 import { langOf } from '../site/lang'
+import { shownDeck } from '../site/shown-slide'
+import type { CommunitiesList } from '../profile/community-frames'
+import { readKeptTitles } from './kept-titles-store'
 
 export type ShareEnv = {
   Bindings: Env
@@ -275,6 +278,36 @@ async function profileTranslationCaps(env: Env, author: string) {
   return (await readTranslationAllowed(env.DB, author)) ? caps : undefined
 }
 
+/** What the slides of a profile know of their titles in the language of the page. */
+async function profileTitles(
+  env: Env,
+  author: string,
+  decks: ProfileSlides['decks'],
+  lang: Lang,
+) {
+  const [translationCaps, titles] = await Promise.all([
+    profileTranslationCaps(env, author),
+    readKeptTitles(
+      env,
+      decks.map((deck) => shownDeck({ ...deck, authorName: null })),
+      lang,
+    ),
+  ])
+  return { translationCaps, titles }
+}
+
+/** The same for the slides of the communities that they follow or run. */
+const communitiesTitles = (
+  env: Env,
+  talks: CommunitiesList['talks'],
+  lang: Lang,
+) =>
+  readKeptTitles(
+    env,
+    [...talks.values()].flat().map((deck) => shownDeck(deck)),
+    lang,
+  )
+
 /**
  * An author's profile, open at their slides or at one of their lists of
  * people. The lists are public; a signed-in reader's mutes shape the lists
@@ -353,13 +386,14 @@ async function showProfile<E extends { Bindings: Env }>(
           ? {
               kind: 'communities',
               ...followed,
+              titles: await communitiesTitles(c.env, followed.talks, lang),
               page,
               reader: peopleReaderOf(viewer, active),
             }
           : {
               kind: 'slides',
               ...shown,
-              translationCaps: await profileTranslationCaps(c.env, userId),
+              ...(await profileTitles(c.env, userId, shown.decks, lang)),
             }
   c.header('Link', alternateLinks(c.env.PUBLIC_ORIGIN, url))
   // The browser may take its reader back to it as they left it (F53-AC12).

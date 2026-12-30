@@ -2,7 +2,7 @@ import { routeOf } from '@/zero/shared'
 import { gatheredSlides } from '../../links/gathered-slides'
 import { defineHandler } from '@/zero/server'
 import { currentOwner } from '../../auth/owner-middleware'
-import { communityTitleTranslation } from '../../communities/handle-routes'
+import { titlesOf } from '../../communities/handle-routes'
 import { linkedDecks } from '../../communities/linked-decks-store'
 import { listedSlidePath } from '../../share/listed-source'
 import { readViews } from '../../communities/event-communities-store'
@@ -109,7 +109,7 @@ async function shownPage(
         ...read,
         path: routeOf('GET /link') + '/' + target.rest,
         talks: shown,
-        translation: await communityTitleTranslation(c.env, shown, lang),
+        ...(await titlesOf(c.env, shown, lang)),
         externalTalks: talks.map((talk) => ({
           ...talk,
           managedCommunityId: managed.has(talk.communityId)

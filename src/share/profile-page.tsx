@@ -10,6 +10,7 @@ import {
 import type { ReceiveCaps } from '../translations/receive-caps'
 import type { PresentedAt } from '../events/store'
 import { presentedDeck } from '../site/listed-slide'
+import { type KeptTitles, titled } from '../site/shown-slide'
 import { type CitationList } from './path'
 import type { Handle } from './handle'
 import {
@@ -55,6 +56,7 @@ export type ProfileView =
       kind: 'slides'
       decks: readonly ProfileDeck[]
       translationCaps?: ReceiveCaps
+      titles?: KeptTitles
       /** Where each was presented, by its ID; one that is left out, nowhere. */
       presentedAt: ReadonlyMap<string, PresentedAt>
     }>
@@ -109,9 +111,9 @@ function profileSlides(
     )
   const caps = view.translationCaps
   const cards = view.decks.map((deck) => ({
-    slide: presentedDeck(
-      { ...deck, authorName },
-      view.presentedAt.get(deck.deckId),
+    slide: titled(
+      presentedDeck({ ...deck, authorName }, view.presentedAt.get(deck.deckId)),
+      view.titles,
     ),
     translation: listTitleRequest(deck, lang, caps ?? null) ?? undefined,
   }))

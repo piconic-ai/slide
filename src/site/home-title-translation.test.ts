@@ -2,7 +2,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import server from '../app/routes'
-import { counting } from '../cost/test-counting'
+import { counting, permissionLookups } from '../cost/test-counting'
 import { accounts, externalSlides } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import { noticeCache } from '../maintenance/notice-middleware'
@@ -73,9 +73,7 @@ describe('the titles of the new slides', () => {
       )
       expect(response.status).toBe(200)
       const body = await response.text()
-      const lookups = counted.log.filter(({ sql }) =>
-        sql.includes('translation_opt_outs'),
-      )
+      const lookups = permissionLookups(counted.log)
       return {
         body,
         headers: response.headers,
@@ -174,16 +172,20 @@ describe('the titles of the new slides', () => {
     ])
   })
 
-  test('COST-AC10 F50-AC151 F50-AC152: Given multiple candidates, When translation is enabled, Then each response adds one query and disabled responses have no marks or lookups', async () => {
+  test('COST-AC10 F50-AC151 F50-AC152: Given multiple candidates, When translation is enabled, Then each response adds one lookup, a page for a reader one more for the titles that are kept, and disabled responses have no marks or lookups', async () => {
     await seedPublic(db, 'sky', 20, 'Sky', BOB)
     await seedPublic(db, 'sea', 10, 'Sea', BOB)
-    for (const path of ['/', '/api/public/slides']) {
+    for (const [path, added] of [
+      ['/', 2],
+      ['/api/public/slides', 1],
+      ['/api/public/slides?titles=ja', 2],
+    ] as const) {
       const off = await read(path, 'ja', false)
       const on = await read(path, 'ja')
       expect(off.lookups).toHaveLength(0)
       expect(off.body).not.toMatch(/data-translation-|translationAllowed/)
       expect(on.lookups).toHaveLength(1)
-      expect(on.queries, path).toBe(off.queries + 1)
+      expect(on.queries, path).toBe(off.queries + added)
     }
   })
 })

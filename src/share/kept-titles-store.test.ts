@@ -1,0 +1,185 @@
+import { eq } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/d1'
+import { afterAll, beforeAll, expect, test, vi } from 'vitest'
+import { decks, translationOptOuts } from '../db/schema'
+import { applyMigrations } from '../db/test-migrations'
+import { seedDeployment, seedPublic } from '../publication/test-support'
+import { getPlatformProxy } from '../test-platform'
+import { saveLinkedTranslation } from '../translations/deck-link-store'
+import { pageKeyOf } from '../translations/page-key'
+import { TRANSLATION_VERSION } from '../translations/prompt'
+import { normalizeSentence } from '../translations/sentences'
+import type { StoredTranslation } from '../translations/store'
+import { readKeptTitles } from './kept-titles-store'
+
+const platform = await getPlatformProxy<Env>({ persist: false })
+const db = platform.env.DB
+const limits = {
+  uncheckedSentencesAccepted: true,
+  monthlyBudgetUnits: 100,
+  authorMonthlyBudgetUnits: 10,
+  unitsPerMillionChars: 100,
+  authorWindowSeconds: 60,
+  authorPagesPerWindow: 10,
+  maxSentences: 10,
+  maxSentenceChars: 100,
+  maxTotalChars: 1000,
+}
+
+function countedEnv() {
+  const prepare = vi.fn((query: string) => db.prepare(query))
+  const DB = new Proxy(db, {
+    get: (target, key) =>
+      key === 'prepare' ? prepare : Reflect.get(target, key),
+  })
+  return { env: { ...platform.env, DB, TRANSLATION_LIMITS: limits }, prepare }
+}
+
+const slide = (id: string, title: string) => ({
+  title,
+  cover: { kind: 'deployment', id } as const,
+})
+const said = (text: string) => ({ kind: 'translated', texts: [text] }) as const
+
+async function published(
+  deckId: string,
+  title: string,
+  translation: StoredTranslation | null,
+  version: string = TRANSLATION_VERSION,
+) {
+  const id = await seedPublic(db, deckId, 1, title, deckId)
+  if (translation) {
+    const key = await pageKeyOf({
+      sentences: [normalizeSentence(title)],
+      target: 'en',
+      version,
+    })
+    await saveLinkedTranslation(db, { deckId, key, translation, now: 1 })
+  }
+  return slide(id, title)
+}
+
+beforeAll(async () => {
+  await applyMigrations(db)
+})
+afterAll(() => platform.dispose())
+
+test('F53-AC18: Given a mixed list with a repeated slide, When kept titles are read, Then one query returns only the changed title linked to an eligible public version', async () => {
+  const first = await published('first', '  開始  ', said('Start'))
+  const slides = [
+    first,
+    await published('none', '翻訳不可', { kind: 'untranslatable' }),
+    await published('same', '東京', said('東京')),
+    await published('other', first.title, null),
+    await published('old', '旧訳', said('Old translation'), 'previous'),
+    await published('stopped', '停止', said('Stopped')),
+    await published('hidden', '非表示', said('Hidden')),
+    await published('replaced', '差し替え', said('Replaced')),
+    first,
+  ]
+  const replacement = await seedDeployment(db, 'replaced')
+  const orm = drizzle(db)
+  await orm.batch([
+    orm
+      .insert(translationOptOuts)
+      .values({ user_id: 'stopped', created_at: 2 }),
+    orm
+      .update(decks)
+      .set({ hidden_at: 2, hidden_by: 'operator', hidden_reason: 'test' })
+      .where(eq(decks.id, 'hidden')),
+    orm
+      .update(decks)
+      .set({ public_deployment_id: replacement })
+      .where(eq(decks.id, 'replaced')),
+  ])
+
+  const { env, prepare } = countedEnv()
+  const kept = await readKeptTitles(env, slides, 'en')
+  expect(kept).toEqual(new Map([[first.cover.id, 'Start']]))
+  expect(prepare).toHaveBeenCalledTimes(1)
+})
+
+test('F53-AC18: Given slides without a title, one of whose pages says the words of their address, and slides with a title that is the same as theirs, When kept titles are read, Then only a title has its translation', async () => {
+  const said = { kind: 'translated', texts: ['こんにちは'] } as const
+  const asked = []
+  for (const [deckId, title] of [
+    ['hello', null],
+    ['hi', 'hi'],
+  ] as const) {
+    const id = await seedPublic(db, deckId, 1, title)
+    const key = await pageKeyOf({
+      sentences: [deckId],
+      target: 'ja',
+      version: TRANSLATION_VERSION,
+    })
+    await saveLinkedTranslation(db, { deckId, key, translation: said, now: 1 })
+    asked.push(slide(id, deckId))
+  }
+  const { env } = countedEnv()
+  expect(await readKeptTitles(env, asked, 'ja')).toEqual(
+    new Map([[asked[1]!.cover.id, 'こんにちは']]),
+  )
+})
+
+test('F53-AC18: Given a list that begins with slides that have nothing to give, and then more kept titles than go along, When kept titles are read, Then the first 200 that are kept come', async () => {
+  const asked = [
+    await published('untitled', 'untitled', null),
+    await published('unknown', '未訳', null),
+    await published('code', '翻訳できない', { kind: 'untranslatable' }),
+  ]
+  for (let n = 1; n <= 202; n++)
+    asked.push(await published(`many-${n}`, `題名 ${n}`, said(`Title ${n}`)))
+  const { env } = countedEnv()
+  const kept = await readKeptTitles(env, asked, 'en')
+  expect([...kept.values()]).toEqual(
+    Array.from({ length: 200 }, (_, n) => `Title ${n + 1}`),
+  )
+}, 60_000)
+
+test('F53-AC18: Given translation is off, When kept titles are read, Then no query is made', async () => {
+  const { env, prepare } = countedEnv()
+  const kept = await readKeptTitles(
+    { ...env, TRANSLATION_LIMITS: undefined },
+    [slide('one', '開始')],
+    'en',
+  )
+  expect(kept.size).toBe(0)
+  expect(prepare).not.toHaveBeenCalled()
+})
+
+test.each([
+  {
+    given: "only titles in the reader's language",
+    slides: [slide('one', 'Start'), slide('two', 'End')],
+  },
+  {
+    given: 'only external or missing covers',
+    slides: [
+      { title: '開始', cover: { kind: 'external-talk' as const, id: 1 } },
+      { title: '終了', cover: null },
+    ],
+  },
+  { given: 'an empty list', slides: [] },
+])(
+  'F53-AC18: Given $given, When kept titles are read, Then no query is made',
+  async ({ slides }) => {
+    const { env, prepare } = countedEnv()
+    const kept = await readKeptTitles(env, slides, 'en')
+    expect(kept.size).toBe(0)
+    expect(prepare).not.toHaveBeenCalled()
+  },
+)
+
+test('F53-AC18: Given a database that does not answer, When kept titles are read, Then there are none, and the list goes on', async () => {
+  const DB = {
+    prepare: () => {
+      throw new Error('D1 is away')
+    },
+  } as unknown as D1Database
+  const kept = await readKeptTitles(
+    { ...platform.env, DB, TRANSLATION_LIMITS: limits },
+    [slide('one', '開始')],
+    'en',
+  )
+  expect(kept.size).toBe(0)
+})

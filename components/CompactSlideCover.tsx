@@ -13,6 +13,8 @@ interface CompactSlideCoverProps {
     /** What the page of the slide begins with, for the way there (F53-AC16). */
     speaker: string | null
     event: string | null
+    /** Its title in the reader's language, where one is kept (F53-AC18). */
+    translated?: string
     cover: CoverOf | null
     /** Whether it is a picture of the author's own, and not of the slide. */
     own: boolean
@@ -85,6 +87,7 @@ export function CompactSlideCover(props: CompactSlideCoverProps) {
       data-colours={props.small?.colours}
       data-speaker={props.small?.speaker ?? undefined}
       data-event={props.small?.event ?? undefined}
+      data-translated={props.small?.translated}
       href={props.href}
       aria-label={props.name}
       onPointerMove={moved}

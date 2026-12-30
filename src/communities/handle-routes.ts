@@ -8,7 +8,8 @@ import { linkedDecks } from './linked-decks-store'
 import { eventPagePath } from '../links/link-address'
 import { eventNameOf, headingOf } from '../links/link-heading'
 import { posterOf } from '../site/home-posters'
-import type { ShownDeck } from '../site/shown-slide'
+import { shownDeck, type ShownDeck } from '../site/shown-slide'
+import { readKeptTitles, withKeptTitles } from '../share/kept-titles-store'
 import { contentBaseOf } from '../preview/config'
 import type { SharePath } from '../share/path'
 import { alternateLinks, type Lang } from '../site/i18n'
@@ -86,6 +87,24 @@ export async function communityTitleTranslation(
   if (!candidates.size) return
   const eligibility = await readTitleEligibility(env.DB, [...candidates.keys()])
   return allowedCommunityTitles(candidates, eligibility, caps)
+}
+
+/** What a list of slides knows of their titles in the language of the page. */
+export async function titlesOf(
+  env: Env,
+  decks: readonly (ShownDeck &
+    Parameters<typeof communityTitleCandidates>[0][number])[],
+  lang: Lang,
+) {
+  const [translation, titles] = await Promise.all([
+    communityTitleTranslation(env, decks, lang),
+    readKeptTitles(
+      env,
+      decks.map((deck) => shownDeck(deck)),
+      lang,
+    ),
+  ])
+  return { translation, titles }
 }
 
 type DatedDeck = ShownDeck & Readonly<{ publishedAt: number }>
@@ -186,19 +205,19 @@ export async function showCommunity<E extends { Bindings: Env }>(
     at.tab === 'links'
       ? {
           kind: 'links',
-          posters: talks.links
-            .map((link) => gatheringPoster(link, linked))
-            .filter(({ slides }) => slides.length > 0),
+          posters: await withKeptTitles(
+            c.env,
+            talks.links
+              .map((link) => gatheringPoster(link, linked))
+              .filter(({ slides }) => slides.length > 0),
+            lang,
+          ),
         }
       : at.tab === 'slides'
         ? {
             kind: 'slides',
             slides: talks.slides,
-            translation: await communityTitleTranslation(
-              c.env,
-              talks.slides,
-              lang,
-            ),
+            ...(await titlesOf(c.env, talks.slides, lang)),
           }
         : {
             kind: 'followers',

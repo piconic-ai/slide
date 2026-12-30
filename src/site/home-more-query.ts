@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { deckSlugSchema } from '../decks/deck-id'
 import { handleSchema } from '../share/handle'
 import { HOME_MORE_STEP, type DeckAfter } from './home-more'
+import { isLang, type Lang } from './i18n'
 import type { GatheringAfter } from './home-posters'
 
 /**
@@ -80,3 +81,10 @@ export const parseDeckPage = (
   fallback: number,
 ): ListPage<DeckAfter> | null =>
   pageOf(query, ['at', 'handle', 'slug'], deckAfterSchema, fallback)
+
+/**
+ * The language that the titles of the slides are wanted in as well (F53-AC18):
+ * `?titles=`. `lang` would be the reader's choice of a language for every page.
+ */
+export const titlesLang = ({ titles }: QueryValues): Lang | null =>
+  isLang(titles) ? titles : null

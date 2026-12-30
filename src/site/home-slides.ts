@@ -41,6 +41,8 @@ export type HomeSlide = Readonly<{
   ownCover: boolean
   colours: SlideColours
   previewPages: readonly string[]
+  /** As in `ShownSlide`. */
+  translated?: string
   /** Whether its author lets readers have it translated; left out if unasked. */
   translationAllowed?: boolean
 }>

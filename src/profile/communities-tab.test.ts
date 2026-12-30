@@ -1,4 +1,4 @@
-import { counting } from '../cost/test-counting'
+import { counting, permissionLookups } from '../cost/test-counting'
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
@@ -121,9 +121,7 @@ describe('the communities tab of a profile', () => {
       const page = await response.text()
       expect(posterOf(page, 'kanagawapm')?.slides).toHaveLength(1)
       expect(page).not.toMatch(/data-translation-|data-viewer-translation/)
-      expect(
-        counted.log.filter(({ sql }) => sql.includes('translation_opt_outs')),
-      ).toEqual([])
+      expect(permissionLookups(counted.log)).toEqual([])
     } finally {
       counted.restore()
     }

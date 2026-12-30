@@ -3,6 +3,8 @@ import { hidesSomeone } from '../blocks/store'
 import { listNewCommunities } from '../communities/list-store'
 import { topPagePolicy } from '../decks/pages'
 import { contentBaseOf } from '../preview/config'
+import { readKeptTitles, withKeptTitles } from '../share/kept-titles-store'
+import { deckName } from '../share/list-pages'
 import { timelineCandidateIds } from '../share/list-title-translation'
 import { translatedImagesEnabled } from '../share/translated-image'
 import { listTranslationCaps } from '../translations/list-translation-caps'
@@ -40,6 +42,7 @@ import { timelineEligibility } from './home-title-store'
 import { alternateLinks, type Lang } from './i18n'
 import { listFollowedPeople, listNewPeople } from './new-people-store'
 import { toHomeSlide } from './new-slide'
+import { titled } from './shown-slide'
 
 type Asked = Readonly<{
   viewer: string | null
@@ -48,21 +51,31 @@ type Asked = Readonly<{
   except?: readonly string[]
 }>
 
-/** The new slides as their cards show them, for a page in `target` or for JSON. */
+/**
+ * The new slides as their cards show them, for a page in `target` or for JSON, and for
+ * a reader of `lang` if the request tells one.
+ */
 export async function newSlideCards(
   env: Env,
   asked: Asked,
   caps: ReceiveCaps | undefined,
   target: Lang | 'json',
+  lang: Lang | null = target === 'json' ? null : target,
 ): Promise<HomeSlide[]> {
   const slides = await listNewSlides(env.DB, asked)
-  const eligibility = await timelineEligibility(
-    env.DB,
-    timelineCandidateIds(slides, caps, target),
-  )
   // Without the origin of the slides nothing takes their covers.
   const covered = contentBaseOf(env) !== null
-  return slides.map((slide) => toHomeSlide(slide, covered, eligibility))
+  const named = slides.map((slide) => ({
+    title: deckName(slide),
+    cover: { kind: 'deployment', id: slide.deploymentId } as const,
+  }))
+  const [eligibility, titles] = await Promise.all([
+    timelineEligibility(env.DB, timelineCandidateIds(slides, caps, target)),
+    lang ? readKeptTitles(env, named, lang) : undefined,
+  ])
+  return slides.map((slide) =>
+    titled(toHomeSlide(slide, covered, eligibility), titles),
+  )
 }
 
 /** The slides of the page: its first posters, and the first on none of them. */
@@ -75,14 +88,17 @@ export async function readLists(
     limit: HOME_POSTERS_FIRST,
     after: null,
   })
-  const slides = await newSlideCards(
-    env,
-    { viewer, limit: HOME_SLIDES_FIRST + 1, after: null, except: decks },
-    listTranslationCaps(env.TRANSLATION_LIMITS),
-    lang,
-  )
+  const [inTheirLanguage, slides] = await Promise.all([
+    withKeptTitles(env, posters, lang),
+    newSlideCards(
+      env,
+      { viewer, limit: HOME_SLIDES_FIRST + 1, after: null, except: decks },
+      listTranslationCaps(env.TRANSLATION_LIMITS),
+      lang,
+    ),
+  ])
   return {
-    posters,
+    posters: inTheirLanguage,
     next,
     slides: slides.slice(0, HOME_SLIDES_FIRST),
     moreSlides: slides.length > HOME_SLIDES_FIRST,
@@ -152,7 +168,7 @@ async function pressed(
       if (!next) continue
       const limit = HOME_POSTERS_STEP
       const came = await listPosters(env.DB, viewer, { limit, after: next })
-      posters = [...posters, ...came.posters]
+      posters = [...posters, ...(await withKeptTitles(env, came.posters, lang))]
       next = came.next
       continue
     }

@@ -84,11 +84,11 @@ const roomOf = (
 </div></div></div>`
 
 /**
- * Whether the page of slides that are kept here shows this title only once it is
- * translated (F50-AC111): one in another language, which the list may show translated
- * already. The picture of its cover then still has the title's own words.
+ * Whether the page of slides that are kept here shows this title translated: one in
+ * another language, which the list may show translated already. The picture of its
+ * cover then still has the title's own words.
  */
-function waitsForTranslation(face: HTMLElement, title: string, lang: Lang) {
+function isTranslated(face: HTMLElement, title: string, lang: Lang) {
   const own = face.querySelector<HTMLImageElement>('img[data-cover]')?.alt
   return worthAsking([own || title], lang)
 }
@@ -121,8 +121,11 @@ function tell(over: HTMLElement, link: HTMLAnchorElement, lang: Lang) {
   const title = face.textContent
   // Without a title its address stands for one, in any language (F50-AC98).
   const isAddress = pathname.split('/')[2] === title
-  if (!isHere || isAddress || !waitsForTranslation(face, title, lang))
-    part('.viewer-title > h1').textContent = title
+  const isOwn = !isHere || isAddress || !isTranslated(face, title, lang)
+  // A translation that is kept is on the page from the start (F50-AC285), and one that
+  // is not may take a while (F50-AC111).
+  const words = link.dataset.translated ?? (isOwn ? title : undefined)
+  if (words !== undefined) part('.viewer-title > h1').textContent = words
 }
 
 /** The header as the page of a slide has it, to look at only. */
@@ -203,15 +206,20 @@ function draw(link: HTMLAnchorElement): Opening | null {
   return drawn
 }
 
+/** What stands for a cover that is not there: the title, in the words its page has. */
+const standIn = ({ link, face }: Opening) =>
+  link.dataset.translated ?? face.textContent
+
 /** Shows the slide as its cover once the list has it, by its title until then. */
-function dress({ face, over }: Opening) {
+function dress(opening: Opening) {
+  const { face, over } = opening
   if (over.querySelector('.stage canvas')) return
   const picture = pictureOf(face)
   if (picture) over.querySelector('.slide-face')!.appendChild(picture)
   // The letters of a title that nobody sees would be asked for all the same.
   over.querySelector('.slide-title')!.textContent = picture
     ? ''
-    : face.textContent
+    : standIn(opening)
 }
 
 /**
@@ -232,10 +240,11 @@ function handedOver(picture: HTMLCanvasElement | null) {
 }
 
 /** Has the page of the slide show the same until the slides are there. */
-function handOver({ link, face, over }: Opening) {
+function handOver(opening: Opening) {
+  const { link, over } = opening
   const opened: OpenedSlide = {
     path: new URL(link.href).pathname,
-    title: face.textContent,
+    title: standIn(opening),
     picture: handedOver(over.querySelector('.stage canvas')),
   }
   try {
@@ -318,8 +327,8 @@ const play = ({ over }: Opening, moves: Move[]) =>
  */
 function learnLetters(link: HTMLAnchorElement) {
   const face = getComputedStyle(link).getPropertyValue('--font-head')
-  const { speaker = '' } = link.dataset
-  void document.fonts.load(`800 20px ${face}`, link.textContent)
+  const { speaker = '', translated } = link.dataset
+  void document.fonts.load(`800 20px ${face}`, translated ?? link.textContent)
   void document.fonts.load(`700 20px ${face}`, speaker)
 }
 

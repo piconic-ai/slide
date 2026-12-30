@@ -32,6 +32,7 @@ export function SlideCard(props: {
         small={{
           speaker: slide.speaker,
           event: slide.event,
+          translated: slide.translated,
           cover: slide.cover,
           own: slide.ownCover,
           sizes: LIST_COVER_SIZES,

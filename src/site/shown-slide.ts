@@ -20,7 +20,22 @@ export type ShownSlide = Readonly<{
   /** What its small cover is made from; null for its title alone. */
   cover: CoverOf | null
   colours: SlideColours
+  /** The title in the reader's language, where a translation of it is kept. */
+  translated?: string
 }>
+
+/** The titles that are kept in a reader's language, by the version of the slides. */
+export type KeptTitles = ReadonlyMap<string, string>
+
+/** A slide of a list with the title that is kept for it, if any (F53-AC18). */
+export function titled<T extends Pick<ShownSlide, 'cover'>>(
+  slide: T,
+  titles: KeptTitles | undefined,
+): T & Pick<ShownSlide, 'translated'> {
+  const kept =
+    slide.cover?.kind === 'deployment' ? titles?.get(slide.cover.id) : undefined
+  return kept === undefined ? slide : { ...slide, translated: kept }
+}
 
 /** A slide of an author here, kept here or on another site. */
 export type ShownDeck = Readonly<{

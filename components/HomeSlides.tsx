@@ -51,7 +51,10 @@ export function HomeSlides(props: {
     () =>
       http.get<HomeSlide[]>(
         routeOf('GET /api/public/slides', {
-          query: Object.fromEntries(new URLSearchParams(asked() ?? '')),
+          query: {
+            ...Object.fromEntries(new URLSearchParams(asked() ?? '')),
+            titles: props.lang,
+          },
         }),
       ),
     { initial: NOT_ASKED },

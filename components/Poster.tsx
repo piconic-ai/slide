@@ -45,6 +45,7 @@ export function Poster(props: {
               data-colours={slide.colours}
               data-speaker={slide.speaker ?? undefined}
               data-event={slide.event ?? undefined}
+              data-translated={slide.translated}
             >
               <span
                 className="slide-face"
