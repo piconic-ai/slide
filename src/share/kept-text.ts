@@ -32,3 +32,8 @@ export async function keptText(
   const translation = singleTranslation(answer.texts)
   return translation === null ? null : { kind: 'translated', text: translation }
 }
+
+/** Whether any of what came with the page is read in translation. */
+export const comesTranslated = (
+  kept: Readonly<Record<string, KeptText | null>> | undefined,
+) => Object.values(kept ?? {}).some((text) => text?.kind === 'translated')

@@ -60,7 +60,7 @@ import { offlineShell, storedBandSlot } from '../offline/shell-pages'
 import { VIEWER_ATTRIBUTE } from '../offline/limits'
 import { holdMark } from './viewer-translation-hold'
 import { noticeCandidates } from './viewer-translation-candidates'
-import type { KeptText } from './kept-text'
+import { comesTranslated, type KeptText } from './kept-text'
 import { descriptionHoldMark, holdsTitle } from './viewer-text-translation'
 
 const text = messages({
@@ -575,6 +575,7 @@ function translationMark(
       notice={text[lang].translationNotice}
       pending={text[lang].translationPending}
       expected={holdMark(view.translation, name, lang) === ''}
+      shown={comesTranslated(view.translation.kept) || undefined}
       candidates={noticeCandidates(view, lang, publicDeck)}
       label={text[lang].translationLabel}
     />

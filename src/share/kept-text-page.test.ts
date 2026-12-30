@@ -92,7 +92,13 @@ async function read(
       held: 'data-translation-hold' in element.attribs,
     }
   }
+  const mark = DomUtils.findOne(
+    ({ attribs }) => 'data-translation-mark' in attribs,
+    nodes,
+  )
   return {
+    /** Whether it can be seen that this is a translation, without any script. */
+    isMarked: !!mark && !('data-idle' in mark.attribs),
     heading: part((node) => node.name === 'h1'),
     summary: part((node) => node.class === 'viewer-description'),
     head: html.slice(0, html.indexOf('</head>')),
@@ -103,7 +109,8 @@ const english = { 'Accept-Language': 'en' }
 test('F50-AC285, F50-AC286: Given a title and a description whose translations are kept, When a reader of the other language opens the page, Then both are translated in it from the start, as text, beside the words of the author, while the tab and what is shared keep these', async () => {
   await keep(title, said('Watching <i>stars</i> & notes'))
   await keep('冬の星座を 紹介します。', said('Winter constellations.'))
-  const { heading, summary, head } = await read(english)
+  const { heading, summary, head, isMarked } = await read(english)
+  expect(isMarked).toBe(true)
   expect(heading).toEqual({
     text: 'Watching <i>stars</i> & notes',
     original: title,
@@ -121,7 +128,8 @@ test('F50-AC285, F50-AC286: Given a title and a description whose translations a
 
 test('F50-AC287: Given a title that cannot be translated and a description that nobody asked about, When the page is opened, Then the title is there at once in its own words, and the description waits as before', async () => {
   await keep(title, { kind: 'untranslatable' })
-  const { heading, summary } = await read(english)
+  const { heading, summary, isMarked } = await read(english)
+  expect(isMarked).toBe(false)
   expect(heading).toEqual({ text: title, original: undefined, held: false })
   expect(summary).toEqual({
     text: description,

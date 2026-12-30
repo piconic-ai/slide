@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { pageHashOf } from '../translations/page-key'
 import type { StoredTranslation } from '../translations/store'
-import { keptText } from './kept-text'
+import { comesTranslated, keptText } from './kept-text'
 
 const caps = { maxSentences: 1, maxSentenceChars: 20, maxTotalChars: 30 }
 const original = '星の地図'
@@ -69,4 +69,21 @@ describe('F50-AC285', () => {
       text: 'Star map',
     })
   })
+})
+
+describe('F50-AC285', () => {
+  const read = { kind: 'translated', text: 'Star map' } as const
+  const own = { kind: 'original' } as const
+  it.each([
+    [undefined, false],
+    [{ title: null, description: null }, false],
+    [{ title: own, description: null }, false],
+    [{ title: own, description: read }, true],
+    [{ title: read, description: null }, true],
+  ])(
+    'Given what was kept as %j, When the page is drawn, Then it is marked as a translation: %s',
+    (kept, isMarked) => {
+      expect(comesTranslated(kept)).toBe(isMarked)
+    },
+  )
 })
