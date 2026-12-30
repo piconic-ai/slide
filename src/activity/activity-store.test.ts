@@ -155,8 +155,8 @@ test('F54-AC7: Given people and a community that are followed, When one person i
   expect((await names()).at(-1)?.at(-1)).toMatch(/^\//)
 })
 
-test('F54-AC4: Given noted slides of other people, When their links name events, Then each noted slide says where it was presented, by the first link that has a name', async () => {
-  for (const id of ['first', 'second', 'unnoted'])
+test('F54-AC4: Given noted slides of other people, When their links name events, Then each noted slide says where it was presented, by the first link that has a name, or else by the first of all', async () => {
+  for (const id of ['first', 'second', 'third', 'unnoted'])
     await seedPublic(db, id, 100, id, INVITED_ID)
   const link = (deckId: string, event: number) =>
     seedTalkLink(db, {
@@ -167,13 +167,16 @@ test('F54-AC4: Given noted slides of other people, When their links name events,
   await link('first', 1)
   await link('first', 2)
   await link('first', 3)
+  await link('third', 1)
   await link('unnoted', 2)
   await orm.update(events).set({ name: 'Night 2' }).where(eq(events.ref, '2'))
   await orm.update(events).set({ name: 'Night 3' }).where(eq(events.ref, '3'))
   await note('first')
   await note('second')
+  await note('third')
   const { presentedAt } = await read()
-  expect([...presentedAt]).toEqual([
+  const known = [...presentedAt].toSorted(([a], [b]) => a.localeCompare(b))
+  expect(known).toEqual([
     [
       'first',
       {
@@ -182,6 +185,10 @@ test('F54-AC4: Given noted slides of other people, When their links name events,
         // Its page names the one before that by its site.
         isFirst: false,
       },
+    ],
+    [
+      'third',
+      { name: '', url: expect.stringContaining('event/1'), isFirst: true },
     ],
   ])
 })

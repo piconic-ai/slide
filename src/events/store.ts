@@ -54,7 +54,7 @@ export async function listDeckEvents(
 
 /** A gathering, by a name that somebody gave it. */
 export type Place = Readonly<{ url: string; name: string }>
-/** One that a deck was presented at. */
+/** One that a deck was presented at. Its name is empty where no event of it has one. */
 export type PresentedAt = Place &
   Readonly<{
     /** Whether it is the first of all, which the page of the slides names. */
@@ -70,8 +70,9 @@ const presentedAtRow = z.object({
 
 /**
  * Where some decks were presented: the first event among the related links of each
- * that has a name, or a title that a public slide gave it. A deck with none is
- * left out, and one that nobody else may see is not, which no list shows anyway.
+ * that has a name, or a title that a public slide gave it, or else the first of all.
+ * A deck with none is left out, and one that nobody else may see is not, which no list
+ * shows anyway.
  */
 async function presentedAtOf(
   database: D1Database,
@@ -79,17 +80,16 @@ async function presentedAtOf(
   ids: SQL,
 ): Promise<ReadonlyMap<string, PresentedAt>> {
   const rows = await drizzle(database).all(sql`
-    SELECT * FROM (
-      SELECT l.deck_id AS deckId, events.url,
+    SELECT deckId, url, coalesce(name, '') AS name, isFirst FROM (
+      SELECT l.position, l.deck_id AS deckId, events.url,
         coalesce(events.name, ${firstPublicTitle}) AS name,
         l.position = min(l.position) OVER (PARTITION BY l.deck_id) AS isFirst
       FROM related_links AS l
       JOIN related_link_events AS e ON e.link_id = l.id
       JOIN events ON events.id = e.event_id
-      WHERE l.deck_id IN (${ids})
-      ORDER BY l.position DESC)
-    WHERE name IS NOT NULL`)
-  // The first link comes last, and stays.
+      WHERE l.deck_id IN (${ids}))
+    ORDER BY name IS NOT NULL, position DESC`)
+  // The first link with a name comes last, and stays.
   return new Map(
     presentedAtRow
       .array()

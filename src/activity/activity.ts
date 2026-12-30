@@ -143,7 +143,7 @@ export function gatheringsByDay(
       const [{ look }] = slide.notes
       const deckId = look.kind === 'open' ? look.deckId : null
       const place = deckId === null ? undefined : presentedAt.get(deckId)
-      return place ? [{ at: slide.at, place }] : []
+      return place?.name ? [{ at: slide.at, place }] : []
     })
   return new Map(
     Array.from(Map.groupBy(placed, dayOf), ([day, slides]) => {

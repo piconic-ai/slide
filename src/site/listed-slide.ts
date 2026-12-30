@@ -53,7 +53,7 @@ export const presentedDeck = (
   ...listed(
     deck,
     null,
-    at ? { name: at.name, href: eventPagePath(at.url) } : null,
+    at?.name ? { name: at.name, href: eventPagePath(at.url) } : null,
   ),
   event: firstEventOf(at),
 })

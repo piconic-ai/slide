@@ -116,10 +116,12 @@ function notedSlide(
   const [first] = notes
   const { slide, look } = first
   if (slide.kind === 'readable' && look.kind === 'open') {
-    // Also of one that its author keeps on another site.
-    const at = look.deckId === null ? undefined : presentedAt.get(look.deckId)
+    // Also of one that its author keeps on another site. What a community listed from
+    // there was presented somewhere, by a name that only its page has.
+    const event =
+      look.deckId === null ? '' : firstEventOf(presentedAt.get(look.deckId))
     return openSlide(
-      { ...look.slide, event: firstEventOf(at) },
+      { ...look.slide, event },
       notePath(slide, firstPage(notes)) + TO_NOTES,
     )
   }

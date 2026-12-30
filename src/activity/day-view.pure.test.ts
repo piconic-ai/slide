@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { daysOf, type Deeds } from './activity'
+import { daysOf, type Deeds, gatheringsByDay } from './activity'
 import { dayView, dayViewSchema } from './day-view'
 import { parseActivityQuery } from './query'
 import {
@@ -77,6 +77,31 @@ test.each([
     ])
   },
 )
+
+test('F53-AC16, F54-AC4: Given notes on slides whose event has no name, on some that were presented nowhere, and on some that a community listed from another site, When the day is shown, Then each cover says as much of the event as is known, and no such event names the day', () => {
+  const listed = noteOn('listed', '2026-12-27 12:00')
+  const notes = [
+    noteOn('nameless', '2026-12-27 10:00'),
+    noteOn('nowhere', '2026-12-27 11:00'),
+    { ...listed, look: { ...listed.look, deckId: null } },
+  ] as Deeds['notes']
+  const presentedAt = new Map([
+    ['nameless', { url: 'https://event.example/', name: '', isFirst: true }],
+  ])
+  const { slides } = view({ notes }, { presentedAt })
+  expect(
+    slides.map(
+      ({ slide }) => slide.kind === 'open' && [slide.title, slide.event],
+    ),
+  ).toEqual(
+    expect.arrayContaining([
+      ['Title of nameless', ''],
+      ['Title of nowhere', null],
+      ['Title of listed', ''],
+    ]),
+  )
+  expect(gatheringsByDay(notes, presentedAt).size).toBe(0)
+})
 
 test('F54-AC21: Given notes with and without a memo, When they are to be read, Then each is there as it was stuck, with its marker', () => {
   const { slides } = view(
