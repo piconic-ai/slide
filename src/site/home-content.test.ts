@@ -56,6 +56,17 @@ async function talk(slug: string, at: number, owner = BOB, meeting?: string) {
 const words = (node: Parameters<typeof DomUtils.textContent>[0]) =>
   DomUtils.textContent(node).replace(/\s+/g, ' ').trim()
 
+/** Who spoke and where, as the cover of each slide on the page says it. */
+const told = (main: Parameters<typeof DomUtils.textContent>[0]) =>
+  Object.fromEntries(
+    DomUtils.getElementsByTagName('a', main)
+      .filter(({ attribs }) => attribs.class?.split(' ').includes('slide'))
+      .map(({ attribs }) => [
+        attribs.href,
+        [attribs['data-speaker'], attribs['data-event']],
+      ]),
+  )
+
 /** What the first HTML of the top page holds: each part by its heading. */
 async function open(cookie = '', path = '/') {
   const response = await server.fetch(
@@ -220,13 +231,17 @@ test('F53-AC11, F44-AC50: Given a reader who muted an author, When the page is r
   expect(slides).toEqual([5, 4, 3, 2, 1, 0].map((n) => `/@carol/g${n}-c`))
 })
 
-test('F44-AC38, F44-AC43, F44-AC44: Given a public slide in no gathering of two, When it is published and then joined by another at its gathering, Then it leads the new slides, and moves to the poster', async () => {
+test('F44-AC38, F44-AC43, F44-AC44, F53-AC16: Given a public slide in no gathering of two, When it is published and then joined by another at its gathering, Then it leads the new slides, and moves to the poster, and its cover says each time who spoke and where', async () => {
   await addPeople()
   await talk('earlier', 100)
   await talk('first', 200, BOB, 'meeting')
   const before = await open()
   expect(before.posters).toEqual([])
   expect(before.slides).toEqual(['/@bob/first', '/@bob/earlier'])
+  expect(told(before.main)).toEqual({
+    '/@bob/first': ['@bob', 'meeting'],
+    '/@bob/earlier': ['@bob', undefined],
+  })
 
   await talk('second', 300, CAROL, 'meeting')
 
@@ -235,6 +250,11 @@ test('F44-AC38, F44-AC43, F44-AC44: Given a public slide in no gathering of two,
     ['/link/meet.example/meeting', '/@carol/second', '/@bob/first'],
   ])
   expect(after.slides).toEqual(['/@bob/earlier'])
+  expect(told(after.main)).toEqual({
+    '/@carol/second': ['@carol', 'meeting'],
+    '/@bob/first': ['@bob', 'meeting'],
+    '/@bob/earlier': ['@bob', undefined],
+  })
 })
 
 test('F44-AC42, F44-AC44: Given a slide that was put up long ago, When it is published for the first time, Then it leads the new slides, and a new version of an older one does not bring that back', async () => {

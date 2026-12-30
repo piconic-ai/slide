@@ -106,6 +106,7 @@ function gatheringPoster(
     if (deck && !decks.has(deck.deckId)) decks.set(deck.deckId, deck)
   }
   return posterOf({
+    isEvent: link.eventId !== null,
     title: headingOf(link),
     href: eventPagePath(link.url),
     decks: [...decks.values()].sort(newestFirst),

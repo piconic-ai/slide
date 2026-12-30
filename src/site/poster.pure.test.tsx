@@ -2,7 +2,9 @@
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { expect, test } from 'vitest'
 import { Poster } from '@/components/Poster'
-import type { Poster as Gathered } from './home-posters'
+import { deckSlugSchema } from '../decks/deck-id'
+import { handleSchema } from '../share/handle'
+import { posterOf, type Poster as Gathered } from './home-posters'
 import { coverSizes, type PosterPlace } from './poster-shape'
 
 const poster: Gathered = {
@@ -12,17 +14,28 @@ const poster: Gathered = {
   slides: [
     {
       title: 'はじめての登壇',
+      speaker: 'Bob',
+      event: null,
       href: '/@bob/first',
       cover: { kind: 'deployment', id: '0f8fad5b-d9cb-469f-a165-70867728950e' },
       colours: 'mikan',
     },
     {
       title: 'Elsewhere',
+      speaker: null,
+      event: null,
       href: '/view/slides.example/a',
       cover: { kind: 'external-talk', id: 7 },
       colours: 'grape',
     },
-    { title: 'No picture', href: '/@bob/x', cover: null, colours: 'matcha' },
+    {
+      speaker: '@bob',
+      event: null,
+      title: 'No picture',
+      href: '/@bob/x',
+      cover: null,
+      colours: 'matcha',
+    },
   ],
 }
 const drawn = (place: PosterPlace, slides = poster.slides) => {
@@ -112,3 +125,44 @@ test('F44-AC41, F44-AC59: Given a poster, When it is drawn, Then the width of it
   ).toEqual(['mikan', 'grape', 'matcha'])
   expect(DomUtils.findAll((e) => 'style' in e.attribs, children)).toEqual([])
 })
+
+test.each([true, false])(
+  'F53-AC16: Given a gathering that is an event (%s) or only a link, When its poster is drawn, Then a cover carries who spoke, and the event where the page of the slide names one',
+  (isEvent) => {
+    const { slides } = posterOf({
+      title: poster.title,
+      href: poster.href,
+      isEvent,
+      decks: [
+        {
+          deckId: 'deck',
+          handle: handleSchema.parse('mio'),
+          authorName: 'みお',
+          slug: deckSlugSchema.parse('haiku'),
+          title: '俳句',
+          colours: null,
+          deploymentId: 'version',
+          coverPath: null,
+        },
+      ],
+      // A community lists these at an event, whatever else is gathered there.
+      talks: ['Nagi', ''].map((presenter, id) => ({
+        id,
+        presenter,
+        title: '短歌',
+        url: `https://slides.example/${id}`,
+      })),
+    })
+    const covers = drawn('first', slides).all('a').slice(1)
+    expect(
+      covers.map(({ attribs }) => [
+        attribs['data-speaker'],
+        attribs['data-event'],
+      ]),
+    ).toEqual([
+      ['みお', isEvent ? poster.title : undefined],
+      ['Nagi', poster.title],
+      [undefined, poster.title],
+    ])
+  },
+)

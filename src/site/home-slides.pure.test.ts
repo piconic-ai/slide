@@ -11,6 +11,8 @@ import {
 const slide = (at: number): HomeSlide => ({
   name: `Slide ${at}`,
   href: `/@bob/s${at}`,
+  speaker: 'Bob',
+  event: null,
   authorName: 'Bob',
   authorHref: '/@bob',
   handle: 'bob',

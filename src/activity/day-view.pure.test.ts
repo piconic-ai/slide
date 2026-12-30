@@ -21,6 +21,7 @@ const view = (
   const [day] = daysOf(all, parseActivityQuery({}))
   const shown = dayView(day!, {
     place: null,
+    presentedAt: new Map(),
     memos: false,
     lang: 'ja',
     now,
@@ -36,13 +37,20 @@ test.each([
   [[null, 12], 12],
   [[null], undefined],
 ])(
-  'F54-AC5: Given notes on the pages %j of a slide, When the day is shown, Then its cover leads to page %s and says how many there are',
+  'F54-AC5, F53-AC16: Given notes on the pages %j of a slide, When the day is shown, Then its cover leads to page %s and says how many there are, who spoke and where',
   (pages, first) => {
-    const { slides } = view({
-      notes: pages.map((page, n) =>
-        noteOn('talk', `2026-12-27 10:0${n}`, { page }),
-      ),
-    })
+    const { slides } = view(
+      {
+        notes: pages.map((page, n) =>
+          noteOn('talk', `2026-12-27 10:0${n}`, { page }),
+        ),
+      },
+      {
+        presentedAt: new Map([
+          ['talk', { url: 'https://event.example/', name: 'Meetup #1' }],
+        ]),
+      },
+    )
     expect(slides).toEqual([
       {
         key: 'noted:talk 2026-12-27 10:00',
@@ -52,6 +60,8 @@ test.each([
           // It opens with the notes in sight, in any tab of the browser.
           href: pathOf('talk', first) + '#notes',
           title: 'Title of talk',
+          speaker: '@speaker',
+          event: 'Meetup #1',
           cover: { kind: 'deployment', id: 'version-of-talk' },
           ownCover: false,
           previewPages: expect.any(Array),

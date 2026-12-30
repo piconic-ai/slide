@@ -47,7 +47,7 @@ export type LinkPageView = Readonly<{
   translation?: CommunityTitleTranslation
   path: string
   /** What the heading is made of: an event, or a link that is none. */
-  event: NamedEvent
+  event: NamedEvent & Readonly<{ id: number | null }>
   /** Where the page leads readers: the address's own page (F45-AC42). */
   source: string
   externalTalks: readonly Pick<
@@ -144,11 +144,16 @@ const overHeading = (view: LinkPageView, lang: Lang) => {
  */
 export function linkPageBody(view: LinkPageView, lang: Lang) {
   const heading = headingOf(view.event)
+  // What the slides of authors here name is an event of theirs, or only a link.
+  const event = view.event.id === null ? null : heading
+  const talks = view.talks.map((talk) => listedDeck(talk, event))
+  const externalTalks = view.externalTalks.map((talk) =>
+    listedTalk(talk, heading),
+  )
   const { translation } = view
-  const firstCover = [
-    ...view.talks.map(listedDeck),
-    ...view.externalTalks.map(listedTalk),
-  ].findIndex(({ cover }) => cover !== null)
+  const firstCover = [...talks, ...externalTalks].findIndex(
+    ({ cover }) => cover !== null,
+  )
   return (
     <>
       <div class="gathering">
@@ -165,7 +170,7 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
           <ul class="slide-list" aria-label={text[lang].talks}>
             {view.talks.map((talk, n) => (
               <SlideCard
-                slide={listedDeck(talk)}
+                slide={talks[n]!}
                 first={n === firstCover}
                 translation={
                   talk.deploymentId === null
@@ -191,7 +196,7 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
             ))}
             {view.externalTalks.map((talk, n) => (
               <SlideCard
-                slide={listedTalk(talk)}
+                slide={externalTalks[n]!}
                 first={view.talks.length + n === firstCover}
               >
                 {externalTalkMenu(talk, lang, view.path)}

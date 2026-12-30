@@ -46,6 +46,7 @@ function communityPoster(
   return (
     <Poster
       poster={posterOf({
+        isEvent: false,
         title: community.name,
         href: profilePath(community.handle),
         decks: list.talks.get(community.id) ?? [],

@@ -144,9 +144,10 @@ async function readGatherings(
       viewer,
     ),
   ])
-  return pages.map(({ key, at, title, href, external }) => ({
+  return pages.map(({ key, at, title, href, eventId, external }) => ({
     key,
     at,
+    isEvent: eventId !== null,
     title,
     href,
     ...gatheredSlides(hosted.get(key) ?? [], external, listed),

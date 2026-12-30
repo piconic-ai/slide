@@ -43,6 +43,8 @@ export function Poster(props: {
               href={slide.href}
               aria-label={slide.title}
               data-colours={slide.colours}
+              data-speaker={slide.speaker ?? undefined}
+              data-event={slide.event ?? undefined}
             >
               <span
                 className="slide-face"

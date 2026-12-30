@@ -2,7 +2,13 @@ import { and, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { z } from 'zod'
 import { notBlockedBy } from '../blocks/store'
-import { accounts, decks, deployments, externalSlides } from '../db/schema'
+import {
+  accounts,
+  decks,
+  deployments,
+  externalSlides,
+  profiles,
+} from '../db/schema'
 import { chosenColoursSchema } from '../decks/chosen-colours'
 import { deckSlugSchema } from '../decks/deck-id'
 import { notMutedBy } from '../mutes/store'
@@ -40,6 +46,7 @@ const gathered = z
     key: z.string(),
     deckId: z.string(),
     handle: handleSchema,
+    authorName: z.string().nullable(),
     slug: deckSlugSchema,
     title: z.string().nullable(),
     publishedAt: z.number(),
@@ -75,8 +82,9 @@ export async function gatheringSlides(
     SELECT DISTINCT m.key, ${decks.id} AS deckId, ${accounts.handle} AS handle, ${decks.slug} AS slug,
       ${listedTitle} AS title, ${listedSince} AS publishedAt, ${deployments.id} AS deploymentId,
       ${deployments.cover_path} AS coverPath, ${externalSlides.normalized_url} AS externalUrl,
-      ${decks.colours} AS colours
+      ${profiles.name} AS authorName, ${decks.colours} AS colours
     FROM members m JOIN related_links l ON l.id = m.id ${linkedDeck}
+    LEFT JOIN ${profiles} ON ${profiles.user_id} = ${accounts.user_id}
     WHERE ${and(isListed, notMutedBy(viewer), notBlockedBy(viewer))}
     ORDER BY publishedAt DESC, slug, deckId`)
   return Map.groupBy(gathered.array().parse(rows), ({ key }) => key)

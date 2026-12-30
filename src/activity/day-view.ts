@@ -19,6 +19,8 @@ const memoSchema = z.strictObject({
 const slideSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('open'),
+    speaker: z.string().nullable(),
+    event: z.string().nullable(),
     href: z.string(),
     title: z.string(),
     cover: z
@@ -84,12 +86,14 @@ export const showsMemos = ({ kind, words }: ActivityQuery) =>
   kind === 'notes' || words !== ''
 
 const openSlide = (
-  { title, cover, ownCover, previewPages }: ListedSlide,
+  { title, speaker, event, cover, ownCover, previewPages }: ListedSlide,
   href: string,
 ): DaySlideView['slide'] => ({
   kind: 'open',
   href,
   title,
+  speaker,
+  event,
   cover,
   ownCover,
   previewPages: [...previewPages],
@@ -101,22 +105,37 @@ const firstPage = (notes: readonly ListNote[]) => {
   return pages.length ? Math.min(...pages) : null
 }
 
+/** Where slides were presented, by their decks. */
+type Events = ReadonlyMap<string, PresentedAt>
+
 /** The slide of some notes: nothing of one that nobody can read (F54-AC14). */
-function notedSlide(notes: readonly [ListNote, ...ListNote[]]) {
-  const [{ slide, look }] = notes
+function notedSlide(
+  notes: readonly [ListNote, ...ListNote[]],
+  presentedAt: Events,
+) {
+  const [first] = notes
+  const { slide, look } = first
+  const event =
+    'deckId' in first ? (presentedAt.get(first.deckId)?.name ?? null) : null
   if (slide.kind === 'readable' && look.kind === 'open')
-    return openSlide(look.slide, notePath(slide, firstPage(notes)) + TO_NOTES)
+    return openSlide(
+      { ...look.slide, event },
+      notePath(slide, firstPage(notes)) + TO_NOTES,
+    )
   return slide.kind === 'gone'
     ? {
         kind: slide.kind,
         title: slide.title,
-        author:
-          ('deckId' in notes[0] && slide.author ? '@' : '') + slide.author,
+        author: ('deckId' in first && slide.author ? '@' : '') + slide.author,
       }
     : { kind: 'hidden' as const }
 }
 
-function slideView(shown: DaySlide, memos: boolean): DaySlideView {
+function slideView(
+  shown: DaySlide,
+  memos: boolean,
+  presentedAt: Events,
+): DaySlideView {
   if (shown.did !== 'noted') {
     const { deckId, slide } = shown.of
     return {
@@ -135,7 +154,7 @@ function slideView(shown: DaySlide, memos: boolean): DaySlideView {
       first.look.kind === 'open'
         ? first.look.slide.colours
         : coloursOf(groupKey(first)),
-    slide: notedSlide(notes),
+    slide: notedSlide(notes, presentedAt),
     under: memos
       ? {
           kind: 'memos',
@@ -160,11 +179,13 @@ export function dayView(
   day: Day,
   {
     place,
+    presentedAt,
     memos,
     lang,
     now,
   }: Readonly<{
     place: PresentedAt | null
+    presentedAt: Events
     memos: boolean
     lang: Lang
     /** In milliseconds. */
@@ -175,7 +196,7 @@ export function dayView(
     key: day.key,
     date: dayParts(lang, Date.parse(day.key + 'T12:00:00+09:00'), now),
     place: place && { name: place.name, href: eventPagePath(place.url) },
-    slides: day.slides.map((slide) => slideView(slide, memos)),
+    slides: day.slides.map((slide) => slideView(slide, memos, presentedAt)),
     follows: day.follows.map(followView),
   }
 }

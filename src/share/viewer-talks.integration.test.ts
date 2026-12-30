@@ -18,6 +18,7 @@ import {
 
 const talk = (slug: string, handle = 'owner'): Talk => ({
   deckId: slug,
+  authorName: null,
   handle: handleSchema.parse(handle),
   slug: deckSlugSchema.parse(slug),
   title: slug,
@@ -241,12 +242,16 @@ describe('the sections', () => {
     )
     expect(view.sameCommunity).toEqual([
       {
+        speaker: '@owner',
+        event: 'Kanagawa.pm #3',
         title: 'e0',
         href: '/@owner/e0',
         cover: { kind: 'deployment', id: 'd-e0' },
         colours: coloursOf('e0'),
       },
       {
+        speaker: '@owner',
+        event: 'Kanagawa.pm #3',
         title: 'e1',
         href: '/@owner/e1',
         cover: { kind: 'deployment', id: 'd-e1' },

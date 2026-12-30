@@ -10,6 +10,7 @@ import {
   decks,
   deployments,
   handles,
+  profiles,
 } from '../db/schema'
 import { notBlockedBy } from '../blocks/store'
 import type { CommunityTalk } from '../communities/community'
@@ -170,15 +171,13 @@ export async function listProfileCommunities(
     }))
 }
 
-export type ProfileCommunityTalk = Omit<
-  CommunityTalk,
-  'avatarUrl' | 'authorName'
->
+export type ProfileCommunityTalk = Omit<CommunityTalk, 'avatarUrl'>
 
 const talkRow = z.object({
   communityId: z.number().int(),
   deckId: z.string(),
   handle: handleSchema,
+  authorName: z.string().nullable(),
   slug: deckSlugSchema,
   title: z.string().nullable(),
   publishedAt: z.number().int(),
@@ -213,7 +212,7 @@ export async function listRecentCommunityTalks(
     notBlockedBy(query.viewer),
   )
   const rows = await drizzle(database).all(sql`
-    SELECT communityId, deckId, handle, slug, title, publishedAt,
+    SELECT communityId, deckId, handle, authorName, slug, title, publishedAt,
       deploymentId, coverPath, colours
     FROM (
       SELECT *, ROW_NUMBER() OVER (PARTITION BY communityId
@@ -221,12 +220,13 @@ export async function listRecentCommunityTalks(
       FROM (
         SELECT DISTINCT ${communities.id} AS communityId,
           ${decks.id} AS deckId, ${accounts.handle} AS handle,
-          ${decks.slug} AS slug, ${deployments.title} AS title,
+          ${profiles.name} AS authorName, ${decks.slug} AS slug, ${deployments.title} AS title,
           ${publishedAt} AS publishedAt, ${deployments.id} AS deploymentId,
           ${deployments.cover_path} AS coverPath, ${decks.colours} AS colours
         FROM ${communities}
         JOIN ${decks} ON ${deckInCommunity(communities.id)}
         JOIN ${accounts} ON ${accounts.user_id} = ${decks.owner_user_id}
+        LEFT JOIN ${profiles} ON ${profiles.user_id} = ${accounts.user_id}
         JOIN ${deployments} ON ${deployments.id} = ${decks.public_deployment_id}
           AND ${deployments.deck_id} = ${decks.id}
           AND ${deployments.state} = 'ready'

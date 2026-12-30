@@ -9,6 +9,10 @@ import { listedSlidePath, type ListedSource } from '../share/listed-source'
 /** A slide as a poster or a list shows it (DESIGN.md, "ポスター" and "一覧"). */
 export type ShownSlide = Readonly<{
   title: string
+  /** Who spoke, by the name that the page of the slide begins with; null for nobody. */
+  speaker: string | null
+  /** The event under that name there; null for none, or where the list does not know. */
+  event: string | null
   href: string
   /** What its small cover is made from; null for its title alone. */
   cover: CoverOf | null
@@ -19,6 +23,8 @@ export type ShownSlide = Readonly<{
 export type ShownDeck = Readonly<{
   deckId: string
   handle: Handle
+  /** The name its author chose; null before they chose one. */
+  authorName: string | null
   slug: DeckSlug
   title: string | null
   /** What its author chose, if anything. */
@@ -26,8 +32,13 @@ export type ShownDeck = Readonly<{
 }> &
   ListedSource
 
-export const shownDeck = (deck: ShownDeck): ShownSlide => ({
+export const shownDeck = (
+  deck: ShownDeck,
+  event: string | null = null,
+): ShownSlide => ({
   title: deck.title ?? deck.slug,
+  speaker: deck.authorName ?? `@${deck.handle}`,
+  event,
   href: listedSlidePath(deck),
   cover:
     deck.deploymentId === null
@@ -41,10 +52,21 @@ export const shownDeck = (deck: ShownDeck): ShownSlide => ({
 })
 
 /** What a community listed from another site. */
-export type ShownTalk = Readonly<{ id: number; title: string; url: string }>
+export type ShownTalk = Readonly<{
+  id: number
+  title: string
+  url: string
+  /** Empty for nobody. */
+  presenter: string
+}>
 
-export const shownTalk = (talk: ShownTalk): ShownSlide => ({
+export const shownTalk = (
+  talk: ShownTalk,
+  event: string | null = null,
+): ShownSlide => ({
   title: talk.title,
+  speaker: talk.presenter || null,
+  event,
   href: externalDocumentPath(talk.url),
   cover: { kind: 'external-talk', id: talk.id },
   colours: coloursOf(normalizedUrlOf(talk.url)),

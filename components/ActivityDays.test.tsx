@@ -29,6 +29,7 @@ const viewsOf = (deeds: Partial<Deeds>, memos: boolean) =>
   daysOf({ notes: [], slides: [], follows: [], ...deeds }, query).map((day) =>
     dayView(day, {
       place: { url: 'https://connpass.com/event/1/', name: 'Night #1' },
+      presentedAt: new Map(),
       memos,
       lang: 'en',
       now: at('2026-12-28 09:00') * 1000,

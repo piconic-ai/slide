@@ -30,6 +30,8 @@ export function SlideCard(props: {
         name={slide.title}
         coverUrl={null}
         small={{
+          speaker: slide.speaker,
+          event: slide.event,
           cover: slide.cover,
           own: slide.ownCover,
           sizes: LIST_COVER_SIZES,

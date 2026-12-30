@@ -1,6 +1,6 @@
 import { asc, eq, min, sql, type SQL } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
-import { events, relatedLinkEvents, relatedLinks } from '../db/schema'
+import { decks, events, relatedLinkEvents, relatedLinks } from '../db/schema'
 import { communityHref } from '../communities/community'
 import { listEventCommunities } from '../communities/event-communities-store'
 import { firstPublicTitle } from '../links/link-page-store'
@@ -88,6 +88,16 @@ async function presentedAtOf(
       .map(({ deckId, ...at }) => [deckId, at]),
   )
 }
+
+/** For a row of `decks` in a short list: the name of what `presentedAtOf` finds. */
+export const presentedAtName = sql<string | null>`(
+  SELECT name FROM (
+    SELECT l.position, coalesce(events.name, ${firstPublicTitle}) AS name
+    FROM related_links AS l
+    JOIN related_link_events AS e ON e.link_id = l.id
+    JOIN events ON events.id = e.event_id
+    WHERE l.deck_id = ${decks.id})
+  WHERE name IS NOT NULL ORDER BY position LIMIT 1)`
 
 /** The same of the decks of an author (F21-AC71). */
 export const listPresentedAt = (database: D1Database, authorUserId: string) =>

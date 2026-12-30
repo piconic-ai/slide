@@ -25,6 +25,9 @@ export const HOME_SLIDES_STEP = HOME_MORE_STEP - HOME_SLIDES_FIRST
 export type HomeSlide = Readonly<{
   name: string
   href: string
+  /** What its page begins with, as in `ShownSlide`. */
+  speaker: string | null
+  event: string | null
   authorName: string
   authorHref: string
   /** With the time it was published, the keys the list is sorted on. */

@@ -1,5 +1,6 @@
 import type { DeckSlug } from '../decks/deck-id'
 import { coloursOf, type SlideColours } from '../decks/slide-colours'
+import { headingOf } from '../links/link-heading'
 import type { ShownSlide } from '../site/shown-slide'
 import type { Handle } from './handle'
 import { sharePath } from './path'
@@ -16,6 +17,7 @@ export const EVENT_SECTION_FROM = 4
 export type Talk = Readonly<{
   deckId: string
   handle: Handle
+  authorName: string | null
   slug: DeckSlug
   title: string | null
   deploymentId: string
@@ -102,6 +104,11 @@ export function toViewerTalks(
   const sections = planTalkSections(read, shown)
   const slide = (talk: Talk): ShownSlide => ({
     title: talk.title ?? talk.slug,
+    speaker: talk.authorName ?? `@${talk.handle}`,
+    event:
+      read?.event && read.sameEvent.includes(talk)
+        ? headingOf(read.event)
+        : null,
     href: sharePath(talk.handle, talk.slug),
     cover: { kind: 'deployment', id: talk.deploymentId },
     colours: talk.colours ?? coloursOf(talk.deckId),

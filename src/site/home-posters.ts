@@ -23,6 +23,8 @@ export type GatheringAfter = Readonly<{
 export type Gathering = GatheringAfter &
   Readonly<{
     title: string
+    /** Whether it is one that the slides of authors here name, and no other link. */
+    isEvent: boolean
     href: string
     decks: readonly ShownDeck[]
     /** What a community listed from other sites. */
@@ -51,11 +53,19 @@ export type Posters = Readonly<{
 export const posterOf = ({
   title,
   href,
+  isEvent,
   decks,
   talks,
-}: Pick<Gathering, 'title' | 'href' | 'decks' | 'talks'>): Poster => ({
+}: Pick<
+  Gathering,
+  'title' | 'href' | 'isEvent' | 'decks' | 'talks'
+>): Poster => ({
   title,
   width: nameWidth(title),
   href,
-  slides: [...decks.map(shownDeck), ...talks.map(shownTalk)],
+  slides: [
+    ...decks.map((deck) => shownDeck(deck, isEvent ? title : null)),
+    // A community lists slides from elsewhere at one of its events.
+    ...talks.map((talk) => shownTalk(talk, title)),
+  ],
 })
