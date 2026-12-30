@@ -18,11 +18,11 @@ codename=${CODENAME:-$(. /etc/os-release && echo "$VERSION_CODENAME")}
 mirror=$(awk '$2 == "priority:1" { print $1; exit }' "$list")
 if [ -z "$mirror" ]; then
   echo "No first mirror in $list; left as it is."
-elif curl -sf --max-time 3 -o /dev/null \
+elif curl -sfL --max-time 3 -o /dev/null \
   "${mirror}dists/$codename/main/binary-amd64/Packages.gz"; then
   echo "$mirror is fast enough."
 else
   # Last, not gone: apt still has it when the others fail.
-  sudo sed -i.bak 's/priority:1$/priority:9/' "$list"
+  sudo sed -i.bak 's/priority:1[[:space:]]*$/priority:9/' "$list"
   echo "::notice::$mirror is slow; the other mirrors go first."
 fi

@@ -56,6 +56,11 @@ test('Given a first mirror that is slow, When it is tried, Then it goes last and
   expect(said).toContain(`${FIRST} is slow`)
 })
 
+test('Given a space after the place of a slow mirror, When it is tried, Then it still goes last', () => {
+  const { list } = choose(LIST.replace('priority:1', 'priority:1 '), SLOW)
+  expect(list).toBe(LIST.replace('priority:1', 'priority:9'))
+})
+
 test.each([
   ['no list', null],
   ['an empty list', ''],
