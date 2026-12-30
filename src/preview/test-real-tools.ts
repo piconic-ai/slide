@@ -28,7 +28,7 @@ import { parseInventoryStructure } from '../uploads/inventory'
 // Slides built by real tools, kept as they came out of the tool
 // (scripts/fixtures/tools/<tool>/, with the source and how to rebuild).
 // The viewer's page handling is checked on them, not on a hand-written
-// imitation of what a tool does (#694). The tests are in the
+// imitation of what a tool does (issue 694). The tests are in the
 // real-tools*.browser.test.ts files, one for each thing a reader does.
 export const TOOLS_DIR = 'scripts/fixtures/tools'
 
@@ -122,7 +122,7 @@ export const SURAIDO = [
 
 export const SLIDEV = [
   // `_redirects` is left out of the upload until the service takes a build
-  // with it as it is (#710); it is no part of what is checked here.
+  // with it as it is (issue 710); it is no part of what is checked here.
   { slug: 'slidev', dir: 'slidev', apart: ['_redirects'] },
 ]
 
