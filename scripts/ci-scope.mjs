@@ -33,7 +33,7 @@ const VIEWER = [
   // What the jobs run and build with: configs, dependencies, the workflow.
   /^[^/]*\.(?:json|jsonc|yaml|ts)$/,
   /^\.github\/workflows\/ci\.yml$/,
-  /^scripts\/(?:ci-scope|quarantine)[^/]*$/,
+  /^scripts\/(?:ci-scope|prefer-fast-mirror|quarantine)[^/]*$/,
 ]
 
 const isCode = (path) => TESTED_DOCUMENTS.includes(path) || !DOCUMENT.test(path)

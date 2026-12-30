@@ -100,7 +100,9 @@ jobs:
       - if: env.CODE == 'true' && matrix.shard == 1
         run: pnpm check:watcher-build
       - if: env.CODE == 'true' && matrix.shard != 'pure'
-        run: pnpm exec playwright install --with-deps chromium
+        run: |
+          scripts/prefer-fast-mirror.sh
+          pnpm exec playwright install --with-deps chromium
       - if: env.CODE == 'true' && matrix.shard == 'pure'
         run: >-
           pnpm test:coverage --config vitest.pure-coverage.config.ts --no-coverage.thresholds
@@ -212,7 +214,9 @@ jobs:
       - if: env.VIEWER == 'true'
         run: pnpm build
       - if: env.VIEWER == 'true'
-        run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+        run: |
+          scripts/prefer-fast-mirror.sh
+          pnpm exec playwright install --with-deps ${{ matrix.browser }}
       - if: env.VIEWER == 'true'
         run: |
           args=()
