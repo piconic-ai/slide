@@ -83,6 +83,7 @@ function mountViewer(target: NoticeText = 'title') {
     set textContent(value: string) {
       node.data = value
     },
+    dataset: {},
     style: { minHeight: '' },
     getBoundingClientRect: () => ({ top: 10, bottom: 50, height: 40 }),
     querySelectorAll: () => [{ firstChild: node, childNodes: [node] }],

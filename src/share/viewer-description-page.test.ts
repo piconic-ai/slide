@@ -65,39 +65,41 @@ async function paragraph(path: string, environment = env, cookie = '') {
   )
 }
 
-async function hold(path: string, environment = env, cookie = '') {
+/** Whether the page asks for a translation of it. It shows its own words either way. */
+async function asks(path: string, environment = env, cookie = '') {
   const element = await paragraph(path, environment, cookie)
   if (!element) throw new Error('Missing description')
   expect(DomUtils.textContent(element)).toBe(description)
-  return 'data-translation-hold' in element.attribs
+  expect(element.attribs).not.toHaveProperty('data-translation-hold')
+  return 'data-translatable' in element.attribs
 }
 
-test('F50-AC102 F50-AC121: Given an author who opted out, When an English reader opens the slides, Then the Japanese description is not held', async () => {
+test('F50-AC102 F50-AC121: Given an author who opted out, When an English reader opens the slides, Then no translation of the Japanese description is asked for', async () => {
   await setTranslationAllowed(db, OWNER_ID, false, 1)
   try {
-    expect(await hold('stars?lang=en')).toBe(false)
+    expect(await asks('stars?lang=en')).toBe(false)
   } finally {
     await setTranslationAllowed(db, OWNER_ID, true, 2)
   }
 })
 
-test('F50-AC102: Given a draft, When its author opens it in English, Then the Japanese description is not held', async () => {
-  expect(await hold('draft?lang=en', env, owner)).toBe(false)
+test('F50-AC102: Given a draft, When its author opens it in English, Then no translation of the Japanese description is asked for', async () => {
+  expect(await asks('draft?lang=en', env, owner)).toBe(false)
 })
 
-test('F50-AC102: Given no translation settings, When an English reader opens the slides, Then the Japanese description is not held', async () => {
+test('F50-AC102: Given no translation settings, When an English reader opens the slides, Then no translation of the Japanese description is asked for', async () => {
   const disabled = { ...env, TRANSLATION_LIMITS: undefined }
-  expect(await hold('stars?lang=en', disabled as unknown as Env)).toBe(false)
+  expect(await asks('stars?lang=en', disabled as unknown as Env)).toBe(false)
 })
 
-test('F50-AC101 F50-AC103: Given a Japanese description, When a Japanese reader opens the slides, Then the description is not held', async () => {
-  expect(await hold('stars?lang=ja')).toBe(false)
+test('F50-AC101 F50-AC103: Given a Japanese description, When a Japanese reader opens the slides, Then no translation of the description is asked for', async () => {
+  expect(await asks('stars?lang=ja')).toBe(false)
 })
 
-test('F50-AC101: Given an empty description, When an English reader opens the slides, Then there is no description to hold', async () => {
+test('F50-AC101: Given an empty description, When an English reader opens the slides, Then there is no description to translate', async () => {
   expect(await paragraph('empty?lang=en')).toBeNull()
 })
 
-test('F50-AC100 F50-AC111: Given a Japanese description and an English title, When an English reader opens the slides, Then the original description is held', async () => {
-  expect(await hold('stars?lang=en')).toBe(true)
+test('F50-AC100 F50-AC289: Given a Japanese description and an English title, When an English reader opens the slides, Then it is there in its own words and a translation is asked for', async () => {
+  expect(await asks('stars?lang=en')).toBe(true)
 })

@@ -3,7 +3,7 @@ import { hasArticleFrames } from '../articles/markdown'
 import type { ViewerArticle } from '../articles/viewer-article'
 import type { Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/receive-caps'
-import { descriptionHoldMark, holdsTitle } from './viewer-text-translation'
+import { asksForDescription, asksForTitle } from './viewer-text-translation'
 import type { NoticeText } from './viewer-translation-notice'
 
 export function noticeCandidates(
@@ -19,13 +19,13 @@ export function noticeCandidates(
 ): NoticeText[] {
   if (view.coverFace || !view.translation) return []
   const candidates: NoticeText[] = []
-  const holdTitle = holdsTitle(view, lang)
-  if (holdTitle) candidates.push('title')
-  if (descriptionHoldMark(view, lang) === '') candidates.push('description')
+  const asksTitle = asksForTitle(view, lang)
+  if (asksTitle) candidates.push('title')
+  if (asksForDescription(view, lang)) candidates.push('description')
   if (publicDeck && view.article?.status === 'published') {
     if (articleTranslation(view.article, lang, view.translation.caps))
       candidates.push('article')
-    if (holdTitle && hasArticleFrames(view.article.html))
+    if (asksTitle && hasArticleFrames(view.article.html))
       candidates.push('article-frame')
   }
   return candidates

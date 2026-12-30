@@ -84,9 +84,6 @@ test('F50-AC279 F50-AC226 F50-AC213: Given a textless first slide, When only the
     await page.locator('#deck[data-empty-reply]').waitFor({ state: 'attached' })
     const mark = translationMark(page)
     const title = page.locator('.viewer-title h1')
-    await page
-      .locator('.viewer-title h1:not([data-translation-hold])')
-      .waitFor()
     const position = () =>
       page.evaluate(() =>
         [

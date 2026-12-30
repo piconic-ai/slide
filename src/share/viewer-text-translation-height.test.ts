@@ -17,7 +17,7 @@ function setup(height: number) {
     textContent: '星空',
     style: { minHeight: '' },
     getBoundingClientRect: vi.fn(() => ({ height })),
-    removeAttribute() {},
+    dataset: {},
   }
   const viewer = {
     isConnected: true,

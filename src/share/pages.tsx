@@ -62,7 +62,7 @@ import { holdMark } from './viewer-translation-hold'
 import { noticeCandidates } from './viewer-translation-candidates'
 import type { KeptPages } from './kept-slides'
 import { comesTranslated, type KeptText } from './kept-text'
-import { descriptionHoldMark, holdsTitle } from './viewer-text-translation'
+import { asksForDescription, asksForTitle } from './viewer-text-translation'
 
 const text = messages({
   ja: {
@@ -655,7 +655,7 @@ const viewerHeading = (view: ViewerPageData, name: string, lang: Lang) => {
     <div class="viewer-title" id={SLIDE_TITLE}>
       <h1
         data-original={kept?.kind === 'translated' ? name : undefined}
-        data-translation-hold={!kept && holdsTitle(view, lang) ? '' : undefined}
+        data-translatable={!kept && asksForTitle(view, lang) ? '' : undefined}
       >
         {kept?.kind === 'translated' ? kept.text : name}
       </h1>
@@ -679,8 +679,8 @@ const viewerWords = (
           data-original={
             kept?.kind === 'translated' ? view.description : undefined
           }
-          data-translation-hold={
-            kept ? undefined : descriptionHoldMark(view, lang)
+          data-translatable={
+            !kept && asksForDescription(view, lang) ? '' : undefined
           }
         >
           {kept?.kind === 'translated' ? kept.text : view.description}

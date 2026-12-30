@@ -23,13 +23,12 @@ test('F50-AC285, F50-AC116, F50-AC117: Given a page that came with a translated 
     dataset: { original: title },
     style: { minHeight: '' },
     getBoundingClientRect: () => ({ height: 40 }),
-    removeAttribute() {},
   }
   const viewer = {
     isConnected: true,
     contains: (node: unknown) => node === heading,
     querySelector: (selector: string) =>
-      selector === '.viewer-title h1[data-original]' ? heading : null,
+      selector.startsWith('.viewer-title h1') ? heading : null,
   } as unknown as Element
   const missing: string[] = []
   const stop = watchViewerText(viewer, {

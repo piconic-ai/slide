@@ -112,7 +112,7 @@ async function read(
     return {
       text: DomUtils.textContent(element),
       original: element.attribs['data-original'],
-      held: 'data-translation-hold' in element.attribs,
+      asks: 'data-translatable' in element.attribs,
     }
   }
   const mark = DomUtils.findOne(
@@ -144,27 +144,27 @@ test('F50-AC285, F50-AC286: Given a title and a description whose translations a
   expect(heading).toEqual({
     text: 'Watching <i>stars</i> & notes',
     original: title,
-    held: false,
+    asks: false,
   })
   expect(summary).toEqual({
     text: 'Winter constellations.',
     original: description,
-    held: false,
+    asks: false,
   })
   expect(head).toContain('星空の')
   expect(head).not.toContain('Watching')
   expect(head).not.toContain('Winter')
 })
 
-test('F50-AC287: Given a title that cannot be translated and a description that nobody asked about, When the page is opened, Then the title is there at once in its own words, and the description waits as before', async () => {
+test('F50-AC287, F50-AC289: Given a title that cannot be translated and a description that nobody asked about, When the page is opened, Then both are there in their own words, and only the description is asked for', async () => {
   await keep(title, { kind: 'untranslatable' })
   const { heading, summary, isMarked } = await read(english)
   expect(isMarked).toBe(false)
-  expect(heading).toEqual({ text: title, original: undefined, held: false })
+  expect(heading).toEqual({ text: title, original: undefined, asks: false })
   expect(summary).toEqual({
     text: description,
     original: undefined,
-    held: true,
+    asks: true,
   })
 })
 
@@ -184,7 +184,7 @@ test('F50-AC287: Given a title that cannot be translated, When somebody opens th
   expect((await read({})).heading).toEqual({
     text: code,
     original: undefined,
-    held: false,
+    asks: false,
   })
   await orm
     .update(deployments)
@@ -239,10 +239,10 @@ test('F50-AC286, F50-AC288: Given a kept translation, When somebody asks for the
     .where(eq(deployments.deck_id, 'talk'))
 })
 
-test('F50-AC102: Given a kept translation, When its author stops translation, or it is not set up, Then the page has the words of the author and waits for nothing', async () => {
+test('F50-AC102: Given a kept translation, When its author stops translation, or it is not set up, Then the page has the words of the author and asks for nothing', async () => {
   await keep(title, said('Watching stars'))
   await setTranslationAllowed(db, OWNER_ID, false, 1)
-  const own = { text: title, original: undefined, held: false }
+  const own = { text: title, original: undefined, asks: false }
   expect((await read(english)).heading).toEqual(own)
   await setTranslationAllowed(db, OWNER_ID, true, 2)
   expect((await read(english)).heading.text).toBe('Watching stars')

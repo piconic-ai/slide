@@ -9,7 +9,6 @@ import {
   openReading,
   readingTranslationTests,
 } from './test-reading-translation'
-import { HOLD_ATTRIBUTE } from './viewer-translation-hold'
 
 const { seedSlides, withReader } = await readingTranslationTests(
   server,
@@ -25,8 +24,8 @@ beforeAll(async () => {
   await seedSlides('winter', original, 4)
 })
 
-// Catch a visible original on the first open frame and transient shifts that
-// comparing just the final rectangles would miss.
+// Catch a title that is away for a frame and transient shifts that comparing
+// just the final rectangles would miss.
 function watchHeader() {
   const header = document.querySelector('.reading-header')!
   const title = header.querySelector('.reading-title')!
@@ -86,7 +85,7 @@ async function reopenReading(page: Page) {
   await page.locator('.reading-screen').waitFor({ state: 'visible' })
 }
 
-test('F50-AC97 F50-AC111 F50-AC115 F50-AC116 F50-AC117 F50-AC118 F50-AC119 F49-AC60 F49-AC61 F49-AC62 F49-AC64 F49-AC66: Given a delayed long title, When opening vertical reading and switching twice across views, Then one answer appears without a flash and the single-line header stays fixed', () =>
+test('F50-AC115 F50-AC116 F50-AC117 F50-AC118 F50-AC119 F50-AC290 F49-AC60 F49-AC61 F49-AC62 F49-AC64 F49-AC66: Given a delayed long title, When opening vertical reading and switching twice across views, Then every frame has the title, in its own words until the one answer replaces it, and the single-line header stays fixed', () =>
   withReader('start', async (page, model) => {
     await page.clock.install()
     model.open()
@@ -106,14 +105,17 @@ test('F50-AC97 F50-AC111 F50-AC115 F50-AC116 F50-AC117 F50-AC118 F50-AC119 F49-A
     const samples = () => probe.evaluate((read) => read())
     const lastVisible = async () => (await samples()).visible.at(-1)
     await openReading(page, 4)
-    await page.clock.runFor(2000)
-    const waiting = await samples()
-    expect(waiting.paints).toBeGreaterThan(0)
-    expect(waiting.visible).toEqual([])
+    await expect.poll(lastVisible).toBe(original)
+    await page.clock.runFor(5000)
     gate.resolve()
     await titles(page, translated)
     await expect.poll(lastVisible).toBe(translated)
-    expect(new Set((await samples()).visible)).toEqual(new Set([translated]))
+    const { paints, visible } = await samples()
+    expect(visible).toHaveLength(paints)
+    expect(visible.filter((text, i) => text !== visible[i - 1])).toEqual([
+      original,
+      translated,
+    ])
     const title = page.locator('.reading-title')
     expect(
       await title.evaluate((el) => {
@@ -152,76 +154,18 @@ test('F50-AC97 F50-AC111 F50-AC115 F50-AC116 F50-AC117 F50-AC118 F50-AC119 F49-A
     expect(requests).toEqual([[original]])
   }))
 
-async function pendingTitle(page: Page) {
-  const gate = Promise.withResolvers<'success' | 'failure'>()
-  const requests: string[][] = []
-  await page.route('**/api/public/translations/**', async (route) => {
-    const { texts } = route.request().postDataJSON()
-    if (!texts.includes(original)) return route.fallback()
-    requests.push(texts)
-    if ((await gate.promise) === 'failure') return route.abort()
-    await route.fulfill({ json: { translated: true, texts: [translated] } })
-  })
-  await page.goto(TEST_ORIGIN + '/@owner/winter?lang=en')
-  await stylesApplied(page)
-  await expect.poll(() => requests.length).toBe(1)
-  return { answer: gate.resolve, requests }
-}
-
-test('F50-AC97 F50-AC114: Given a held title and a changed tab title, When the request fails and only the hold is removed, Then the header shows the original before four seconds', () =>
+test('F50-AC116 F50-AC117 F50-AC118 F50-AC290: Given a translated title, When Show original is chosen in fullscreen and automatic translation resumes in vertical reading, Then the header restores the cached translation without another title request', () =>
   withReader('start', async (page, model) => {
     model.open()
-    await page.clock.install({ time: 0 })
-    await page.clock.pauseAt(new Date(60_000))
-    const { answer } = await pendingTitle(page)
-    const heading = page.locator('.viewer-title h1')
-    // The CSS timeline runs independently of the Playwright clock.
-    await heading.evaluate((el) => {
-      for (const animation of el.getAnimations()) animation.pause()
+    const requests: string[][] = []
+    await page.route('**/api/public/translations/**', async (route) => {
+      const { texts } = route.request().postDataJSON()
+      if (!texts.includes(original)) return route.fallback()
+      requests.push(texts)
+      await route.fulfill({ json: { translated: true, texts: [translated] } })
     })
-    await reopenReading(page)
-    const title = page.locator('.reading-title')
-    expect(await title.isVisible()).toBe(false)
-    // A stale tab prevents even a same-text assignment from replacing the
-    // heading's text node and delivering a childList notification.
-    const sameNode = await heading.evaluateHandle((el) => {
-      document.title = 'Another tab title'
-      const first = el.firstChild
-      return () => el.firstChild === first
-    })
-    answer('failure')
-    await expect.poll(() => heading.getAttribute(HOLD_ATTRIBUTE)).toBeNull()
-    expect(await sameNode.evaluate((check) => check())).toBe(true)
-    expect(await title.isVisible()).toBe(true)
-    expect(await title.textContent()).toBe(original)
-  }))
-
-test('F50-AC97 F50-AC112 F50-AC113: Given a pending title past four seconds, When vertical reading opens and the answer arrives late, Then the original is visible from the first frame and changes to the translation without hiding', () =>
-  withReader('start', async (page, model) => {
-    model.open()
-    await page.clock.install()
-    const { answer } = await pendingTitle(page)
-    const heading = page.locator('.viewer-title h1')
-    expect(await heading.getAttribute(HOLD_ATTRIBUTE)).not.toBeNull()
-    await page.clock.runFor(4001)
-    expect(await heading.getAttribute(HOLD_ATTRIBUTE)).toBeNull()
-    const probe = await page.evaluateHandle(watchHeader)
-    const samples = () => probe.evaluate((read) => read())
-    const lastVisible = async () => (await samples()).visible.at(-1)
-    await reopenReading(page)
-    await expect.poll(lastVisible).toBe(original)
-    answer('success')
-    await titles(page, translated)
-    await expect.poll(lastVisible).toBe(translated)
-    const { paints, visible } = await samples()
-    expect(visible).toHaveLength(paints)
-  }))
-
-test('F50-AC97 F50-AC116 F50-AC117 F50-AC118: Given a translated title, When Show original is chosen in fullscreen and automatic translation resumes in vertical reading, Then the header restores the cached translation without another title request', () =>
-  withReader('start', async (page, model) => {
-    model.open()
-    const { answer, requests } = await pendingTitle(page)
-    answer('success')
+    await page.goto(TEST_ORIGIN + '/@owner/winter?lang=en')
+    await stylesApplied(page)
     await titles(page, translated)
     const slide = page.frameLocator('iframe#deck').locator('svg.current h1')
     await expect.poll(() => slide.textContent()).toBe(english(1))

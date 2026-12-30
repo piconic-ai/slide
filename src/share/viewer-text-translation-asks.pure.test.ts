@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { holdsTitle } from './viewer-text-translation'
+import { asksForTitle } from './viewer-text-translation'
 
 const view = {
   coverFace: null,
@@ -9,8 +9,8 @@ const view = {
   },
 }
 
-test('F50-AC103: Given a Japanese title at the limit, When opening in English, Then the title is held', () => {
-  expect(holdsTitle(view, 'en')).toBe(true)
+test('F50-AC103: Given a Japanese title at the limit, When opening in English, Then a translation of it is worth asking for', () => {
+  expect(asksForTitle(view, 'en')).toBe(true)
 })
 
 test.each([
@@ -23,8 +23,8 @@ test.each([
   },
   { reason: 'a title over the limit', change: { title: '星空へ' } },
 ])(
-  'F50-AC98 F50-AC102 F50-AC103: Given $reason, When opening in English, Then the title is not held',
+  'F50-AC98 F50-AC102 F50-AC103: Given $reason, When opening in English, Then no translation of the title is asked for',
   ({ change }) => {
-    expect(holdsTitle({ ...view, ...change }, 'en')).toBe(false)
+    expect(asksForTitle({ ...view, ...change }, 'en')).toBe(false)
   },
 )
