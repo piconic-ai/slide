@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import {
   chmodSync,
+  existsSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -10,9 +11,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 
-const SLOW = 28 // curl's own code for a time limit that was reached
-const FIRST = 'http://first.example/ubuntu/'
-const LIST = `${FIRST}\tpriority:1\nhttps://second.example/ubuntu/\tpriority:2\n`
+const TIMED_OUT = 124 // what `timeout` ends with
+const LIST =
+  'http://first.example/ubuntu/\tpriority:1\nhttps://second.example/ubuntu/\tpriority:2\n'
+const LAST = LIST.replace('priority:1', 'priority:9')
+// As Playwright 1.64.1 tells it.
+const MISSING =
+  'Missing system dependencies (2):\n  fonts-unifont\n  libpango-1.0-0'
 
 let dir
 beforeEach(() => {
@@ -20,54 +25,63 @@ beforeEach(() => {
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
-/** Runs the script with a curl that ends as told, and gives what it did. */
-function choose(list, curlExit) {
+const read = (name) =>
+  existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8') : null
+
+/** Runs the script where fetching ends as told, and gives what it did. */
+function choose({ list = LIST, missing = MISSING, ends = 0 }) {
   const command = (name, body) => {
     writeFileSync(join(dir, name), `#!/bin/sh\n${body}\n`)
     chmodSync(join(dir, name), 0o755)
   }
-  command('curl', `echo "$@" > "${dir}/asked"; exit ${curlExit}`)
+  writeFileSync(join(dir, 'missing.txt'), missing)
+  command(
+    'pnpm',
+    `echo "$@" > "${dir}/asked"; cat "${dir}/missing.txt"; exit 1`,
+  )
   command('sudo', 'exec "$@"')
-  const path = join(dir, 'list.txt')
-  if (list !== null) writeFileSync(path, list)
-  const said = execFileSync('scripts/prefer-fast-mirror.sh', [path], {
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      PATH: `${dir}:${process.env.PATH}`,
-      CODENAME: 'resolute',
-    },
+  command('timeout', `echo "$@" > "${dir}/fetched"; exit ${ends}`)
+  if (list !== null) writeFileSync(join(dir, 'list'), list)
+  execFileSync('scripts/prefer-fast-mirror.sh', ['webkit', join(dir, 'list')], {
+    env: { ...process.env, PATH: `${dir}:${process.env.PATH}` },
+    stdio: 'pipe',
   })
-  return { said, list: list === null ? null : readFileSync(path, 'utf8') }
+  return { list: read('list'), fetched: read('fetched'), asked: read('asked') }
 }
 
-test('Given a first mirror that answers in time, When it is tried, Then the list stays as it is', () => {
-  expect(choose(LIST, 0).list).toBe(LIST)
-  const asked = readFileSync(join(dir, 'asked'), 'utf8')
-  expect(asked).toContain(
-    `${FIRST}dists/resolute/main/binary-amd64/Packages.gz`,
-  )
-  expect(asked).toContain('--max-time 3')
-})
-
-test('Given a first mirror that is slow, When it is tried, Then it goes last and the others keep their places', () => {
-  const { said, list } = choose(LIST, SLOW)
-  expect(list).toBe(LIST.replace('priority:1', 'priority:9'))
-  expect(said).toContain(`${FIRST} is slow`)
-})
-
-test('Given a space after the place of a slow mirror, When it is tried, Then it still goes last', () => {
-  const { list } = choose(LIST.replace('priority:1', 'priority:1 '), SLOW)
-  expect(list).toBe(LIST.replace('priority:1', 'priority:9'))
+test('Given packages that come in time, When they are fetched, Then the mirrors keep their places and nothing is installed', () => {
+  const { list, fetched, asked } = choose({})
+  expect(list).toBe(LIST)
+  expect(asked).toContain('install-deps --dry-run webkit')
+  expect(fetched).toContain('--download-only')
+  expect(fetched).toMatch(/ fonts-unifont libpango-1\.0-0\n$/)
 })
 
 test.each([
-  ['no list', null],
-  ['an empty list', ''],
-  ['a list without places', `${FIRST}\n`],
+  ['are cut off by the limit', TIMED_OUT],
+  ['cannot be fetched', 100],
 ])(
-  'Given %s, When the script runs, Then it changes nothing and does not fail',
-  (_name, list) => {
-    expect(choose(list, SLOW).list).toBe(list)
+  'Given packages that %s, When they are fetched, Then the first mirror goes last and the others keep their places',
+  (_name, ends) => {
+    expect(choose({ ends }).list).toBe(LAST)
+  },
+)
+
+test('Given a space after the place of the first mirror, When it is slow, Then it still goes last', () => {
+  const list = LIST.replace('priority:1', 'priority:1 ')
+  expect(choose({ list, ends: TIMED_OUT }).list).toBe(LAST)
+})
+
+test.each([
+  ['no list', { list: null }],
+  ['an empty list', { list: '' }],
+  ['a list without places', { list: 'http://first.example/ubuntu/\n' }],
+  ['no package that is missing', { missing: '' }],
+])(
+  'Given %s, When the script runs, Then it fetches nothing, changes nothing and does not fail',
+  (_name, given) => {
+    const did = choose({ ...given, ends: TIMED_OUT })
+    expect(did.fetched).toBeNull()
+    expect(did.list).toBe(given.list === undefined ? LIST : given.list)
   },
 )
