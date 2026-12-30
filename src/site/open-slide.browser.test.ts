@@ -388,6 +388,14 @@ test('F53-AC18, F53-AC19: Given lists in another language than the titles in the
       .evaluate((cover) => {
         ;(cover as HTMLImageElement).hidden = true
       })
+    // What stands for the slides on their page goes once their frame has loaded, so
+    // it is written down as it comes.
+    await page.addInitScript(() => {
+      new MutationObserver(() => {
+        const cover = document.querySelector('.stage > .opened-cover')
+        if (cover) Object.assign(window, { covered: cover.textContent })
+      }).observe(document, { childList: true, subtree: true })
+    })
     const { rest, shown } = await pressed(page)
     expect(shown).toEqual([0, words])
     late.resolve()
@@ -403,9 +411,9 @@ test('F53-AC18, F53-AC19: Given lists in another language than the titles in the
         .evaluate((h1) => h1.checkVisibility({ checkOpacity: true })),
     ).toBe(true)
     near(rest.around[title]!.at, there.around[title]!.at, 'the title')
-    // Until the slides are there, which never come here.
-    const cover = page.locator('.stage > .opened-cover')
-    expect(await cover.textContent()).toBe(words)
+    expect(await page.evaluate(() => Reflect.get(window, 'covered'))).toBe(
+      words,
+    )
     await page.context().close()
   }
 })
