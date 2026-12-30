@@ -76,6 +76,9 @@ export default mergeConfig(
           // The GitHub calls around flaky-watch.mjs, whose logic is tested there.
           // It runs only in the Flaky watch workflow, against the real repository.
           '**/scripts/flaky-watch-run.mjs',
+          // The command line around ci-scope.mjs; scripts/ci-scope.test.mjs runs it
+          // as a child process.
+          '**/scripts/ci-scope-run.mjs',
           // The command line around er-generate.mjs; its logic is tested there.
           '**/scripts/db-er.mjs',
           // The command line around db-export-plan.mjs, run as a child process

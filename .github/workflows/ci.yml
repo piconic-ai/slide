@@ -16,16 +16,17 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Whether a pull request changes anything the tests, the build or the
-  # complexity check look at. A pull request that changes only documents
-  # skips them; pushes to main always run everything, since deploys check
-  # main's latest run. Two documents are read by tests and count as code.
+  # What a pull request has to be checked for (scripts/ci-scope.mjs). One that
+  # changes only documents skips the tests, the build and the complexity
+  # check; one that does not reach the viewer skips Firefox and WebKit. Pushes
+  # to main always run everything, since deploys check main's latest run.
   changes:
     name: Changed files
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       code: ${{ steps.classify.outputs.code }}
+      viewer: ${{ steps.classify.outputs.viewer }}
     steps:
       - uses: actions/checkout@v7.0.1
         if: github.event_name == 'pull_request'
@@ -36,25 +37,15 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
         run: |
-          code=true
+          scope=$(printf 'code=true\nviewer=true')
           if [ "$EVENT" = pull_request ]; then
             # The merge commit's first parent is the base it is tested on.
             # A failing diff stops the step, so it never reads as documents.
             # Without renames, a moved file lists its old path as well.
-            files=$(git diff --name-only --no-renames HEAD^1 HEAD)
-            test -n "$files"
-            code=false
-            while IFS= read -r file; do
-              case "$file" in
-                docs/dev/er-diagram.md | docs/dev/deploy.md) code=true ;;
-                docs/*.md | docs/*.canvas | .agents/*.md) ;;
-                */*) code=true ;;
-                *.md) ;;
-                *) code=true ;;
-              esac
-            done <<< "$files"
+            files=$(git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD)
+            scope=$(node scripts/ci-scope-run.mjs <<< "$files")
           fi
-          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+          echo "$scope" | tee -a "$GITHUB_OUTPUT"
   actions-lock:
     name: Workflow lockfile
     runs-on: ubuntu-latest
@@ -70,7 +61,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
   tests:
-    name: ${{ matrix.shard == 'pure' && 'Pure tests' || format('Tests (non-pure shard {0}/6)', matrix.shard) }}
+    name: ${{ matrix.shard == 'pure' && 'Pure tests' || format('Tests (non-pure shard {0}/12)', matrix.shard) }}
     needs: changes
     # Skipped step by step, not as a job: a skipped matrix job is shown
     # under its unexpanded name.
@@ -81,7 +72,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [pure, 1, 2, 3, 4, 5, 6]
+        shard: [pure, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - if: env.CODE == 'true'
         uses: actions/checkout@v7.0.1
@@ -122,7 +113,7 @@ jobs:
           pattern=$(node scripts/quarantine-run.mjs exclude chromium)
           if [ -n "$pattern" ]; then args=(--testNamePattern "$pattern"); fi
           pnpm test:non-pure --coverage --no-coverage.thresholds \
-            --shard=${{ matrix.shard }}/6 \
+            --shard=${{ matrix.shard }}/12 \
             --reporter=default --reporter=./scripts/slow-test-reporter.mjs --reporter=blob --outputFile.blob=vitest-reports/shard-${{ matrix.shard }}.json \
             "${args[@]}"
       # Runs even when the blocking step failed, so a quarantined test is
@@ -179,7 +170,7 @@ jobs:
       - name: Check combined coverage
         if: env.CODE == 'true'
         run: |
-          for shard in pure 1 2 3 4 5 6; do
+          for shard in pure {1..12}; do
             test -s "vitest-reports/shard-${shard}.json"
           done
           # The shards already warned about slow tests; do not repeat it here.
@@ -193,7 +184,7 @@ jobs:
     # Skipped step by step, not as a job: a skipped matrix job is shown
     # under its unexpanded name.
     env:
-      CODE: ${{ needs.changes.outputs.code }}
+      VIEWER: ${{ needs.changes.outputs.viewer }}
     runs-on: ubuntu-latest
     # WebKit needs well over a hundred system packages, and on a slow
     # package mirror installing them alone has taken more than 15 minutes.
@@ -203,24 +194,26 @@ jobs:
       matrix:
         browser: [webkit, firefox]
     steps:
-      - if: env.CODE == 'true'
+      - if: env.VIEWER != 'true'
+        run: echo "Nothing the viewer is made of changed; main runs this after the merge."
+      - if: env.VIEWER == 'true'
         uses: actions/checkout@v7.0.1
-      - if: env.CODE == 'true'
+      - if: env.VIEWER == 'true'
         uses: pnpm/action-setup@v6.1.1
         with:
           version: 12.16.1
-      - if: env.CODE == 'true'
+      - if: env.VIEWER == 'true'
         uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           cache: pnpm
-      - if: env.CODE == 'true'
+      - if: env.VIEWER == 'true'
         run: pnpm install --frozen-lockfile
-      - if: env.CODE == 'true'
+      - if: env.VIEWER == 'true'
         run: pnpm build
-      - if: env.CODE == 'true'
+      - if: env.VIEWER == 'true'
         run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
-      - if: env.CODE == 'true'
+      - if: env.VIEWER == 'true'
         run: |
           args=()
           pattern=$(node scripts/quarantine-run.mjs exclude "$BROWSER")
@@ -230,7 +223,7 @@ jobs:
         env:
           BROWSER: ${{ matrix.browser }}
       - id: quarantined
-        if: ${{ !cancelled() && env.CODE == 'true' }}
+        if: ${{ !cancelled() && env.VIEWER == 'true' }}
         continue-on-error: true
         run: node scripts/quarantine-run.mjs run "$BROWSER"
         env:
