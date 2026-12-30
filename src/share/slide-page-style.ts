@@ -75,6 +75,11 @@ export const slidePageStyle = html`<style>
   :is(body:has(> main .slide-page), .opening) {
     --page-edge: max(var(--pad), calc(50vw - 2.04 * (100svh - 196px) + 200px));
   }
+  /* On a disc, a blue outline of the focus is not seen: its contrast with the twelve
+     colours is 2.2 at most. That of a black one is 5 and more (F03-AC294). */
+  body:has(> main .slide-page) {
+    --ring: var(--foreground);
+  }
   /* The author's disc goes on under the header. */
   :is(body:has(> main .slide-page), .opening) > .site-header {
     padding-inline: var(--page-edge);

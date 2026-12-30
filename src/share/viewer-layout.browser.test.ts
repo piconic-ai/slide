@@ -16,6 +16,7 @@ import server from '../app/routes'
 import { eq } from 'drizzle-orm'
 import { deckColours } from '../decks/chosen-colours'
 import { slideColours } from '../site/design-tokens'
+import { rgb } from '../site/test-rgb'
 import { keepArticle } from '../articles/store'
 import { citations, deployments, uploadFiles } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
@@ -288,8 +289,6 @@ const discs = (page: Page) =>
       }
     })
   })
-const rgb = (hex: string) =>
-  `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`
 const near = (one: number, other: number) =>
   expect(Math.abs(one - other), `${one} and ${other}`).toBeLessThan(1)
 
@@ -331,7 +330,7 @@ test.each([
   30_000,
 )
 
-test('F03-AC271: Given a wide screen, also one that is low for its width, When the viewer opens, Then the author stands on the left disc with the “+” on their face, the event under their name and the marks under that, the right disc has nothing but the note, and full screen ends the row of pages', async () => {
+test('F03-AC271, F03-AC294: Given a wide screen, also one that is low for its width, When the viewer opens, Then the author stands on the left disc with the “+” on their face, the event under their name and the marks under that, the right disc has nothing but the note, full screen ends the row of pages, and the outline of the focus is black', async () => {
   const page = await openViewer('/@owner/talk')
   const s = await box(slide(page))
   const face = await box(author(page).locator('.author-face'))
@@ -376,6 +375,21 @@ test('F03-AC271: Given a wide screen, also one that is low for its width, When t
   const full = await box(page.getByRole('button', { name: '全画面' }))
   near(full.x + full.width, row.x + row.width)
   near(row.x + row.width, s.x + s.width)
+  // The outline of the focus is black, to be seen on a disc of any colour.
+  await page.keyboard.press('Tab')
+  for (const part of [
+    page.locator('.site-header .brand'),
+    event(page),
+    page.getByRole('button', { name: '全画面' }),
+  ]) {
+    await part.focus()
+    expect(
+      await part.evaluate((focused) => {
+        const { outlineStyle, outlineColor } = getComputedStyle(focused)
+        return [outlineStyle, outlineColor]
+      }),
+    ).toEqual(['solid', 'rgb(0, 0, 0)'])
+  }
   // A mark is never filled, also under the pointer.
   await page.getByRole('button', { name: '全画面' }).hover()
   expect(
@@ -383,7 +397,7 @@ test('F03-AC271: Given a wide screen, also one that is low for its width, When t
       .getByRole('button', { name: '全画面' })
       .evaluate((mark) => getComputedStyle(mark).backgroundColor),
   ).toBe('rgba(0, 0, 0, 0)')
-  // What is written on a disc may be white, so all of it has to be there.
+  // All that is written on the disc stays on it.
   const written = [
     page.locator('.brand svg'),
     author(page).locator('.author-face'),

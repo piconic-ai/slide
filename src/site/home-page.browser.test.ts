@@ -27,7 +27,9 @@ import {
 import { openTestBrowser } from '../test-open-browser'
 import { facesLoaded } from '../test-page-ready'
 import { getPlatformProxy } from '../test-platform'
+import { slideColours } from './design-tokens'
 import { POSTER_SIZES, posterSize } from './poster-shape'
+import { rgb } from './test-rgb'
 
 // The page is public/index.html from `pnpm build`; CI builds before testing.
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -630,7 +632,9 @@ test('F44-AC59, F52-AC5: Given a poster, When a cover is pointed at or reached b
     false,
     false,
   ])
-  expect(new Set(pointed[1]!.shown).size).toBe(1)
+  const own = await slides.nth(1).getAttribute('data-colours')
+  const colour = Object.entries(slideColours).find(([name]) => name === own)![1]
+  expect(pointed[1]!.shown).toEqual([rgb(colour), rgb(colour)])
   // They reach over the corners of its neighbours, which are pressed all the same.
   for (const [n, x, y] of [
     [0, -3, 3],
