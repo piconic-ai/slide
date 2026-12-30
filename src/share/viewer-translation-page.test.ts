@@ -89,6 +89,18 @@ test('F50-AC277: Given the same slides, When a reader opens them in Japanese, Th
   expect(button?.attribs['aria-label']).toBe('自動翻訳')
 })
 
+test('F03-AC290: Given Japanese slides, When they are opened, Then the picture of their first page is there meanwhile, unless they are held back until they are in English', async () => {
+  const has = async (lang: string, environment = env) =>
+    (await view(`/@owner/nihongo?lang=${lang}`, environment)).includes(
+      'first-picture',
+    )
+  expect(await has('ja')).toBe(true)
+  expect(await has('en')).toBe(false)
+  // Translated piece by piece they are seen in their own words first.
+  const streaming = { ...env, TRANSLATION_STREAM: 'on' } as unknown as Env
+  expect(await has('en', streaming)).toBe(true)
+})
+
 test('Given no TRANSLATION_LIMITS, When a reader opens public slides, Then the page holds no translation mark', async () => {
   const page = await view('/@owner/talk', {
     ...env,

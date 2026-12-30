@@ -599,6 +599,8 @@ test('F53-AC1, F53-AC4: Given a slide opened from a list whose slides say their 
   await page.locator('main .slide-page').waitFor()
   await stylesApplied(page)
   const shown = page.locator('.stage > .opened-cover')
+  // There is one of them, not the picture of the first page as well (F03-AC290).
+  expect(await page.locator('.first-picture').isVisible()).toBe(false)
   // It was there from the first picture that could show the frame.
   expect(
     await page.evaluate(() => (window as { covered?: boolean }).covered),
@@ -633,6 +635,59 @@ test('F53-AC1, F53-AC4: Given a slide opened from a list whose slides say their 
     expect(await shown.count()).toBe(0)
   }
   await page.context().close()
+})
+
+test('F03-AC290: Given late slides that were not opened from a list, When their first page is opened, Then its picture stands in their place until they are drawn, however long after their frame has loaded', async () => {
+  const context = await browser.newContext({ locale: 'ja-JP' })
+  const drawn = Promise.withResolvers<void>()
+  await context.exposeFunction('drawn', () => drawn.promise)
+  await context.addInitScript(() => {
+    // What the place of the slides shows, picture by picture.
+    if (window !== top) return
+    const seen: string[] = []
+    Object.assign(window, { seen })
+    let areDrawn = false
+    addEventListener('message', ({ data }) => {
+      areDrawn ||= data?.type === 'slide:shown'
+    })
+    const look = () => {
+      const picture = document.querySelector<HTMLImageElement>('.first-picture')
+      const isThere = picture?.checkVisibility() && picture.naturalWidth > 0
+      const isWhole = isThere && getComputedStyle(picture!).opacity === '1'
+      const now = isWhole ? 'picture' : areDrawn ? 'slides' : 'nothing'
+      if (document.querySelector('.stage > iframe') && seen.at(-1) !== now)
+        seen.push(now)
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+  const { page } = await openPage(browser, env, '/robots.txt', { context })
+  await page.route(DECK, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: slidesWith(
+        '',
+        `<script>drawn().then(() => document.body.append('Slides'))</script>`,
+      ),
+    }),
+  )
+  await page.goto(`${TEST_ORIGIN}/@owner/talk-1`)
+  const picture = page.locator('.stage > .first-picture')
+  const seen = () =>
+    page.evaluate(() => (window as unknown as { seen: string[] }).seen)
+  await expect.poll(async () => (await seen()).at(-1), POLL).toBe('picture')
+  const [over, stage] = [
+    await picture.boundingBox(),
+    await page.locator('.stage').boundingBox(),
+  ]
+  expect(over).toEqual(stage)
+  drawn.resolve()
+  await picture.waitFor({ ...SOON, state: 'hidden' })
+  // From the first of it on, there was always it or the slides.
+  await expect.poll(async () => (await seen()).at(-1), POLL).toBe('slides')
+  const states = await seen()
+  expect(states.slice(states.indexOf('picture'))).toEqual(['picture', 'slides'])
+  await context.close()
 })
 
 test('F53-AC4: Given a cover from another origin, which a page can show but not read, When its slide is pressed, Then the link is followed once, and the title stands where the slides are not there yet', async () => {

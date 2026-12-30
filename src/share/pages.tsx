@@ -315,6 +315,8 @@ type ViewerPageData = {
   imageUrl: string
   shareUrl: string
   contentUrl: string
+  /** What stands in the place of the slides until they are there; null for nothing. */
+  firstPicture: string | null
   /**
    * Set for slides only their author may open: the frame starts empty and
    * a form posts the one-time token to the slides' own origin, so the
@@ -375,6 +377,17 @@ type ViewerPageData = {
   notes: readonly ViewerNote[]
 }
 
+/**
+ * The first page of the slides until they are there (F03-AC290), over their frame and
+ * under the cover that a list was left by. Slides that are held back until they are
+ * translated are never seen in their own words first.
+ */
+const firstPictureFace = (picture: string | null, hold: '' | undefined) =>
+  picture &&
+  hold === undefined && (
+    <img class="first-picture" src={picture} alt="" fetchpriority="high" />
+  )
+
 function viewerStage(view: ViewerPageData, name: string, lang: Lang) {
   const { handle, launch } = view
   const stream = view.translation?.stream
@@ -392,6 +405,7 @@ function viewerStage(view: ViewerPageData, name: string, lang: Lang) {
         ''
       ) : (
         <>
+          {firstPictureFace(view.firstPicture, hold)}
           <iframe
             id="deck"
             data-viewer-page-source=""
