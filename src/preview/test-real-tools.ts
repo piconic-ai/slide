@@ -8,7 +8,7 @@ import {
   type Page,
   type Route,
 } from 'playwright'
-import { afterAll, beforeAll } from 'vitest'
+import { afterAll, beforeAll, expect } from 'vitest'
 import server from '../app/routes'
 import { keepArticle } from '../articles/store'
 import { uploadFiles } from '../db/schema'
@@ -225,13 +225,21 @@ export const frameAt = (page: Page) => {
   return url.pathname + url.search + url.hash
 }
 
+/**
+ * Until the browser has moved the focus into the slides: a key pressed before that
+ * goes to the page around them, however long after `focus()` has returned.
+ */
+export const focusIn = (slides: Frame) =>
+  expect.poll(() => slides.evaluate(() => document.hasFocus())).toBe(true)
+
 /** Presses a key as the reader does: the frame holds the focus. */
 export async function pressInDeck(page: Page, key: string) {
   await page.locator('iframe#deck').focus()
-  await page
+  const slides = page
     .frames()
     .find((frame) => frame.url().includes('.content.example'))!
-    .evaluate(() => window.focus())
+  await slides.evaluate(() => window.focus())
+  await focusIn(slides)
   await page.keyboard.press(key)
 }
 
