@@ -97,10 +97,14 @@ test('F03-AC193: only the last reply from the displayed version clears its fallb
   e.dispose()
 })
 
-test('F03-AC193: Given pages 3 and 5 pressed within half a second, When the slides answer both, Then neither is moved again by the address', () => {
+test('F03-AC193: Given pages 3 and 5 pressed within half a second, When the slides answer both, Then both are asked for in order and neither is moved again by the address', () => {
   const e = setup()
   e.click('3')
   e.click('5')
+  expect(e.source.postMessage.mock.calls.map(([asked]) => asked)).toEqual([
+    { type: 'slide:open', page: 3, id: 1 },
+    { type: 'slide:open', page: 5, id: 2 },
+  ])
   e.reply(1)
   e.reply(2)
   vi.advanceTimersByTime(5000)

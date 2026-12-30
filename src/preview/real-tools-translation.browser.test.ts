@@ -4,14 +4,8 @@ import type { Page } from 'playwright'
 import { expect, test, vi } from 'vitest'
 import { TEST_ORIGIN } from '../publication/test-support'
 import { modelLines, readModelInput } from '../translations/test-model'
-import {
-  pressInDeck,
-  realTools,
-  SLIDEV,
-  SURAIDO,
-  TOOLS,
-  TOOLS_DIR,
-} from './test-real-tools'
+import { pressInDeck, realTools } from './test-real-tools'
+import { SLIDEV, SURAIDO, TOOLS, TOOLS_DIR } from './test-tool-output'
 
 const { env, withPage } = await realTools([
   'suraido',

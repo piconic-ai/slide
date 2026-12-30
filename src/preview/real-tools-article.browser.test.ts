@@ -35,7 +35,7 @@ test.each([
   ['reveal.js', 'revealjs', ['charlie', 'echo', 'charlie']],
   ['Slidev', 'slidev', ['charlie', 'echo', 'charlie']],
 ])(
-  'F03-AC193: Given the real output of %s with an article holding images of pages 3 and 5, When the reader presses them in turn, Then the slides answer each and move to page 3, 5 and 3 again, and the address follows',
+  'F03-AC193: Given the real output of %s with an article holding images of pages 3 and 5, When the reader presses them in turn, and then 3 and 5 at once, Then the slides answer each and show the page pressed last, and the address follows',
   async (_name, slug, words) => {
     await withClock(async (page) => {
       // The viewer scrolls to the slides smoothly: a click made while it
@@ -67,6 +67,18 @@ test.each([
       // Past the wait for an answer: a move by the address would show here.
       await later(page, 1200)
       expect(await wordsShown(deck)).toEqual(['charlie'])
+      expect(frameAt(page)).not.toMatch(/#[35]$/)
+      // Both within the wait for an answer: the last one pressed is on show.
+      await page.evaluate(() => {
+        for (const n of [3, 5])
+          document
+            .querySelector<HTMLElement>(`a[data-article-jump="${n}"]`)!
+            .click()
+      })
+      await expect.poll(opened).toEqual([3, 5, 3, 3, 5])
+      await expect.poll(() => wordsShown(deck)).toEqual(['echo'])
+      await later(page, 1200)
+      expect(await wordsShown(deck)).toEqual(['echo'])
       expect(frameAt(page)).not.toMatch(/#[35]$/)
     })
   },

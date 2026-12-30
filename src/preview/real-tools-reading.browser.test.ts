@@ -173,7 +173,7 @@ test('F49-AC37 F49-AC38 F49-AC39 F49-AC40: Given the real output of peitho, whic
   })
 }, 60000)
 
-test("F49-AC19 F49-AC20 F49-AC21 F49-AC37 F49-AC38 F49-AC39: Given the real output of Slidev, which a frame script counts pages of, When the reader opens vertical reading on a phone and scrolls, Then it stacks one frame per page up to the last page and no frame beyond it, the page number shows for 1200ms, and the viewer's own page navigation is unchanged", async () => {
+test("F49-AC19 F49-AC20 F49-AC21 F49-AC37 F49-AC38 F49-AC39: Given the real output of Slidev, which a frame script counts pages of, When the reader opens vertical reading on a phone and scrolls, Then it stacks one frame per page up to the last page and no frame beyond it, the page number shows for 1200ms and again at the next scroll, and the viewer's own page navigation is unchanged", async () => {
   await withPage(async (page) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') })
@@ -231,9 +231,16 @@ test("F49-AC19 F49-AC20 F49-AC21 F49-AC37 F49-AC38 F49-AC39: Given the real outp
     await label.waitFor({ state: 'visible' })
     await expect.poll(() => label.textContent()).toBe('5/5')
     await page.clock.runFor(1199)
+    expect(await label.isVisible()).toBe(true)
     expect(await label.textContent()).toBe('5/5')
     await page.clock.runFor(1)
     expect(await label.textContent()).toBe('')
+    expect(await label.isHidden()).toBe(true)
+    await pages.evaluate((el) => {
+      el.scrollTop = 0
+    })
+    await label.waitFor({ state: 'visible' })
+    await expect.poll(() => label.textContent()).toBe('1/5')
     expect(
       await page.locator('.viewer').getAttribute('data-slide-total'),
     ).toBeNull()

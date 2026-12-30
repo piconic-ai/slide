@@ -5,7 +5,7 @@ import {
   builtOf,
   readBuilt,
   TOOLS_DIR,
-} from '../preview/test-real-tools'
+} from '../preview/test-tool-output'
 import { parseInventoryStructure } from './inventory'
 import { DEFAULT_UPLOAD_LIMITS } from './limits'
 

@@ -4,18 +4,20 @@ import {
   addressOf,
   frameAt,
   later,
-  OPENS_AT_THREE,
   pressInDeck,
   realTools,
-  REVEAL,
   revealShown,
-  SLIDEV,
-  SURAIDO,
-  TOOLS,
   totalTold,
   wordsIn,
   wordsShown,
 } from './test-real-tools'
+import {
+  OPENS_AT_THREE,
+  REVEAL,
+  SLIDEV,
+  SURAIDO,
+  TOOLS,
+} from './test-tool-output'
 
 // Opening the slides at a page, and turning them, on the output of each tool.
 const { deployments, withPage, withClock } = await realTools(
@@ -131,7 +133,7 @@ test.each(['suraido', 'suraido-plain'])(
 )
 
 test.each(OPENS_AT_THREE)(
-  'F03-AC194: Given the real output of %s, When its version is opened as the page itself at /#3, as the capture of the page image does, Then page 3 shows',
+  'F03-AC194: Given the real output of %s, When its version is opened as the page itself at /#3, as the capture of the page image does, Then page 3 shows, and the next page is 4',
   async (_name, slug) => {
     await withClock(async (page) => {
       await page.goto(`https://d-${deployments.get(slug)}.content.example/#3`)
@@ -140,13 +142,15 @@ test.each(OPENS_AT_THREE)(
         .toEqual(['charlie'])
       await later(page, 1000)
       expect(await wordsIn(page.mainFrame())).toEqual(['charlie'])
+      await page.keyboard.press('ArrowRight')
+      await expect.poll(() => wordsIn(page.mainFrame())).toEqual(['delta'])
     })
   },
   60000,
 )
 
 test.each(OPENS_AT_THREE)(
-  'F03-AC198: Given the real output of %s in an embed on another site, When /embed/@owner/<slug>/3 is opened, Then page 3 shows',
+  'F03-AC198: Given the real output of %s in an embed on another site, When /embed/@owner/<slug>/3 is opened, Then page 3 shows, and the next page is 4',
   async (_name, slug) => {
     await withClock(async (page) => {
       await page.route('https://blog.example/post', (route) =>
@@ -169,6 +173,9 @@ test.each(OPENS_AT_THREE)(
         .toEqual(['charlie'])
       await later(page, 1000)
       expect(await wordsIn(slides()!)).toEqual(['charlie'])
+      await (await slides()!.frameElement()).focus()
+      await page.keyboard.press('ArrowRight')
+      await expect.poll(() => wordsIn(slides()!)).toEqual(['delta'])
     })
   },
   60000,
