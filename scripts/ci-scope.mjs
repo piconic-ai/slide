@@ -22,7 +22,9 @@ const VIEWER = [
   /^public\//,
   /^src\/(?:app|covers|links|offline|pages|preview|share|sticky-notes|translations)\//,
   /^src\/communities\/external-/,
-  /^src\/profile\/(?:test-)?picture/,
+  // The article under the slides, and the pictures of pages in it.
+  /^src\/articles\/(?:viewer-article|article-page-navigation-client)\./,
+  /^src\/profile\/(?:fixtures\/|(?:test-)?picture)/,
   // The last of these answers what no other route does: /@handle/slug.
   /^src\/routes\/(?:(?:@content|_offline|covers|link|view)\/|\[\.\.\.rest\])/,
   /^src\/routes\/api\/(?:public\/translations|sticky-notes|viewer-lists)\//,
