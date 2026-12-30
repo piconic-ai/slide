@@ -45,6 +45,7 @@ test.each([
   'vite.offline.config.ts',
   '.github/workflows/ci.yml',
   'scripts/ci-scope.mjs',
+  'scripts/prefer-fast-mirror.sh',
 ])('Given %s changed, Then Firefox and WebKit run as well', (path) => {
   expect(ciScope([path])).toEqual({ code: true, viewer: true })
 })
