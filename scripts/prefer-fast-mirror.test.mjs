@@ -48,7 +48,7 @@ function choose({ list = LIST, ends = 0 }) {
   }
 }
 
-test('Given packages that come in time, When they are fetched, Then the mirrors keep their places and nothing is installed', () => {
+test('Given packages that come in time, When they are fetched, Then the mirrors keep their places, and apt is told to download only', () => {
   const { list, fetched, config } = choose({})
   expect(list).toBe(LIST)
   expect(fetched).toMatch(/^--kill-after=5 40 .*cli\.js install-deps webkit\n$/)
