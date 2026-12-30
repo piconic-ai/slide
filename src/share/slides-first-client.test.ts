@@ -3,6 +3,9 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { TO_NOTES } from '../sticky-notes/notes-tab'
 import { SLIDES_FIRST } from './slides-first'
 
+// The picture of the first page has a test of its own.
+vi.mock('./first-picture-client', () => ({ showFirstPicture() {} }))
+
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => {
   vi.useRealTimers()

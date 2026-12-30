@@ -5,7 +5,7 @@ import {
   SLIDE_BY_HEIGHT,
 } from '../site/poster-shape'
 import { SET } from '../site/springs'
-import { SLIDES_FIRST } from './slides-first'
+import { FADE_MS, FIRST_PICTURE, GOING, SLIDES_FIRST } from './slides-first'
 
 /** Not a wide screen (DESIGN.md, "並べ方"). */
 export const NARROW = ['(max-width: 760px)', ...EDGE_TO_EDGE].join(', ')
@@ -146,6 +146,30 @@ export const slidePageStyle = html`<style>
     position: absolute;
     inset: 0;
     aspect-ratio: auto;
+  }
+  /* The first page of the slides, until they are there. */
+  .first-picture {
+    display: none;
+  }
+  @media screen {
+    [${FIRST_PICTURE}] .first-picture {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    [${FIRST_PICTURE}='${GOING}'] .first-picture,
+    .opened-cover.${GOING} {
+      opacity: 0;
+      pointer-events: none;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      [${FIRST_PICTURE}='${GOING}'] .first-picture,
+      .opened-cover.${GOING} {
+        transition: opacity ${FADE_MS}ms ease-out;
+      }
+    }
   }
   /* Where a slide is that cannot be shown here: as large as a slide. */
   .slide-page > .stage > .source-fallback {

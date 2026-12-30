@@ -13,6 +13,7 @@ const inputs = [
   'src/communities/{community-card,community-style}.ts',
   'src/maintenance/notice-band-style.ts',
   'src/share/{viewer,viewer-notice,slide-page,slide-notes}-style.ts',
+  'src/share/slides-first.ts',
   'src/articles/article-style.ts',
   'src/site/{home-style,open-slide-style,poster-style,poster-shape,name-width,slide-list-style,springs}.ts',
   'src/links/link-page-style.ts',

@@ -36,6 +36,7 @@ import { parseTranslationLimits } from '../translations/limits'
 import { parseStreamFlag, streamEnabledFor } from '../translations/stream-flag'
 import { readTranslationAllowed } from '../translations/author-setting-store'
 import { previewImageUrl } from './cover'
+import { firstPicture } from './first-picture'
 import type { Handle } from './handle'
 import {
   parseSharePath,
@@ -837,6 +838,11 @@ export async function answerShare(c: Context<ShareEnv>) {
         // Decks that page by number read it from the fragment.
         contentUrl:
           page === null ? `${contentOrigin}/` : `${contentOrigin}/#${page}`,
+        firstPicture: firstPicture(shared, {
+          page,
+          isPreview: preview !== null,
+          isLedHere: c.req.header('Sec-Fetch-Site') === 'same-origin',
+        }),
         launch: preview?.launch ?? null,
         preview: preview?.notice ?? null,
         ...relation,

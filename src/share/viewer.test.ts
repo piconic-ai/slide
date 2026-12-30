@@ -356,6 +356,7 @@ test.each([
         imageUrl: TEST_ORIGIN + '/cover',
         shareUrl: TEST_ORIGIN + path,
         contentUrl: 'https://content.example/',
+        firstPicture: null,
         launch:
           scenario === 'owner launch'
             ? { action: 'https://content.example/launch', token: 'token' }
@@ -470,6 +471,48 @@ test('F03-AC271, F03-AC272, F03-AC273, F03-AC231: Given a public deck, When its 
   // The header is the one every page shares.
   expect(page).toContain('<header class="site-header"')
   expect(page).not.toContain('class="langs"')
+})
+
+test('F03-AC290: Given public slides, When they are opened, Then the page has the picture of their first page if that is the one, and none for another page, or for slides with a cover of their own', async () => {
+  const id = await seedDeployment(db, 'talk')
+  await act({ action: 'publish', deploymentId: id })
+  const picture = async (path: string, site = 'none') => {
+    const request = new Request(TEST_ORIGIN + path, {
+      headers: { 'Sec-Fetch-Site': site },
+    })
+    const page = await (await server.fetch(request, env)).text()
+    const tag = /<img\b[^>]*class="first-picture"[^>]*>/.exec(page)?.[0]
+    return (
+      tag &&
+      Object.fromEntries(
+        [...tag.matchAll(/ ([a-z]+)="([^"]*)"/g)].map(([, key, value]) => [
+          key,
+          value,
+        ]),
+      )
+    )
+  }
+  const seen = {
+    class: 'first-picture',
+    src: `/covers/small/960/${id}.webp`,
+    alt: '',
+  }
+  expect(await picture('/@owner/talk')).toEqual({
+    ...seen,
+    loading: 'eager',
+    fetchpriority: 'high',
+  })
+  // Who comes from a page of ours may bring the cover of a list instead.
+  expect(await picture('/@owner/talk', 'same-origin')).toEqual({
+    ...seen,
+    loading: 'lazy',
+  })
+  expect(await picture('/@owner/talk/2')).toBeUndefined()
+  await db
+    .prepare("UPDATE deployments SET cover_path = 'og.png' WHERE id = ?")
+    .bind(id)
+    .run()
+  expect(await picture('/@owner/talk')).toBeUndefined()
 })
 
 test('F03-AC271: Given a reader signed in as someone else, When the viewer is opened, Then the “more” menu leads to reporting and to muting the author', async () => {

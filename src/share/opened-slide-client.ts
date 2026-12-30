@@ -1,5 +1,5 @@
 import { pixelsOf } from './opened-picture-read'
-import type { SHOWN_MESSAGE } from '../pages/script'
+import type { PAGE_MESSAGE, SHOWN_MESSAGE } from '../pages/script'
 import type { NOTES_AWAY } from '../sticky-notes/notes-away'
 import type { NOTES_TAB, TO_NOTES } from '../sticky-notes/notes-tab'
 import type {
@@ -8,10 +8,11 @@ import type {
   PICTURE_HEIGHT,
   PICTURE_WIDTH,
 } from './opened-slide'
+import type { FADE_MS, FIRST_PICTURE, GOING } from './slides-first'
 
 /**
  * Shows the cover a list was left by where the slides are not there yet, which
- * is black otherwise (F53-AC4). The page waits for it (opened-slide-page.tsx), so
+ * is white otherwise (F53-AC4). The page waits for it (opened-slide-page.tsx), so
  * it is a script of its own and as small as it can be. From what another script
  * reads too it takes types alone, or the build would have it load another file.
  */
@@ -19,9 +20,13 @@ const KEY: typeof OPENED_SLIDE = 'opened-slide'
 const WIDTH: typeof PICTURE_WIDTH = 480
 const HEIGHT: typeof PICTURE_HEIGHT = 270
 const SHOWN: typeof SHOWN_MESSAGE = 'slide:shown'
+const PAGE: typeof PAGE_MESSAGE = 'slide:page'
 const AWAY: typeof NOTES_AWAY = 'notes-away'
 const ASKED: typeof TO_NOTES = '#notes'
 const TAB: typeof NOTES_TAB = 'data-notes-tab'
+const PICTURE: typeof FIRST_PICTURE = 'data-first-picture'
+const FADES: typeof GOING = 'going'
+const FADE: typeof FADE_MS = 180
 
 /**
  * After so long the frame shows whatever it has: slides that load something
@@ -29,6 +34,8 @@ const TAB: typeof NOTES_TAB = 'data-notes-tab'
  * there long before all of it has loaded.
  */
 const LONGEST_MS = { slides: 8000, player: 3000 }
+/** So long after their frame has loaded, slides that tell anything have begun to. */
+const WORD_MS = 100
 
 /** Whether what was kept is whole; the tab may hold that of an older service. */
 const isWhole = (opened: OpenedSlide) =>
@@ -81,17 +88,35 @@ function stand(cover: HTMLElement, frame: HTMLIFrameElement) {
   const there = () => {
     listening.abort()
     // What the frame has now is drawn with the next picture.
-    requestAnimationFrame(() => requestAnimationFrame(() => cover.remove()))
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        cover.classList.add(FADES)
+        setTimeout(() => cover.remove(), FADE)
+      }),
+    )
   }
+  // As slides-drawn-client.ts hears of it, which is a part of another script.
+  let doTell = false
   addEventListener(
     'message',
     ({ source, data }) => {
-      if (source === frame.contentWindow && data?.type === SHOWN) there()
+      if (source !== frame.contentWindow) return
+      const type = String(data?.type)
+      doTell ||= type.startsWith('slide:')
+      // They have the keys, and may be turned before there is anything of them.
+      const isTurned =
+        type === PAGE && data.page > 1 && !frame.src.includes('#')
+      if (type === SHOWN || isTurned) there()
     },
     { signal },
   )
-  frame.addEventListener('load', there, { signal })
-  // A press is not for something that cannot be seen: it shows what is there.
+  const loaded = () => {
+    if (!doTell) there()
+  }
+  frame.addEventListener('load', () => setTimeout(loaded, WORD_MS), { signal })
+  // A press is not for something that cannot be seen: it shows what is there, and leaves
+  // the slides the keys.
+  cover.addEventListener('mousedown', (event) => event.preventDefault())
   cover.addEventListener('click', there, { signal })
   setTimeout(there, LONGEST_MS[frame.id === 'deck' ? 'slides' : 'player'])
 }
@@ -135,10 +160,13 @@ function asItComes(selector: string, act: (element: Element) => void) {
 const cover = coverHere()
 if (document.readyState === 'loading') {
   // The page is read on from here, and the browser draws none of it before that.
-  if (cover)
+  if (cover) {
+    // It is what one came by, and there is nothing under it but the slides.
+    document.documentElement.removeAttribute(PICTURE)
     asItComes('.slide-page > .stage > iframe', (frame) =>
       stand(cover, frame as HTMLIFrameElement),
     )
+  }
   const isAsked = isAskedForNotes()
   const isAway = areAway()
   if (isAway || isAsked)

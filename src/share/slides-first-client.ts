@@ -1,4 +1,5 @@
 import type { TO_NOTES } from '../sticky-notes/notes-tab'
+import { showFirstPicture } from './first-picture-client'
 import type { SLIDES_FIRST } from './slides-first'
 
 /**
@@ -12,6 +13,7 @@ const NOTES: typeof TO_NOTES = '#notes'
 const UNDER = '.notes-tabs, .slide-about, .slide-lists, .site-footer'
 const THRESHOLD = 8
 
+showFirstPicture()
 if (location.hash !== NOTES) {
   const root = document.documentElement
   root.setAttribute(MARK, '')
