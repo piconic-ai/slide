@@ -5,6 +5,7 @@ import {
   SLIDE_BY_HEIGHT,
 } from '../site/poster-shape'
 import { SET } from '../site/springs'
+import { CURVE_STEPS } from './slide-curve'
 import { FADE_MS, FIRST_PICTURE, GOING, SLIDES_FIRST } from './slides-first'
 
 /** Not a wide screen (DESIGN.md, "並べ方"). */
@@ -33,9 +34,6 @@ const FULL_OF_SLIDES = [
 
 /** The others, on which there is room to read under the slides. */
 export const ROOM_UNDER_SLIDES = `not (${FULL_OF_SLIDES.map((screens) => `(${screens})`).join(' or ')})`
-
-/** How many floats stand for the reader's disc beside the words. */
-export const CURVE_STEPS = 12
 
 /** How deep each begins, and how wide the disc is there, in parts of its radius. */
 const curveSteps = () =>

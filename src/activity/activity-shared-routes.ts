@@ -20,7 +20,12 @@ export async function readDays<E extends { Bindings: Env }>(
   })
   const { days, more } = takeDays(daysOf(deeds, query), most, after)
   const gatherings = gatheringsByDay(deeds.notes, presentedAt)
-  const how = { memos: showsMemos(query), lang: langOf(c), now: Date.now() }
+  const how = {
+    presentedAt,
+    memos: showsMemos(query),
+    lang: langOf(c),
+    now: Date.now(),
+  }
   return {
     deeds,
     days: days.map((day) =>

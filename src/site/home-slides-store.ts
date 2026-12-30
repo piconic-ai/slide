@@ -7,6 +7,8 @@ import { chosenColoursSchema } from '../decks/chosen-colours'
 import { deckSlugSchema } from '../decks/deck-id'
 import { notMutedBy } from '../mutes/store'
 import { notHidden } from '../publication/takedown-store'
+import { firstEventId } from '../events/first-event-store'
+import { firstEventName } from '../events/store'
 import { handleSchema } from '../share/handle'
 import { readyListedVersion } from '../share/listed-source-store'
 import type { DeckAfter } from './home-more'
@@ -17,6 +19,9 @@ const newSlide = z.object({
   slug: deckSlugSchema,
   title: z.string().nullable(),
   authorName: z.string().nullable(),
+  /** The event it was first presented at, if any, and its name, if it has one. */
+  firstEventId: z.number().int().nullable(),
+  event: z.string().nullable(),
   /** When it first became public. */
   publishedAt: z.number().int(),
   deploymentId: z.string(),
@@ -53,6 +58,8 @@ export async function listNewSlides(
       slug: decks.slug,
       title: deployments.title,
       authorName: profiles.name,
+      firstEventId,
+      event: firstEventName,
       publishedAt: decks.first_published_at,
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,

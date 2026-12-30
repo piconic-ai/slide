@@ -1,5 +1,6 @@
 import { nameWidth } from './name-width'
 import {
+  type ListedEvent,
   shownDeck,
   shownTalk,
   type ShownDeck,
@@ -23,6 +24,8 @@ export type GatheringAfter = Readonly<{
 export type Gathering = GatheringAfter &
   Readonly<{
     title: string
+    /** What the pages of its slides call it; null for slides of several events. */
+    event: ListedEvent | null
     href: string
     decks: readonly ShownDeck[]
     /** What a community listed from other sites. */
@@ -51,11 +54,18 @@ export type Posters = Readonly<{
 export const posterOf = ({
   title,
   href,
+  event,
   decks,
   talks,
-}: Pick<Gathering, 'title' | 'href' | 'decks' | 'talks'>): Poster => ({
+}: Pick<
+  Gathering,
+  'title' | 'href' | 'event' | 'decks' | 'talks'
+>): Poster => ({
   title,
   width: nameWidth(title),
   href,
-  slides: [...decks.map(shownDeck), ...talks.map(shownTalk)],
+  slides: [
+    ...decks.map((deck) => shownDeck(deck, event)),
+    ...talks.map((talk) => shownTalk(talk, event)),
+  ],
 })

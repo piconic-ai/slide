@@ -21,6 +21,7 @@ import {
   profiles,
 } from '../db/schema'
 import { chosenColoursSchema } from '../decks/chosen-colours'
+import { firstEventId } from '../events/first-event-store'
 import { deckSlugSchema } from '../decks/deck-id'
 import { handleSchema } from '../share/handle'
 
@@ -29,6 +30,7 @@ const row = z
     deckId: z.string(),
     avatarUrl: authorFaceColumns.transform(authorAvatarUrl),
     authorName: z.string().nullable(),
+    firstEventId: z.number().int().nullable(),
     title: z.string().nullable(),
     slug: deckSlugSchema,
     handle: handleSchema,
@@ -50,6 +52,7 @@ export async function linkedDecks(
       coverPath: deployments.cover_path,
       avatarUrl: authorFaceFields,
       authorName: profiles.name,
+      firstEventId,
       title: listedTitle,
       externalUrl: externalSlides.normalized_url,
       slug: decks.slug,

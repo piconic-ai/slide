@@ -6,6 +6,7 @@ import { listEventCommunities } from '../communities/event-communities-store'
 import { firstPublicTitle } from '../links/link-page-store'
 import { z } from 'zod'
 import type { DeckEvent } from './deck-event'
+import { firstEventId } from './first-event-store'
 
 /**
  * The events a deck is a talk of, once each, in the order their first link
@@ -51,19 +52,27 @@ export async function listDeckEvents(
   })
 }
 
-/** A gathering a deck was presented at, by a name that somebody gave it. */
-export type PresentedAt = Readonly<{ url: string; name: string }>
+/** A gathering, by a name that somebody gave it. */
+export type Place = Readonly<{ url: string; name: string }>
+/** One that a deck was presented at. Its name is empty where no event of it has one. */
+export type PresentedAt = Place &
+  Readonly<{
+    /** Whether it is the first of all, which the page of the slides names. */
+    isFirst: boolean
+  }>
 
 const presentedAtRow = z.object({
   deckId: z.string(),
   url: z.string(),
   name: z.string(),
+  isFirst: z.number().transform((value) => value === 1),
 })
 
 /**
  * Where some decks were presented: the first event among the related links of each
- * that has a name, or a title that a public slide gave it. A deck with none is
- * left out, and one that nobody else may see is not, which no list shows anyway.
+ * that has a name, or a title that a public slide gave it, or else the first of all.
+ * A deck with none is left out, and one that nobody else may see is not, which no list
+ * shows anyway.
  */
 async function presentedAtOf(
   database: D1Database,
@@ -71,16 +80,16 @@ async function presentedAtOf(
   ids: SQL,
 ): Promise<ReadonlyMap<string, PresentedAt>> {
   const rows = await drizzle(database).all(sql`
-    SELECT * FROM (
-      SELECT l.deck_id AS deckId, events.url,
-        coalesce(events.name, ${firstPublicTitle}) AS name
+    SELECT deckId, url, coalesce(name, '') AS name, isFirst FROM (
+      SELECT l.position, l.deck_id AS deckId, events.url,
+        coalesce(events.name, ${firstPublicTitle}) AS name,
+        l.position = min(l.position) OVER (PARTITION BY l.deck_id) AS isFirst
       FROM related_links AS l
       JOIN related_link_events AS e ON e.link_id = l.id
       JOIN events ON events.id = e.event_id
-      WHERE l.deck_id IN (${ids})
-      ORDER BY l.position DESC)
-    WHERE name IS NOT NULL`)
-  // The first link comes last, and stays.
+      WHERE l.deck_id IN (${ids}))
+    ORDER BY name IS NOT NULL, position DESC`)
+  // The first link with a name comes last, and stays.
   return new Map(
     presentedAtRow
       .array()
@@ -89,6 +98,14 @@ async function presentedAtOf(
   )
 }
 
+/**
+ * For a row of `decks` in a short list: the name of the event that the page of the
+ * slides names; null also for one that nobody gave a name, which is called by its site.
+ */
+export const firstEventName = sql<string | null>`(
+  SELECT coalesce(events.name, ${firstPublicTitle}) FROM events
+  WHERE events.id = ${firstEventId})`
+
 /** The same of the decks of an author (F21-AC71). */
 export const listPresentedAt = (database: D1Database, authorUserId: string) =>
   presentedAtOf(
@@ -96,11 +113,13 @@ export const listPresentedAt = (database: D1Database, authorUserId: string) =>
     sql`SELECT id FROM decks WHERE owner_user_id = ${authorUserId}`,
   )
 
-/** And of the slides that somebody stuck notes on (F54-AC4). */
-export const listNotedPresentedAt = (database: D1Database, userId: string) =>
+/** And of their own and those that they stuck notes on (F54-AC4). */
+export const listActedPresentedAt = (database: D1Database, userId: string) =>
   presentedAtOf(
     database,
-    sql`SELECT deck_id FROM sticky_notes
+    sql`SELECT id FROM decks WHERE owner_user_id = ${userId}
+      UNION
+      SELECT deck_id FROM sticky_notes
       WHERE user_id = ${userId} AND deck_id IS NOT NULL
       UNION
       SELECT x.deck_id FROM sticky_notes AS n

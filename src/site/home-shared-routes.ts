@@ -21,6 +21,8 @@ export const sharedPartSchema = z.object({
 export const homeSlideSchema = z.strictObject({
   name: z.string(),
   href: z.string(),
+  speaker: z.string().nullable(),
+  event: z.string().nullable(),
   authorName: z.string(),
   authorHref: z.string(),
   handle: z.string(),
@@ -51,6 +53,8 @@ export const homeListsSchema: z.ZodType<HomeLists> = z.strictObject({
         z.strictObject({
           title: z.string(),
           href: z.string(),
+          speaker: z.string().nullable(),
+          event: z.string().nullable(),
           cover: coverSchema.nullable(),
           colours: z.enum(SLIDE_COLOURS),
         }),

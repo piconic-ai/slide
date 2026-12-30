@@ -20,6 +20,8 @@ export function HomeSlideCard(props: { slide: HomeSlide; first: boolean }) {
         name={props.slide.name}
         coverUrl={null}
         small={{
+          speaker: props.slide.speaker,
+          event: props.slide.event,
           cover: props.slide.cover,
           own: props.slide.ownCover,
           sizes: NEW_SLIDE_SIZES,

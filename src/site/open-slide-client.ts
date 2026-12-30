@@ -5,6 +5,20 @@ import {
   PICTURE_WIDTH,
   type OpenedSlide,
 } from '../share/opened-slide'
+import { parseSharePath } from '../share/path'
+import { CURVE_STEPS } from '../share/slide-curve'
+import {
+  FULLSCREEN_MARK,
+  NEXT_MARK,
+  PREVIOUS_MARK,
+  SHARE_MARK,
+  STICKY_FOLD,
+  STICKY_MARK,
+  VERTICAL_MARK,
+} from '../share/slide-marks'
+import { viewerShareText } from '../share/viewer-share-text'
+import { worthAsking } from '../translations/source-language'
+import type { Lang } from './i18n'
 import { isNoted, learnNoted } from './noted-slides-client'
 import { POP, POP_MS, SET } from './springs'
 
@@ -46,12 +60,70 @@ type Opening = {
   way: 'drawn' | 'followed' | 'back'
 }
 
-/** The parts of the page of a slide that say where the slide and the discs are. */
-const ROOM = `<div class="opening-veil"></div>
-<div class="opening-room"><div class="page viewer"><div class="slide-page">
-<div class="viewer-author"><span class="author-link"><span class="author-face"></span></span></div>
-<div class="stage"><i class="opening-disc"></i><i class="opening-disc"></i><span class="slide-face"><span class="slide-title"></span></span></div>
+const mark = (name: string, ...paths: readonly string[]) =>
+  `<svg class="${name}" viewBox="0 0 28 28">${paths.map((d) => `<path d="${d}"/>`).join('')}</svg>`
+const arrow = (path: string) =>
+  `<button><svg viewBox="0 0 24 24"><path d="${path}"/></svg></button>`
+
+/**
+ * What the page of a slide begins with, by the names it has there, for the same styles
+ * to lay it out (slide-page-frame.tsx): what is under the title comes with the page.
+ */
+const roomOf = (
+  lang: Lang,
+) => `<div class="opening-veil"></div><div class="opening-floor"></div>
+<div class="opening-room" inert><div class="page viewer"><div class="slide-page">
+<div class="slide-discs opening-discs"><i class="opening-disc"></i><i class="opening-disc"></i></div>
+<div class="viewer-author"><span class="author-link"><span class="author-face"></span><span></span></span><span class="author-event"><span></span></span>
+<div class="viewer-actions"><details class="action-menu share-menu"><summary class="button-primary share-trigger">${mark('share-mark', SHARE_MARK)}<span>${viewerShareText[lang].share}</span></summary></details><details class="action-menu more-menu"><summary class="button-icon"><span>⋯</span></summary></details></div></div>
+<div class="stage"><span class="slide-face"><span class="slide-title"></span></span></div>
+<div class="viewer-nav"><div class="viewer-page-controls">${arrow(PREVIOUS_MARK)}${arrow(NEXT_MARK)}<div class="viewer-seek-space"></div></div>
+<div class="viewer-screens"><button class="button-secondary viewer-fullscreen-trigger">${mark('screen-mark', FULLSCREEN_MARK)}</button><button class="button-secondary viewer-vertical-trigger">${mark('screen-mark', VERTICAL_MARK)}</button></div></div>
+<div class="viewer-note"><span class="button-secondary sticky-trigger">${mark('sticky-mark', STICKY_MARK, STICKY_FOLD)}</span></div>
+<div class="slide-words"><div class="slide-curve">${'<i></i>'.repeat(CURVE_STEPS)}</div><div class="slide-head"><div class="viewer-title"><h1></h1></div></div></div>
 </div></div></div>`
+
+/**
+ * Whether the page of slides that are kept here shows this title only once it is
+ * translated (F50-AC111): one in another language, which the list may show translated
+ * already. The picture of its cover then still has the title's own words.
+ */
+function waitsForTranslation(face: HTMLElement, title: string, lang: Lang) {
+  const own = face.querySelector<HTMLImageElement>('img[data-cover]')?.alt
+  return worthAsking([own || title], lang)
+}
+
+/**
+ * Says on it what the list knows of the slide, and takes away what its page will not
+ * have (F53-AC16): one on another site turns its own pages, and one that a community
+ * listed has nobody here to share it for.
+ */
+function tell(over: HTMLElement, link: HTMLAnchorElement, lang: Lang) {
+  const { pathname } = new URL(link.href)
+  const isHere = ['deck', 'page'].includes(parseSharePath(pathname).kind)
+  const isOfAuthor = pathname.startsWith('/@')
+  const part = (selector: string) =>
+    over.querySelector<HTMLElement>('.slide-page ' + selector)!
+  const say = (selector: string, words: string | undefined) => {
+    if (words === undefined) part(selector).remove()
+    else part(selector + ' > span:last-child').textContent = words
+  }
+  const { speaker, event } = link.dataset
+  // An author is known by the first letter of their handle, and anyone else by their name.
+  part('.author-face').textContent = isOfAuthor
+    ? pathname.charAt(2)
+    : ([...(speaker ?? '')][0] ?? '')
+  say('.author-link', speaker)
+  say('.author-event', event)
+  if (!isHere) part('.viewer-nav').remove()
+  if (!isOfAuthor) part('.viewer-actions').remove()
+  const face = link.firstElementChild as HTMLElement
+  const title = face.textContent
+  // Without a title its address stands for one, in any language (F50-AC98).
+  const isAddress = pathname.split('/')[2] === title
+  if (!isHere || isAddress || !waitsForTranslation(face, title, lang))
+    part('.viewer-title > h1').textContent = title
+}
 
 /** The header as the page of a slide has it, to look at only. */
 function headerCopy() {
@@ -118,7 +190,9 @@ function draw(link: HTMLAnchorElement): Opening | null {
     passive: false,
   })
   over.dataset.colours = link.dataset.colours
-  over.innerHTML = ROOM
+  const lang = document.documentElement.lang === 'en' ? 'en' : 'ja'
+  over.innerHTML = roomOf(lang)
+  tell(over, link, lang)
   const header = headerCopy()
   if (header) over.insertBefore(header, over.firstChild)
   const stage = over.querySelector<HTMLElement>('.stage')!
@@ -192,24 +266,34 @@ function atCover({ face, stage }: Opening) {
 /** How what a selector finds in the page over the list moves. */
 type Move = readonly [string, Keyframe[], KeyframeAnimationOptions]
 const PLAIN = '.opening-veil, .site-header'
+/** The slide, over all that stands around it, and its discs, under that. */
+const SLIDE = '.stage, .opening-discs'
+/** What stands around the slide. */
+const WORDS = '.viewer-author, .viewer-nav, .viewer-note, .slide-words'
 
 const forth = (from: string): Move[] => [
-  ['.stage', [{ transform: from }, { transform: 'none' }], SET],
+  [SLIDE, [{ transform: from }, { transform: 'none' }], SET],
   [
     '.opening-disc',
     POP.map((size) => ({ transform: `scale(${size})` })),
     { duration: POP_MS },
   ],
-  [PLAIN, [{ opacity: 0 }, { opacity: 1 }], { duration: VEIL_MS }],
+  // All that is known of it is there with the slide (F53-AC16).
+  [
+    `${PLAIN}, ${WORDS}`,
+    [{ opacity: 0 }, { opacity: 1 }],
+    { duration: VEIL_MS },
+  ],
 ]
 
 const back = (to: string): Move[] => [
-  ['.stage', [{ transform: 'none' }, { transform: to }], SET],
+  [SLIDE, [{ transform: 'none' }, { transform: to }], SET],
   [
     '.opening-disc',
     [{ transform: 'none' }, { transform: 'scale(0)' }],
     { duration: 180, easing: 'ease-out' },
   ],
+  [WORDS, [{ opacity: 1 }, { opacity: 0 }], { duration: VEIL_MS }],
   // The list comes back while the cover still moves over it.
   [
     PLAIN,
@@ -227,6 +311,17 @@ const play = ({ over }: Opening, moves: Move[]) =>
       ),
     ),
   )
+
+/**
+ * Asks for the letters of the title and of who spoke, in the face that the page of the
+ * slide sets them in. The list has its titles hidden, or in a face of the device.
+ */
+function learnLetters(link: HTMLAnchorElement) {
+  const face = getComputedStyle(link).getPropertyValue('--font-head')
+  const { speaker = '' } = link.dataset
+  void document.fonts.load(`800 20px ${face}`, link.textContent)
+  void document.fonts.load(`700 20px ${face}`, speaker)
+}
 
 /** Whether a press asks for the page of the link here, and for nothing else. */
 const follows = (event: MouseEvent, link: HTMLAnchorElement) =>
@@ -337,9 +432,15 @@ export function mountOpenSlides() {
     event.stopImmediatePropagation()
   }
 
-  // Before a cover is pressed: once the list is there, and as one comes to it.
+  // Before a cover is pressed: once the list is there, and as one comes to it. A finger
+  // comes to it a tenth of a second before it has pressed.
   const near = ({ target }: Event) => {
-    if ((target as Element | null)?.closest?.('a.slide')) void learnNoted()
+    const link = (target as Element | null)?.closest?.<HTMLAnchorElement>(
+      'a.slide',
+    )
+    if (!link) return
+    void learnNoted()
+    learnLetters(link)
   }
   setTimeout(() => {
     if (document.querySelector('a.slide')) void learnNoted()

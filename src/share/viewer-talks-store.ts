@@ -7,9 +7,11 @@ import {
   accounts,
   decks,
   deployments,
+  profiles,
   relatedLinkEvents,
   relatedLinks,
 } from '../db/schema'
+import { firstEventId } from '../events/first-event-store'
 import { chosenColoursSchema } from '../decks/chosen-colours'
 import { deckSlugSchema } from '../decks/deck-id'
 import { notMutedBy } from '../mutes/store'
@@ -28,9 +30,11 @@ const READ_TALKS = SECTION_TALKS * 2
 const talkSchema = z.object({
   deckId: z.string(),
   handle: handleSchema,
+  authorName: z.string().nullable(),
   slug: deckSlugSchema,
   title: z.string().nullable(),
   deploymentId: z.string(),
+  firstEventId: z.number().int().nullable(),
   colours: chosenColoursSchema,
 })
 
@@ -58,9 +62,11 @@ const listTalks = (
     .selectDistinct({
       deckId: decks.id,
       handle: accounts.handle,
+      authorName: profiles.name,
       slug: decks.slug,
       title: deployments.title,
       deploymentId: deployments.id,
+      firstEventId,
       colours: decks.colours,
       at: publishedAt.as('published_at'),
     })
@@ -78,6 +84,7 @@ const listTalks = (
       ),
     )
     .innerJoin(accounts, eq(accounts.user_id, decks.owner_user_id))
+    .leftJoin(profiles, eq(profiles.user_id, accounts.user_id))
     .innerJoin(
       deployments,
       and(

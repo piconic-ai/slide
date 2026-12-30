@@ -13,7 +13,7 @@ import {
 } from '../db/schema'
 import { chosenColoursSchema } from '../decks/chosen-colours'
 import { deckSlugSchema } from '../decks/deck-id'
-import { listNotedPresentedAt } from '../events/store'
+import { listActedPresentedAt } from '../events/store'
 import { listFollowedPeople } from '../follows/store'
 import { handleSchema } from '../share/handle'
 import { listedSourceSchema } from '../share/listed-source'
@@ -131,7 +131,7 @@ export async function readDeeds(
     listStickyNotesOfUser(database, userId, origin),
     listOwnPublished(database, userId),
     listFollowed(database, userId),
-    listNotedPresentedAt(database, userId),
+    listActedPresentedAt(database, userId),
   ])
   return { deeds: { notes, slides, follows }, presentedAt }
 }

@@ -53,6 +53,8 @@ export function ActivitySlide(props: {
           name={props.shown.slide.title}
           coverUrl={null}
           small={{
+            speaker: props.shown.slide.speaker,
+            event: props.shown.slide.event,
             cover: props.shown.slide.cover,
             own: props.shown.slide.ownCover,
             sizes: props.sizes,

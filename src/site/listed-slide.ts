@@ -1,10 +1,11 @@
 import { previewPages } from '../covers/shot'
-import type { ListedSource } from '../share/listed-source'
+import type { PresentedAt } from '../events/store'
 import { profilePath } from '../share/path'
 import { eventPagePath } from '../links/link-address'
 import {
   shownDeck,
   shownTalk,
+  type ListedEvent,
   type ShownDeck,
   type ShownSlide,
   type ShownTalk,
@@ -22,10 +23,11 @@ export type ListedSlide = ShownSlide &
   }>
 
 const listed = (
-  deck: ShownDeck & ListedSource,
+  deck: ShownDeck,
+  event: ListedEvent | null,
   under: ListedSlide['under'],
 ): ListedSlide => ({
-  ...shownDeck(deck),
+  ...shownDeck(deck, event),
   under,
   ownCover: deck.coverPath !== null,
   previewPages:
@@ -33,25 +35,35 @@ const listed = (
 })
 
 /** One of an author here. */
-export const listedDeck = (
-  deck: ShownDeck & ListedSource & Readonly<{ authorName: string | null }>,
-) =>
-  listed(deck, {
+export const listedDeck = (deck: ShownDeck, event: ListedEvent | null = null) =>
+  listed(deck, event, {
     name: deck.authorName || deck.handle,
     href: profilePath(deck.handle),
   })
 
+/** What the page of a slide names of where it was presented; see `ShownSlide`. */
+export const firstEventOf = (at: PresentedAt | undefined) =>
+  at === undefined ? null : at.isFirst ? at.name : ''
+
 /** One on the page of its author, under which stands where it was presented. */
 export const presentedDeck = (
-  deck: ShownDeck & ListedSource,
-  at: Readonly<{ url: string; name: string }> | undefined,
-) => listed(deck, at ? { name: at.name, href: eventPagePath(at.url) } : null)
+  deck: ShownDeck,
+  at: PresentedAt | undefined,
+): ListedSlide => ({
+  ...listed(
+    deck,
+    null,
+    at?.name ? { name: at.name, href: eventPagePath(at.url) } : null,
+  ),
+  event: firstEventOf(at),
+})
 
 /** One a community listed from another site: its speaker has no page here. */
 export const listedTalk = (
-  talk: ShownTalk & Readonly<{ presenter: string }>,
+  talk: ShownTalk,
+  event: ListedEvent | null = null,
 ): ListedSlide => ({
-  ...shownTalk(talk),
+  ...shownTalk(talk, event),
   under: talk.presenter ? { name: talk.presenter, href: null } : null,
   ownCover: false,
   previewPages: [],

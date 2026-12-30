@@ -22,7 +22,7 @@ import { messages, type Lang } from '../site/i18n'
 import { listedDeck, listedTalk } from '../site/listed-slide'
 import { nameWidth } from '../site/name-width'
 import { widthDigits } from '../site/poster-shape'
-import { headingOf, type NamedEvent } from './link-heading'
+import { eventNameOf, headingOf, type NamedEvent } from './link-heading'
 import type { GatheredTalk } from './link-page-store'
 
 const text = messages({
@@ -47,7 +47,7 @@ export type LinkPageView = Readonly<{
   translation?: CommunityTitleTranslation
   path: string
   /** What the heading is made of: an event, or a link that is none. */
-  event: NamedEvent
+  event: NamedEvent & Readonly<{ id: number | null }>
   /** Where the page leads readers: the address's own page (F45-AC42). */
   source: string
   externalTalks: readonly Pick<
@@ -144,11 +144,15 @@ const overHeading = (view: LinkPageView, lang: Lang) => {
  */
 export function linkPageBody(view: LinkPageView, lang: Lang) {
   const heading = headingOf(view.event)
+  const event = { id: view.event.id, name: eventNameOf(view.event) }
+  const talks = view.talks.map((talk) => listedDeck(talk, event))
+  const externalTalks = view.externalTalks.map((talk) =>
+    listedTalk(talk, event),
+  )
   const { translation } = view
-  const firstCover = [
-    ...view.talks.map(listedDeck),
-    ...view.externalTalks.map(listedTalk),
-  ].findIndex(({ cover }) => cover !== null)
+  const firstCover = [...talks, ...externalTalks].findIndex(
+    ({ cover }) => cover !== null,
+  )
   return (
     <>
       <div class="gathering">
@@ -165,7 +169,7 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
           <ul class="slide-list" aria-label={text[lang].talks}>
             {view.talks.map((talk, n) => (
               <SlideCard
-                slide={listedDeck(talk)}
+                slide={talks[n]!}
                 first={n === firstCover}
                 translation={
                   talk.deploymentId === null
@@ -191,7 +195,7 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
             ))}
             {view.externalTalks.map((talk, n) => (
               <SlideCard
-                slide={listedTalk(talk)}
+                slide={externalTalks[n]!}
                 first={view.talks.length + n === firstCover}
               >
                 {externalTalkMenu(talk, lang, view.path)}

@@ -37,6 +37,8 @@ const ONE_OF_EACH: HomeContent = {
     {
       name: '-',
       href: '/',
+      speaker: null,
+      event: null,
       authorName: '-',
       authorHref: '/',
       handle: '-',

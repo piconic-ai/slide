@@ -120,6 +120,8 @@ test('Given public, draft, paused and deleted decks of two authors, When the rec
       // An untitled deck is named by its ID.
       name: 'new',
       href: '/@owner/new',
+      speaker: '@owner',
+      event: null,
       handle: 'owner',
       slug: 'new',
       authorName: 'owner',

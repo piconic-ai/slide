@@ -218,7 +218,7 @@ function slideList(
   view: Extract<CommunityTabView, { kind: 'slides' }>,
   lang: Lang,
 ) {
-  const slides = view.slides.map(listedDeck)
+  const slides = view.slides.map((deck) => listedDeck(deck))
   const firstCover = slides.findIndex(({ cover }) => cover !== null)
   return (
     <>

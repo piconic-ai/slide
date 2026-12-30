@@ -98,6 +98,7 @@ const openTab = (view: ProfileView): ProfileTab => {
 
 function profileSlides(
   view: Extract<ProfileView, { kind: 'slides' }>,
+  authorName: string | null,
   lang: Lang,
 ) {
   if (!view.decks.length)
@@ -108,7 +109,10 @@ function profileSlides(
     )
   const caps = view.translationCaps
   const cards = view.decks.map((deck) => ({
-    slide: presentedDeck(deck, view.presentedAt.get(deck.deckId)),
+    slide: presentedDeck(
+      { ...deck, authorName },
+      view.presentedAt.get(deck.deckId),
+    ),
     translation: listTitleRequest(deck, lang, caps ?? null) ?? undefined,
   }))
   const firstCover = cards.findIndex(({ slide }) => slide.cover !== null)
@@ -136,6 +140,7 @@ function profileSlides(
 function openPart(
   handle: Handle,
   counts: ProfileCounts,
+  authorName: string | null,
   view: ProfileView,
   lang: Lang,
 ) {
@@ -161,7 +166,11 @@ function openPart(
         </section>
       )
     case 'slides':
-      return <section class="published">{profileSlides(view, lang)}</section>
+      return (
+        <section class="published">
+          {profileSlides(view, authorName, lang)}
+        </section>
+      )
   }
 }
 
@@ -250,7 +259,13 @@ export function profileBody(
         )}
       </section>
       {profileTabs(handle, author.counts, openTab(view), lang)}
-      {openPart(handle, author.counts, view, lang)}
+      {openPart(
+        handle,
+        author.counts,
+        author.profile?.name ?? null,
+        view,
+        lang,
+      )}
     </>
   )
 }

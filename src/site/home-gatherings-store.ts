@@ -10,7 +10,7 @@ import { readMeetingHeadings } from '../communities/meeting-headings-store'
 import { listMeetingTalksByPage } from '../communities/external-talk-store'
 import { gatheredSlides } from '../links/gathered-slides'
 import { linkTargetOf, parseLinkPath } from '../links/link-address'
-import { headingOf } from '../links/link-heading'
+import { eventNameOf, headingOf } from '../links/link-heading'
 import {
   gatheringSlides,
   isListed,
@@ -128,6 +128,7 @@ async function readGatherings(
         eventId: heading.eventId,
         gatherKey,
         title: headingOf(heading),
+        event: { id: heading.eventId, name: eventNameOf(heading) },
         href,
         at: Math.min(hostedAt ?? Infinity, external[0]?.createdAt ?? Infinity),
         external,
@@ -144,11 +145,12 @@ async function readGatherings(
       viewer,
     ),
   ])
-  return pages.map(({ key, at, title, href, external }) => ({
+  return pages.map(({ key, at, title, href, event, external }) => ({
     key,
     at,
     title,
     href,
+    event,
     ...gatheredSlides(hosted.get(key) ?? [], external, listed),
   }))
 }
