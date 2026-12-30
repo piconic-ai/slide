@@ -60,6 +60,7 @@ import { offlineShell, storedBandSlot } from '../offline/shell-pages'
 import { VIEWER_ATTRIBUTE } from '../offline/limits'
 import { holdMark } from './viewer-translation-hold'
 import { noticeCandidates } from './viewer-translation-candidates'
+import type { KeptText } from './kept-text'
 import { descriptionHoldMark, holdsTitle } from './viewer-text-translation'
 
 const text = messages({
@@ -347,6 +348,8 @@ type ViewerPageData = {
   translation: Readonly<{
     endpoint: string
     stream?: boolean
+    /** What came with the page, so that nothing is asked for or hidden meanwhile. */
+    kept?: Readonly<{ title: KeptText | null; description: KeptText | null }>
     caps: Readonly<{
       maxSentences: number
       maxSentenceChars: number
@@ -640,13 +643,20 @@ function viewerLists(view: ViewerPageData, lang: Lang, publicDeck: boolean) {
   )
 }
 
-const viewerHeading = (view: ViewerPageData, name: string, lang: Lang) => (
-  <div class="viewer-title" id={SLIDE_TITLE}>
-    <h1 data-translation-hold={holdsTitle(view, lang) ? '' : undefined}>
-      {name}
-    </h1>
-  </div>
-)
+const viewerHeading = (view: ViewerPageData, name: string, lang: Lang) => {
+  const kept =
+    view.coverFace || view.title === null ? null : view.translation?.kept?.title
+  return (
+    <div class="viewer-title" id={SLIDE_TITLE}>
+      <h1
+        data-original={kept?.kind === 'translated' ? name : undefined}
+        data-translation-hold={!kept && holdsTitle(view, lang) ? '' : undefined}
+      >
+        {kept?.kind === 'translated' ? kept.text : name}
+      </h1>
+    </div>
+  )
+}
 
 /** What is read under the title: what it is about, where to go on, the article. */
 const viewerWords = (
@@ -654,23 +664,31 @@ const viewerWords = (
   links: readonly ViewerLink[],
   lang: Lang,
   publicDeck: boolean,
-) => (
-  <>
-    {view.description && (
-      <p
-        class="viewer-description"
-        data-translation-hold={descriptionHoldMark(view, lang)}
-      >
-        {view.description}
-      </p>
-    )}
-    {viewerLinksFrame(links.map(linkRowOf), lang)}
-    {view.links.some((link) => xPostId(link.href)) && (
-      <ViewerPostFrames __instanceId="ViewerPostFrames_viewer" />
-    )}
-    {viewerArticleFrame(view, lang, publicDeck)}
-  </>
-)
+) => {
+  const kept = view.coverFace ? null : view.translation?.kept?.description
+  return (
+    <>
+      {view.description && (
+        <p
+          class="viewer-description"
+          data-original={
+            kept?.kind === 'translated' ? view.description : undefined
+          }
+          data-translation-hold={
+            kept ? undefined : descriptionHoldMark(view, lang)
+          }
+        >
+          {kept?.kind === 'translated' ? kept.text : view.description}
+        </p>
+      )}
+      {viewerLinksFrame(links.map(linkRowOf), lang)}
+      {view.links.some((link) => xPostId(link.href)) && (
+        <ViewerPostFrames __instanceId="ViewerPostFrames_viewer" />
+      )}
+      {viewerArticleFrame(view, lang, publicDeck)}
+    </>
+  )
+}
 
 /**
  * The trusted viewer of a public deck. The deck runs in a cross-origin

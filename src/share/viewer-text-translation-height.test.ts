@@ -27,7 +27,11 @@ function setup(height: number) {
   } as unknown as Element
   watchViewerText(viewer, {
     choice,
-    source: { answered: () => ['Stars'], get: async () => ['Stars'] },
+    source: {
+      answered: () => ['Stars'],
+      get: async () => ['Stars'],
+      keep() {},
+    },
     caps: { maxSentences: 1, maxSentenceChars: 200, maxTotalChars: 200 },
     target: 'en',
   })

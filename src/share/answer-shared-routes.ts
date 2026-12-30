@@ -31,7 +31,10 @@ import { readViewerParts } from './viewer-parts-store'
 import { chooseOwnerView } from '../preview/owner-view'
 import { readOwnerDeck, readVersionCard } from '../preview/owner-view-store'
 import { issueLaunch } from '../preview/store'
+import { readKeptTranslations } from '../translations/kept-store'
+import { TRANSLATION_VERSION } from '../translations/prompt'
 import { listTranslationCaps } from '../translations/list-translation-caps'
+import { keptText } from './kept-text'
 import { parseTranslationLimits } from '../translations/limits'
 import { parseStreamFlag, streamEnabledFor } from '../translations/stream-flag'
 import { readTranslationAllowed } from '../translations/author-setting-store'
@@ -90,7 +93,13 @@ import {
   listRecentCommunityTalks,
 } from '../profile/communities-store'
 import { readSuspension } from '../publication/suspension-store'
-import { alternateLinks, LANG_PARAM, langOfTag } from '../site/i18n'
+import {
+  alternateLinks,
+  LANG_COOKIE,
+  LANG_PARAM,
+  type Lang,
+  langOfTag,
+} from '../site/i18n'
 import { CONTENT_ORIGIN_HEADER } from '../offline/limits'
 import { z } from 'zod'
 import { recordFrom } from '../metrics/record-routes'
@@ -745,6 +754,54 @@ async function routeOwnUnpublished<E extends { Bindings: Env }>(
 }
 
 /**
+ * Whether the reader told their language, or chose it here. A search engine tells
+ * none, and is given the words of the author (F50-AC286).
+ */
+const tellsLanguage = (c: Context<ShareEnv>, url: URL) =>
+  c.req.header('Accept-Language') !== undefined ||
+  [url.searchParams.get(LANG_PARAM), getCookie(c, LANG_COOKIE)].some(
+    (tag) => langOfTag(tag ?? undefined) !== undefined,
+  )
+
+/**
+ * How the page is translated, with what is kept of its title and description
+ * (F50-AC285). Where that cannot be read, the browser asks as for one not kept.
+ */
+async function viewerTranslation(
+  c: Context<ShareEnv>,
+  url: URL,
+  target: Lang,
+  shared: Readonly<{
+    deckId: string
+    title: string | null
+    description: string | null
+  }>,
+  translation: ReturnType<typeof translationOf>,
+) {
+  if (!translation) return null
+  const kept = await readKeptTranslations(c.env.DB, {
+    deckId: shared.deckId,
+    target,
+    version: TRANSLATION_VERSION,
+  }).catch((): Awaited<ReturnType<typeof readKeptTranslations>> => new Map())
+  const isTold = tellsLanguage(c, url)
+  const [title, description] = await Promise.all(
+    [shared.title, shared.description].map(async (text) => {
+      const found = await keptText(text, {
+        target,
+        caps: translation.caps,
+        kept,
+      })
+      return isTold || found?.kind !== 'translated' ? found : null
+    }),
+  )
+  return {
+    ...translation,
+    kept: { title: title ?? null, description: description ?? null },
+  }
+}
+
+/**
  * Every path under `/@`, however spelled, is answered here: the viewer, a
  * redirect to the canonical spelling, or the one unavailable page.
  */
@@ -795,7 +852,14 @@ export async function answerShare(c: Context<ShareEnv>) {
   if (!shared) return unavailable()
   const contentOrigin = deploymentOrigin(base, shared.id)
   const page = path.kind === 'page' ? path.page : null
-  const [relation, parts, article, notes] = await Promise.all([
+  const settings = translationOf(
+    shared.translationAllowed,
+    preview,
+    c.env.TRANSLATION_LIMITS,
+    path,
+    c.env.TRANSLATION_STREAM,
+  )
+  const [relation, parts, article, notes, translation] = await Promise.all([
     deckControls(c.env.DB, viewer, shared.ownerUserId),
     // Whoever may open this page may read the links: it is public, or it is
     // the author's own preview.
@@ -813,11 +877,11 @@ export async function answerShare(c: Context<ShareEnv>) {
     ),
     // An unpublished version has none: a note is stuck on what readers see.
     preview ? [] : notesOf(c.env.DB, viewer, shared.deckId),
+    viewerTranslation(c, url, lang, shared, settings),
   ])
   const { author, links, events } = parts
   setViewerHeaders(c, { contentOrigin, base, preview, links, notes, url })
   recordReaderOpen(c, shared, viewer, preview !== null)
-  const flag: string = c.env.TRANSLATION_STREAM
   return c.html(
     viewerPage(
       c,
@@ -858,13 +922,7 @@ export async function answerShare(c: Context<ShareEnv>) {
         events,
         article,
         articlePreview: null,
-        translation: translationOf(
-          shared.translationAllowed,
-          preview,
-          c.env.TRANSLATION_LIMITS,
-          path,
-          flag,
-        ),
+        translation,
         coverFace: null,
         offline: offlineOf(preview, base),
         reader: await readerLogin(c),

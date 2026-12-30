@@ -15,7 +15,7 @@ const storedRow = z.discriminatedUnion('outcome', [
 ])
 export const sentences = z.array(z.string().min(1)).min(1)
 
-function readTranslation(row: unknown): StoredTranslation | null {
+export function readTranslation(row: unknown): StoredTranslation | null {
   const parsed = storedRow.safeParse(row)
   if (!parsed.success) return null
   if (parsed.data.outcome === 'untranslatable')
