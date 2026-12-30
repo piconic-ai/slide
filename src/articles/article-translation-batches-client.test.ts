@@ -19,64 +19,63 @@ function setup(...tops: number[]) {
     constructor(public data: string) {}
   }
   vi.stubGlobal('Text', Piece)
-  class Mark {
-    held = false
-    hasAttribute() {
-      return this.held
-    }
-    setAttribute() {
-      this.held = true
-    }
-    removeAttribute() {
-      this.held = false
-    }
-  }
   const spans = tops.map((top, i) => {
     const firstChild = new Piece('列' + i)
-    return Object.assign(new Mark(), {
+    return {
       top,
       firstChild,
       childNodes: [firstChild],
       getBoundingClientRect() {
         return { top: this.top, bottom: this.top + 100 }
       },
-    })
+    }
   })
-  const article = Object.assign(new Mark(), {
-    held: true,
+  const article = {
     style: { minHeight: '' },
     contains: (node: Piece) => spans.some((span) => span.firstChild === node),
     querySelectorAll: () => spans,
     getBoundingClientRect: () => ({ height: 3500 }),
-  })
+  }
   const viewer = {
     isConnected: true,
     contains: (element: unknown) => element === article,
     querySelector: () => article,
   } as unknown as Element
-  let intersect: (index: number) => void
-  vi.stubGlobal(
-    'IntersectionObserver',
-    class {
-      constructor(
-        callback: IntersectionObserverCallback,
-        options: IntersectionObserverInit,
-      ) {
-        if (options.rootMargin === '0px') return
-        intersect = (index) => {
-          const target = spans[index]
-          const entry = {
-            target,
-            isIntersecting: target.top >= -900 && target.top <= 1600.5,
-            boundingClientRect: target.getBoundingClientRect(),
-          } as unknown as IntersectionObserverEntry
-          callback([entry], this as unknown as IntersectionObserver)
-        }
-      }
-      observe() {}
-      disconnect() {}
-    },
-  )
+  /** Tells of what has changed since the last frame, as a browser does. */
+  class Watch {
+    static open = new Set<Watch>()
+    readonly told = new Map<Element, boolean | null>()
+    constructor(
+      readonly tell: IntersectionObserverCallback,
+      readonly options: IntersectionObserverInit,
+    ) {
+      Watch.open.add(this)
+    }
+    observe(target: Element) {
+      this.told.set(target, null)
+    }
+    disconnect() {
+      Watch.open.delete(this)
+    }
+    frame() {
+      // It includes a fractional edge beyond what is measured.
+      const margin = parseFloat(this.options.rootMargin!) + 0.5
+      const entries = [...this.told].flatMap(([target, was]) => {
+        const { top, bottom } = target.getBoundingClientRect()
+        const isIntersecting =
+          top <= screen.innerHeight + margin && bottom >= -margin
+        this.told.set(target, isIntersecting)
+        return was === isIntersecting ? [] : [{ target, isIntersecting }]
+      })
+      if (entries.length)
+        this.tell(
+          entries as unknown as IntersectionObserverEntry[],
+          this as unknown as IntersectionObserver,
+        )
+    }
+  }
+  vi.stubGlobal('IntersectionObserver', Watch)
+  const frame = () => [...Watch.open].forEach((watch) => watch.frame())
   const sent: string[][] = []
   const replies: Array<(response: Response) => void> = []
   vi.stubGlobal('fetch', (_: string, init: RequestInit) => {
@@ -98,10 +97,10 @@ function setup(...tops: number[]) {
     stop,
     article,
     read: () => spans.map((span) => span.firstChild.data),
-    held: () => spans.map((span) => span.held),
+    frame,
     move(index: number, top: number) {
       spans[index].top = top
-      intersect(index)
+      frame()
     },
     async finish(response: Response) {
       replies.shift()!(response)
@@ -110,12 +109,12 @@ function setup(...tops: number[]) {
   }
 }
 
-test('F50-AC109 F50-AC110 F50-AC111: Given visible, nearby and distant batches, When replies arrive, Then requests run one at a time in visibility, distance and document order', async () => {
-  const { sent, held, finish, move } = setup(-500, -200, 300, 900, 1800)
+test('F50-AC109 F50-AC110 F50-AC291: Given visible, nearby and distant batches, When replies arrive, Then requests run one at a time in visibility, distance and document order, and what has none is there in its own words', async () => {
+  const { sent, read, finish, move } = setup(-500, -200, 300, 900, 1800)
   expect(sent).toEqual([['列2']])
-  expect(held()).toEqual([true, true, true, true, false])
   await finish(translated('Two'))
   expect(sent).toEqual([['列2'], ['列1']])
+  expect(read()).toEqual(['列0', '列1', 'Two', '列3', '列4'])
   await finish(translated('One'))
   expect(sent.at(-1)).toEqual(['列3'])
   move(0, -1000)
@@ -129,43 +128,36 @@ test('F50-AC109 F50-AC110 F50-AC111: Given visible, nearby and distant batches, 
   expect(sent.at(-1)).toEqual(['列0'])
 })
 
-test('F50-AC109 F50-AC111: Given a distant batch, When several scroll events arrive in one frame, Then the first jump holds it immediately and measures it once', () => {
-  const { screen, spans, held, stop } = setup(2000, 3000)
-  let paint!: FrameRequestCallback
-  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
-    paint = callback
-    return 1
-  })
-  const measure = vi.spyOn(spans[0], 'getBoundingClientRect')
-  spans[0].top = 100
-  screen.dispatchEvent(new Event('scroll'))
-  expect(held()).toEqual([true, false])
-  screen.dispatchEvent(new Event('scroll'))
-  expect(measure).toHaveBeenCalledTimes(1)
-  paint(0)
-  spans[1].top = 500
-  screen.dispatchEvent(new Event('scroll'))
-  expect(held()).toEqual([true, true])
-  paint(16)
-  stop?.()
+test('F50-AC109: Given a batch that is asked for, When the observer reports another one within a pixel of being near, once, Then that one is asked for next', async () => {
+  const { sent, finish, move } = setup(300, 2000)
+  move(1, 1600.5)
+  expect(sent).toEqual([['列0']])
+  await finish(translated('Zero'))
+  expect(sent).toEqual([['列0'], ['列1']])
 })
 
-test('F50-AC112 F50-AC113: Given a queued batch, When four seconds pass from its approach, Then it releases independently and a late answer replaces the visible original', async () => {
-  const { held, sent, read, finish, move } = setup(200, 2000)
-  vi.advanceTimersByTime(1000)
-  move(1, 1200)
-  expect(sent).toHaveLength(1)
-  vi.advanceTimersByTime(3000)
-  expect(held()).toEqual([false, true])
-  await finish(translated('First'))
-  vi.advanceTimersByTime(999)
-  expect(held()).toEqual([false, true])
-  vi.advanceTimersByTime(1)
-  move(1, 900)
-  expect(held()).toEqual([false, false])
-  expect(read()).toEqual(['First', '列1'])
-  await finish(translated('Second'))
-  expect(read()).toEqual(['First', 'Second'])
+test('F50-AC109 F50-AC110: Given a batch that is near, When the one before it takes more lines and pushes it away, Then it is asked for once it is near again, also if the browser brings it back with the same frame', async () => {
+  for (const isBroughtBack of [false, true]) {
+    const { sent, spans, finish, frame, move, stop } = setup(300, 1500)
+    frame()
+    let text = '列0'
+    Object.defineProperty(spans[0].firstChild, 'data', {
+      get: () => text,
+      set(value: string) {
+        text = value
+        spans[1].top = 1700
+      },
+    })
+    await finish(translated('Zero, in many more words than before'))
+    expect(sent).toEqual([['列0']])
+    // As browsers do that keep what is read in its place.
+    if (isBroughtBack) spans[1].top = 1500
+    frame()
+    expect(sent).toHaveLength(isBroughtBack ? 2 : 1)
+    move(1, 1600)
+    expect(sent).toEqual([['列0'], ['列1']])
+    stop?.()
+  }
 })
 
 test.each([
@@ -177,10 +169,9 @@ test.each([
 ])(
   'F50-AC114 F50-AC115 F50-AC116: Given failure #%# in the middle, When the next batch succeeds, Then only the failed batch stays original until switching back',
   async (failure) => {
-    const { finish, held, read, choice, article } = setup(100, 300, 500)
+    const { finish, read, choice, article } = setup(100, 300, 500)
     await finish(translated('<b>First</b>'))
     await finish(failure())
-    expect(held()).toEqual([false, false, true])
     await finish(translated('Third'))
     expect(read()).toEqual(['<b>First</b>', '列1', 'Third'])
     expect(article.style.minHeight).toBe('3500px')
@@ -191,29 +182,24 @@ test.each([
 )
 
 test('F50-AC116 F50-AC117 F50-AC118: Given original mode during a request, When resuming after a late reply, Then saved translations return and only nearby missing text is requested', async () => {
-  const { sent, finish, read, held, choice } = setup(100, 400, 900, 2000)
+  const { sent, finish, read, choice } = setup(100, 400, 900, 2000)
   await finish(translated('First'))
   choice.dispatch({ kind: 'original' })
   await finish(translated('Second'))
   expect(read()).toEqual(['列0', '列1', '列2', '列3'])
-  expect(held()).toEqual([false, false, false, false])
   expect(sent).toHaveLength(2)
   choice.dispatch({ kind: 'auto' })
   expect(read()).toEqual(['First', 'Second', '列2', '列3'])
   expect(sent).toEqual([['列0'], ['列1'], ['列2']])
-  expect(held()).toEqual([false, false, true, false])
-  vi.advanceTimersByTime(4000)
-  expect(held()).toEqual([false, false, false, false])
 })
 
 test('F50-AC110 F50-AC113 F50-AC117: Given an outstanding request, When resuming and then leaving, Then no parallel request starts and no late text appears', async () => {
-  const { choice, stop, finish, read, sent, held } = setup(200, 900)
+  const { choice, stop, finish, read, sent } = setup(200, 900)
   choice.dispatch({ kind: 'original' })
   choice.dispatch({ kind: 'auto' })
   expect(sent).toEqual([['列0']])
   stop?.()
   await finish(translated('First'))
   expect(read()).toEqual(['列0', '列1'])
-  expect(held()).toEqual([false, false])
   expect(sent).toHaveLength(1)
 })

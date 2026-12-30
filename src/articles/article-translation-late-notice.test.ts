@@ -34,8 +34,6 @@ function start() {
     contains: () => true,
     querySelectorAll: () => [{ firstChild: node, childNodes: [node] }],
     getBoundingClientRect: () => ({ top: 100, bottom: 200, height: 100 }),
-    hasAttribute: () => true,
-    removeAttribute() {},
   }
   const viewer = {
     isConnected: true,
