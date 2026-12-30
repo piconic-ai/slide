@@ -364,11 +364,13 @@ test.each([
       const page = await list('/', size, late.promise, 2, reader)
       const pressable = page.locator('a.slide').first()
       expect(await pressable.getAttribute('href')).toBe(first)
+      // A list asks as one comes to a cover, once it knows who that is.
       await expect
-        .poll(
-          () => page.evaluate(() => sessionStorage.getItem('noted-slides')),
-          POLL,
-        )
+        .poll(async () => {
+          await page.mouse.move(0, 0)
+          await pressable.hover()
+          return page.evaluate(() => sessionStorage.getItem('noted-slides'))
+        }, POLL)
         .toContain(note ? first : '"slides":[]')
       const { rest } = await pressed(page)
       late.resolve()
