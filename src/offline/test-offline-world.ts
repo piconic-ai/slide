@@ -1,4 +1,4 @@
-import { createServer, type Server } from 'node:http'
+import { serveHttp } from '../test-http-server'
 import { drizzle } from 'drizzle-orm/d1'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
@@ -31,76 +31,51 @@ export const FILES = (heading: string): Record<string, [string, string]> => ({
   'sw.js': ['text/javascript', 'self.addEventListener("fetch", () => {})'],
 })
 
-async function responseBody(
-  answer: Response,
-  host: string,
-  path: string,
-  viewerDocument?: (html: string) => string,
-) {
-  if (
-    viewerDocument &&
-    host === 'management' &&
-    path.startsWith('/@') &&
-    answer.headers.get('Content-Type')?.startsWith('text/html')
-  )
-    return viewerDocument(await answer.text())
-  return Buffer.from(await answer.arrayBuffer())
-}
-
 export async function createWorld() {
   const platform = await getPlatformProxy<Env>({ persist: false })
   const db = platform.env.DB
   const orm = drizzle(db)
   /** How each origin answers: a version's by its deployment id, the management origin's by `management`. */
   const states = new Map<string, Down>()
-  let port = 0
   let env = platform.env as Env
   let ownerLogin = ''
   let asAuthor = false
   let viewerDocument: ((html: string) => string) | undefined
-  const http: Server = createServer(async (request, response) => {
-    const host = request.headers.host ?? ''
+  const http = await serveHttp(async (request) => {
+    const { host, pathname } = new URL(request.url)
     const id = /^d-([^.]+)\./.exec(host)?.[1] ?? 'management'
     const state = states.get(id) ?? 'up'
-    if (state === 'down') return void request.socket.destroy()
+    if (state === 'down') return null
     if (typeof state === 'number') {
-      response.writeHead(state, {
-        'Content-Type': 'text/plain',
-        ...(state === 503
-          ? {
-              'Retry-After': '300',
-              'X-Slide-Intended': 'maintenance',
-              'X-Slide-Maintenance': 'on',
-            }
-          : {}),
+      return new Response(`status ${state}`, {
+        status: state,
+        headers: {
+          'Content-Type': 'text/plain',
+          ...(state === 503
+            ? {
+                'Retry-After': '300',
+                'X-Slide-Intended': 'maintenance',
+                'X-Slide-Maintenance': 'on',
+              }
+            : {}),
+        },
       })
-      return void response.end(`status ${state}`)
     }
-    const chunks: Buffer[] = []
-    for await (const chunk of request) chunks.push(chunk as Buffer)
-    const headers = new Headers()
-    for (const [name, value] of Object.entries(request.headers))
-      if (value !== undefined) headers.set(name, String(value))
     // The author's session is a `__Host-` cookie, which a browser does not
     // keep for plain http; the server adds it, as a signed-in browser would.
-    if (asAuthor && id === 'management') headers.set('Cookie', ownerLogin)
-    const answer = await server.fetch(
-      new Request(`http://${host}${request.url}`, {
-        method: request.method,
-        headers,
-        body: chunks.length ? Buffer.concat(chunks) : undefined,
-        redirect: 'manual',
-      }),
-      env,
+    if (asAuthor && id === 'management')
+      request.headers.set('Cookie', ownerLogin)
+    const answer = await server.fetch(request, env)
+    if (
+      viewerDocument &&
+      id === 'management' &&
+      pathname.startsWith('/@') &&
+      answer.headers.get('Content-Type')?.startsWith('text/html')
     )
-    response.writeHead(answer.status, Object.fromEntries(answer.headers))
-    response.end(
-      await responseBody(answer, id, request.url ?? '', viewerDocument),
-    )
+      return new Response(viewerDocument(await answer.text()), answer)
+    return answer
   })
-  await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve))
-  const address = http.address()
-  port = typeof address === 'object' && address ? address.port : 0
+  const { port } = http
   env = {
     ...testEnv(platform.env),
     PUBLIC_ORIGIN: `http://localhost:${port}`,
@@ -160,8 +135,11 @@ export async function createWorld() {
       `http://localhost:${port}/@owner/${slug}${query}`,
     origin: (id: string) => `http://d-${id}.localhost:${port}`,
     async close() {
-      http.close()
-      await platform.dispose()
+      try {
+        await http.close()
+      } finally {
+        await platform.dispose()
+      }
     },
   }
 }

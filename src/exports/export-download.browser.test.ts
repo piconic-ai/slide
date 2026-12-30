@@ -1,5 +1,4 @@
-import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import { serveHttp, type TestServer } from '../test-http-server'
 import type { Browser } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
@@ -19,20 +18,7 @@ const platform = await getPlatformProxy<Env>({ persist: false })
 const env = testEnv(platform.env)
 let browser: Browser, cookie: string, slug: string, origin: string
 
-// Browser-managed downloads reach the Worker over an actual HTTP connection.
-const http = createServer(async (request, reply) => {
-  const headers = new Headers({ Cookie: cookie })
-  for (const [name, value] of Object.entries(request.headers)) {
-    if (typeof value === 'string' && name !== 'host' && name !== 'cookie')
-      headers.set(name, value)
-  }
-  const response = await app.fetch(
-    new Request(new URL(request.url ?? '/', TEST_ORIGIN), { headers }),
-    env,
-  )
-  reply.writeHead(response.status, Object.fromEntries(response.headers))
-  reply.end(Buffer.from(await response.arrayBuffer()))
-})
+let http: TestServer
 
 beforeAll(async () => {
   await applyMigrations(env.DB)
@@ -43,14 +29,25 @@ beforeAll(async () => {
   await publish(env.DB, placed.slug, placed.deploymentId)
   slug = placed.slug
   browser = await openTestBrowser()
-  await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve))
-  origin = `http://127.0.0.1:${(http.address() as AddressInfo).port}`
+  http = await serveHttp((request) => {
+    const { pathname, search } = new URL(request.url)
+    const { headers } = request
+    headers.delete('host')
+    headers.set('cookie', cookie)
+    return app.fetch(
+      new Request(TEST_ORIGIN + pathname + search, { headers }),
+      env,
+    )
+  })
+  origin = http.origin
 })
 afterAll(async () => {
   await browser?.close()
-  http.closeAllConnections()
-  await new Promise<void>((resolve) => http.close(() => resolve()))
-  await platform.dispose()
+  try {
+    await http?.close()
+  } finally {
+    await platform.dispose()
+  }
 })
 
 test.each([

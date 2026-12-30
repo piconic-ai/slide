@@ -2,8 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'vitest'
 import type { Browser } from 'playwright'
 import { getPlatformProxy } from '../test-platform'
 import { applyMigrations } from '../db/test-migrations'
-import { once } from 'node:events'
-import { createServer } from 'node:http'
+import { serveHttp, type TestServer } from '../test-http-server'
 import server from '../app/routes'
 import { signIn, seedPublic, testEnv } from '../publication/test-support'
 import { openTestBrowser } from '../test-open-browser'
@@ -12,29 +11,12 @@ const platform = await getPlatformProxy<Env>({ persist: false })
 const env = testEnv(platform.env)
 let browser: Browser
 let cookie: string
-let origin: string
-const http = createServer(async (incoming, outgoing) => {
-  const chunks: Buffer[] = []
-  for await (const chunk of incoming) chunks.push(chunk)
-  const headers = new Headers()
-  for (const [name, value] of Object.entries(incoming.headers))
-    if (typeof value === 'string') headers.set(name, value)
-  headers.set('cookie', cookie)
-  const response = await server.fetch(
-    new Request(new URL(incoming.url ?? '/', origin), {
-      method: incoming.method,
-      headers,
-      body: chunks.length ? Buffer.concat(chunks) : undefined,
-    }),
-    { ...env, PUBLIC_ORIGIN: origin } as Env,
-  )
-  outgoing.writeHead(response.status, Object.fromEntries(response.headers))
-  outgoing.end(Buffer.from(await response.arrayBuffer()))
-})
+let http: TestServer
+
 async function ownerPage(lang: string, javaScriptEnabled = false) {
   const context = await browser.newContext({ locale: lang, javaScriptEnabled })
   const page = await context.newPage()
-  await page.goto(origin + '/my/slides/talk?lang=' + lang)
+  await page.goto(http.origin + '/my/slides/talk?lang=' + lang)
   return page
 }
 
@@ -43,19 +25,19 @@ beforeAll(async () => {
   cookie = await signIn(env)
   await seedPublic(platform.env.DB, 'talk', 1, 'Talk')
   browser = await openTestBrowser()
-  http.listen(0, '127.0.0.1')
-  await once(http, 'listening')
-  const address = http.address()
-  if (!address || typeof address === 'string')
-    throw new Error('Missing TCP address')
-  origin = 'http://127.0.0.1:' + address.port
+  http = await serveHttp((request) => {
+    request.headers.set('cookie', cookie)
+    return server.fetch(request, { ...env, PUBLIC_ORIGIN: http.origin } as Env)
+  })
 })
 
 afterAll(async () => {
   await browser?.close()
-  http.closeAllConnections()
-  await new Promise<void>((resolve) => http.close(() => resolve()))
-  await platform.dispose()
+  try {
+    await http?.close()
+  } finally {
+    await platform.dispose()
+  }
 })
 
 test.each(['ja', 'en'])(
