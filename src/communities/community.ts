@@ -34,6 +34,8 @@ export type CommunityTalk = Readonly<{
   deploymentId: string
   avatarUrl: string
   authorName: string | null
+  /** The event that its page names, which may be another one. */
+  firstEventId: number | null
   coverPath: string | null
   /** What its author chose, if anything. */
   colours: SlideColours | null

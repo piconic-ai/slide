@@ -7,7 +7,7 @@ import { chosenColoursSchema } from '../decks/chosen-colours'
 import { deckSlugSchema } from '../decks/deck-id'
 import { notMutedBy } from '../mutes/store'
 import { notHidden } from '../publication/takedown-store'
-import { presentedAtName } from '../events/store'
+import { firstEventName } from '../events/store'
 import { handleSchema } from '../share/handle'
 import { readyListedVersion } from '../share/listed-source-store'
 import type { DeckAfter } from './home-more'
@@ -56,7 +56,7 @@ export async function listNewSlides(
       slug: decks.slug,
       title: deployments.title,
       authorName: profiles.name,
-      event: presentedAtName,
+      event: firstEventName,
       publishedAt: decks.first_published_at,
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,

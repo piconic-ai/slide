@@ -361,7 +361,7 @@ const away = (page: Page) =>
   }))
 const nothing = { over: 0, covers: [] }
 
-test('F53-AC4, F53-AC16: Given a cover and a title that the list shows translated, When the slide is pressed, Then the translated cover is what moves, and the title is left to the page, which has it translated from the start', async () => {
+test('F53-AC4, F53-AC16: Given a cover and a title that the list shows translated, When the slide is pressed, Then the translated cover is what moves, and the title is left to the page', async () => {
   const page = await list('/', { width: 1280, height: 800 })
   await stay(page)
   await page.route('**/translated.svg', (route) =>

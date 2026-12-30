@@ -1,9 +1,11 @@
 import { previewPages } from '../covers/shot'
+import type { PresentedAt } from '../events/store'
 import { profilePath } from '../share/path'
 import { eventPagePath } from '../links/link-address'
 import {
   shownDeck,
   shownTalk,
+  type ListedEvent,
   type ShownDeck,
   type ShownSlide,
   type ShownTalk,
@@ -22,7 +24,7 @@ export type ListedSlide = ShownSlide &
 
 const listed = (
   deck: ShownDeck,
-  event: string | null,
+  event: ListedEvent | null,
   under: ListedSlide['under'],
 ): ListedSlide => ({
   ...shownDeck(deck, event),
@@ -33,7 +35,7 @@ const listed = (
 })
 
 /** One of an author here. */
-export const listedDeck = (deck: ShownDeck, event: string | null = null) =>
+export const listedDeck = (deck: ShownDeck, event: ListedEvent | null = null) =>
   listed(deck, event, {
     name: deck.authorName || deck.handle,
     href: profilePath(deck.handle),
@@ -42,18 +44,20 @@ export const listedDeck = (deck: ShownDeck, event: string | null = null) =>
 /** One on the page of its author, under which stands where it was presented. */
 export const presentedDeck = (
   deck: ShownDeck,
-  at: Readonly<{ url: string; name: string }> | undefined,
-) =>
-  listed(
+  at: PresentedAt | undefined,
+): ListedSlide => ({
+  ...listed(
     deck,
-    at?.name ?? null,
+    null,
     at ? { name: at.name, href: eventPagePath(at.url) } : null,
-  )
+  ),
+  event: at?.isFirst ? at.name : null,
+})
 
 /** One a community listed from another site: its speaker has no page here. */
 export const listedTalk = (
   talk: ShownTalk,
-  event: string | null = null,
+  event: ListedEvent | null = null,
 ): ListedSlide => ({
   ...shownTalk(talk, event),
   under: talk.presenter ? { name: talk.presenter, href: null } : null,

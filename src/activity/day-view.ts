@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { SLIDE_COLOURS, coloursOf } from '../decks/slide-colours'
-import type { PresentedAt } from '../events/store'
+import type { Place, PresentedAt } from '../events/store'
 import { eventPagePath } from '../links/link-address'
 import { dayParts } from '../share/dates'
 import { profilePath } from '../share/path'
@@ -115,13 +115,14 @@ function notedSlide(
 ) {
   const [first] = notes
   const { slide, look } = first
-  const event =
-    'deckId' in first ? (presentedAt.get(first.deckId)?.name ?? null) : null
-  if (slide.kind === 'readable' && look.kind === 'open')
+  if (slide.kind === 'readable' && look.kind === 'open') {
+    // Also of one that its author keeps on another site.
+    const at = look.deckId === null ? undefined : presentedAt.get(look.deckId)
     return openSlide(
-      { ...look.slide, event },
+      { ...look.slide, event: at?.isFirst ? at.name : null },
       notePath(slide, firstPage(notes)) + TO_NOTES,
     )
+  }
   return slide.kind === 'gone'
     ? {
         kind: slide.kind,
@@ -184,7 +185,7 @@ export function dayView(
     lang,
     now,
   }: Readonly<{
-    place: PresentedAt | null
+    place: Place | null
     presentedAt: Events
     memos: boolean
     lang: Lang

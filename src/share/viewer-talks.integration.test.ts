@@ -23,6 +23,8 @@ const talk = (slug: string, handle = 'owner'): Talk => ({
   slug: deckSlugSchema.parse(slug),
   title: slug,
   deploymentId: `d-${slug}`,
+  // The event of these tests.
+  firstEventId: 5,
   colours: null,
 })
 const talks = (prefix: string, count: number) =>

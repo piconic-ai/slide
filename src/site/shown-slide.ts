@@ -29,16 +29,25 @@ export type ShownDeck = Readonly<{
   title: string | null
   /** What its author chose, if anything. */
   colours: SlideColours | null
+  /** The event that its page names, where a list is of one; see `ListedEvent`. */
+  firstEventId?: number | null
 }> &
   ListedSource
 
+/** What a list is of. Its ID is null while no slide of an author here is linked to it. */
+export type ListedEvent = Readonly<{ id: number | null; name: string }>
+
 export const shownDeck = (
   deck: ShownDeck,
-  event: string | null = null,
+  event: ListedEvent | null = null,
 ): ShownSlide => ({
   title: deck.title ?? deck.slug,
   speaker: deck.authorName ?? `@${deck.handle}`,
-  event,
+  // Its page names the first that it was linked to, which may be another one.
+  event:
+    event !== null && event.id !== null && event.id === deck.firstEventId
+      ? event.name
+      : null,
   href: listedSlidePath(deck),
   cover:
     deck.deploymentId === null
@@ -62,11 +71,11 @@ export type ShownTalk = Readonly<{
 
 export const shownTalk = (
   talk: ShownTalk,
-  event: string | null = null,
+  event: ListedEvent | null = null,
 ): ShownSlide => ({
   title: talk.title,
   speaker: talk.presenter || null,
-  event,
+  event: event?.name ?? null,
   href: externalDocumentPath(talk.url),
   cover: { kind: 'external-talk', id: talk.id },
   colours: coloursOf(normalizedUrlOf(talk.url)),

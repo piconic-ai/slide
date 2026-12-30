@@ -1,11 +1,12 @@
 import { asc, eq, min, sql, type SQL } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
-import { decks, events, relatedLinkEvents, relatedLinks } from '../db/schema'
+import { events, relatedLinkEvents, relatedLinks } from '../db/schema'
 import { communityHref } from '../communities/community'
 import { listEventCommunities } from '../communities/event-communities-store'
 import { firstPublicTitle } from '../links/link-page-store'
 import { z } from 'zod'
 import type { DeckEvent } from './deck-event'
+import { firstEventId } from './first-event-store'
 
 /**
  * The events a deck is a talk of, once each, in the order their first link
@@ -51,13 +52,20 @@ export async function listDeckEvents(
   })
 }
 
-/** A gathering a deck was presented at, by a name that somebody gave it. */
-export type PresentedAt = Readonly<{ url: string; name: string }>
+/** A gathering, by a name that somebody gave it. */
+export type Place = Readonly<{ url: string; name: string }>
+/** One that a deck was presented at. */
+export type PresentedAt = Place &
+  Readonly<{
+    /** Whether it is the first of all, which the page of the slides names. */
+    isFirst: boolean
+  }>
 
 const presentedAtRow = z.object({
   deckId: z.string(),
   url: z.string(),
   name: z.string(),
+  isFirst: z.number().transform((value) => value === 1),
 })
 
 /**
@@ -73,7 +81,8 @@ async function presentedAtOf(
   const rows = await drizzle(database).all(sql`
     SELECT * FROM (
       SELECT l.deck_id AS deckId, events.url,
-        coalesce(events.name, ${firstPublicTitle}) AS name
+        coalesce(events.name, ${firstPublicTitle}) AS name,
+        l.position = min(l.position) OVER (PARTITION BY l.deck_id) AS isFirst
       FROM related_links AS l
       JOIN related_link_events AS e ON e.link_id = l.id
       JOIN events ON events.id = e.event_id
@@ -89,15 +98,13 @@ async function presentedAtOf(
   )
 }
 
-/** For a row of `decks` in a short list: the name of what `presentedAtOf` finds. */
-export const presentedAtName = sql<string | null>`(
-  SELECT name FROM (
-    SELECT l.position, coalesce(events.name, ${firstPublicTitle}) AS name
-    FROM related_links AS l
-    JOIN related_link_events AS e ON e.link_id = l.id
-    JOIN events ON events.id = e.event_id
-    WHERE l.deck_id = ${decks.id})
-  WHERE name IS NOT NULL ORDER BY position LIMIT 1)`
+/**
+ * For a row of `decks` in a short list: the name of the event that the page of the
+ * slides names; null also for one that nobody gave a name, which is called by its site.
+ */
+export const firstEventName = sql<string | null>`(
+  SELECT coalesce(events.name, ${firstPublicTitle}) FROM events
+  WHERE events.id = ${firstEventId})`
 
 /** The same of the decks of an author (F21-AC71). */
 export const listPresentedAt = (database: D1Database, authorUserId: string) =>

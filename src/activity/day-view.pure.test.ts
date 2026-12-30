@@ -47,7 +47,10 @@ test.each([
       },
       {
         presentedAt: new Map([
-          ['talk', { url: 'https://event.example/', name: 'Meetup #1' }],
+          [
+            'talk',
+            { url: 'https://event.example/', name: 'Meetup #1', isFirst: true },
+          ],
         ]),
       },
     )

@@ -126,18 +126,24 @@ test('F44-AC41, F44-AC59: Given a poster, When it is drawn, Then the width of it
   expect(DomUtils.findAll((e) => 'style' in e.attribs, children)).toEqual([])
 })
 
-test.each(['ナイト #12', null])(
-  'F53-AC16: Given a gathering at the event %s, When its poster is drawn, Then each cover carries who spoke and that event, as far as there is one',
-  (event) => {
+test.each([
+  // Presented there first of all, first at another event, and at none.
+  [12, 12, true],
+  [12, 11, false],
+  [null, null, false],
+])(
+  'F53-AC16: Given a gathering at the event %s and a slide whose page names the event %s, When the poster is drawn, Then each cover carries who spoke, and the event as the page of the slide names it: %s',
+  (id, firstEventId, isNamed) => {
     const { slides } = posterOf({
       title: poster.title,
       href: poster.href,
-      event,
+      event: { id, name: 'ナイト #12' },
       decks: [
         {
           deckId: 'deck',
           handle: handleSchema.parse('mio'),
           authorName: 'みお',
+          firstEventId,
           slug: deckSlugSchema.parse('haiku'),
           title: '俳句',
           colours: null,
@@ -158,8 +164,11 @@ test.each(['ナイト #12', null])(
         attribs['data-speaker'],
         attribs['data-event'],
       ]),
-    ).toEqual(
-      ['みお', 'Nagi', undefined].map((name) => [name, event ?? undefined]),
-    )
+    ).toEqual([
+      ['みお', isNamed ? 'ナイト #12' : undefined],
+      // What a community lists from another site has no other event.
+      ['Nagi', 'ナイト #12'],
+      [undefined, 'ナイト #12'],
+    ])
   },
 )

@@ -11,6 +11,7 @@ import {
 } from '../db/schema'
 import { chosenColoursSchema } from '../decks/chosen-colours'
 import { deckSlugSchema } from '../decks/deck-id'
+import { firstEventId } from '../events/first-event-store'
 import { notMutedBy } from '../mutes/store'
 import { notHidden } from '../publication/takedown-store'
 import { handleSchema } from '../share/handle'
@@ -47,6 +48,7 @@ const gathered = z
     deckId: z.string(),
     handle: handleSchema,
     authorName: z.string().nullable(),
+    firstEventId: z.number().int().nullable(),
     slug: deckSlugSchema,
     title: z.string().nullable(),
     publishedAt: z.number(),
@@ -82,7 +84,7 @@ export async function gatheringSlides(
     SELECT DISTINCT m.key, ${decks.id} AS deckId, ${accounts.handle} AS handle, ${decks.slug} AS slug,
       ${listedTitle} AS title, ${listedSince} AS publishedAt, ${deployments.id} AS deploymentId,
       ${deployments.cover_path} AS coverPath, ${externalSlides.normalized_url} AS externalUrl,
-      ${profiles.name} AS authorName, ${decks.colours} AS colours
+      ${profiles.name} AS authorName, ${firstEventId} AS firstEventId, ${decks.colours} AS colours
     FROM members m JOIN related_links l ON l.id = m.id ${linkedDeck}
     LEFT JOIN ${profiles} ON ${profiles.user_id} = ${accounts.user_id}
     WHERE ${and(isListed, notMutedBy(viewer), notBlockedBy(viewer))}

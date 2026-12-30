@@ -1,5 +1,6 @@
 import { nameWidth } from './name-width'
 import {
+  type ListedEvent,
   shownDeck,
   shownTalk,
   type ShownDeck,
@@ -23,8 +24,8 @@ export type GatheringAfter = Readonly<{
 export type Gathering = GatheringAfter &
   Readonly<{
     title: string
-    /** What the pages of its slides call it; null for a link that is no event. */
-    event: string | null
+    /** What the pages of its slides call it; null for slides of several events. */
+    event: ListedEvent | null
     href: string
     decks: readonly ShownDeck[]
     /** What a community listed from other sites. */

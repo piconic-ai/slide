@@ -248,8 +248,14 @@ test('F46-AC9 F46-AC6 F46-AC18: Given a slide added by another administrator, Wh
   for (const path of ['/@team', '/link/connpass.com/event/123']) {
     const html = await (await get(path, '')).text()
     expect(html).toContain('&lt;&amp;&gt;')
-    // Who spoke is told on the page of the gathering.
-    expect(html.includes('&lt;Speaker&gt;'), path).toBe(path !== '/@team')
+    // Who spoke is told on the page of the gathering, and handed on by both (F53-AC16).
+    expect(html).toContain('data-speaker="&lt;Speaker&gt;"')
+    expect(
+      html
+        .replaceAll(/ data-speaker="[^"]*"/gu, '')
+        .includes('&lt;Speaker&gt;'),
+      path,
+    ).toBe(path !== '/@team')
     expect(html).toContain('href="/view/other.example/"')
     expect(html).not.toContain(fields.url)
     expect(html).not.toContain(edit)

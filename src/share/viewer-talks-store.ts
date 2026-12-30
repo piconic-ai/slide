@@ -11,6 +11,7 @@ import {
   relatedLinkEvents,
   relatedLinks,
 } from '../db/schema'
+import { firstEventId } from '../events/first-event-store'
 import { chosenColoursSchema } from '../decks/chosen-colours'
 import { deckSlugSchema } from '../decks/deck-id'
 import { notMutedBy } from '../mutes/store'
@@ -33,6 +34,7 @@ const talkSchema = z.object({
   slug: deckSlugSchema,
   title: z.string().nullable(),
   deploymentId: z.string(),
+  firstEventId: z.number().int().nullable(),
   colours: chosenColoursSchema,
 })
 
@@ -64,6 +66,7 @@ const listTalks = (
       slug: decks.slug,
       title: deployments.title,
       deploymentId: deployments.id,
+      firstEventId,
       colours: decks.colours,
       at: publishedAt.as('published_at'),
     })

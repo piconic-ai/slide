@@ -174,7 +174,15 @@ test('F54-AC4: Given noted slides of other people, When their links name events,
   await note('second')
   const { presentedAt } = await read()
   expect([...presentedAt]).toEqual([
-    ['first', { name: 'Night 2', url: expect.stringContaining('event/2') }],
+    [
+      'first',
+      {
+        name: 'Night 2',
+        url: expect.stringContaining('event/2'),
+        // Its page names the one before that by its site.
+        isFirst: false,
+      },
+    ],
   ])
 })
 

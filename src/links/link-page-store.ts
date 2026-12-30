@@ -50,6 +50,7 @@ import {
   relatedLinkEvents,
   relatedLinks,
 } from '../db/schema'
+import { firstEventId } from '../events/first-event-store'
 import { chosenColoursSchema } from '../decks/chosen-colours'
 import { deckSlugSchema } from '../decks/deck-id'
 import { notHiddenOf } from '../publication/takedown-store'
@@ -156,6 +157,7 @@ const talkSchema = z
     slug: deckSlugSchema,
     title: z.string().nullable(),
     authorName: z.string().nullable(),
+    firstEventId: z.number().int().nullable(),
     publishedAt: z.number().int(),
     colours: chosenColoursSchema,
   })
@@ -193,6 +195,7 @@ const publicTalks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,
       authorName: profiles.name,
+      firstEventId,
       colours: decks.colours,
       linkHost: relatedLinkEvents.host,
       linkTitle: relatedLinks.title,
@@ -377,6 +380,7 @@ const gatheredLinks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,
       authorName: profiles.name,
+      firstEventId,
       colours: decks.colours,
       linkTitle: relatedLinks.title,
       href: relatedLinks.sanitized_url,

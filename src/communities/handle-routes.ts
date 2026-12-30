@@ -107,7 +107,7 @@ function gatheringPoster(
   }
   return posterOf({
     title: headingOf(link),
-    event: link.eventId === null ? null : eventNameOf(link),
+    event: { id: link.eventId, name: eventNameOf(link) },
     href: eventPagePath(link.url),
     decks: [...decks.values()].sort(newestFirst),
     talks: link.externalTalks.filter(({ linkedDeckId }) => !linkedDeckId),

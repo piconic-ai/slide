@@ -243,7 +243,14 @@ test('F44-AC38, F44-AC43, F44-AC44, F53-AC16: Given a public slide in no gatheri
     '/@bob/earlier': ['@bob', undefined],
   })
 
-  await talk('second', 300, CAROL, 'meeting')
+  // Its own page names the event that it was presented at first.
+  await talk('second', 300, CAROL, 'other')
+  await seedTalkLink(db, {
+    deckId: 'second',
+    owner: CAROL,
+    url: 'https://meet.example/meeting',
+    title: 'meeting',
+  })
 
   const after = await open()
   expect(after.posters.map(({ links }) => links)).toEqual([
@@ -251,7 +258,7 @@ test('F44-AC38, F44-AC43, F44-AC44, F53-AC16: Given a public slide in no gatheri
   ])
   expect(after.slides).toEqual(['/@bob/earlier'])
   expect(told(after.main)).toEqual({
-    '/@carol/second': ['@carol', 'meeting'],
+    '/@carol/second': ['@carol', undefined],
     '/@bob/first': ['@bob', 'meeting'],
     '/@bob/earlier': ['@bob', undefined],
   })

@@ -91,18 +91,22 @@ test.each([
   },
 )
 
-test('F21-AC71: Given a slide on the page of its author, When it was presented at a gathering, Then that is named under it, and nothing is otherwise', () => {
-  const at = {
-    url: 'https://connpass.com/event/12/',
-    name: 'しもきた LT ナイト #12',
-  }
-  expect(presentedDeck(hosted, at)).toEqual({
-    ...listedDeck(hosted),
-    event: at.name,
-    under: { name: at.name, href: '/link/connpass.com/event/12' },
-  })
-  expect(presentedDeck(hosted, undefined).under).toBeNull()
-})
+test.each([true, false])(
+  'F21-AC71, F53-AC16: Given a slide on the page of its author, When it was presented at a gathering, its first: %s, Then that is named under it, and nothing is otherwise, and its cover carries the first alone',
+  (isFirst) => {
+    const at = {
+      url: 'https://connpass.com/event/12/',
+      name: 'しもきた LT ナイト #12',
+      isFirst,
+    }
+    expect(presentedDeck(hosted, at)).toEqual({
+      ...listedDeck(hosted),
+      event: isFirst ? at.name : null,
+      under: { name: at.name, href: '/link/connpass.com/event/12' },
+    })
+    expect(presentedDeck(hosted, undefined).under).toBeNull()
+  },
+)
 
 test('F53-AC16: Given an author with a name of their own, one without, and a talk from elsewhere by nobody known, When a list has their slides, Then each speaker is named as the page of the slide names them', () => {
   expect(listedDeck(hosted).speaker).toBe('みお')

@@ -171,7 +171,10 @@ export async function listProfileCommunities(
     }))
 }
 
-export type ProfileCommunityTalk = Omit<CommunityTalk, 'avatarUrl'>
+export type ProfileCommunityTalk = Omit<
+  CommunityTalk,
+  'avatarUrl' | 'firstEventId'
+>
 
 const talkRow = z.object({
   communityId: z.number().int(),

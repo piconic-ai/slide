@@ -128,7 +128,7 @@ async function readGatherings(
         eventId: heading.eventId,
         gatherKey,
         title: headingOf(heading),
-        event: heading.ref === '' ? null : eventNameOf(heading),
+        event: { id: heading.eventId, name: eventNameOf(heading) },
         href,
         at: Math.min(hostedAt ?? Infinity, external[0]?.createdAt ?? Infinity),
         external,

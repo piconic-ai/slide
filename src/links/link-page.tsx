@@ -47,7 +47,7 @@ export type LinkPageView = Readonly<{
   translation?: CommunityTitleTranslation
   path: string
   /** What the heading is made of: an event, or a link that is none. */
-  event: NamedEvent
+  event: NamedEvent & Readonly<{ id: number | null }>
   /** Where the page leads readers: the address's own page (F45-AC42). */
   source: string
   externalTalks: readonly Pick<
@@ -144,7 +144,7 @@ const overHeading = (view: LinkPageView, lang: Lang) => {
  */
 export function linkPageBody(view: LinkPageView, lang: Lang) {
   const heading = headingOf(view.event)
-  const event = view.event.ref === '' ? null : eventNameOf(view.event)
+  const event = { id: view.event.id, name: eventNameOf(view.event) }
   const talks = view.talks.map((talk) => listedDeck(talk, event))
   const externalTalks = view.externalTalks.map((talk) =>
     listedTalk(talk, event),

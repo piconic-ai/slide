@@ -105,14 +105,14 @@ function tell(over: HTMLElement, link: HTMLAnchorElement, lang: Lang) {
   const part = (selector: string) =>
     over.querySelector<HTMLElement>('.slide-page ' + selector)!
   const say = (selector: string, words: string | undefined) => {
-    if (words) part(selector + ' > span:last-child').textContent = words
-    else part(selector).remove()
+    if (words === undefined) part(selector).remove()
+    else part(selector + ' > span:last-child').textContent = words
   }
-  const { speaker = '', event } = link.dataset
+  const { speaker, event } = link.dataset
   // An author is known by the first letter of their handle, and anyone else by their name.
   part('.author-face').textContent = isOfAuthor
     ? pathname.charAt(2)
-    : ([...speaker][0] ?? '')
+    : ([...(speaker ?? '')][0] ?? '')
   say('.author-link', speaker)
   say('.author-event', event)
   if (!isHere) part('.viewer-nav').remove()
