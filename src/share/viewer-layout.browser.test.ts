@@ -859,7 +859,7 @@ test('F03-AC273, F03-AC229: Given an article that begins with code, a table and 
   await close(page)
 }, 30_000)
 
-test('F03-AC293, F03-AC230: Given a band over the slides, or an author with a long name in a low window, When the viewer is seen, Then the discs still stand on two corners of the slides, and the name can be read past its disc', async () => {
+test('F03-AC293, F03-AC295: Given a band over the slides, or an author with a long name in a low window, When the viewer is seen, Then the discs still stand on two corners of the slides, and the name can be read past its disc', async () => {
   const page = await openViewer('/@reader/long-title')
   const onItsCorners = async () => {
     const deck = await box(page.locator('iframe#deck'))

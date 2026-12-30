@@ -14,7 +14,7 @@ const rows = [
   colour,
 }))
 
-test('F03-AC230: Given the slide colours in DESIGN.md, When compared with the site, Then the names and colours match and black text is readable on every disc', () => {
+test('F03-AC295: Given the slide colours in DESIGN.md, When compared with the site, Then the names and colours match and black text is readable on every disc', () => {
   expect(rows).toEqual(
     SLIDE_COLOURS.map((name) => ({
       names: [slideColourNames.ja[name], slideColourNames.en[name]],
