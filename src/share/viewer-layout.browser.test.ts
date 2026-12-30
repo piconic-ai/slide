@@ -306,7 +306,7 @@ test.each([
     expect(s.x).toBeGreaterThanOrEqual(140)
     near(s.x, width - s.x - s.width)
     expect(s.width / s.height).toBeCloseTo(16 / 9, 2)
-    // What the slides leave of their frame is black, and what is past the stage
+    // What the slides leave of their frame is white, and what is past the stage
     // is cut off.
     const frame = await box(page.locator('.stage > iframe'))
     expect(frame.width).toBeCloseTo(Math.round(frame.width), 2)
