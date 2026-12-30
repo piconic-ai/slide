@@ -282,7 +282,7 @@ reveal.js の読み替え(縦のスライドを含む。#709)と、Slidev の読
   - この 2 つでは、ページを viewer に伝えず、offline の連携もしない(`viewed` が偽のとき)。タッチでのページ送りも、枠の中(`framed`)だけで登録するので、最上位の文書には付かない。
   - 撮影は、これまでどおり `shotLocation`(`/#N`)で版の origin を開く。読み替えるツールのスライドでは、「開く」が働き、N ページ目が写る。
 - `PAGE_SHOT_REVISION` を `p1` から `p2` に上げた。読み替える前に撮った、ページ番号が 1 つずれた画像を、撮り直すためである。
-- テスト(`src/preview/real-tools.browser.test.ts`。Chromium、実物のツールの出力): suraido.js、reveal.js、Slidev の 3 つで、次を確かめる。
+- テスト(`src/preview/real-tools.browser.test.ts` と、記事の画像は `real-tools-article.browser.test.ts`。Chromium、実物のツールの出力): suraido.js、reveal.js、Slidev の 3 つで、次を確かめる。
   - 記事の画像を 3、5、3 の順に押すと、その順のページが出る(F03-AC193)。
   - 版の origin を最上位の文書として `/#3` で開くと、3 ページ目が出る(F03-AC194)。
   - 他のサイトのページに入れた `/embed/@owner/<slug>/3` を開くと、3 ページ目が出る(F03-AC198)。
@@ -314,7 +314,7 @@ reveal.js の読み替え(縦のスライドを含む。#709)と、Slidev の読
 - ページの画像の撮影は、版の origin を最上位の文書として開く。埋め込みの枠では、スライドの親(埋め込みのページ)が最上位の文書でない。いまの script は、どちらでも何もしない(`parent === window || parent !== top`)。F03-AC194 と F03-AC198 には、そこでも、開くときの読み替えが要る(ページを伝えることは、これまでどおりしない)。
 - 読み替えが入る前に撮ったページの画像は、ずれたページを写している。撮り直すには、撮影の cache の key に入る版(`src/covers/shot.ts` の `PAGE_SHOT_REVISION`)を上げる。
 - Slidev は、めくると枠の path を `/4` に書き換える。版の origin の `/4` にファイルはないので、枠がその URL のまま文書を読み込み直すと 404 になる。viewer を読み込み直したときや、履歴を戻ったときに、ブラウザが枠の URL を復元するかを、3 つのブラウザで確かめる。
-- #703、#706、#707 が足したテスト(`src/preview/real-tools.browser.test.ts` の `RECORDED`)は、上の表の動きを「現状の記録」として固定している。読み替えを足す PR で、そのツールの行を、受け入れ条件の ID を持つ、期待を確かめるテストに置き換える(reveal.js の行は #709 で、Slidev の行は #711 で、suraido.js の行は #713 で置き換え、`RECORDED` はなくなった)。
+- #703、#706、#707 が足したテスト(当時の `src/preview/real-tools.browser.test.ts` の `RECORDED`)は、上の表の動きを「現状の記録」として固定している。読み替えを足す PR で、そのツールの行を、受け入れ条件の ID を持つ、期待を確かめるテストに置き換える(reveal.js の行は #709 で、Slidev の行は #711 で、suraido.js の行は #713 で置き換え、`RECORDED` はなくなった)。
 
 ## 外部との通信
 
