@@ -23,7 +23,7 @@ export function showCoversThere(part: Document | Element) {
 
 /**
  * Shows a cover that has come. Where a reader saw the mark waiting for it, it
- * comes forward out of that mark (src/site/cover-wait.css, F03-AC260).
+ * comes forward out of that mark (src/site/cover-wait.css, F03-AC292).
  */
 async function land(image: HTMLImageElement) {
   const holder = image.parentElement

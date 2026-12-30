@@ -1979,7 +1979,7 @@ export const pageStyle = html`<style>
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  /* A marker drawn over the words, in the colour of the reader's disc (F48-AC161). */
+  /* A marker drawn over the words in the slide's colour (F48-AC161). */
   .marker {
     padding: 0.14em 0.32em 0.18em;
     margin-inline: -0.32em;
@@ -1988,8 +1988,8 @@ export const pageStyle = html`<style>
   }
   .marker[data-marked],
   [aria-pressed='true'] > .marker {
-    background: var(--slide-reader);
-    color: var(--slide-reader-ink);
+    background: var(--slide-colour);
+    color: var(--foreground);
   }
   /* What a button is for, and its key, to the left of it (components/ui/tooltip). Only
      where one can point at something without pressing it. */

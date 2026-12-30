@@ -2786,7 +2786,7 @@ test.each([
   ['wide', { width: 1100, height: 900 }],
   ['phone', { width: 390, height: 844 }],
 ])(
-  'F50-AC277 F50-AC278 F50-AC279 F50-AC280 F50-AC281 F03-AC230: Given a %s viewer, When translation arrives after a delay, Then the reserved mark announces progress, toggles without moving the layout or losing focus and keeps the choice across pages',
+  'F50-AC277 F50-AC278 F50-AC279 F50-AC280 F50-AC281: Given a %s viewer, When translation arrives after a delay, Then the reserved mark announces progress, toggles without moving the layout or losing focus and keeps the choice across pages',
   async (_screen, viewport) => {
     const slug = `quiet-line-${viewport.width}`
     const heading = `静かな行${viewport.width}`
@@ -2876,9 +2876,6 @@ test.each([
         ).toBe(true)
         expect(await parts()).toEqual(before)
 
-        await page.evaluate(() => {
-          document.body.dataset.colours = 'choco-mint'
-        })
         for (const size of [
           viewport,
           { width: viewport.width > 760 ? 761 : 320, height: 640 },

@@ -166,7 +166,7 @@ main:has(.day-slides) {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--slide-reader);
+  background: var(--slide-colour);
 }
 
 /* The notes to be read, where the page asks for notes or for words. */
@@ -205,7 +205,7 @@ main:has(.day-slides) {
 }
 @media (hover: hover) {
   [aria-pressed='false']:hover > .marker {
-    background: color-mix(in srgb, var(--slide-reader) 32%, transparent);
+    background: color-mix(in srgb, var(--slide-colour) 32%, transparent);
   }
 }
 

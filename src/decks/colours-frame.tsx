@@ -29,7 +29,7 @@ export type ColoursView = Readonly<{
   coverUrl: string | null
 }>
 
-/** The line of a slide's page where its author chooses its colours (F52-AC14). */
+/** The line of a slide's page where its author chooses its colours (F52-AC16). */
 export const coloursFrame = (
   view: ColoursView,
   open: OpeningItem | null,
@@ -50,7 +50,7 @@ export const coloursFrame = (
         params: { deck: view.slug },
       })}
       legend={t.heading}
-      pairs={SLIDE_COLOURS.map((colours) => ({
+      choices={SLIDE_COLOURS.map((colours) => ({
         colours,
         name: names[colours],
       }))}

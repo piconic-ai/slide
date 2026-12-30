@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { chosenColoursSchema } from './chosen-colours'
 import { SLIDE_COLOURS } from './slide-colours'
 
-test('F52-AC2: Given the name of each pair, When a choice is read, Then it is that pair', () => {
+test('F52-AC2: Given the name of each colour, When a choice is read, Then it is that colour', () => {
   expect(SLIDE_COLOURS.map((name) => chosenColoursSchema.parse(name))).toEqual(
     SLIDE_COLOURS,
   )

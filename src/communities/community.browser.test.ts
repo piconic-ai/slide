@@ -241,7 +241,7 @@ test.each([
   // In a list of the new look the face is white all the time (F45-AC53).
   ['/link/connpass.com/event/1', 4, 'rgb(255, 255, 255)', 'rgb(255, 255, 255)'],
 ] as const)(
-  'F46-AC49, F46-AC60, F03-AC260: Given external covers on %s, When their image is pending, fails or loads, Then the name shows only without an image, and the mark of the service only while it is awaited',
+  'F46-AC49, F46-AC60, F03-AC292: Given external covers on %s, When their image is pending, fails or loads, Then the name shows only without an image, and the mark of the service only while it is awaited',
   async (path, listed, waiting, rest) => {
     let asked = 0
     const picture = {
@@ -285,7 +285,7 @@ test.each([
         }),
       )
       .toEqual({ background: waiting, mark: '1', beats: true })
-    // F03-AC260: its cover comes, and the slide comes forward out of the mark.
+    // F03-AC292: its cover comes, and the slide comes forward out of the mark.
     const seen = pending.waitForFunction(() => {
       const face = document.querySelector('.deck-cover[data-landing]')
       const image = face?.querySelector('img[data-cover]')
@@ -296,8 +296,8 @@ test.each([
         mark: getComputedStyle(face, '::before').animationName,
         coloured:
           getComputedStyle(face, '::before').getPropertyValue(
-            '--mark-author',
-          ) === getComputedStyle(slide).getPropertyValue('--slide-author'),
+            '--mark-colour',
+          ) === getComputedStyle(slide).getPropertyValue('--slide-colour'),
         small:
           image.getBoundingClientRect().width <
           face.getBoundingClientRect().width,

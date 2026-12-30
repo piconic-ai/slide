@@ -126,7 +126,7 @@ const rowsOf = (view: PanelView) =>
 
 /**
  * Where the preview's "view" leads: the version the publication points at,
- * which the first line is about (F03-AC256).
+ * which the first line is about (F03-AC291).
  */
 export const firstVersionHref = (
   deck: DeckSlug,

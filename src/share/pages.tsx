@@ -310,7 +310,7 @@ type ViewerPageData = {
   slug: string
   title: string | null
   description: string | null
-  /** The two colours of the slide: its author's disc and its reader's. */
+  /** The colour of the slide, which both its discs have. */
   colours: SlideColours
   /** The cover, or the page the URL names, for services that preview it. */
   imageUrl: string

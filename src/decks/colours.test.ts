@@ -101,7 +101,7 @@ test.each([
   ['ja', '色', ['レモンソーダ', 'さくらもち', 'ブルーベリー']],
   ['en', 'Colors', ['Lemon soda', 'Sakura mochi', 'Blueberry']],
 ] as const)(
-  'F52-AC6, F52-AC14: Given a slide whose author chose nothing, When its page opens in %s, Then every pair is there by name around the cover of the slide, and the one it has is chosen',
+  'F52-AC6, F52-AC16: Given a slide whose author chose nothing, When its page opens in %s, Then every colour is there by name around the cover of the slide, and the one it has is chosen',
   async (lang, legend, [first, second, last]) => {
     const found = await choices('talk', lang)
     expect(found.legend).toBe(legend)
@@ -118,7 +118,7 @@ test.each([
   },
 )
 
-test('F52-AC14: Given a slide that is not public yet, When its page opens, Then its title stands in place of the cover, which nobody is given yet', async () => {
+test('F52-AC16: Given a slide that is not public yet, When its page opens, Then its title stands in place of the cover, which nobody is given yet', async () => {
   await seedDeck(env.DB, 'not-yet')
   await seedDeployment(env.DB, 'not-yet')
   const found = await choices('not-yet')
@@ -190,7 +190,7 @@ test('Given a slide that is gone, When its author sends colours, Then nothing is
 })
 
 test.each([[null], [''], ['Matcha'], ['vanilla'], [['grape', 'matcha']]])(
-  'F52-AC9: Given %j in place of a pair, When the author sends it, Then it is refused, with and without a script, and the slide keeps its colours',
+  'F52-AC9: Given %j in place of a colour, When the author sends it, Then it is refused, with and without a script, and the slide keeps its colour',
   async (colours) => {
     await send('ramune')
     const answer = await send(colours)
@@ -202,7 +202,7 @@ test.each([[null], [''], ['Matcha'], ['vanilla'], [['grape', 'matcha']]])(
   },
 )
 
-test('F52-AC10: Given a form sent without a script, When a pair is chosen, Then the author is back at the colours of the slide, with that pair chosen', async () => {
+test('F52-AC10: Given a form sent without a script, When a colour is chosen, Then the author is back at the colours of the slide, with that one chosen', async () => {
   const response = await send('hojicha', { headers: { Accept: 'text/html' } })
   expect(response.status).toBe(303)
   expect(response.headers.get('Location')).toBe(

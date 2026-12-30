@@ -157,14 +157,14 @@ export const slideNotesStyle = html`<style>
     outline-offset: -4px;
   }
   .papers > .paper:not([data-here]) {
-    background: color-mix(in srgb, var(--background) 42%, var(--slide-reader));
+    background: color-mix(in srgb, var(--background) 42%, var(--slide-colour));
   }
   @media (hover: hover) {
     .papers > .paper:not([data-here]):hover {
       background: color-mix(
         in srgb,
         var(--background) 66%,
-        var(--slide-reader)
+        var(--slide-colour)
       );
     }
   }
@@ -374,8 +374,7 @@ export const slideNotesStyle = html`<style>
         box-shadow: 0 0 0 5px var(--background);
       }
       .papers > .paper[data-here] {
-        background: var(--slide-reader);
-        color: var(--slide-reader-ink);
+        background: var(--slide-colour);
       }
       .papers > .paper[data-here] .button-icon {
         color: inherit;
@@ -387,7 +386,7 @@ export const slideNotesStyle = html`<style>
       .papers > .paper:not([data-here]) {
         background: color-mix(
           in srgb,
-          var(--slide-reader) 36%,
+          var(--slide-colour) 36%,
           var(--background)
         );
       }
@@ -395,7 +394,7 @@ export const slideNotesStyle = html`<style>
         .papers > .paper:not([data-here]):hover {
           background: color-mix(
             in srgb,
-            var(--slide-reader) 56%,
+            var(--slide-colour) 56%,
             var(--background)
           );
         }
@@ -462,7 +461,7 @@ export const slideNotesStyle = html`<style>
           height: calc(var(--slides) + var(--pages) - 100%);
           background: radial-gradient(
             circle farthest-side at 100% 0,
-            var(--slide-reader) calc(56.25% - 0.5px),
+            var(--slide-colour) calc(56.25% - 0.5px),
             var(--background) calc(56.25% + 0.5px)
           );
         }
@@ -523,7 +522,7 @@ export const slideNotesStyle = html`<style>
       inset: auto 0 -200px;
       z-index: -1;
       height: calc(222px + var(--sheet) + var(--floor));
-      background: var(--slide-reader);
+      background: var(--slide-colour);
       /* Apart from the disc, as the notes are. */
       box-shadow: 0 -5px var(--background);
     }

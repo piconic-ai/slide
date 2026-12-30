@@ -600,7 +600,7 @@ test('F44-AC13: Given every slide of the page on the screen, When the reader ask
   await context.close()
 })
 
-test('F44-AC47, F52-AC5: Given a poster, When a cover is pointed at or reached by the keyboard, Then the two colours of that slide alone look out from its corners, and nothing changes its size or place', async () => {
+test('F44-AC59, F52-AC5: Given a poster, When a cover is pointed at or reached by the keyboard, Then two discs in the colour of that slide alone look out from its corners, and nothing changes its size or place', async () => {
   await gathering('会', 4, 100)
   const { page } = await openPage(browser, env, '/')
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -630,7 +630,7 @@ test('F44-AC47, F52-AC5: Given a poster, When a cover is pointed at or reached b
     false,
     false,
   ])
-  expect(new Set(pointed[1]!.shown).size).toBe(2)
+  expect(new Set(pointed[1]!.shown).size).toBe(1)
   // They reach over the corners of its neighbours, which are pressed all the same.
   for (const [n, x, y] of [
     [0, -3, 3],

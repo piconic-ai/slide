@@ -5,13 +5,13 @@ import { followFields } from '../src/decks/fields-client'
 import type { SlideColours } from '../src/decks/slide-colours'
 
 interface SlideColoursValueProps {
-  /** The colours of the slide when the page was made. */
+  /** The colour of the slide when the page was made. */
   chosen: SlideColours
-  /** What each pair is called, in the language of the page. */
+  /** What each colour is called, in the language of the page. */
   names: Readonly<Record<SlideColours, string>>
 }
 
-/** The two colours a slide has, and their name; it follows the choice of them. */
+/** The colour a slide has, and its name; it follows the choice of one. */
 export function SlideColoursValue(props: SlideColoursValueProps) {
   const [colours, setColours] = createSignal(props.chosen)
   let root: HTMLElement | undefined

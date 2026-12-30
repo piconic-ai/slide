@@ -882,7 +882,7 @@
     {
       "id": "story-9-52",
       "type": "text",
-      "text": "### F52\n作者が、スライドの顔になる 2 つの色を、12 組から選ぶ\n\n[スライドの色を選ぶ](features/f52-slide-colours.md)",
+      "text": "### F52\n作者が、スライドの顔になる色を、12 色から選ぶ\n\n[スライドの色を選ぶ](features/f52-slide-colours.md)",
       "x": 0,
       "y": 1680,
       "width": 310,

@@ -106,7 +106,7 @@ JSON は UTF-8、2 字下げ、末尾に改行。時刻は ISO 8601 の UTC 文�
 | `slide.hiddenByOperator` | 真偽値 | 運営が非表示にしているか(理由は入れない) |
 | `slide.firstPublishedAt` | 時刻か `null` | 最初に公開した日時 |
 | `slide.shareUrl` | 文字列か `null` | 共有 URL。ハンドルがないとき `null` |
-| `slide.colours` | 文字列か `null` | 作者が選んだ色の組の名前(`src/decks/slide-colours.ts`)。選んでいないとき `null` |
+| `slide.colours` | 文字列か `null` | 作者が選んだ色の名前(`src/decks/slide-colours.ts`)。選んでいないとき `null` |
 | `relatedLinks[]` | 種類、URL、題名 | 作者が入れたとおりの URL(`related_links.url`) |
 | `events[]` | サービス、名前、番号 | 関連リンクから入っているイベント |
 | `article` | 組か `null` | 記事の状態。最初に公開した日時(公開したことがなければ `null`。記録を始める前に公開した記事も、公開を止めてもう一度公開するまで `null`)。公開前の編集があるか |

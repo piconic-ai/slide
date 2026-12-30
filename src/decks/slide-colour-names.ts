@@ -1,7 +1,7 @@
 import { messages } from '../site/i18n'
 import type { SlideColours } from './slide-colours'
 
-/** What the pairs are called, after sweets and drinks (DESIGN.md, "色"). */
+/** What the colours are called, after sweets and drinks (DESIGN.md, "色"). */
 export const slideColourNames = messages({
   ja: {
     'lemon-soda': 'レモンソーダ',
