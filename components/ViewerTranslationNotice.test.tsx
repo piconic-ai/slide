@@ -88,8 +88,6 @@ function mountViewer(target: NoticeText = 'title') {
     getBoundingClientRect: () => ({ top: 10, bottom: 50, height: 40 }),
     querySelectorAll: () => [{ firstChild: node, childNodes: [node] }],
     contains: (child: unknown) => child === node,
-    hasAttribute: () => true,
-    removeAttribute() {},
   }
   const selectorFor = {
     title: '.viewer-title h1',

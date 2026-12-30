@@ -5,6 +5,7 @@ import { beforeAll, expect, test } from 'vitest'
 import server from '../app/routes'
 import { TEST_ORIGIN } from '../publication/test-support'
 import { readingTranslationTests } from '../share/test-reading-translation'
+import { wordsAtOnce } from '../share/test-slides-first'
 import { stylesApplied } from '../test-page-ready'
 import { keepArticle } from './store'
 
@@ -40,25 +41,29 @@ beforeAll(async () => {
   ).resolves.toBe('kept')
 })
 
-type Paints = { originals: number[]; translations: number[] }
+/** The batches that were on screen translated, and those that were there and not seen. */
+type Paints = { translations: number[]; hidden: number[] }
 type Observed = Window & { paints: Paints }
 
 function watchArticle(size: number) {
   if (window !== top) return
-  const paints: Paints = { originals: [], translations: [] }
+  const paints: Paints = { translations: [], hidden: [] }
   Object.assign(window, { paints })
   function tick() {
     document.querySelectorAll('.article-text > p').forEach((p, i) => {
       const el = p.querySelector('[data-article-piece]') ?? p
       const { top, bottom } = el.getBoundingClientRect()
       if (bottom <= 0 || top >= innerHeight) return
-      if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }))
-        return
-      const seen = el.textContent?.startsWith('星空の記録')
-        ? paints.originals
-        : paints.translations
+      const isSeen = el.checkVisibility({
+        checkOpacity: true,
+        checkVisibilityCSS: true,
+      })
+      const text = el.textContent ?? ''
+      if (isSeen && text.startsWith('星空の記録')) return
+      const isTranslated = isSeen && text.startsWith('Sky notes')
+      const told = isTranslated ? paints.translations : paints.hidden
       const batch = Math.floor(i / size)
-      if (!seen.includes(batch)) seen.push(batch)
+      if (!told.includes(batch)) told.push(batch)
     })
     requestAnimationFrame(tick)
   }
@@ -107,9 +112,6 @@ async function approach(page: Page, index: number) {
     ),
   ).toBe(true)
   await position(page, index, 1.5)
-  await first.locator('[data-article-piece][data-translation-hold]').waitFor({
-    state: 'attached',
-  })
 }
 
 function positions(page: Page) {
@@ -148,21 +150,32 @@ async function readBatch(
   const expected = batches.slice(0, index + 1)
   await expect.poll(() => gate.requests).toEqual(expected)
   await position(page, index, 0.2)
-  const first = page.locator(paragraphs).nth(index * size)
-  await expect
-    .poll(() =>
-      first.locator('span').evaluate((el) => getComputedStyle(el).opacity),
-    )
-    .toBe('0')
-  // A second eligible batch must wait even though its hold has already begun.
+  // A second eligible batch must wait.
   if (index === 0) await approach(page, 1)
-  const before = await paints(page)
-  expect(before.originals).toEqual(index > failed ? [failed] : [])
+  expect((await paints(page)).translations).not.toContain(index)
   const start = await positions(page)
   expect(gate.requests).toEqual(expected)
+  const refusal =
+    index === failed && page.waitForResponse((answer) => !answer.ok())
   gate.open(index)
-  const shown = index === failed ? 'originals' : 'translations'
-  await expect.poll(async () => (await paints(page))[shown]).toContain(index)
+  if (refusal) {
+    await refusal
+    // For it to be painted as the refusal leaves it.
+    await page.evaluate(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(done)),
+        ),
+    )
+  }
+  const last = page.locator(paragraphs).nth((index + 1) * size - 1)
+  await expect
+    .poll(() => last.textContent())
+    .toBe((index === failed ? batches : answers)[index].at(-1))
+  if (index !== failed)
+    await expect
+      .poll(async () => (await paints(page)).translations)
+      .toContain(index)
   const movement = (await positions(page)).map((y, i) => y - start[i])
   console.log('F50-AC119', {
     width: page.viewportSize()?.width,
@@ -178,14 +191,15 @@ async function readBatch(
 
 for (const width of [390, 1280]) {
   test(
-    'F50-AC94 F50-AC109 F50-AC110 F50-AC111 F50-AC114 F50-AC116 F50-AC119: Given a long Japanese article at ' +
+    'F50-AC109 F50-AC110 F50-AC114 F50-AC116 F50-AC119 F50-AC286 F50-AC291: Given a long Japanese article at ' +
       width +
-      'px, When scrolling past a failed batch, Then nearby batches translate serially without flashing and turning off the mark restores every paragraph',
+      'px, When scrolling past a failed batch, Then nearby batches translate serially, every paragraph is there all the while, and turning off the mark restores them',
     () =>
       withReader('start', async (page, model) => {
         model.open()
         await page.setViewportSize({ width, height: 844 })
         await page.addInitScript(watchArticle, size)
+        await page.addInitScript(wordsAtOnce)
         const gate = await gateArticle(page)
         try {
           const response = await page.goto(
@@ -207,7 +221,7 @@ for (const width of [390, 1280]) {
             if (i > 1) await approach(page, i)
             await readBatch(page, gate, i)
           }
-          expect((await paints(page)).originals).toEqual([failed])
+          expect((await paints(page)).hidden).toEqual([])
           expect(await page.locator(paragraphs).allTextContents()).toEqual(
             answers.flatMap((texts, i) => (i === failed ? batches[i] : texts)),
           )

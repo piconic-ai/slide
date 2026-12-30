@@ -37,7 +37,6 @@ export const viewerArticleSection = (
 ) => {
   if (article === null || article.html.trim() === '') return ''
   const marked = markedArticleHtml(article, lang, caps)
-  const mark = marked === null ? undefined : ''
   return (
     <section
       class="viewer-article"
@@ -51,8 +50,7 @@ export const viewerArticleSection = (
       )}
       <div
         class="article-text"
-        data-article-translation={mark}
-        data-translation-hold={mark}
+        data-article-translation={marked === null ? undefined : ''}
       >
         {raw(marked ?? article.html)}
       </div>

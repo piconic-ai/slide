@@ -86,7 +86,13 @@ beforeAll(async () => {
   }
 })
 
-type Paint = { visible: string[]; protected: string[]; black: boolean }
+type Paint = {
+  visible: string[]
+  protected: string[]
+  /** Whether any of the words that can be translated is there and cannot be seen. */
+  hidden: boolean
+  black: boolean
+}
 type Observed = Window & { articlePaints: Paint[] }
 
 function observeArticle() {
@@ -101,7 +107,8 @@ function observeArticle() {
   }
   function tick() {
     const article = document.querySelector('.article-text')
-    if (article) {
+    // A clock of a test also ticks while the browser has not drawn the page yet.
+    if (article && document.body.checkVisibility()) {
       const read = (selector: string) =>
         Array.from(article.querySelectorAll(selector))
           .filter(visible)
@@ -122,6 +129,9 @@ function observeArticle() {
         ),
         protected: read(
           'code, p > a:not(:has(strong)), .article-embed-caption',
+        ),
+        hidden: [...article.querySelectorAll('[data-article-piece]')].some(
+          (el) => !visible(el) || !el.textContent,
         ),
         black,
       })
@@ -210,8 +220,8 @@ async function checkSource(page: Page, html: string) {
 }
 
 for (const width of [390, 1280]) {
-  test.each([0, 2000])(
-    `F50-AC94 F50-AC104 F50-AC105 F50-AC107 F50-AC111 F50-AC115: Given a ${width}px reader, When English arrives after %i ms, Then only eligible text changes without a flash and the response stays original`,
+  test.each([0, 5000])(
+    `F50-AC104 F50-AC105 F50-AC107 F50-AC115 F50-AC286 F50-AC291: Given a ${width}px reader, When English arrives after %i ms, Then only eligible text changes, once and in place, and the response stays original`,
     (delay) =>
       reader(width, async (page, gate) => {
         await page.clock.install()
@@ -220,14 +230,23 @@ for (const width of [390, 1280]) {
         await gate.asked()
         expect(gate.requests).toEqual([[prose, label]])
         if (delay) {
+          await painted(page, prose)
           await page.clock.runFor(delay)
-          expect((await paints(page)).at(-1)?.visible).toEqual([])
           gate.open()
         }
         const frames = await painted(page, literal)
-        expect(frames.filter((f) => f.black)).toEqual([])
-        const shown = new Set(frames.flatMap((f) => f.visible))
-        expect(shown).toEqual(new Set(answer))
+        expect(frames.filter((f) => f.black || f.hidden)).toEqual([])
+        const shown = frames
+          // Both are there once the page has come that far.
+          .filter((f) => f.visible.length === answer.length)
+          .map((f) => f.visible.join('|'))
+          .filter((text, i, all) => text !== all[i - 1])
+        const own = [prose, label].join('|')
+        expect(shown).toEqual(
+          delay || shown.length > 1
+            ? [own, answer.join('|')]
+            : [answer.join('|')],
+        )
         const kept = [
           '星のコード',
           address,
@@ -286,7 +305,7 @@ test('F50-AC109: Given a distant article, When scrolling to one screen before it
     await page.goto(url('sky'))
     await translatedButton(page)
     const article = page.locator(root)
-    await page.locator(root + ':not([data-translation-hold])').waitFor()
+    await article.waitFor()
     const distance = () =>
       article.evaluate((el) => el.getBoundingClientRect().top / innerHeight)
     expect(await distance()).toBeGreaterThan(2)
@@ -311,7 +330,6 @@ async function unmarked(page: Page, text: string) {
   expect((await article.textContent())?.trim()).toBe(text)
   expect(await page.locator(piece).count()).toBe(0)
   expect(await article.getAttribute('data-article-translation')).toBeNull()
-  expect(await article.getAttribute('data-translation-hold')).toBeNull()
 }
 
 test('F26-AC2 F26-AC3 F50-AC106: Given a draft, When a reader opens it and its author views and previews it, Then only the author sees it and no article request or marks appear', () =>
@@ -363,45 +381,7 @@ test('F50-AC109 F50-AC110: Given two long paragraphs separated by code, When the
     expect(gate.requests).toEqual([first, second])
   }))
 
-test('F50-AC112 F50-AC113: Given a slow translation, When four seconds pass, Then the original appears until a late answer replaces it without hiding it again', () =>
-  reader(390, async (page, gate) => {
-    await page.clock.install()
-    await page.goto(url('sky'))
-    await gate.asked()
-    expect(await page.locator(root).getAttribute('data-translation-hold')).toBe(
-      '',
-    )
-    await page.clock.fastForward(4001)
-    const before = await painted(page, prose)
-    gate.open()
-    const after = await painted(page, literal)
-    expect(
-      after.slice(before.length - 1).every((f) => f.visible.length === 2),
-    ).toBe(true)
-  }))
-
-test('F50-AC114: Given a held article, When the request fails, Then the original returns before the deadline', () =>
-  reader(390, async (page, gate) => {
-    await page.clock.install({ time: 0 })
-    await page.clock.pauseAt(new Date(60_000))
-    await page.goto(url('sky'))
-    await gate.asked()
-    const article = page.locator(root)
-    expect(await article.getAttribute('data-translation-hold')).toBe('')
-    gate.open(null)
-    await expect
-      .poll(() => article.getAttribute('data-translation-hold'))
-      .toBeNull()
-    expect(await page.locator(piece).allTextContents()).toEqual([prose, label])
-    expect(
-      await page
-        .locator(piece)
-        .first()
-        .evaluate((el) => getComputedStyle(el).opacity),
-    ).toBe('1')
-  }))
-
-test('F50-AC112: Given blocked application scripts, When the four-second CSS hold ends, Then the original is visible without client cleanup', () =>
+test('F50-AC291: Given blocked application scripts, When the page is opened, Then the article is there in its own words from the first frame', () =>
   reader(1280, async (page, gate) => {
     await page.route('**/*', (route) =>
       route.request().resourceType() === 'script'
@@ -410,25 +390,9 @@ test('F50-AC112: Given blocked application scripts, When the four-second CSS hol
     )
     await page.goto(url('sky'))
     await stylesApplied(page)
-    const timing = await page
-      .locator(piece)
-      .first()
-      .evaluate((el) => ({
-        opacity: getComputedStyle(el).opacity,
-        end: el
-          .getAnimations()
-          .find(
-            (a) =>
-              a instanceof CSSAnimation &&
-              a.animationName === 'translation-hold-release',
-          )
-          ?.effect?.getComputedTiming().endTime,
-      }))
-    expect(timing).toEqual({ opacity: '0', end: 4000 })
-    await painted(page, prose)
-    expect(await page.locator(root).getAttribute('data-translation-hold')).toBe(
-      '',
-    )
+    const frames = await painted(page, prose)
+    expect(frames.at(-1)?.visible).toEqual([prose, label])
+    expect(frames.filter((f) => f.hidden)).toEqual([])
     expect(gate.requests).toEqual([])
   }))
 

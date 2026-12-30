@@ -24,21 +24,15 @@ function start(texts: string[]) {
     constructor(public data: string) {}
   }
   vi.stubGlobal('Text', Piece)
-  function target(held: boolean) {
-    const attributes = new Set(held ? ['data-translation-hold'] : [])
-    return {
-      hasAttribute: (name: string) => attributes.has(name),
-      setAttribute: (name: string, _value: string) => attributes.add(name),
-      removeAttribute: vi.fn((name: string) => attributes.delete(name)),
-      getBoundingClientRect: () => ({ top: 80, bottom: 120, height: 40 }),
-    }
+  const place = {
+    getBoundingClientRect: () => ({ top: 80, bottom: 120, height: 40 }),
   }
   const spans = texts.map((text) => {
     const firstChild = new Piece(text)
-    return { ...target(false), firstChild, childNodes: [firstChild] }
+    return { ...place, firstChild, childNodes: [firstChild] }
   })
   const article = {
-    ...target(true),
+    ...place,
     style: { minHeight: '' },
     contains: () => true,
     querySelectorAll: () => spans,
@@ -59,13 +53,12 @@ function start(texts: string[]) {
     caps: { maxSentences: 1, maxSentenceChars: 100, maxTotalChars: 100 },
     onUntranslated,
   })
-  return { article, onUntranslated, get, stop, replies }
+  return { onUntranslated, get, stop, replies }
 }
 
-test('F50-AC123: Given only same-language article text, When no batch qualifies, Then the hold and reservation end without a request', () => {
-  const { article, get, onUntranslated } = start(['Moon'])
+test('F50-AC123: Given only same-language article text, When no batch qualifies, Then the reservation ends without a request', () => {
+  const { get, onUntranslated } = start(['Moon'])
   expect(get).not.toHaveBeenCalled()
-  expect(article.removeAttribute).toHaveBeenCalledWith('data-translation-hold')
   expect(onUntranslated).toHaveBeenCalledExactlyOnceWith('article')
 })
 

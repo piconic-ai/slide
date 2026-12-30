@@ -28,22 +28,11 @@ function setup() {
     return {
       firstChild,
       childNodes: [firstChild],
-      held: false,
-      hasAttribute() {
-        return this.held
-      },
-      setAttribute() {
-        this.held = true
-      },
-      removeAttribute() {
-        this.held = false
-      },
       getBoundingClientRect: () => ({ top: 100, bottom: 200 }),
     }
   })
   const article = {
     contains: () => true,
-    hasAttribute: () => false,
     style: { minHeight: '' },
     querySelectorAll: () => spans,
     getBoundingClientRect: () => ({ height: 800 }),
@@ -79,7 +68,7 @@ function setup() {
   }
 }
 
-test('F50-AC110 F50-AC114 F50-AC117: Given two failures followed by success, When three more requests fail, Then remaining holds clear and requests stop until translation resumes', async () => {
+test('F50-AC110 F50-AC114 F50-AC117: Given two failures followed by success, When three more requests fail, Then the rest stays in its own words, and requests stop until translation resumes', async () => {
   const { choice, screen, spans, send, stop, reply } = setup()
   await reply(Response.error())
   await reply(new Response(null, { status: 429 }))
@@ -87,9 +76,7 @@ test('F50-AC110 F50-AC114 F50-AC117: Given two failures followed by success, Whe
   await reply(Response.json({ translated: false }))
   await reply(Response.json({ translated: true, texts: [' '] }))
   expect(send).toHaveBeenCalledTimes(6)
-  expect(spans[6].held).toBe(true)
   await reply(Response.json({ translated: true, texts: ['One', 'Two'] }))
-  expect(spans.every((span) => !span.held)).toBe(true)
   expect(spans.map((span) => span.firstChild.data)).toEqual([
     '星0',
     '星1',
