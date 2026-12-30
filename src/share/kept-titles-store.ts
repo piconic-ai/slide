@@ -30,15 +30,17 @@ function requestedTitles(
 ) {
   const titles = new Map<string, string>()
   for (const { title, cover } of slides) {
-    if (cover?.kind !== 'deployment' || titles.has(cover.id)) continue
-    if (!viewerTextRequest(title, target, caps)) continue
-    titles.set(cover.id, title)
-    if (titles.size === maxTitleEligibilityIds) break
+    if (cover?.kind !== 'deployment') continue
+    if (viewerTextRequest(title, target, caps)) titles.set(cover.id, title)
   }
   return titles
 }
 
-/** What is kept of these titles, each asked for by its public version and its hash. */
+/**
+ * What is kept of these titles, each asked for by its public version and its hash. All
+ * that keeps one from going along is decided here, before they are counted: slides
+ * without a title among them, for which lists show their address (F50-AC98).
+ */
 const linkedTitles = async (
   db: D1Database,
   asked: readonly (readonly string[])[],
@@ -79,12 +81,15 @@ const linkedTitles = async (
     )
     .where(
       and(
-        // An address that stands for a title is not translated (F50-AC98).
+        eq(pages.outcome, 'translated'),
         isNotNull(deployments.title),
         isNull(translationOptOuts.user_id),
         notHidden,
       ),
     )
+    // The first of the list.
+    .orderBy(sql`asked.key`)
+    .limit(maxTitleEligibilityIds)
 
 /**
  * The titles of slides in some lists, as the pages of those slides have them from the

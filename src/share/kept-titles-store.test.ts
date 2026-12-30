@@ -121,6 +121,21 @@ test('F53-AC18: Given slides without a title, one of whose pages says the words 
   )
 })
 
+test('F53-AC18: Given a list that begins with slides that have nothing to give, and then more kept titles than go along, When kept titles are read, Then the first 200 that are kept come', async () => {
+  const asked = [
+    await published('untitled', 'untitled', null),
+    await published('unknown', '未訳', null),
+    await published('code', '翻訳できない', { kind: 'untranslatable' }),
+  ]
+  for (let n = 1; n <= 202; n++)
+    asked.push(await published(`many-${n}`, `題名 ${n}`, said(`Title ${n}`)))
+  const { env } = countedEnv()
+  const kept = await readKeptTitles(env, asked, 'en')
+  expect([...kept.values()]).toEqual(
+    Array.from({ length: 200 }, (_, n) => `Title ${n + 1}`),
+  )
+}, 60_000)
+
 test('F53-AC18: Given translation is off, When kept titles are read, Then no query is made', async () => {
   const { env, prepare } = countedEnv()
   const kept = await readKeptTitles(
