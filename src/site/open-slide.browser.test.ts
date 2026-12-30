@@ -344,33 +344,32 @@ test.each([
 ])(
   'F53-AC4, F48-AC137: Given a reader with a note on the first slide of a list, in a window of %o, When it is pressed and its page comes late, Then its cover comes to rest where that page has the slide beside the note, and without one where it always does',
   async (size) => {
+    const first = '/@owner/talk-1'
     const at = async (note: boolean) => {
       const late = Promise.withResolvers<void>()
-      const page = await list('/', size, late.promise, 2, reader)
-      const slide = await page.locator('a.slide').first().getAttribute('href')
-      const deckId = slide!.split('/').at(-1)!
+      // Before the list is opened, which asks but once.
       if (note)
         await createStickyNote(db, {
           id: 'note',
           userId: 'reader',
           deck: {
-            deckId,
-            slug: deckId,
-            title: deckId,
+            deckId: 'talk-1',
+            slug: 'talk-1',
+            title: 'talk-1',
             authorHandle: 'owner',
           },
           input: { note: 'Memo', page: 1, color: 'yellow' },
           now: 1,
         })
-      // What the list was told before is of no use here.
-      await page.evaluate(() => sessionStorage.clear())
-      await page.locator('a.slide').first().hover()
+      const page = await list('/', size, late.promise, 2, reader)
+      const pressable = page.locator('a.slide').first()
+      expect(await pressable.getAttribute('href')).toBe(first)
       await expect
         .poll(
           () => page.evaluate(() => sessionStorage.getItem('noted-slides')),
           POLL,
         )
-        .toContain(note ? slide! : '"slides":[]')
+        .toContain(note ? first : '"slides":[]')
       const { rest } = await pressed(page)
       late.resolve()
       await page.locator('main .slide-page').waitFor()
