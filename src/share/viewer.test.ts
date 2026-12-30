@@ -355,7 +355,7 @@ test.each([
   'owner launch',
   'disabled list translation',
 ])(
-  'F50-AC268 F50-AC270: Given %s, When rendering the viewer, Then the lists have neither a translation island nor a hold request',
+  'F50-AC268 F50-AC294: Given %s, When rendering the viewer, Then the lists have neither a translation island nor a hold request',
   async (scenario) => {
     const path = '/@owner/talk'
     const page = await viewerPage(
@@ -417,7 +417,7 @@ test.each([
     )
     expect(anchor).toBeTruthy()
     const url = new URL(anchor!.attribs['data-viewer-lists-url'], TEST_ORIGIN)
-    expect(url.searchParams.has('hold')).toBe(false)
+    expect(url.searchParams.has('translate')).toBe(false)
   },
 )
 

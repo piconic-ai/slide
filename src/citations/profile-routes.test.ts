@@ -103,6 +103,7 @@ async function translatedList(path: string, queries: number, enabled = true) {
     )
     expect(response.status).toBe(200)
     const html = await response.text()
+    expect(html).not.toContain('data-translation-hold')
     expect(
       counted.log.filter(({ sql }) => sql.includes('translation_opt_outs')),
     ).toHaveLength(queries)
@@ -116,7 +117,7 @@ test.each([
   ['alice/cited', 'bob', 'reply', 'Bob’s reply', 'Alice’s keynote'],
   ['bob/citing', 'alice', 'keynote', 'Alice’s keynote', 'Bob’s reply'],
 ])(
-  'F50-AC154: Given a public pair, When @%s opens in Japanese, Then only the counterpart is marked and both titles and the cover label stay original',
+  'F50-AC154 F50-AC292: Given a public pair, When @%s opens in Japanese, Then only the counterpart is marked and both titles and the cover label stay original',
   async (path, handle, slug, title, own) => {
     await cite('reply', 'alice', 'keynote')
     const html = await translatedList('/@' + path + '?lang=ja', 1)
@@ -127,7 +128,6 @@ test.each([
     expect(byClass('citation-row').attribs).toMatchObject({
       'data-translation-handle': handle,
       'data-translation-slug': slug,
-      'data-translation-hold': '',
     })
     expect(byClass('citation-cover').attribs['aria-label']).toBe(title)
     expect(DomUtils.textContent(byClass('deck-cover-name'))).toBe(title)
@@ -168,7 +168,6 @@ test('F50-AC154: Given two authors with different permissions, When the cited li
   expect(allowed.attribs).toMatchObject({
     'data-translation-handle': 'carol',
     'data-translation-slug': 'notes',
-    'data-translation-hold': '',
   })
 })
 
@@ -189,7 +188,6 @@ test('F50-AC154: Given one deck citing two of Alice’s decks, When her cited li
     expect(row.attribs).toMatchObject({
       'data-translation-handle': 'bob',
       'data-translation-slug': 'reply',
-      'data-translation-hold': '',
     })
   }
 })

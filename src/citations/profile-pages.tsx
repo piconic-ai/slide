@@ -90,7 +90,6 @@ const pairRow = (
       class="citation-row"
       data-translation-handle={translation?.handle}
       data-translation-slug={translation?.slug}
-      data-translation-hold={translation ? '' : undefined}
     >
       <a class="citation-cover" href={href} aria-label={name}>
         <DeckCover

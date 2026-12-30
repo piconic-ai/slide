@@ -94,7 +94,7 @@ function checkList(list: string | null, linkSelector: string | null) {
   }
 }
 
-test('F50-AC270: Given a viewer without a notice, When the island mounts, Then it does not watch the viewer as a list', () => {
+test('F50-AC294: Given a viewer without a notice, When the island mounts, Then it does not watch the viewer as a list', () => {
   checkList('.viewer', null)
 })
 

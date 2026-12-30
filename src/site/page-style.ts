@@ -1,6 +1,4 @@
-import { html, raw } from 'hono/html'
-import { READING_TRANSLATION_HOLD_MS } from '../share/reading-translation'
-import { HOLD_ANIMATION } from '../share/viewer-translation-hold'
+import { html } from 'hono/html'
 import { designTokensCssRaw } from './design-tokens'
 
 /** The styles every service page shares: the frame, type, controls and parts. */
@@ -1535,25 +1533,6 @@ export const pageStyle = html`<style>
   }
   .deck-card[data-translation-slug] .deck-name {
     height: 3em;
-  }
-  .citation-row[data-translation-hold] .citation-title,
-  .deck-card[data-translation-hold] .deck-name,
-  :is(.deck-card, .timeline-card-body, .citation-row)[data-translation-hold]
-    .deck-cover:is(:not([data-hold-name]), :has(> img[data-cover][hidden]))
-    > .deck-cover-name {
-    opacity: 0;
-    animation: ${raw(HOLD_ANIMATION)} 0s ${READING_TRANSLATION_HOLD_MS}ms
-      forwards;
-  }
-  :is(.deck-card, .timeline-card-body, .citation-row)[data-translation-hold]
-    .deck-cover:is(:not([data-hold-name]), :has(> img[data-cover][hidden])) {
-    background: var(--secondary);
-    animation: deck-cover-release 0s ${READING_TRANSLATION_HOLD_MS}ms forwards;
-  }
-  @keyframes deck-cover-release {
-    to {
-      background-color: var(--stage);
-    }
   }
   :is(
       .published,

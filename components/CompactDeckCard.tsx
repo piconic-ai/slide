@@ -26,7 +26,6 @@ export function CompactDeckCard(props: {
       className="deck-card"
       data-translation-handle={props.translation?.handle}
       data-translation-slug={props.translation?.slug}
-      data-translation-hold={props.translation ? '' : undefined}
     >
       {deck.coverUrl && deployment ? (
         <CompactSlideCover

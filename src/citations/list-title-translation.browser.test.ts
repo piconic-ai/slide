@@ -55,21 +55,13 @@ const positions = (page: Page) =>
   })
 
 for (const width of [390, 1280]) {
-  test(`F50-AC154: Given failed citation covers at ${width}px, When one POST translates the list and the reader chooses originals, Then one notice controls both titles without moving rows or changing quotations`, () =>
+  test(`F50-AC154 F50-AC292: Given failed citation covers at ${width}px, When one POST translates the list and the reader chooses originals, Then the titles are there to read meanwhile, and one notice controls both without moving rows or changing quotations`, () =>
     withReader('start', async (page, model, posts) => {
       await page.setViewportSize({ width, height: 844 })
       await page.route('**/covers/**', (route) => route.abort())
       model.open()
       await page.clock.install({ time: 0 })
       await page.clock.pauseAt(new Date(60_000))
-      // Pause CSS before hydration reads the elapsed hold time.
-      await page.addInitScript(() => {
-        const sheet = new CSSStyleSheet()
-        sheet.replaceSync(
-          '.citation-row :is(.citation-title, .deck-cover-name, .deck-cover) { animation-play-state: paused !important }',
-        )
-        document.adoptedStyleSheets.push(sheet)
-      })
       const gate = Promise.withResolvers<void>()
       await page.route('**/api/public/translations/titles', async (route) => {
         await gate.promise
@@ -107,7 +99,7 @@ for (const width of [390, 1280]) {
       expect(quotations).toEqual(items.map(() => expect.stringContaining(own)))
       expect(await titles.allTextContents()).toEqual(originals)
       expect(await labels()).toEqual(originalLabels)
-      expect(await opacity()).toEqual(['0', '0', '0', '0'])
+      expect(await opacity()).toEqual(['1', '1', '1', '1'])
       await page.clock.resume()
       const before = await positions(page)
       expect(await notice.count()).toBe(1)

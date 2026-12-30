@@ -375,9 +375,10 @@ describe('listing slides', () => {
       const on = await measure(async () => {
         const response = await server.fetch(new Request(url), enabled, context)
         expect(response.status).toBe(200)
-        expect(await response.text()).toMatch(
-          /data-translatable|data-translation-hold/,
-        )
+        const html = await response.text()
+        expect(html).not.toContain('data-translation-hold')
+        expect(html).toContain('data-translation-handle=')
+        expect(html).toContain('data-translation-slug=')
       })
       expect(on.d1Queries, path).toBe(off.d1Queries + added)
     }

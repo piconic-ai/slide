@@ -635,7 +635,7 @@ function viewerLists(view: ViewerPageData, lang: Lang, publicDeck: boolean) {
   const params: Record<string, string> = { version: view.listsVersion, lang }
   if (view.preview || view.articlePreview) params.preview = '1'
   const caps = publicDeck ? view.listCaps : undefined
-  if (caps) params.hold = '1'
+  if (caps) params.translate = '1'
   const url = routeOf('GET /api/viewer-lists/:handle/:slug', {
     params: { handle: view.handle, slug: view.slug },
     query: params,

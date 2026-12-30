@@ -85,7 +85,7 @@ async function openWithoutCovers(page: Page) {
 }
 
 for (const width of [390, 1280]) {
-  test(`F50-AC272 F50-AC146 F50-AC138: Given two authors at ${width}px, When their titles are translated and the reader chooses originals, Then each was asked for once, and one notice controls both cards without moving either`, () =>
+  test(`F50-AC272 F50-AC293 F50-AC292: Given two authors at ${width}px, When their titles are translated and the reader chooses originals, Then each was asked for once, and one notice controls both cards without moving either`, () =>
     withReader('start', async (page, model, posts) => {
       await page.setViewportSize({ width, height: 844 })
       model.open()
@@ -95,11 +95,13 @@ for (const width of [390, 1280]) {
         await route.fallback()
       })
       await openWithoutCovers(page)
-      // A title is due once its cover has failed, which need not be at once for both.
+      // A title is due once its cover has failed, which need not be at once for both,
+      // nor in the order of the list.
       const asked = () =>
         posts.requests
           .filter((request) => request.url().endsWith('/titles'))
-          .flatMap((request) => request.postDataJSON().items)
+          .flatMap((request): typeof talks => request.postDataJSON().items)
+          .toSorted((a, b) => b.handle.localeCompare(a.handle))
       await expect.poll(asked).toEqual(talks)
       const before = await positions(page)
       const originals = talks.map(({ title }) => [title, title])
@@ -143,14 +145,14 @@ for (const width of [390, 1280]) {
       expect(asked()).toEqual(talks)
     }))
 
-  test(`F50-AC142 F50-AC146: Given one author opted out at ${width}px, When the slides open, Then only the other title is held, sent and translated`, async () => {
+  test(`F50-AC142 F50-AC293: Given one author opted out at ${width}px, When the slides open, Then only the other title is marked, sent and translated`, async () => {
     await setTranslationAllowed(db, bob, false, 1)
     try {
       await withReader('start', async (page, model, posts) => {
         await page.setViewportSize({ width, height: 844 })
         model.open()
         const html = await openWithoutCovers(page)
-        expect(html.match(/data-translation-hold/g)).toHaveLength(1)
+        expect(html.match(/data-translation-slug/g)).toHaveLength(1)
         await expect
           .poll(() => pairs(page))
           .toEqual([
@@ -158,7 +160,7 @@ for (const width of [390, 1280]) {
             [talks[1].title, talks[1].title],
           ])
         const stopped = page.locator(cards).nth(1)
-        expect(await stopped.getAttribute('data-translation-hold')).toBeNull()
+        expect(await stopped.getAttribute('data-translation-slug')).toBeNull()
         const requests = posts.requests.filter((r) =>
           r.url().endsWith('/titles'),
         )

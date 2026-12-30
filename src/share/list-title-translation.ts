@@ -58,14 +58,18 @@ function firstViewerList(cards: SourcedCitations) {
 export function markViewerCards(
   cards: SourcedCitations,
   translation: CommunityTitleTranslation | undefined,
-  hold: boolean,
+  /** Whether the page that the cards go to translates titles, and has a word for it. */
+  isTranslating: boolean,
 ) {
-  const mark = ({ source, ...card }: SourcedCard) => {
-    const title = translation?.titles.get(source.deploymentId)
-    return { ...card, translation: title && { ...title, hold } }
-  }
+  const mark = ({ source, ...card }: SourcedCard) => ({
+    ...card,
+    translation: isTranslating
+      ? translation?.titles.get(source.deploymentId)
+      : undefined,
+  })
   return {
-    notice: hold && translation?.titles.size ? firstViewerList(cards) : null,
+    notice:
+      isTranslating && translation?.titles.size ? firstViewerList(cards) : null,
     citations: {
       cites: { ...cards.cites, shown: cards.cites.shown.map(mark) },
       citedBy: { ...cards.citedBy, shown: cards.citedBy.shown.map(mark) },
