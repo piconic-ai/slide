@@ -64,7 +64,7 @@ export async function readKeptTranslations(
           sql`${links.page_hash} IN (SELECT value FROM json_each(${JSON.stringify(input.hashes)}))`,
         ),
       ),
-    // The page that is opened comes first, and what was first asked for as it, should
+    // The page that is opened comes first, and what was first recorded of it, should
     // not all of them fit.
     orm
       .select(answer)
