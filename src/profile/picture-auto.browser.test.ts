@@ -1,10 +1,6 @@
 import { openTestBrowser } from '../test-open-browser'
 import { readFileSync } from 'node:fs'
-import {
-  createServer,
-  type IncomingMessage,
-  type ServerResponse,
-} from 'node:http'
+import { serveHttp, type TestServer } from '../test-http-server'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { chromium, firefox, webkit, type Browser, type Page } from 'playwright'
 import { getPlatformProxy } from '../test-platform'
@@ -46,19 +42,16 @@ beforeAll(async () => {
   await applyMigrations(platform.env.DB)
   cookie = await signIn(env, 'owner', { name: 'Owner' })
   browser = await openTestBrowser(engine)
-  await new Promise<void>((done) => http.listen(0, '127.0.0.1', done))
-  const address = http.address()
-  origin = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`
+  http = await serveHttp(respond)
+  origin = http.origin
 })
 afterAll(async () => {
   await browser?.close()
-  // A connection the browser left open would keep the close waiting.
-  http.closeAllConnections()
-  await new Promise((done) => http.close(done))
-  // A request the browser sent just before it closed may still be on its way
-  // to the Worker; disposing under it rejects with a poisoned stub (#1003).
-  await Promise.allSettled(answering)
-  await platform.dispose()
+  try {
+    await http?.close()
+  } finally {
+    await platform.dispose()
+  }
 })
 
 const SETTLE = { timeout: 15000 }
@@ -67,49 +60,19 @@ const SETTLE = { timeout: 15000 }
 const uploads: Buffer[] = []
 let holdPictureResponse: Promise<void> | undefined
 
-/** The requests the bridge below is still answering. */
-const answering = new Set<Promise<void>>()
+let http: TestServer
+let origin = ''
 
-/**
- * The Worker, answering the browser over real HTTP on this machine. Requests
- * are not intercepted in the browser: WebKit leaves a chosen file out of an
- * intercepted request's body. Each request is passed on as one to the
- * service's own origin, carrying the owner's session.
- */
-const http = createServer((incoming, outgoing) => {
-  const answer = respond(incoming, outgoing)
-  answering.add(answer)
-  void answer.finally(() => answering.delete(answer))
-})
-
-/** The request's body, or null when the browser closed while sending it. */
-async function bodyOf(
-  incoming: IncomingMessage,
-): Promise<ReturnType<typeof Buffer.concat> | null> {
-  const chunks: Buffer[] = []
-  try {
-    for await (const chunk of incoming) chunks.push(chunk as Buffer)
-  } catch (error) {
-    if (incoming.destroyed) return null
-    throw error
-  }
-  return Buffer.concat(chunks)
-}
-
-async function respond(
-  incoming: IncomingMessage,
-  outgoing: ServerResponse,
-): Promise<void> {
-  const body = await bodyOf(incoming)
-  // A browser that closed while sending the request needs no answer.
-  if (!body) return
-  const method = incoming.method ?? 'GET'
-  const url = new URL(incoming.url ?? '/', TEST_ORIGIN)
-  if (method === 'POST' && url.pathname === '/settings/picture')
+async function respond(request: Request) {
+  const { method, headers } = request
+  const { pathname, search } = new URL(request.url)
+  const url = new URL(pathname + search, TEST_ORIGIN)
+  const body = request.body
+    ? Buffer.from(await request.arrayBuffer())
+    : undefined
+  if (body && method === 'POST' && pathname === '/settings/picture')
     uploads.push(body)
-  const headers = new Headers()
-  for (const [name, value] of Object.entries(incoming.headers))
-    if (typeof value === 'string' && name !== 'host') headers.set(name, value)
+  headers.delete('host')
   // The browser addresses the local HTTP bridge. Its Origin is not the
   // Miniflare asset binding's origin when fetching JavaScript modules.
   headers.delete('origin')
@@ -122,17 +85,15 @@ async function respond(
     new Request(url, {
       method,
       headers,
-      body: method === 'GET' || method === 'HEAD' ? undefined : body,
+      body,
       redirect: 'manual',
     }),
     env,
   )
   if (method === 'POST' && url.pathname === '/settings/picture')
     await holdPictureResponse
-  outgoing.writeHead(response.status, Object.fromEntries(response.headers))
-  outgoing.end(Buffer.from(await response.arrayBuffer()))
+  return response
 }
-let origin = ''
 
 /** Opens settings with the Worker answering the browser. */
 async function settingsPage({
