@@ -9,23 +9,30 @@ function signal() {
   return { promise, resolve }
 }
 
-test('Given an answer that is still being made, When the server is closed, Then it waits until that is done', async () => {
-  const started = signal()
-  const finish = signal()
+test('Given an answer whose body is still being read, When the server is closed, Then it waits until that is done', async () => {
+  const begun = signal()
+  const goOn = signal()
   const order: string[] = []
-  const http = await serveHttp(async () => {
-    started.resolve()
-    await finish.promise
-    order.push('answered')
-    return new Response('done')
-  })
+  const http = await serveHttp(
+    () =>
+      new Response(
+        new ReadableStream({
+          async pull(body) {
+            begun.resolve()
+            await goOn.promise
+            order.push('read')
+            body.close()
+          },
+        }),
+      ),
+  )
   const reader = expect(fetch(http.origin)).rejects.toThrow()
-  await started.promise
+  await begun.promise
   const closing = http.close().then(() => order.push('closed'))
   await reader
-  finish.resolve()
+  goOn.resolve()
   await closing
-  expect(order).toEqual(['answered', 'closed'])
+  expect(order).toEqual(['read', 'closed'])
 })
 
 test('Given an answer that fails while somebody waits for it, When it is asked for, Then they get the reason, and closing the server tells it too', async () => {
