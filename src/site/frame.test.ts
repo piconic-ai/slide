@@ -78,18 +78,13 @@ test.each(PAGES)(
       ).map((el) => el.attribs.href),
     ).toEqual(['/favicon.ico', '/favicon.svg', '/apple-touch-icon.png'])
     expect(response.headers.get('X-Service-Stylesheet')).toBe(stylesheet)
-    expect(sheets.map((el) => el.attribs.href)).toEqual([
-      names,
-      names,
-      stylesheet,
-    ])
-    // No page waits for the faces of names: they are linked for print, and
-    // share.js hands them to the screen. Without scripts the page waits.
-    expect(sheets[0]!.attribs).toMatchObject({
-      media: 'print',
-      'data-name-faces': '',
-    })
-    expect(sheets[1]!.parent).toMatchObject({ name: 'noscript' })
+    // Both count before the page is drawn, those of names first (F03-AC296).
+    expect(sheets.map(({ attribs: { href, media } }) => [href, media])).toEqual(
+      [
+        [names, undefined],
+        [stylesheet, undefined],
+      ],
+    )
     // The faces of the sheet come from this origin and no other (F03-AC222).
     // The upload receipt is answered without a policy.
     if (path !== '/uploads/x')
