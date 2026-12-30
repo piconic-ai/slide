@@ -4,7 +4,6 @@ import {
   watchReadingTitle,
   watchViewerText,
 } from './viewer-text-translation-client'
-import { HOLD_ANIMATION, HOLD_ATTRIBUTE } from './viewer-translation-hold'
 import { createTranslationSource } from './viewer-translation-source-client'
 
 const original = '冬の星空 - @観察 🌙'
@@ -16,7 +15,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function setup(held = true) {
+function setup(asks = true) {
   vi.useFakeTimers()
   const reply = Promise.withResolvers<Response>()
   const send = vi.fn(() => reply.promise)
@@ -35,33 +34,23 @@ function setup(held = true) {
       }
     },
   )
-  const heading = Object.assign(new EventTarget(), {
+  const heading = {
     textContent: original,
+    dataset: {},
     style: { minHeight: '' },
     getBoundingClientRect: () => ({ height: 24 }),
-    getAnimations: (): Pick<
-      CSSAnimation,
-      'animationName' | 'playState'
-    >[] => [],
-    hasAttribute: (name: string) => name === HOLD_ATTRIBUTE && held,
-    removeAttribute(name: string) {
-      if (name === HOLD_ATTRIBUTE) held = false
-    },
-  })
+  }
   const viewer = {
     isConnected: true,
     contains: (node: unknown) => node === heading,
+    // The watcher of the title looks for a mark on it, and the header does not.
     querySelector: (selector: string) =>
       selector === '.viewer-title h1' ||
-      (held && selector === `.viewer-title h1[${HOLD_ATTRIBUTE}]`)
+      (asks && selector.startsWith('.viewer-title h1'))
         ? heading
         : null,
   } as unknown as Element
-  const reading = {
-    style: { visibility: '' },
-    closest: () => viewer,
-    textContent: original,
-  }
+  const reading = { closest: () => viewer, textContent: '' }
   const mount = () =>
     watchReadingTitle(reading as unknown as HTMLElement, (text) => {
       reading.textContent = text
@@ -82,22 +71,21 @@ function setup(held = true) {
     notify()
     return [reading.textContent, heading.textContent, document.title]
   }
-  return { mount, stop, choice, send, heading, reading, answer, read }
+  return { mount, stop, choice, send, answer, read }
 }
 
 test.each(['before', 'after'])(
-  'F50-AC97 F50-AC115 F50-AC116 F50-AC117 F50-AC118: Given a header mounted %s the answer, When switching to original and back, Then all three titles share one literal answer and restore the full text',
+  'F50-AC115 F50-AC116 F50-AC117 F50-AC118 F50-AC290: Given a header mounted %s the answer, When switching to original and back, Then all three titles share one literal answer and restore the full text',
   async (when) => {
     const v = setup()
     if (when === 'after') await v.answer()
     const unmount = v.mount()
     if (when === 'before') {
-      expect(v.reading.style.visibility).toBe('hidden')
+      expect(v.read()).toEqual([original, original, original + suffix])
       await v.answer()
     }
     const titles = [translated, translated, translated + suffix]
     expect(v.read()).toEqual(titles)
-    expect(v.reading.style.visibility).toBe('')
     v.choice.dispatch({ kind: 'original' })
     expect(v.read()).toEqual([original, original, original + suffix])
     v.choice.dispatch({ kind: 'auto' })
@@ -116,51 +104,14 @@ test('F50-AC116 F50-AC117: Given a pending title, When original is chosen before
   v.choice.dispatch({ kind: 'original' })
   await v.answer()
   expect(v.read()).toEqual([original, original, original + suffix])
-  expect(v.reading.style.visibility).toBe('')
   v.choice.dispatch({ kind: 'auto' })
   expect(v.read()[0]).toBe(translated)
   expect(v.send).toHaveBeenCalledTimes(1)
-})
-
-test('F50-AC97 F50-AC112 F50-AC113: Given a pending title, When the heading CSS deadline passes, Then the header reveals the original and accepts the late answer', async () => {
-  const v = setup()
-  v.mount()
-  v.heading.dispatchEvent(
-    Object.assign(new Event('animationend'), { animationName: HOLD_ANIMATION }),
-  )
-  expect(v.reading.style.visibility).toBe('')
-  expect(v.read()[0]).toBe(original)
-  await v.answer()
-  expect(v.read()[0]).toBe(translated)
-})
-
-test('F50-AC97 F50-AC112: Given a finished hold animation, When the header mounts before the timer fires, Then the original is already visible', () => {
-  const v = setup()
-  v.heading.getAnimations = () => [
-    { animationName: HOLD_ANIMATION, playState: 'finished' },
-  ]
-  v.mount()
-  expect(v.reading.textContent).toBe(original)
-  expect(v.reading.style.visibility).toBe('')
-})
-
-test('F50-AC97 F50-AC111: Given no global CSSAnimation constructor, When the header mounts during the hold, Then it hides the original until the answer arrives', async () => {
-  vi.stubGlobal('CSSAnimation', undefined)
-  const v = setup()
-  v.heading.getAnimations = () => [
-    { animationName: HOLD_ANIMATION, playState: 'running' },
-  ]
-  v.mount()
-  expect(v.reading.style.visibility).toBe('hidden')
-  await v.answer()
-  expect(v.read()[0]).toBe(translated)
-  expect(v.reading.style.visibility).toBe('')
 })
 
 test('F50-AC98 F50-AC102 F50-AC103: Given an unmarked heading, When the header mounts, Then it shows the original without requesting a translation', () => {
   const v = setup(false)
   v.mount()
   expect(v.read()[0]).toBe(original)
-  expect(v.reading.style.visibility).toBe('')
   expect(v.send).not.toHaveBeenCalled()
 })

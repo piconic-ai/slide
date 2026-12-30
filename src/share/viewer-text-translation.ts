@@ -20,25 +20,27 @@ type TextView = Readonly<{
   translation: Readonly<{ caps: ReceiveCaps }> | null
 }>
 
-function holdsText(view: TextView, text: string | null, lang: Lang): boolean {
+function asksFor(view: TextView, text: string | null, lang: Lang): boolean {
   return (
     !view.coverFace &&
     viewerTextRequest(text, lang, view.translation?.caps ?? null) !== null
   )
 }
 
-export function holdsTitle(
+/** Whether a translation of the title is worth asking for, where none is kept. */
+export function asksForTitle(
   view: TextView & { title: string | null },
   lang: Lang,
 ): boolean {
-  return holdsText(view, view.title, lang)
+  return asksFor(view, view.title, lang)
 }
 
-export function descriptionHoldMark(
+/** The same for the description. */
+export function asksForDescription(
   view: TextView & { description: string | null },
   lang: Lang,
-): '' | undefined {
-  return holdsText(view, view.description, lang) ? '' : undefined
+): boolean {
+  return asksFor(view, view.description, lang)
 }
 
 export function singleTranslation(answer: readonly string[] | null) {

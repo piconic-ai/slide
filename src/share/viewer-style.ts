@@ -655,16 +655,12 @@ export const viewerStyle = html`<style>
     border: 0;
   }
   @media screen {
-    .viewer-title h1[data-translation-hold],
-    .viewer-description[data-translation-hold],
     [data-article-translation][data-translation-hold] [data-article-piece],
     [data-article-translation] [data-article-piece][data-translation-hold],
     .reading-frame[data-translation-hold] {
       opacity: 0;
       transition: none;
     }
-    .viewer-title h1[data-translation-hold],
-    .viewer-description[data-translation-hold],
     [data-article-translation][data-translation-hold] [data-article-piece],
     [data-article-translation] [data-article-piece][data-translation-hold],
     .reading-frame[data-translation-hold][data-reading-hold-started] {

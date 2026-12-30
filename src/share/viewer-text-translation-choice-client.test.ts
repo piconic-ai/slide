@@ -20,13 +20,7 @@ function setup(firstResponse?: Response) {
     textContent: '星空',
     style: { minHeight: '' },
     getBoundingClientRect: () => ({ height: 40 }),
-    held: true,
-    removeAttribute() {
-      this.held = false
-    },
-    toggleAttribute(_name: string, held: boolean) {
-      this.held = held
-    },
+    dataset: {},
   }
   const viewer = {
     isConnected: true,
@@ -44,42 +38,36 @@ function setup(firstResponse?: Response) {
     reply.resolve(Response.json({ translated: true, texts: ['Stars'] }))
     await vi.advanceTimersByTimeAsync(0)
   }
-  const read = () => [heading.textContent, heading.held]
+  const read = () => heading.textContent
   return { choice, read, finish, send }
 }
 
-test('F50-AC112 F50-AC113: Given an expired hold, When automatic translation resumes, Then the title stays visible until the late answer replaces it', async () => {
-  const { choice, read, finish } = setup()
-  expect(read()).toEqual(['星空', true])
-  vi.advanceTimersByTime(4000)
-  expect(read()).toEqual(['星空', false])
-  choice.dispatch({ kind: 'original' })
-  choice.dispatch({ kind: 'auto' })
-  expect(read()).toEqual(['星空', false])
-  await finish()
-  expect(read()).toEqual(['Stars', false])
-})
-
-test('F50-AC113 F50-AC116: Given a pending answer, When switching from original to auto and back, Then the original stays visible even after the answer arrives', async () => {
+test('F50-AC113 F50-AC289: Given a pending answer, When switching to original and back to auto, Then the title keeps its own words until the answer replaces them', async () => {
   const { choice, read, finish } = setup()
   choice.dispatch({ kind: 'original' })
-  expect(read()).toEqual(['星空', false])
   choice.dispatch({ kind: 'auto' })
-  expect(read()).toEqual(['星空', false])
-  choice.dispatch({ kind: 'original' })
-  expect(read()).toEqual(['星空', false])
+  expect(read()).toBe('星空')
   await finish()
-  expect(read()).toEqual(['星空', false])
+  expect(read()).toBe('Stars')
 })
 
-test('F50-AC113 F50-AC114: Given a failed request, When automatic translation retries, Then the original stays visible until success', async () => {
+test('F50-AC113 F50-AC116: Given a pending answer, When switching from original to auto and back, Then the title keeps its own words even after the answer arrives', async () => {
+  const { choice, read, finish } = setup()
+  choice.dispatch({ kind: 'original' })
+  choice.dispatch({ kind: 'auto' })
+  choice.dispatch({ kind: 'original' })
+  await finish()
+  expect(read()).toBe('星空')
+})
+
+test('F50-AC113 F50-AC114: Given a failed request, When automatic translation retries, Then the title keeps its own words until success', async () => {
   const { choice, read, finish, send } = setup(Response.error())
   await vi.advanceTimersByTimeAsync(0)
-  expect(read()).toEqual(['星空', false])
+  expect(read()).toBe('星空')
   choice.dispatch({ kind: 'original' })
   choice.dispatch({ kind: 'auto' })
   expect(send).toHaveBeenCalledTimes(2)
-  expect(read()).toEqual(['星空', false])
+  expect(read()).toBe('星空')
   await finish()
-  expect(read()).toEqual(['Stars', false])
+  expect(read()).toBe('Stars')
 })
