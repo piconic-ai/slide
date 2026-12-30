@@ -312,6 +312,17 @@ const play = ({ over }: Opening, moves: Move[]) =>
     ),
   )
 
+/**
+ * Asks for the letters of the title and of who spoke, in the face that the page of the
+ * slide sets them in. The list has its titles hidden, or in a face of the device.
+ */
+function learnLetters(link: HTMLAnchorElement) {
+  const face = getComputedStyle(link).getPropertyValue('--font-head')
+  const { speaker = '' } = link.dataset
+  void document.fonts.load(`800 20px ${face}`, link.textContent)
+  void document.fonts.load(`700 20px ${face}`, speaker)
+}
+
 /** Whether a press asks for the page of the link here, and for nothing else. */
 const follows = (event: MouseEvent, link: HTMLAnchorElement) =>
   event.button === 0 &&
@@ -421,9 +432,15 @@ export function mountOpenSlides() {
     event.stopImmediatePropagation()
   }
 
-  // Before a cover is pressed: once the list is there, and as one comes to it.
+  // Before a cover is pressed: once the list is there, and as one comes to it. A finger
+  // comes to it a tenth of a second before it has pressed.
   const near = ({ target }: Event) => {
-    if ((target as Element | null)?.closest?.('a.slide')) void learnNoted()
+    const link = (target as Element | null)?.closest?.<HTMLAnchorElement>(
+      'a.slide',
+    )
+    if (!link) return
+    void learnNoted()
+    learnLetters(link)
   }
   setTimeout(() => {
     if (document.querySelector('a.slide')) void learnNoted()

@@ -19,7 +19,7 @@ import {
 } from '../publication/test-support'
 import { createStickyNote } from '../sticky-notes/store'
 import { openTestBrowser } from '../test-open-browser'
-import { stylesApplied } from '../test-page-ready'
+import { facesLoaded, stylesApplied } from '../test-page-ready'
 import { getPlatformProxy } from '../test-platform'
 
 // The pages are from `pnpm build`; CI builds before testing.
@@ -157,6 +157,9 @@ async function list(
       POLL,
     )
     .toBeGreaterThanOrEqual(covers)
+  // The letters of what its page begins with are asked for as one comes to a cover.
+  await page.locator('a.slide').first().hover()
+  await facesLoaded(page)
   return page
 }
 
@@ -287,6 +290,7 @@ test.each([
     late.resolve()
     await page.locator('main .slide-page').waitFor()
     await stylesApplied(page)
+    await facesLoaded(page)
     const there = await laid(page)
     near(rest.slide, there.slide, 'the slide')
     near(rest.logo, there.logo, 'the logo')
@@ -318,6 +322,7 @@ test.each([
     late.resolve()
     await page.locator('main .slide-page').waitFor()
     await stylesApplied(page)
+    await facesLoaded(page)
     const there = await laid(page)
     const event = AROUND.indexOf('.author-event > span:last-child')
     expect(rest.around[event]?.words ?? '').toBe('')
