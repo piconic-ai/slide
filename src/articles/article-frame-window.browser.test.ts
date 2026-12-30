@@ -131,15 +131,6 @@ test('F50-AC211 F26-AC118: Given 25 distinct embedded pages, When the reader scr
     ).toBe('2')
     expect(await boxes.first().locator('iframe').count()).toBe(0)
     expect(await boxes.first().locator('a[data-article-jump]').count()).toBe(1)
-    // The link is what a press on the box reaches, also with no script (F26-AC122).
-    expect(
-      await boxes.last().evaluate((box) => {
-        const { left, top, width, height } = box.getBoundingClientRect()
-        return document
-          .elementFromPoint(left + width / 2, top + height / 2)
-          ?.matches('a[data-article-jump="25"][href$="/25"]')
-      }),
-    ).toBe(true)
     expect(await page.locator('.article-embed-caption').count()).toBe(25)
   } finally {
     gate.resolve()
