@@ -52,6 +52,17 @@ beforeAll(async () => {
       title: 'Meetup #1',
     })
   }
+  // Presented at one event before the other.
+  await seedPublic(db, 'talk-again', 50, 'もう一度')
+  for (const [event, title] of [
+    [8, 'Meetup #0'],
+    [7, 'Meetup, again'],
+  ])
+    await seedTalkLink(db, {
+      deckId: 'talk-again',
+      url: `https://meetup.connpass.com/event/${event}/`,
+      title: String(title),
+    })
   // On another site, with nobody named.
   await addExternalTalk(db, {
     meetingUrl: 'https://meetup.connpass.com/event/2/',
@@ -130,7 +141,7 @@ async function list(
     context,
     cookie,
     hold: (_method, path) =>
-      /^\/(@[^/]+|view\/[^/]+)\/[^/]+$/.test(path) ? hold : undefined,
+      /^\/(@[^/]+|view)\/.+$/.test(path) ? hold : undefined,
   })
   await stylesApplied(page)
   await expect
@@ -183,7 +194,8 @@ const pressed = (page: Page) =>
     const isSeen = (part: Element) => {
       const { left, top, width, height } = box(part)
       const seen = document.elementFromPoint(left + width / 2, top + height / 2)
-      return part.contains(seen) || Boolean(seen?.contains(part))
+      const isThere = getComputedStyle(part).visibility === 'visible'
+      return isThere && (part.contains(seen) || Boolean(seen?.contains(part)))
     }
     const discs = [...over.querySelectorAll('.opening-disc')]
     return {
@@ -288,6 +300,35 @@ test.each([
       expect(seen?.words?.trim(), name).toBe(meant?.words?.trim())
       if (seen && meant) near(seen.at, meant.at, name)
     }
+    await page.context().close()
+  },
+)
+
+test.each([
+  [{ width: 390, height: 844 }, ALL - 1],
+  // The marks are under the event here, and come with it.
+  [{ width: 1280, height: 800 }, ALL - 3],
+])(
+  'F53-AC16: Given a list of another event than the first of a slide, in a window of %o, When the slide is pressed and its page comes late, Then the name of the first event comes with that page, and nothing moves for it',
+  async (size, around) => {
+    const late = Promise.withResolvers<void>()
+    const path = '/link/connpass.com/event/7'
+    const page = await list(path, size, late.promise, 1)
+    const { rest } = await pressed(page)
+    late.resolve()
+    await page.locator('main .slide-page').waitFor()
+    await stylesApplied(page)
+    const there = await laid(page)
+    const event = AROUND.indexOf('.author-event > span:last-child')
+    expect(rest.around[event]?.words ?? '').toBe('')
+    expect(there.around[event]?.words).toBe('Meetup #0')
+    const told = rest.around.flatMap((seen, n) =>
+      seen && n !== event
+        ? [[seen, there.around[n]!, AROUND[n]!] as const]
+        : [],
+    )
+    expect(told).toHaveLength(around)
+    for (const [seen, meant, name] of told) near(seen.at, meant.at, name)
     await page.context().close()
   },
 )

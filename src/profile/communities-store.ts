@@ -12,6 +12,7 @@ import {
   handles,
   profiles,
 } from '../db/schema'
+import { firstEventId } from '../events/first-event-store'
 import { notBlockedBy } from '../blocks/store'
 import type { CommunityTalk } from '../communities/community'
 import { countPeopleQuery } from '../follows/store'
@@ -171,16 +172,14 @@ export async function listProfileCommunities(
     }))
 }
 
-export type ProfileCommunityTalk = Omit<
-  CommunityTalk,
-  'avatarUrl' | 'firstEventId'
->
+export type ProfileCommunityTalk = Omit<CommunityTalk, 'avatarUrl'>
 
 const talkRow = z.object({
   communityId: z.number().int(),
   deckId: z.string(),
   handle: handleSchema,
   authorName: z.string().nullable(),
+  firstEventId: z.number().int().nullable(),
   slug: deckSlugSchema,
   title: z.string().nullable(),
   publishedAt: z.number().int(),
@@ -215,7 +214,7 @@ export async function listRecentCommunityTalks(
     notBlockedBy(query.viewer),
   )
   const rows = await drizzle(database).all(sql`
-    SELECT communityId, deckId, handle, authorName, slug, title, publishedAt,
+    SELECT communityId, deckId, handle, authorName, firstEventId, slug, title, publishedAt,
       deploymentId, coverPath, colours
     FROM (
       SELECT *, ROW_NUMBER() OVER (PARTITION BY communityId
@@ -223,7 +222,7 @@ export async function listRecentCommunityTalks(
       FROM (
         SELECT DISTINCT ${communities.id} AS communityId,
           ${decks.id} AS deckId, ${accounts.handle} AS handle,
-          ${profiles.name} AS authorName, ${decks.slug} AS slug, ${deployments.title} AS title,
+          ${profiles.name} AS authorName, ${firstEventId} AS firstEventId, ${decks.slug} AS slug, ${deployments.title} AS title,
           ${publishedAt} AS publishedAt, ${deployments.id} AS deploymentId,
           ${deployments.cover_path} AS coverPath, ${decks.colours} AS colours
         FROM ${communities}

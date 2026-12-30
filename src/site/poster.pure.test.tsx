@@ -128,12 +128,12 @@ test('F44-AC41, F44-AC59: Given a poster, When it is drawn, Then the width of it
 
 test.each([
   // Presented there first of all, first at another event, and at none.
-  [12, 12, true],
-  [12, 11, false],
-  [null, null, false],
+  [12, 12, 'ナイト #12'],
+  [12, 11, ''],
+  [null, null, undefined],
 ])(
-  'F53-AC16: Given a gathering at the event %s and a slide whose page names the event %s, When the poster is drawn, Then each cover carries who spoke, and the event as the page of the slide names it: %s',
-  (id, firstEventId, isNamed) => {
+  'F53-AC16: Given a gathering at the event %s and a slide whose page names the event %s, When the poster is drawn, Then each cover carries who spoke, and of the event all that the list knows: %j',
+  (id, firstEventId, event) => {
     const { slides } = posterOf({
       title: poster.title,
       href: poster.href,
@@ -165,7 +165,7 @@ test.each([
         attribs['data-event'],
       ]),
     ).toEqual([
-      ['みお', isNamed ? 'ナイト #12' : undefined],
+      ['みお', event],
       // What a community lists from another site has no other event.
       ['Nagi', 'ナイト #12'],
       [undefined, 'ナイト #12'],

@@ -113,11 +113,13 @@ export const listPresentedAt = (database: D1Database, authorUserId: string) =>
     sql`SELECT id FROM decks WHERE owner_user_id = ${authorUserId}`,
   )
 
-/** And of the slides that somebody stuck notes on (F54-AC4). */
-export const listNotedPresentedAt = (database: D1Database, userId: string) =>
+/** And of their own and those that they stuck notes on (F54-AC4). */
+export const listActedPresentedAt = (database: D1Database, userId: string) =>
   presentedAtOf(
     database,
-    sql`SELECT deck_id FROM sticky_notes
+    sql`SELECT id FROM decks WHERE owner_user_id = ${userId}
+      UNION
+      SELECT deck_id FROM sticky_notes
       WHERE user_id = ${userId} AND deck_id IS NOT NULL
       UNION
       SELECT x.deck_id FROM sticky_notes AS n

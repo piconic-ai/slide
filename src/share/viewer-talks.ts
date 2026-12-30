@@ -21,7 +21,7 @@ export type Talk = Readonly<{
   slug: DeckSlug
   title: string | null
   deploymentId: string
-  /** The event that its page names. */
+  /** The event that its page names: every talk has one. */
   firstEventId: number | null
   /** What its author chose, if anything. */
   colours: SlideColours | null
@@ -110,7 +110,7 @@ export function toViewerTalks(
     event:
       read && read.event.id === talk.firstEventId
         ? eventNameOf(read.event)
-        : null,
+        : '',
     href: sharePath(talk.handle, talk.slug),
     cover: { kind: 'deployment', id: talk.deploymentId },
     colours: talk.colours ?? coloursOf(talk.deckId),

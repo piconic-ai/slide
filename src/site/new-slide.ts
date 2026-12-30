@@ -15,7 +15,7 @@ export const toHomeSlide = (
   name: deckName(slide),
   href: sharePath(slide.handle, slide.slug),
   speaker: slide.authorName ?? `@${slide.handle}`,
-  event: slide.event,
+  event: slide.firstEventId === null ? null : (slide.event ?? ''),
   authorName: slide.authorName || slide.handle,
   authorHref: profilePath(slide.handle),
   handle: slide.handle,

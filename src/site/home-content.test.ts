@@ -258,7 +258,7 @@ test('F44-AC38, F44-AC43, F44-AC44, F53-AC16: Given a public slide in no gatheri
   ])
   expect(after.slides).toEqual(['/@bob/earlier'])
   expect(told(after.main)).toEqual({
-    '/@carol/second': ['@carol', undefined],
+    '/@carol/second': ['@carol', ''],
     '/@bob/first': ['@bob', 'meeting'],
     '/@bob/earlier': ['@bob', undefined],
   })

@@ -119,7 +119,9 @@ function tell(over: HTMLElement, link: HTMLAnchorElement, lang: Lang) {
   if (!isOfAuthor) part('.viewer-actions').remove()
   const face = link.firstElementChild as HTMLElement
   const title = face.textContent
-  if (!isHere || !waitsForTranslation(face, title, lang))
+  // Without a title its address stands for one, in any language (F50-AC98).
+  const isAddress = pathname.split('/')[2] === title
+  if (!isHere || isAddress || !waitsForTranslation(face, title, lang))
     part('.viewer-title > h1').textContent = title
 }
 

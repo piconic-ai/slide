@@ -101,7 +101,7 @@ test.each([true, false])(
     }
     expect(presentedDeck(hosted, at)).toEqual({
       ...listedDeck(hosted),
-      event: isFirst ? at.name : null,
+      event: isFirst ? at.name : '',
       under: { name: at.name, href: '/link/connpass.com/event/12' },
     })
     expect(presentedDeck(hosted, undefined).under).toBeNull()

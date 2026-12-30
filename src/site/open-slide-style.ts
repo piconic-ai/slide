@@ -1,4 +1,5 @@
-import { html } from 'hono/html'
+import { html, raw } from 'hono/html'
+import { NARROW } from '../share/slide-page-style'
 
 /**
  * The page of a slide before it is here, over a list whose cover moves to where
@@ -55,6 +56,16 @@ export const openSlideStyle = html`<style>
     z-index: 7;
     aspect-ratio: 16 / 9;
     transform-origin: 0 0;
+  }
+  /* Of an event that a list has no name for, nobody can say how many lines it takes
+     beside the slide, and so not where the marks under it stand. */
+  .opening .author-event:has(> :empty) ~ .viewer-actions {
+    visibility: hidden;
+  }
+  @media ${raw(NARROW)} {
+    .opening .author-event:has(> :empty) ~ .viewer-actions {
+      visibility: visible;
+    }
   }
   /* The page has no line around the slide. */
   :is(.opening .slide-face, .opened-cover)::after {

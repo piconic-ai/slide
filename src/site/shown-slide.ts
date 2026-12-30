@@ -11,7 +11,10 @@ export type ShownSlide = Readonly<{
   title: string
   /** Who spoke, by the name that the page of the slide begins with; null for nobody. */
   speaker: string | null
-  /** The event under that name there; null for none, or where the list does not know. */
+  /**
+   * The event under that name there: null for none, and empty where the list knows only
+   * that there is one. It has its place on the way to the page all the same.
+   */
   event: string | null
   href: string
   /** What its small cover is made from; null for its title alone. */
@@ -29,7 +32,7 @@ export type ShownDeck = Readonly<{
   title: string | null
   /** What its author chose, if anything. */
   colours: SlideColours | null
-  /** The event that its page names, where a list is of one; see `ListedEvent`. */
+  /** The event that its page names, if any. A list that has none tells it by itself. */
   firstEventId?: number | null
 }> &
   ListedSource
@@ -37,17 +40,19 @@ export type ShownDeck = Readonly<{
 /** What a list is of. Its ID is null while no slide of an author here is linked to it. */
 export type ListedEvent = Readonly<{ id: number | null; name: string }>
 
+/** The page of a slide names the first event of all, which a list may not be of. */
+function eventOf(first: number | null | undefined, listed: ListedEvent | null) {
+  if (first === null || first === undefined) return null
+  return listed?.id === first ? listed.name : ''
+}
+
 export const shownDeck = (
   deck: ShownDeck,
   event: ListedEvent | null = null,
 ): ShownSlide => ({
   title: deck.title ?? deck.slug,
   speaker: deck.authorName ?? `@${deck.handle}`,
-  // Its page names the first that it was linked to, which may be another one.
-  event:
-    event !== null && event.id !== null && event.id === deck.firstEventId
-      ? event.name
-      : null,
+  event: eventOf(deck.firstEventId, event),
   href: listedSlidePath(deck),
   cover:
     deck.deploymentId === null

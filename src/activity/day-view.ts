@@ -5,7 +5,7 @@ import { eventPagePath } from '../links/link-address'
 import { dayParts } from '../share/dates'
 import { profilePath } from '../share/path'
 import type { Lang } from '../site/i18n'
-import type { ListedSlide } from '../site/listed-slide'
+import { firstEventOf, type ListedSlide } from '../site/listed-slide'
 import { groupKey, notePath, type ListNote } from '../sticky-notes/list'
 import { TO_NOTES } from '../sticky-notes/notes-tab'
 import type { Day, DaySlide, Followed } from './activity'
@@ -119,7 +119,7 @@ function notedSlide(
     // Also of one that its author keeps on another site.
     const at = look.deckId === null ? undefined : presentedAt.get(look.deckId)
     return openSlide(
-      { ...look.slide, event: at?.isFirst ? at.name : null },
+      { ...look.slide, event: firstEventOf(at) },
       notePath(slide, firstPage(notes)) + TO_NOTES,
     )
   }
@@ -142,7 +142,10 @@ function slideView(
     return {
       key: shown.did + ':' + deckId,
       colours: slide.colours,
-      slide: openSlide(slide, slide.href),
+      slide: openSlide(
+        { ...slide, event: firstEventOf(presentedAt.get(deckId)) },
+        slide.href,
+      ),
       under: { kind: shown.did },
     }
   }

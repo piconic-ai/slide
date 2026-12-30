@@ -41,6 +41,10 @@ export const listedDeck = (deck: ShownDeck, event: ListedEvent | null = null) =>
     href: profilePath(deck.handle),
   })
 
+/** What the page of a slide names of where it was presented; see `ShownSlide`. */
+export const firstEventOf = (at: PresentedAt | undefined) =>
+  at === undefined ? null : at.isFirst ? at.name : ''
+
 /** One on the page of its author, under which stands where it was presented. */
 export const presentedDeck = (
   deck: ShownDeck,
@@ -51,7 +55,7 @@ export const presentedDeck = (
     null,
     at ? { name: at.name, href: eventPagePath(at.url) } : null,
   ),
-  event: at?.isFirst ? at.name : null,
+  event: firstEventOf(at),
 })
 
 /** One a community listed from another site: its speaker has no page here. */
