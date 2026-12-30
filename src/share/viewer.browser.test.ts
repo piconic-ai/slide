@@ -2845,6 +2845,16 @@ test.each([
           .toBe('Translating…')
         await page.clock.resume()
         expect(await mark.root.getAttribute('data-waiting')).toBe('')
+        // Without motion it stands still, pale but not too pale to be seen.
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        expect(
+          await mark.button.evaluate((button) =>
+            [button, button.querySelector('svg')!].map(
+              (part) => getComputedStyle(part).opacity,
+            ),
+          ),
+        ).toEqual(['1', '0.6'])
+        await page.emulateMedia({ reducedMotion: null })
         expect(await mark.button.isVisible()).toBe(true)
         expect(await parts()).toEqual(before)
 

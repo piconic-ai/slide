@@ -15,7 +15,7 @@ import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { eq } from 'drizzle-orm'
 import { deckColours } from '../decks/chosen-colours'
-import { slideColours } from '../site/design-tokens'
+import { frameColors, slideColours } from '../site/design-tokens'
 import { rgb } from '../site/test-rgb'
 import { keepArticle } from '../articles/store'
 import { citations, deployments, uploadFiles } from '../db/schema'
@@ -381,6 +381,7 @@ test('F03-AC271, F03-AC294: Given a wide screen, also one that is low for its wi
     page.locator('.site-header .brand'),
     event(page),
     page.getByRole('button', { name: '全画面' }),
+    note(page),
   ]) {
     await part.focus()
     expect(
@@ -558,7 +559,7 @@ const stands = {
   },
 }
 
-test('F03-AC281, F03-AC236: Given a screen that is not wide, When the viewer opens, Then the slides stand in the middle of the window, no farther down than leaves the disc of their author whole, also under a band, and the logo is on that disc', async () => {
+test('F03-AC281, F03-AC236, F03-AC294: Given a screen that is not wide, When the viewer opens, Then the slides stand in the middle of the window, no farther down than leaves the disc of their author whole, also under a band, and the logo is on that disc', async () => {
   const page = await openViewer('/@owner/talk', { width: 402, height: 714 })
   const logo = page.locator('.site-header .brand')
   // As the author's own page has it (F03-AC236): two lines on a phone.
@@ -610,6 +611,15 @@ test('F03-AC281, F03-AC236: Given a screen that is not wide, When the viewer ope
       getComputedStyle(mark.closest('header')!).backgroundColor,
     ]),
   ).toEqual(['rgb(0, 0, 0)', 'rgba(0, 0, 0, 0)'])
+  // The band is black itself: in it the outline of the focus is not (F03-AC294).
+  await addBand()
+  await page.keyboard.press('Tab')
+  await band.getByRole('button').focus()
+  expect(
+    await band
+      .getByRole('button')
+      .evaluate((focused) => getComputedStyle(focused).outlineColor),
+  ).toBe(rgb(frameColors.ring))
   await close(page)
 }, 30_000)
 

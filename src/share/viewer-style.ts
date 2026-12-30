@@ -244,6 +244,11 @@ export const viewerStyle = html`<style>
       animation: none;
       opacity: 0.6;
     }
+    /* The button of the first translation cannot be pressed yet, which is no reason
+       to make it paler a second time. */
+    .translation-mark[data-waiting] > .translation-switch:disabled {
+      opacity: 1;
+    }
   }
   /* Crossed out while the slides are in their own words, also where they are read one
      page under another. The line runs between the two letters, or it would hide them. */

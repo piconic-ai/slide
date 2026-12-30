@@ -76,8 +76,12 @@ export const slidePageStyle = html`<style>
     --page-edge: max(var(--pad), calc(50vw - 2.04 * (100svh - 196px) + 200px));
   }
   /* On a disc, a blue outline of the focus is not seen: its contrast with the twelve
-     colours is 2.2 at most. That of a black one is 5 and more (F03-AC294). */
-  body:has(> main .slide-page) {
+     colours is 2.2 at most. That of a black one is 5 and more (F03-AC294). What does
+     not stand on one keeps the blue: the black band over the slides, and what is said
+     after a note was put away, would hide a black one. */
+  body:has(> main .slide-page) > .site-header,
+  .slide-page
+    :is(.viewer-author, .viewer-nav, .sticky-trigger, .note-sheet, .papers) {
     --ring: var(--foreground);
   }
   /* The author's disc goes on under the header. */
