@@ -24,6 +24,9 @@ export function showFirstPicture() {
   const end = () => {
     if (signal.aborted) return
     standing.abort()
+    // One that comes after the slides would only lie over them for a moment.
+    const picture = document.querySelector<HTMLImageElement>('.first-picture')
+    if (!picture?.complete) return root.removeAttribute(MARK)
     // What the frame has now is drawn with the next picture.
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {

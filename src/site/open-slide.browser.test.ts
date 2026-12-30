@@ -595,16 +595,15 @@ test('F53-AC1, F53-AC4: Given a slide opened from a list whose slides say their 
   })
   const link = page.locator('a.slide').first()
   const cover = await fields(link.locator('img[data-cover]'))
+  const sent: string[] = []
+  page.on('request', (request) => sent.push(new URL(request.url()).pathname))
   await link.click()
   await page.locator('main .slide-page').waitFor()
   await stylesApplied(page)
   const shown = page.locator('.stage > .opened-cover')
-  // There is one of them. The picture of the first page is not even sent for (F03-AC290).
+  // There is one of them, not the picture of the first page as well (F03-AC290).
   const picture = page.locator('.first-picture')
   expect(await picture.isVisible()).toBe(false)
-  expect(
-    await picture.evaluate((it: HTMLImageElement) => it.naturalWidth),
-  ).toBe(0)
   // It was there from the first picture that could show the frame.
   expect(
     await page.evaluate(() => (window as { covered?: boolean }).covered),
@@ -622,6 +621,10 @@ test('F53-AC1, F53-AC4: Given a slide opened from a list whose slides say their 
 
   own.resolve()
   await shown.waitFor(SOON)
+  // Nor was that sent for, as it was not to be seen.
+  expect(sent).not.toContain(
+    new URL((await picture.getAttribute('src'))!, TEST_ORIGIN).pathname,
+  )
   // Nothing is left of it, nor is anything made of what is not whole.
   for (const kept of [null, { title: 'Talk 1', picture: 'cut' }]) {
     expect(await handed(page)).toBeNull()
@@ -661,7 +664,8 @@ test('F03-AC290: Given late slides that were not opened from a list, When their 
   const drawn = Promise.withResolvers<void>()
   await context.exposeFunction('drawn', () => drawn.promise)
   await context.addInitScript(() => {
-    // What the place of the slides shows, picture by picture.
+    // What stands in the place of the slides, picture by picture. Whether they are drawn
+    // is what they say: no script sees whether the browser has put them on the screen.
     if (window !== top) return
     const seen: string[] = []
     Object.assign(window, { seen })
@@ -702,7 +706,7 @@ test('F03-AC290: Given late slides that were not opened from a list, When their 
   expect(over).toEqual(stage)
   drawn.resolve()
   await picture.waitFor({ ...SOON, state: 'hidden' })
-  // From the first of it on, there was always it or the slides.
+  // From the first of it on, there was always it or slides that said they were drawn.
   await expect.poll(async () => (await seen()).at(-1), POLL).toBe('slides')
   const states = await seen()
   expect(states.slice(states.indexOf('picture'))).toEqual(['picture', 'slides'])

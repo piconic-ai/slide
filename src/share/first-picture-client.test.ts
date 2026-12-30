@@ -10,7 +10,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function open({ isFramed = true } = {}) {
+function open({ isFramed = true, hasCome = true } = {}) {
   const marks = new Map<string, string>()
   const view = new EventTarget()
   // Reading the address of another origin throws, as that of the slides does.
@@ -22,7 +22,10 @@ function open({ isFramed = true } = {}) {
       removeAttribute: (name: string) => marks.delete(name),
     },
     querySelector: (selector: string) =>
-      selector === '.stage > iframe' && isFramed ? frame : null,
+      ({
+        '.stage > iframe': isFramed ? frame : null,
+        '.first-picture': { complete: hasCome },
+      })[selector],
   })
   vi.stubGlobal('window', view)
   vi.stubGlobal('document', page)
@@ -78,6 +81,12 @@ test('F03-AC290: Given slides on their way, When they have drawn something, Then
   expect(page.isSeen()).toBe(false)
   expect(page.isFading()).toBe(true)
   vi.advanceTimersByTime(FADE_MS)
+  expect(page.isOver()).toBe(true)
+})
+
+test('F03-AC290: Given a picture that is still on its way itself, When the slides are drawn, Then it does not come over them any more', () => {
+  const page = open({ hasCome: false })
+  page.tell('slide:shown')
   expect(page.isOver()).toBe(true)
 })
 

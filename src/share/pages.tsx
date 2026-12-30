@@ -388,7 +388,9 @@ const firstPictureFace = (picture: FirstPicture | null, hold: '' | undefined) =>
   hold === undefined && (
     <img
       class="first-picture"
-      {...picture}
+      // Before src, or Chromium loads it for the copy that the router keeps of the page.
+      loading={picture.loading}
+      src={picture.src}
       alt=""
       fetchpriority={picture.loading === 'eager' ? 'high' : undefined}
     />
