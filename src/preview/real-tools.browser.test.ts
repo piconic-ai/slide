@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { TEST_ORIGIN } from '../publication/test-support'
 import {
   addressOf,
+  focusIn,
   frameAt,
   later,
   pressInDeck,
@@ -174,6 +175,7 @@ test.each(OPENS_AT_THREE)(
       await later(page, 1000)
       expect(await wordsIn(slides()!)).toEqual(['charlie'])
       await (await slides()!.frameElement()).focus()
+      await focusIn(slides()!)
       await page.keyboard.press('ArrowRight')
       await expect.poll(() => wordsIn(slides()!)).toEqual(['delta'])
     })
