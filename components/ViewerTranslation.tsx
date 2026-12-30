@@ -48,10 +48,16 @@ export function ViewerTranslation(props: {
   label: string
   /** Only legacy reading frames share the main frame's hold. */
   expected: boolean
+  /** Whether the title or the description came translated, before any script (F50-AC285). */
+  shown?: boolean
   candidates?: NoticeText[]
 }) {
   const [mark, setMark] = createSignal<TranslationMark>(
-    props.expected || props.candidates?.length ? 'place' : 'absent',
+    props.shown
+      ? 'on'
+      : props.expected || props.candidates?.length
+        ? 'place'
+        : 'absent',
   )
   const [words, setWords] = createSignal<TranslationWords>('none')
   const [waiting, setWaiting] = createSignal(false)

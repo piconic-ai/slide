@@ -57,7 +57,10 @@ export function watchReadingTitle(
 
 type TextOptions = {
   onUntranslated?: (target: 'title' | 'description') => void
-  source: Pick<ReturnType<typeof createTranslationSource>, 'answered' | 'get'>
+  source: Pick<
+    ReturnType<typeof createTranslationSource>,
+    'answered' | 'get' | 'keep'
+  >
   choice: ReturnType<typeof createTranslationChoice>
   caps: ReceiveCaps
   target: Lang
@@ -118,19 +121,24 @@ function watchText(
   selector: string,
   adapt: (element: HTMLElement, original: string) => TextAdapter,
 ) {
-  const element = viewer.querySelector<HTMLElement>(
-    `${selector}[${HOLD_ATTRIBUTE}]`,
-  )
+  const find = (mark: string) =>
+    viewer.querySelector<HTMLElement>(`${selector}[${mark}]`)
+  // Hidden until its translation comes, or translated in the page as it came (F50-AC285).
+  const held = find(HOLD_ATTRIBUTE)
+  const element = held ?? find('data-original')
   if (!element) {
     options.onUntranslated?.(target)
     return
   }
-  const original = element.textContent ?? ''
+  let current = element.textContent ?? ''
+  const savedOriginal = held ? undefined : element.dataset.original
+  const original = savedOriginal ?? current
   const { read, write } = adapt(element, original)
   const texts = viewerTextRequest(original, options.target, options.caps)
   const { choice, source } = options
   let timer: ReturnType<typeof setTimeout> | undefined
   const release = () => {
+    if (savedOriginal !== undefined) return
     clearTimeout(timer)
     element.removeAttribute(HOLD_ATTRIBUTE)
   }
@@ -140,7 +148,7 @@ function watchText(
     return
   }
 
-  let current = original
+  if (savedOriginal !== undefined) source.keep(texts, [current])
   let generation = 0
   let automatic = choiceAllowsTranslation(choice.read())
   const matches = () =>
@@ -150,6 +158,7 @@ function watchText(
     element.style.minHeight = ''
   }
   const put = (text: string) => {
+    if (current === text) return
     current = text
     const height =
       current === original ? 0 : element.getBoundingClientRect().height
@@ -184,7 +193,8 @@ function watchText(
   view?.addEventListener('resize', clearHeight)
   view?.addEventListener('orientationchange', clearHeight)
   // Only the server sets the hold. Resuming translation must not restart it.
-  timer = setTimeout(release, READING_TRANSLATION_HOLD_MS)
+  if (savedOriginal === undefined)
+    timer = setTimeout(release, READING_TRANSLATION_HOLD_MS)
   update()
   return () => {
     generation++

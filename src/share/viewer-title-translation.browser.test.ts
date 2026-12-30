@@ -8,6 +8,9 @@ import { deployments } from '../db/schema'
 import { OWNER_ID, TEST_ORIGIN } from '../publication/test-support'
 import { stylesApplied } from '../test-page-ready'
 import { setTranslationAllowed } from '../translations/author-setting-store'
+import { saveLinkedTranslation } from '../translations/deck-link-store'
+import { pageKeyOf } from '../translations/page-key'
+import { TRANSLATION_VERSION } from '../translations/prompt'
 import {
   english,
   openReading,
@@ -39,6 +42,7 @@ beforeAll(async () => {
   await seedSlides('stars', title, 4)
   await seedSlides('fallback', '月', 1)
   await seedSlides('reuse', '空', 1)
+  await seedSlides('kept', '海の観察', 1)
   await rename('fallback', null)
   await rename('reuse', original('空', 1))
   await drizzle(db)
@@ -401,4 +405,29 @@ test('F50-AC99: Given a title identical to the first slide, When opening and the
     await page.reload()
     await painted(page, english(2))
     expect(requests.filter((texts) => texts.includes(next))).toEqual([[next]])
+  }))
+
+test('F50-AC285: Given a title whose translation is kept, When its page is opened, Then every frame with the title has it translated, nothing asks for it, and the mark leads to the original and back', () =>
+  reader(async (page, requests) => {
+    const [own, kept] = ['海の観察', 'Watching the sea']
+    const key = await pageKeyOf({
+      sentences: [own],
+      target: 'en',
+      version: TRANSLATION_VERSION,
+    })
+    const translation = { kind: 'translated', texts: [kept] } as const
+    await saveLinkedTranslation(db, {
+      deckId: 'kept',
+      key,
+      translation,
+      now: 1,
+    })
+    await page.goto(url('kept'))
+    const frames = await painted(page, kept)
+    expect(frames.filter((f) => !f.visible || f.text !== kept)).toEqual([])
+    for (const words of [own, kept]) {
+      await translationMark(page).button.click()
+      await titles(page, words)
+    }
+    expect(requests.filter(([text]) => text === own)).toEqual([])
   }))

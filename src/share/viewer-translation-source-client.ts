@@ -76,6 +76,8 @@ export function createTranslationSource(
   mainCollected?: (discard?: boolean) => void
   /** What was answered for these sentences, or undefined when nothing was. */
   answered: (texts: readonly string[]) => Answer | undefined
+  /** Takes in a translation that came with the page, which is not asked for again. */
+  keep: (texts: readonly string[], answer: readonly string[]) => void
   /**
    * Returns the shared generation for these texts. Only a return advances it,
    * never another frame's first visit. After an advance, the first subscriber
@@ -184,6 +186,9 @@ export function createTranslationSource(
     reselect() {
       selection = ++generation
       visits.clear()
+    },
+    keep(texts, answer) {
+      answers.set(JSON.stringify(texts), answer)
     },
     answered(texts) {
       const key = JSON.stringify(texts)
