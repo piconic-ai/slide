@@ -26,11 +26,16 @@ export async function keptText(
   if (kept.size === 0) return null
   const request = viewerTextRequest(text, target, caps)
   if (!request) return null
-  const answer = kept.get(await pageHashOf([normalizeSentence(request[0])]))
+  const own = normalizeSentence(request[0])
+  const answer = kept.get(await pageHashOf([own]))
   if (!answer) return null
   if (answer.kind === 'untranslatable') return { kind: 'original' }
   const translation = singleTranslation(answer.texts)
-  return translation === null ? null : { kind: 'translated', text: translation }
+  if (translation === null) return null
+  // A name may be the same in both languages: there is nothing to turn between.
+  return normalizeSentence(translation) === own
+    ? { kind: 'original' }
+    : { kind: 'translated', text: translation }
 }
 
 /** Whether any of what came with the page is read in translation. */

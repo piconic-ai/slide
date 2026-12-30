@@ -51,6 +51,17 @@ describe('F50-AC285', () => {
     },
   )
 
+  it.each(['トヨタ', ' トヨタ '])(
+    'Given a saved translation %j that says the same as the original, When the title matches, Then keep the original, with nothing to turn between',
+    async (same) => {
+      const options = await saved('トヨタ', {
+        kind: 'translated',
+        texts: [same],
+      })
+      expect(await keptText('トヨタ', options)).toEqual({ kind: 'original' })
+    },
+  )
+
   it('Given a saved answer, When the text is in the reader’s language, Then return null', async () => {
     const options = await saved('Star map', translated)
     expect(await keptText('Star map', options)).toBeNull()
