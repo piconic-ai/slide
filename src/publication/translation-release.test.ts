@@ -1,6 +1,11 @@
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
-import { accounts, authorshipDisputes, externalSlides } from '../db/schema'
+import {
+  accounts,
+  authorshipDisputes,
+  externalSlides,
+  slideTranslations,
+} from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import { markAccountDeleted, markDeckDeleted } from '../decks/deletion-store'
 import { decideAuthorshipDispute } from '../operator/authorship-store'
@@ -8,6 +13,7 @@ import { getPlatformProxy } from '../test-platform'
 import {
   findLinkedTranslation,
   saveLinkedTranslation,
+  type SeenAs,
 } from '../translations/deck-link-store'
 import { pageKeyOf } from '../translations/page-key'
 import { TRANSLATION_VERSION } from '../translations/prompt'
@@ -32,13 +38,25 @@ const target = { deckId: 'a', ownerUserId: OWNER_ID, now: 10 }
 const translation = { kind: 'translated', texts: ['Start'] } as const
 const key = (text: string) =>
   pageKeyOf({ sentences: [text], target: 'en', version: TRANSLATION_VERSION })
-const save = async (deckId: string, text: string) =>
+const save = async (deckId: string, text: string, seen?: SeenAs) =>
   saveLinkedTranslation(db, {
     deckId,
     key: await key(text),
     translation,
     now: 2,
+    seen,
   })
+/** The first page of the slides, while this version of them is on the screen. */
+const firstPage = (deploymentId: string) => ({ deploymentId, pages: [1] })
+/** The versions whose pages are known (F50-AC288). Their ids are random, so they have no order. */
+async function versionsKnown() {
+  const rows = await orm
+    .select({ version: slideTranslations.deployment_id })
+    .from(slideTranslations)
+  return new Set(rows.map((row) => row.version))
+}
+/** The version of `a` that is public at first. */
+let publicVersion: string
 
 async function expectLinkedDecks(text: string, ids: string[]) {
   expect(await linkedDeckIds(db, [text])).toEqual(ids)
@@ -69,8 +87,8 @@ const suspend = () =>
 beforeAll(() => applyMigrations(db))
 beforeEach(async () => {
   await resetTables(db)
-  await seedPublic(db, 'a', 1, null)
-  await save('a', '開始')
+  publicVersion = await seedPublic(db, 'a', 1, null)
+  await save('a', '開始', firstPage(publicVersion))
   await expectLinkedDecks('開始', ['a'])
   await savePageTranslation(db, { key: await key('以前'), translation, now: 1 })
 })
@@ -82,12 +100,15 @@ test.each([
   ['hidden', hide],
   ['suspended', suspend],
 ] as const)(
-  'F50-AC260 F50-AC261 F50-AC263 F50-AC265: Given a public deck with a translation, When %s, Then its link and translation disappear, late saves fail to restore them and legacy rows survive',
+  'F50-AC260 F50-AC261 F50-AC263 F50-AC265 F50-AC288: Given a public deck with a translation of its first page, When %s, Then its link, page and translation disappear, late saves fail to restore them and legacy rows survive',
   async (_, stop) => {
+    expect(await versionsKnown()).toEqual(new Set([publicVersion]))
     await stop()
     await expectLinkedDecks('開始', [])
-    await save('a', '開始')
+    expect(await versionsKnown()).toEqual(new Set())
+    await save('a', '開始', firstPage(publicVersion))
     await expectLinkedDecks('開始', [])
+    expect(await versionsKnown()).toEqual(new Set())
     expect(await findPageTranslation(db, await key('以前'))).toEqual(
       translation,
     )
@@ -102,6 +123,25 @@ test('F50-AC262: Given two public decks sharing a translation, When each stops i
   await expectLinkedDecks('開始', ['b'])
   expect(await markDeckDeleted(db, { ...target, deckId: 'b' })).toBe('deleted')
   await expectLinkedDecks('開始', [])
+})
+
+test('F50-AC288: Given pages of two public decks, When a newer version of one takes its place, Then the pages of the older are gone, a tab that still shows it adds none, and those of the newer and of the other deck are kept', async () => {
+  const other = await seedPublic(db, 'b', 1, null)
+  await save('b', '開始', firstPage(other))
+  const newer = await seedDeployment(db, 'a')
+  expect(
+    await applyAuthorCommand(db, {
+      ...target,
+      command: { kind: 'publish', deploymentId: newer },
+      expectedRevision: 0,
+    }),
+  ).toMatchObject({ kind: 'applied' })
+  expect(await versionsKnown()).toEqual(new Set([other]))
+  await save('a', '開始', firstPage(publicVersion))
+  expect(await versionsKnown()).toEqual(new Set([other]))
+  await save('a', '開始', firstPage(newer))
+  expect(await versionsKnown()).toEqual(new Set([other, newer]))
+  await expectLinkedDecks('開始', ['a', 'b'])
 })
 
 test('F50-AC260: Given a translated deck, When a newer version wins against a stale pause, Then both writes leave its link and translation intact', async () => {

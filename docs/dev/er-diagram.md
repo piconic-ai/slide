@@ -75,6 +75,7 @@ erDiagram
     released_handles
     reports
     signup_pause_events
+    slide_translations
     sticky_notes
     suspensions
     translation_opt_outs
@@ -823,7 +824,7 @@ erDiagram
 
 読者の言語に訳したページの保存と、新しい訳の台帳と、訳を止めた作者。
 
-表: `page_translations`、`deck_translations`、`translation_usage`、`translation_opt_outs`
+表: `page_translations`、`deck_translations`、`slide_translations`、`translation_usage`、`translation_opt_outs`
 
 ```mermaid
 erDiagram
@@ -842,6 +843,15 @@ erDiagram
         TEXT outcome "CHECK"
         TEXT texts "CHECK"
         INTEGER created_at
+    }
+    slide_translations {
+        TEXT deployment_id PK
+        INTEGER page PK
+        TEXT page_hash PK
+        TEXT source_lang PK
+        TEXT target_lang PK
+        TEXT version PK
+        TEXT deck_id
     }
     translation_opt_outs {
         TEXT user_id PK

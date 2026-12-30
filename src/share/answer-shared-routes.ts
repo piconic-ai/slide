@@ -34,7 +34,8 @@ import { issueLaunch } from '../preview/store'
 import { readKeptTranslations } from '../translations/kept-store'
 import { TRANSLATION_VERSION } from '../translations/prompt'
 import { listTranslationCaps } from '../translations/list-translation-caps'
-import { keptText } from './kept-text'
+import { keptPagesOf } from './kept-slides'
+import { keptText, keptTextHash } from './kept-text'
 import { parseTranslationLimits } from '../translations/limits'
 import { parseStreamFlag, streamEnabledFor } from '../translations/stream-flag'
 import { readTranslationAllowed } from '../translations/author-setting-store'
@@ -772,31 +773,44 @@ async function viewerTranslation(
   url: URL,
   target: Lang,
   shared: Readonly<{
+    id: string
     deckId: string
     title: string | null
     description: string | null
   }>,
+  /** The page that is opened; null for the first. */
+  page: number | null,
   translation: ReturnType<typeof translationOf>,
 ) {
   if (!translation) return null
-  const kept = await readKeptTranslations(c.env.DB, {
+  const asked = { target, caps: translation.caps }
+  const opened = page ?? 1
+  const words = [shared.title, shared.description]
+  const hashes = await Promise.all(
+    words.map((text) => keptTextHash(text, asked)),
+  )
+  const { texts, slides } = await readKeptTranslations(c.env.DB, {
     deckId: shared.deckId,
+    deploymentId: shared.id,
+    hashes: hashes.filter((hash) => hash !== null),
+    // The viewer reads two pages ahead of the one on the screen (F50-AC198).
+    pages: [opened, opened + 2],
     target,
     version: TRANSLATION_VERSION,
-  }).catch((): Awaited<ReturnType<typeof readKeptTranslations>> => new Map())
+  }).catch((): Awaited<ReturnType<typeof readKeptTranslations>> => ({
+    texts: new Map(),
+    slides: new Map(),
+  }))
   const isTold = tellsLanguage(c, url)
   const [title, description] = await Promise.all(
-    [shared.title, shared.description].map(async (text) => {
-      const found = await keptText(text, {
-        target,
-        caps: translation.caps,
-        kept,
-      })
+    words.map(async (text) => {
+      const found = await keptText(text, { ...asked, kept: texts })
       return isTold || found?.kind !== 'translated' ? found : null
     }),
   )
   return {
     ...translation,
+    keptPages: isTold ? keptPagesOf(slides) : {},
     kept: { title: title ?? null, description: description ?? null },
   }
 }
@@ -877,7 +891,7 @@ export async function answerShare(c: Context<ShareEnv>) {
     ),
     // An unpublished version has none: a note is stuck on what readers see.
     preview ? [] : notesOf(c.env.DB, viewer, shared.deckId),
-    viewerTranslation(c, url, lang, shared, settings),
+    viewerTranslation(c, url, lang, shared, page, settings),
   ])
   const { author, links, events } = parts
   setViewerHeaders(c, { contentOrigin, base, preview, links, notes, url })

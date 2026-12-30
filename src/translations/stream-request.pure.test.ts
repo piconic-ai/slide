@@ -112,3 +112,12 @@ test('F50-AC19: Given a long sentence at the configured limit, When parsed, Then
     'too-large',
   )
 })
+
+test('F50-AC288: Given a request that names the version of the slides, one that does not, and one that names none there can be, When it is read, Then the version is told, or absent, or the request refused', () => {
+  const version = '8476c257-859d-42f4-a2ba-b7f874dc746b'
+  const input = body(['a'])
+  const read = (value: unknown) => parseStreamRequest(value, caps)
+  expect(read({ ...input, version })).toMatchObject({ kind: 'ok', version })
+  expect(read(input)).toMatchObject({ kind: 'ok', version: undefined })
+  expect(read({ ...input, version: 'wrong' })).toEqual({ kind: 'malformed' })
+})

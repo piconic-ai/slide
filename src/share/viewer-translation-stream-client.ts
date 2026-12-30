@@ -79,6 +79,7 @@ export async function readStream(
   pages: readonly StreamPage[],
   stop: AbortSignal,
   receive: Receive,
+  version?: string,
 ): Promise<Failure | null> {
   if (stop.aborted) return { kind: 'aborted' }
   const controller = new AbortController()
@@ -92,6 +93,7 @@ export async function readStream(
   })
   const body = JSON.stringify({
     target,
+    version,
     pages: pages.map(({ page, sentences }) => ({ page, texts: sentences })),
   })
   const timer = setTimeout(abort, STREAM_DEADLINE_MS)
@@ -135,6 +137,7 @@ export function createPageStream(
   endpoint: string,
   target: Lang,
   caps: ReceiveCaps,
+  version?: string,
 ) {
   let entries: ReadonlyMap<string, Entry> = new Map()
   const active = new Map<number, { batch: Batch; stop: AbortController }>()
@@ -272,6 +275,7 @@ export function createPageStream(
         entries = accept(entries, batch, event, target, performance.now())
         settle()
       },
+      version,
     )
     if (disposed) return
     active.delete(batch.id)

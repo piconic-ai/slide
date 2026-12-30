@@ -1,4 +1,7 @@
 import type { Lang } from '../site/i18n'
+import { normalizeSentences } from '../translations/sentences'
+import { sha256Hex } from '../translations/sha256'
+import { type KeptPages, openKept } from './kept-slides'
 import type { ReceiveCaps } from '../translations/receive-caps'
 import {
   retryVisit,
@@ -71,7 +74,13 @@ function followLegacy(
 export function createTranslationSource(
   endpoint: string,
   target: Lang,
-  stream?: { caps: ReceiveCaps; signal: AbortSignal; waitForMain?: boolean },
+  stream?: {
+    version?: string
+    caps: ReceiveCaps
+    signal: AbortSignal
+    waitForMain?: boolean
+  },
+  kept: KeptPages = {},
 ): Readonly<{
   mainCollected?: (discard?: boolean) => void
   /** What was answered for these sentences, or undefined when nothing was. */
@@ -117,7 +126,8 @@ export function createTranslationSource(
     },
   ) => Promise<Answer>
 }> {
-  const pages = stream && createPageStream(endpoint, target, stream.caps)
+  const pages =
+    stream && createPageStream(endpoint, target, stream.caps, stream.version)
   const initial =
     stream?.waitForMain && !stream.signal.aborted
       ? initialCollection(stream.signal)
@@ -130,6 +140,27 @@ export function createTranslationSource(
   let selection = 0
   const shared = (key: string) => visits.get(key) ?? selection
   const answers = new Map<string, Answer>()
+  const misses = Object.keys(kept).length ? new Set<string>() : undefined
+
+  /** What was answered before, or came with the page (F50-AC288). */
+  function knownAnswer(
+    key: string,
+    texts: readonly string[],
+  ): Answer | undefined {
+    const known = answers.get(key)
+    if (known !== undefined || !misses || misses.has(key)) return known
+    const normalized = normalizeSentences(texts)
+    if (normalized) {
+      const answer = openKept(kept, sha256Hex(JSON.stringify(normalized)))
+      if (answer === null || answer?.length === texts.length) {
+        answers.set(key, answer)
+        return answer
+      }
+    }
+    misses.add(key)
+    return undefined
+  }
+
   const asking = new Map<
     string,
     { promise: Promise<Answer | undefined>; visit: number }
@@ -163,6 +194,10 @@ export function createTranslationSource(
   ): Promise<Answer> | undefined {
     if (signal?.aborted || stream?.signal.aborted) return undefined
     const key = JSON.stringify(texts)
+    if (misses) {
+      const answer = knownAnswer(key, texts)
+      if (answer !== undefined) return Promise.resolve(answer)
+    }
     const visit = shared(key)
     const legacy = asking.get(key)
     if (legacy) {
@@ -192,7 +227,8 @@ export function createTranslationSource(
     },
     answered(texts) {
       const key = JSON.stringify(texts)
-      return answers.has(key) ? answers.get(key) : pages?.answered(key)
+      const answer = knownAnswer(key, texts)
+      return answer === undefined ? pages?.answered(key) : answer
     },
     page: function request(page, texts, rank, options): Promise<Answer> {
       const key = JSON.stringify(texts)
@@ -201,7 +237,7 @@ export function createTranslationSource(
         return Promise.resolve(null)
       if (!pages) return get(texts, false, options.visit ?? 0)
       const visit = visitFor(key, rank, options.visit)
-      if (!answers.has(key)) {
+      if (knownAnswer(key, texts) === undefined) {
         const joined = joinPending(page, texts, rank, signal, article?.onLegacy)
         if (joined) return joined
         const waiting = initial?.defer(
@@ -259,7 +295,7 @@ export function createTranslationSource(
 
   async function get(texts: readonly string[], ahead: boolean, visit?: number) {
     const key = JSON.stringify(texts)
-    const known = answers.get(key)
+    const known = knownAnswer(key, texts)
     if (known !== undefined) return known
     let request = asking.get(key)
     if (!request && visit === undefined && pages) {

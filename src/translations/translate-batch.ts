@@ -3,13 +3,24 @@ import { askPages, type AskedPage } from './ask-pages'
 import { pageKeyOf, type PageKey } from './page-key'
 import type { ChatMessage } from './prompt'
 import { worthAsking } from './source-language'
+import type { StoredTranslation } from './store'
 import type { StreamPage } from './stream-caps'
 import { pageResult, saveAnswer, type TranslationPorts } from './translate-page'
 import { outcomeOf, type PageOutcome } from './translate-pages'
 
 /** What translating several pages at once needs from outside. */
 export type BatchPorts = Readonly<
-  Pick<TranslationPorts, 'find' | 'reserve' | 'save'> & {
+  Pick<TranslationPorts, 'reserve'> & {
+    /** Both are told the pages of the slides that have these words (F50-AC288). */
+    find: (
+      key: PageKey,
+      pages: readonly number[],
+    ) => ReturnType<TranslationPorts['find']>
+    save: (
+      key: PageKey,
+      translation: StoredTranslation,
+      pages: readonly number[],
+    ) => Promise<void>
     /** The iterator throws when the model cannot be reached. */
     askStream: (messages: readonly ChatMessage[]) => AsyncIterable<string>
   }
@@ -64,10 +75,10 @@ function* forAll(
 
 async function findOutcome(
   ports: BatchPorts,
-  { first, key }: Candidate,
+  { first, key, numbers }: Candidate,
 ): Promise<PageOutcome | null> {
   try {
-    const stored = await ports.find(key)
+    const stored = await ports.find(key, numbers)
     return stored && outcomeOf(first, key.targetLang, pageResult(stored))
   } catch {
     return { page: first.page, kind: 'failed', reason: 'failed' }
@@ -122,16 +133,22 @@ async function* reserveMissing(
 
 async function saveOutcome(
   ports: BatchPorts,
-  key: PageKey,
+  { key, numbers }: Candidate,
   answer: AskedPage,
 ): Promise<PageOutcome> {
   const { page } = answer
+  const keep = (translation: StoredTranslation) =>
+    saveAnswer(
+      { save: (...kept) => ports.save(...kept, numbers) },
+      key,
+      translation,
+    )
   switch (answer.kind) {
     case 'translated':
-      await saveAnswer(ports, key, { kind: 'translated', texts: answer.texts })
+      await keep({ kind: 'translated', texts: answer.texts })
       return answer
     case 'untranslatable':
-      await saveAnswer(ports, key, { kind: 'untranslatable' })
+      await keep({ kind: 'untranslatable' })
       return { page, kind: 'skipped', source: answer.source }
     case 'failed':
       return { page, kind: 'failed', reason: 'failed' }
@@ -167,7 +184,7 @@ export async function* translateBatch(
     if (stopped()) return
     // askPages only yields numbers from this request.
     const candidate = reserved.get(answer.page)!
-    const outcome = await saveOutcome(ports, candidate.key, answer)
+    const outcome = await saveOutcome(ports, candidate, answer)
     yield* forAll(candidate, outcome, stopped)
     if (stopped()) return
   }

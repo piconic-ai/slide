@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { count, eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import {
@@ -6,6 +6,7 @@ import {
   deckTranslations,
   deployments,
   pageTranslations,
+  slideTranslations,
   suspensions,
 } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
@@ -67,6 +68,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await orm.batch([
     orm.delete(deckTranslations),
+    orm.delete(slideTranslations),
     orm.delete(pageTranslations),
     orm.delete(suspensions),
     orm
@@ -204,4 +206,73 @@ test('F50-AC265: Given a shared translation across chunks, When more than 100 ID
   await releaseDeckTranslations(db, ['a', ...others, 'b'])
   expect(await links()).toEqual([])
   expect(await findPageTranslation(db, key)).toBeNull()
+})
+
+/** The pages of public slides that each deck is known by. */
+const pages = () =>
+  orm
+    .select({
+      deck: slideTranslations.deck_id,
+      version: slideTranslations.deployment_id,
+      page: slideTranslations.page,
+    })
+    .from(slideTranslations)
+    .orderBy(slideTranslations.deck_id, slideTranslations.page)
+
+test('F50-AC288: Given the same words asked for as a title, as three pages of the slides, and by tabs that show another version or another deck, When the decks are let go of in turn, Then only the pages of the public version were known, each once, and they go with their deck', async () => {
+  await saveLinkedTranslation(db, input)
+  expect(await pages()).toEqual([])
+  const seen = { deploymentId: 'a', pages: [5, 6] }
+  await saveLinkedTranslation(db, { ...input, seen })
+  await findLinkedTranslation(db, 'a', key, { ...seen, pages: [1] })
+  await findLinkedTranslation(db, 'a', key, seen)
+  for (const deploymentId of ['replaced', 'b'])
+    await findLinkedTranslation(db, 'a', key, { deploymentId, pages: [2] })
+  await findLinkedTranslation(db, 'b', key, { deploymentId: 'b', pages: [1] })
+  const ofA = [1, 5, 6].map((page) => ({ deck: 'a', version: 'a', page }))
+  const ofB = { deck: 'b', version: 'b', page: 1 }
+  expect(await pages()).toEqual([...ofA, ofB])
+  await releaseDeckTranslations(db, ['a'])
+  expect(await pages()).toEqual([ofB])
+})
+
+test('F50-AC288: Given more words sent as one page than are kept of a page, and a page past the last that is kept, When they are asked for, Then the first to come are kept, and other pages and the other language have their own room', async () => {
+  const send = async (text: string, page: number, target: 'en' | 'ja' = 'en') =>
+    saveLinkedTranslation(db, {
+      ...input,
+      key: await pageKeyOf({ sentences: [text], target, version: 'v1' }),
+      seen: { deploymentId: 'a', pages: [page] },
+    })
+  for (let n = 1; n <= 22; n++) await send(`文 ${n}`, 1)
+  await send('文 1', 1)
+  await send('文 22', 2)
+  await send('Words', 1, 'ja')
+  await send('最後', 500)
+  await send('その先', 501)
+  const kept = await orm
+    .select({
+      page: slideTranslations.page,
+      target: slideTranslations.target_lang,
+      count: count(),
+    })
+    .from(slideTranslations)
+    .groupBy(slideTranslations.page, slideTranslations.target_lang)
+    .orderBy(slideTranslations.page, slideTranslations.target_lang)
+  expect(kept).toEqual([
+    { page: 1, target: 'en', count: 20 },
+    { page: 1, target: 'ja', count: 1 },
+    { page: 2, target: 'en', count: 1 },
+    { page: 500, target: 'en', count: 1 },
+  ])
+  const last = await pageKeyOf({
+    sentences: ['文 20'],
+    target: 'en',
+    version: 'v1',
+  })
+  expect(
+    await orm.$count(
+      slideTranslations,
+      eq(slideTranslations.page_hash, last.pageHash),
+    ),
+  ).toBe(1)
 })
