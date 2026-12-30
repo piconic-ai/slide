@@ -132,3 +132,16 @@ test.each([
     )
   },
 )
+
+test.each([
+  '/api/public/slides',
+  '/api/public/slides?titles=fr',
+  '/api/home/posters?at=9999999999&key=-&titles=',
+])(
+  'F53-AC18: Given %s, which names no language that titles are kept in, When it is asked for, Then the slides come in the words of their authors alone',
+  async (path) => {
+    const slides = await listed(path, 'en')
+    expect(Object.keys(slides)).toEqual(expect.arrayContaining(['話し方']))
+    expect(Object.values(slides).filter(Boolean)).toEqual([])
+  },
+)
