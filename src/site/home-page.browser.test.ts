@@ -632,9 +632,14 @@ test('F44-AC59, F52-AC5: Given a poster, When a cover is pointed at or reached b
     false,
     false,
   ])
-  const own = await slides.nth(1).getAttribute('data-colours')
-  const colour = Object.entries(slideColours).find(([name]) => name === own)![1]
-  expect(pointed[1]!.shown).toEqual([rgb(colour), rgb(colour)])
+  const own = await slides.evaluateAll((all) =>
+    all.map((slide) => (slide as HTMLElement).dataset.colours),
+  )
+  const colours = new Map<string | undefined, string>(
+    Object.entries(slideColours),
+  )
+  const discsOf = (n: number) => Array(2).fill(rgb(colours.get(own[n])!))
+  expect(pointed[1]!.shown).toEqual(discsOf(1))
   // They reach over the corners of its neighbours, which are pressed all the same.
   for (const [n, x, y] of [
     [0, -3, 3],
@@ -671,6 +676,7 @@ test('F44-AC59, F52-AC5: Given a poster, When a cover is pointed at or reached b
     false,
     false,
   ])
+  expect(reached[0]!.shown).toEqual(discsOf(0))
   await page.context().close()
 })
 

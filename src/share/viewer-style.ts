@@ -239,9 +239,10 @@ export const viewerStyle = html`<style>
     }
   }
   @media (prefers-reduced-motion: reduce) {
+    /* Pale (F50-AC280), and yet with a contrast of 3 on a disc of any colour. */
     .translation-mark[data-waiting] svg {
       animation: none;
-      opacity: 0.5;
+      opacity: 0.6;
     }
   }
   /* Crossed out while the slides are in their own words, also where they are read one
