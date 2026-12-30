@@ -22,7 +22,7 @@ import { messages, type Lang } from '../site/i18n'
 import { listedDeck, listedTalk } from '../site/listed-slide'
 import { nameWidth } from '../site/name-width'
 import { widthDigits } from '../site/poster-shape'
-import { headingOf, type NamedEvent } from './link-heading'
+import { eventNameOf, headingOf, type NamedEvent } from './link-heading'
 import type { GatheredTalk } from './link-page-store'
 
 const text = messages({
@@ -47,7 +47,7 @@ export type LinkPageView = Readonly<{
   translation?: CommunityTitleTranslation
   path: string
   /** What the heading is made of: an event, or a link that is none. */
-  event: NamedEvent & Readonly<{ id: number | null }>
+  event: NamedEvent
   /** Where the page leads readers: the address's own page (F45-AC42). */
   source: string
   externalTalks: readonly Pick<
@@ -144,11 +144,10 @@ const overHeading = (view: LinkPageView, lang: Lang) => {
  */
 export function linkPageBody(view: LinkPageView, lang: Lang) {
   const heading = headingOf(view.event)
-  // What the slides of authors here name is an event of theirs, or only a link.
-  const event = view.event.id === null ? null : heading
+  const event = view.event.ref === '' ? null : eventNameOf(view.event)
   const talks = view.talks.map((talk) => listedDeck(talk, event))
   const externalTalks = view.externalTalks.map((talk) =>
-    listedTalk(talk, heading),
+    listedTalk(talk, event),
   )
   const { translation } = view
   const firstCover = [...talks, ...externalTalks].findIndex(

@@ -235,6 +235,10 @@ test.each(['none', 'can-follow', 'following', 'muted'] as const)(
   },
 )
 
+/** The rest of a button that has a drawn mark, which nobody hears, and no words. */
+const ICON_ONLY =
+  /^\s*<svg[^>]*aria-hidden="true"[^>]*>(?:\s*<path[^>]*>(?:<\/path>)?)+\s*<\/svg>\s*<\/button\s*>/
+
 test.each([
   ['ja', '全画面'],
   ['en', 'Full screen'],
@@ -244,15 +248,14 @@ test.each([
     const html = withoutBfMarks(actionsOf({}, lang))
     const button = tagWith(html, 'data-viewer-fullscreen="deck"')
     expect(valueOf(button, 'aria-label')).toBe(label)
-    expect(html.slice(html.indexOf(button) + button.length)).toMatch(
-      /^\s*<\/button\s*>/,
-    )
+    expect(html.slice(html.indexOf(button) + button.length)).toMatch(ICON_ONLY)
   },
 )
 
 test('F03-AC237, F49-AC9, F49-AC11: Given the viewer, When rendered, Then vertical reading is a named icon beside full screen, before the marks', () => {
   const html = withoutBfMarks(actionsOf())
-  expect(html).toMatch(/<button[^>]*aria-label="縦読み"[^>]*>\s*<\/button>/)
+  const button = tagWith(html, 'aria-label="縦読み"')
+  expect(html.slice(html.indexOf(button) + button.length)).toMatch(ICON_ONLY)
   const order = [
     'data-viewer-fullscreen',
     'viewer-vertical-trigger',

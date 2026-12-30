@@ -18,6 +18,7 @@ import {
 import { loadReadingFrame } from '../src/share/reading-frame-client'
 import { readingPageTitle } from '../src/share/reading-geometry'
 import { readingSwitchView } from '../src/share/reading-translation-switch'
+import { VERTICAL_MARK } from '../src/share/slide-marks'
 import { INITIAL_TRANSLATION_CHOICE } from '../src/share/translation-choice'
 import { watchReadingTitle } from '../src/share/viewer-text-translation-client'
 import {
@@ -231,7 +232,11 @@ export function ViewerReading(props: {
           trigger = element
         }}
         onClick={() => history?.open()}
-      />
+      >
+        <svg className="screen-mark" viewBox="0 0 28 28" aria-hidden="true">
+          <path d={VERTICAL_MARK} />
+        </svg>
+      </Button>
       <div className="reading-screen" hidden={screen().kind !== 'vertical'}>
         <header className="reading-header">
           <button

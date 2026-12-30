@@ -46,9 +46,10 @@ function communityPoster(
   return (
     <Poster
       poster={posterOf({
-        isEvent: false,
         title: community.name,
         href: profilePath(community.handle),
+        // Its slides are of several events.
+        event: null,
         decks: list.talks.get(community.id) ?? [],
         talks: [],
       })}

@@ -12,6 +12,7 @@ import {
   seekFraction,
   type PageNavState,
 } from '../src/share/page-nav'
+import { NEXT_MARK, PREVIOUS_MARK } from '../src/share/slide-marks'
 
 /**
  * The row of the pages under the slides. It shows no number: whether the slides have
@@ -67,12 +68,12 @@ export function ViewerPageNav(props: {
         onClick={nav.previous}
       >
         <svg aria-hidden="true" viewBox="0 0 24 24">
-          <path d="m15 5-7 7 7 7" />
+          <path d={PREVIOUS_MARK} />
         </svg>
       </button>
       <button type="button" aria-label={props.nextLabel} onClick={nav.next}>
         <svg aria-hidden="true" viewBox="0 0 24 24">
-          <path d="m9 5 7 7-7 7" />
+          <path d={NEXT_MARK} />
         </svg>
       </button>
       <div className="viewer-seek-space">

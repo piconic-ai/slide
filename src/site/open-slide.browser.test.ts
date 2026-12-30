@@ -1,3 +1,4 @@
+import { drizzle } from 'drizzle-orm/d1'
 import type { Browser, Locator, Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { addExternalTalk } from '../communities/external-talk-store'
@@ -5,10 +6,12 @@ import { seedCommunity, seedTalkLink } from '../communities/test-communities'
 import { drawnCovers } from '../covers/test-drawn-covers'
 import { injectPageScript } from '../pages/inject'
 import { pageScript } from '../pages/script'
+import { externalSlides, profiles } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import { openPage } from '../drops/test-browser'
 import {
   OWNER_ID,
+  seedDeck,
   seedPublic,
   signIn,
   TEST_ORIGIN,
@@ -41,7 +44,8 @@ beforeAll(async () => {
     links: ['https://meetup.connpass.com/'],
   })
   for (const n of [1, 2, 3]) {
-    await seedPublic(db, `talk-${n}`, 100 - n, `Talk ${n}`)
+    // Of a title in the language of the page, which waits for no translation.
+    await seedPublic(db, `talk-${n}`, 100 - n, `発表 ${n}`)
     await seedTalkLink(db, {
       deckId: `talk-${n}`,
       url: 'https://meetup.connpass.com/event/1/',
@@ -58,6 +62,23 @@ beforeAll(async () => {
     addedBy: OWNER_ID,
     playerUrl: null,
     now: 200,
+  })
+  // And one there of an author here, who goes by a name.
+  const orm = drizzle(db)
+  await orm.insert(profiles).values({ user_id: 'reader', name: 'みお' })
+  await seedDeck(db, 'kept-elsewhere', 'reader')
+  await orm.insert(externalSlides).values({
+    deck_id: 'kept-elsewhere',
+    source_url: 'https://slides.example/mio',
+    normalized_url: 'https://slides.example/mio',
+    title: 'Slides of Mio',
+    published_at: 1,
+  })
+  await seedTalkLink(db, {
+    deckId: 'kept-elsewhere',
+    owner: 'reader',
+    url: 'https://meetup.connpass.com/event/3/',
+    title: 'Meetup #3',
   })
   browser = await openTestBrowser()
 }, 60_000)
@@ -78,7 +99,23 @@ type Laid = Readonly<{
   discs: readonly Box[]
   colours: readonly string[]
   logo: Box
+  /** For each of AROUND what it says and where it is, or null for none. */
+  around: readonly (Readonly<{ words: string | null; at: Box }> | null)[]
 }>
+/** What stands around a slide when its page begins, as the page names it. */
+const AROUND = [
+  '.author-face',
+  '.author-link > span:last-child',
+  '.author-event > span:last-child',
+  '.share-trigger',
+  '.more-menu > summary',
+  '.viewer-page-controls > button:first-child',
+  '.viewer-page-controls > button:nth-child(2)',
+  '.viewer-fullscreen-trigger',
+  '.viewer-vertical-trigger',
+  '.sticky-trigger > .sticky-mark',
+  '.viewer-title > h1',
+]
 
 /** The list, with the first covers there, on a screen of a size. */
 async function list(
@@ -118,7 +155,7 @@ async function list(
  * leave answers nothing new.
  */
 const pressed = (page: Page) =>
-  page.evaluate(() => {
+  page.evaluate((names) => {
     const box = (element: Element) => {
       const { left, top, width, height } = element.getBoundingClientRect()
       return { left, top, width, height }
@@ -139,6 +176,15 @@ const pressed = (page: Page) =>
     }
     // WebKit lets no time pass on a page that it is about to leave.
     for (const move of moves) move.finish()
+    // To ask what is seen at a place: nothing in it is there to be pressed.
+    over.querySelector<HTMLElement>('.opening-room')!.inert = false
+    over.querySelector<HTMLElement>('.opening-discs')!.style.pointerEvents =
+      'auto'
+    const isSeen = (part: Element) => {
+      const { left, top, width, height } = box(part)
+      const seen = document.elementFromPoint(left + width / 2, top + height / 2)
+      return part.contains(seen) || Boolean(seen?.contains(part))
+    }
     const discs = [...over.querySelectorAll('.opening-disc')]
     return {
       cover,
@@ -152,13 +198,19 @@ const pressed = (page: Page) =>
         discs: discs.map(box),
         colours: discs.map((disc) => getComputedStyle(disc).backgroundColor),
         logo: box(over.querySelector('.site-header .logo')!),
+        around: names.map((name) => {
+          const part = over.querySelector('.slide-page ' + name)
+          return part?.getClientRects().length && isSeen(part)
+            ? { words: part.textContent, at: box(part) }
+            : null
+        }),
       } satisfies Laid,
     }
-  })
+  }, AROUND)
 
 /** The same of the page of the slide itself, whose discs are drawn by its styles. */
 const laid = (page: Page): Promise<Laid> =>
-  page.evaluate(() => {
+  page.evaluate((names) => {
     const box = (element: Element) => {
       const { left, top, width, height } = element.getBoundingClientRect()
       return { left, top, width, height }
@@ -180,30 +232,45 @@ const laid = (page: Page): Promise<Laid> =>
         }
       }),
       logo: box(document.querySelector('.site-header .logo')!),
+      around: names.map((name) => {
+        const part = document.querySelector('main .slide-page ' + name)
+        return part?.getClientRects().length
+          ? { words: part.textContent, at: box(part) }
+          : null
+      }),
     }
-  })
+  }, AROUND)
 
 const near = (seen: Box, meant: Box, at: string) => {
   for (const side of ['left', 'top', 'width', 'height'] as const)
     expect(Math.abs(seen[side] - meant[side]), `${at}: ${side}`).toBeLessThan(1)
 }
 
+/** Everything that AROUND names, but for one of the two ways to look at the slides. */
+const ALL = AROUND.length - 1
 test.each([
-  ['/', { width: 1280, height: 800 }, 2],
-  ['/', { width: 390, height: 844 }, 2],
+  ['/', { width: 1280, height: 800 }, 2, ALL],
+  ['/', { width: 390, height: 844 }, 2, ALL],
   // Low for its width: what stands on the discs comes in with them.
-  ['/link/connpass.com/event/1', { width: 1100, height: 600 }, 2],
-  // Its title alone, and nobody's name on its page.
-  ['/link/connpass.com/event/2', { width: 390, height: 844 }, 0],
+  ['/link/connpass.com/event/1', { width: 1100, height: 600 }, 2, ALL],
+  // Its title alone, and nobody's name on its page, nor anyone to share it for. It
+  // turns its own pages.
+  ['/link/connpass.com/event/2', { width: 390, height: 844 }, 0, 3],
+  // It turns its own pages, and all the rest is there.
+  ['/@reader', { width: 1280, height: 800 }, 0, ALL - 3],
 ])(
-  'F53-AC1, F53-AC3, F53-AC4: Given %s in a window of %o and a page of a slide that is late, When the slide is pressed, Then its cover sets out from its place at once and comes to rest within half a second where that page has the slide, between discs of its colours',
-  async (path, size, covers) => {
+  'F53-AC1, F53-AC3, F53-AC4, F53-AC16: Given %s in a window of %o and a page of a slide that is late, When the slide is pressed, Then its cover sets out from its place at once and comes to rest within half a second where that page has the slide, between discs of its colours, and what stands around it there is there already',
+  async (path, size, covers, around) => {
     const late = Promise.withResolvers<void>()
     const page = await list(path, size, late.promise, covers)
     const { cover, start, rest, shown } = await pressed(page)
     near(start.slide, cover, 'at the start')
     expect(start.longest).toBeLessThanOrEqual(500)
-    expect(shown).toEqual(covers ? [1, ''] : [0, 'Talk elsewhere'])
+    expect(shown).toEqual(
+      covers
+        ? [1, '']
+        : [0, expect.stringMatching(/^(Talk elsewhere|Slides of Mio)$/)],
+    )
 
     late.resolve()
     await page.locator('main .slide-page').waitFor()
@@ -215,6 +282,12 @@ test.each([
     for (const [n, disc] of rest.discs.entries())
       near(disc, there.discs[n]!, `disc ${n}`)
     expect(rest.colours).toEqual(there.colours)
+    expect(rest.around.filter(Boolean)).toHaveLength(around)
+    for (const [n, name] of AROUND.entries()) {
+      const [seen, meant] = [rest.around[n], there.around[n]]
+      expect(seen?.words?.trim(), name).toBe(meant?.words?.trim())
+      if (seen && meant) near(seen.at, meant.at, name)
+    }
     await page.context().close()
   },
 )
@@ -288,7 +361,7 @@ const away = (page: Page) =>
   }))
 const nothing = { over: 0, covers: [] }
 
-test('F53-AC4: Given a cover that the list shows translated, When its slide is pressed, Then the translated one is what moves', async () => {
+test('F53-AC4, F53-AC16: Given a cover and a title that the list shows translated, When the slide is pressed, Then the translated cover is what moves, and the title is left to the page, which has it translated from the start', async () => {
   const page = await list('/', { width: 1280, height: 800 })
   await stay(page)
   await page.route('**/translated.svg', (route) =>
@@ -306,6 +379,8 @@ test('F53-AC4: Given a cover that the list shows translated, When its slide is p
       layer.src = '/translated.svg'
       await layer.decode()
       link.firstElementChild!.appendChild(layer)
+      link.querySelector<HTMLImageElement>('img[data-cover]')!.alt = 'Talk 1'
+      link.querySelector('.slide-title')!.textContent = 'プレゼン 1'
       link.click()
       const picture = document.querySelector<HTMLCanvasElement>(
         '.opening .slide-face > canvas',
@@ -313,17 +388,14 @@ test('F53-AC4: Given a cover that the list shows translated, When its slide is p
       const seen = picture.getContext('2d')!
       const { width, height } = picture
       return [
+        document.querySelector('.opening h1')!.textContent,
         [width, height],
         ...[1, height - 2].map((y) => [
           ...seen.getImageData(width / 2, y, 1, 1).data,
         ]),
       ]
     }),
-  ).toEqual([
-    [960, 540],
-    [255, 0, 0, 255],
-    [255, 0, 0, 255],
-  ])
+  ).toEqual(['', [960, 540], [255, 0, 0, 255], [255, 0, 0, 255]])
   await page.context().close()
 })
 
@@ -357,7 +429,7 @@ test.each([
     const card = page.locator('a.slide').nth(1)
     const before = await card.boundingBox()
     await card.press('Enter')
-    expect(await away(page)).toEqual({ over: 1, covers: ['Talk 2'] })
+    expect(await away(page)).toEqual({ over: 1, covers: ['発表 2'] })
 
     await page.evaluate(happens)
     // Under it the list can be pressed while the slide is on its way.
@@ -391,9 +463,9 @@ test('F53-AC8: Given a slide being opened, When a press falls on it, Enter is he
   await page.mouse.click(640, 400)
   await slides.nth(0).press('Enter')
   expect(await page.locator('.opening[data-first]').count()).toBe(1)
-  expect(await away(page)).toEqual({ over: 1, covers: ['Talk 1'] })
+  expect(await away(page)).toEqual({ over: 1, covers: ['発表 1'] })
   await slides.nth(2).press('Enter')
-  expect(await away(page)).toEqual({ over: 1, covers: ['Talk 3'] })
+  expect(await away(page)).toEqual({ over: 1, covers: ['発表 3'] })
   await page.evaluate(() => window.dispatchEvent(new PopStateEvent('popstate')))
   expect(await away(page)).toEqual(nothing)
 
@@ -626,7 +698,7 @@ test('F53-AC1, F53-AC4: Given a slide opened from a list whose slides say their 
     new URL((await picture.getAttribute('src'))!, TEST_ORIGIN).pathname,
   )
   // Nothing is left of it, nor is anything made of what is not whole.
-  for (const kept of [null, { title: 'Talk 1', picture: 'cut' }]) {
+  for (const kept of [null, { title: '発表 1', picture: 'cut' }]) {
     expect(await handed(page)).toBeNull()
     await page.evaluate((kept) => {
       const path = location.pathname
@@ -745,7 +817,7 @@ test('F53-AC4: Given a cover from another origin, which a page can show but not 
   await page.locator('main .slide-page').waitFor()
   await stylesApplied(page)
   const cover = page.locator('.stage > .opened-cover')
-  expect(await cover.textContent()).toBe('Talk 1')
+  expect(await cover.textContent()).toBe('発表 1')
   expect(opened).toBe(1)
   // Its slides never come: a press shows the frame as it is.
   await cover.click()

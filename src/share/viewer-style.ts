@@ -431,23 +431,21 @@ export const viewerStyle = html`<style>
     background: none;
     color: var(--foreground);
   }
-  .viewer-vertical-trigger::before,
-  .viewer-fullscreen-trigger::before {
-    content: '';
+  .screen-mark {
     width: 28px;
     height: 28px;
-    background: currentColor;
-  }
-  .viewer-fullscreen-trigger::before {
-    mask: url('/fullscreen.svg') center / contain no-repeat;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
   /* Colours that the reader chose take that of a background away. */
   @media (forced-colors: active) {
     :is(
         .translation-switch,
         .reading-translation-button
-      )[aria-pressed='false']::after,
-    :is(.viewer-vertical-trigger, .viewer-fullscreen-trigger)::before {
+      )[aria-pressed='false']::after {
       background: ButtonText;
     }
   }
@@ -457,9 +455,6 @@ export const viewerStyle = html`<style>
   }
   .viewer-vertical-trigger {
     display: none;
-  }
-  .viewer-vertical-trigger::before {
-    mask: url('/vertical-reading.svg') center / contain no-repeat;
   }
   html.reading-fullscreen .stage > iframe#deck {
     position: fixed;

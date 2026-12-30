@@ -6,7 +6,7 @@ import { currentOwner } from '../auth/owner-middleware'
 import { homePagePolicy } from '../decks/pages'
 import { linkedDecks } from './linked-decks-store'
 import { eventPagePath } from '../links/link-address'
-import { headingOf } from '../links/link-heading'
+import { eventNameOf, headingOf } from '../links/link-heading'
 import { posterOf } from '../site/home-posters'
 import type { ShownDeck } from '../site/shown-slide'
 import { contentBaseOf } from '../preview/config'
@@ -106,8 +106,8 @@ function gatheringPoster(
     if (deck && !decks.has(deck.deckId)) decks.set(deck.deckId, deck)
   }
   return posterOf({
-    isEvent: link.eventId !== null,
     title: headingOf(link),
+    event: link.eventId === null ? null : eventNameOf(link),
     href: eventPagePath(link.url),
     decks: [...decks.values()].sort(newestFirst),
     talks: link.externalTalks.filter(({ linkedDeckId }) => !linkedDeckId),

@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import type { Child } from 'hono/jsx'
 import { NOTES_STAY } from '../sticky-notes/notes-away'
-import { CURVE_STEPS } from './slide-page-style'
+import { CURVE_STEPS } from './slide-curve'
 
 /**
  * The page of a slide, wherever the slide lives: the slide between two discs

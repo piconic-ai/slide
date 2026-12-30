@@ -126,13 +126,13 @@ test('F44-AC41, F44-AC59: Given a poster, When it is drawn, Then the width of it
   expect(DomUtils.findAll((e) => 'style' in e.attribs, children)).toEqual([])
 })
 
-test.each([true, false])(
-  'F53-AC16: Given a gathering that is an event (%s) or only a link, When its poster is drawn, Then a cover carries who spoke, and the event where the page of the slide names one',
-  (isEvent) => {
+test.each(['ナイト #12', null])(
+  'F53-AC16: Given a gathering at the event %s, When its poster is drawn, Then each cover carries who spoke and that event, as far as there is one',
+  (event) => {
     const { slides } = posterOf({
       title: poster.title,
       href: poster.href,
-      isEvent,
+      event,
       decks: [
         {
           deckId: 'deck',
@@ -145,7 +145,6 @@ test.each([true, false])(
           coverPath: null,
         },
       ],
-      // A community lists these at an event, whatever else is gathered there.
       talks: ['Nagi', ''].map((presenter, id) => ({
         id,
         presenter,
@@ -159,10 +158,8 @@ test.each([true, false])(
         attribs['data-speaker'],
         attribs['data-event'],
       ]),
-    ).toEqual([
-      ['みお', isEvent ? poster.title : undefined],
-      ['Nagi', poster.title],
-      [undefined, poster.title],
-    ])
+    ).toEqual(
+      ['みお', 'Nagi', undefined].map((name) => [name, event ?? undefined]),
+    )
   },
 )

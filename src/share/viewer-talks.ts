@@ -1,6 +1,6 @@
 import type { DeckSlug } from '../decks/deck-id'
 import { coloursOf, type SlideColours } from '../decks/slide-colours'
-import { headingOf } from '../links/link-heading'
+import { eventNameOf } from '../links/link-heading'
 import type { ShownSlide } from '../site/shown-slide'
 import type { Handle } from './handle'
 import { sharePath } from './path'
@@ -107,7 +107,7 @@ export function toViewerTalks(
     speaker: talk.authorName ?? `@${talk.handle}`,
     event:
       read?.event && read.sameEvent.includes(talk)
-        ? headingOf(read.event)
+        ? eventNameOf(read.event)
         : null,
     href: sharePath(talk.handle, talk.slug),
     cover: { kind: 'deployment', id: talk.deploymentId },

@@ -18,6 +18,19 @@ export const openSlideStyle = html`<style>
     inset: 0;
     background: var(--background);
   }
+  /*
+   * Safari on iOS 26 shows the list also behind its bar, below what it calls the
+   * window, and goes on there with the colour it finds at the edge. It looks for one
+   * no more once it leaves the page, when the veil has only begun to come, so this is
+   * there from the first frame. Less of it, in height or in opacity, is not found.
+   */
+  .opening-floor {
+    position: absolute;
+    inset: auto 0 0;
+    height: 12px;
+    background: var(--background);
+    opacity: 0.1;
+  }
   /* Over the discs, as on the page. */
   .opening > .site-header {
     position: relative;
@@ -25,11 +38,21 @@ export const openSlideStyle = html`<style>
   }
   .opening-room {
     position: relative;
+    isolation: isolate;
   }
-  .opening .viewer-author {
-    visibility: hidden;
+  /* The slide comes from the list over all that stands around its place, and the
+     discs behind it go under that. */
+  .opening-discs {
+    z-index: -1;
+    transform-origin: 0 0;
+  }
+  /* They are elements here, which can be moved as well as grow. */
+  .opening-discs::before,
+  .opening-discs::after {
+    content: none;
   }
   .opening .stage {
+    z-index: 7;
     aspect-ratio: 16 / 9;
     transform-origin: 0 0;
   }
