@@ -13,7 +13,7 @@ import {
  * A gathering as its name and the covers of everyone's slides (F44-AC37). The
  * name is as wide as the covers under it, by a width the service worked out, so
  * that nothing moves once the page is shown (F44-AC41, F44-AC48). A slide shows
- * its colours only while it is touched, and never grows (F44-AC47).
+ * its colours only while it is touched, and never grows (F44-AC59).
  */
 export function Poster(props: {
   poster: Gathered

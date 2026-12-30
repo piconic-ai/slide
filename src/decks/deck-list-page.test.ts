@@ -55,7 +55,7 @@ test.each([
   ['en', true, ' data-colours="matcha"', 'Public'],
   ['en', false, '', 'Only you'],
 ] as const)(
-  'F03-AC37, F52-AC7: Given the %s list and public=%s, When its row is drawn, Then the mark has the colours of the slide only while readers can open it, with %s and the label %s',
+  'F03-AC37, F52-AC15: Given the %s list and public=%s, When its row is drawn, Then the mark has the colours of the slide only while readers can open it, with %s and the label %s',
   (lang, isPublic, colours, label) => {
     const row = String(deckListBody([deck({ isPublic })], lang, null, 'owner'))
     expect(withoutClientData(row)).toContain(

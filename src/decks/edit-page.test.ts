@@ -122,7 +122,7 @@ test('F03-AC257, F02-AC73 and F36-AC59: Given a received version, When editing, 
   }
 })
 
-test('F03-AC256 and F02-AC77: Given a received version, When editing in either language, Then the reader view shows the title and opens that version', async () => {
+test('F03-AC291 and F02-AC77: Given a received version, When editing in either language, Then the reader view shows the title and opens that version', async () => {
   const id = await seedDeployment(db, 'talk')
   for (const [body, heading, preview, view] of [
     [await page(), 'スライドの編集', '読む人に見えるところ', '見る'],
@@ -558,7 +558,7 @@ test('F02-AC77: Given a paused slide, When the page opens, Then the reader view 
   expect(body).toContain(`href="/@owner/talk?v=${id}"`)
 })
 
-test('F03-AC256: Given publishing was stopped and a version with other words came after, When the page opens, Then the reader view has the words of the version that "公開" is about', async () => {
+test('F03-AC291: Given publishing was stopped and a version with other words came after, When the page opens, Then the reader view has the words of the version that "公開" is about', async () => {
   const [stopped, newer] = [
     await seedDeployment(db, 'talk'),
     await seedDeployment(db, 'talk'),

@@ -27,7 +27,9 @@ import {
 import { openTestBrowser } from '../test-open-browser'
 import { facesLoaded } from '../test-page-ready'
 import { getPlatformProxy } from '../test-platform'
+import { slideColours } from './design-tokens'
 import { POSTER_SIZES, posterSize } from './poster-shape'
+import { rgb } from './test-rgb'
 
 // The page is public/index.html from `pnpm build`; CI builds before testing.
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -600,7 +602,7 @@ test('F44-AC13: Given every slide of the page on the screen, When the reader ask
   await context.close()
 })
 
-test('F44-AC47, F52-AC5: Given a poster, When a cover is pointed at or reached by the keyboard, Then the two colours of that slide alone look out from its corners, and nothing changes its size or place', async () => {
+test('F44-AC59, F52-AC5: Given a poster, When a cover is pointed at or reached by the keyboard, Then two discs in the colour of that slide alone look out from its corners, and nothing changes its size or place', async () => {
   await gathering('会', 4, 100)
   const { page } = await openPage(browser, env, '/')
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -630,7 +632,14 @@ test('F44-AC47, F52-AC5: Given a poster, When a cover is pointed at or reached b
     false,
     false,
   ])
-  expect(new Set(pointed[1]!.shown).size).toBe(2)
+  const own = await slides.evaluateAll((all) =>
+    all.map((slide) => (slide as HTMLElement).dataset.colours),
+  )
+  const colours = new Map<string | undefined, string>(
+    Object.entries(slideColours),
+  )
+  const discsOf = (n: number) => Array(2).fill(rgb(colours.get(own[n])!))
+  expect(pointed[1]!.shown).toEqual(discsOf(1))
   // They reach over the corners of its neighbours, which are pressed all the same.
   for (const [n, x, y] of [
     [0, -3, 3],
@@ -667,6 +676,7 @@ test('F44-AC47, F52-AC5: Given a poster, When a cover is pointed at or reached b
     false,
     false,
   ])
+  expect(reached[0]!.shown).toEqual(discsOf(0))
   await page.context().close()
 })
 

@@ -46,7 +46,7 @@ const curveSteps = () =>
   }).join('\n  ')
 
 /**
- * The page of a slide (F03-AC229 to F03-AC239, F03-AC268 to F03-AC274, F03-AC281 to F03-AC285):
+ * The page of a slide (F03-AC229 to F03-AC239, F03-AC269 to F03-AC274, F03-AC281 to F03-AC285, F03-AC293 to F03-AC295):
  * src/share/pages.tsx has its parts in the order they are read, and here they are laid out.
  *
  * Nothing on the way to the frames of the slides, the last-page card and full
@@ -75,16 +75,19 @@ export const slidePageStyle = html`<style>
   :is(body:has(> main .slide-page), .opening) {
     --page-edge: max(var(--pad), calc(50vw - 2.04 * (100svh - 196px) + 200px));
   }
+  /* On a disc, a blue outline of the focus is not seen: its contrast with the twelve
+     colours is 2.2 at most. That of a black one is 5 and more (F03-AC294). What does
+     not stand on one keeps the blue: the black band over the slides, and what is said
+     after a note was put away, would hide a black one. */
+  body:has(> main .slide-page) > .site-header,
+  .slide-page
+    :is(.viewer-author, .viewer-nav, .sticky-trigger, .note-sheet, .papers) {
+    --ring: var(--foreground);
+  }
   /* The author's disc goes on under the header. */
   :is(body:has(> main .slide-page), .opening) > .site-header {
     padding-inline: var(--page-edge);
     background: none;
-    color: var(--slide-author-ink);
-  }
-  :is(body:has(> main .slide-page), .opening)
-    > .site-header
-    > :is(.account, .language) {
-    color: var(--foreground);
   }
 
   /* The slide is as wide as leaves 140px or more at each side, and room for the
@@ -203,21 +206,19 @@ export const slidePageStyle = html`<style>
   .opening-disc:nth-child(1) {
     left: -56.25%;
     top: -100%;
-    background: var(--slide-author);
+    background: var(--slide-colour);
   }
   .slide-discs::after,
   .opening-disc:nth-child(2) {
     left: 43.75%;
     top: 0;
-    background: var(--slide-reader);
+    background: var(--slide-colour);
   }
 
   /* The author, on their disc, and what is done with the slides, whose menus
      lie over them. In a low window a name of many lines goes on below the disc:
-     that does not make the row of the slides higher, and the words take the colour
-     of the disc with them. */
+     that does not make the row of the slides higher. */
   .slide-page > .viewer-author {
-    --behind-words: var(--slide-author);
     --face: 64px;
     --down: 50px;
     --event-lines: 3;
@@ -230,7 +231,6 @@ export const slidePageStyle = html`<style>
     align-content: start;
     justify-items: start;
     gap: 12px;
-    color: var(--slide-author-ink);
   }
   .slide-page > .viewer-author .author-link {
     display: grid;
@@ -240,9 +240,6 @@ export const slidePageStyle = html`<style>
     font: 700 var(--text-label) / 1.4 var(--font-head);
     text-decoration: none;
     overflow-wrap: anywhere;
-  }
-  .slide-page > .viewer-author .author-link > span:last-child {
-    background: var(--behind-words);
   }
   /* Where they spoke, right under their name. What can be pressed is 44px high with
      the room before the marks. */
@@ -264,7 +261,6 @@ export const slidePageStyle = html`<style>
   .slide-page > .viewer-author > .author-event > span:last-child {
     display: -webkit-box;
     overflow: hidden;
-    background: var(--behind-words);
     -webkit-box-orient: vertical;
     -webkit-line-clamp: var(--event-lines);
     line-clamp: var(--event-lines);
@@ -293,7 +289,7 @@ export const slidePageStyle = html`<style>
     width: 30px;
     height: 30px;
     padding: 7px;
-    outline: 3px solid var(--behind-words);
+    outline: 3px solid var(--slide-colour);
   }
   /* The event puts the marks, and so their menus, lower. */
   .slide-page > .viewer-author:has(> .author-event) {
@@ -308,7 +304,6 @@ export const slidePageStyle = html`<style>
     padding: 0 14px;
     border: var(--line) solid currentColor;
     border-radius: var(--radius-full);
-    background: var(--behind-words);
     color: inherit;
     font: 700 var(--text-note) / 1.2 var(--font-head);
     text-decoration: none;
@@ -326,8 +321,6 @@ export const slidePageStyle = html`<style>
     position: relative;
     display: flex;
     margin-left: -8px;
-    border-radius: var(--radius-sm);
-    background: var(--behind-words);
   }
   .slide-page .viewer-actions summary {
     display: grid;
@@ -478,16 +471,13 @@ export const slidePageStyle = html`<style>
     background: var(--on);
   }
 
-  /* The row of pages, as wide as the slide. It goes on over the reader's disc, so
-     on a dark one it brings its own ground. */
+  /* The row of pages, as wide as the slide. */
   .slide-page > .viewer-nav {
     position: relative;
     grid-area: pages;
     display: flex;
     align-items: center;
     margin-top: 4px;
-    border-radius: var(--radius-full);
-    background: var(--slide-reader-ground);
   }
   .slide-page > .viewer-nav > .viewer-page-controls {
     flex: 1;
@@ -688,16 +678,6 @@ export const slidePageStyle = html`<style>
       grid-area: 1 / 1;
       height: var(--over-author);
     }
-    /* What is said over the slides may push them down, and their disc from under the
-       logo, which on a dark one would be white on white. */
-    body:has(
-        .page.viewer > .viewer-notice:not([hidden]) ~ .slide-page,
-        .stage > [data-stored-band] > *
-      )
-      > .site-header {
-      background: var(--slide-author-ground);
-      color: var(--foreground);
-    }
     .page.viewer:has(> .slide-page) > .viewer-notice:not(.viewer-notice-quiet) {
       grid-area: 1 / 1;
       align-self: start;
@@ -710,7 +690,6 @@ export const slidePageStyle = html`<style>
       border-radius: 30px;
     }
     .slide-page > .viewer-author {
-      --behind-words: none;
       --face: 52px;
       --beside-face: 12px;
       position: relative;
@@ -723,11 +702,6 @@ export const slidePageStyle = html`<style>
       align-items: center;
       justify-items: stretch;
       margin: 0 0 20px;
-      border-radius: var(--radius-full);
-      /* On a dark disc the row brings its own ground: what is written there goes on
-         past the disc. */
-      background: var(--slide-author-ground);
-      color: var(--foreground);
     }
     .slide-page > .viewer-author .author-link {
       grid-area: 1 / 1;
@@ -750,7 +724,6 @@ export const slidePageStyle = html`<style>
     .slide-page > .viewer-author > .author-event > span:last-child {
       -webkit-line-clamp: 1;
       line-clamp: 1;
-      background: none;
       word-break: break-all;
     }
     .slide-page > .viewer-author .author-face {
@@ -774,9 +747,6 @@ export const slidePageStyle = html`<style>
       -webkit-line-clamp: 1;
       line-clamp: 1;
       word-break: break-all;
-    }
-    .slide-page > .viewer-author .plus > svg {
-      outline-color: var(--slide-author);
     }
     /* A short name keeps to one line, so that the slides stand where their cover
        from a list has come to (F53-AC4). */

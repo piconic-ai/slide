@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from 'vitest'
 
-test('F03-AC260: Given the styles of a slide that waits for its cover, When they are read, Then nothing moves but by transform and opacity, and nothing beats for who wants no motion', async () => {
+test('F03-AC292: Given the styles of a slide that waits for its cover, When they are read, Then nothing moves but by transform and opacity, and nothing beats for who wants no motion', async () => {
   const css = await readFile(
     new URL('./cover-wait.css', import.meta.url),
     'utf8',

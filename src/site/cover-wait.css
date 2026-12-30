@@ -1,5 +1,5 @@
 /*
- * A slide whose cover is on its way (F03-AC260). Where it will be, the mark of the
+ * A slide whose cover is on its way (F03-AC292). Where it will be, the mark of the
  * service beats, small and grey: two discs, and between them the slide that nobody
  * drew. When the cover is there, the discs take the colours of the slide and all of
  * it comes forward, until the sheet between them, which is the cover, is as large as
@@ -21,13 +21,13 @@
     linear-gradient(var(--card) 0 0) center / 47.06% 33.34%,
     radial-gradient(
         closest-side,
-        var(--mark-author, var(--waiting)) 99.6%,
+        var(--mark-colour, var(--waiting)) 99.6%,
         transparent
       )
       0 0 / 52.94% 66.67%,
     radial-gradient(
         closest-side,
-        var(--mark-reader, var(--waiting)) 99.6%,
+        var(--mark-colour, var(--waiting)) 99.6%,
         transparent
       )
       100% 100% / 52.94% 66.67%;
@@ -130,8 +130,7 @@
 
 /* There: it comes forward. */
 [data-hold-name][data-landing]::before {
-  --mark-author: var(--slide-author, var(--waiting));
-  --mark-reader: var(--slide-reader, var(--waiting));
+  --mark-colour: var(--slide-colour, var(--waiting));
   opacity: 1;
 }
 :root [data-hold-name][data-landing]::before,

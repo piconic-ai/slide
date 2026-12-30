@@ -11,7 +11,7 @@ function setup(values: Record<string, string>) {
   return { editor, show, stop, values }
 }
 
-test('F03-AC256: Given the fields of a slide’s page, When one changes, Then what they hold is told, from the start and until it is ended', () => {
+test('F03-AC291: Given the fields of a slide’s page, When one changes, Then what they hold is told, from the start and until it is ended', () => {
   const { editor, show, stop, values } = setup({
     '#deck-title': 'Talk',
     '#deck-description': '',
@@ -34,7 +34,7 @@ test('F03-AC256: Given the fields of a slide’s page, When one changes, Then wh
   expect(show).toHaveBeenCalledTimes(3)
 })
 
-test('F03-AC256: Given a page without the fields, or colours of another version, When it is read, Then nothing is told for them', () => {
+test('F03-AC291: Given a page without the fields, or colours of another version, When it is read, Then nothing is told for them', () => {
   expect(setup({}).show).toHaveBeenLastCalledWith({
     title: null,
     description: null,

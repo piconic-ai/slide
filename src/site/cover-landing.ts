@@ -1,5 +1,5 @@
 /**
- * How a slide comes forward when its cover is there (F03-AC260), as the owner set
+ * How a slide comes forward when its cover is there (F03-AC292), as the owner set
  * it on 2026-12-27: "pop, stretch, snap". Sizes are parts of the whole slide.
  *
  * - pop: at once to a third, slowing down;

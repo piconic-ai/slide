@@ -2,8 +2,8 @@ import { expect, test } from 'vitest'
 import { slideColours } from '../site/design-tokens'
 import { coloursOf, SLIDE_COLOURS } from './slide-colours'
 
-test('F52-AC3, F52-AC4: Given slides whose authors chose no colours, When their pairs are read, Then each has the one it always had', () => {
-  // These may never change: a slide is remembered by its colours.
+test('F52-AC3, F52-AC4: Given slides whose authors chose no colour, When their colours are read, Then each has the one it always had', () => {
+  // These may never change: a slide is remembered by its colour.
   expect(
     Object.fromEntries(
       [
@@ -21,11 +21,11 @@ test('F52-AC3, F52-AC4: Given slides whose authors chose no colours, When their 
   })
 })
 
-test('F52-AC3: Given many slides, When their pairs are counted, Then every pair is used about as often', () => {
+test('F52-AC3: Given many slides, When their colours are counted, Then every colour is used about as often', () => {
   const used = new Map<string, number>()
   for (let n = 0; n < 12_000; n += 1) {
-    const pair = coloursOf(`deck-${n}`)
-    used.set(pair, (used.get(pair) ?? 0) + 1)
+    const colour = coloursOf(`deck-${n}`)
+    used.set(colour, (used.get(colour) ?? 0) + 1)
   }
   expect([...used.keys()].sort()).toEqual([...SLIDE_COLOURS].sort())
   for (const count of used.values()) {
@@ -34,8 +34,7 @@ test('F52-AC3: Given many slides, When their pairs are counted, Then every pair 
   }
 })
 
-test('Given the pairs, When their values are read, Then no two are the same and each has two colours', () => {
+test('Given the slide colours, When their values are read, Then all 12 colours are distinct', () => {
   const values = SLIDE_COLOURS.map((name) => slideColours[name])
-  expect(new Set(values.map(String)).size).toBe(12)
-  for (const [author, reader] of values) expect(author).not.toBe(reader)
+  expect(new Set(values).size).toBe(12)
 })

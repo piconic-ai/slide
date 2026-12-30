@@ -22,25 +22,20 @@ export const frameColors = {
   ring: '#5b8cff',
 } as const
 
-/**
- * The two colours of a slide, its author's disc and its reader's, by the name
- * of the pair (DESIGN.md, "色"). No other part of the service has a colour.
- */
-export const slideColours: Readonly<
-  Record<SlideColours, readonly [author: string, reader: string]>
-> = {
-  'lemon-soda': ['#ffd23c', '#45c8f2'],
-  'sakura-mochi': ['#ff8fbe', '#7ccf5a'],
-  mikan: ['#ff8f2b', '#ffd23c'],
-  'cream-soda': ['#2fc27e', '#ffe9a8'],
-  grape: ['#a07bff', '#a9dc3f'],
-  'strawberry-milk': ['#ff5a6e', '#ffc4d4'],
-  'choco-mint': ['#6fe3c4', '#4a2c24'],
-  ramune: ['#5b8cff', '#bfeaff'],
-  'black-sesame': ['#35353b', '#cfcfd4'],
-  hojicha: ['#ab8262', '#ecdfcc'],
-  matcha: ['#8aa35e', '#e8e5cf'],
-  blueberry: ['#4b5b88', '#d2d8e8'],
+/** A slide's single colour, shared by both discs (DESIGN.md, "色"). */
+export const slideColours: Readonly<Record<SlideColours, string>> = {
+  'lemon-soda': '#ffd23c',
+  'sakura-mochi': '#ff8fbe',
+  mikan: '#ff8f2b',
+  'cream-soda': '#2fc27e',
+  grape: '#a07bff',
+  'strawberry-milk': '#ff5a6e',
+  'choco-mint': '#6fe3c4',
+  ramune: '#5b8cff',
+  'black-sesame': '#8b8b94',
+  hojicha: '#ab8262',
+  matcha: '#8aa35e',
+  blueberry: '#6b7db8',
 }
 
 const channel = (value: number) =>
@@ -59,12 +54,6 @@ export function contrastOf(one: string, other: string) {
   )
   return (light! + 0.05) / (dark! + 0.05)
 }
-
-/** Black or white, whichever is read better on a disc (F03-AC230). */
-export const inkOn = (colour: string) =>
-  contrastOf('#ffffff', colour) > contrastOf('#000000', colour)
-    ? stageColors.inverseInk
-    : stageColors.stage
 
 /**
  * What headings, names and buttons are set in; see DESIGN.md, "書体". Latin

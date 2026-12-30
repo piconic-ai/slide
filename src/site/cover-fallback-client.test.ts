@@ -97,7 +97,7 @@ test('A document handles only its failed covers, preserves intentionally hidden 
   expect(later.hidden).toBe(false)
 })
 
-test('F03-AC260: Given covers that are there or have failed before the script, When it starts, Then those there are shown as they are and the document says that the others are looked after', () => {
+test('F03-AC292: Given covers that are there or have failed before the script, When it starts, Then those there are shown as they are and the document says that the others are looked after', () => {
   const early = Object.assign(new Cover(), { naturalWidth: 20 })
   early.parentElement.setAttribute('data-hold-name', '')
   const failed = new Cover()
@@ -115,7 +115,7 @@ test('F03-AC260: Given covers that are there or have failed before the script, W
   expect(documentElement.hasAttribute('data-covers')).toBe(false)
 })
 
-test('F03-AC260: Given a slide whose mark is waited at, When its cover has come, Then it comes forward and then is there for good', async () => {
+test('F03-AC292: Given a slide whose mark is waited at, When its cover has come, Then it comes forward and then is there for good', async () => {
   const image = waiting()
   const { mount, send } = documentWith(image)
   const stop = mount()
@@ -137,7 +137,7 @@ test('F03-AC260: Given a slide whose mark is waited at, When its cover has come,
   stop()
 })
 
-test('F03-AC260: Given a slide that goes away while it comes forward, When its animation is dropped, Then its cover is there all the same', async () => {
+test('F03-AC292: Given a slide that goes away while it comes forward, When its animation is dropped, Then its cover is there all the same', async () => {
   const image = waiting()
   const { mount, send } = documentWith(image)
   const stop = mount()
@@ -168,7 +168,7 @@ test.each<[string, (image: Cover) => void]>([
     (image) => image.parentElement.removeAttribute('data-hold-name'),
   ],
 ])(
-  'F03-AC260: Given a cover that %s, When it has come, Then it is shown at once, without coming forward',
+  'F03-AC292: Given a cover that %s, When it has come, Then it is shown at once, without coming forward',
   async (_, arrange) => {
     const image = waiting()
     arrange(image)

@@ -1,5 +1,5 @@
 /*
- * The page of one of the author's slides (F03-AC256 to F03-AC259): what readers
+ * The page of one of the author's slides (F03-AC257 to F03-AC259, F03-AC291): what readers
  * see, and beside it a line for each thing that can be changed.
  */
 .deck-page > h1 {
@@ -67,12 +67,12 @@
 .edit-look-stage::before {
   left: -38%;
   top: -83%;
-  background: var(--slide-author);
+  background: var(--slide-colour);
 }
 .edit-look-stage::after {
   right: -43%;
   bottom: -114%;
-  background: var(--slide-reader);
+  background: var(--slide-colour);
 }
 .edit-look-stage > .slide-face {
   position: absolute;

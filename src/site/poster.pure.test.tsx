@@ -98,7 +98,7 @@ test('F44-AC53: Given a poster of 58 covers, which no screen shows large, When i
   }
 })
 
-test('F44-AC41, F44-AC47: Given a poster, When it is drawn, Then the width of its name and the colours of its slides come without a style of their own, which the page forbids', () => {
+test('F44-AC41, F44-AC59: Given a poster, When it is drawn, Then the width of its name and the colours of its slides come without a style of their own, which the page forbids', () => {
   const { all, children } = drawn('first')
   expect(all('h2')[0]?.attribs).toMatchObject({
     'data-ones': '7',

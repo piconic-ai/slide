@@ -204,7 +204,7 @@ async function isWhite(page: Page, x: number, y: number) {
   }, picture.toString('base64'))
 }
 
-/** In any colours of the slides the words on the notes of a phone can be read, and a
+/** In any colour of the slides the words on the notes of a phone can be read, and a
  *  marker on them is seen (F48-AC160). */
 async function expectReadable(page: Page) {
   const wear = (colours: string, isMarked: boolean) =>
@@ -217,20 +217,20 @@ async function expectReadable(page: Page) {
       [colours, isMarked] as const,
     )
   const own = await page.evaluate(() => document.body.dataset.colours!)
-  for (const pair of SLIDE_COLOURS) {
-    await wear(pair, true)
-    const disc = slideColours[pair][1]
+  for (const name of SLIDE_COLOURS) {
+    await wear(name, true)
+    const disc = slideColours[name]
     const grounds = []
     for (const sheet of ['[data-here]', ':not([data-here])']) {
       const paper = await coloursOf(page, `.papers > ${sheet}`)
       const marker = await coloursOf(page, `.papers > ${sheet} .marker`)
       for (const { words, ground } of [paper, marker])
-        expect(contrastOf(words, ground), pair).toBeGreaterThanOrEqual(4.5)
-      expect(marker.ground, pair).not.toBe(paper.ground)
+        expect(contrastOf(words, ground), name).toBeGreaterThanOrEqual(4.5)
+      expect(marker.ground, name).not.toBe(paper.ground)
       grounds.push(paper.ground)
     }
-    expect(grounds[0], pair).toBe(disc)
-    expect([disc, '#ffffff'], pair).not.toContain(grounds[1])
+    expect(grounds[0], name).toBe(disc)
+    expect([disc, '#ffffff'], name).not.toContain(grounds[1])
   }
   await wear(own, false)
 }
@@ -362,7 +362,7 @@ const parts = async (page: Page) => ({
     ),
 })
 
-test('F48-AC112, F48-AC137, F48-AC130, F03-AC268, F48-AC143: Given a reader with many notes on slides, When they open on wide screens of several sizes, Then the slides make room for all of them on the disc, over the button, and nothing comes over the slides', async () => {
+test('F48-AC112, F48-AC137, F48-AC130, F03-AC293, F48-AC143: Given a reader with many notes on slides, When they open on wide screens of several sizes, Then the slides make room for all of them on the disc, over the button, and nothing comes over the slides', async () => {
   await withPage('noted/12', [1280, 720], async (page) => {
     await expect.poll(() => label(page)).toBe('12/24')
     for (const [width, height, slides] of [

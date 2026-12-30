@@ -116,7 +116,7 @@ test('Given the private editor without scripts, When the owner adds and removes 
   }
 })
 
-test('F03-AC256, F03-AC257, F03-AC258: Given the editor, When the owner types a title, goes to the description, gives one up and saves the other, Then the reader view follows, one line is open at a time and nothing typed is lost', async () => {
+test('F03-AC291, F03-AC257, F03-AC258: Given the editor, When the owner types a title, goes to the description, gives one up and saves the other, Then the reader view follows, one line is open at a time and nothing typed is lost', async () => {
   await env.DB.prepare(
     "UPDATE decks SET manual_title = 'Talk', manual_description = ? WHERE slug = ?",
   )

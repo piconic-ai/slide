@@ -1,23 +1,12 @@
 import { html, raw } from 'hono/html'
 import { SLIDE_COLOURS } from '../decks/slide-colours'
-import { inkOn, slideColours, stageColors } from './design-tokens'
+import { slideColours } from './design-tokens'
 import { NAME_SPACING } from './name-width'
 import { POSTER_SIZES } from './poster-shape'
 
-/**
- * One of the discs, what is written on it, and the ground for black words that
- * begin on it and go on beside it: none, unless the disc is dark.
- */
-const disc = (whose: 'author' | 'reader', colour: string) => {
-  const ink = inkOn(colour)
-  const ground = ink === stageColors.stage ? 'transparent' : 'var(--background)'
-  return `--slide-${whose}:${colour};--slide-${whose}-ink:${ink};--slide-${whose}-ground:${ground}`
-}
-
-const colours = SLIDE_COLOURS.map((name) => {
-  const [author, reader] = slideColours[name]
-  return `[data-colours='${name}']{${disc('author', author)};${disc('reader', reader)}}`
-}).join('')
+const colours = SLIDE_COLOURS.map(
+  (name) => `[data-colours='${name}']{--slide-colour:${slideColours[name]}}`,
+).join('')
 
 const sizes = POSTER_SIZES.map(
   ({ wide, middle, half, narrow }, n) =>
@@ -66,12 +55,12 @@ export const posterStyle = html`<style>
   .slide::before {
     left: calc(-1 * var(--disc));
     top: calc(-1 * var(--disc));
-    background: var(--slide-author);
+    background: var(--slide-colour);
   }
   .slide::after {
     right: calc(-1 * var(--disc));
     bottom: calc(-1 * var(--disc));
-    background: var(--slide-reader);
+    background: var(--slide-colour);
   }
   /* Above the covers after it as well as those before it. */
   .slide:focus-visible {
@@ -119,12 +108,12 @@ export const posterStyle = html`<style>
   .slide-state::before {
     left: 0;
     top: 0.125em;
-    background: var(--slide-author, var(--dash));
+    background: var(--slide-colour, var(--dash));
   }
   .slide-state::after {
     left: 0.7em;
     top: 0.475em;
-    background: var(--slide-reader, var(--dash));
+    background: var(--slide-colour, var(--dash));
   }
   .slide-face {
     position: relative;
@@ -174,13 +163,13 @@ export const posterStyle = html`<style>
     padding: 0;
     border: 0;
   }
-  .colour-pair {
+  .colour-option {
     position: relative;
     margin: 0;
     cursor: pointer;
   }
   /* The mark itself lies unseen over the whole of its choice. */
-  .colour-pair > input {
+  .colour-option > input {
     position: absolute;
     z-index: 2;
     inset: 0;
@@ -188,7 +177,7 @@ export const posterStyle = html`<style>
     height: 100%;
     opacity: 0;
   }
-  .colour-pair > span {
+  .colour-option > span {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
@@ -221,15 +210,15 @@ export const posterStyle = html`<style>
   .colour-page::before {
     left: -15.88%;
     top: -26.09%;
-    background: var(--slide-author);
+    background: var(--slide-colour);
   }
   .colour-page::after {
     left: 46.13%;
     top: 24.64%;
-    background: var(--slide-reader);
+    background: var(--slide-colour);
   }
   /* The edge of the small page, over its discs. */
-  .colour-pair > span::before {
+  .colour-option > span::before {
     content: '';
     position: absolute;
     z-index: 1;
@@ -249,19 +238,19 @@ export const posterStyle = html`<style>
     overflow-wrap: normal;
   }
   @media (hover: hover) {
-    .colour-pair:hover .colour-name {
+    .colour-option:hover .colour-name {
       background: var(--secondary);
     }
   }
-  .colour-pair > :checked + span > .colour-name {
+  .colour-option > :checked + span > .colour-name {
     background: var(--foreground);
     color: var(--background);
   }
-  .colour-pair > :checked + span > .colour-page {
+  .colour-option > :checked + span > .colour-page {
     outline: 3.5px solid var(--foreground);
     outline-offset: 3px;
   }
-  .colour-pair > :focus-visible + span > .colour-page {
+  .colour-option > :focus-visible + span > .colour-page {
     outline: 4px solid var(--ring);
     outline-offset: 3px;
   }

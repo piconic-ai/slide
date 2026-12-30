@@ -28,7 +28,7 @@ export type SlideInfoInput = Readonly<{
     firstPublishedAt: number | null
     /** The slide's share URL, or null before its author has a handle. */
     shareUrl: string | null
-    /** The pair of colours its author chose, or null when they chose none. */
+    /** The name of the colour its author chose, or null when they chose none. */
     colours: SlideColours | null
   }>
   links: readonly Readonly<{

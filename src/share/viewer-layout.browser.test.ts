@@ -15,7 +15,8 @@ import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { eq } from 'drizzle-orm'
 import { deckColours } from '../decks/chosen-colours'
-import { slideColours } from '../site/design-tokens'
+import { frameColors, slideColours } from '../site/design-tokens'
+import { rgb } from '../site/test-rgb'
 import { keepArticle } from '../articles/store'
 import { citations, deployments, uploadFiles } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
@@ -288,8 +289,6 @@ const discs = (page: Page) =>
       }
     })
   })
-const rgb = (hex: string) =>
-  `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`
 const near = (one: number, other: number) =>
   expect(Math.abs(one - other), `${one} and ${other}`).toBeLessThan(1)
 
@@ -299,7 +298,7 @@ test.each([
   // The slides are not a whole number of pixels wide.
   [1214, 713],
 ])(
-  'F03-AC268, F03-AC227: Given a screen of %ix%i, When the viewer opens, Then the slides stand in the middle, whole, between the two discs of their colours, with the row of pages under them',
+  'F03-AC293, F03-AC227: Given a screen of %ix%i, When the viewer opens, Then the slides stand in the middle, whole, between two discs of the same colour, with the row of pages under them',
   async (width, height) => {
     const page = await openViewer('/@owner/talk', { width, height })
     const s = await box(slide(page))
@@ -315,11 +314,10 @@ test.each([
     expect(row.y).toBeGreaterThanOrEqual(s.y + s.height)
     expect(row.y + row.height).toBeLessThanOrEqual(height)
     const [first, second] = await discs(page)
-    const [author, reader] =
-      slideColours[deckColours({ id: 'talk', colours: null })]
-    for (const [disc, x, y, colour] of [
-      [first!, s.x, s.y, author],
-      [second!, s.x + s.width, s.y + s.height, reader],
+    const colour = slideColours[deckColours({ id: 'talk', colours: null })]
+    for (const [disc, x, y] of [
+      [first!, s.x, s.y],
+      [second!, s.x + s.width, s.y + s.height],
     ] as const) {
       near(disc.x, x)
       near(disc.y, y)
@@ -332,7 +330,7 @@ test.each([
   30_000,
 )
 
-test('F03-AC271: Given a wide screen, also one that is low for its width, When the viewer opens, Then the author stands on the left disc with the “+” on their face, the event under their name and the marks under that, the right disc has nothing but the note, and full screen ends the row of pages', async () => {
+test('F03-AC271, F03-AC294: Given a wide screen, also one that is low for its width, When the viewer opens, Then the author stands on the left disc with the “+” on their face, the event under their name and the marks under that, the right disc has nothing but the note, full screen ends the row of pages, and the outline of the focus is black', async () => {
   const page = await openViewer('/@owner/talk')
   const s = await box(slide(page))
   const face = await box(author(page).locator('.author-face'))
@@ -377,6 +375,22 @@ test('F03-AC271: Given a wide screen, also one that is low for its width, When t
   const full = await box(page.getByRole('button', { name: '全画面' }))
   near(full.x + full.width, row.x + row.width)
   near(row.x + row.width, s.x + s.width)
+  // The outline of the focus is black, to be seen on a disc of any colour.
+  await page.keyboard.press('Tab')
+  for (const part of [
+    page.locator('.site-header .brand'),
+    event(page),
+    page.getByRole('button', { name: '全画面' }),
+    note(page),
+  ]) {
+    await part.focus()
+    expect(
+      await part.evaluate((focused) => {
+        const { outlineStyle, outlineColor } = getComputedStyle(focused)
+        return [outlineStyle, outlineColor]
+      }),
+    ).toEqual(['solid', 'rgb(0, 0, 0)'])
+  }
   // A mark is never filled, also under the pointer.
   await page.getByRole('button', { name: '全画面' }).hover()
   expect(
@@ -384,7 +398,7 @@ test('F03-AC271: Given a wide screen, also one that is low for its width, When t
       .getByRole('button', { name: '全画面' })
       .evaluate((mark) => getComputedStyle(mark).backgroundColor),
   ).toBe('rgba(0, 0, 0, 0)')
-  // What is written on a disc may be white, so all of it has to be there.
+  // All that is written on the disc stays on it.
   const written = [
     page.locator('.brand svg'),
     author(page).locator('.author-face'),
@@ -545,7 +559,7 @@ const stands = {
   },
 }
 
-test('F03-AC281, F03-AC236: Given a screen that is not wide, When the viewer opens, Then the slides stand in the middle of the window, no farther down than leaves the disc of their author whole, also under a band, and the logo is on that disc', async () => {
+test('F03-AC281, F03-AC236, F03-AC294: Given a screen that is not wide, When the viewer opens, Then the slides stand in the middle of the window, no farther down than leaves the disc of their author whole, also under a band, and the logo is on that disc', async () => {
   const page = await openViewer('/@owner/talk', { width: 402, height: 714 })
   const logo = page.locator('.site-header .brand')
   // As the author's own page has it (F03-AC236): two lines on a phone.
@@ -590,37 +604,22 @@ test('F03-AC281, F03-AC236: Given a screen that is not wide, When the viewer ope
     expect(y === s.y, `${width}px: the slides stay under a band`).toBe(hasRoom)
     await band.evaluate((part) => part.remove())
   }
-  /** As it is while a version kept by the browser is read. */
-  const storedBand = page.locator('.stage > [data-stored-band]')
-  // The ink of the disc. Where a band may push the disc away, the header has its own ground.
-  const [black, white, none] = [
-    'rgb(0, 0, 0)',
-    'rgb(255, 255, 255)',
-    'rgba(0, 0, 0, 0)',
-  ]
-  for (const [colours, over, seen] of [
-    ['strawberry-milk', '', [black, none]],
-    ['black-sesame', '', [white, none]],
-    ['black-sesame', 'stored', [black, white]],
-    ['black-sesame', 'draft', [black, white]],
-  ] as const) {
-    await page.evaluate((name) => {
-      document.body.dataset.colours = name
-    }, colours)
-    await storedBand.evaluate(
-      (part, words) => {
-        part.innerHTML = words
-      },
-      over === 'stored' ? '<p>Kept</p>' : '',
-    )
-    if (over === 'draft') await addBand()
-    await expect(
-      logo.evaluate((mark) => [
-        getComputedStyle(mark).color,
-        getComputedStyle(mark.closest('header')!).backgroundColor,
-      ]),
-    ).resolves.toEqual(seen)
-  }
+  // Black on any disc, and on the white beside it: nothing has to lie behind it.
+  expect(
+    await logo.evaluate((mark) => [
+      getComputedStyle(mark).color,
+      getComputedStyle(mark.closest('header')!).backgroundColor,
+    ]),
+  ).toEqual(['rgb(0, 0, 0)', 'rgba(0, 0, 0, 0)'])
+  // The band is black itself: in it the outline of the focus is not (F03-AC294).
+  await addBand()
+  await page.keyboard.press('Tab')
+  await band.getByRole('button').focus()
+  expect(
+    await band
+      .getByRole('button')
+      .evaluate((focused) => getComputedStyle(focused).outlineColor),
+  ).toBe(rgb(frameColors.ring))
   await close(page)
 }, 30_000)
 
@@ -860,7 +859,7 @@ test('F03-AC273, F03-AC229: Given an article that begins with code, a table and 
   await close(page)
 }, 30_000)
 
-test('F03-AC268, F03-AC230: Given a band over the slides, or an author with a long name in a low window, When the viewer is seen, Then the discs still stand on two corners of the slides, and the name can be read past its disc', async () => {
+test('F03-AC293, F03-AC295: Given a band over the slides, or an author with a long name in a low window, When the viewer is seen, Then the discs still stand on two corners of the slides, and the name can be read past its disc', async () => {
   const page = await openViewer('/@reader/long-title')
   const onItsCorners = async () => {
     const deck = await box(page.locator('iframe#deck'))
@@ -874,16 +873,18 @@ test('F03-AC268, F03-AC230: Given a band over the slides, or an author with a lo
   await onItsCorners()
   await page.setViewportSize({ width: 1000, height: 490 })
   await onItsCorners()
-  // What of the name goes on past its disc has the colour of the disc behind it.
-  const [disc] = await discs(page)
+  // What of the name goes on past its disc is black on white, as it is on the disc.
   const said = author(page).locator(
     '.author-link > span:last-child, :scope > .viewer-actions',
   )
   expect(
     await said.evaluateAll((words) =>
-      words.map((word) => getComputedStyle(word).backgroundColor),
+      words.map((word) => {
+        const { color, backgroundColor } = getComputedStyle(word)
+        return [color, backgroundColor]
+      }),
     ),
-  ).toEqual([disc!.colour, disc!.colour])
+  ).toEqual(Array(2).fill(['rgb(0, 0, 0)', 'rgba(0, 0, 0, 0)']))
   // Such a band stands there while a version kept by the browser is read.
   await page.locator('.stage').evaluate((stage) => {
     stage.insertAdjacentHTML('afterbegin', '<p>Kept</p>')

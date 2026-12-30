@@ -479,7 +479,7 @@ test.each([
   20000,
 )
 
-test('F03-AC259, F22-AC45, F52-AC14: Given a draft, When editing at desktop and phone widths, Then the reader view is beside or above the items, the delete label is close to its field and all twelve colour names fit in three columns at 320px', async () => {
+test('F03-AC259, F22-AC45, F52-AC16: Given a draft, When editing at desktop and phone widths, Then the reader view is beside or above the items, the delete label is close to its field and all twelve colour names fit in three columns at 320px', async () => {
   const page = await open('/my/slides/draft?item=delete', 1280, true)
   await atBothWidths(page, async (width) => {
     const look = await boxOf(page, '[data-deck-frame="look"]')
@@ -536,18 +536,18 @@ test('F03-AC259, F22-AC45, F52-AC14: Given a draft, When editing at desktop and 
         .locator('details.edit-item[open]')
         .evaluateAll((items) => items.map((item) => item.id)),
     ).toEqual(['colours'])
-    const pairs = await page.locator('.colour-pair').evaluateAll((all) =>
-      all.map((pair) => {
+    const options = await page.locator('.colour-option').evaluateAll((all) =>
+      all.map((option) => {
         const name = document.createRange()
-        name.selectNodeContents(pair.querySelector('.colour-name')!)
+        name.selectNodeContents(option.querySelector('.colour-name')!)
         return {
-          left: Math.round(pair.getBoundingClientRect().left),
+          left: Math.round(option.getBoundingClientRect().left),
           lines: name.getClientRects().length,
         }
       }),
     )
-    expect(new Set(pairs.map(({ left }) => left)).size).toBe(3)
-    expect(pairs.map(({ lines }) => lines)).toEqual(Array(12).fill(1))
+    expect(new Set(options.map(({ left }) => left)).size).toBe(3)
+    expect(options.map(({ lines }) => lines)).toEqual(Array(12).fill(1))
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(320)

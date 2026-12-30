@@ -1,8 +1,8 @@
 import type { SlideColours } from '../src/decks/slide-colours'
 
 /**
- * Whether readers can open a slide, in words beside its mark: its two colours
- * while they can, and grey while its author alone sees it (F52-AC7).
+ * Whether readers can open a slide, in words beside its mark: in its colour
+ * while they can, and grey while its author alone sees it (F52-AC15).
  */
 export function SlideState(props: {
   colours: SlideColours | null
