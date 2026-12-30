@@ -353,7 +353,7 @@ test.each([
   },
 )
 
-test('F53-AC18: Given lists in another language than the titles in them, When a slide is pressed before its cover is there and its page comes late, Then a title whose translation is kept stands at once where that page has it, and in the place of the cover, in the words of the page, and one that nobody had translated is left to the page', async () => {
+test('F53-AC18, F53-AC19: Given lists in another language than the titles in them, When a slide is pressed before its cover is there and its page comes late, Then a title whose translation is kept stands at once where that page has it, and in the place of the cover, in the words of the page, and one that nobody had translated stands there in its own', async () => {
   const service = { ...env, TRANSLATION_LIMITS: limits } as unknown as Env
   const key = await pageKeyOf({
     sentences: ['もう一度'],
@@ -369,9 +369,12 @@ test('F53-AC18: Given lists in another language than the titles in them, When a 
   })
   const title = AROUND.indexOf('.viewer-title > h1')
   const size = { width: 390, height: 844 }
-  const late = Promise.withResolvers<void>()
-  const open = (event: number, covers: number) =>
-    list(
+  for (const [event, covers, words] of [
+    [1, 2, '発表 1'],
+    [7, 1, 'Once more'],
+  ] as const) {
+    const late = Promise.withResolvers<void>()
+    const page = await list(
       `/link/connpass.com/event/${event}`,
       size,
       late.promise,
@@ -379,31 +382,32 @@ test('F53-AC18: Given lists in another language than the titles in them, When a 
       'language=en',
       service,
     )
-  const unknown = await open(1, 2)
-  expect((await pressed(unknown)).rest.around[title]?.words ?? '').toBe('')
-  await unknown.context().close()
-
-  const page = await open(7, 1)
-  await page
-    .locator('a.slide img[data-cover]')
-    .first()
-    .evaluate((cover) => {
-      ;(cover as HTMLImageElement).hidden = true
-    })
-  const { rest, shown } = await pressed(page)
-  expect(shown).toEqual([0, 'Once more'])
-  late.resolve()
-  await page.locator('main .slide-page').waitFor()
-  await stylesApplied(page)
-  await facesLoaded(page)
-  const there = await laid(page)
-  expect(rest.around[title]?.words).toBe('Once more')
-  expect(there.around[title]?.words).toBe('Once more')
-  near(rest.around[title]!.at, there.around[title]!.at, 'the title')
-  // Until the slides are there, which never come here.
-  const cover = page.locator('.stage > .opened-cover')
-  expect(await cover.textContent()).toBe('Once more')
-  await page.context().close()
+    await page
+      .locator('a.slide img[data-cover]')
+      .first()
+      .evaluate((cover) => {
+        ;(cover as HTMLImageElement).hidden = true
+      })
+    const { rest, shown } = await pressed(page)
+    expect(shown).toEqual([0, words])
+    late.resolve()
+    await page.locator('main .slide-page').waitFor()
+    await stylesApplied(page)
+    await facesLoaded(page)
+    const there = await laid(page)
+    expect(rest.around[title]?.words).toBe(words)
+    expect(there.around[title]?.words).toBe(words)
+    expect(
+      await page
+        .locator('main .viewer-title > h1')
+        .evaluate((h1) => h1.checkVisibility({ checkOpacity: true })),
+    ).toBe(true)
+    near(rest.around[title]!.at, there.around[title]!.at, 'the title')
+    // Until the slides are there, which never come here.
+    const cover = page.locator('.stage > .opened-cover')
+    expect(await cover.textContent()).toBe(words)
+    await page.context().close()
+  }
 })
 
 test.each([
@@ -476,7 +480,7 @@ const away = (page: Page) =>
   }))
 const nothing = { over: 0, covers: [] }
 
-test('F53-AC4, F53-AC16: Given a cover and a title that the list shows translated, When the slide is pressed, Then the translated cover is what moves, and the title is left to the page', async () => {
+test('F53-AC4, F53-AC16: Given a cover and a title that the list shows translated, When the slide is pressed, Then the translated cover is what moves, and the title is there as the list has it', async () => {
   const page = await list('/', { width: 1280, height: 800 })
   await stay(page)
   await page.route('**/translated.svg', (route) =>
@@ -510,7 +514,7 @@ test('F53-AC4, F53-AC16: Given a cover and a title that the list shows translate
         ]),
       ]
     }),
-  ).toEqual(['', [960, 540], [255, 0, 0, 255], [255, 0, 0, 255]])
+  ).toEqual(['プレゼン 1', [960, 540], [255, 0, 0, 255], [255, 0, 0, 255]])
   await page.context().close()
 })
 

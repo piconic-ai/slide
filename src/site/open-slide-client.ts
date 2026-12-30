@@ -17,7 +17,6 @@ import {
   VERTICAL_MARK,
 } from '../share/slide-marks'
 import { viewerShareText } from '../share/viewer-share-text'
-import { worthAsking } from '../translations/source-language'
 import type { Lang } from './i18n'
 import { isNoted, learnNoted } from './noted-slides-client'
 import { POP, POP_MS, SET } from './springs'
@@ -84,21 +83,18 @@ const roomOf = (
 </div></div></div>`
 
 /**
- * Whether the page of slides that are kept here shows this title translated: one in
- * another language, which the list may show translated already. The picture of its
- * cover then still has the title's own words.
+ * The title in the words that its page begins with, as far as the list knows them: a
+ * translation that is kept (F53-AC18), or those of the author (F53-AC19).
  */
-function isTranslated(face: HTMLElement, title: string, lang: Lang) {
-  const own = face.querySelector<HTMLImageElement>('img[data-cover]')?.alt
-  return worthAsking([own || title], lang)
-}
+const titleOf = (link: HTMLAnchorElement) =>
+  link.dataset.translated ?? link.firstElementChild!.textContent
 
 /**
  * Says on it what the list knows of the slide, and takes away what its page will not
  * have (F53-AC16): one on another site turns its own pages, and one that a community
  * listed has nobody here to share it for.
  */
-function tell(over: HTMLElement, link: HTMLAnchorElement, lang: Lang) {
+function tell(over: HTMLElement, link: HTMLAnchorElement) {
   const { pathname } = new URL(link.href)
   const isHere = ['deck', 'page'].includes(parseSharePath(pathname).kind)
   const isOfAuthor = pathname.startsWith('/@')
@@ -117,15 +113,7 @@ function tell(over: HTMLElement, link: HTMLAnchorElement, lang: Lang) {
   say('.author-event', event)
   if (!isHere) part('.viewer-nav').remove()
   if (!isOfAuthor) part('.viewer-actions').remove()
-  const face = link.firstElementChild as HTMLElement
-  const title = face.textContent
-  // Without a title its address stands for one, in any language (F50-AC98).
-  const isAddress = pathname.split('/')[2] === title
-  const isOwn = !isHere || isAddress || !isTranslated(face, title, lang)
-  // A translation that is kept is on the page from the start (F50-AC285), and one that
-  // is not may take a while (F50-AC111).
-  const words = link.dataset.translated ?? (isOwn ? title : undefined)
-  if (words !== undefined) part('.viewer-title > h1').textContent = words
+  part('.viewer-title > h1').textContent = titleOf(link)
 }
 
 /** The header as the page of a slide has it, to look at only. */
@@ -195,7 +183,7 @@ function draw(link: HTMLAnchorElement): Opening | null {
   over.dataset.colours = link.dataset.colours
   const lang = document.documentElement.lang === 'en' ? 'en' : 'ja'
   over.innerHTML = roomOf(lang)
-  tell(over, link, lang)
+  tell(over, link)
   const header = headerCopy()
   if (header) over.insertBefore(header, over.firstChild)
   const stage = over.querySelector<HTMLElement>('.stage')!
@@ -206,20 +194,14 @@ function draw(link: HTMLAnchorElement): Opening | null {
   return drawn
 }
 
-/** What stands for a cover that is not there: the title, in the words its page has. */
-const standIn = ({ link, face }: Opening) =>
-  link.dataset.translated ?? face.textContent
-
 /** Shows the slide as its cover once the list has it, by its title until then. */
 function dress(opening: Opening) {
-  const { face, over } = opening
+  const { link, face, over } = opening
   if (over.querySelector('.stage canvas')) return
   const picture = pictureOf(face)
   if (picture) over.querySelector('.slide-face')!.appendChild(picture)
   // The letters of a title that nobody sees would be asked for all the same.
-  over.querySelector('.slide-title')!.textContent = picture
-    ? ''
-    : standIn(opening)
+  over.querySelector('.slide-title')!.textContent = picture ? '' : titleOf(link)
 }
 
 /**
@@ -244,7 +226,7 @@ function handOver(opening: Opening) {
   const { link, over } = opening
   const opened: OpenedSlide = {
     path: new URL(link.href).pathname,
-    title: standIn(opening),
+    title: titleOf(link),
     picture: handedOver(over.querySelector('.stage canvas')),
   }
   try {
