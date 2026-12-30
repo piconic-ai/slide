@@ -206,15 +206,20 @@ function draw(link: HTMLAnchorElement): Opening | null {
   return drawn
 }
 
+/** What stands for a cover that is not there: the title, in the words its page has. */
+const standIn = ({ link, face }: Opening) =>
+  link.dataset.translated ?? face.textContent
+
 /** Shows the slide as its cover once the list has it, by its title until then. */
-function dress({ face, over }: Opening) {
+function dress(opening: Opening) {
+  const { face, over } = opening
   if (over.querySelector('.stage canvas')) return
   const picture = pictureOf(face)
   if (picture) over.querySelector('.slide-face')!.appendChild(picture)
   // The letters of a title that nobody sees would be asked for all the same.
   over.querySelector('.slide-title')!.textContent = picture
     ? ''
-    : face.textContent
+    : standIn(opening)
 }
 
 /**
@@ -235,10 +240,11 @@ function handedOver(picture: HTMLCanvasElement | null) {
 }
 
 /** Has the page of the slide show the same until the slides are there. */
-function handOver({ link, face, over }: Opening) {
+function handOver(opening: Opening) {
+  const { link, over } = opening
   const opened: OpenedSlide = {
     path: new URL(link.href).pathname,
-    title: face.textContent,
+    title: standIn(opening),
     picture: handedOver(over.querySelector('.stage canvas')),
   }
   try {

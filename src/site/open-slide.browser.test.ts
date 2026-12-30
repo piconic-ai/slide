@@ -353,7 +353,7 @@ test.each([
   },
 )
 
-test('F53-AC18: Given lists in another language than the titles in them, When a slide is pressed and its page comes late, Then a title whose translation is kept stands at once where that page has it, in the words of the page, and one that nobody had translated is left to the page', async () => {
+test('F53-AC18: Given lists in another language than the titles in them, When a slide is pressed before its cover is there and its page comes late, Then a title whose translation is kept stands at once where that page has it, and in the place of the cover, in the words of the page, and one that nobody had translated is left to the page', async () => {
   const service = { ...env, TRANSLATION_LIMITS: limits } as unknown as Env
   const key = await pageKeyOf({
     sentences: ['もう一度'],
@@ -384,7 +384,14 @@ test('F53-AC18: Given lists in another language than the titles in them, When a 
   await unknown.context().close()
 
   const page = await open(7, 1)
-  const { rest } = await pressed(page)
+  await page
+    .locator('a.slide img[data-cover]')
+    .first()
+    .evaluate((cover) => {
+      ;(cover as HTMLImageElement).hidden = true
+    })
+  const { rest, shown } = await pressed(page)
+  expect(shown).toEqual([0, 'Once more'])
   late.resolve()
   await page.locator('main .slide-page').waitFor()
   await stylesApplied(page)
@@ -393,6 +400,9 @@ test('F53-AC18: Given lists in another language than the titles in them, When a 
   expect(rest.around[title]?.words).toBe('Once more')
   expect(there.around[title]?.words).toBe('Once more')
   near(rest.around[title]!.at, there.around[title]!.at, 'the title')
+  // Until the slides are there, which never come here.
+  const cover = page.locator('.stage > .opened-cover')
+  expect(await cover.textContent()).toBe('Once more')
   await page.context().close()
 })
 
