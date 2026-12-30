@@ -8,7 +8,7 @@ import { deployments } from '../db/schema'
 import { TEST_ORIGIN } from '../publication/test-support'
 import { stylesApplied } from '../test-page-ready'
 import { readingTranslationTests } from './test-reading-translation'
-import { wordsAtOnce } from './test-slides-first'
+import { readOn } from './test-slides-first'
 
 const { db, seedSlides, withReader } = await readingTranslationTests(
   server,
@@ -48,12 +48,10 @@ function observeDescription() {
       if (css.backgroundColor === 'rgb(0, 0, 0)' && css.opacity !== '0')
         paints.push('black')
     }
-    if (p)
-      paints.push(
-        p.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
-          ? (p.textContent ?? '')
-          : 'hidden',
-      )
+    const seen = { checkOpacity: true, checkVisibilityCSS: true }
+    // On a phone its place is not seen before its reader goes on (F03-AC285).
+    if (p?.closest('.slide-about')?.checkVisibility(seen))
+      paints.push(p.checkVisibility(seen) ? (p.textContent ?? '') : 'hidden')
     requestAnimationFrame(tick)
   }
   requestAnimationFrame(tick)
@@ -98,12 +96,12 @@ test.each([390, 1280])(
       await page.clock.install({ time: 0 })
       await page.clock.pauseAt(new Date(60_000))
       await page.addInitScript(observeDescription)
-      await page.addInitScript(wordsAtOnce)
       const gate = await gateText(page)
       const response = await page.goto(url('stars'))
       if (!response) throw new Error('Missing viewer response')
       await stylesApplied(page)
       await expect.poll(() => gate.requests.length).toBe(2)
+      if (width === 390) await readOn(page)
       expect(gate.requests).toContainEqual([description])
       expect(gate.requests).toContainEqual([title])
       const p = page.locator(paragraph)
