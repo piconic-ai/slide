@@ -15,9 +15,6 @@ const TIMED_OUT = 124 // what `timeout` ends with
 const LIST =
   'http://first.example/ubuntu/\tpriority:1\nhttps://second.example/ubuntu/\tpriority:2\n'
 const LAST = LIST.replace('priority:1', 'priority:9')
-// As Playwright 1.64.1 tells it.
-const MISSING =
-  'Missing system dependencies (2):\n  fonts-unifont\n  libpango-1.0-0'
 
 let dir
 beforeEach(() => {
@@ -29,32 +26,33 @@ const read = (name) =>
   existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8') : null
 
 /** Runs the script where fetching ends as told, and gives what it did. */
-function choose({ list = LIST, missing = MISSING, ends = 0 }) {
+function choose({ list = LIST, ends = 0 }) {
   const command = (name, body) => {
     writeFileSync(join(dir, name), `#!/bin/sh\n${body}\n`)
     chmodSync(join(dir, name), 0o755)
   }
-  writeFileSync(join(dir, 'missing.txt'), missing)
-  command(
-    'pnpm',
-    `echo "$@" > "${dir}/asked"; cat "${dir}/missing.txt"; exit 1`,
-  )
   command('sudo', 'exec "$@"')
-  command('timeout', `echo "$@" > "${dir}/fetched"; exit ${ends}`)
+  command(
+    'timeout',
+    `echo "$@" > "${dir}/fetched"; cat "$APT_CONFIG" > "${dir}/config"; exit ${ends}`,
+  )
   if (list !== null) writeFileSync(join(dir, 'list'), list)
   execFileSync('scripts/prefer-fast-mirror.sh', ['webkit', join(dir, 'list')], {
     env: { ...process.env, PATH: `${dir}:${process.env.PATH}` },
     stdio: 'pipe',
   })
-  return { list: read('list'), fetched: read('fetched'), asked: read('asked') }
+  return {
+    list: read('list'),
+    fetched: read('fetched'),
+    config: read('config'),
+  }
 }
 
 test('Given packages that come in time, When they are fetched, Then the mirrors keep their places and nothing is installed', () => {
-  const { list, fetched, asked } = choose({})
+  const { list, fetched, config } = choose({})
   expect(list).toBe(LIST)
-  expect(asked).toContain('install-deps --dry-run webkit')
-  expect(fetched).toContain('--download-only')
-  expect(fetched).toMatch(/ fonts-unifont libpango-1\.0-0\n$/)
+  expect(fetched).toMatch(/^--kill-after=5 40 .*cli\.js install-deps webkit\n$/)
+  expect(config).toBe('APT::Get::Download-Only "true";\n')
 })
 
 test.each([
@@ -76,12 +74,11 @@ test.each([
   ['no list', { list: null }],
   ['an empty list', { list: '' }],
   ['a list without places', { list: 'http://first.example/ubuntu/\n' }],
-  ['no package that is missing', { missing: '' }],
 ])(
   'Given %s, When the script runs, Then it fetches nothing, changes nothing and does not fail',
   (_name, given) => {
     const did = choose({ ...given, ends: TIMED_OUT })
     expect(did.fetched).toBeNull()
-    expect(did.list).toBe(given.list === undefined ? LIST : given.list)
+    expect(did.list).toBe(given.list)
   },
 )
