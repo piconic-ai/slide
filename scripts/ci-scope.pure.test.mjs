@@ -7,7 +7,7 @@ test.each([
   '.agents/skills/dev-loop/SKILL.md',
   'README.md',
 ])('Given only the document %s changed, Then nothing is needed', (path) => {
-  expect(ciScope([path])).toEqual({ code: false, viewer: false })
+  expect(ciScope([path])).toEqual({ code: false, engines: false })
 })
 
 test.each([
@@ -16,44 +16,42 @@ test.each([
   'docs/dev/picture.png',
   'src/articles/store.ts',
   'src/articles/notes.md',
-  'src/communities/community-page.tsx',
-  'src/profile/profile-page.tsx',
-  'src/routes/settings/index.get.ts',
-  'src/shared/x.ts',
+  'src/share/viewer.tsx',
+  'src/share/viewer.browser.test.ts',
+  'src/offline/日本語.ts',
+  'src/test-platform.ts',
+  'components/ViewerNotes.tsx',
+  'public/tokens.css',
   'migrations/0001_a.sql',
+  'scripts/upload.mjs',
+  '.oxlintrc.jsonc',
   '.github/workflows/tagpr.yml',
 ])('Given %s changed, Then the tests run, on Chromium only', (path) => {
-  expect(ciScope([path])).toEqual({ code: true, viewer: false })
+  expect(ciScope([path])).toEqual({ code: true, engines: false })
 })
 
 test.each([
-  'src/share/viewer.tsx',
-  'src/offline/日本語.ts',
-  'src/communities/external-viewer.ts',
-  'src/articles/viewer-article.tsx',
-  'src/articles/article-page-navigation-client.ts',
-  'src/profile/picture-client.ts',
-  'src/profile/fixtures/photo.webp',
-  'src/routes/[...rest].get.ts',
-  'src/routes/api/sticky-notes/[handle]/[slug].get.ts',
-  'src/test-open-browser.ts',
-  'components/ViewerNotes.tsx',
-  'components/ui/button/index.tsx',
-  'public/tokens.css',
   'package.json',
   'pnpm-lock.yaml',
+  'vitest.config.ts',
   'vite.offline.config.ts',
   '.github/workflows/ci.yml',
   'scripts/ci-scope.mjs',
   'scripts/prefer-fast-mirror.sh',
+  'scripts/quarantine.mjs',
+  'src/test-open-browser.ts',
 ])('Given %s changed, Then Firefox and WebKit run as well', (path) => {
-  expect(ciScope([path])).toEqual({ code: true, viewer: true })
+  expect(ciScope([path])).toEqual({ code: true, engines: true })
 })
 
-test('Given a document and one viewer file changed, Then the one file decides', () => {
-  expect(ciScope(['README.md', 'src/share/viewer.tsx'])).toEqual({
+test('Given the pull request of a release, which changes the changelog alone, Then Firefox and WebKit run', () => {
+  expect(ciScope(['CHANGELOG.md'])).toEqual({ code: false, engines: true })
+})
+
+test('Given a viewer file and a dependency changed, Then the dependency decides', () => {
+  expect(ciScope(['src/share/viewer.tsx', 'pnpm-lock.yaml'])).toEqual({
     code: true,
-    viewer: true,
+    engines: true,
   })
 })
 

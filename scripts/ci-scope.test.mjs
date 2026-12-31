@@ -1,7 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { ciScope } from './ci-scope.mjs'
 
 const workflow = readFileSync(
   new URL('../.github/workflows/ci.yml', import.meta.url),
@@ -11,12 +10,11 @@ const workflow = readFileSync(
 const run = (input) =>
   spawnSync('node', ['scripts/ci-scope-run.mjs'], { input, encoding: 'utf8' })
 
-test('Given the tests that CI runs on Firefox and WebKit, Then each exists and a change to it runs them', () => {
+test('Given the tests that CI runs on Firefox and WebKit, Then each exists', () => {
   const files = workflow.match(/\S+\.browser\.test\.ts/g) ?? []
   expect(files.length).toBeGreaterThan(0)
   for (const file of files) {
     expect(existsSync(new URL(`../${file}`, import.meta.url)), file).toBe(true)
-    expect(ciScope([file]).viewer, file).toBe(true)
   }
 })
 
@@ -31,7 +29,7 @@ test('Given the shards of the non-pure tests, Then the matrix, the split and the
 
 test('Given changed paths on stdin, When the command runs, Then it prints the job outputs', () => {
   const result = run('README.md\nsrc/articles/store.ts\n')
-  expect(result.stdout).toBe('code=true\nviewer=false\n')
+  expect(result.stdout).toBe('code=true\nengines=false\n')
   expect(result.status).toBe(0)
 })
 
