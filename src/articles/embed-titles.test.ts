@@ -3,6 +3,8 @@ import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import server from '../app/routes'
 import { deployments } from '../db/schema'
+import { renameHandle } from '../handles/store'
+import type { Handle } from '../share/handle'
 import { applyMigrations } from '../db/test-migrations'
 import {
   INVITED_ID,
@@ -74,16 +76,18 @@ async function opened(headers: Record<string, string>, on = env) {
   const embed = /<div class="article-embed"[\s\S]*?<\/div>/.exec(html)![0]
   const caption = /<p class="article-embed-caption">(.*?)<\/p>/.exec(embed)![1]!
   const mark = /<div[^>]*data-translation-mark[^>]*>\s*<button[^>]*>/.exec(html)
+  const asked =
+    / data-translation-handle="([^"]*)" data-translation-slug="other"/.exec(
+      embed,
+    )?.[1]
   return {
     caption: caption.replace(/<[^>]*>/g, ''),
     own: /<span class="article-embed-title" data-own-words="([^"]*)"/.exec(
       caption,
     )?.[1],
     label: / aria-label="([^"]*)"/.exec(embed)![1],
-    asks:
-      embed.includes(
-        ' data-translation-handle="reader" data-translation-slug="other"',
-      ) && html.includes('EmbedTitles_article'),
+    // Nobody asks without the part of the page that does.
+    asksOf: html.includes('EmbedTitles_article') ? asked : undefined,
     isMarked: !!mark && !/ (?:hidden|disabled|data-idle)/.test(mark[0]),
   }
 }
@@ -92,7 +96,7 @@ const asItIs = {
   caption: '“別の話” by @reader, page 2',
   own: undefined,
   label: 'Open page 2 of “別の話” by @reader',
-  asks: false,
+  asksOf: undefined,
   isMarked: false,
 }
 
@@ -111,13 +115,16 @@ async function keepTitle(
 }
 
 test('F50-AC320: Given an article with a page of other slides, When it is opened in English before and after somebody has seen their title in it, Then the browser is to ask for the title, and has it from the start afterwards', async () => {
-  expect(await opened(inEnglish)).toEqual({ ...asItIs, asks: true })
+  expect(await opened(inEnglish)).toEqual({
+    ...asItIs,
+    asksOf: 'reader',
+  })
   await keepTitle()
   expect(await opened(inEnglish)).toEqual({
     caption: '“Another &lt;talk&gt;” by @reader, page 2',
     own: '別の話',
     label: 'Open page 2 of “Another &lt;talk&gt;” by @reader',
-    asks: false,
+    asksOf: undefined,
     isMarked: true,
   })
 })
@@ -143,8 +150,15 @@ test('F50-AC320: Given a title in English that is kept in Japanese, When the art
   expect(await opened({})).toMatchObject({
     caption: '@readerさんの『Circuits』2 ページ',
     own: undefined,
-    asks: false,
+    asksOf: undefined,
   })
+})
+
+test('F50-AC320, F30-AC7: Given such an article, When an operator has changed the handle of the author of the other slides, Then their title is asked for under the new one', async () => {
+  const owner = { kind: 'person', id: INVITED_ID } as const
+  const to = 'reader-new' as Handle
+  expect(await renameHandle(db, { owner, to, now: 1000 })).toBe('renamed')
+  expect((await opened(inEnglish)).asksOf).toBe('reader-new')
 })
 
 test('F50-AC320, F26-AC19: Given slides without a title, When the article is opened in English, Then their address stands for it, and nothing is asked for', async () => {
