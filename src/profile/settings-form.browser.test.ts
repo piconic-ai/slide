@@ -2,7 +2,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import { applyMigrations } from '../db/test-migrations'
-import { profiles } from '../db/schema'
+import { profileLinks, profiles } from '../db/schema'
 import { openPage } from '../drops/test-browser'
 import { signIn, testEnv } from '../publication/test-support'
 import { openTestBrowser } from '../test-open-browser'
@@ -70,7 +70,7 @@ test('F28-AC36: Given a multiline bio, When an owner opens settings and submits 
   }
 })
 
-test('F28-AC129: Given a saved profile, When an owner writes in one line, unticks Gravatar in another and chooses a picture, Then each line says that it is not saved, no picture is sent before that, and one press saves both', async () => {
+test('F28-AC129: Given a saved profile, When an owner writes in two lines, unticks Gravatar in another and chooses a picture, Then each line says that it is not saved, no picture is sent before that, the tick can be given up, and one press saves the rest', async () => {
   await db.update(profiles).set({ name: 'Yuzu', bio: 'Old', use_gravatar: 1 })
   const browser = await openTestBrowser()
   const context = await browser.newContext({
@@ -97,9 +97,16 @@ test('F28-AC129: Given a saved profile, When an owner writes in one line, untick
     await line('bio').locator('summary').click()
     // It is ready to be written in, with nothing else pressed.
     await page.keyboard.type(' and new')
-    await line('picture').locator('summary').click()
+    await line('links').locator('summary').click()
     expect(await line('bio').getAttribute('open')).toBe(null)
-    expect(await says('bio')).toBe('Not saved')
+    await page.keyboard.type('https://github.com/yuzu')
+    await page.keyboard.press('Tab')
+    await page.keyboard.type('https://bsky.app/profile/yuzu')
+    await line('picture').locator('summary').click()
+    expect([await says('bio'), await says('links')]).toEqual([
+      'Not saved',
+      'Not saved',
+    ])
     await page.getByLabel('Use my Gravatar picture').click()
 
     await page.getByLabel('Choose an image').setInputFiles({
@@ -117,9 +124,11 @@ test('F28-AC129: Given a saved profile, When an owner writes in one line, untick
     )
     expect(pictures).toEqual([])
 
-    if ((await line('picture').getAttribute('open')) !== null)
-      await line('picture').locator('summary').click()
-    expect(await says('picture')).toContain('Not saved')
+    // It is told where the page is held up first: in the line of the picture itself.
+    expect(await line('picture').getAttribute('open')).not.toBe(null)
+    await line('picture').getByRole('button', { name: 'Cancel' }).click()
+    expect(await line('picture').getAttribute('open')).toBe(null)
+    expect(await says('picture')).not.toContain('Not saved')
     await line('name').locator('summary').click()
     const saved = page.waitForResponse(
       (r) =>
@@ -131,8 +140,13 @@ test('F28-AC129: Given a saved profile, When an owner writes in one line, untick
     expect(await db.select().from(profiles).get()).toMatchObject({
       name: 'Yuzu',
       bio: 'Old and new',
-      use_gravatar: 0,
+      use_gravatar: 1,
     })
+    const links = await db.select().from(profileLinks)
+    expect(links.map(({ url }) => url)).toEqual([
+      'https://github.com/yuzu',
+      'https://bsky.app/profile/yuzu',
+    ])
   } finally {
     await browser.close()
   }

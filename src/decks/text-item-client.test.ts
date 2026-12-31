@@ -38,7 +38,7 @@ function setup(ids = ['deck-title'], about: Partial<FakeField> = {}) {
   const summary = new FakeElement()
   const giveUp = new FakeElement()
   const note = new FakeElement()
-  const wrong = new FakeElement()
+  const wrong = Object.assign(new FakeElement(), { remove: vi.fn() })
   const button = (dataset: object) =>
     Object.assign(new FakeElement(), { dataset })
   const page = new FakeElement()
@@ -237,7 +237,7 @@ test('F28-AC129: Given a refused form that comes back with what was typed, When 
   v.press(v.giveUp)
   expect(v.second.value).toBe('Kept')
   expect(v.second.removeAttribute).toHaveBeenCalledWith('aria-invalid')
-  expect(v.wrong.hidden).toBe(true)
+  expect(v.wrong.remove).toHaveBeenCalled()
   expect(v.told.at(-1)).toBe(true)
 })
 

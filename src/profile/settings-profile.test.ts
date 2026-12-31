@@ -380,24 +380,47 @@ test.each([
   },
 )
 
-test('F28-AC129: Given a saved profile, When a form with one thing wrong is refused, Then every line still says what is saved, and only the fields that differ know it', async () => {
+test('F28-AC129: Given a saved profile, When a form with one thing wrong is refused, Then every line still says what is saved, only the fields that differ know it, and the line to mend is open', async () => {
   await save(full)
   const page = await (
     await save([
-      ['name', ''],
+      ['name', 'Kenta Demo'],
       ['bio', 'Written anew'],
       ['location', 'Tokyo'],
+      ['link', 'http://example.com'],
+      ['gravatar', '0'],
     ])
   ).text()
   const rows = profileRows(page)
-  expect(rows.slice(1, 4).map((row) => row.value)).toEqual([
+  expect(rows.filter((row) => row.open).map((row) => row.id)).toEqual(['links'])
+  expect(rows.slice(1).map((row) => row.value)).toEqual([
     'Kenta Demo',
     'I write slides.',
     'Tokyo',
+    'example.com/me',
+    'bsky.app/profile/kenta、github.com/kenta',
   ])
-  expect(page).toMatch(/<input[^>]*data-saved="Kenta Demo"[^>]*name="name"/)
+  expect(page).toMatch(
+    /<input[^>]*data-saved="https:\/\/example.com\/me"[^>]*name="website"/,
+  )
+  const [tick] = /<input[^>]*id="profile-gravatar"[^>]*>/.exec(page)!
+  expect(tick).toContain('data-saved="on"')
+  expect(tick).not.toContain('checked')
   expect(page).toMatch(
     /<textarea[^>]*data-saved="I write slides."[^>]*name="bio"[^>]*>\s*Written anew/,
   )
-  expect(page).not.toMatch(/data-saved="Tokyo"/)
+  expect(page).not.toMatch(/data-saved="(Tokyo|Kenta Demo)"/)
+})
+
+test('F28-AC129: Given a bio of two lines, When a refused form sends it as a browser writes the ends of lines, Then it is not taken for another', async () => {
+  await save([...full, ['bio', 'One\r\nTwo']])
+  await db.update(profiles).set({ bio: 'One\nTwo' })
+  const page = await (
+    await save([
+      ['name', ''],
+      ['bio', 'One\r\nTwo'],
+    ])
+  ).text()
+  const [bio] = /<textarea[^>]*name="bio"[^>]*>/.exec(page)!
+  expect(bio).not.toContain('data-saved')
 })

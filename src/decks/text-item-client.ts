@@ -98,10 +98,8 @@ export function bindTextItem(
     'click',
     () => {
       inputs.forEach(restore)
-      for (const id of fields) {
-        const error = item.querySelector<HTMLElement>(`#${id}-error`)
-        if (error) error.hidden = true
-      }
+      // Its field goes on naming it, and one that is only hidden would be read out.
+      for (const id of fields) item.querySelector(`#${id}-error`)?.remove()
       // What follows the field hears of it as of anything typed.
       for (const input of inputs)
         input.dispatchEvent(new Event('input', { bubbles: true }))
