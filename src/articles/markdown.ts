@@ -247,6 +247,15 @@ export function hasArticleFrames(html: string): boolean {
   )
 }
 
+/** The titles of the other slides whose pages an article shows. */
+export const otherTitles = (html: string): string[] =>
+  Array.from(
+    html.matchAll(
+      /<span class="deck-cover-name" aria-hidden="true">([^<]*) · [1-9]\d{0,3}<\/span><img data-cover /g,
+    ),
+    ([, title]) => title!,
+  )
+
 parser.renderer.rules.article_embed = (tokens, index) => {
   const { ref, embed, lang } = tokens[index]!.meta as EmbedMeta
   return embedHtml(ref, embed, lang)

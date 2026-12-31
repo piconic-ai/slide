@@ -37,13 +37,16 @@ export const viewerArticleSection = (
 ) => {
   if (article === null || article.html.trim() === '') return ''
   const marked = markedArticleHtml(article, lang, caps)
+  const isPublished = article.status === 'published'
   return (
     <section
       class="viewer-article"
       data-viewer-article=""
+      // The pages of other slides may be in the reader's language (F50-AC296).
+      data-translates-pages={isPublished && caps ? '' : undefined}
       aria-label={text[lang].label}
     >
-      {article.status === 'draft' && (
+      {!isPublished && (
         <div class="viewer-article-head">
           <StatusChip state="draft">{text[lang].draft}</StatusChip>
         </div>
@@ -57,7 +60,7 @@ export const viewerArticleSection = (
       {article.html.includes(' data-article-jump="') && (
         <ArticlePageNavigation __instanceId="ArticlePageNavigation_article" />
       )}
-      {article.status === 'published' && hasArticleFrames(article.html) && (
+      {isPublished && hasArticleFrames(article.html) && (
         <ArticlePageFrames __instanceId="ArticlePageFrames_article" />
       )}
     </section>

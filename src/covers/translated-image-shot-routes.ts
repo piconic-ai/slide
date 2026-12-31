@@ -10,7 +10,7 @@ import {
 } from '../translations/limits'
 import { withLocalCoverCache } from './translated-cover-dev-routes'
 import {
-  translatedCoverShotBudgetKey,
+  checkTranslatedImageShotRange,
   translatedImageHeaders,
   translatedImageShotKey,
   translatedImageShotResponse,
@@ -18,6 +18,7 @@ import {
   parseTranslatedCoverUrl,
   parseTranslatedImageShotPath,
   readTranslatedImageShotMemo,
+  translatedShotBudgetKey,
 } from './translated-image-shot'
 import {
   translatedImageShotEligibility,
@@ -41,7 +42,6 @@ import {
   translateShotTexts,
 } from './translated-shot-routes'
 
-type Cover = Extract<ShotTarget, { kind: 'cover' }>
 type Key = Awaited<ReturnType<typeof translatedImageShotKey>>
 type WaitUntil = (work: Promise<unknown>) => void
 type Result =
@@ -84,14 +84,18 @@ function executionContext(c: CoverContext) {
   }
 }
 
-async function stillEligible(db: D1Database, target: Cover, owner: string) {
+async function stillEligible(
+  db: D1Database,
+  target: ShotTarget,
+  owner: string,
+) {
   const current = await translatedImageShotEligibility(db, target)
   return current.eligibility === 'eligible' && current.ownerUserId === owner
 }
 
 async function capture(
   env: Env,
-  target: Cover,
+  target: ShotTarget,
   language: Lang,
   limits: TranslationLimitsOn,
   {
@@ -149,16 +153,15 @@ type Version = (
     Readonly<{ answer: (image: Response) => Response }>
 >
 
-/** The translated cover that a path names. */
+/** The translated cover that a path names, or one page of the slides (F50-AC296). */
 export async function answerTranslatedCoverPath(
   c: CoverContext,
 ): Promise<Response> {
   // Parse the raw pathname so escaped spellings never reach the lookup.
   const path = new URL(c.req.url).pathname
   const parsed = parseTranslatedImageShotPath(path)
-  if (parsed?.target.kind !== 'cover') return forReader(translatedMissing())
-  const { deploymentId } = parsed.target
-  return answerTranslatedCover(c, { deploymentId, language: parsed.language })
+  if (!parsed) return forReader(translatedMissing())
+  return answerTranslatedCover(c, parsed)
 }
 
 export const answerTranslatedCover = async (
@@ -167,14 +170,14 @@ export const answerTranslatedCover = async (
 
 async function translatedCover(
   c: CoverContext,
-  asked: Readonly<{ deploymentId: string; language: Lang }>,
+  asked: Readonly<{ target: ShotTarget; language: Lang }>,
   versionOf?: Version,
 ): Promise<Response> {
   const flag: string = c.env.TRANSLATED_COVER_SHOTS
   if (flag !== 'on') return translatedMissing()
-  const target: Cover = {
-    kind: 'cover',
-    deploymentId: asked.deploymentId.toLowerCase(),
+  const target = {
+    ...asked.target,
+    deploymentId: asked.target.deploymentId.toLowerCase(),
   }
   const limits = parseTranslationLimits(c.env.TRANSLATION_LIMITS)
   if (limits.kind === 'off') return translatedMissing()
@@ -242,11 +245,7 @@ async function translatedReaderResponse(
   const body = await shot.text()
   if (type === 'application/json') {
     const memo = readTranslatedImageShotMemo(body, Date.now(), key.language)
-    if (
-      memo &&
-      memo.kind !== 'total' &&
-      shot.status === (memo.kind === 'unavailable' ? 503 : 200)
-    )
+    if (memo && shot.status === (memo.kind === 'unavailable' ? 503 : 200))
       return new Response(null, memo.reader)
   }
   if (
@@ -280,7 +279,7 @@ export async function takeTranslatedCoverShot(
 
 async function captureOnMiss(
   env: Env,
-  target: Cover,
+  target: ShotTarget,
   key: Key,
   limits: TranslationLimitsOn,
   waitUntil: WaitUntil,
@@ -296,8 +295,12 @@ async function captureOnMiss(
   })
   if (!(await hasShotBudget(env.DB, minimum)))
     return internalAnswer(key, { kind: 'budget-limit' })
-  const { success } = await env.TRANSLATED_COVER_SHOT_RATE_LIMITER.limit({
-    key: translatedCoverShotBudgetKey(target.deploymentId, key.language),
+  const limiter =
+    target.kind === 'cover'
+      ? env.TRANSLATED_COVER_SHOT_RATE_LIMITER
+      : env.TRANSLATED_PAGE_SHOT_RATE_LIMITER
+  const { success } = await limiter.limit({
+    key: translatedShotBudgetKey(target, key.language),
   })
   if (!success) return internalAnswer(key, { kind: 'rate-limit' })
 
@@ -311,5 +314,10 @@ async function captureOnMiss(
   )
   const allowed = await stillEligible(env.DB, target, ownerUserId)
   if (!allowed || shot.kind === 'revoked') return translatedMissing()
-  return internalAnswer(key, translatedImageShotResult(shot.result))
+  const { result } = shot
+  return internalAnswer(
+    key,
+    checkTranslatedImageShotRange(target, result.total ?? null) ??
+      translatedImageShotResult(result),
+  )
 }

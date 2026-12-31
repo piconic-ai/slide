@@ -1,10 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { watchTranslatedImages } from './translated-image-client'
+import { COVER, watchTranslatedImages } from './translated-image-client'
 
 const cover = '/covers/12345678-1234-4123-8123-123456789abc.jpg'
 const english = cover.replace('/covers/', '/covers/en/')
-const selector =
-  ':is(.slide-face, .deck-cover) > img[data-cover]:not(.article-text *)'
 
 function setup(lang: string) {
   vi.useFakeTimers()
@@ -16,7 +14,7 @@ function setup(lang: string) {
     naturalWidth: 100,
     parentElement: { dataset: {} },
     after: vi.fn(),
-    matches: (query: string) => query === selector,
+    matches: (query: string) => query === COVER,
     closest: (query: string) =>
       query === '[hidden]' && ancestor.hidden ? ancestor : null,
     getAttribute: (name: string) => (name === 'src' ? cover : null),

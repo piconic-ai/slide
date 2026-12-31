@@ -79,8 +79,6 @@ test('F50-AC244 Given covers and pages, When keyed, Then languages, deployments 
   const keys = await Promise.all(
     targets.map((t) => translatedImageShotKey(t, 'en')),
   )
-  expect(keys[0].totalUrl).toBe(keys[1].totalUrl)
-  expect(keys[0].totalUrl).not.toBe(keys[3].totalUrl)
   for (const [i, key] of keys.entries()) {
     expect(parseShotUrl(key.url)).toBeNull()
     expect(new URL(key.url).pathname).toBe(`/${key.tag}`)
@@ -103,8 +101,7 @@ test('F50-AC245 Given changed versions or shifted separators, When revalidating,
     await translatedImageShotKey(cover, 'en', version, 'e2'),
   )
   const revised = await translatedImageShotKey(cover, 'en', undefined, 'e10')
-  expect(revised.totalUrl).not.toBe(current.totalUrl)
-  expect(new URL(revised.totalUrl).pathname).toBe(`/en/total/${id}/rev-e10/`)
+  expect(revised.url).not.toBe(current.url)
   expect(current.tag).toMatch(/\/([a-f0-9]{64})\/rev-e2\/$/)
   expect(matchesIfNoneMatch(current.etag, current.tag)).toBe(true)
   const keys = [
@@ -153,7 +150,7 @@ test.each([
   'too-many',
   'out-of-range',
 ] as const)(
-  'F50-AC250 Given %s, When confirmed, Then a private decision survives one day as internal 200 JSON',
+  'F50-AC297 Given %s, When confirmed, Then a private decision survives one day as internal 200 JSON',
   async (reason) => {
     const key = await translatedImageShotKey(page(3), 'en')
     const result =
@@ -180,29 +177,20 @@ test.each([
   },
 )
 
-test('F50-AC250 Given a cached total, When checking before launch, Then only later pages are excluded', () => {
-  const value = { kind: 'total', total: 2 } as const
-  const { body, headers } = translatedImageShotMemo(value, 0, id, 'en')
-  expect(headers['Cache-Tag']).toBe(`deployment-${id}`)
-  expect(readTranslatedImageShotMemo(body, 31535999999, 'en')).toEqual(value)
-  expect(readTranslatedImageShotMemo(body, 31536000000, 'en')).toBeNull()
+test('F50-AC297 Given how many pages the slides said they have, When a page is checked against it, Then only later pages are excluded', () => {
   expect(checkTranslatedImageShotRange(page(3), 2)?.reason).toBe('out-of-range')
   expect(checkTranslatedImageShotRange(page(2), 2)).toBeNull()
   expect(checkTranslatedImageShotRange(page(3), null)).toBeNull()
   expect(checkTranslatedImageShotRange(cover, 2)).toBeNull()
 })
 
-test('F50-AC250 Given malformed or future records, When read, Then all are misses', () => {
-  const future = translatedImageShotMemo(
-    { kind: 'total', total: 2 },
-    1,
-    id,
-    'en',
-  ).body
+test('F50-AC297 Given malformed or future records, When read, Then all are misses', () => {
+  const value = { kind: 'unavailable', reason: 'failed' } as const
+  const future = translatedImageShotMemo(value, 1, id, 'en').body
   for (const body of ['', '{', 'null', '{}', future])
     expect(readTranslatedImageShotMemo(body, 0, 'en')).toBeNull()
   for (const value of [
-    ...[0, -1, 1.5, '2', 10000].map((total) => ({ kind: 'total', total })),
+    { kind: 'total', total: 2 },
     { kind: 'not-needed', reason: 'timeout' },
     { kind: 'unavailable', reason: 'limit' },
     { kind: 'unavailable' },
@@ -214,9 +202,9 @@ test('F50-AC250 Given malformed or future records, When read, Then all are misse
 })
 
 test.each([-1, 0.5, '0'])(
-  'F50-AC250 Given invalid savedMs %s, When reading a total, Then the memo is ignored',
+  'F50-AC297 Given invalid savedMs %s, When reading a decision, Then the memo is ignored',
   (savedMs) => {
-    const value = { kind: 'total', total: 2 }
+    const value = { kind: 'not-needed', reason: 'no-text' }
     const body = JSON.stringify({ language: 'en', value, savedMs })
     expect(readTranslatedImageShotMemo(body, 1, 'en')).toBeNull()
   },

@@ -17,6 +17,7 @@ import { getPlatformProxy } from '../test-platform'
 import { resolveEmbeds } from './embed-store'
 import { embeddedPages, renderArticle } from './markdown'
 import { keepArticle } from './store'
+import { viewerArticleSection } from './viewer-article'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const env = testEnv(platform.env)
@@ -109,7 +110,7 @@ test('F26-AC115: Given a draft under public slides, When its author opens them, 
   expect(article).not.toMatch(/data-article-frame|ArticlePageFrames/)
 })
 
-test('F26-AC122, F50-AC235: Given only a different public deck, When a reader opens the article, Then the image links to its page without mounting frames', async () => {
+test('F26-AC122, F50-AC296: Given only a different public deck, When a reader opens the article, Then the image links to its page without mounting frames', async () => {
   const other = await seedPublic(db, 'other', 2, 'Other')
   await keepArticle(db, {
     deckId: 'talk',
@@ -156,4 +157,15 @@ test('F50-AC212, F26-AC123: Given a published version, When replaced and withdra
   expect(await response.text()).not.toMatch(
     /data-article-frame|ArticlePageFrames/,
   )
+})
+
+test('F50-AC296: Given an article that is published or a draft, and may be translated or not, When it is drawn, Then only a published one that may be has its pages in the language of the reader', () => {
+  const caps = { maxSentences: 9, maxSentenceChars: 99, maxTotalChars: 99 }
+  // Its own words are in the language of the reader already.
+  const html = '<p>Look at this</p>'
+  const says = (...drawn: Parameters<typeof viewerArticleSection>) =>
+    String(viewerArticleSection(...drawn)).includes(' data-translates-pages=""')
+  expect(says({ status: 'published', html }, 'en', caps)).toBe(true)
+  expect(says({ status: 'draft', html }, 'en', caps)).toBe(false)
+  expect(says({ status: 'published', html }, 'en', null)).toBe(false)
 })

@@ -31,6 +31,7 @@ import {
   READING_TRANSLATION_REQUEST_EVENT,
   READING_TRANSLATION_STATE_EVENT,
   READING_TRANSLATION_SYNC_EVENT,
+  TRANSLATED_PAGE_EVENT,
   TRANSLATION_ORIGINAL_EVENT,
   TRANSLATION_SHOWN_EVENT,
 } from '../src/share/viewer-translation-events'
@@ -121,13 +122,14 @@ export function ViewerTranslation(props: {
     let resumable: NoticeText[] = []
     let textShown = false
     let framesShown = false
+    let picturesShown = false
     let readingShown = false
     const updateNotice = () => {
       const current = choice.read()
       const notice = viewerTranslationNotice(
         current,
         main,
-        textShown || framesShown || readingShown,
+        textShown || framesShown || picturesShown || readingShown,
         pending,
       )
       const next = nextTranslationMark(mark(), {
@@ -158,6 +160,17 @@ export function ViewerTranslation(props: {
       setWaiting(value)
       updateNotice()
     }
+    const showPicture = () => {
+      picturesShown = true
+      choice.dispatch({ kind: 'shown' })
+      updateNotice()
+    }
+    viewer.addEventListener(TRANSLATED_PAGE_EVENT, showPicture, {
+      signal: listeners.signal,
+    })
+    // One may have been there before this part of the page was at work.
+    if (viewer.querySelector('.viewer-article img[data-cover] + img'))
+      showPicture()
     // A second 'shown' need not change the shared choice.
     const textChoice = {
       ...choice,
@@ -205,6 +218,7 @@ export function ViewerTranslation(props: {
       if (!choiceAllowsTranslation(state)) {
         textShown = false
         framesShown = false
+        picturesShown = false
         updateNotice()
         readingShown = false
         readingControls?.stop()

@@ -15,7 +15,7 @@ export type TranslatedImageShotEligibility =
 export async function translatedImageShotEligibility(
   db: D1Database,
   // The caller has already normalized deploymentId to lowercase.
-  target: Extract<ShotTarget, { kind: 'cover' }>,
+  target: ShotTarget,
 ): Promise<TranslatedImageShotEligibility> {
   const row = await drizzle(db)
     .select({
@@ -32,7 +32,9 @@ export async function translatedImageShotEligibility(
     )
     .where(and(eq(deployments.id, target.deploymentId), notHidden))
     .get()
-  if (!row || row.coverPath !== null) return { eligibility: 'not-found' }
+  // A picture of the author's own stands for the cover, but for no page.
+  if (!row || (target.kind === 'cover' && row.coverPath !== null))
+    return { eligibility: 'not-found' }
   if (row.stoppedTranslation !== null) return { eligibility: 'denied' }
   return {
     eligibility: 'eligible',

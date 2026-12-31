@@ -59,11 +59,13 @@ test('REL-AC1: Given the checked-in Worker configuration, When it is read, Then 
     CONTENT_RATE_LIMITER: [6000000, 60],
     PAGE_SHOT_RATE_LIMITER: [6, 60],
     TRANSLATED_COVER_SHOT_RATE_LIMITER: [1, 60],
+    TRANSLATED_PAGE_SHOT_RATE_LIMITER: [6, 60],
     TRANSLATION_STREAM_RATE_LIMITER: [30, 60],
   })
   const rates = bindingsOf('rate-limit')
   expect(rates.PAGE_SHOT_RATE_LIMITER.namespace).toBe('1006')
   expect(rates.TRANSLATED_COVER_SHOT_RATE_LIMITER.namespace).toBe('1007')
+  expect(rates.TRANSLATED_PAGE_SHOT_RATE_LIMITER.namespace).toBe('1010')
   expect(rates.TRANSLATION_STREAM_RATE_LIMITER.namespace).toBe('1009')
   const namespaces = Object.values(rates).map((rate) => rate.namespace)
   expect(new Set(namespaces).size).toBe(namespaces.length)
