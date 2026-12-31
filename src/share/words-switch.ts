@@ -7,12 +7,13 @@ export const WORDS_SWITCH: Readonly<Record<Lang, string>> = {
 }
 
 /**
- * Whatever is in the language of the reader on a page of another: titles, covers that
- * came with the page, and those that were laid over others. While any of it is seen,
- * there is a way back to the page's own words (F50-AC302).
+ * Whatever is in the language of the reader on a page of another: titles, names, covers
+ * that came with the page, and those that were laid over others. While any of it is
+ * seen, there is a way back to the page's own words (F50-AC302, F50-AC312).
  */
 export const IN_READERS_LANGUAGE = `:is(
   [data-title-translated],
+  [data-own-words],
   img[data-cover]:is([src*='/ja/'], [src*='/en/']):not([src^='http']),
   img[data-cover] + img:not([data-preview-image])
 )`

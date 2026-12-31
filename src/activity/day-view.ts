@@ -7,6 +7,7 @@ import { profilePath } from '../share/path'
 import { LANGS, type Lang } from '../site/i18n'
 import { firstEventOf, type ListedSlide } from '../site/listed-slide'
 import { type KeptSlides, inLanguage } from '../site/shown-slide'
+import { type KeptWords, shownWords } from '../translations/shown-words'
 import { groupKey, notePath, type ListNote } from '../sticky-notes/list'
 import { TO_NOTES } from '../sticky-notes/notes-tab'
 import type { Day, DaySlide, Followed } from './activity'
@@ -64,7 +65,13 @@ export const dayViewSchema = z.strictObject({
     day: z.string(),
     after: z.string(),
   }),
-  place: z.strictObject({ name: z.string(), href: z.string() }).nullable(),
+  place: z
+    .strictObject({
+      name: z.string(),
+      original: z.string().optional(),
+      href: z.string(),
+    })
+    .nullable(),
   slides: z.array(
     z.strictObject({
       key: z.string(),
@@ -77,6 +84,8 @@ export const dayViewSchema = z.strictObject({
     z.strictObject({
       kind: z.enum(['person', 'community']),
       name: z.string(),
+      /** What a community is called itself, where its reader is shown another name. */
+      original: z.string().optional(),
       href: z.string(),
       picture: z.string().nullable(),
     }),
@@ -124,7 +133,11 @@ const firstPage = (notes: readonly ListNote[]) => {
 type Events = ReadonlyMap<string, PresentedAt>
 
 /** What is known of the slides besides the day. */
-type Known = Readonly<{ presentedAt: Events; kept?: KeptSlides }>
+type Known = Readonly<{
+  presentedAt: Events
+  kept?: KeptSlides
+  words?: KeptWords
+}>
 
 /** The slides that the covers of a day are of. */
 export const slidesOn = (day: Day): ListedSlide[] =>
@@ -198,9 +211,19 @@ function slideView(
   }
 }
 
-const followView = ({ kind, name, handle, picture }: Followed) => ({
+/** A name as the reader is shown it. */
+const named = (name: string, words: KeptWords | undefined) => {
+  const { text, original } = shownWords(name, words)
+  return { name: text, ...(original !== undefined && { original }) }
+}
+
+const followView = (
+  { kind, name, handle, picture }: Followed,
+  words: KeptWords | undefined,
+) => ({
   kind,
-  name,
+  // People are called what they call themselves.
+  ...(kind === 'community' ? named(name, words) : { name }),
   href: profilePath(handle),
   picture,
 })
@@ -225,8 +248,11 @@ export function dayView(
   return {
     key: day.key,
     date: dayParts(lang, Date.parse(day.key + 'T12:00:00+09:00'), now),
-    place: place && { name: place.name, href: eventPagePath(place.url) },
+    place: place && {
+      ...named(place.name, known.words),
+      href: eventPagePath(place.url),
+    },
     slides: day.slides.map((slide) => slideView(slide, memos, known)),
-    follows: day.follows.map(followView),
+    follows: day.follows.map((one) => followView(one, known.words)),
   }
 }

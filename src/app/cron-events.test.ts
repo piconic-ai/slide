@@ -89,6 +89,7 @@ test('F39-AC17: Given the hourly Cron Trigger, When it fires, Then every task, t
 test.each([
   [19, 'd1_size'],
   [20, 'metrics_copy'],
+  [21, 'translated_words_sweep'],
   [22, 'alert_collect'],
   [23, 'alert_digest'],
 ])(
@@ -109,7 +110,7 @@ test.each([
 test('Given the Trigger fires at any hour of the day, When it fires, Then the same tasks run', async () => {
   for (const hour of [0, 5, 12, 23]) {
     const { events, waited } = await fire(env, Date.UTC(2026, 10, 26, hour, 17))
-    // The daily tasks run at 19, 20, 22 and 23 only.
+    // The daily tasks run from 19 to 23 only.
     expect(waited).toBe(hour === 23 ? 9 : 8)
     expect(
       oldEventsOf(events)
@@ -120,6 +121,7 @@ test('Given the Trigger fires at any hour of the day, When it fires, Then the sa
               'd1_size',
               'alert_collect',
               'metrics_copy',
+              'translated_words_sweep',
             ].includes(String(event)),
         )
         .sort(),

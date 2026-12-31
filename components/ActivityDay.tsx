@@ -32,7 +32,11 @@ export function ActivityDay(props: {
           </time>
         </h2>
         {props.day.place && (
-          <a className="day-place" href={props.day.place.href}>
+          <a
+            className="day-place"
+            href={props.day.place.href}
+            data-own-words={props.day.place.original}
+          >
             {props.day.place.name}
           </a>
         )}
@@ -67,6 +71,10 @@ export function ActivityDay(props: {
                         : 'community-logo community-logo-48'
                     }
                     aria-hidden="true"
+                    data-own-words={
+                      followed.original &&
+                      [...followed.original][0]?.toUpperCase()
+                    }
                   >
                     {[...followed.name][0]?.toUpperCase()}
                     {followed.picture && (
@@ -76,7 +84,9 @@ export function ActivityDay(props: {
                       />
                     )}
                   </span>
-                  <span>{followed.name}</span>
+                  <span data-own-words={followed.original}>
+                    {followed.name}
+                  </span>
                 </a>
               </li>
             ))}

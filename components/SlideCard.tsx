@@ -45,7 +45,11 @@ export function SlideCard(props: {
           (under.href === null ? (
             <span className="slide-by">{under.name}</span>
           ) : (
-            <a className="slide-by" href={under.href}>
+            <a
+              className="slide-by"
+              href={under.href}
+              data-own-words={under.original}
+            >
               {under.name}
             </a>
           ))}

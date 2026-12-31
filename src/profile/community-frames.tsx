@@ -5,7 +5,7 @@ import { adminBadge } from '../communities/admin-badge'
 import type { ProfileCommunityTalk } from './communities-store'
 import { FollowOffer } from '@/components/FollowOffer'
 import { Poster } from '@/components/Poster'
-import { posterOf } from '../site/home-posters'
+import { posterInLanguage, posterOf } from '../site/home-posters'
 import { type KeptSlides, inLanguage } from '../site/shown-slide'
 import { neighbourPages, type PeopleReader } from '../follows/people'
 import type { Handle } from '../share/handle'
@@ -13,6 +13,7 @@ import { communitiesPath, profilePath } from '../share/path'
 import { messages, type Lang } from '../site/i18n'
 import { loginPrompt } from '../site/login-prompt'
 import type { ProfileCommunity } from './communities-store'
+import type { KeptWords } from '../translations/shown-words'
 
 const text = messages({
   ja: {
@@ -44,14 +45,17 @@ function communityPoster(
   lang: Lang,
 ) {
   const { kind } = list.reader
-  const poster = posterOf({
-    title: community.name,
-    href: profilePath(community.handle),
-    // Its slides are of several events.
-    event: null,
-    decks: list.talks.get(community.id) ?? [],
-    talks: [],
-  })
+  const poster = posterInLanguage(
+    posterOf({
+      title: community.name,
+      href: profilePath(community.handle),
+      // Its slides are of several events.
+      event: null,
+      decks: list.talks.get(community.id) ?? [],
+      talks: [],
+    }),
+    list.words,
+  )
   const slides = poster.slides.map((slide) => inLanguage(slide, list.kept))
   return (
     <Poster poster={{ ...poster, slides }} place="half">
@@ -62,7 +66,8 @@ function communityPoster(
             lang={lang}
             kind="community"
             handle={community.handle}
-            name={community.name}
+            name={poster.title}
+            ownName={poster.original}
             following={community.followedByViewer}
             followsYou={false}
             signedIn={kind !== 'signed-out'}
@@ -83,6 +88,8 @@ export type CommunitiesList = Readonly<{
   /** The newest slides of each community, by its number. */
   talks: ReadonlyMap<number, readonly ProfileCommunityTalk[]>
   kept?: KeptSlides
+  /** What is kept of their names in the language of the page. */
+  words?: KeptWords
   page: number
   /** How many communities the whole list has, over all its pages. */
   total: number

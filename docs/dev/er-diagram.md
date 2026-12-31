@@ -80,6 +80,7 @@ erDiagram
     suspensions
     translated_shot_leftovers
     translated_shots
+    translated_words
     translation_opt_outs
     translation_usage
     upload_files
@@ -826,7 +827,7 @@ erDiagram
 
 読者の言語に訳したページと、訳して撮った画像の保存と、新しい訳の台帳と、訳を止めた作者。
 
-表: `page_translations`、`deck_translations`、`slide_translations`、`translated_shots`、`translated_shot_leftovers`、`translation_usage`、`translation_opt_outs`
+表: `page_translations`、`deck_translations`、`slide_translations`、`translated_shots`、`translated_words`、`translated_shot_leftovers`、`translation_usage`、`translation_opt_outs`
 
 ```mermaid
 erDiagram
@@ -868,6 +869,14 @@ erDiagram
         TEXT object_key "CHECK"
         TEXT deck_id
         INTEGER kept_at
+    }
+    translated_words {
+        TEXT words PK
+        TEXT kind PK
+        TEXT target_lang PK
+        TEXT translated
+        TEXT version
+        INTEGER asked_at
     }
     translation_opt_outs {
         TEXT user_id PK

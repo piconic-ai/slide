@@ -1,4 +1,5 @@
 import type { Context } from 'hono'
+import { afterAnswer, type Later } from '../app/after-answer'
 import { hidesSomeone } from '../blocks/store'
 import { listNewCommunities } from '../communities/list-store'
 import { topPagePolicy } from '../decks/pages'
@@ -8,6 +9,7 @@ import { deckName } from '../share/list-pages'
 import { timelineCandidateIds } from '../share/list-title-translation'
 import { listTranslationCaps } from '../translations/list-translation-caps'
 import type { ReceiveCaps } from '../translations/receive-caps'
+import { readShownWords } from '../translations/words-shared-routes'
 import { href as stylesheet } from '../../dist/service-css.json'
 import { HOME_ASSET_PATHS } from './home-assets'
 import { sharedHomeLists } from './home-cache-routes'
@@ -25,6 +27,8 @@ import {
 import {
   HOME_POSTERS_FIRST,
   HOME_POSTERS_STEP,
+  posterInLanguage,
+  type Poster,
   type Posters,
 } from './home-posters'
 import { pressesOf, type HomePress } from './home-presses'
@@ -78,9 +82,25 @@ export async function newSlideCards(
   )
 }
 
+/** Posters with what is kept for their reader: of their names, and of their slides. */
+export async function postersInLanguage<P extends Poster>(
+  env: Env,
+  later: Later,
+  posters: readonly P[],
+  lang: Lang,
+) {
+  const name = posters.map(({ title }) => title)
+  const [shown, words] = await Promise.all([
+    withKeptSlides(env, posters, lang),
+    readShownWords(env, later, { name }, lang),
+  ])
+  return shown.map((poster) => posterInLanguage(poster, words))
+}
+
 /** The slides of the page: its first posters, and the first on none of them. */
 export async function readLists(
   env: Env,
+  later: Later,
   lang: Lang,
   viewer: string | null,
 ): Promise<HomeLists> {
@@ -89,7 +109,7 @@ export async function readLists(
     after: null,
   })
   const [inTheirLanguage, slides] = await Promise.all([
-    withKeptSlides(env, posters, lang),
+    postersInLanguage(env, later, posters, lang),
     newSlideCards(
       env,
       { viewer, limit: HOME_SLIDES_FIRST + 1, after: null, except: decks },
@@ -146,7 +166,7 @@ async function listsFor(c: Context, lang: Lang, viewer: string | null) {
     lang,
     async () => viewer === null || !(await hidesSomeone(env.DB, viewer)),
   )
-  return shared ?? readLists(env, lang, viewer)
+  return shared ?? readLists(env, afterAnswer(c), lang, viewer)
 }
 
 /**
@@ -155,6 +175,7 @@ async function listsFor(c: Context, lang: Lang, viewer: string | null) {
  */
 async function pressed(
   env: Env,
+  later: Later,
   lang: Lang,
   viewer: string | null,
   first: HomeLists,
@@ -168,7 +189,8 @@ async function pressed(
       if (!next) continue
       const limit = HOME_POSTERS_STEP
       const came = await listPosters(env.DB, viewer, { limit, after: next })
-      posters = [...posters, ...(await withKeptSlides(env, came.posters, lang))]
+      const shown = await postersInLanguage(env, later, came.posters, lang)
+      posters = [...posters, ...shown]
       next = came.next
       continue
     }
@@ -188,6 +210,7 @@ async function readContent(
   presses: readonly HomePress[],
 ): Promise<HomeContent> {
   const env = c.env as Env
+  const later = afterAnswer(c)
   const caps = listTranslationCaps(env.TRANSLATION_LIMITS)
   const [lists, others, followed, communities] = await Promise.all([
     listsFor(c, lang, viewer),
@@ -201,13 +224,18 @@ async function readContent(
       notFollowedBy: viewer,
     }),
   ])
+  const name = communities.map((community) => community.name)
+  const [added, words] = await Promise.all([
+    pressed(env, later, lang, viewer, lists, presses),
+    readShownWords(env, later, { name }, lang),
+  ])
   return {
     ...lists,
-    ...(await pressed(env, lang, viewer, lists, presses)),
+    ...added,
     people: peopleToShow(others, followed, HOME_NEWCOMERS_SHOWN).map(
       toHomePerson,
     ),
-    communities: communities.map(toHomeCommunity),
+    communities: communities.map((one) => toHomeCommunity(one, words)),
     signedIn: viewer !== null,
     translationCaps: caps,
     translatedImages: takesTranslatedCovers(env),

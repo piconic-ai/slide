@@ -1,3 +1,4 @@
+import type { ShownWords } from '../translations/shown-words'
 import { logoPath, type Community } from './community'
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
@@ -18,8 +19,10 @@ export type LogoSize = 64 | 48 | 32 | 28
 export const logoInput = (
   community: Pick<Community, 'id' | 'name' | 'logoAt'>,
   size: LogoSize,
+  /** What its reader is shown it is called. */
+  name: ShownWords = { text: community.name },
 ) => ({
-  name: community.name,
+  name,
   logoUrl:
     community.logoAt === null ? null : logoPath(community.id, community.logoAt),
   size,

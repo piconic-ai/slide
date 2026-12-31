@@ -9,7 +9,7 @@ const JAPANESE =
 
 /** Texts for machines and mail, and screens only the operator sees. */
 const ELSEWHERE =
-  /^src\/(?:(?:alerts|backups|cost|mail|metrics|operator|perf|privacy)\/|mcp\/(?!oauth-consent))/
+  /^src\/(?:(?:alerts|backups|cost|mail|metrics|operator|perf|privacy)\/|mcp\/(?!oauth-consent)|translations\/(?:name-)?prompt\.ts$)/
 
 /** Long texts to read. Only their headings are set in the service's faces. */
 const READING = /^src\/(?:help|legal)\//

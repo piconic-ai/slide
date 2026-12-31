@@ -66,7 +66,7 @@ export class FacePictures extends WorkerEntrypoint<Env> {
 /** Anonymous top HTML is accessible only after the public gateway selects its generation. */
 export class AnonymousHome extends WorkerEntrypoint<Env> {
   override fetch(request: Request) {
-    return anonymousHome.fetch(request, this.env)
+    return anonymousHome.fetch(request, this.env, this.ctx)
   }
 }
 

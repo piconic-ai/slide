@@ -11,6 +11,7 @@ import type { ReceiveCaps } from '../translations/receive-caps'
 import type { PresentedAt } from '../events/store'
 import { presentedDeck } from '../site/listed-slide'
 import { type KeptSlides, inLanguage } from '../site/shown-slide'
+import type { KeptWords } from '../translations/shown-words'
 import { type CitationList } from './path'
 import type { Handle } from './handle'
 import {
@@ -57,6 +58,8 @@ export type ProfileView =
       decks: readonly ProfileDeck[]
       translationCaps?: ReceiveCaps
       kept?: KeptSlides
+      /** What is kept of the names of the gatherings under them. */
+      words?: KeptWords
       /** Where each was presented, by its ID; one that is left out, nowhere. */
       presentedAt: ReadonlyMap<string, PresentedAt>
     }>
@@ -112,7 +115,11 @@ function profileSlides(
   const caps = view.translationCaps
   const cards = view.decks.map((deck) => ({
     slide: inLanguage(
-      presentedDeck({ ...deck, authorName }, view.presentedAt.get(deck.deckId)),
+      presentedDeck(
+        { ...deck, authorName },
+        view.presentedAt.get(deck.deckId),
+        view.words,
+      ),
       view.kept,
     ),
     translation: listTitleRequest(deck, lang, caps ?? null) ?? undefined,

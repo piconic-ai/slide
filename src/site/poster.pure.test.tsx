@@ -9,7 +9,6 @@ import { coverSizes, type PosterPlace } from './poster-shape'
 
 const poster: Gathered = {
   title: '<LT> ナイト #12',
-  width: 7.43,
   href: '/link/meet.example/12',
   slides: [
     {
@@ -125,8 +124,8 @@ test('F44-AC41, F44-AC59: Given a poster, When it is drawn, Then the width of it
   const { all, children } = drawn('first')
   expect(all('h2')[0]?.attribs).toMatchObject({
     'data-ones': '7',
-    'data-tenths': '4',
-    'data-hundredths': '3',
+    'data-tenths': '1',
+    'data-hundredths': '6',
   })
   expect(
     all('a')

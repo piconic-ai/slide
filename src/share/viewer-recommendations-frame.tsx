@@ -4,7 +4,6 @@ import { communityHref } from '../communities/community'
 import { headingOf } from '../links/link-heading'
 import type { ShownSlide } from '../site/shown-slide'
 import { messages, type Lang } from '../site/i18n'
-import { nameWidth } from '../site/name-width'
 import { eventHref } from './viewer-event'
 import type { ViewerTalks } from './viewer-talks'
 
@@ -37,7 +36,6 @@ const section = (
       <Poster
         poster={{
           title: gathering.title,
-          width: nameWidth(gathering.title),
           href: gathering.href,
           slides,
         }}

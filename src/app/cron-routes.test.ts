@@ -41,7 +41,7 @@ async function fire(
   return waited.length
 }
 
-test('Given the registered tasks, When listed, Then they are the five the service has always run and the sweeps of notices and of translated pictures, hourly, under their old names, the three daily tasks of alerts, and the daily copy of the metrics', () => {
+test('Given the registered tasks, When listed, Then they are the five the service has always run and the sweeps of notices and of translated pictures, hourly, under their old names, the three daily tasks of alerts, and the daily copy of the metrics and sweep of names', () => {
   expect(CRON_TASKS.map((task) => [task.name, task.schedule.kind])).toEqual([
     ['preview_sweep', 'hourly'],
     ['signup_sweep', 'hourly'],
@@ -53,6 +53,7 @@ test('Given the registered tasks, When listed, Then they are the five the servic
     ['backup', 'hourly'],
     ['d1_size', 'daily'],
     ['metrics_copy', 'daily'],
+    ['translated_words_sweep', 'daily'],
     ['alert_collect', 'daily'],
     ['alert_digest', 'daily'],
   ])
@@ -68,6 +69,7 @@ test('Given the registered tasks, When listed, Then they are the five the servic
     { done: null, failed: 'backup_error' },
     { done: 'd1_size', failed: 'd1_size_error' },
     { done: 'metrics_copy', failed: 'metrics_copy_error' },
+    { done: 'translated_words_sweep', failed: 'translated_words_sweep_error' },
     { done: 'alert_collect', failed: 'alert_collect_error' },
     { done: 'alert_digest', failed: 'alert_digest_error' },
   ])
@@ -92,6 +94,7 @@ test('F39-AC18: Given the daily tasks of alerts, When their hours are read, Then
   expect(hours).toEqual({
     d1_size: 19,
     metrics_copy: 20,
+    translated_words_sweep: 21,
     alert_collect: 22,
     alert_digest: 23,
   })

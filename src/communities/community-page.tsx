@@ -11,8 +11,12 @@ import { SlideCard } from '@/components/SlideCard'
 import type { Poster as Shown } from '../site/home-posters'
 import { listedDeck } from '../site/listed-slide'
 import { type KeptSlides, inLanguage } from '../site/shown-slide'
-import { nameWidth } from '../site/name-width'
-import { widthDigits } from '../site/poster-shape'
+import { nameDigits } from '../site/name-digits'
+import {
+  type KeptWords,
+  type ShownWords,
+  shownWords,
+} from '../translations/shown-words'
 import { ListTitles } from '@/components/ListTitles'
 import type { CommunityTitleTranslation } from '../share/list-title-translation'
 import { messages, type Lang } from '../site/i18n'
@@ -65,12 +69,17 @@ export const communityEditPath = (handle: Handle) =>
   `${profilePath(handle)}/edit`
 
 /** The picture a community gave itself, as a band over its name (F30-AC97). */
-export const communityCover = (community: Community, lang: Lang) =>
+export const communityCover = (
+  community: Community,
+  lang: Lang,
+  { text: name, original }: ShownWords,
+) =>
   community.coverAt !== null && (
     <img
       class="cover-image"
       src={coverPath(community.id, community.coverAt)}
-      alt={text[lang].cover(community.name)}
+      alt={text[lang].cover(name)}
+      data-own-label={original && text[lang].cover(original)}
       referrerpolicy="no-referrer"
     />
   )
@@ -144,28 +153,35 @@ function helpersWays(
  * than any other word on it, and under it what it says of itself (plain text, its
  * addresses not made links) and where else it is. No count stands here.
  */
-const communityHead = (
+function communityHead(
   community: Community,
   reader: CommunityReader,
+  words: KeptWords | undefined,
   lang: Lang,
-) => (
-  <div class="community-head">
-    <div class="gathering-line">
-      <CommunityLogo {...logoInput(community, 48)} />
-      {reader.follow}
+) {
+  const name = shownWords(community.name, words)
+  const about = shownWords(community.description ?? '', words, 'text')
+  return (
+    <div class="community-head">
+      <div class="gathering-line">
+        <CommunityLogo {...logoInput(community, 48, name)} />
+        {reader.follow}
+      </div>
+      <h1 class="poster-name" {...nameDigits(name)}>
+        <span>
+          <span data-own-words={name.original}>{name.text}</span>
+        </span>
+      </h1>
+      {about.text && (
+        <p class="community-description" data-own-words={about.original}>
+          {about.text}
+        </p>
+      )}
+      {places(community, lang)}
+      {reader.role !== null && helpersWays(community, reader.role, lang)}
     </div>
-    <h1 class="poster-name" {...widthDigits(nameWidth(community.name))}>
-      <span>
-        <span>{community.name}</span>
-      </span>
-    </h1>
-    {community.description && (
-      <p class="community-description">{community.description}</p>
-    )}
-    {places(community, lang)}
-    {reader.role !== null && helpersWays(community, reader.role, lang)}
-  </div>
-)
+  )
+}
 
 /** How many of each a community has, as the reader may see them. */
 export type CommunityCounts = Readonly<Record<CommunityTab, number>>
@@ -276,12 +292,18 @@ export const communityPageBody = (
     reader: CommunityReader
     counts: CommunityCounts
     view: CommunityTabView
+    /** What is kept of its name and of what it says of itself for this reader. */
+    words?: KeptWords
   }>,
   lang: Lang,
 ) => (
   <div class="community-page">
-    {communityCover(input.community, lang)}
-    {communityHead(input.community, input.reader, lang)}
+    {communityCover(
+      input.community,
+      lang,
+      shownWords(input.community.name, input.words),
+    )}
+    {communityHead(input.community, input.reader, input.words, lang)}
     {communityTabs(input.community.handle, input.counts, input.view.kind, lang)}
     {tabBody(input.view, lang)}
   </div>

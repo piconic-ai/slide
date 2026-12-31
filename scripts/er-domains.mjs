@@ -162,6 +162,7 @@ export const DOMAINS = [
       'deck_translations',
       'slide_translations',
       'translated_shots',
+      'translated_words',
       'translated_shot_leftovers',
       'translation_usage',
       'translation_opt_outs',
