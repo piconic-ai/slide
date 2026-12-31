@@ -530,7 +530,7 @@ F50-AC301。スライドのページを返すとき(`viewerTranslation`)、ペ�
 
 F50-AC316。`resolveEmbeds` が、貼られたスライドを読むのと同じ 1 回の問い合わせで、貼られたページの、しまってある画像のタグ(`translated_shots.tag`)も読む。ほかのページの分は読まない。今日のタグ(`translatedImageShotKey`)と同じものがあるページだけ、`src` を `/covers/<言語>/<版>/<ページ>.jpg` にする。原文への戻し方と、読めないときの替え方は、一覧の表紙と同じで、`src` から言語を外す(`inOwnWords`)。読者の言語で見せるのは、記事が公開中で、その作者が翻訳を許していて、読者が言語を伝えてきたときだけである。
 
-絵の下の題名(F50-AC320)は、`withTitles`(`src/articles/embed-titles-shared-routes.ts`)が、貼られたスライドを読んだあとに、保存してある訳と、作者が翻訳を許しているかを、並べて読む。訳があれば、`renderArticle` が、説明、読み上げ名、絵の後ろの文字を訳で書き、それぞれに原文を `data-own-words`・`data-own-label` で添える。しるしでの切り替えは、集まりの名前と同じ仕組み(`watchOwnNames`)が受け持つ。この仕組みは、訳した表紙を配るとき(`TRANSLATED_COVER_SHOTS` が `on`)にだけ動くので、題名を訳すのも、そのときだけである。訳がなければ、`data-translation-handle`・`data-translation-slug` を付け、`components/EmbedTitles.tsx` が、近づいたときに `POST /api/public/translations/titles` で求め、訳があるときと同じ形に書き直す。どちらも同じ HTML になることを、`embed-titles-client.test.ts` が確かめる。
+絵の下の題名(F50-AC320)は、`withTitles`(`src/articles/embed-titles-shared-routes.ts`)が、貼られたスライドを読んだあとに、保存してある訳と、作者が翻訳を許しているかを、並べて読む。訳があれば、`renderArticle` が、説明、読み上げ名、絵の後ろの文字を訳で書き、それぞれに原文を `data-own-words`・`data-own-label` で添える。しるしでの切り替えは、集まりの名前と同じ仕組み(`watchOwnNames`)が受け持つ。この仕組みは、訳した表紙を配るとき(`TRANSLATED_COVER_SHOTS` が `on`)にだけ動くので、題名を訳すのも、そのときだけである。訳がなければ、`data-translation-handle`・`data-translation-slug` を付け、`components/EmbedTitles.tsx` が、近づいたときに `POST /api/public/translations/titles` で求め、訳があるときと同じ形に書き直す。記事に貼ったスライドは、下の引用の一覧にも並ぶ。はじめて訳す題名は、記事と一覧が別々に求めることがある。一覧は差し替えのたびに自分で求める決まり(F50-AC160)なので、求めている途中の答えは分け合わない。余分になるのは、その題名をはじめて訳すときの 1 回だけである。どちらも同じ HTML になることを、`embed-titles-client.test.ts` が確かめる。
 
 ### 費用の見積もり
 

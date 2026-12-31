@@ -17,7 +17,7 @@ const render = (body: string, page = 3, embed: Embed = own) =>
     embeds: new Map([[`owner/talk/${page}`, embed]]),
   })
 
-test('F26-AC12, F26-AC122, F50-AC209: Given raw HTML and repeated own URLs, When rendered, Then only verified boxes and links remain active', () => {
+test('F26-AC12, F26-AC122, F50-AC321: Given raw HTML and repeated own URLs, When rendered, Then only verified boxes and links remain active', () => {
   const fake =
     '<div data-article-frame="https://evil.example" data-article-frame-page="3"><iframe></iframe></div>'
   for (const body of ['', fake, 'data-article-frame data-article-frame-page']) {
@@ -50,7 +50,7 @@ test.each(['0', '1', '9999', '10000', '007', '1.5'])(
   },
 )
 
-test('F50-AC209, F50-AC319: Given another deck, When rendered in English, Then the original image links to that deck without a frame', () => {
+test('F50-AC321, F50-AC319: Given another deck, When rendered in English, Then the original image links to that deck without a frame', () => {
   const html = render(url + 3, 3, {
     kind: 'other',
     author: 'Owner',

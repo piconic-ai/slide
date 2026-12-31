@@ -40,7 +40,7 @@ Worker が、他人の選んだ宛先へ通信すると、Worker からしか届
 
 ページをまとめて訳すときは、`src/share/viewer-translation-stream-client.ts` がブラウザーから同じ origin の `/api/public/translations/:handle/:slug/stream` に POST する。本文に訳す言語 `target` と各ページの番号・原文 `pages` を入れ、URL に原文を入れない。応答は SSE で届いたページから読む。
 
-プロフィールの一覧では、`src/share/list-title-translation-client.ts` がブラウザから同じ origin の `/api/public/translations/titles` に、訳す言語と画面に近いカードの handle、slug、原題をまとめて POST する。
+スライドの一覧と、記事に貼った別のスライドのページでは、`src/share/list-title-translation-client.ts` がブラウザから同じ origin の `/api/public/translations/titles` に、訳す言語と画面に近いスライドの handle、slug、原題をまとめて POST する。
 
 [スライドを、読者の言語で読む](../features/f50-auto-translation.md)(F50)は、公開スライドの各ページの文字、題名、説明、公開した記事の本文を Workers AI（`env.AI`）に送って訳す。呼ぶのは `src/translations/workers-ai-client.ts` だけで、binding は引数で受ける。集まりの名前(イベントの題名とコミュニティの名前)と、コミュニティの紹介文も、同じ口で送る(`src/translations/words-shared-routes.ts`)。だれでも読めるページに出ている言葉だけを、ページを返したあとに Worker が送る。だれが開いたかは送らない。
 

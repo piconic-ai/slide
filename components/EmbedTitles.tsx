@@ -16,7 +16,7 @@ export function EmbedTitles(props: {
   let marker: HTMLElement
   let stop: (() => void) | undefined
   onMount(() => {
-    const page = marker.closest('main')
+    const page = marker.closest('.viewer')
     if (!page) return
     stop = watchEmbedTitles(page, {
       target: props.target,

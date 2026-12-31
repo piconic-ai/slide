@@ -4,8 +4,8 @@ import {
   type ListTitle,
   listTitleBatches,
 } from '../share/list-title-translation'
-import { requestTitles } from '../share/list-title-translation-client'
 import { askForWords } from '../share/own-words-client'
+import { requestTitles } from '../share/list-title-translation-client'
 import { choiceAllowsTranslation } from '../share/translation-choice'
 import {
   parseTranslationStateDetail,
@@ -16,6 +16,7 @@ import {
 /** On a page of other slides whose title the browser may ask for (src/articles/markdown.ts). */
 const DECK = ['data-translation-handle', 'data-translation-slug'] as const
 const ASKED = `.article-embed[${DECK.join('][')}]`
+
 const TIMEOUT_MS = 15_000
 
 const titleOf = (embed: Element) => embed.querySelector('.article-embed-title')
@@ -92,36 +93,40 @@ export function watchEmbedTitles(
 ) {
   const listeners = new AbortController()
   const { signal } = listeners
-  /** Pages whose title was asked for, until the answer is there. */
-  const asking = new Set<Element>()
+  /** The slides whose title is still to be asked for. */
+  const waiting = new Set(decksOf(page))
+  let requests = new AbortController()
   let near: IntersectionObserver | undefined
+  let isOriginal = false
 
-  async function ask(decks: readonly Deck[], items: ListTitle[]) {
-    const embedsOf = (item: ListTitle) =>
-      decks.find((deck) => deck.item === item)!.embeds
-    const all = items.flatMap(embedsOf)
-    for (const embed of all) asking.add(embed)
+  function watch(deck: Deck) {
+    waiting.add(deck)
+    for (const embed of deck.embeds) near?.observe(embed)
+  }
+
+  async function ask(decks: readonly Deck[]) {
+    const { signal } = requests
     const limit = AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)])
+    for (const deck of decks) waiting.delete(deck)
+    const items = decks.map(({ item }) => item)
     const texts = await requestTitles(items, target, limit)
-    for (const embed of all) asking.delete(embed)
-    if (signal.aborted) return
-    for (const [i, item] of items.entries()) {
+    if (signal.aborted) {
+      // These are due again, and at once where they are wanted again by now.
+      for (const deck of decks) watch(deck)
+      return
+    }
+    for (const [i, { item, embeds }] of decks.entries()) {
       if (texts[i] === item.title) continue
-      const embeds = embedsOf(item)
       for (const embed of embeds)
         translate(embed, item.title, texts[i]!, target)
       // The mark of the translation is the way back.
-      embeds[0]!
-        .closest('.viewer')
-        ?.dispatchEvent(new Event(TRANSLATED_AROUND_EVENT, { bubbles: true }))
+      page.dispatchEvent(new Event(TRANSLATED_AROUND_EVENT, { bubbles: true }))
     }
   }
 
   function start() {
-    if (near) return
-    let waiting = decksOf(page).filter(
-      ({ embeds }) => !embeds.some((embed) => asking.has(embed)),
-    )
+    if (near || isOriginal) return
+    requests = new AbortController()
     const watching = new IntersectionObserver(
       (entries) => {
         // What was seen before the reader wanted the original may be told after that.
@@ -129,27 +134,26 @@ export function watchEmbedTitles(
         const seen = new Set(
           entries.filter((entry) => entry.isIntersecting).map((e) => e.target),
         )
-        const isDue = ({ embeds }: Deck) => embeds.some((e) => seen.has(e))
-        const due = waiting.filter(isDue)
-        waiting = waiting.filter((deck) => !isDue(deck))
+        const due = [...waiting].filter(({ embeds }) =>
+          embeds.some((embed) => seen.has(embed)),
+        )
         for (const embed of due.flatMap(({ embeds }) => embeds))
           watching.unobserve(embed)
         const inOrder = due.map(({ item }, distance) => ({ item, distance }))
         for (const items of listTitleBatches(inOrder, target, caps))
-          void ask(due, items)
+          void ask(due.filter(({ item }) => items.includes(item)))
       },
       { rootMargin: '100% 0px' },
     )
     near = watching
-    for (const embed of waiting.flatMap(({ embeds }) => embeds))
-      watching.observe(embed)
+    for (const deck of waiting) watch(deck)
   }
   function stop() {
     near?.disconnect()
     near = undefined
+    requests.abort()
   }
 
-  let isOriginal = false
   page.addEventListener(
     READING_TRANSLATION_STATE_EVENT,
     (event) => {
@@ -164,9 +168,12 @@ export function watchEmbedTitles(
     // It is told on one part of the page, and does not bubble.
     { capture: true, signal },
   )
+  // A page that is kept for the way back goes on where it was.
+  window.addEventListener('pagehide', stop, { signal })
+  window.addEventListener('pageshow', start, { signal })
   // Not one is asked for where the reader wants the original already.
   askForWords(page)
-  if (!isOriginal) start()
+  start()
   return () => {
     listeners.abort()
     stop()

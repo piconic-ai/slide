@@ -17,10 +17,7 @@ const elements = (nodes: Parameters<typeof DomUtils.findAll>[1]) =>
 
 /** As much of an element as the code uses, over what the service has written. */
 class Shown {
-  constructor(
-    readonly node: Node,
-    readonly viewer: EventTarget,
-  ) {}
+  constructor(readonly node: Node) {}
   getAttribute = (name: string) => this.node.attribs[name] ?? null
   setAttribute(name: string, value: string) {
     this.node.attribs[name] = value
@@ -40,18 +37,17 @@ class Shown {
     const found = elements(this.node.children).find(
       ({ attribs }) => attribs.class === name,
     )
-    return found ? new Shown(found, this.viewer) : null
+    return found ? new Shown(found) : null
   }
   cloneNode() {
     const [node] = elements(
       parseDocument(DomUtils.getOuterHTML(this.node)).children,
     )
-    return new Shown(node!, this.viewer)
+    return new Shown(node!)
   }
   replaceWith({ node }: Shown) {
     DomUtils.replaceElement(this.node, node)
   }
-  closest = () => this.viewer
 }
 
 const title = 'A & “B” <話>'
@@ -62,6 +58,7 @@ let send: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
   vi.useFakeTimers()
+  vi.stubGlobal('window', new EventTarget())
   come = () => {
     throw new Error('Nothing is watched')
   }
@@ -90,12 +87,13 @@ beforeEach(() => {
       disconnect = () => this.watched.clear()
     },
   )
-  send = vi.fn(async (_url: string, { body }: { body: string }) =>
+  send = vi.fn(async (_url: string, { body }: RequestInit) =>
     Response.json({
-      results: JSON.parse(body).items.map(({ slug }: { slug: string }) =>
-        slug === 'talk'
-          ? { translated: true, texts: ['$& Title'] }
-          : { translated: false },
+      results: JSON.parse(body as string).items.map(
+        ({ slug }: { slug: string }) =>
+          slug === 'talk'
+            ? { translated: true, texts: ['$& Title'] }
+            : { translated: false },
       ),
     }),
   )
@@ -135,17 +133,16 @@ const asked = (slug: string): TitleFor => ({
 
 function open(lang: Lang) {
   const document = parseDocument(write(lang, asked))
-  const viewer = new EventTarget()
-  const around = vi.fn()
-  viewer.addEventListener(TRANSLATED_AROUND_EVENT, around)
   const embeds = elements(document.children)
     .filter(({ attribs }) => attribs.class === 'article-embed')
-    .map((node) => new Shown(node, viewer))
+    .map((node) => new Shown(node))
   const page = Object.assign(new EventTarget(), {
     querySelector: () => null,
     querySelectorAll: () =>
       embeds.filter((embed) => embed.getAttribute('data-translation-slug')),
   })
+  const around = vi.fn()
+  page.addEventListener(TRANSLATED_AROUND_EVENT, around)
   const stop = watchEmbedTitles(page as unknown as Element, {
     target: lang,
     caps,
@@ -206,41 +203,81 @@ test('F50-AC320, F50-AC303: Given a reader who wants the original, When they com
   come(page.embeds)
   await settled()
   expect(items()).toEqual([['talk', 'else']])
-  // One that has none is asked for again with the next choice, and the others are not.
+  // Whatever the answer was, it is there.
   page.choose('original')
   page.choose('auto-seen')
   come(page.embeds)
   await settled()
-  expect(items()).toEqual([['talk', 'else'], ['else']])
+  expect(items()).toEqual([['talk', 'else']])
 })
 
-test('F50-AC320, F50-AC303: Given a title that was asked for, When the reader wants the original and the translation again before the answer is there, Then it is not asked for twice', async () => {
-  const answer = Promise.withResolvers<Response>()
-  send.mockReturnValueOnce(answer.promise)
-  const page = open('en')
-  come([page.embeds[0]!])
-  page.choose('original')
-  page.choose('auto-unseen')
-  come(page.embeds)
-  await settled()
-  expect(items()).toEqual([['talk'], ['else']])
-  answer.resolve(
-    Response.json({ results: [{ translated: true, texts: ['Late'] }] }),
-  )
-  await settled()
-  expect(page.html().match(/Late/g)).toHaveLength(6)
-})
+/** The next request is answered when told, even if it was given up by then. */
+function hold() {
+  const reply = Promise.withResolvers<Response>()
+  send.mockReturnValueOnce(reply.promise)
+  return (text: string) =>
+    reply.resolve(
+      Response.json({ results: [{ translated: true, texts: [text] }] }),
+    )
+}
+const known = (page: ReturnType<typeof open>, text: string) =>
+  page.html().split(text).length - 1
 
-test('F50-AC320: Given an answer that fails, or comes after the page is left, When it is there, Then the titles stay as they are', async () => {
+test.each([
+  [
+    'the reader wants the original and the translation again',
+    (page: ReturnType<typeof open>) => {
+      page.choose('original')
+      page.choose('auto-unseen')
+    },
+  ],
+  [
+    'the reader leaves the page, and comes back to it as it was',
+    () => {
+      window.dispatchEvent(new Event('pagehide'))
+      window.dispatchEvent(new Event('pageshow'))
+    },
+  ],
+])(
+  'F50-AC320, F50-AC303: Given a title that is asked for, When %s before the answer is there, Then the first request is given up, and the title comes with the next',
+  async (_, leaveAndReturn) => {
+    const answer = hold()
+    const page = open('en')
+    come([page.embeds[0]!])
+    leaveAndReturn(page)
+    expect(send.mock.calls[0]![1].signal.aborted).toBe(true)
+    answer('Late')
+    await settled()
+    come(page.embeds)
+    await settled()
+    expect(items().map((slugs) => slugs.toSorted())).toEqual([
+      ['talk'],
+      ['else', 'talk'],
+    ])
+    expect(known(page, 'Late')).toBe(0)
+    // In the caption, the label and the face of both pages of the talk.
+    expect(known(page, '$&amp; Title')).toBe(6)
+  },
+)
+
+test('F50-AC320: Given an answer that fails, or comes after the page is left, When it is there, Then the titles stay as they are, and are not asked for again', async () => {
   const before = open('en').html()
   send.mockRejectedValueOnce(new Error('No connection'))
   const failed = open('en')
   come(failed.embeds)
   await settled()
+  failed.choose('original')
+  failed.choose('auto-unseen')
+  come(failed.embeds)
+  await settled()
+  expect(send).toHaveBeenCalledTimes(1)
   expect(failed.html()).toBe(before)
+  const answer = hold()
   const left = open('en')
-  come(left.embeds)
+  come([left.embeds[0]!])
   left.stop()
+  answer('Late')
+  window.dispatchEvent(new Event('pageshow'))
   await settled()
   expect(left.html()).toBe(before)
   expect(left.around).not.toHaveBeenCalled()

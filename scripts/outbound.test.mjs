@@ -104,7 +104,7 @@ const RECORDED = {
   },
   'src/share/list-title-translation-client.ts': {
     runs: 'browser',
-    to: 'the same origin (POST /api/public/translations/titles for nearby profile cards, F50)',
+    to: 'the same origin (POST /api/public/translations/titles for the cards of lists and the pages in articles that are near, F50)',
     uses: ['fetch'],
   },
   'src/share/viewer-relationship-client.ts': {
