@@ -89,7 +89,7 @@ export const failedShot = { kind: 'unavailable', reason: 'failed' } as const
 
 export type FrameResult = { total?: number } & (
   | { kind: 'texts'; id: string; texts: string[] }
-  | { kind: 'not-needed'; reason: 'no-text' | 'too-many' }
+  | { kind: 'not-needed'; reason: 'no-text' | 'too-many' | 'same-language' }
   | typeof failedShot
 )
 
@@ -191,8 +191,9 @@ function classifySkipped(data: unknown, caps: ReceiveCaps): FrameResult {
   for (const text of texts) {
     if (typeof text !== 'string') return failedShot
   }
+  if (!texts.length) return { kind: 'not-needed', reason: 'no-text' }
   // Distinguish a valid list rejected by worthAsking from malformed text.
-  if (texts.length && (!withinCaps(texts, caps) || !normalizeSentences(texts)))
-    return failedShot
-  return { kind: 'not-needed', reason: 'no-text' }
+  return withinCaps(texts, caps) && normalizeSentences(texts)
+    ? { kind: 'not-needed', reason: 'same-language' }
+    : failedShot
 }

@@ -14,6 +14,7 @@ test.each([
 test.each([
   ['the cache of a Gravatar', 'gravatar/user-1'],
   ['the cache of a small Gravatar', 'gravatar-small/user-1'],
+  ['a cover in another language', 'translated-shots/1/en/0/2.jpg'],
   ['an export lock', 'exports/leases/user-1'],
 ])('F39-AC25: Given %s, When asked, Then it is left out', (_, key) => {
   expect(isBackedUp(key)).toBe(false)

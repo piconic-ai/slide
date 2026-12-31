@@ -93,7 +93,12 @@ test('F50-AC242 F50-AC190 Given a confirmed translation, When capturing, Then th
 })
 
 test.each([
-  ['english', translated, { kind: 'not-needed', reason: 'no-text' }, start],
+  [
+    'english',
+    translated,
+    { kind: 'not-needed', reason: 'same-language' },
+    start,
+  ],
   ['excess', translated, { kind: 'not-needed', reason: 'too-many' }, start],
   ['same', same, same, requested],
   ['other', other, other, requested],

@@ -156,11 +156,13 @@ export const DOMAINS = [
     id: 'translations',
     title: '自動翻訳',
     summary:
-      '読者の言語に訳したページの保存と、新しい訳の台帳と、訳を止めた作者。',
+      '読者の言語に訳したページと、訳して撮った画像の保存と、新しい訳の台帳と、訳を止めた作者。',
     tables: [
       'page_translations',
       'deck_translations',
       'slide_translations',
+      'translated_shots',
+      'translated_shot_leftovers',
       'translation_usage',
       'translation_opt_outs',
     ],

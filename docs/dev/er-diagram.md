@@ -78,6 +78,8 @@ erDiagram
     slide_translations
     sticky_notes
     suspensions
+    translated_shot_leftovers
+    translated_shots
     translation_opt_outs
     translation_usage
     upload_files
@@ -822,9 +824,9 @@ erDiagram
 
 ## 自動翻訳
 
-読者の言語に訳したページの保存と、新しい訳の台帳と、訳を止めた作者。
+読者の言語に訳したページと、訳して撮った画像の保存と、新しい訳の台帳と、訳を止めた作者。
 
-表: `page_translations`、`deck_translations`、`slide_translations`、`translation_usage`、`translation_opt_outs`
+表: `page_translations`、`deck_translations`、`slide_translations`、`translated_shots`、`translated_shot_leftovers`、`translation_usage`、`translation_opt_outs`
 
 ```mermaid
 erDiagram
@@ -852,6 +854,20 @@ erDiagram
         TEXT target_lang PK
         TEXT version PK
         TEXT deck_id
+    }
+    translated_shot_leftovers {
+        TEXT object_key PK
+        INTEGER since
+    }
+    translated_shots {
+        TEXT deployment_id PK
+        INTEGER page PK "CHECK"
+        TEXT language PK
+        TEXT tag
+        TEXT outcome "CHECK"
+        TEXT object_key "CHECK"
+        TEXT deck_id
+        INTEGER kept_at
     }
     translation_opt_outs {
         TEXT user_id PK

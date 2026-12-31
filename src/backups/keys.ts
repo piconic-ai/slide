@@ -5,8 +5,15 @@
  * - `gravatar/`, `gravatar-small/`: a cache of a picture another service
  *   holds, at two sizes; it is fetched again when it is missing.
  * - `exports/`: the locks that keep one export at a time, which last minutes.
+ * - `translated-shots/`: pictures of public slides in another language, which are
+ *   taken again when they are missing.
  */
-const LEFT_OUT = ['gravatar/', 'gravatar-small/', 'exports/'] as const
+const LEFT_OUT = [
+  'gravatar/',
+  'gravatar-small/',
+  'exports/',
+  'translated-shots/',
+] as const
 
 /** Whether the backup copies the object under this key. */
 export const isBackedUp = (key: string): boolean =>

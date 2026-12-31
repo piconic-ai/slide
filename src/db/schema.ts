@@ -1436,3 +1436,45 @@ export const slideTranslations = sqliteTable(
     index('slide_translations_deck').on(table.deck_id),
   ],
 )
+
+/**
+ * Pictures of public slides, taken with their words translated, whose bytes lie in the
+ * private bucket (F50-AC298). Page 0 is the cover. A row is of the version that is
+ * public, and goes with it. What its object was called goes to the leftovers then, by a
+ * trigger.
+ */
+export const translatedShots = sqliteTable(
+  'translated_shots',
+  {
+    deployment_id: text().notNull(),
+    page: integer().notNull(),
+    language: text().notNull(),
+    /** Which words, and how it was taken. */
+    tag: text().notNull(),
+    /** "shot", or why it needs no translation. */
+    outcome: text().notNull(),
+    object_key: text(),
+    deck_id: text().notNull(),
+    kept_at: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.deployment_id, table.page, table.language] }),
+    index('translated_shots_deck').on(table.deck_id),
+    index('translated_shots_object_key').on(table.object_key),
+    check('translated_shots_page', sql`${table.page} >= 0`),
+    check(
+      'translated_shots_object',
+      sql`(${table.outcome} = 'shot') = (${table.object_key} IS NOT NULL)`,
+    ),
+  ],
+)
+
+/** Objects of translated pictures that no row names, which a sweep deletes (F50-AC299). */
+export const translatedShotLeftovers = sqliteTable(
+  'translated_shot_leftovers',
+  {
+    object_key: text().primaryKey(),
+    since: integer().notNull(),
+  },
+  (table) => [index('translated_shot_leftovers_since').on(table.since)],
+)

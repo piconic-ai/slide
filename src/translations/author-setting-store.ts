@@ -50,5 +50,16 @@ export async function setTranslationAllowed(
          WHERE id = 1 AND changes() > 0 AND EXISTS (${visibleDeck.sql})`,
       )
       .bind(...visibleDeck.params),
+    // Pictures that hold a translation go with the permission (F50-AC299).
+    ...(allowed
+      ? []
+      : [
+          db
+            .prepare(
+              `DELETE FROM translated_shots
+               WHERE deck_id IN (SELECT id FROM decks WHERE owner_user_id = ?)`,
+            )
+            .bind(ownerUserId),
+        ]),
   ])
 }
