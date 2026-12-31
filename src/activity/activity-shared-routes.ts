@@ -1,6 +1,6 @@
 import type { Context } from 'hono'
 import type { Owner } from '../auth/owner-session'
-import { readKeptTitles } from '../share/kept-titles-store'
+import { readKeptSlides } from '../share/kept-list-store'
 import { langOf } from '../site/lang'
 import { daysOf, gatheringsByDay, takeDays } from './activity'
 import { readDeeds } from './activity-store'
@@ -24,7 +24,7 @@ export async function readDays<E extends { Bindings: Env }>(
   const lang = langOf(c)
   const how = {
     presentedAt,
-    titles: await readKeptTitles(c.env, days.flatMap(slidesOn), lang),
+    kept: await readKeptSlides(c.env, days.flatMap(slidesOn), lang),
     memos: showsMemos(query),
     lang,
     now: Date.now(),

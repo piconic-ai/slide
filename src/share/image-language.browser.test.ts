@@ -1,6 +1,7 @@
 import type { Page } from 'playwright'
 import { expect, test } from 'vitest'
 import { smallCoverPath } from '../covers/small-cover-path'
+import { keepCover } from '../covers/test-kept-cover'
 import { applyMigrations } from '../db/test-migrations'
 import {
   seedPublic,
@@ -24,7 +25,7 @@ async function jpeg(page: Page, color: string) {
   return Buffer.from(data.split(',')[1], 'base64')
 }
 
-test('F50-AC252 F50-AC253 F50-AC254 F50-AC295: Given a Japanese home with an English slide, When its cover decodes, Then one Japanese layer covers the original in place until Show original', async () => {
+test('F50-AC253 F50-AC254 F50-AC295 F50-AC300: Given a Japanese home with English slides, some of whose covers are kept in Japanese, one of them for nothing, When it opens, Then a kept cover is Japanese from the start, another gets a Japanese layer in place, and Show original takes both away, also from slides that come later', async () => {
   const platform = await getPlatformProxy<Env>({ persist: false })
   const env = testEnv(platform.env)
   Object.assign(env, {
@@ -49,19 +50,39 @@ test('F50-AC252 F50-AC253 F50-AC254 F50-AC295: Given a Japanese home with an Eng
     await signIn(env)
     const small = (id: string) =>
       smallCoverPath({ kind: 'deployment', id }, 480)
-    const path = small(await seedPublic(env.DB, 'sky', 2, 'Blue sky'))
-    const failed = small(await seedPublic(env.DB, 'sea', 1, 'Blue sea'))
+    const path = small(await seedPublic(env.DB, 'sky', 4, 'Blue sky'))
+    // Neither has a cover.
+    const failed = [
+      small(await seedPublic(env.DB, 'sea', 3, 'Blue sea')),
+      small(await seedPublic(env.DB, 'sand', 3, 'Blue sand')),
+    ]
+    const keptInJapanese = async (deckId: string, at: number) => {
+      const id = await seedPublic(env.DB, deckId, at, `Blue ${deckId}`)
+      await keepCover(env, deckId, id, 'ja')
+      return small(id)
+    }
+    const lake = await keptInJapanese('lake', 3)
+    const lost = await keptInJapanese('lost', 3)
+    // The sixth, which the page does not begin with.
+    const later = await keptInJapanese('hill', 1)
     const viewport = { width: 1280, height: 1100 }
     const page = await browser.newPage({ viewport })
     const blue = await jpeg(page, 'blue')
     const red = await jpeg(page, 'red')
-    const translated = path.replace('/480/', '/480/ja/')
+    const inJapanese = (own: string) => own.replace('/480/', '/480/ja/')
+    const translated = inJapanese(path)
     const requests: string[] = []
+    const originals: string[] = []
     await page.route('**/*', async (route) => {
       const url = new URL(route.request().url()).pathname
-      if (url === failed) return route.abort()
-      if (url === path)
+      if (failed.includes(url)) return route.abort()
+      if (url === inJapanese(lost)) return route.fulfill({ status: 404 })
+      if (url === inJapanese(lake))
+        return route.fulfill({ contentType: 'image/jpeg', body: red })
+      if ([path, lake, lost, later].includes(url)) {
+        originals.push(url)
         return route.fulfill({ contentType: 'image/jpeg', body: blue })
+      }
       if (/^\/covers\/small\/480\/(ja|en)\//.test(url)) {
         requests.push(url)
         await gate.promise
@@ -86,6 +107,18 @@ test('F50-AC252 F50-AC253 F50-AC254 F50-AC295: Given a Japanese home with an Eng
     expect(requests.length).toBeLessThanOrEqual(2)
     expect(new Set(requests)).toEqual(new Set([translated]))
     expect(await layer.count()).toBe(0)
+    /** The slides whose cover is there to be seen, by the path of the picture. */
+    const seen = () =>
+      page
+        .locator('.deck-cover[data-loaded] > img[data-cover]')
+        .evaluateAll((covers: HTMLImageElement[]) =>
+          covers
+            .filter((cover) => cover.naturalWidth && cover.checkVisibility())
+            .map((cover) => new URL(cover.currentSrc).pathname)
+            .sort(),
+        )
+    await expect.poll(seen).toEqual([path, inJapanese(lake), lost].sort())
+    expect(originals).not.toContain(lake)
     const before = await original.screenshot()
     const bounds = await original.boundingBox()
     gate.resolve()
@@ -97,6 +130,10 @@ test('F50-AC252 F50-AC253 F50-AC254 F50-AC295: Given a Japanese home with an Eng
     expect(new Set(requests)).toEqual(new Set([translated]))
     await restore.click()
     await layer.waitFor({ state: 'detached' })
+    await expect.poll(seen).toEqual([path, lake, lost].sort())
+    await page.getByRole('button', { name: 'もっと見る' }).click()
+    await expect.poll(seen).toEqual([path, lake, lost, later].sort())
+    expect(requests).not.toContain(inJapanese(later))
     expect(await original.boundingBox()).toEqual(bounds)
     expect(await original.screenshot()).toEqual(before)
   } finally {

@@ -23,7 +23,7 @@ import {
 import { readHandleOwner, readSharedDeployment } from '../../../../share/store'
 import { readViewerTalks } from '../../../../share/viewer-talks-store'
 import { toViewerTalks, type ViewerTalks } from '../../../../share/viewer-talks'
-import { withKeptTitles } from '../../../../share/kept-titles-store'
+import { withKeptSlides } from '../../../../share/kept-list-store'
 
 async function visibleDeck(
   database: D1Database,
@@ -47,9 +47,9 @@ async function visibleDeck(
   return shared?.id === version ? shared.deckId : null
 }
 
-/** The other talks with the titles that are kept for this reader (F53-AC18). */
+/** The other talks with the titles and covers that are kept for this reader (F53-AC18). */
 async function inTheirLanguage(env: Env, talks: ViewerTalks, lang: Lang) {
-  const [sameEvent, sameCommunity] = await withKeptTitles(
+  const [sameEvent, sameCommunity] = await withKeptSlides(
     env,
     [{ slides: talks.sameEvent }, { slides: talks.sameCommunity }],
     lang,
@@ -96,8 +96,10 @@ export default defineHandler({
   const base = contentBaseOf(c.env)
   const cards = toViewerCitations(citations, base, citations.counts)
   const lang = langOf(c)
+  const others = toViewerTalks(recommendations, cards)
   const [talks, translation] = await Promise.all([
-    inTheirLanguage(c.env, toViewerTalks(recommendations, cards), lang),
+    // An author who looks at slides ahead sees all of the page in its own words.
+    preview ? others : inTheirLanguage(c.env, others, lang),
     preview
       ? undefined
       : communityTitleTranslation(c.env, viewerCardSources(cards), lang),

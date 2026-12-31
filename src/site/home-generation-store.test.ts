@@ -13,6 +13,10 @@ import {
   updateMeetingTalk,
 } from '../communities/external-talk-store'
 import { seedCommunity } from '../communities/test-communities'
+import { keepShot } from '../covers/kept-shot-store'
+import { keepCover } from '../covers/test-kept-cover'
+import { translatedImageShotKey } from '../covers/translated-image-shot'
+import type { DeckId } from '../decks/deck-id'
 import { saveSlideCover } from '../external-slides/cover-store'
 import { readHomeGeneration } from './home-generation-store'
 import { listNewSlides } from './home-slides-store'
@@ -424,4 +428,24 @@ test('Given an invalid generation row, when it is read, then it supplies no shar
       .bind(row!.sequence, row!.token)
       .run()
   }
+})
+
+test('F50-AC300: Given a public slide, When its cover is kept in another language, Then the generation moves, and not for a page of an article, nor once the slide is withdrawn', async () => {
+  const id = await seedPublic(db, 'covered', 40, '表紙')
+  const moved = async (work: () => Promise<unknown>) => {
+    const before = await generation()
+    await work()
+    return (await generation()) !== before
+  }
+  const cover = () => keepCover(platform.env, 'covered', id, 'en')
+  expect(await moved(cover)).toBe(true)
+  const target = { kind: 'page', deploymentId: id, page: 2 } as const
+  const key = await translatedImageShotKey(target, 'en')
+  const page = { target, key, deckId: 'covered' as DeckId }
+  const taken = { kind: 'shot', bytes: new Uint8Array(1) } as const
+  expect(await moved(() => keepShot(platform.env, page, taken, 1))).toBe(false)
+  await db
+    .prepare("UPDATE decks SET public_deployment_id=NULL WHERE id='covered'")
+    .run()
+  expect(await moved(cover)).toBe(false)
 })

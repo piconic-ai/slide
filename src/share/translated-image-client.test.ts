@@ -14,6 +14,7 @@ const flush = () => vi.advanceTimersByTimeAsync(0)
 function card(role = 'cover') {
   return {
     src: cover,
+    srcset: '',
     hidden: false,
     complete: true,
     naturalWidth: 100,
@@ -25,7 +26,10 @@ function card(role = 'cover') {
     matches: (query: string) => role === 'cover' && query === COVER,
     closest: (_query: string): unknown => null,
     getAttribute(name: string) {
-      return name === 'src' ? this.src : null
+      return name === 'src' ? this.src : name === 'srcset' ? this.srcset : null
+    },
+    setAttribute(name: 'src' | 'srcset', value: string) {
+      this[name] = value
     },
     getBoundingClientRect() {
       return { top: this.top, bottom: this.top + 10 }
@@ -542,3 +546,37 @@ test.each([true, false])(
     expect(v.send).toHaveBeenCalledTimes(2)
   },
 )
+
+test('F50-AC300, F50-AC254: Given covers that came in the language of the reader, When the original is chosen, Then those there, one added later and one named anew are all in their own words, until the translation is chosen again', async () => {
+  const v = setup()
+  const sources =
+    '/covers/small/480/en/a.webp 480w, /covers/small/960/en/a.webp 960w'
+  const own = '/covers/small/480/a.webp 480w, /covers/small/960/a.webp 960w'
+  v.first.src = english
+  v.first.srcset = sources
+  const stop = v.start()
+  v.choose('original')
+  expect(v.first.src).toBe(cover)
+  expect(v.first.srcset).toBe(own)
+  const added = card()
+  added.src = english
+  v.all.cards.push(added)
+  v.refresh()
+  expect(added.src).toBe(cover)
+  added.src = english
+  added.srcset = sources
+  v.attribute(added, 'src')
+  v.refresh()
+  expect(added.src).toBe(cover)
+  expect(added.srcset).toBe(own)
+  v.send.mockClear()
+  v.choose('auto-seen')
+  await flush()
+  v.frame()
+  expect(v.send).toHaveBeenCalled()
+  added.src = english
+  v.attribute(added, 'src')
+  v.refresh()
+  expect(added.src).toBe(english)
+  stop()
+})

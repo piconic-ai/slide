@@ -75,8 +75,8 @@ test.each([
   },
 )
 
-test('F50-AC238: Given a published cover, When home and additional cards load, Then both send only original cover URLs', async () => {
-  for (const path of ['/?lang=en', '/api/public/slides']) {
+test('F50-AC300: Given a cover that is not kept in any other language, When the top page and more slides are read, Then only its own is named, and nothing says that there may be another', async () => {
+  for (const path of ['/?lang=en', '/api/public/slides?titles=en']) {
     const response = await get('on', path)
     expect(response.status).toBe(200)
     const body = await response.text()

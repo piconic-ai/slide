@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
-import { decks, translationOptOuts } from '../db/schema'
+import { translatedImageShotKey } from '../covers/translated-image-shot'
+import { decks, translatedShots, translationOptOuts } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import { seedDeployment, seedPublic } from '../publication/test-support'
 import { getPlatformProxy } from '../test-platform'
@@ -10,7 +11,7 @@ import { pageKeyOf } from '../translations/page-key'
 import { TRANSLATION_VERSION } from '../translations/prompt'
 import { normalizeSentence } from '../translations/sentences'
 import type { StoredTranslation } from '../translations/store'
-import { readKeptTitles } from './kept-titles-store'
+import { readKeptSlides } from './kept-list-store'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const db = platform.env.DB
@@ -26,13 +27,26 @@ const limits = {
   maxTotalChars: 1000,
 }
 
-function countedEnv() {
+function countedEnv(covers = '') {
   const prepare = vi.fn((query: string) => db.prepare(query))
+  const batch = vi.fn((statements: D1PreparedStatement[]) =>
+    db.batch(statements),
+  )
   const DB = new Proxy(db, {
     get: (target, key) =>
-      key === 'prepare' ? prepare : Reflect.get(target, key),
+      key === 'prepare'
+        ? prepare
+        : key === 'batch'
+          ? batch
+          : Reflect.get(target, key),
   })
-  return { env: { ...platform.env, DB, TRANSLATION_LIMITS: limits }, prepare }
+  const env = {
+    ...platform.env,
+    DB,
+    TRANSLATION_LIMITS: limits,
+    TRANSLATED_COVER_SHOTS: covers as Env['TRANSLATED_COVER_SHOTS'],
+  }
+  return { env, prepare, batch }
 }
 
 const slide = (id: string, title: string) => ({
@@ -64,7 +78,7 @@ beforeAll(async () => {
 })
 afterAll(() => platform.dispose())
 
-test('F53-AC18: Given a mixed list with a repeated slide, When kept titles are read, Then one query returns only the changed title linked to an eligible public version', async () => {
+test('F53-AC18: Given a mixed list with a repeated slide, When kept titles are read, Then one round trip returns only the changed title linked to an eligible public version', async () => {
   const first = await published('first', '  開始  ', said('Start'))
   const slides = [
     first,
@@ -93,10 +107,10 @@ test('F53-AC18: Given a mixed list with a repeated slide, When kept titles are r
       .where(eq(decks.id, 'replaced')),
   ])
 
-  const { env, prepare } = countedEnv()
-  const kept = await readKeptTitles(env, slides, 'en')
-  expect(kept).toEqual(new Map([[first.cover.id, 'Start']]))
-  expect(prepare).toHaveBeenCalledTimes(1)
+  const { env, batch } = countedEnv()
+  const kept = await readKeptSlides(env, slides, 'en')
+  expect(kept.titles).toEqual(new Map([[first.cover.id, 'Start']]))
+  expect(batch).toHaveBeenCalledTimes(1)
 })
 
 test('F53-AC18: Given slides without a title, one of whose pages says the words of their address, and slides with a title that is the same as theirs, When kept titles are read, Then only a title has its translation', async () => {
@@ -116,7 +130,7 @@ test('F53-AC18: Given slides without a title, one of whose pages says the words 
     asked.push(slide(id, deckId))
   }
   const { env } = countedEnv()
-  expect(await readKeptTitles(env, asked, 'ja')).toEqual(
+  expect((await readKeptSlides(env, asked, 'ja')).titles).toEqual(
     new Map([[asked[1]!.cover.id, 'こんにちは']]),
   )
 })
@@ -130,20 +144,20 @@ test('F53-AC18: Given a list that begins with slides that have nothing to give, 
   for (let n = 1; n <= 202; n++)
     asked.push(await published(`many-${n}`, `題名 ${n}`, said(`Title ${n}`)))
   const { env } = countedEnv()
-  const kept = await readKeptTitles(env, asked, 'en')
-  expect([...kept.values()]).toEqual(
+  const kept = await readKeptSlides(env, asked, 'en')
+  expect([...kept.titles.values()]).toEqual(
     Array.from({ length: 200 }, (_, n) => `Title ${n + 1}`),
   )
 }, 60_000)
 
-test('F53-AC18: Given translation is off, When kept titles are read, Then no query is made', async () => {
-  const { env, prepare } = countedEnv()
-  const kept = await readKeptTitles(
+test('F53-AC18, F50-AC300: Given translation is off, When kept titles and covers are read, Then no query is made', async () => {
+  const { env, prepare } = countedEnv('on')
+  const kept = await readKeptSlides(
     { ...env, TRANSLATION_LIMITS: undefined },
     [slide('one', '開始')],
     'en',
   )
-  expect(kept.size).toBe(0)
+  expect(kept.titles.size + kept.covers.size).toBe(0)
   expect(prepare).not.toHaveBeenCalled()
 })
 
@@ -164,8 +178,8 @@ test.each([
   'F53-AC18: Given $given, When kept titles are read, Then no query is made',
   async ({ slides }) => {
     const { env, prepare } = countedEnv()
-    const kept = await readKeptTitles(env, slides, 'en')
-    expect(kept.size).toBe(0)
+    const kept = await readKeptSlides(env, slides, 'en')
+    expect(kept.titles.size).toBe(0)
     expect(prepare).not.toHaveBeenCalled()
   },
 )
@@ -176,10 +190,58 @@ test('F53-AC18: Given a database that does not answer, When kept titles are read
       throw new Error('D1 is away')
     },
   } as unknown as D1Database
-  const kept = await readKeptTitles(
+  const kept = await readKeptSlides(
     { ...platform.env, DB, TRANSLATION_LIMITS: limits },
     [slide('one', '開始')],
     'en',
   )
-  expect(kept.size).toBe(0)
+  expect(kept.titles.size).toBe(0)
+})
+
+test('F50-AC300: Given covers of which one is kept in the language of the reader as it would be taken today, When a list is read, Then one round trip tells of that cover, with the titles', async () => {
+  const slides = []
+  for (const variant of ['kept', 'outdated', 'Japanese', 'needless']) {
+    const item = await published(`cover-${variant}`, '表紙', said('Cover'))
+    slides.push(item)
+    const { id } = item.cover
+    const target = { kind: 'cover', deploymentId: id } as const
+    const { tag } = await translatedImageShotKey(target, 'en')
+    const taken = variant !== 'needless'
+    await drizzle(db)
+      .insert(translatedShots)
+      .values({
+        deployment_id: id,
+        page: 0,
+        language: variant === 'Japanese' ? 'ja' : 'en',
+        tag: variant === 'outdated' ? 'earlier' : tag,
+        outcome: taken ? 'shot' : 'same-language',
+        object_key: taken ? `translated-shots/${id}` : null,
+        deck_id: `cover-${variant}`,
+        kept_at: 1,
+      })
+  }
+  const { env, batch } = countedEnv('on')
+  const kept = await readKeptSlides(env, slides, 'en')
+  expect(kept.language).toBe('en')
+  expect(kept.covers).toEqual(new Set([slides[0]!.cover.id]))
+  expect(kept.titles.size).toBe(slides.length)
+  expect(batch).toHaveBeenCalledTimes(1)
+})
+
+test('F50-AC300: Given slides with a title in English, When a list of them is read in English, Then their covers are asked for, which may say something else, and none where they are not taken', async () => {
+  const slides = [slide('one', 'Start')]
+  const off = countedEnv('')
+  await readKeptSlides(off.env, slides, 'en')
+  expect(off.prepare).not.toHaveBeenCalled()
+  const on = countedEnv('on')
+  const kept = await readKeptSlides(on.env, slides, 'en')
+  expect(kept.covers.size).toBe(0)
+  expect(on.batch).toHaveBeenCalledTimes(1)
+})
+
+test('F50-AC300, F50-AC295: Given slides with Japanese in their title, When a list of them is read in Japanese, Then no query is made', async () => {
+  const { env, prepare } = countedEnv('on')
+  const slides = [slide('one', '開始'), slide('two', 'Hono のはなし')]
+  await readKeptSlides(env, slides, 'ja')
+  expect(prepare).not.toHaveBeenCalled()
 })

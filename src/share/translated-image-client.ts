@@ -1,5 +1,6 @@
 import type { Lang } from '../site/i18n'
 import { hasKanaOrKanji } from '../translations/source-language'
+import { nameOwnWords } from './own-words-client'
 import {
   translatedImagePath,
   imageAction,
@@ -124,9 +125,23 @@ export function watchTranslatedImages(
   // Both are told on one part of the page, and do not bubble.
   const told = { capture: true, signal: listeners.signal }
   let stop: (() => void) | undefined = layTranslatedImages(root, language, send)
+  let originals: MutationObserver | undefined
+  /** The slides in their own words, where the page came with others (F50-AC300). */
+  function restore() {
+    for (const image of root.querySelectorAll<HTMLImageElement>(COVER))
+      nameOwnWords(image)
+  }
   const original = () => {
     stop?.()
     stop = undefined
+    if (originals) return
+    restore()
+    originals = new MutationObserver(restore)
+    originals.observe(root, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ['src', 'srcset'],
+    })
   }
   root.addEventListener(TRANSLATION_ORIGINAL_EVENT, original, told)
   root.addEventListener(
@@ -137,13 +152,18 @@ export function watchTranslatedImages(
         parseTranslationStateDetail(event.detail)
       if (!state) return
       if (!choiceAllowsTranslation(state.choice)) original()
-      else stop ??= layTranslatedImages(root, language, send)
+      else {
+        originals?.disconnect()
+        originals = undefined
+        stop ??= layTranslatedImages(root, language, send)
+      }
     },
     told,
   )
   return () => {
     listeners.abort()
-    original()
+    originals?.disconnect()
+    stop?.()
   }
 }
 

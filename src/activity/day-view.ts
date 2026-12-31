@@ -4,9 +4,9 @@ import type { Place, PresentedAt } from '../events/store'
 import { eventPagePath } from '../links/link-address'
 import { dayParts } from '../share/dates'
 import { profilePath } from '../share/path'
-import type { Lang } from '../site/i18n'
+import { LANGS, type Lang } from '../site/i18n'
 import { firstEventOf, type ListedSlide } from '../site/listed-slide'
-import { type KeptTitles, titled } from '../site/shown-slide'
+import { type KeptSlides, inLanguage } from '../site/shown-slide'
 import { groupKey, notePath, type ListNote } from '../sticky-notes/list'
 import { TO_NOTES } from '../sticky-notes/notes-tab'
 import type { Day, DaySlide, Followed } from './activity'
@@ -27,7 +27,11 @@ const slideSchema = z.discriminatedUnion('kind', [
     translated: z.string().optional(),
     cover: z
       .union([
-        z.strictObject({ kind: z.literal('deployment'), id: z.string() }),
+        z.strictObject({
+          kind: z.literal('deployment'),
+          id: z.string(),
+          language: z.enum(LANGS).optional(),
+        }),
         z.strictObject({ kind: z.literal('external-talk'), id: z.number() }),
       ])
       .nullable(),
@@ -120,7 +124,7 @@ const firstPage = (notes: readonly ListNote[]) => {
 type Events = ReadonlyMap<string, PresentedAt>
 
 /** What is known of the slides besides the day. */
-type Known = Readonly<{ presentedAt: Events; titles?: KeptTitles }>
+type Known = Readonly<{ presentedAt: Events; kept?: KeptSlides }>
 
 /** The slides that the covers of a day are of. */
 export const slidesOn = (day: Day): ListedSlide[] =>
@@ -133,7 +137,7 @@ export const slidesOn = (day: Day): ListedSlide[] =>
 /** The slide of some notes: nothing of one that nobody can read (F54-AC14). */
 function notedSlide(
   notes: readonly [ListNote, ...ListNote[]],
-  { presentedAt, titles }: Known,
+  { presentedAt, kept }: Known,
 ) {
   const [first] = notes
   const { slide, look } = first
@@ -143,7 +147,7 @@ function notedSlide(
     const event =
       look.deckId === null ? '' : firstEventOf(presentedAt.get(look.deckId))
     return openSlide(
-      titled({ ...look.slide, event }, titles),
+      inLanguage({ ...look.slide, event }, kept),
       notePath(slide, firstPage(notes)) + TO_NOTES,
     )
   }
@@ -167,7 +171,7 @@ function slideView(
     return {
       key: shown.did + ':' + deckId,
       colours: slide.colours,
-      slide: openSlide(titled({ ...slide, event }, known.titles), slide.href),
+      slide: openSlide(inLanguage({ ...slide, event }, known.kept), slide.href),
       under: { kind: shown.did },
     }
   }

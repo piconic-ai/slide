@@ -49,7 +49,7 @@ function get(lang: string, flag = 'on', tag = '', path = '/') {
 }
 
 test.each(['ja', 'en'])(
-  'F50-AC238 F50-AC295: Given a %s home, When HTML and more cards arrive, Then only original URLs appear and the watcher targets the selected language',
+  'F50-AC295 F50-AC300: Given a %s home with no cover kept, When HTML and more cards arrive, Then only original URLs appear and the watcher targets the selected language',
   async (language) => {
     const html = await (await get(language)).text()
     const marker = DomUtils.findOne(

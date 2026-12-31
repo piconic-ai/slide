@@ -10,7 +10,7 @@ import { eventPagePath } from '../links/link-address'
 import { eventNameOf, headingOf } from '../links/link-heading'
 import { posterOf } from '../site/home-posters'
 import { shownDeck, type ShownDeck } from '../site/shown-slide'
-import { readKeptTitles, withKeptTitles } from '../share/kept-titles-store'
+import { readKeptSlides, withKeptSlides } from '../share/kept-list-store'
 import { contentBaseOf } from '../preview/config'
 import type { SharePath } from '../share/path'
 import { alternateLinks, type Lang } from '../site/i18n'
@@ -90,22 +90,22 @@ export async function communityTitleTranslation(
   return allowedCommunityTitles(candidates, eligibility, caps)
 }
 
-/** What a list of slides knows of their titles in the language of the page. */
+/** What a list of slides knows of their titles and covers in the language of the page. */
 export async function titlesOf(
   env: Env,
   decks: readonly (ShownDeck &
     Parameters<typeof communityTitleCandidates>[0][number])[],
   lang: Lang,
 ) {
-  const [translation, titles] = await Promise.all([
+  const [translation, kept] = await Promise.all([
     communityTitleTranslation(env, decks, lang),
-    readKeptTitles(
+    readKeptSlides(
       env,
       decks.map((deck) => shownDeck(deck)),
       lang,
     ),
   ])
-  return { translation, titles }
+  return { translation, kept }
 }
 
 type DatedDeck = ShownDeck & Readonly<{ publishedAt: number }>
@@ -206,7 +206,7 @@ export async function showCommunity<E extends { Bindings: Env }>(
     at.tab === 'links'
       ? {
           kind: 'links',
-          posters: await withKeptTitles(
+          posters: await withKeptSlides(
             c.env,
             talks.links
               .map((link) => gatheringPoster(link, linked))

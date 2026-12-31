@@ -108,7 +108,7 @@ import { recordFrom } from '../metrics/record-routes'
 import { langOf } from '../site/lang'
 import { shownDeck } from '../site/shown-slide'
 import type { CommunitiesList } from '../profile/community-frames'
-import { readKeptTitles } from './kept-titles-store'
+import { readKeptSlides } from './kept-list-store'
 
 export type ShareEnv = {
   Bindings: Env
@@ -279,31 +279,31 @@ async function profileTranslationCaps(env: Env, author: string) {
   return (await readTranslationAllowed(env.DB, author)) ? caps : undefined
 }
 
-/** What the slides of a profile know of their titles in the language of the page. */
+/** What the slides of a profile know of their titles and covers in the language of the page. */
 async function profileTitles(
   env: Env,
   author: string,
   decks: ProfileSlides['decks'],
   lang: Lang,
 ) {
-  const [translationCaps, titles] = await Promise.all([
+  const [translationCaps, kept] = await Promise.all([
     profileTranslationCaps(env, author),
-    readKeptTitles(
+    readKeptSlides(
       env,
       decks.map((deck) => shownDeck({ ...deck, authorName: null })),
       lang,
     ),
   ])
-  return { translationCaps, titles }
+  return { translationCaps, kept }
 }
 
 /** The same for the slides of the communities that they follow or run. */
-const communitiesTitles = (
+const communitiesKept = (
   env: Env,
   talks: CommunitiesList['talks'],
   lang: Lang,
 ) =>
-  readKeptTitles(
+  readKeptSlides(
     env,
     [...talks.values()].flat().map((deck) => shownDeck(deck)),
     lang,
@@ -387,7 +387,7 @@ async function showProfile<E extends { Bindings: Env }>(
           ? {
               kind: 'communities',
               ...followed,
-              titles: await communitiesTitles(c.env, followed.talks, lang),
+              kept: await communitiesKept(c.env, followed.talks, lang),
               page,
               reader: peopleReaderOf(viewer, active),
             }
