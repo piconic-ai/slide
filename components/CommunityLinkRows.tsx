@@ -146,7 +146,10 @@ export function CommunityLinkRows(props: CommunityLinkRowsProps) {
               id={`community-link-${index}-error`}
               role="alert"
             >
-              {problems()[index]?.kind === 'taken' ? (
+              {/* Its own text: a choice of two would keep the words of another
+                  refusal, as nothing of the choice changes. */}
+              {refusal(index)}
+              {handle(index) && (
                 <>
                   {t.taken.before}
                   <a href={`/@${handle(index)}`}>
@@ -154,8 +157,6 @@ export function CommunityLinkRows(props: CommunityLinkRowsProps) {
                   </a>
                   {t.taken.after}
                 </>
-              ) : (
-                refusal(index)
               )}
             </p>
           )}
