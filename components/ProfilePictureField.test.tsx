@@ -8,6 +8,7 @@ const labels = {
   imageUrl: '/avatars/owner',
   uploaded: true,
   useGravatar: true,
+  savedGravatar: true,
   heading: 'Profile picture',
   pick: 'Choose',
   remove: 'Remove',
@@ -40,8 +41,10 @@ test('Given a submitted native form, only a canceled submit or a restored page a
   const host = new EventTarget()
   vi.stubGlobal('window', host)
   const form = new EventTarget()
+  const giveUp = new EventTarget()
   const input = {
     form,
+    closest: () => ({ querySelector: () => giveUp }),
     isConnected: true,
     files: [new File(['GIF89a'], 'new.gif', { type: 'image/gif' })],
     value: 'new.gif',
@@ -84,8 +87,15 @@ test('Given a submitted native form, only a canceled submit or a restored page a
   choose()
   await vi.waitFor(() => expect(input.value).toBe(''))
 
+  // Giving up the line gives up the picture that is still being looked at (F28-AC129).
+  input.value = 'new.gif'
+  choose()
+  giveUp.dispatchEvent(new Event('click'))
+  expect(input.value).toBe('')
+
   dispose()
   input.value = 'left.gif'
+  giveUp.dispatchEvent(new Event('click'))
   host.dispatchEvent(new Event('pagehide'))
   expect(input.value).toBe('left.gif')
 })

@@ -171,7 +171,8 @@
   font-weight: 700;
 }
 /* The field says it while the line is open. */
-.edit-item:is(#title, #description, #url)[open] .edit-item-value {
+.edit-item:is(#title, #description, #url)[open] .edit-item-value,
+.profile-form .edit-item[open] .edit-item-value {
   visibility: hidden;
 }
 .edit-item-body {

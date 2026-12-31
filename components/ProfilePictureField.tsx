@@ -24,6 +24,8 @@ export function ProfilePictureField(props: {
   imageUrl: string
   uploaded: boolean
   useGravatar: boolean
+  /** What is saved of it: a refused form comes back with what was chosen. */
+  savedGravatar: boolean
   heading: string
   pick: string
   remove: string
@@ -74,12 +76,16 @@ export function ProfilePictureField(props: {
     const restore = (event: PageTransitionEvent) => {
       if (event.persisted) configure()
     }
+    // Giving up its line is giving up the picture that is still being made small, too.
+    const giveUp = input.closest('details')?.querySelector('[data-give-up]')
+    giveUp?.addEventListener('click', leave)
     configure()
     form?.addEventListener('formdata', submitted)
     window.addEventListener('pagehide', leave)
     window.addEventListener('pageshow', restore)
     dispose = () => {
       selection.cancel()
+      giveUp?.removeEventListener('click', leave)
       form?.removeEventListener('formdata', submitted)
       window.removeEventListener('pagehide', leave)
       window.removeEventListener('pageshow', restore)
@@ -87,10 +93,7 @@ export function ProfilePictureField(props: {
   }
   onCleanup(() => dispose?.())
   return (
-    <div className="field" role="group" aria-labelledby="profile-picture-label">
-      <span className="field-label" id="profile-picture-label">
-        {props.heading}
-      </span>
+    <div className="field" role="group" aria-label={props.heading}>
       <div className="picture-row">
         <span className="settings-face" aria-hidden="true">
           {props.initial}
@@ -140,7 +143,13 @@ export function ProfilePictureField(props: {
       </Notice>
       <input type="hidden" name="gravatar" value="0" />
       <label className="choice">
-        <Checkbox name="gravatar" value="1" checked={props.useGravatar} />
+        <Checkbox
+          id="profile-gravatar"
+          name="gravatar"
+          value="1"
+          checked={props.useGravatar}
+          data-saved={props.savedGravatar ? 'on' : 'off'}
+        />
         <span>{props.gravatar}</span>
       </label>
       <p className="field-note" id="profile-picture-note">

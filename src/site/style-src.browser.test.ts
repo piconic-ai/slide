@@ -303,8 +303,9 @@ test('Given an author on settings, When they edit the profile, choose a picture,
       await page.getByRole('switch', { name: 'フォローされた' }).click()
     await expectNoInlineStyle(seen)
   }
+  await page.locator('#bio > summary').click()
   await page.getByLabel('自己紹介').fill('Talks about HTML slides.')
-  await page.getByRole('button', { name: '保存する' }).click()
+  await page.locator('#bio').getByRole('button', { name: '保存する' }).click()
   await expect.poll(() => page.url(), SETTLE).toContain('saved')
   const input = page.locator('#profile input[name="picture"]')
   await page.waitForLoadState('networkidle')

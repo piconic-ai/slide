@@ -96,6 +96,13 @@ async function respond(request: Request) {
 }
 
 /** Opens settings with the Worker answering the browser. */
+/** What can be done with the picture is in its line, which a press opens (F28-AC129). */
+async function openPicture(page: Page) {
+  const line = page.locator('#picture')
+  if (!(await line.evaluate((item: HTMLDetailsElement) => item.open)))
+    await line.locator('summary').click()
+}
+
 async function settingsPage({
   javaScript = true,
   init,
@@ -128,6 +135,7 @@ async function settingsPage({
   uploads.length = 0
   const page = await context.newPage()
   await page.goto(`${origin}/settings/profile`)
+  await openPicture(page)
   return { page, context, uploads, outside }
 }
 
@@ -286,7 +294,7 @@ test.each([
       expect(keptSmall).not.toBeNull()
       expect(sideOf(keptSmall!)).toEqual([96, 96])
       expect(cleanSmallPicturePng(keptSmall!).kind).toBe('ok')
-      const preview = page.locator('.settings-face img')
+      const preview = page.locator('.picture-row .settings-face img')
       expect(await preview.getAttribute('src')).toMatch(
         /\/avatars\/\w+\?v=u\d+$/,
       )
@@ -870,6 +878,7 @@ test('Given a refused image, returning to settings through browser history accep
       .toBe(true)
     await page.goto(`${origin}/help`)
     await page.goBack()
+    await openPicture(page)
     await ready(page)
     expect(await page.locator('#picture-client-error').isVisible()).toBe(false)
     expect(await pick(page).inputValue()).toBe('')

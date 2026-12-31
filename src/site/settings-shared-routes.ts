@@ -91,9 +91,11 @@ export const profilePage = (
         readProfile(c.env.DB, owner.userId),
         readPictureTime(c.env.DB, owner.userId),
       ])
+      const stored = savedFields(profile)
       return settingsProfileFrame(
         {
-          fields: outcome.fields ?? savedFields(profile),
+          fields: outcome.fields ?? stored,
+          stored,
           problems: outcome.problems ?? [],
           saved: outcome.saved ?? false,
           picture: {

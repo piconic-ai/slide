@@ -1008,11 +1008,11 @@ const gapUnder = (page: Page, label: string, field: string) =>
 test.each([1280, 375])(
   'F27-AC38: Given the add form of related links on a %ipx screen, When it settles, Then each label is as near its field as in the settings, and nothing runs past the screen',
   async (width) => {
-    const settings = await open('/settings/profile', width, true)
+    const settings = await open('/settings/account', width, true)
     const wanted = await gapUnder(
       settings,
-      'label[for="profile-name"]',
-      '#profile-name',
+      'label[for="leave-confirm"]',
+      '#leave-confirm',
     )
     await settings.close()
     const page = await open('/my/slides/talk', width, true)
@@ -1390,6 +1390,16 @@ test('F03-AC254: Given an author at 1280px and at 375px, When they open the sett
       await page.waitForURL(`${TEST_ORIGIN}/settings`)
       await list.waitFor()
       expect(await notices.count()).toBe(0)
+      if (!wide) continue
+      // What is not saved stays in sight when the window gets narrow (F28-AC129).
+      await page
+        .locator('#bio [data-give-up]:not([hidden])')
+        .waitFor({ state: 'attached' })
+      await page.locator('#bio > summary').click()
+      await page.keyboard.type('Not saved')
+      await page.setViewportSize({ width: 375, height: 800 })
+      expect(await page.locator('#profile-bio').isVisible()).toBe(true)
+      expect(await list.isVisible()).toBe(true)
     } finally {
       await page.close()
     }

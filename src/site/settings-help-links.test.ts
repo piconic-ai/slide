@@ -16,6 +16,14 @@ const frames = async (lang: (typeof LANGS)[number]) => {
   const people = String(await peopleSettings([], [], lang))
   expect(people).toContain('id="blocks"')
   expect(people).toContain('id="mutes"')
+  const empty = {
+    name: '',
+    bio: '',
+    location: '',
+    website: '',
+    links: [],
+    useGravatar: true,
+  }
   const page = (
     await Promise.all([
       accountSettings(
@@ -30,14 +38,8 @@ const frames = async (lang: (typeof LANGS)[number]) => {
       ),
       settingsProfileFrame(
         {
-          fields: {
-            name: '',
-            bio: '',
-            location: '',
-            website: '',
-            links: [],
-            useGravatar: true,
-          },
+          fields: empty,
+          stored: empty,
           problems: [],
           saved: false,
           picture: { src: '/face', uploaded: false, result: { kind: 'none' } },
