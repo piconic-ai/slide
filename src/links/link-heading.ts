@@ -58,8 +58,8 @@ export const eventNameOf = (
 /**
  * The heading of the page of links of an address: the name kept for it, or
  * the first title saved on a public slide, or the site and the address
- * ("connpass https://connpass.com/event/410635/"). The same in every
- * language.
+ * ("connpass https://connpass.com/event/410635/"). A reader of another
+ * language may be shown it written otherwise (F50-AC306).
  */
 export const headingOf = (
   link: Pick<NamedEvent, 'service' | 'host' | 'url' | 'name' | 'firstTitle'>,

@@ -104,7 +104,6 @@ test('F50-AC295: Given pages that list people or nothing, and two where authors 
     '/help',
     '/@owner/followers',
     '/@owner/following',
-    '/@meetup/followers',
     '/my/slides',
     `/@owner/sky?v=${unpublished}`,
   ])

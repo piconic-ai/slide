@@ -30,6 +30,8 @@ export function FollowPlus(props: {
   handle: string
   /** As a button's label names them. */
   name: string
+  /** What they are called themselves, where that is another name (F50-AC312). */
+  ownName?: string
   following: boolean
   /** Whether they follow the reader, which makes it a "follow back" (F44-AC32). */
   followsYou: boolean
@@ -95,6 +97,7 @@ export function FollowPlus(props: {
       className="plus"
       pressed={following()}
       aria-label={label}
+      data-own-label={props.ownName && t.followOf(props.ownName)}
       aria-busy={saving() ? 'true' : undefined}
       onClick={press}
     >

@@ -1,12 +1,12 @@
 import { smallCoverSources } from '../src/covers/small-cover-path'
 import type { Poster as Gathered } from '../src/site/home-posters'
+import { nameDigits } from '../src/site/name-digits'
 import type { Child } from '../types'
 import {
   coversAtOnce,
   coverSizes,
   posterSize,
   type PosterPlace,
-  widthDigits,
 } from '../src/site/poster-shape'
 
 /**
@@ -29,9 +29,12 @@ export function Poster(props: {
   const atOnce = coversAtOnce(slides.length, props.place)
   return (
     <section className="poster" aria-label={props.label}>
-      <h2 className="poster-name" {...widthDigits(poster.width)}>
+      <h2
+        className="poster-name"
+        {...nameDigits({ text: poster.title, original: poster.original })}
+      >
         <a href={poster.href}>
-          <span>{poster.title}</span>
+          <span data-own-words={poster.original}>{poster.title}</span>
         </a>
       </h2>
       {props.children}

@@ -12,14 +12,14 @@ let homeApp: Hono<{ Bindings: Env }> | undefined
 
 /** Mounted only by the named entrypoint; the public gateway never routes here. */
 export const anonymousHome = {
-  fetch(request: Request, env: Env) {
+  fetch(request: Request, env: Env, context?: ExecutionContext) {
     if (!homeApp) {
       const app = new Hono<{ Bindings: Env }>()
       const target = app as unknown as Parameters<typeof mountFileRoutes>[0]
       mountFileRoutes(target, 'main', undefined, 'home')
       homeApp = app
     }
-    return homeApp.fetch(request, env)
+    return homeApp.fetch(request, env, context)
   },
 }
 

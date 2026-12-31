@@ -2,13 +2,14 @@ import { newestFirst } from '../links/gather'
 import { servicePage } from '../site/service-page'
 import { takesTranslatedCovers } from '../site/translated-covers-shared-routes'
 import type { Context } from 'hono'
-import type { CommunityLink } from './community'
+import type { Community, CommunityLink } from './community'
+import { afterAnswer } from '../app/after-answer'
 import { currentOwner } from '../auth/owner-middleware'
 import { homePagePolicy } from '../decks/pages'
 import { linkedDecks } from './linked-decks-store'
 import { eventPagePath } from '../links/link-address'
 import { eventNameOf, headingOf } from '../links/link-heading'
-import { posterOf } from '../site/home-posters'
+import { type Poster, posterInLanguage, posterOf } from '../site/home-posters'
 import { shownDeck, type ShownDeck } from '../site/shown-slide'
 import { readKeptSlides, withKeptSlides } from '../share/kept-list-store'
 import { contentBaseOf } from '../preview/config'
@@ -20,7 +21,9 @@ import {
   type CommunityTitleTranslation,
 } from '../share/list-title-translation'
 import { listTranslationCaps } from '../translations/list-translation-caps'
+import { shownWords } from '../translations/shown-words'
 import { readTitleEligibility } from '../translations/title-eligibility-store'
+import { readShownWords } from '../translations/words-shared-routes'
 import { langOf } from '../site/lang'
 import {
   communityPageBody,
@@ -134,6 +137,16 @@ function gatheringPoster(
   })
 }
 
+/** The names on a tab of the page of a community, and what it says of itself. */
+const wordsOf = (
+  { name, description }: Community,
+  tab: CommunityTab,
+  posters: readonly Pick<Poster, 'title'>[],
+) => ({
+  name: [name, ...(tab === 'links' ? posters : []).map(({ title }) => title)],
+  text: description ? [description] : [],
+})
+
 /**
  * What the page may load. The cover of a slide elsewhere that has no small copy
  * comes from its own site.
@@ -202,16 +215,21 @@ export async function showCommunity<E extends { Bindings: Env }>(
           viewer,
         )
       : new Map<string, never>()
+  const posters = talks.links
+    .map((link) => gatheringPoster(link, linked))
+    .filter(({ slides }) => slides.length > 0)
+  const words = await readShownWords(
+    c.env,
+    afterAnswer(c),
+    wordsOf(community, at.tab, posters),
+    lang,
+  )
   const view: CommunityTabView =
     at.tab === 'links'
       ? {
           kind: 'links',
-          posters: await withKeptSlides(
-            c.env,
-            talks.links
-              .map((link) => gatheringPoster(link, linked))
-              .filter(({ slides }) => slides.length > 0),
-            lang,
+          posters: (await withKeptSlides(c.env, posters, lang)).map((poster) =>
+            posterInLanguage(poster, words),
           ),
         }
       : at.tab === 'slides'
@@ -254,7 +272,7 @@ export async function showCommunity<E extends { Bindings: Env }>(
               {
                 state: communityFollowState(viewer, following),
                 handle: community.handle,
-                name: community.name,
+                name: shownWords(community.name, words),
                 back: communityTabPath(community.handle, at.tab),
               },
               lang,
@@ -267,16 +285,13 @@ export async function showCommunity<E extends { Bindings: Env }>(
             followers,
           },
           view,
+          words,
         },
         lang,
       ),
       'wide',
-      {
-        translatedCovers: takesTranslatedCovers(
-          c.env,
-          view.kind !== 'followers',
-        ),
-      },
+      // Its name is on every tab, also on that without slides (F50-AC312).
+      { translatedCovers: takesTranslatedCovers(c.env) },
     ),
   )
 }

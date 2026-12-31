@@ -1,6 +1,7 @@
 import { routeOf } from '@/zero/shared'
 import { gatheredSlides } from '../../links/gathered-slides'
 import { defineHandler } from '@/zero/server'
+import { afterAnswer } from '../../app/after-answer'
 import { currentOwner } from '../../auth/owner-middleware'
 import { titlesOf } from '../../communities/handle-routes'
 import { linkedDecks } from '../../communities/linked-decks-store'
@@ -12,6 +13,7 @@ import { homePagePolicy, PAGE_POLICY } from '../../decks/pages'
 import { contentBaseOf } from '../../preview/config'
 import { langOf } from '../../site/lang'
 import { servicePage } from '../../site/service-page'
+import { readShownWords } from '../../translations/words-shared-routes'
 import { takesTranslatedCovers } from '../../site/translated-covers-shared-routes'
 import type { LinkTarget } from '../../links/link-address'
 import {
@@ -20,6 +22,7 @@ import {
 } from '../../links/link-missing-page'
 import {
   linkPageBody,
+  linkPageNames,
   linkPageTitle,
   type LinkPageView,
 } from '../../links/link-page'
@@ -104,6 +107,11 @@ async function shownPage(
     ...deck,
     removeLink: removeLinks.get(listedSlidePath(deck)),
   }))
+  const name = linkPageNames({ event: read.event, community, addTo })
+  const [titles, words] = await Promise.all([
+    titlesOf(c.env, shown, lang),
+    readShownWords(c.env, afterAnswer(c), { name }, lang),
+  ])
   return show(c, target, {
     title: linkPageTitle(read.event),
     body: linkPageBody(
@@ -111,7 +119,8 @@ async function shownPage(
         ...read,
         path: routeOf('GET /link') + '/' + target.rest,
         talks: shown,
-        ...(await titlesOf(c.env, shown, lang)),
+        ...titles,
+        words,
         externalTalks: talks.map((talk) => ({
           ...talk,
           managedCommunityId: managed.has(talk.communityId)

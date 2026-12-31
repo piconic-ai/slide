@@ -1,8 +1,9 @@
 import { initialOf, type LogoSize } from '../src/communities/logo'
+import type { ShownWords } from '../src/translations/shown-words'
 
 /** A community's own picture, or the first letter of its name. */
 export function CommunityLogo(props: {
-  name: string
+  name: ShownWords
   logoUrl: string | null
   size: LogoSize
 }) {
@@ -18,9 +19,14 @@ export function CommunityLogo(props: {
       />
     )
   }
+  const name = props.name
   return (
-    <span className={className} aria-hidden="true">
-      {initialOf(props.name)}
+    <span
+      className={className}
+      aria-hidden="true"
+      data-own-words={name.original && initialOf(name.original)}
+    >
+      {initialOf(name.text)}
     </span>
   )
 }

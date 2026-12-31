@@ -7,8 +7,8 @@ import { CommunityLogo } from '@/components/CommunityLogo'
 import { FollowOffer } from '@/components/FollowOffer'
 import { profilePath } from '../share/path'
 import { loginPrompt } from '../site/login-prompt'
-import { nameWidth } from '../site/name-width'
-import { widthDigits } from '../site/poster-shape'
+import { nameDigits } from '../site/name-digits'
+import { type KeptWords, shownWords } from '../translations/shown-words'
 import type { ListedCommunity } from './community'
 import { logoInput } from './logo'
 
@@ -43,32 +43,39 @@ export type CommunitiesReader = PeopleReader &
   Readonly<{ following: ReadonlySet<number> }>
 
 /** A community as its logo and its name (F30-AC99), and the "+" to follow it. */
-const communityName = (
+function communityName(
   community: ListedCommunity,
   reader: CommunitiesReader,
+  words: KeptWords | undefined,
   lang: Lang,
-) => (
-  <li>
-    <a href={profilePath(community.handle)}>
-      <CommunityLogo {...logoInput(community, 64)} />
-      <span {...widthDigits(nameWidth(community.name))}>{community.name}</span>
-    </a>
-    {reader.kind !== 'stopped' && (
-      <FollowOffer
-        lang={lang}
-        kind="community"
-        handle={community.handle}
-        name={community.name}
-        following={reader.following.has(community.id)}
-        followsYou={false}
-        signedIn={reader.kind === 'member'}
-        signIn={routeOf('GET /login', {
-          query: { to: routeOf('GET /communities') },
-        })}
-      />
-    )}
-  </li>
-)
+) {
+  const name = shownWords(community.name, words)
+  return (
+    <li>
+      <a href={profilePath(community.handle)}>
+        <CommunityLogo {...logoInput(community, 64, name)} />
+        <span {...nameDigits(name)} data-own-words={name.original}>
+          {name.text}
+        </span>
+      </a>
+      {reader.kind !== 'stopped' && (
+        <FollowOffer
+          lang={lang}
+          kind="community"
+          handle={community.handle}
+          name={name.text}
+          ownName={name.original}
+          following={reader.following.has(community.id)}
+          followsYou={false}
+          signedIn={reader.kind === 'member'}
+          signIn={routeOf('GET /login', {
+            query: { to: routeOf('GET /communities') },
+          })}
+        />
+      )}
+    </li>
+  )
+}
 
 /**
  * Every community, the newest made first, 50 to a page with the way to the
@@ -81,6 +88,7 @@ export function newCommunitiesBody(
     page: number
     /** How many communities the whole list has, over all its pages. */
     total: number
+    words?: KeptWords
   }>,
   lang: Lang,
 ) {
@@ -94,7 +102,7 @@ export function newCommunitiesBody(
       {list.communities.length ? (
         <ul class="community-names">
           {list.communities.map((community) =>
-            communityName(community, list.reader, lang),
+            communityName(community, list.reader, list.words, lang),
           )}
         </ul>
       ) : (

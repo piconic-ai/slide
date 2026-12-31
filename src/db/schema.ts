@@ -1438,6 +1438,27 @@ export const slideTranslations = sqliteTable(
 )
 
 /**
+ * Names of gatherings and communities, and what communities say of themselves, as
+ * readers of another language are shown them (F50-AC306, F50-AC309), by the words.
+ */
+export const translatedWords = sqliteTable(
+  'translated_words',
+  {
+    words: text().notNull(),
+    /** "name" or "text". */
+    kind: text().notNull(),
+    target_lang: text().notNull(),
+    /** Null until there is an answer. */
+    translated: text(),
+    version: text().notNull(),
+    asked_at: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.words, table.kind, table.target_lang] }),
+  ],
+)
+
+/**
  * Pictures of public slides, taken with their words translated, whose bytes lie in the
  * private bucket (F50-AC298). Page 0 is the cover. A row is of the version that is
  * public, and goes with it. What its object was called goes to the leftovers then, by a

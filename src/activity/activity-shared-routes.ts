@@ -1,7 +1,9 @@
 import type { Context } from 'hono'
+import { afterAnswer } from '../app/after-answer'
 import type { Owner } from '../auth/owner-session'
 import { readKeptSlides } from '../share/kept-list-store'
 import { langOf } from '../site/lang'
+import { readShownWords } from '../translations/words-shared-routes'
 import { daysOf, gatheringsByDay, takeDays } from './activity'
 import { readDeeds } from './activity-store'
 import { dayView, showsMemos, slidesOn } from './day-view'
@@ -22,9 +24,21 @@ export async function readDays<E extends { Bindings: Env }>(
   const { days, more } = takeDays(daysOf(deeds, query), most, after)
   const gatherings = gatheringsByDay(deeds.notes, presentedAt)
   const lang = langOf(c)
+  const places = new Map(days.map(({ key }) => [key, gatherings.get(key)]))
+  const name = [
+    ...[...places.values()].flatMap((place) => (place ? [place.name] : [])),
+    ...days.flatMap(({ follows }) =>
+      follows.flatMap((one) => (one.kind === 'community' ? [one.name] : [])),
+    ),
+  ]
+  const [kept, words] = await Promise.all([
+    readKeptSlides(c.env, days.flatMap(slidesOn), lang),
+    readShownWords(c.env, afterAnswer(c), { name }, lang),
+  ])
   const how = {
     presentedAt,
-    kept: await readKeptSlides(c.env, days.flatMap(slidesOn), lang),
+    kept,
+    words,
     memos: showsMemos(query),
     lang,
     now: Date.now(),
@@ -34,7 +48,7 @@ export async function readDays<E extends { Bindings: Env }>(
     days: days.map((day) =>
       dayView(day, {
         ...how,
-        place: gatherings.get(day.key) ?? null,
+        place: places.get(day.key) ?? null,
       }),
     ),
     next: more ? days.at(-1)!.key : null,

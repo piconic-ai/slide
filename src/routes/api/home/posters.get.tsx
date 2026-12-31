@@ -3,9 +3,10 @@ import { Poster } from '@/components/Poster'
 import { defineHandler } from '@/zero/server'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
+import { afterAnswer } from '../../../app/after-answer'
 import { currentOwner } from '../../../auth/owner-middleware'
 import { listPosters } from '../../../site/home-gatherings-store'
-import { withKeptSlides } from '../../../share/kept-list-store'
+import { postersInLanguage } from '../../../site/home-render-routes'
 import { parsePosterPage, titlesLang } from '../../../site/home-more-query'
 import { HOME_POSTERS_STEP } from '../../../site/home-posters'
 
@@ -38,7 +39,9 @@ export default defineHandler({
     after,
   })
   const lang = titlesLang(c.req.query())
-  const shown = lang ? await withKeptSlides(c.env, posters, lang) : posters
+  const shown = lang
+    ? await postersInLanguage(c.env, afterAnswer(c), posters, lang)
+    : posters
   const html = shown.map((poster) =>
     String(<Poster poster={poster} place="half" />),
   )

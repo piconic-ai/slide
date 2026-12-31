@@ -17,12 +17,15 @@ export function HomeCommunities(props: {
       <ul className="words">
         {props.communities.map((community) => (
           <li key={community.handle}>
-            <a href={community.href}>{community.name}</a>
+            <a href={community.href} data-own-words={community.name.original}>
+              {community.name.text}
+            </a>
             <FollowOffer
               lang={props.lang}
               kind="community"
               handle={community.handle}
-              name={community.name}
+              name={community.name.text}
+              ownName={community.name.original}
               following={false}
               followsYou={false}
               signedIn={props.signedIn}

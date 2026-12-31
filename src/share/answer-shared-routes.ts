@@ -13,6 +13,7 @@ import {
   showAuthorDocument,
   showOwnUnpublishedDocument,
 } from '../external-slides/viewer-routes'
+import { afterAnswer, type Later } from '../app/after-answer'
 import type { Context } from 'hono'
 import { getCookie } from 'hono/cookie'
 import {
@@ -39,6 +40,7 @@ import { keptText, keptTextHash } from './kept-text'
 import { parseTranslationLimits } from '../translations/limits'
 import { parseStreamFlag, streamEnabledFor } from '../translations/stream-flag'
 import { readTranslationAllowed } from '../translations/author-setting-store'
+import { readShownWords } from '../translations/words-shared-routes'
 import { previewImageUrl } from './cover'
 import { firstPicture } from './first-picture'
 import type { Handle } from './handle'
@@ -282,32 +284,45 @@ async function profileTranslationCaps(env: Env, author: string) {
 /** What the slides of a profile know of their titles and covers in the language of the page. */
 async function profileTitles(
   env: Env,
+  later: Later,
   author: string,
-  decks: ProfileSlides['decks'],
+  { decks, presentedAt }: Pick<ProfileSlides, 'decks' | 'presentedAt'>,
   lang: Lang,
 ) {
-  const [translationCaps, kept] = await Promise.all([
+  // An author's slides that are not public have gatherings too.
+  const name = decks.flatMap(
+    ({ deckId }) => presentedAt.get(deckId)?.name ?? [],
+  )
+  const [translationCaps, kept, words] = await Promise.all([
     profileTranslationCaps(env, author),
     readKeptSlides(
       env,
       decks.map((deck) => shownDeck({ ...deck, authorName: null })),
       lang,
     ),
+    readShownWords(env, later, { name }, lang),
   ])
-  return { translationCaps, kept }
+  return { translationCaps, kept, words }
 }
 
-/** The same for the slides of the communities that they follow or run. */
-const communitiesKept = (
+/** The same for the communities that they follow or run, and their slides. */
+async function communitiesKept(
   env: Env,
-  talks: CommunitiesList['talks'],
+  later: Later,
+  { communities, talks }: Pick<CommunitiesList, 'communities' | 'talks'>,
   lang: Lang,
-) =>
-  readKeptSlides(
-    env,
-    [...talks.values()].flat().map((deck) => shownDeck(deck)),
-    lang,
-  )
+) {
+  const name = communities.map((community) => community.name)
+  const [kept, words] = await Promise.all([
+    readKeptSlides(
+      env,
+      [...talks.values()].flat().map((deck) => shownDeck(deck)),
+      lang,
+    ),
+    readShownWords(env, later, { name }, lang),
+  ])
+  return { kept, words }
+}
 
 /**
  * An author's profile, open at their slides or at one of their lists of
@@ -362,6 +377,7 @@ async function showProfile<E extends { Bindings: Env }>(
       }),
     ])
   const lang = langOf(c)
+  const later = afterAnswer(c)
   const citationPairs = async () => ({
     rows: cited.rows,
     translation: await communityTitleTranslation(c.env, cited.rows, lang),
@@ -387,14 +403,14 @@ async function showProfile<E extends { Bindings: Env }>(
           ? {
               kind: 'communities',
               ...followed,
-              kept: await communitiesKept(c.env, followed.talks, lang),
+              ...(await communitiesKept(c.env, later, followed, lang)),
               page,
               reader: peopleReaderOf(viewer, active),
             }
           : {
               kind: 'slides',
               ...shown,
-              ...(await profileTitles(c.env, userId, shown.decks, lang)),
+              ...(await profileTitles(c.env, later, userId, shown, lang)),
             }
   c.header('Link', alternateLinks(c.env.PUBLIC_ORIGIN, url))
   // The browser may take its reader back to it as they left it (F53-AC12).

@@ -57,7 +57,7 @@ export const homeListsSchema: z.ZodType<HomeLists> = z.strictObject({
   posters: z.array(
     z.strictObject({
       title: z.string(),
-      width: z.number(),
+      original: z.string().optional(),
       href: z.string(),
       slides: z.array(
         z.strictObject({

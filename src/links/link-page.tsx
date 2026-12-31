@@ -21,8 +21,8 @@ import type { CommunityTitleTranslation } from '../share/list-title-translation'
 import { messages, type Lang } from '../site/i18n'
 import { listedDeck, listedTalk } from '../site/listed-slide'
 import { type KeptSlides, inLanguage } from '../site/shown-slide'
-import { nameWidth } from '../site/name-width'
-import { widthDigits } from '../site/poster-shape'
+import { nameDigits } from '../site/name-digits'
+import { type KeptWords, shownWords } from '../translations/shown-words'
 import { eventNameOf, headingOf, type NamedEvent } from './link-heading'
 import type { GatheredTalk } from './link-page-store'
 
@@ -47,6 +47,8 @@ const text = messages({
 export type LinkPageView = Readonly<{
   translation?: CommunityTitleTranslation
   kept?: KeptSlides
+  /** What is kept of the names on the page in the language of its reader. */
+  words?: KeptWords
   path: string
   /** What the heading is made of: an event, or a link that is none. */
   event: NamedEvent & Readonly<{ id: number | null }>
@@ -75,14 +77,20 @@ export type LinkPageView = Readonly<{
 export const linkPageTitle = (event: NamedEvent) => headingOf(event)
 
 /** Whose gathering it is: a community, by its logo and its name (F45-AC55). */
-const communityName = (community: NonNullable<LinkPageView['community']>) => (
-  <p>
-    <a href={community.href}>
-      <CommunityLogo {...logoInput(community, 32)} />
-      <span>{community.name}</span>
-    </a>
-  </p>
-)
+function communityName(
+  community: NonNullable<LinkPageView['community']>,
+  words: KeptWords | undefined,
+) {
+  const name = shownWords(community.name, words)
+  return (
+    <p>
+      <a href={community.href}>
+        <CommunityLogo {...logoInput(community, 32, name)} />
+        <span data-own-words={name.original}>{name.text}</span>
+      </a>
+    </p>
+  )
+}
 
 /**
  * The line over the heading: whose gathering it is, and the ways on. The last
@@ -100,7 +108,7 @@ const overHeading = (view: LinkPageView, lang: Lang) => {
       : null
   return (
     <div class="gathering-line">
-      {view.community && communityName(view.community)}
+      {view.community && communityName(view.community, view.words)}
       {group && <p class="no-community">{t.noCommunity}</p>}
       <div class="gathering-ways">
         {group && (
@@ -112,16 +120,27 @@ const overHeading = (view: LinkPageView, lang: Lang) => {
           </a>
         )}
         {view.addTo.map((community) => {
-          const { href, label } = externalAddEntry(community.id, lang, {
-            meetingUrl: community.meetingUrl,
-            fromGathered: community.fromGathered,
-            communityName: view.addTo.length > 1 ? community.name : undefined,
-            returnTo: view.path,
-          })
+          // Which one it is needs saying only where there are several.
+          const name =
+            view.addTo.length > 1
+              ? shownWords(community.name, view.words)
+              : null
+          const entry = (communityName: string | undefined) =>
+            externalAddEntry(community.id, lang, {
+              meetingUrl: community.meetingUrl,
+              fromGathered: community.fromGathered,
+              communityName,
+              returnTo: view.path,
+            })
+          const { href, label } = entry(name?.text)
           return (
             <a class="button-secondary" href={href}>
               <span aria-hidden="true">+</span>
-              {label}
+              <span
+                data-own-words={name?.original && entry(name.original).label}
+              >
+                {label}
+              </span>
             </a>
           )
         })}
@@ -145,7 +164,7 @@ const overHeading = (view: LinkPageView, lang: Lang) => {
  * before those a community listed from other sites.
  */
 export function linkPageBody(view: LinkPageView, lang: Lang) {
-  const heading = headingOf(view.event)
+  const heading = shownWords(headingOf(view.event), view.words)
   const event = { id: view.event.id, name: eventNameOf(view.event) }
   const talks = view.talks.map((talk) =>
     inLanguage(listedDeck(talk, event), view.kept),
@@ -161,9 +180,9 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
     <>
       <div class="gathering">
         {overHeading(view, lang)}
-        <h1 class="poster-name" {...widthDigits(nameWidth(heading))}>
+        <h1 class="poster-name" {...nameDigits(heading)}>
           <span>
-            <span>{heading}</span>
+            <span data-own-words={heading.original}>{heading.text}</span>
           </span>
         </h1>
         {translation && <ListTitles target={lang} {...translation.caps} />}
@@ -210,3 +229,14 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
     </>
   )
 }
+
+/** The names on such a page that its reader may be shown others for. */
+export const linkPageNames = (
+  view: Pick<LinkPageView, 'event' | 'addTo'> &
+    Readonly<{ community: Readonly<{ name: string }> | null | undefined }>,
+) => [
+  headingOf(view.event),
+  ...(view.community ? [view.community.name] : []),
+  // The buttons name them only where there are several.
+  ...(view.addTo.length > 1 ? view.addTo : []).map(({ name }) => name),
+]

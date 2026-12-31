@@ -123,6 +123,8 @@ export type FollowTarget = Readonly<{
   /** The name of the button where the person already follows the reader. */
   followBackName?: string
   releaseName: string
+  /** The same with the name of its own, where another is shown (F50-AC312). */
+  own?: Readonly<{ followName: string; releaseName: string }>
   prompt: LoginPromptKind
 }>
 
@@ -156,6 +158,7 @@ export function followButton(
           aria-haspopup="dialog"
           href={target.signIn}
           aria-label={target.followName}
+          data-own-label={target.own?.followName}
         >
           {t.follow}
         </a>
@@ -170,6 +173,7 @@ export function followButton(
           variant="outline"
           className="following"
           aria-label={target.releaseName}
+          data-own-label={target.own?.releaseName}
           title={t.release}
         >
           <span class="state">{t.following}</span>
@@ -184,6 +188,7 @@ export function followButton(
         variant="outline"
         type="submit"
         aria-label={(followsYou && target.followBackName) || target.followName}
+        data-own-label={target.own?.followName}
       >
         {followsYou ? t.followBack : t.follow}
       </PageButton>

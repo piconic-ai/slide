@@ -14,6 +14,8 @@ export function FollowOffer(props: {
   kind: FollowKind
   handle: string
   name: string
+  /** What they are called themselves, where that is another name (F50-AC312). */
+  ownName?: string
   following: boolean
   followsYou: boolean
   signedIn: boolean
@@ -28,6 +30,7 @@ export function FollowOffer(props: {
           kind={props.kind}
           handle={props.handle}
           name={props.name}
+          ownName={props.ownName}
           following={props.following}
           followsYou={props.followsYou}
         />
@@ -38,6 +41,9 @@ export function FollowOffer(props: {
           data-login-prompt={followPromptKind(props.kind)}
           aria-haspopup="dialog"
           aria-label={homeText[props.lang].followOf(props.name)}
+          data-own-label={
+            props.ownName && homeText[props.lang].followOf(props.ownName)
+          }
         >
           <svg viewBox="0 0 28 28" aria-hidden="true">
             <path d={PLUS_MARK} />

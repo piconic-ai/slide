@@ -3,6 +3,7 @@ import { deleteExpiredNotifications } from '../notifications/store'
 import { readFeedsOnSchedule } from '../feeds/reader-routes'
 import { sweepShotLeftovers } from '../covers/kept-shot-store'
 import { sweepPreviews } from '../preview/store'
+import { sweepWords } from '../translations/words-store'
 import { purgeDelaySeconds, purgeDeletedDecks } from '../decks/deletion-store'
 import { describeCleanupError } from '../uploads/cleanup'
 import { runUploadCleanup } from '../uploads/cleanup-store'
@@ -35,8 +36,8 @@ import {
  * hour no other daily task uses, so that one firing does not do them all. The
  * hours agreed so far (UTC; Japan is nine hours ahead): the backup's pass at
  * 18 (it is an hourly task that starts its pass then, see below), the
- * D1 size at 19, the copy of the metrics at 20, the day's alerts counted at
- * 22, the next-day mail at 23.
+ * D1 size at 19, the copy of the metrics at 20, the names in another language
+ * at 21, the day's alerts counted at 22, the next-day mail at 23.
  * `run` answers a summary, which is logged with the event.
  */
 export const CRON_TASKS = registerTasks([
@@ -79,6 +80,9 @@ export const CRON_TASKS = registerTasks([
   // The day before's counts, copied from Analytics Engine into D1 (D-75). It
   // does nothing where the dataset, the token or the account is not set.
   daily('metrics_copy', 20, (env, at) => copyMetrics(env, at)),
+  // Names in another language that nothing is called by any more (F50-AC310). It is
+  // set against every name there is.
+  daily('translated_words_sweep', 21, (env, at) => sweepWords(env.DB, at)),
   daily('alert_collect', 22, (env, at) => collectDaily(env, at)),
   daily('alert_digest', 23, (env, at) => sendDigest(env, at)),
 ])
