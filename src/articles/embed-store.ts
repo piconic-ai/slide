@@ -204,6 +204,13 @@ export async function resolveEmbeds(
       imageUrl: await pictureOf(contentBase, version, ref.page, language),
       title: deck.title ?? ref.slug,
       author: deck.author,
+      ...(deck.title !== null && {
+        deck: {
+          deploymentId: deck.id,
+          handle: deck.current,
+          slug: ref.slug,
+        },
+      }),
     })
   }
   return found

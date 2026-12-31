@@ -50,7 +50,7 @@ test.each(['0', '1', '9999', '10000', '007', '1.5'])(
   },
 )
 
-test('F50-AC209, F50-AC296: Given another deck, When rendered in English, Then the original image links to that deck without a frame', () => {
+test('F50-AC209, F50-AC319: Given another deck, When rendered in English, Then the original image links to that deck without a frame', () => {
   const html = render(url + 3, 3, {
     kind: 'other',
     author: 'Owner',

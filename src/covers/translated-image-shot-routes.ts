@@ -154,7 +154,7 @@ type Version = (
     Readonly<{ answer: (image: Response) => Response }>
 >
 
-/** The translated cover that a path names, or one page of the slides (F50-AC296). */
+/** The translated cover that a path names, or one page of the slides (F50-AC319). */
 export async function answerTranslatedCoverPath(
   c: CoverContext,
 ): Promise<Response> {

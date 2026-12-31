@@ -77,7 +77,7 @@ async function slides() {
   return { ...shot, id, browser, page, pages }
 }
 
-test('F50-AC296, F50-AC244, F50-AC246: Given public slides, When their cover and two pages are asked for twice, Then each is taken once, kept apart, and counted with its own kind', async () => {
+test('F50-AC319, F50-AC244, F50-AC246: Given public slides, When their cover and two pages are asked for twice, Then each is taken once, kept apart, and counted with its own kind', async () => {
   const { id, get, page, pages, limit, browser } = await slides()
   const tags = new Set<string | null>()
   for (const ask of [() => get(), () => page(3), () => page(1)])
@@ -97,7 +97,7 @@ test('F50-AC296, F50-AC244, F50-AC246: Given public slides, When their cover and
   expect(pages.mock.calls).toEqual([counted, counted])
 })
 
-test("F50-AC296, F50-AC249: Given slides whose cover is a picture of the author's own, When it and a page are asked for, Then only the page is taken", async () => {
+test("F50-AC319, F50-AC249: Given slides whose cover is a picture of the author's own, When it and a page are asked for, Then only the page is taken", async () => {
   const { id, get, page, browser } = await slides()
   await orm
     .update(deployments)
@@ -141,7 +141,7 @@ test.each([
     () => setTranslationAllowed(db, OWNER_ID, false, 2),
   ],
 ])(
-  'F50-AC296, F50-AC239: Given a page that was taken, When its slides %s, Then it is not there any more',
+  'F50-AC319, F50-AC239: Given a page that was taken, When its slides %s, Then it is not there any more',
   async (_, stop) => {
     const { page, browser } = await slides()
     expect((await page(3)).status).toBe(200)
