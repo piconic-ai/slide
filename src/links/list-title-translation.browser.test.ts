@@ -114,7 +114,6 @@ function checkOriginals(html: string) {
         ? {
             'data-translation-handle': 'owner',
             'data-translation-slug': [failed.slug, 'sea'][i],
-            'data-translation-hold': '',
           }
         : {},
     )
@@ -124,7 +123,7 @@ function checkOriginals(html: string) {
 function markedSlugs(html: string) {
   return DomUtils.findAll(
     (el) =>
-      el.attribs.class === 'deck-card' && 'data-translation-hold' in el.attribs,
+      el.attribs.class === 'deck-card' && 'data-translation-slug' in el.attribs,
     parseDocument(html).children,
   )
     .map((row) => row.attribs['data-translation-slug'])
@@ -155,7 +154,7 @@ const labels = (page: Page, selector = cards) =>
     )
 
 for (const width of [390, 1280]) {
-  test(`F50-AC147 F50-AC148 F50-AC274 F50-AC275: Given mixed covers at ${width}px, When a cover fails and the reader chooses originals, Then one POST translates only its fallback and one notice restores both names without moving cards`, () =>
+  test(`F50-AC147 F50-AC148 F50-AC274 F50-AC275 F50-AC292: Given mixed covers at ${width}px, When a cover fails and the reader chooses originals, Then its title is there to read, one POST translates only that and one notice restores both names without moving cards`, () =>
     withReader('start', async (page, model, posts) => {
       await page.setViewportSize({ width, height: 844 })
       await page.route('**/covers/**', (route) =>
@@ -168,27 +167,6 @@ for (const width of [390, 1280]) {
       await page.route('**/api/public/translations/titles', async (route) => {
         await gate.promise
         await route.fallback()
-      })
-      // Sample at failure, after the client's mutation callback and before paint.
-      await page.addInitScript(() => {
-        const observer = new MutationObserver(() => {
-          const cover = document.querySelector(
-            '.gathering li:first-child .deck-cover:has(> img[data-cover][hidden])',
-          )
-          if (!cover) return
-          observer.disconnect()
-          queueMicrotask(() => {
-            const name = cover.querySelector('.deck-cover-name')!
-            name.setAttribute(
-              'data-initial-opacity',
-              getComputedStyle(name).opacity,
-            )
-          })
-        })
-        observer.observe(document, {
-          subtree: true,
-          attributeFilter: ['hidden'],
-        })
       })
       const response = await page.goto(url)
       await stylesApplied(page)
@@ -221,7 +199,9 @@ for (const width of [390, 1280]) {
       expect(await button.count()).toBe(0)
       const opacity = () =>
         fallback.evaluate((el) => getComputedStyle(el).opacity)
-      expect(await fallback.getAttribute('data-initial-opacity')).toBe('0')
+      expect(await fallback.textContent()).toBe(failed.title)
+      expect(await fallback.isVisible()).toBe(true)
+      expect(await opacity()).toBe('1')
       gate.resolve()
       await button.waitFor()
       const notice = page.locator('.gathering [data-viewer-translation]')
@@ -253,9 +233,6 @@ for (const width of [390, 1280]) {
       await button.click()
       await expect.poll(() => labels(page)).toEqual(pairs(failed.title))
       expect(await button.count()).toBe(0)
-      expect(
-        await page.locator(cards + '[data-translation-hold]').count(),
-      ).toBe(0)
       expect(await positions(page)).toEqual(before)
       expect(batches()).toEqual([{ target: 'en', items: [failed] }])
     }))

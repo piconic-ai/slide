@@ -25,7 +25,7 @@ export const citedNote = (count: number, lang: Lang) => {
 
 /** A deck on one side of a citation, as its card shows it. */
 export type CitationCard = Readonly<{
-  translation?: ListTitle & { hold: boolean }
+  translation?: ListTitle
   name: string
   href: string
   handle: string

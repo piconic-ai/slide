@@ -102,8 +102,8 @@ export default defineHandler({
       ? undefined
       : communityTitleTranslation(c.env, viewerCardSources(cards), lang),
   ])
-  const hold = c.req.query('hold') === '1'
-  const marked = markViewerCards(cards, translation, hold)
+  const isTranslating = c.req.query('translate') === '1'
+  const marked = markViewerCards(cards, translation, isTranslating)
   const fragments = await Promise.all([
     viewerCitations(marked.citations, lang, marked.notice),
     viewerSameEventFrame(talks, lang),

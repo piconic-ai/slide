@@ -525,7 +525,7 @@ describe("a community's page", () => {
   })
 
   test.each(['/link/connpass.com/event/2', '/view/slides.example/notes'])(
-    'F50-AC274 F50-AC275: Given English covers, When %s opens in Japanese, Then one notice precedes all marked previews with original names and labels',
+    'F50-AC274 F50-AC275 F50-AC292: Given English covers, When %s opens in Japanese, Then one notice precedes all marked previews with original names and labels',
     async (path) => {
       await seedEvents()
       if (path.startsWith('/view/')) {
@@ -561,7 +561,9 @@ describe("a community's page", () => {
         counted.restore()
       }
       expect(response.status).toBe(200)
-      const page = parseDocument(await response.text()).children
+      const html = await response.text()
+      expect(html).not.toContain('data-translation-hold')
+      const page = parseDocument(html).children
       const notices = DomUtils.findAll(
         (el) => 'data-viewer-translation' in el.attribs,
         page,
@@ -569,7 +571,9 @@ describe("a community's page", () => {
       expect(notices).toHaveLength(1)
       const list = DomUtils.nextElementSibling(notices[0])!
       const cards = DomUtils.findAll(
-        (el) => 'data-translation-slug' in el.attribs,
+        (el) =>
+          'data-translation-handle' in el.attribs ||
+          'data-translation-slug' in el.attribs,
         list.children,
       )
       expect(cards).toHaveLength(expected.length)
@@ -578,7 +582,6 @@ describe("a community's page", () => {
         expect(card.attribs).toMatchObject({
           'data-translation-handle': handle,
           'data-translation-slug': slug,
-          'data-translation-hold': '',
         })
         const link = DomUtils.findOne(
           (el) => /^card-cover compact-slide\b/.test(el.attribs.class ?? ''),
@@ -603,14 +606,16 @@ describe("a community's page", () => {
         counted.env,
       )
       expect(response.status).toBe(200)
-      expect(gatheringSlides(await response.text())).toHaveLength(9)
+      const html = await response.text()
+      expect(gatheringSlides(html)).toHaveLength(9)
+      expect(html).not.toMatch(/data-translation-(handle|slug|hold)/)
       expect(permissionLookups(counted.log)).toHaveLength(0)
     } finally {
       counted.restore()
     }
   })
 
-  test('F50-AC142 F50-AC273 F50-AC144: Given talks by two authors with different permissions, When the slides tab opens in Japanese, Then both titles stay original and only eligible cards are marked after one lookup', async () => {
+  test('F50-AC142 F50-AC273 F50-AC144 F50-AC292: Given talks by two authors with different permissions, When the slides tab opens in Japanese, Then both titles stay original and only eligible cards are marked after one lookup', async () => {
     await seedEvents()
     await setTranslationAllowed(db, OWNER_ID, false, 1)
     const counted = countTranslations()
@@ -625,7 +630,9 @@ describe("a community's page", () => {
       counted.restore()
     }
     expect(response.status).toBe(200)
-    const page = parseDocument(await response.text()).children
+    const html = await response.text()
+    expect(html).not.toContain('data-translation-hold')
+    const page = parseDocument(html).children
     const cards = DomUtils.findAll(
       (el) => el.attribs.class === 'timeline-card-body',
       page,
@@ -646,7 +653,6 @@ describe("a community's page", () => {
           ? {
               'data-translation-handle': 'bob',
               'data-translation-slug': 'two',
-              'data-translation-hold': '',
             }
           : {},
       )

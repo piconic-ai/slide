@@ -115,7 +115,10 @@ const limits = {
   maxTotalChars: 1000,
 }
 
-async function fragments(mode: 'on' | 'off' | 'hold' = 'on', preview = false) {
+async function fragments(
+  mode: 'translate' | 'off' | 'original' = 'translate',
+  preview = false,
+) {
   const counted = counting({
     ...env,
     TRANSLATION_LIMITS: mode === 'off' ? undefined : limits,
@@ -124,7 +127,7 @@ async function fragments(mode: 'on' | 'off' | 'hold' = 'on', preview = false) {
     const url = new URL('/api/viewer-lists/owner/talk', TEST_ORIGIN)
     url.searchParams.set('version', talkDeployment)
     url.searchParams.set('lang', 'ja')
-    if (mode === 'hold') url.searchParams.set('hold', '1')
+    if (mode !== 'original') url.searchParams.set('translate', '1')
     if (preview) url.searchParams.set('preview', '1')
     const response = await server.fetch(
       new Request(url, {
@@ -135,8 +138,9 @@ async function fragments(mode: 'on' | 'off' | 'hold' = 'on', preview = false) {
     expect(response.status).toBe(200)
     expect(response.headers.get('Cache-Control')).toBe('private, no-store')
     const { html } = await response.json<{ html: string }>()
-    if (mode !== 'hold') {
-      expect(html).not.toContain('data-translation-hold')
+    expect(html).not.toContain('data-translation-hold')
+    if (mode !== 'translate' || preview) {
+      expect(html).not.toMatch(/data-translation-(handle|slug)/)
       expect(html).not.toContain('data-viewer-translation')
     }
     return { html, log: counted.log, usage: counted.usage }
@@ -145,7 +149,7 @@ async function fragments(mode: 'on' | 'off' | 'hold' = 'on', preview = false) {
   }
 }
 
-test('F50-AC270: Given only a later card is allowed, When hold is requested, Then only the first nonempty heading reserves a row until permission is withdrawn', async () => {
+test('F50-AC294: Given only a later card is allowed, When translation is requested, Then only the first nonempty heading reserves a row until permission is withdrawn', async () => {
   await seedPublic(db, 'stopped', 200, 'Stopped')
   await saveCitations(db, talkDeployment, [
     { handle: 'owner', slug: 'stopped', page: 0 },
@@ -153,20 +157,25 @@ test('F50-AC270: Given only a later card is allowed, When hold is requested, The
   await setTranslationAllowed(db, OWNER_ID, false, 1)
   const allowed = await seedPublic(db, 'allowed', 300, 'allowed', INVITED_ID)
   await saveCitations(db, allowed, [{ handle: 'owner', slug: 'talk', page: 0 }])
-  expect((await fragments()).html).not.toContain('data-viewer-translation')
-  const { html } = await fragments('hold')
-  expect(html.match(/data-translation-hold/g)).toHaveLength(1)
+  await fragments('original')
+  const { html } = await fragments()
+  expect(html.match(/data-translation-handle="[^"]*"/g)).toEqual([
+    'data-translation-handle="bob"',
+  ])
+  expect(html.match(/data-translation-slug="[^"]*"/g)).toEqual([
+    'data-translation-slug="allowed"',
+  ])
   expect(html.match(/data-viewer-translation/g)).toHaveLength(1)
   expect(html).toMatch(
     /<h2 id="cites">[^<]+<\/h2><div data-viewer-translation=""><div class="viewer-notice" data-idle=""><\/div><\/div><ul/,
   )
   await setTranslationAllowed(db, INVITED_ID, false, 2)
-  expect((await fragments('hold')).html).not.toContain(
-    'data-viewer-translation',
-  )
+  const withdrawn = await fragments()
+  expect(withdrawn.html).not.toContain('data-viewer-translation')
+  expect(withdrawn.html).not.toMatch(/data-translation-(handle|slug)/)
 })
 
-test('F50-AC267, F50-AC157: Given four lists and a mutual citation, When fetched, Then one extra read marks only allowed cards, another has the titles that are kept, and original names stay', async () => {
+test('F50-AC267, F50-AC157, F50-AC292: Given four lists and a mutual citation, When fetched, Then one extra read marks only allowed cards, another has the titles that are kept, and original names stay', async () => {
   await withCommunity()
   const id = await seedPublic(db, 'reply', 200, 'Reply & notes', INVITED_ID)
   await saveCitations(db, talkDeployment, [
@@ -235,7 +244,9 @@ test('F50-AC267, F50-AC268: Given a mutual citation in both events and nine othe
   const { html, usage, log } = await fragments()
   // The other reads the titles that are kept for the slides on the posters.
   expect(usage.d1Queries).toBe(off.usage.d1Queries + 2)
+  expect(html.match(/data-translation-handle="owner"/g)).toHaveLength(2)
   expect(html.match(/data-translation-slug="shared"/g)).toHaveLength(2)
+  expect(html.match(/data-translation-(handle|slug)=/g)).toHaveLength(4)
   expect(html).toContain('/@owner/event-8')
   expect(html).not.toContain('/@owner/event-9')
   expect(html).not.toContain('data-translation-slug="event-')
@@ -251,7 +262,7 @@ test('F50-AC268: Given an owner preview, When a citation in it could be translat
   ])
   expect((await fragments()).html).toContain('data-translation-slug="cited"')
   const off = await fragments('off', true)
-  const { html, usage } = await fragments('on', true)
+  const { html, usage } = await fragments('translate', true)
   expect(html).toContain('/@bob/cited')
   expect(html).not.toContain('data-translation-')
   expect(usage.d1Queries).toBe(off.usage.d1Queries)

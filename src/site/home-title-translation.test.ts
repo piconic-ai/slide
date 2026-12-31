@@ -85,7 +85,7 @@ describe('the titles of the new slides', () => {
     }
   }
 
-  test('F50-AC151: Given English titles, an opted-out author and an external slide, When the home opens in Japanese, Then one lookup marks only the allowed original cover and preserves its label', async () => {
+  test('F50-AC151 F50-AC292: Given English titles, an opted-out author and an external slide, When the home opens in Japanese, Then one lookup marks only the allowed original cover and preserves its label', async () => {
     await seedPublic(db, 'sky', 30, 'Sky & sea')
     await seedPublic(db, 'lake', 20, 'Lake', BOB)
     await setTranslationAllowed(db, BOB, false, 1)
@@ -99,6 +99,7 @@ describe('the titles of the new slides', () => {
     })
     const { body, lookups } = await read('/', 'ja')
     expect(lookups).toHaveLength(1)
+    expect(body).not.toContain('data-translation-hold')
     const cards = DomUtils.findAll(
       (el) => el.attribs.class === 'timeline-card-body',
       parseDocument(body).children,
@@ -124,14 +125,13 @@ describe('the titles of the new slides', () => {
           ? {
               'data-translation-handle': 'owner',
               'data-translation-slug': 'sky',
-              'data-translation-hold': '',
             }
           : {},
       )
     }
     const english = await read('/', 'en')
     expect(english.lookups).toHaveLength(0)
-    expect(english.body).not.toContain('data-translation-hold')
+    expect(english.body).not.toMatch(/data-translation-(handle|slug|hold)/)
   })
 
   test('F50-AC152: Given mixed languages and permissions, When more slides are asked for, Then grants are language independent and only the anonymous response is shared for 60 seconds', async () => {

@@ -33,8 +33,8 @@ test('F50-AC267: Given a repeated deployment ID and a null title, When collectin
 })
 
 test.each([true, false])(
-  'F50-AC267, F50-AC157, F50-AC270: Given hold=%s and distinct cards on both sides, When marking allowed titles, Then each card stays on its side without its source',
-  (hold) => {
+  'F50-AC267, F50-AC157, F50-AC294: Given isTranslating=%s and distinct cards on both sides, When marking allowed titles, Then each card stays on its side without its source',
+  (isTranslating) => {
     const card = (slug: string) => ({
       name: slug,
       href: '/@alice/' + slug,
@@ -70,17 +70,20 @@ test.each([true, false])(
       ['id-out', out],
       ['id-near', near],
     ])
-    expect(markViewerCards(cards, { caps, titles }, hold)).toStrictEqual({
-      notice: hold ? 'cites' : null,
+    const marked = markViewerCards(cards, { caps, titles }, isTranslating)
+    expect(marked).toStrictEqual({
+      notice: isTranslating ? 'cites' : null,
       citations: {
         cites: {
-          shown: [{ ...card('out'), translation: { ...out, hold } }],
+          shown: [
+            { ...card('out'), translation: isTranslating ? out : undefined },
+          ],
           more: 2,
         },
         citedBy: {
           shown: [
             { ...card('in'), translation: undefined },
-            { ...card('near'), translation: { ...near, hold } },
+            { ...card('near'), translation: isTranslating ? near : undefined },
           ],
           more: 1,
         },
@@ -90,7 +93,7 @@ test.each([true, false])(
 )
 
 test.each(['cites', 'cited-by'])(
-  'F50-AC270: Given %s is the first nonempty side and only the last card is allowed, When held, Then the first side reserves the notice',
+  'F50-AC294: Given %s is the first nonempty side and only the last card is allowed, When translation is enabled, Then the first side reserves the notice',
   (first) => {
     const card = {
       name: '入門',
@@ -200,7 +203,7 @@ test('F50-AC135: Given a missing title, When selecting for Japanese, Then the En
   expect(listTitleRequest({ ...deck, title: null }, 'ja', caps)).toBeNull()
 })
 
-test('F50-AC135: Given disabled translation or Japanese text, When selecting for Japanese, Then neither is held', () => {
+test('F50-AC135: Given disabled translation or Japanese text, When selecting for Japanese, Then neither is requested', () => {
   expect(listTitleRequest(deck, 'en', null)).toBeNull()
   expect(listTitleRequest(deck, 'ja', caps)).toBeNull()
 })
@@ -282,7 +285,7 @@ test('F50-AC142: Given denied and missing versions, When applying permissions, T
   expect(allowedCommunityTitles(candidates, new Map(), caps)).toBeUndefined()
 })
 
-test('F50-AC146: Given nearby titles by different authors, When batching, Then authors share the same request up to the limit', () => {
+test('F50-AC293: Given nearby titles by different authors, When batching, Then authors share the same request up to the limit', () => {
   const bob = { ...item, handle: 'bob' }
   const carol = { ...item, handle: 'carol' }
   const nearby = [carol, bob, item].map((item, i) => ({
@@ -360,7 +363,7 @@ test.each([
   { results: [success] },
   { results: [success, success, success] },
 ])(
-  'F50-AC139: Given two titles, When %j arrives, Then both stay original',
+  'F50-AC292: Given two titles, When %j arrives, Then both stay original',
   (body) => {
     expect(listTitleResponse([item, next], body)).toEqual(['入門', '次'])
   },
@@ -376,7 +379,7 @@ test.each([
   { translated: true, texts: [' \n'] },
   { translated: true, texts: ['A', 'B'] },
 ])(
-  'F50-AC137 F50-AC139: Given duplicate titles, When the middle result is %j, Then only that position stays original',
+  'F50-AC137 F50-AC292: Given duplicate titles, When the middle result is %j, Then only that position stays original',
   (middle) => {
     const results = [success, middle, { translated: true, texts: ['<Next>'] }]
     expect(listTitleResponse([item, item, next], { results })).toEqual([

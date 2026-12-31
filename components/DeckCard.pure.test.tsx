@@ -5,18 +5,17 @@ const deck = { name: 'My talk', href: '/@a/b', coverUrl: '/covers/a.jpg' }
 
 const translation = { handle: 'a', slug: 'b' }
 const marks = ' data-translation-handle="a" data-translation-slug="b"'
-const held = marks + ' data-translation-hold=""'
 
 test.each([
   { translation: undefined, attributes: '' },
   { translation: null, attributes: '' },
-  { translation, attributes: held },
-  { translation: { ...translation, hold: true }, attributes: held },
-  { translation: { ...translation, hold: false }, attributes: marks },
+  { translation, attributes: marks },
 ])(
-  'F50-AC157: Given $translation, When rendered, Then the card has exactly "$attributes" for translation',
+  'F50-AC157 F50-AC292: Given $translation, When rendered, Then the card has exactly "$attributes" for translation',
   ({ translation, attributes }) => {
     const html = String(<DeckCard deck={deck} translation={translation} />)
+    expect(html).not.toContain('data-translation-hold')
+    expect(html).toContain('<span class="deck-name">My talk</span>')
     expect(html.split('>')[0]).toBe(`<li class="deck-card"${attributes}`)
   },
 )

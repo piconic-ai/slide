@@ -264,10 +264,12 @@ async function japaneseProfile(setting: unknown) {
     { ...env, TRANSLATION_LIMITS: setting } as Env,
   )
   expect(response.status).toBe(200)
-  return parseDocument(await response.text()).children
+  const html = await response.text()
+  expect(html).not.toContain('data-translation-hold')
+  return parseDocument(html).children
 }
 
-test('F50-AC134 F50-AC135: Given mixed sources and titles, When the profile is served in Japanese, Then both copies stay original and only eligible cards carry all three marks', async () => {
+test('F50-AC134 F50-AC135 F50-AC292: Given mixed sources and titles, When the profile is served in Japanese, Then both copies stay original and only eligible cards carry both marks', async () => {
   const names = ['talk', 'Sky & sea', null, '   ', '星空', 'Ж', 'x'.repeat(13)]
   const slugs = ['talk', 'sky', 'fallback', 'blank', 'stars', 'other', 'long']
   for (const [i, name] of names.entries())
@@ -298,7 +300,6 @@ test('F50-AC134 F50-AC135: Given mixed sources and titles, When the profile is s
         ? {
             'data-translation-handle': 'owner',
             'data-translation-slug': slugs[i],
-            'data-translation-hold': '',
           }
         : {},
     )

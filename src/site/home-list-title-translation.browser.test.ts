@@ -195,7 +195,6 @@ test.each([390, 1280])(
       await list.getByRole('button', { name: 'もっと見る' }).click()
       await checkTitle(await failedCard(list, '/@bob/last'), 'Last')
       expect(await notice.locator('button:visible').count()).toBe(0)
-      expect(await list.locator('[data-translation-hold]').count()).toBe(0)
       expect(batches).toEqual(expectedBatches('sky'))
     } finally {
       first.resolve()
@@ -221,8 +220,7 @@ test('F50-AC151 F50-AC153: Given translated titles, When covers fail later and i
         const link = card.querySelector('a.card-cover')
         if (
           name?.textContent !== '訳：Sky' ||
-          link?.getAttribute('aria-label') !== '訳：Sky' ||
-          card.hasAttribute('data-translation-hold')
+          link?.getAttribute('aria-label') !== '訳：Sky'
         )
           changed = true
         frame = requestAnimationFrame(sample)

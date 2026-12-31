@@ -1,7 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { watchListTitleTranslation } from './list-title-translation-client'
 import { createTranslationChoice } from './translation-choice-client'
-import { HOLD_ATTRIBUTE } from './viewer-translation-hold'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -12,7 +11,7 @@ test.each([
   ['星空', 'Stars'],
   ['Custom label', 'Custom label'],
 ])(
-  'F50-AC154: Given a loaded citation cover labelled "%s", When translated and restored, Then both titles change together, only a matching label follows and the quotation stays original',
+  'F50-AC154 F50-AC292: Given a loaded citation cover labelled "%s", When translated and restored, Then both titles change together, only a matching label follows and the quotation stays original',
   async (label, translatedLabel) => {
     vi.useFakeTimers()
     vi.stubGlobal('Node', { TEXT_NODE: 3 })
@@ -22,9 +21,6 @@ test.each([
       observe() {}
       unobserve() {}
       disconnect() {}
-      takeRecords() {
-        return []
-      }
     }
     vi.stubGlobal('MutationObserver', Observer)
     vi.stubGlobal('IntersectionObserver', Observer)
@@ -55,7 +51,6 @@ test.each([
       childNodes: [{ ...own }],
       attributes: new Map(),
     }
-    const attributes = new Set([HOLD_ATTRIBUTE])
     const row = {
       dataset: { translationHandle: 'bob', translationSlug: 'stars' },
       querySelector(selector: string) {
@@ -68,8 +63,6 @@ test.each([
         return null
       },
       getBoundingClientRect: () => ({ top: 10, bottom: 110 }),
-      hasAttribute: (key: string) => attributes.has(key),
-      removeAttribute: (key: string) => attributes.delete(key),
     }
     const grid = {
       isConnected: true,
@@ -87,14 +80,13 @@ test.each([
       target: 'en',
       caps: { maxSentences: 10, maxSentenceChars: 100, maxTotalChars: 1000 },
     })
-    expect(attributes.has(HOLD_ATTRIBUTE)).toBe(true)
+    expect([title.data, cover.data]).toEqual(['星空', '星空'])
     await vi.advanceTimersByTimeAsync(0)
     expect(send).toHaveBeenCalledOnce()
     expect(JSON.parse(String(send.mock.calls[0][1].body))).toEqual({
       target: 'en',
       items: [{ handle: 'bob', slug: 'stars', title: '星空' }],
     })
-    expect(attributes.has(HOLD_ATTRIBUTE)).toBe(false)
     expect([title.data, cover.data]).toEqual(['Stars', 'Stars'])
     expect(link.label).toBe(translatedLabel)
     expect(line).toEqual(originalLine)

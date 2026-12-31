@@ -23,7 +23,6 @@ export function SlideCard(props: {
       className="timeline-card-body"
       data-translation-handle={props.translation?.handle}
       data-translation-slug={props.translation?.slug}
-      data-translation-hold={props.translation ? '' : undefined}
     >
       <CompactSlideCover
         href={slide.href}
