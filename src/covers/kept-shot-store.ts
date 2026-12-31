@@ -11,7 +11,7 @@ import {
 import type { DeckId } from '../decks/deck-id'
 import { visibleSharedDeployment } from '../share/listed-source-store'
 import type { Lang } from '../site/i18n'
-import type { ShotTarget } from './shot'
+import { isFlatShot, type ShotTarget } from './shot'
 import { NEEDLESS, type Needless } from './translated-image-shot'
 
 /** Where the objects lie. The backup leaves them out (src/backups/keys.ts). */
@@ -31,13 +31,18 @@ type Stores = Pick<Env, 'DB' | 'UPLOADS'>
 const pageOf = (target: ShotTarget) =>
   target.kind === 'cover' ? 0 : target.page
 
+/** Where the pictures of one page in one language lie. */
+const folderOf = ({ target, key }: Named) =>
+  `${PREFIX}${target.deploymentId}/${key.language}/${pageOf(target)}/`
+
 const outcome = z.enum(['shot', ...NEEDLESS])
 
-/** Its bytes; null when they have gone or cannot be read now. */
+/** Its bytes; null when they have gone, cannot be read now, or show nothing. */
 async function readObject(bucket: R2Bucket, key: string) {
   try {
     const object = await bucket.get(key)
-    return object && new Uint8Array(await object.arrayBuffer())
+    if (!object || isFlatShot(object.size)) return null
+    return new Uint8Array(await object.arrayBuffer())
   } catch (error) {
     console.warn('A translated picture could not be read', error)
     return null
@@ -50,8 +55,9 @@ async function readObject(bucket: R2Bucket, key: string) {
  */
 export async function readKeptShot(
   { DB, UPLOADS }: Stores,
-  { target, key }: Named,
+  named: Named,
 ): Promise<KeptShot | null> {
+  const { target, key } = named
   const row = await drizzle(DB)
     .select({ outcome: shots.outcome, objectKey: shots.object_key })
     .from(shots)
@@ -69,8 +75,9 @@ export async function readKeptShot(
   // One that a later version of the service has kept is not known here.
   if (!said) return null
   if (said !== 'shot') return { kind: 'not-needed', reason: said }
-  const bytes =
-    row.objectKey === null ? null : await readObject(UPLOADS, row.objectKey)
+  // The bucket holds the files of authors too, which this must never show.
+  if (!row.objectKey?.startsWith(folderOf(named))) return null
+  const bytes = await readObject(UPLOADS, row.objectKey)
   return bytes && { kind: 'shot', bytes }
 }
 
@@ -93,16 +100,17 @@ const stillTranslated = (deckId: DeckId, deploymentId: string) => sql`
  */
 export async function keepShot(
   { DB, UPLOADS }: Stores,
-  { target, key, deckId }: Named & Readonly<{ deckId: DeckId }>,
+  named: Named & Readonly<{ deckId: DeckId }>,
   kept: KeptShot,
   now: number,
 ): Promise<void> {
+  const { target, key, deckId } = named
   const db = drizzle(DB)
   const { deploymentId } = target
   const page = pageOf(target)
   let objectKey: string | null = null
   if (kept.kind === 'shot') {
-    objectKey = `${PREFIX}${deploymentId}/${key.language}/${page}/${crypto.randomUUID()}.jpg`
+    objectKey = `${folderOf(named)}${crypto.randomUUID()}.jpg`
     await db.insert(leftovers).values({ object_key: objectKey, since: now })
     await UPLOADS.put(objectKey, kept.bytes, {
       httpMetadata: { contentType: 'image/jpeg' },

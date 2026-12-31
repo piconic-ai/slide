@@ -152,3 +152,34 @@ test.each([
     expect(leftovers.map(({ object_key }) => object_key)).toEqual([old])
   },
 )
+
+test.each([
+  [
+    'names a file that an author uploaded',
+    async () => {
+      const file = 'uploads/somebody/index.html'
+      await platform.env.UPLOADS.put(file, 'secret'.padEnd(9000))
+      await orm.update(translatedShots).set({ object_key: file })
+    },
+  ],
+  [
+    'has nothing in its file',
+    async () => {
+      const [{ object_key }] = await orm.select().from(translatedShots)
+      await platform.env.UPLOADS.put(object_key!, '')
+    },
+  ],
+])(
+  'F50-AC298: Given a kept cover that %s, When it is asked for, Then that is not shown, and another is taken',
+  async (_, spoil) => {
+    const { later, browser } = await slides()
+    const { body } = await later()
+    await spoil()
+    const renewed = await later()
+    expect(renewed.status).toBe(200)
+    expect(renewed.body).toMatch(/^English/)
+    expect(renewed.body).not.toBe(body)
+    expect(await later()).toEqual(renewed)
+    expect(browser.opened).toBe(2)
+  },
+)
