@@ -261,11 +261,27 @@ test.each([
       viewport: { width, height },
     })
     await context.addInitScript(() => {
-      const moved = { sum: 0, painted: false }
+      const moved = { sum: 0, what: [] as string[], painted: false }
       Object.assign(window, { moved })
+      type Shift = PerformanceEntry & {
+        value: number
+        sources: {
+          node: Node | null
+          previousRect: DOMRect
+          currentRect: DOMRect
+        }[]
+      }
+      const at = ({ x, y, width, height }: DOMRect) =>
+        [x, y, width, height].map(Math.round).join(' ')
       new PerformanceObserver((list) => {
-        for (const entry of list.getEntries())
-          moved.sum += (entry as PerformanceEntry & { value: number }).value
+        for (const { value, sources } of list.getEntries() as Shift[]) {
+          moved.sum += value
+          // Named for whoever reads that it failed.
+          for (const { node, previousRect, currentRect } of sources)
+            moved.what.push(
+              `${node?.nodeName} "${node?.textContent?.slice(0, 40)}" from ${at(previousRect)} to ${at(currentRect)}`,
+            )
+        }
       }).observe({ type: 'layout-shift', buffered: true })
       new PerformanceObserver(() => (moved.painted = true)).observe({
         type: 'paint',
@@ -288,8 +304,11 @@ test.each([
     const moved = () =>
       page.evaluate(
         () =>
-          (window as unknown as { moved: { sum: number; painted: boolean } })
-            .moved,
+          (
+            window as unknown as {
+              moved: { sum: number; what: string[]; painted: boolean }
+            }
+          ).moved,
       )
     await expect.poll(async () => (await moved()).painted, POLL).toBe(true)
     scripts.resolve()
@@ -301,7 +320,7 @@ test.each([
         return pressed(mark)
       }, POLL)
       .toBe('true')
-    expect((await moved()).sum).toBe(0)
+    expect(await moved()).toMatchObject({ sum: 0, what: [] })
 
     faces.resolve()
     await page.waitForLoadState('load')
