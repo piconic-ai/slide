@@ -89,12 +89,15 @@
 }
 
 @media (max-width: 760px) {
-  /* What is not saved stays in sight when the screen becomes narrow: it holds up
-     whatever leaves the page. */
-  .settings-top > .settings-part:not(:has([data-unsaved])),
+  .settings-top > .settings-part,
   .settings-shown,
   .settings:not(.settings-top) > .settings-list {
     display: none;
+  }
+  /* What is not saved stays in sight when the screen becomes narrow: it holds up
+     whatever leaves the page. By itself, as an old browser drops a whole rule. */
+  .settings-top > .settings-part:has([data-unsaved]) {
+    display: block;
   }
   .settings-list {
     border-top: var(--line) solid var(--foreground);
