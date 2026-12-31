@@ -79,6 +79,7 @@ test('F50-AC285: Given translations kept for two decks, in both languages and by
   expect(await read('none', asked)).toEqual({
     texts: new Map(),
     slides: new Map(),
+    opened: [],
   })
 })
 
@@ -100,7 +101,8 @@ test('F50-AC288: Given pages of the slides asked for in the version now public, 
   // The same words on the last page as on the first of these.
   await seen('二', 5)
   const title = await seen('題名')
-  const { texts, slides } = await read('slides', [title])
+  const { texts, slides, opened } = await read('slides', [title])
+  expect(opened).toEqual([second])
   expect(Object.fromEntries(slides)).toEqual({
     [second]: said('二'),
     [fourth]: said('四'),
@@ -123,7 +125,8 @@ test('F50-AC288: Given pages that say other words at each step, and the last pag
       deploymentId,
       pages: [page],
     })
-  const { slides } = await read('steps', [])
+  const { slides, opened } = await read('steps', [])
+  expect(opened).toEqual([...slides.keys()].slice(0, 4))
   expect([...slides.values()]).toEqual([
     said('に'),
     said('に、そして'),

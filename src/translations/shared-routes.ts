@@ -112,9 +112,10 @@ export function translationPorts(
   limits: TranslationLimitsOn,
   ownerUserId: string,
   deckId: DeckId,
-): TranslationPorts {
+  seenIn?: string,
+): TranslationPorts & ReturnType<typeof storagePorts> {
   return {
-    ...storagePorts(env, limits, ownerUserId, deckId),
+    ...storagePorts(env, limits, ownerUserId, deckId, seenIn),
     ask: env.AI
       ? askWorkersAi(env.AI, parseGateway(env.TRANSLATION_AI_GATEWAY))
       : () => Promise.reject(new Error('Workers AI unavailable')),

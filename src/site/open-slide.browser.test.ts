@@ -841,6 +841,43 @@ test('F53-AC1, F53-AC4: Given a slide opened from a list whose slides say their 
     expect(await shown.count()).toBe(0)
   }
 
+  // Where the words came with the page it stays until the slides are translated, too, and
+  // goes at once then (F50-AC301).
+  own = Promise.withResolvers<void>()
+  await page.goto(`${TEST_ORIGIN}/link/connpass.com/event/1`)
+  await link.click()
+  await shown.waitFor()
+  await page
+    .locator('.stage > iframe')
+    .evaluate((frame) => frame.setAttribute('data-words-kept', ''))
+  const [drawn, translated] = await Promise.all(
+    ['slide:shown', 'slide:translated'].map((type) =>
+      page.evaluateHandle((type) => {
+        const stands = () =>
+          !!document.querySelector('.opened-cover:not(.going)')
+        const later = new Promise<boolean>((resolve) =>
+          addEventListener('message', ({ data }) => {
+            // It takes two frames to go.
+            const look = (left: number) =>
+              left
+                ? requestAnimationFrame(() => look(left - 1))
+                : resolve(stands())
+            if (data?.type === type) look(4)
+          }),
+        )
+        return { later }
+      }, type),
+    ),
+  )
+  own.resolve()
+  expect(await drawn!.evaluate(({ later }) => later)).toBe(true)
+  await page
+    .locator('iframe#deck')
+    .contentFrame()
+    .locator('html')
+    .evaluate(() => parent.postMessage({ type: 'slide:translated' }, '*'))
+  expect(await translated!.evaluate(({ later }) => later)).toBe(false)
+
   // Turned before there is anything of them, they are not at the page of the cover.
   own = Promise.withResolvers<void>()
   await page.goto(`${TEST_ORIGIN}/link/connpass.com/event/1`)

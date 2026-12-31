@@ -132,8 +132,7 @@ async function capture(
         return translateShotTexts(
           env,
           limits,
-          ownerUserId,
-          deckId,
+          { ownerUserId, deckId, target },
           texts,
           language,
         )
