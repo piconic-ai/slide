@@ -69,17 +69,21 @@ const namedRowSchema = z.object({
 })
 
 /**
- * Which of these pages of the slides are kept in a language, by what their picture is
- * called. Anybody can have each page of some slides taken, so it reads no others.
+ * Which of the pages asked for of some slides are kept in a language, by what their
+ * picture is called. Anybody can have any page of slides taken, so it reads no others.
  */
-const takenIn = (language: Lang | null, pages: readonly number[]) =>
-  language
-    ? sql`(SELECT json_group_array(${shots.tag})
-        FROM json_each(${JSON.stringify([...new Set(pages)])}) AS asked
-        JOIN ${shots} ON ${shots.deployment_id} = ${deployments.id}
-          AND ${shots.page} = asked.value AND ${shots.language} = ${language}
-        WHERE ${shots.object_key} IS NOT NULL)`
-    : sql`NULL`
+const takenIn = (language: Lang | null, lookup: readonly PageRef[]) => {
+  if (!language) return sql`NULL`
+  const pages = JSON.stringify(
+    lookup.map(({ handle, slug, page }) => [handle, slug, page]),
+  )
+  return sql`(SELECT json_group_array(${shots.tag})
+    FROM json_each(${pages}) AS page
+    JOIN ${shots} ON ${shots.deployment_id} = ${deployments.id}
+      AND ${shots.page} = page.value ->> 2 AND ${shots.language} = ${language}
+    WHERE page.value ->> 0 = named.asked AND page.value ->> 1 = ${decks.slug}
+      AND ${shots.object_key} IS NOT NULL)`
+}
 
 /**
  * The people the given handles name, and their public slides among the
@@ -110,10 +114,7 @@ async function readNamedDecks(
       ${deployments.title} AS title,
       ${deployments.cover_path} AS coverPath,
       ${profiles.name} AS author,
-      ${takenIn(
-        language,
-        lookup.map(({ page }) => page),
-      )} AS taken
+      ${takenIn(language, lookup)} AS taken
     FROM ${personNamedBy(asked)} AS named
     JOIN ${accounts} ON ${accounts.user_id} = named.user_id
     LEFT JOIN ${decks} ON ${decks.owner_user_id} = named.user_id
