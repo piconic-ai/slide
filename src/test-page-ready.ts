@@ -1,5 +1,6 @@
 import type { Locator, Page } from 'playwright'
 import { expect } from 'vitest'
+import { FIRST_PICTURE } from './share/slides-first'
 
 /**
  * Settles once the components of the page now shown have started, so they
@@ -70,4 +71,54 @@ export async function scrolledTo(target: Locator): Promise<void> {
         requestAnimationFrame(() => requestAnimationFrame(resolve)),
       ),
   )
+}
+
+type Point = Readonly<{ x: number; y: number }>
+/** Something that is done over the slides and does nothing to them, and the event they get. */
+type Probe = Readonly<{ type: string; send: (at: Point) => Promise<unknown> }>
+
+/**
+ * Settles once a press over some slides reaches them. They run in a frame of another
+ * origin, and for a moment the browser gives a press there to the page around them:
+ * nobody hears of it, and neither does Playwright say so (#1083). That is so until it has
+ * drawn the slides and the pages around them, when the picture that stood over them goes
+ * (F03-AC290), and for about 0.1 s after they have gone to another page. So it is tried
+ * until they hear: that a frame or two is drawn is not enough on a busy machine.
+ */
+export async function slidesHear(
+  slides: Locator,
+  probe: Probe = {
+    type: 'mousemove',
+    send: ({ x, y }) => slides.page().mouse.move(x, y),
+  },
+): Promise<void> {
+  const root = slides.page().locator(`html:not([${FIRST_PICTURE}])`)
+  await root.waitFor({ state: 'attached' })
+  const element = await slides.elementHandle()
+  const frame = await element?.contentFrame()
+  if (!frame) throw new Error('No slides in this frame')
+  const heard = await frame.evaluateHandle((type) => {
+    const told = { isHeard: false }
+    addEventListener(type, () => (told.isHeard = true), {
+      capture: true,
+      once: true,
+      passive: true,
+    })
+    return told
+  }, probe.type)
+  let sent = 0
+  await expect
+    .poll(
+      async () => {
+        const box = await slides.boundingBox()
+        if (!box) return false
+        // A mouse that stays where it is says nothing.
+        const x = box.x + box.width / 2 + (sent++ % 2)
+        await probe.send({ x, y: box.y + box.height / 2 })
+        return heard.evaluate(({ isHeard }) => isHeard)
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(true)
+  await heard.dispose()
 }
