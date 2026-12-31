@@ -15,6 +15,12 @@ const limits: TranslationLimitsOn = {
   caps: { maxSentences: 2, maxSentenceChars: 20, maxTotalChars: 30 },
 }
 
+const source = {
+  ownerUserId: 'owner',
+  deckId: deckIdSchema.parse('talk'),
+  target: { kind: 'cover', deploymentId: 'version' },
+} as const
+
 test('F50-AC240: Given a Japanese target, When translating English, Japanese and French text, Then only English yields a translation and Japanese skips the model', async () => {
   const requests: ReturnType<typeof readModelInput>[] = []
   const ports = vi.spyOn(routes, 'translationPorts').mockReturnValue({
@@ -31,14 +37,7 @@ test('F50-AC240: Given a Japanese target, When translating English, Japanese and
   })
   try {
     const translate = (text: string) =>
-      translateShotTexts(
-        {} as Env,
-        limits,
-        'owner',
-        deckIdSchema.parse('talk'),
-        [text],
-        'ja',
-      )
+      translateShotTexts({} as Env, limits, source, [text], 'ja')
     expect(await translate('Body')).toEqual({
       kind: 'translated',
       texts: ['本文'],

@@ -13,6 +13,11 @@ import {
 const deck = 'https://deck.example'
 const caps = { maxSentences: 2, maxSentenceChars: 20, maxTotalChars: 30 }
 const limits = { caps } as Parameters<typeof translateShotTexts>[1]
+const source = {
+  ownerUserId: 'owner',
+  deckId: deckIdSchema.parse('talk'),
+  target: { kind: 'cover', deploymentId: 'version' },
+} as const
 const failed = { kind: 'unavailable', reason: 'failed' } as const
 const limit = { kind: 'unavailable', reason: 'limit' } as const
 const same = { kind: 'not-needed', reason: 'same-language' } as const
@@ -142,8 +147,7 @@ test.each(['AI', 'D1', 'stored', 'budget'] as const)(
     const result = await translateShotTexts(
       {} as Env,
       limits,
-      'owner',
-      deckIdSchema.parse('talk'),
+      source,
       ['本文'],
       'en',
     )
@@ -156,14 +160,7 @@ test('F50-AC243 Given empty or oversized normalized sentences, When translating,
   const ports = vi.spyOn(routes, 'translationPorts')
   for (const texts of [[], [' '], ['文'.repeat(19) + '\u0344']]) {
     expect(
-      await translateShotTexts(
-        {} as Env,
-        limits,
-        'owner',
-        deckIdSchema.parse('talk'),
-        texts,
-        'en',
-      ),
+      await translateShotTexts({} as Env, limits, source, texts, 'en'),
     ).toEqual(failed)
   }
   expect(ports).not.toHaveBeenCalled()
@@ -188,14 +185,7 @@ test('F50-AC241 F50-AC189 Given a late answer, When waitUntil finishes saving, T
     },
   })
   const translate: Translate = (texts, limits) =>
-    translateShotTexts(
-      {} as Env,
-      limits,
-      'owner',
-      deckIdSchema.parse('talk'),
-      texts,
-      'en',
-    )
+    translateShotTexts({} as Env, limits, source, texts, 'en')
   const { result, events, waitUntil } = capture('ok', translate)
   await started.promise
   await vi.advanceTimersByTimeAsync(SHOT_DEADLINE_MS)

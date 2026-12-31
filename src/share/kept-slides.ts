@@ -58,6 +58,18 @@ export function keptPagesOf(
   return pages
 }
 
+/** Whether these pages hold a translation of any of these words. */
+export const areAmong = (
+  pages: KeptPages,
+  hashes: readonly string[],
+  kept: ReadonlyMap<string, StoredTranslation>,
+) =>
+  hashes.some(
+    (hash) =>
+      kept.get(hash)?.kind === 'translated' &&
+      Object.hasOwn(pages, nameOf(hash)),
+  )
+
 /** What an older service or anybody else left there may be anything. */
 export function parseKeptPages(text: string | null | undefined): KeptPages {
   try {

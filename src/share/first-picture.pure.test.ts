@@ -16,6 +16,11 @@ test.each([
   },
 )
 
+test('F50-AC301: Given slides that are in the language of their reader from the start, When their place is waiting for them, Then the picture is in it, too', () => {
+  const src = '/covers/small/960/en/abc.webp'
+  expect(firstPicture(shared, { ...read, language: 'en' })?.src).toBe(src)
+})
+
 test.each([
   ['another page', shared, { ...read, page: 2 }],
   ['a cover of their own', { ...shared, coverPath: 'og.png' }, read],

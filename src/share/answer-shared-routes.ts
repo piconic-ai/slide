@@ -36,7 +36,7 @@ import { issueLaunch } from '../preview/store'
 import { readKeptTranslations } from '../translations/kept-store'
 import { TRANSLATION_VERSION } from '../translations/prompt'
 import { listTranslationCaps } from '../translations/list-translation-caps'
-import { keptPagesOf } from './kept-slides'
+import { areAmong, keptPagesOf } from './kept-slides'
 import { keptText, keptTextHash } from './kept-text'
 import { parseTranslationLimits } from '../translations/limits'
 import { parseStreamFlag, streamEnabledFor } from '../translations/stream-flag'
@@ -112,7 +112,7 @@ import { langOf } from '../site/lang'
 import { firstEventOf } from '../site/listed-slide'
 import { shownDeck } from '../site/shown-slide'
 import type { CommunitiesList } from '../profile/community-frames'
-import { readKeptSlides } from './kept-list-store'
+import { isCoverKept, readKeptSlides } from './kept-list-store'
 
 export type ShareEnv = {
   Bindings: Env
@@ -840,6 +840,7 @@ async function viewerTranslation(
     deckId: string
     title: string | null
     description: string | null
+    coverPath: string | null
   }>,
   /** The page that is opened; null for the first. */
   page: number | null,
@@ -852,19 +853,29 @@ async function viewerTranslation(
   const hashes = await Promise.all(
     words.map((text) => keptTextHash(text, asked)),
   )
-  const { texts, slides } = await readKeptTranslations(c.env.DB, {
-    deckId: shared.deckId,
-    deploymentId: shared.id,
-    hashes: hashes.filter((hash) => hash !== null),
-    // The viewer reads two pages ahead of the one on the screen (F50-AC198).
-    pages: [opened, opened + 2],
-    target,
-    version: TRANSLATION_VERSION,
-  }).catch((): Awaited<ReturnType<typeof readKeptTranslations>> => ({
-    texts: new Map(),
-    slides: new Map(),
-  }))
   const isTold = tellsLanguage(c, url)
+  const cover = { kind: 'deployment', id: shared.id } as const
+  const [{ texts, slides, opened: said }, isPictured] = await Promise.all([
+    readKeptTranslations(c.env.DB, {
+      deckId: shared.deckId,
+      deploymentId: shared.id,
+      hashes: hashes.filter((hash) => hash !== null),
+      // The viewer reads two pages ahead of the one on the screen (F50-AC198).
+      pages: [opened, opened + 2],
+      target,
+      version: TRANSLATION_VERSION,
+    }).catch((): Awaited<ReturnType<typeof readKeptTranslations>> => ({
+      texts: new Map(),
+      slides: new Map(),
+      opened: [],
+    })),
+    isTold && opened === 1 && shared.coverPath === null
+      ? isCoverKept(c.env, { title: shared.title ?? '', cover }, target)
+      : false,
+  ])
+  const keptPages = isTold ? keptPagesOf(slides) : {}
+  // Its words may be too many to come with the page.
+  const opensTranslated = areAmong(keptPages, said, slides)
   const [title, description] = await Promise.all(
     words.map(async (text) => {
       const found = await keptText(text, { ...asked, kept: texts })
@@ -873,7 +884,10 @@ async function viewerTranslation(
   )
   return {
     ...translation,
-    keptPages: isTold ? keptPagesOf(slides) : {},
+    keptPages,
+    opensTranslated,
+    // The slides are in it from the first that is seen of them (F50-AC301).
+    pictured: isPictured && opensTranslated ? target : undefined,
     kept: { title: title ?? null, description: description ?? null },
   }
 }
@@ -997,6 +1011,7 @@ export async function answerShare(c: Context<ShareEnv>) {
           page,
           isPreview: preview !== null,
           isLedHere: c.req.header('Sec-Fetch-Site') === 'same-origin',
+          language: translation?.pictured,
         }),
         launch: preview?.launch ?? null,
         preview: preview?.notice ?? null,

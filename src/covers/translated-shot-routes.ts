@@ -23,11 +23,21 @@ import {
   type TranslatedShotResult,
 } from './translated-shot'
 
+/** Whose page a picture is taken of. */
+type ShotSource = Readonly<{
+  ownerUserId: string
+  deckId: DeckId
+  target: ShotTarget
+}>
+
+/**
+ * The words of the page that a picture is taken of. They are kept as those of this page,
+ * and go along with it to whoever opens the slides after they saw the picture (F50-AC301).
+ */
 export async function translateShotTexts(
   env: Env,
   limits: TranslationLimitsOn,
-  ownerUserId: string,
-  deckId: DeckId,
+  { ownerUserId, deckId, target }: ShotSource,
   texts: readonly string[],
   language: Lang,
 ): Promise<ShotTranslation> {
@@ -35,12 +45,22 @@ export async function translateShotTexts(
     const sentences = normalizeSentences(texts)
     // NFC can expand the already bounded input.
     if (!sentences || !withinCaps(sentences, limits.caps)) return failedShot
-    const ports = translationPorts(env, limits, ownerUserId, deckId)
-    const result = await translatePage(ports, {
-      sentences,
-      target: language,
-      version: TRANSLATION_VERSION,
-    })
+    const { find, save, ...ports } = translationPorts(
+      env,
+      limits,
+      ownerUserId,
+      deckId,
+      target.deploymentId,
+    )
+    const pages = [target.kind === 'cover' ? 1 : target.page]
+    const result = await translatePage(
+      {
+        ...ports,
+        find: (key) => find(key, pages),
+        save: (key, translation) => save(key, translation, pages),
+      },
+      { sentences, target: language, version: TRANSLATION_VERSION },
+    )
     return shotTranslation(result, sentences, language)
   } catch {
     return failedShot

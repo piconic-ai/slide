@@ -1,5 +1,6 @@
 import { pixelsOf } from './opened-picture-read'
 import type { PAGE_MESSAGE, SHOWN_MESSAGE } from '../pages/script'
+import type { TRANSLATED_MESSAGE } from '../pages/translation'
 import type { NOTES_AWAY } from '../sticky-notes/notes-away'
 import type { NOTES_TAB, TO_NOTES } from '../sticky-notes/notes-tab'
 import type {
@@ -8,7 +9,14 @@ import type {
   PICTURE_HEIGHT,
   PICTURE_WIDTH,
 } from './opened-slide'
-import type { FADE_MS, FIRST_PICTURE, GOING } from './slides-first'
+import type {
+  FADE_MS,
+  FIRST_PICTURE,
+  GOING,
+  WORDS_KEPT,
+  WORDS_MS,
+} from './slides-first'
+import type { READING_TRANSLATION_STATE_EVENT } from './viewer-translation-events'
 
 /**
  * Shows the cover a list was left by where the slides are not there yet, which
@@ -20,6 +28,11 @@ const KEY: typeof OPENED_SLIDE = 'opened-slide'
 const WIDTH: typeof PICTURE_WIDTH = 480
 const HEIGHT: typeof PICTURE_HEIGHT = 270
 const SHOWN: typeof SHOWN_MESSAGE = 'slide:shown'
+const TRANSLATED: typeof TRANSLATED_MESSAGE = 'slide:translated'
+const KEPT: typeof WORDS_KEPT = 'data-words-kept'
+const AWAITED_MS: typeof WORDS_MS = 2000
+const CHOSEN: typeof READING_TRANSLATION_STATE_EVENT =
+  'reading-translation-state'
 const PAGE: typeof PAGE_MESSAGE = 'slide:page'
 const AWAY: typeof NOTES_AWAY = 'notes-away'
 const ASKED: typeof TO_NOTES = '#notes'
@@ -86,6 +99,7 @@ function stand(cover: HTMLElement, frame: HTMLIFrameElement) {
   const listening = new AbortController()
   const { signal } = listening
   const there = () => {
+    if (signal.aborted) return
     listening.abort()
     // What the frame has now is drawn with the next picture.
     requestAnimationFrame(() =>
@@ -95,6 +109,14 @@ function stand(cover: HTMLElement, frame: HTMLIFrameElement) {
       }),
     )
   }
+  // After so long it goes whatever they do.
+  let timer = setTimeout(
+    there,
+    LONGEST_MS[frame.id === 'deck' ? 'slides' : 'player'],
+  )
+  // Some say another page first, and go to the one that was asked for as they load.
+  const opened = Number(frame.src.split('#')[1] ?? 1)
+  let wereThere = opened === 1
   // As slides-drawn-client.ts hears of it, which is a part of another script.
   let doTell = false
   addEventListener(
@@ -104,11 +126,24 @@ function stand(cover: HTMLElement, frame: HTMLIFrameElement) {
       const type = String(data?.type)
       doTell ||= type.startsWith('slide:')
       // They have the keys, and may be turned before there is anything of them.
-      const isTurned =
-        type === PAGE && data.page > 1 && !frame.src.includes('#')
-      if (type === SHOWN || isTurned) there()
+      const isTurned = type === PAGE && data.page !== opened && wereThere
+      wereThere ||= type === PAGE && data.page === opened
+      if (type === TRANSLATED || isTurned) return there()
+      if (type !== SHOWN) return
+      if (!frame.hasAttribute(KEPT)) return there()
+      // Their words came with the page: they are in the reader's language in a moment.
+      clearTimeout(timer)
+      timer = setTimeout(there, AWAITED_MS)
     },
     { signal },
+  )
+  // It may be in the language of the reader, who asks for the original (F50-AC301).
+  document.addEventListener(
+    CHOSEN,
+    (event) => {
+      if ((event as CustomEvent).detail.kind === 'original') there()
+    },
+    { capture: true, signal },
   )
   const loaded = () => {
     if (!doTell) there()
@@ -118,7 +153,6 @@ function stand(cover: HTMLElement, frame: HTMLIFrameElement) {
   // the slides the keys.
   cover.addEventListener('mousedown', (event) => event.preventDefault())
   cover.addEventListener('click', there, { signal })
-  setTimeout(there, LONGEST_MS[frame.id === 'deck' ? 'slides' : 'player'])
 }
 
 /** The reader has put their notes away: the slides make no room for them (F48-AC157). */

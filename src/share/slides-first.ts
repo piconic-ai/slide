@@ -14,3 +14,12 @@ export const FIRST_PICTURE = 'data-first-picture'
 /** Also a class of the cover that a list was left by, which goes the same way (F53-AC4). */
 export const GOING = 'going'
 export const FADE_MS = 180
+
+/**
+ * On the frame of the slides: the words of the page that is opened came with it in the
+ * language of its reader. They are drawn in their own for a moment, until the viewer has
+ * given them these. So what stands in their place stays until then, for so long at most
+ * (F50-AC301).
+ */
+export const WORDS_KEPT = 'data-words-kept'
+export const WORDS_MS = 2000

@@ -218,3 +218,22 @@ export async function withKeptSlides<
     slides: poster.slides.map((slide) => inLanguage(slide, kept)),
   }))
 }
+
+/** Whether the cover of some slides is kept in the language of a reader of their page. */
+export async function isCoverKept(
+  env: Env,
+  slide: Titled,
+  target: Lang,
+): Promise<boolean> {
+  const flag: string = env.TRANSLATED_COVER_SHOTS
+  if (flag !== 'on' || !listTranslationCaps(env.TRANSLATION_LIMITS))
+    return false
+  const asked = await requestedCovers([slide], target)
+  if (!asked.length) return false
+  try {
+    return (await keptCovers(drizzle(env.DB), asked, target)).length > 0
+  } catch {
+    // The page is there without it.
+    return false
+  }
+}

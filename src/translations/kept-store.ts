@@ -31,7 +31,14 @@ export async function readKeptTranslations(
     target: Lang
     version: string
   }>,
-): Promise<Readonly<{ texts: Kept; slides: Kept }>> {
+): Promise<
+  Readonly<{
+    texts: Kept
+    slides: Kept
+    /** By which of these the first of those pages is found: it may say one thing or another. */
+    opened: readonly string[]
+  }>
+> {
   const { target, version } = input
   const orm = drizzle(db)
   const answer = {
@@ -67,7 +74,7 @@ export async function readKeptTranslations(
     // The page that is opened comes first, and what was first recorded of it, should
     // not all of them fit.
     orm
-      .select(answer)
+      .select({ ...answer, page: slides.page })
       .from(slides)
       .innerJoin(translations, translates(slides))
       .where(
@@ -79,7 +86,12 @@ export async function readKeptTranslations(
       )
       .orderBy(slides.page, sql`${slides}.rowid`),
   ])
-  return { texts: keptOf(ofTexts), slides: keptOf(ofSlides) }
+  const opened = ofSlides.filter(({ page }) => page === input.pages[0])
+  return {
+    texts: keptOf(ofTexts),
+    slides: keptOf(ofSlides),
+    opened: opened.map(({ pageHash }) => pageHash),
+  }
 }
 
 function keptOf(rows: readonly Readonly<{ pageHash: string }>[]): Kept {

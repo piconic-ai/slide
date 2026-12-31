@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { pageHashOf } from '../translations/page-key'
 import type { StoredTranslation } from '../translations/store'
-import { keptPagesOf, openKept, parseKeptPages } from './kept-slides'
+import { areAmong, keptPagesOf, openKept, parseKeptPages } from './kept-slides'
 
 const said = (...texts: string[]): StoredTranslation => ({
   kind: 'translated',
@@ -66,6 +66,32 @@ test('F50-AC288: Given an answer with a blank text, or more than fits, When page
     undefined,
     null,
   ])
+})
+
+test('F50-AC301: Given what the page that is opened may say, When it is asked whether one of it goes along translated, Then neither what has no translation does, nor what is unknown, is empty or no longer fits', () => {
+  const hash = (n: number) => String(n).repeat(64)
+  const long = 'x'.repeat(15_000)
+  const kept = new Map([
+    [hash(1), said(long)],
+    [hash(2), said(long)],
+    [hash(3), none],
+    [hash(4), said('')],
+    [hash(5), said('Stars')],
+  ])
+  const pages = keptPagesOf(kept)
+  const comes = (...of: number[]) => areAmong(pages, of.map(hash), kept)
+  expect([1, 2, 3, 4, 5, 6].map((n) => comes(n))).toEqual([
+    true,
+    false,
+    false,
+    false,
+    true,
+    false,
+  ])
+  expect(comes()).toBe(false)
+  // It may say one thing or another.
+  expect(comes(3, 5)).toBe(true)
+  expect(areAmong({}, [hash(5)], kept)).toBe(false)
 })
 
 test('F50-AC288: Given anything else where the pages should be, When it is read, Then nothing is known, and nothing breaks', async () => {

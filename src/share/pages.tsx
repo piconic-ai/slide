@@ -29,6 +29,7 @@ import {
   signedOutMuteLink,
 } from './viewer-actions'
 import type { FirstPicture } from './first-picture'
+import { WORDS_KEPT } from './slides-first'
 import { viewerAuthor, viewerEvent } from './viewer-author'
 import { slidePageFrame } from './slide-page-frame'
 import type { ViewerArticle } from '../articles/viewer-article'
@@ -355,6 +356,8 @@ type ViewerPageData = {
     kept?: Readonly<{ title: KeptText | null; description: KeptText | null }>
     /** The same of the slides themselves, for the viewer to hand to them. */
     keptPages?: KeptPages
+    /** Whether the page that is opened is among these. */
+    opensTranslated?: boolean
     caps: Readonly<{
       maxSentences: number
       maxSentenceChars: number
@@ -409,11 +412,19 @@ const firstPictureFace = (picture: FirstPicture | null, hold: '' | undefined) =>
     />
   )
 
+/** What the frame of the slides says of their translation. */
+function frameMarks({ translation }: ViewerPageData, name: string, lang: Lang) {
+  const hold = holdMark(translation, name, lang)
+  return {
+    'data-translation-hold': translation?.stream ? undefined : hold,
+    'data-translation-turned': translation?.stream ? '' : undefined,
+    [WORDS_KEPT]: translation?.opensTranslated ? '' : undefined,
+  }
+}
+
 function viewerStage(view: ViewerPageData, name: string, lang: Lang) {
   const { handle, launch } = view
-  const stream = view.translation?.stream
-  const hold = stream ? undefined : holdMark(view.translation, name, lang)
-  const turned = stream ? '' : undefined
+  const marks = frameMarks(view, name, lang)
   return (
     <div class="stage">
       {view.offline && !view.coverFace ? storedBandSlot(lang) : ''}
@@ -426,15 +437,14 @@ function viewerStage(view: ViewerPageData, name: string, lang: Lang) {
         ''
       ) : (
         <>
-          {firstPictureFace(view.firstPicture, hold)}
+          {firstPictureFace(view.firstPicture, marks['data-translation-hold'])}
           <iframe
             id="deck"
             data-viewer-page-source=""
             data-share={`/@${handle}/${view.slug}`}
             name={launch ? 'deck-frame' : undefined}
             data-origin={launch ? new URL(view.contentUrl).origin : undefined}
-            data-translation-hold={hold}
-            data-translation-turned={turned}
+            {...marks}
             src={launch ? undefined : view.contentUrl}
             title={name}
             sandbox="allow-scripts allow-same-origin"
