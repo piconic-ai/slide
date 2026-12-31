@@ -5,10 +5,14 @@ test('Given the deletion form before a handle is entered, When opening the page,
   const html = CommunityDeleteForm({
     action: '/community/delete',
     handle: 'slides',
-    label: 'Confirm handle',
+    label: ['Type the handle (', ')'],
     submit: 'Delete',
   }).toString()
   expect(html).toContain('method="post"')
   expect(html).toMatch(/name="confirm"[^>]*required/)
   expect(html).toMatch(/type="submit"[^>]*disabled/)
+  // It is written as on the page of a slide: what is to be typed stands out.
+  expect(html.replace(/<(?!\/?code)[^>]*>|\s+(?=<)|(?<=>)\s+/g, '')).toContain(
+    'Type the handle (<code>slides</code>)',
+  )
 })

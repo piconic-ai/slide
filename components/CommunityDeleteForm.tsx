@@ -7,13 +7,18 @@ import { createSignal } from '@barefootjs/client'
 export function CommunityDeleteForm(props: {
   action: string
   handle: string
-  label: string
+  /** What stands before and after the handle. */
+  label: readonly string[]
   submit: string
 }) {
   const [typed, setTyped] = createSignal('')
   return (
     <form method="post" action={props.action}>
-      <label for="community-delete-confirm">{props.label}</label>
+      <label for="community-delete-confirm">
+        {props.label[0]}
+        <code>{props.handle}</code>
+        {props.label[1]}
+      </label>
       <Input
         id="community-delete-confirm"
         name="confirm"
