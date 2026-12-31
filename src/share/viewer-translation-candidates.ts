@@ -1,8 +1,9 @@
 import { articleTranslation } from '../articles/article-translation'
-import { hasArticleFrames } from '../articles/markdown'
+import { hasArticleFrames, otherTitles } from '../articles/markdown'
 import type { ViewerArticle } from '../articles/viewer-article'
 import type { Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/receive-caps'
+import { worthAsking } from '../translations/source-language'
 import { asksForDescription, asksForTitle } from './viewer-text-translation'
 import type { NoticeText } from './viewer-translation-notice'
 
@@ -13,6 +14,7 @@ export function noticeCandidates(
     article: ViewerArticle | null
     coverFace: Readonly<{ imageUrl: string | null }> | null
     translation: Readonly<{ caps: ReceiveCaps }> | null
+    translatedCovers?: boolean
   }>,
   lang: Lang,
   publicDeck: boolean,
@@ -27,6 +29,9 @@ export function noticeCandidates(
       candidates.push('article')
     if (asksTitle && hasArticleFrames(view.article.html))
       candidates.push('article-frame')
+    const others = view.translatedCovers ? otherTitles(view.article.html) : []
+    if (others.some((title) => worthAsking([title], lang)))
+      candidates.push('article-page')
   }
   return candidates
 }

@@ -210,3 +210,17 @@ test('F50-AC296: Given a page of other slides that was translated before the mar
     viewer.dispose()
   }
 })
+
+test('F50-AC279 F50-AC296: Given a page of other slides that may be translated, When it is not yet and when it is, Then the place of the mark is kept from the start, and the mark comes into it', () => {
+  const candidates: NoticeText[] = ['article-page']
+  const viewer = mountViewer(candidates)
+  try {
+    const place = { hidden: false, idle: '', disabled: true }
+    expect(snapshot(candidates)).toMatchObject(place)
+    viewer.translatePage()
+    const mark = { hidden: false, idle: undefined, disabled: false }
+    expect(snapshot(candidates)).toMatchObject({ ...mark, pressed: true })
+  } finally {
+    viewer.dispose()
+  }
+})

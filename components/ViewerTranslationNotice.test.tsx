@@ -94,6 +94,7 @@ function mountViewer(target: NoticeText = 'title') {
     description: '.viewer-description',
     article: '.article-text',
     'article-frame': null,
+    'article-page': null,
   }
   const textSelector = selectorFor[target]
   const viewer = Object.assign(new EventTarget(), {
