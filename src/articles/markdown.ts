@@ -145,24 +145,44 @@ export type Embed =
       title: string
       /** The author's display name, or null to show the handle. */
       author: string | null
+      /** The slides that have this title of their own, by where they are now. */
+      deck?: Readonly<{ deploymentId: string; handle: string; slug: string }>
+      /** For a reader of another language (F50-AC320). */
+      titleFor?: TitleFor
     }>
+
+/** A title in the language of the reader, or whether their browser may ask for it. */
+export type TitleFor =
+  | Readonly<{ kind: 'kept'; text: string }>
+  | Readonly<{ kind: 'asked'; handle: string; slug: string }>
+
+/** What stands before the title of some slides, and after it. */
+type Around = readonly [string, string]
 
 const text = messages({
   ja: {
     own: (page: number) => `${page} ページ · 押すとスライドがこのページに移る`,
-    other: (author: string, title: string, page: number) =>
-      `${author}さんの『${title}』${page} ページ`,
+    other: (author: string, page: number): Around => [
+      `${author}さんの『`,
+      `』${page} ページ`,
+    ],
     ownLabel: (page: number) => `スライドの ${page} ページへ移る`,
-    otherLabel: (author: string, title: string, page: number) =>
-      `${author}さんの『${title}』${page} ページを開く`,
+    otherLabel: (author: string, page: number): Around => [
+      `${author}さんの『`,
+      `』${page} ページを開く`,
+    ],
   },
   en: {
     own: (page: number) => `Page ${page} · press to move the slides to it`,
-    other: (author: string, title: string, page: number) =>
-      `“${title}” by ${author}, page ${page}`,
+    other: (author: string, page: number): Around => [
+      '“',
+      `” by ${author}, page ${page}`,
+    ],
     ownLabel: (page: number) => `Move the slides to page ${page}`,
-    otherLabel: (author: string, title: string, page: number) =>
-      `Open page ${page} of “${title}” by ${author}`,
+    otherLabel: (author: string, page: number): Around => [
+      `Open page ${page} of “`,
+      `” by ${author}`,
+    ],
   },
 })
 
@@ -216,29 +236,66 @@ parser.renderer.rules.ordered_list_open = (tokens, index) => {
 
 type EmbedMeta = Readonly<{ ref: PageRef; embed: Embed; lang: Lang }>
 
+/** What is written of a page of the article's own slides. */
+const ownWords = (page: number, lang: Lang) => ({
+  label: escape(text[lang].ownLabel(page)),
+  labelMark: ` data-article-jump="${page}"`,
+  caption: escape(text[lang].own(page)),
+  face: `${page}`,
+  faceMark: '',
+  mark: '',
+})
+
+/**
+ * What is written of a page of other slides. Where their title is in the language of the
+ * reader, each place has the words that it has itself along; where the browser is to ask
+ * for it, the title stands in an element of its own (F50-AC320).
+ */
+function otherWords(
+  ref: PageRef,
+  embed: Extract<Embed, { kind: 'other' }>,
+  lang: Lang,
+) {
+  const { title, titleFor } = embed
+  const author = embed.author ?? `@${ref.handle}`
+  const label = (of: string) => text[lang].otherLabel(author, ref.page).join(of)
+  const face = (of: string) => `${of} · ${ref.page}`
+  const shown = titleFor?.kind === 'kept' ? titleFor.text : title
+  const own = (words: string, attribute = 'data-own-words') =>
+    titleFor?.kind === 'kept' ? ` ${attribute}="${escape(words)}"` : ''
+  const [before, after] = text[lang].other(author, ref.page)
+  const name = titleFor
+    ? `<span class="article-embed-title"${own(title)}>${escape(shown)}</span>`
+    : escape(title)
+  return {
+    label: escape(label(shown)),
+    labelMark: own(label(title), 'data-own-label'),
+    caption: escape(before) + name + escape(after),
+    face: escape(face(shown)),
+    faceMark: own(face(title)),
+    mark:
+      titleFor?.kind === 'asked'
+        ? ` data-translation-handle="${escape(titleFor.handle)}" data-translation-slug="${escape(titleFor.slug)}"`
+        : '',
+  }
+}
+
 const embedHtml = (ref: PageRef, embed: Embed, lang: Lang) => {
-  const t = text[lang]
-  const own = embed.kind !== 'other'
-  const author = own ? '' : (embed.author ?? `@${ref.handle}`)
-  const title = own ? '' : embed.title
-  const label = own
-    ? t.ownLabel(ref.page)
-    : t.otherLabel(author, title, ref.page)
-  const caption = own ? t.own(ref.page) : t.other(author, title, ref.page)
-  const face = own ? `${ref.page}` : `${title} · ${ref.page}`
+  const words =
+    embed.kind === 'other'
+      ? otherWords(ref, embed, lang)
+      : ownWords(ref.page, lang)
   const href = sharePath(ref.handle as Handle, ref.slug as DeckSlug, ref.page)
-  const link =
-    `<a class="article-embed-link" href="${escape(href)}" aria-label="${escape(label)}"` +
-    `${own ? ` data-article-jump="${ref.page}"` : ''}>`
+  const link = `<a class="article-embed-link" href="${escape(href)}" aria-label="${words.label}"${words.labelMark}>`
   const content =
     embed.kind === 'own-frame'
       ? `<div data-article-frame="${escape(embed.frameOrigin)}" data-article-frame-page="${ref.page}">${link}</a></div>`
       : link +
-        `<span class="deck-cover"><span class="deck-cover-name" aria-hidden="true">${escape(face)}</span>` +
+        `<span class="deck-cover"><span class="deck-cover-name" aria-hidden="true"${words.faceMark}>${words.face}</span>` +
         `<img data-cover src="${escape(embed.imageUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" /></span></a>`
   return (
-    `<div class="article-embed">${content}` +
-    `<p class="article-embed-caption">${escape(caption)}</p></div>\n`
+    `<div class="article-embed"${words.mark}>${content}` +
+    `<p class="article-embed-caption">${words.caption}</p></div>\n`
   )
 }
 
@@ -248,7 +305,7 @@ export function hasArticleFrames(html: string): boolean {
   )
 }
 
-/** The titles of the other slides whose pages an article shows. */
+/** The titles of the other slides whose pages an article shows, but for those translated. */
 export const otherTitles = (html: string): string[] =>
   Array.from(
     html.matchAll(
@@ -257,8 +314,16 @@ export const otherTitles = (html: string): string[] =>
     ([, title]) => title!,
   )
 
-/** Whether an article came with a page of other slides in the reader's language (F50-AC316). */
+/** Whether an article came with titles for the browser to ask for (F50-AC320). */
+export const asksForTitles = (html: string) =>
+  html.includes('<div class="article-embed" data-translation-handle="')
+
+/**
+ * Whether an article came with a page of other slides in the reader's language
+ * (F50-AC316), or with their title (F50-AC320).
+ */
 export const hasTranslatedPage = (html: string) =>
+  html.includes('<span class="article-embed-title" data-own-words="') ||
   Array.from(html.matchAll(/<img data-cover src="([^"]*)"/g)).some(
     ([, src]) => inOwnWords(src!) !== src,
   )
@@ -397,9 +462,16 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
     'data-article-jump',
     'data-link-check',
     'aria-haspopup',
+    'data-own-label',
   ],
-  div: ['class', 'data-article-frame', 'data-article-frame-page'],
-  span: ['class', 'aria-hidden'],
+  div: [
+    'class',
+    'data-article-frame',
+    'data-article-frame-page',
+    'data-translation-handle',
+    'data-translation-slug',
+  ],
+  span: ['class', 'aria-hidden', 'data-own-words'],
   img: ['data-cover', 'src', 'alt', 'loading', 'referrerpolicy'],
 }
 

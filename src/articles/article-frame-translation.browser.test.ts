@@ -111,7 +111,7 @@ async function readBeforeTranslation(page: Page) {
   }
 }
 
-test('F50-AC206 F50-AC209 F50-AC213 F50-AC215 F50-AC217: Given a published article with two decks, When English arrives and the reader switches to original and back, Then page three changes in place while captions, links and the other deck image stay original', async () => {
+test('F50-AC206 F50-AC321 F50-AC213 F50-AC215 F50-AC217: Given a published article with two decks, When English arrives and the reader switches to original and back, Then page three changes in place while captions, links and the other deck image stay original', async () => {
   await withReader('start', async (page, model, posts) => {
     model.open()
     const covers: string[] = []

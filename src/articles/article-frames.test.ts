@@ -110,7 +110,7 @@ test('F26-AC115: Given a draft under public slides, When its author opens them, 
   expect(article).not.toMatch(/data-article-frame|ArticlePageFrames/)
 })
 
-test('F26-AC122, F50-AC296: Given only a different public deck, When a reader opens the article, Then the image links to its page without mounting frames', async () => {
+test('F26-AC122, F50-AC319: Given only a different public deck, When a reader opens the article, Then the image links to its page without mounting frames', async () => {
   const other = await seedPublic(db, 'other', 2, 'Other')
   await keepArticle(db, {
     deckId: 'talk',
@@ -159,7 +159,7 @@ test('F50-AC212, F26-AC123: Given a published version, When replaced and withdra
   )
 })
 
-test('F50-AC296: Given an article that is published or a draft, and may be translated or not, When it is drawn, Then only a published one that may be has its pages in the language of the reader', () => {
+test('F50-AC319: Given an article that is published or a draft, and may be translated or not, When it is drawn, Then only a published one that may be has its pages in the language of the reader', () => {
   const caps = { maxSentences: 9, maxSentenceChars: 99, maxTotalChars: 99 }
   // Its own words are in the language of the reader already.
   const html = '<p>Look at this</p>'

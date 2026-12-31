@@ -121,7 +121,8 @@ function showsTitle(card: Card) {
   return !image || image.hidden
 }
 
-async function requestTitles(
+/** The titles as readers are to see them: each as it is where there is no other. */
+export async function requestTitles(
   items: ListTitle[],
   target: Lang,
   signal: AbortSignal,

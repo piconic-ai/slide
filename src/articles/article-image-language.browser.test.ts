@@ -22,7 +22,7 @@ const { db, seedSlides, withReader } = await readingTranslationTests(
 
 const cases = [
   {
-    ids: 'F50-AC227 F50-AC296',
+    ids: 'F50-AC227 F50-AC319',
     language: 'ja',
     source: 'en',
     slug: 'sky',
@@ -32,7 +32,7 @@ const cases = [
     article: '空を見よう',
   },
   {
-    ids: 'F50-AC296',
+    ids: 'F50-AC319',
     language: 'en',
     source: 'ja',
     slug: 'sea',
@@ -109,8 +109,11 @@ for (const item of cases) {
       model.open()
       model.run.mockImplementation(async (_, { messages }) => {
         const { pages } = readModelInput(messages)
-        const content = modelLines(pages, source, (text) =>
-          text === body ? translated : article,
+        const said = { [body]: translated, Other: 'べつの話' }
+        const content = modelLines(
+          pages,
+          source,
+          (text) => said[text as keyof typeof said] ?? article,
         )
         return { choices: [{ message: { content } }] }
       })
@@ -163,19 +166,37 @@ for (const item of cases) {
         const link = page.locator(
           '.article-embed-link:not([data-article-jump])',
         )
-        const named = await link.getAttribute('aria-label')
+        const caption = page.locator('.article-embed-caption').last()
+        const named = async () => [
+          await caption.textContent(),
+          await link.getAttribute('aria-label'),
+        ]
+        // Their title is in English: only a reader in Japanese gets another for it.
+        const names = (title: string) =>
+          language === 'ja'
+            ? [
+                `@ownerさんの『${title}』2 ページ`,
+                `@ownerさんの『${title}』2 ページを開く`,
+              ]
+            : [
+                `“${title}” by @owner, page 2`,
+                `Open page 2 of “${title}” by @owner`,
+              ]
+        const theirs = names(language === 'ja' ? 'べつの話' : 'Other')
+        await expect.poll(named).toEqual(theirs)
         taken.resolve()
         await layer.waitFor()
         expect(new Set(requests)).toEqual(new Set([pictured]))
         expect(await layer.boundingBox()).toEqual(await image.boundingBox())
-        expect(await link.getAttribute('aria-label')).toBe(named)
         expect(await link.getAttribute('href')).toBe('/@owner/other/2')
         await translationMark(page).button.click()
         await layer.waitFor({ state: 'detached' })
         expect(await loaded()).toBe(TEST_ORIGIN + original)
+        expect(await named()).toEqual(names('Other'))
         await expect.poll(() => heading.allTextContents()).toEqual([body])
         await translationMark(page).button.click()
         await layer.waitFor()
+        expect(await named()).toEqual(theirs)
       } finally {
         gate.resolve()
         taken.resolve()

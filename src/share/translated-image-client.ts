@@ -17,7 +17,7 @@ import {
 
 /**
  * The covers of slides in any list, and the pages of other slides in an article that
- * may be translated: a draft is not, nor what its author keeps as it is (F50-AC296).
+ * may be translated: a draft is not, nor what its author keeps as it is (F50-AC319).
  */
 export const COVER =
   ':is(.slide-face, .deck-cover) > img[data-cover]:not(.viewer-article:not([data-translates-pages]) *)'
@@ -69,12 +69,17 @@ const besides = new WeakMap<HTMLImageElement, string>()
 
 /**
  * The title of the slides that a cover is of. Some covers leave it to the name beside
- * them, which a translation is written into later: it is read as it first was.
+ * them, which a translation is written into later: it is read as it first was. One that
+ * came translated has its own words along (F50-AC320).
  */
 function titleOf(image: HTMLImageElement) {
   if (image.alt) return image.alt
+  const beside = image.previousElementSibling
   const title =
-    besides.get(image) ?? image.previousElementSibling?.textContent ?? ''
+    besides.get(image) ??
+    beside?.getAttribute('data-own-words') ??
+    beside?.textContent ??
+    ''
   besides.set(image, title)
   return title
 }

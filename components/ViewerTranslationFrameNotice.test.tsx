@@ -191,7 +191,7 @@ test('F50-AC279: Given translated text and a translated frame, When the frame hi
   }
 })
 
-test('F50-AC279 F50-AC296: Given a page of other slides that may be translated, When it is not yet and when it is, Then the place of the mark is kept from the start, and the mark comes into it', () => {
+test('F50-AC279 F50-AC319: Given a page of other slides that may be translated, When it is not yet and when it is, Then the place of the mark is kept from the start, and the mark comes into it', () => {
   const candidates: NoticeText[] = ['article-page']
   const viewer = mountViewer(candidates)
   try {
@@ -205,7 +205,7 @@ test('F50-AC279 F50-AC296: Given a page of other slides that may be translated, 
   }
 })
 
-test('F50-AC314, F50-AC296: Given slides and words in the language of the reader, When a cover, a name or a page of other slides around them comes in it, Then the mark turns on without a word, and leads back to the original', () => {
+test('F50-AC314, F50-AC319: Given slides and words in the language of the reader, When a cover, a name or a page of other slides around them comes in it, Then the mark turns on without a word, and leads back to the original', () => {
   const viewer = mountViewer([])
   try {
     expect(snapshot([]).hidden).toBe(true)

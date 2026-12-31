@@ -133,7 +133,7 @@ test('F50-AC316: Given a draft, When its author opens it in English, Then the pa
   })
 })
 
-test('F50-AC316, F50-AC296: Given slides with Japanese in their title, When the article is opened in Japanese, Then a page of them is as it is, as others of them are not asked for', async () => {
+test('F50-AC316, F50-AC319: Given slides with Japanese in their title, When the article is opened in Japanese, Then a page of them is as it is, as others of them are not asked for', async () => {
   const titled = drizzle(db)
     .update(deployments)
     .set({ title: '別の話' })

@@ -12,6 +12,7 @@ import {
 } from '../publication/test-support'
 import type { Handle } from '../share/handle'
 import { resolveEmbeds } from './embed-store'
+import { renderArticle } from './markdown'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const database = platform.env.DB
@@ -93,6 +94,12 @@ test('F30-AC7: Given carol’s article embeds alice’s and bob’s pages, When 
       },
       contentBase,
     })
+  const origin = 'https://slide.example'
+  const body = pages
+    .map(({ handle, slug, page }) => `${origin}/@${handle}/${slug}/${page}`)
+    .join('\n\n')
+  const shown = (found: Awaited<ReturnType<typeof embeds>>) =>
+    renderArticle(body, { origin, embeds: found, lang: 'en' })
   const before = await embeds()
   expect([...before.values()]).toMatchObject([
     { kind: 'other', title: 'Alice talk', author: 'Alice' },
@@ -100,7 +107,9 @@ test('F30-AC7: Given carol’s article embeds alice’s and bob’s pages, When 
   ])
   expect(await rename(OWNER_ID, 'alice-new')).toBe('renamed')
   expect(await rename(INVITED_ID, 'bob-new')).toBe('renamed')
-  expect(await embeds()).toEqual(before)
+  const after = shown(await embeds())
+  expect(after).toBe(shown(before))
+  expect(after).toContain('“Alice talk” by Alice, page 2')
 })
 
 test('F30-AC7: Given a changed handle that someone took again after the hold, When an article embeds a page under it, Then the new holder’s slides are looked up, not the moved person’s', async () => {

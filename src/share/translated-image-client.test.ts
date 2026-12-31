@@ -219,27 +219,30 @@ test.each([
   },
 )
 
-test('F50-AC295: Given covers with the title beside them, When a title is translated in its place before its cover is there, Then each is asked for by the title it came with', async () => {
+test('F50-AC295, F50-AC320: Given covers with the title beside them, When a title is translated in its place before its cover is there, or came translated with its own words along, Then each is asked for by the title of its slides', async () => {
   const v = setup()
   v.html.lang = 'ja'
-  const beside = (textContent: string, n: number) =>
+  const beside = (textContent: string, n: number, own: string | null = null) =>
     Object.assign(card(), {
       complete: false,
       src: cover.replace('1234', `000${n}`),
-      previousElementSibling: { textContent },
+      previousElementSibling: { textContent, getAttribute: () => own },
     })
   const japanese = beside('星空の観察', 1)
   const other = beside('Color spaces', 2)
-  v.all.cards.splice(0, 1, japanese, other)
+  const translated = beside('回路', 3, 'Circuits')
+  v.all.cards.splice(0, 1, japanese, other, translated)
   v.send.mockResolvedValue(new Response(null, { status: 204 }))
   v.start('ja')
   other.previousElementSibling.textContent = '色空間'
-  japanese.complete = other.complete = true
+  japanese.complete = other.complete = translated.complete = true
   v.root.dispatchEvent(new Event('load'))
   await flush()
-  expect(v.send.mock.calls.map(([asked]) => asked)).toEqual([
-    other.src.replace('/covers/', '/covers/ja/'),
-  ])
+  expect(v.send.mock.calls.map(([asked]) => asked)).toEqual(
+    [other, translated].map(({ src }) =>
+      src.replace('/covers/', '/covers/ja/'),
+    ),
+  )
 })
 
 test.each(['asked for', 'read'])(
@@ -273,7 +276,7 @@ test.each(['asked for', 'read'])(
   },
 )
 
-test('F50-AC296, F50-AC314: Given a cover in a list under slides and a page of other slides in their article, When both are translated, Then each tells the page of the slides, whose mark leads back', async () => {
+test('F50-AC319, F50-AC314: Given a cover in a list under slides and a page of other slides in their article, When both are translated, Then each tells the page of the slides, whose mark leads back', async () => {
   const v = setup()
   const viewer = new EventTarget()
   const around = vi.fn()

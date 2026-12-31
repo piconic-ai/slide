@@ -96,7 +96,7 @@ test('F50-AC247: Given invalid or escaped translated paths, When requested, Then
   expect(run).not.toHaveBeenCalled()
 })
 
-test('F50-AC240, F50-AC296: Given a page in Japanese, When it is asked for in both languages and as it is, Then only English has a picture of its own', async () => {
+test('F50-AC240, F50-AC319: Given a page in Japanese, When it is asked for in both languages and as it is, Then only English has a picture of its own', async () => {
   const { id, get, pageLimit } = await fixture('本文')
   expect((await get(`ja/${id}/1.jpg`)).status).toBe(204)
   const english = await get(`en/${id}/1.jpg`)

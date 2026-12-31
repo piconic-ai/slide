@@ -3,11 +3,12 @@ import { StatusChip } from '@/components/StatusChip'
 import { raw } from 'hono/html'
 import { ArticlePageFrames } from '@/components/ArticlePageFrames'
 import { ArticlePageNavigation } from '@/components/ArticlePageNavigation'
+import { EmbedTitles } from '@/components/EmbedTitles'
 import { messages, type Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/receive-caps'
 import type { ArticleStatus } from './article'
 import { markedArticleHtml } from './article-translation'
-import { hasArticleFrames } from './markdown'
+import { asksForTitles, hasArticleFrames } from './markdown'
 
 const text = messages({
   ja: { label: '記事', draft: '下書き' },
@@ -42,7 +43,7 @@ export const viewerArticleSection = (
     <section
       class="viewer-article"
       data-viewer-article=""
-      // The pages of other slides may be in the reader's language (F50-AC296).
+      // The pages of other slides may be in the reader's language (F50-AC319).
       data-translates-pages={isPublished && caps ? '' : undefined}
       aria-label={text[lang].label}
     >
@@ -62,6 +63,13 @@ export const viewerArticleSection = (
       )}
       {isPublished && hasArticleFrames(article.html) && (
         <ArticlePageFrames __instanceId="ArticlePageFrames_article" />
+      )}
+      {isPublished && caps && asksForTitles(article.html) && (
+        <EmbedTitles
+          __instanceId="EmbedTitles_article"
+          target={lang}
+          {...caps}
+        />
       )}
     </section>
   )

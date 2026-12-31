@@ -18,7 +18,7 @@ test.each([
   [cover.replace('8123', '0123'), null],
   [`https://other.test${cover}`, null],
   [`https://author.test${cover}`, null],
-  // A page of slides, which an article shows (F50-AC296).
+  // A page of slides, which an article shows (F50-AC319).
   [`/covers/${id}/3.jpg`, `/covers/en/${id}/3.jpg`],
   [`/covers/${id}/0.jpg`, null],
   [`/covers/${id}/201.jpg`, null],

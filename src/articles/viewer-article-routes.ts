@@ -9,6 +9,7 @@ import {
 } from './public-fragments'
 import { readArticle } from './store'
 import { resolveEmbeds } from './embed-store'
+import { withTitles } from './embed-titles-shared-routes'
 import type { ViewerArticle } from './viewer-article'
 /**
  * The article under the slides, as this reader may see it: a published one by
@@ -52,7 +53,7 @@ export async function articleFor<E extends { Bindings: Env }>(
   const parsed = parseArticle(stored.body)
   const pages = embeddedPages(parsed, origin)
   const name = { handle: deck.handle, slug: deck.slug }
-  const embeds = await resolveEmbeds(c.env.DB, {
+  const found = await resolveEmbeds(c.env.DB, {
     pages,
     own: asReader
       ? {
@@ -64,6 +65,8 @@ export async function articleFor<E extends { Bindings: Env }>(
     contentBase: base,
     language: asReader ? language : null,
   })
+  const embeds =
+    asReader && language ? await withTitles(c.env, found, language) : found
   const html = renderArticle(parsed, { origin, embeds, lang })
   if (key !== null && pages.length === 0)
     keepPublicFragment(key, stored.body, html)
