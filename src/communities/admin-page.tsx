@@ -27,8 +27,10 @@ const text = messages({
     delete: 'コミュニティを削除',
     deleteNote:
       'コミュニティのページとハンドルがなくなります。スライドとイベントのページは残ります。元に戻せません。',
-    deleteConfirm: (handle: string) =>
-      `確認のため、このコミュニティのハンドル ${handle} を入力してください`,
+    deleteConfirm: {
+      before: '確認のため、このコミュニティのハンドル(',
+      after: ')を入力してください',
+    },
     deleteButton: '削除する',
     notices: {
       'admin-added': '管理者を足しました。',
@@ -56,8 +58,10 @@ const text = messages({
     delete: 'Delete community',
     deleteNote:
       'The community’s page and handle go away. Slides and event pages stay. This cannot be undone.',
-    deleteConfirm: (handle: string) =>
-      `To confirm, type this community’s handle, ${handle}`,
+    deleteConfirm: {
+      before: 'To confirm, type this community’s handle (',
+      after: ')',
+    },
     deleteButton: 'Delete',
     notices: {
       'admin-added': 'The admin was added.',
@@ -191,14 +195,16 @@ export function deletePanel(community: Community, lang: Lang) {
   const t = text[lang]
   return (
     <section class="panel community-delete" aria-labelledby="community-delete">
-      <h2 id="community-delete">{t.delete}</h2>
-      <p class="field-note">{t.deleteNote}</p>
+      <h2 class="danger-title" id="community-delete">
+        {t.delete}
+      </h2>
+      <p>{t.deleteNote}</p>
       <CommunityDeleteForm
         action={routeOf('POST /communities/:id/delete', {
           params: { id: String(community.id) },
         })}
         handle={community.handle}
-        label={t.deleteConfirm(community.handle)}
+        label={t.deleteConfirm}
         submit={t.deleteButton}
       />
     </section>

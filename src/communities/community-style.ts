@@ -294,9 +294,12 @@ export const communityStyle = html`<style>
     margin: 24px 0 0;
     max-width: 40em;
   }
+  .community-delete label {
+    margin-bottom: 4px;
+  }
   .community-delete input {
     max-width: none;
-    margin-bottom: 16px;
+    margin-bottom: 24px;
   }
   .field-error[hidden] {
     display: none;

@@ -224,17 +224,34 @@ test.each([
   20000,
 )
 
-test('F30-AC32: Given the deletion at the bottom of the editing page, When the handle is typed, Then "delete" is enabled only once it matches', async () => {
+test('F30-AC32, F03-AC297: Given the deletion at the bottom of the editing page, When the handle is typed, Then "delete" is enabled only once it matches, and its heading and it are red all the while', async () => {
   const page = await openEdit()
   const button = page.getByRole('button', { name: '削除する' })
   const field = page.getByLabel(
-    '確認のため、このコミュニティのハンドル kanagawapm を入力してください',
+    '確認のため、このコミュニティのハンドル(kanagawapm)を入力してください',
   )
+  // What cannot be undone is told in red, a pale one until it can be pressed.
+  const red = '196, 22, 28'
+  const colours = () =>
+    page
+      .locator('.community-delete')
+      .evaluate((panel) =>
+        ['h2', 'button'].map(
+          (selector) => getComputedStyle(panel.querySelector(selector)!).color,
+        ),
+      )
+  const [heading, waiting] = await colours()
+  expect(heading).toBe(`rgb(${red})`)
   expect(await button.isDisabled()).toBe(true)
+  // The browser tells a mixed colour in parts of one: more red than the others.
+  const [r, g, b] = waiting!.match(/[\d.]+(?=[ )])/g)!.map(Number)
+  expect(r! - Math.max(g!, b!)).toBeGreaterThan(0.2)
   await field.fill('kanagawa')
   expect(await button.isDisabled()).toBe(true)
   await field.fill('kanagawapm')
   expect(await button.isEnabled()).toBe(true)
+  await expect.poll(colours).toEqual([`rgb(${red})`, `rgb(${red})`])
+  expect(waiting).not.toBe(`rgb(${red})`)
   await field.fill('kanagawapm2')
   expect(await button.isDisabled()).toBe(true)
   await page.close()

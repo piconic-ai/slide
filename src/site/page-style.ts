@@ -410,13 +410,24 @@ export const pageStyle = html`<style>
   }
   .button-primary:disabled,
   .button-secondary:disabled,
-  .button-danger:disabled,
   .picture-pick:has(> input:disabled) {
     border-color: var(--secondary);
     background: var(--secondary);
     color: var(--disabled-foreground);
     opacity: 1;
     cursor: not-allowed;
+  }
+  /* What cannot be undone says so in red before it can be pressed, too (F03-AC297). */
+  .button-danger:disabled {
+    border-color: color-mix(in srgb, var(--destructive) 45%, var(--background));
+    background: var(--background);
+    color: color-mix(in srgb, var(--destructive) 72%, var(--background));
+    opacity: 1;
+    cursor: not-allowed;
+  }
+  /* The heading over it. */
+  .danger-title {
+    color: var(--destructive);
   }
   .site-header {
     display: flex;
