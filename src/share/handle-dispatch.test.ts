@@ -657,7 +657,7 @@ test('F47-AC61: Given another author registered the same document as a draft, Wh
   }
 })
 
-test('F50-AC3 F50-AC4: Given a slide an author registered from another place and translation switched on, When its page is opened in Japanese and in English, Then the page holds no translation mark and no way back to an original language', async () => {
+test('F50-AC3 F50-AC315: Given a slide an author registered from another place and translation switched on, When its page is opened in Japanese and in English, Then the page holds no translation mark and no way back to an original language', async () => {
   const bindings = {
     ...env,
     TRANSLATION_LIMITS: {
@@ -711,6 +711,8 @@ test('F50-AC3 F50-AC4: Given a slide an author registered from another place and
     const html = await response.text()
     expect(html).toContain(`<html lang="${lang}"`)
     expect(html).toContain('External keynote')
+    // The switch in the header is for what stands around the slides (F50-AC302).
+    const [, main] = html.split('<main')
     for (const marker of [
       'data-translation-mark',
       '英語から自動翻訳',
@@ -720,7 +722,11 @@ test('F50-AC3 F50-AC4: Given a slide an author registered from another place and
       'Automatic translation',
       'Show original',
     ]) {
-      expect(html).not.toContain(marker)
+      expect(main).not.toContain(marker)
     }
+    // And nothing is there for it to turn back, so it is not seen.
+    expect(main).not.toMatch(
+      /data-own-words|data-title-translated|data-cover="[^>]*\/(?:ja|en)\//,
+    )
   }
 })

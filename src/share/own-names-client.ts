@@ -21,12 +21,15 @@ function setWidth(name: Element, digits: ReturnType<typeof widthDigits>) {
   return before
 }
 
-/** The same for a label with a name in it, which only who hears the page is told. */
+/** The same for a label with a name in it, which is only heard, or seen when pointed at. */
 function labelOwn(element: HTMLElement, own: string) {
-  const label = element.tagName === 'IMG' ? 'alt' : 'aria-label'
-  const shown = element.getAttribute(label) ?? ''
-  element.setAttribute(label, own)
-  return () => element.setAttribute(label, shown)
+  for (const label of ['aria-label', 'alt', 'title']) {
+    const shown = element.getAttribute(label)
+    if (shown === null) continue
+    element.setAttribute(label, own)
+    return () => element.setAttribute(label, shown)
+  }
+  return null
 }
 
 /** Gives a name the words that it has on its own page, and returns what turns it back. */

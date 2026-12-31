@@ -2,6 +2,7 @@ import { routeOf } from '@/zero/shared'
 import { defineHandler } from '@/zero/server'
 import type { Context, Next } from 'hono'
 import { relatedFrameSources } from '../../share/x-post'
+import { afterAnswer } from '../../app/after-answer'
 import { currentOwner, readerLogin } from '../../auth/owner-middleware'
 import { contentBaseOf } from '../../preview/config'
 import { externalDocumentRelated } from '../../communities/external-document-related-store'
@@ -27,6 +28,7 @@ import { readClaimedDocument } from '../../external-slides/viewer-store'
 import { externalSharePath } from '../../external-slides/share-path'
 import { normalizedUrlOf } from '../../links/normalize'
 import { viewerNotesOn } from '../../sticky-notes/store'
+import { readShownWords } from '../../translations/words-shared-routes'
 
 async function selectPlayer(
   document: NonNullable<Awaited<ReturnType<typeof readExternalDocument>>>,
@@ -146,6 +148,11 @@ export default defineHandler(
       }),
     )
     const lang = langOf(c)
+    const name = meetingLinks.flatMap(({ heading, community }) => [
+      heading ?? '',
+      community?.name ?? '',
+    ])
+    const words = await readShownWords(c.env, afterAnswer(c), { name }, lang)
     return c.html(
       await servicePage(
         c,
@@ -162,6 +169,7 @@ export default defineHandler(
             source: document.registered.url,
             player,
             meetings: meetingLinks,
+            words,
             posts: [...posts],
             related: externalDocumentRelatedSection(
               related,

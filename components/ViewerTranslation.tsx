@@ -26,12 +26,14 @@ import { watchViewerText } from '../src/share/viewer-text-translation-client'
 import { watchViewerTranslation } from '../src/share/viewer-translation-client'
 import { parseKeptPages } from '../src/share/kept-slides'
 import { TRANSLATE_MARK } from '../src/site/translate-mark'
+import { IN_READERS_LANGUAGE } from '../src/share/words-switch'
 import { createTranslationSource } from '../src/share/viewer-translation-source-client'
 import {
   parseTranslationRequestDetail,
   READING_TRANSLATION_REQUEST_EVENT,
   READING_TRANSLATION_STATE_EVENT,
   READING_TRANSLATION_SYNC_EVENT,
+  TRANSLATED_AROUND_EVENT,
   TRANSLATED_PAGE_EVENT,
   TRANSLATION_ORIGINAL_EVENT,
   TRANSLATION_SHOWN_EVENT,
@@ -53,7 +55,10 @@ export function ViewerTranslation(props: {
   label: string
   /** Only legacy reading frames share the main frame's hold. */
   expected: boolean
-  /** Whether the title or the description came translated, before any script (F50-AC285). */
+  /**
+   * Whether the title, the description (F50-AC285) or a name (F50-AC313) came in the
+   * reader's language, before any script.
+   */
   shown?: boolean
   candidates?: NoticeText[]
 }) {
@@ -172,6 +177,15 @@ export function ViewerTranslation(props: {
     // One may have been there before this part of the page was at work.
     if (viewer.querySelector('.viewer-article img[data-cover] + img'))
       showPicture()
+    // Names and covers around the slides turn back with them, and nothing is said of
+    // these: the slides themselves may be in the reader's language already (F50-AC314).
+    const showAround = () => {
+      if (choiceAllowsTranslation(choice.read())) setMark('on')
+    }
+    viewer.addEventListener(TRANSLATED_AROUND_EVENT, showAround, {
+      signal: listeners.signal,
+    })
+    if (viewer.querySelector(IN_READERS_LANGUAGE)) showAround()
     // A second 'shown' need not change the shared choice.
     const textChoice = {
       ...choice,

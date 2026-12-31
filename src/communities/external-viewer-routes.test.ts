@@ -160,7 +160,7 @@ test('F46-AC14: Given a Speaker Deck listing without a player, When opened, Then
   }
 })
 
-test('F47-AC65, F50-AC3, F50-AC4, F52-AC4, F53-AC17: Given an external talk and translation switched on, When its viewer is opened in Japanese and in English, Then the page has the colours of its address, the presenter’s name without a link, the meeting under it and no marks but the note, no translation mark and no way back to an original language', async () => {
+test('F47-AC65, F50-AC3, F50-AC315, F52-AC4, F53-AC17: Given an external talk and translation switched on, When its viewer is opened in Japanese and in English, Then the page has the colours of its address, the presenter’s name without a link, the meeting under it and no marks but the note, no translation mark and no way back to an original language', async () => {
   const bindings = {
     ...env,
     TRANSLATION_LIMITS: {

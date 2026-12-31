@@ -4,6 +4,7 @@ import type { Child } from 'hono/jsx'
 import { articleFor } from '../articles/viewer-article-routes'
 import { viewerArticleSection } from '../articles/viewer-article'
 import type { Context } from 'hono'
+import { afterAnswer } from '../app/after-answer'
 import { readerLogin } from '../auth/owner-middleware'
 import {
   externalDocumentBody,
@@ -28,7 +29,10 @@ import { externalSharePath } from './share-path'
 import { langOf } from '../site/lang'
 import { SERVICE_NAME } from '../site/service'
 import { servicePage } from '../site/service-page'
+import { viewerNames } from '../share/viewer-event'
+import { takesTranslatedCovers } from '../site/translated-covers-shared-routes'
 import { viewerNotesOn } from '../sticky-notes/store'
+import { readShownWords } from '../translations/words-shared-routes'
 import type {
   readClaimedDocument,
   readOwnUnpublishedDocument,
@@ -167,6 +171,10 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
       : null,
   ])
   const viewerLinks = await listLinksWithCommunities(c.env.DB, links, events)
+  // An author who looks at it ahead has all of the page in its own words.
+  const isForReaders = Boolean(doc.visible) && !view.previewBand
+  const name = isForReaders ? viewerNames(viewerLinks, events) : []
+  const words = await readShownWords(c.env, afterAnswer(c), { name }, lang)
   const player = playerUrl
     ? { kind: 'external' as const, url: playerUrl }
     : null
@@ -183,6 +191,7 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
       player,
       links: viewerLinks,
       events,
+      words,
       meetings: [],
       posts: [],
       article: view.article,
@@ -200,6 +209,8 @@ export async function externalDocumentPage<E extends { Bindings: Env }>(
       colours: deckColours({ id: doc.key, colours: doc.colours }),
       upload: 'none',
       opened: 'slide',
+      // It has names to turn back (F50-AC313).
+      translatedCovers: isForReaders ? takesTranslatedCovers(c.env) : undefined,
       hasNotes: Boolean(view.sticky?.notes?.length),
       head: html`${view.head ?? ''}${
         doc.description

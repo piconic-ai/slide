@@ -1,7 +1,4 @@
-import {
-  choiceAllowsTranslation,
-  type TranslationChoice,
-} from './translation-choice'
+import { choiceAllowsTranslation, type ToldChoice } from './translation-choice'
 
 export type NoticeText =
   | 'title'
@@ -17,7 +14,7 @@ export function frameNotice(states: readonly NoticeState[]): NoticeState {
 }
 
 export function viewerTranslationNotice(
-  choice: TranslationChoice,
+  choice: ToldChoice,
   frame: NoticeState,
   textShown: boolean,
   pending: ReadonlySet<NoticeText>,

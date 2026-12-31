@@ -4,6 +4,7 @@ import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import {
   READING_TRANSLATION_STATE_EVENT,
   READING_TRANSLATION_SYNC_EVENT,
+  TRANSLATION_ORIGINAL_EVENT,
 } from '../src/share/viewer-translation-events'
 import { TRANSLATE_MARK } from '../src/site/translate-mark'
 import { Toggle } from './ui/toggle'
@@ -24,7 +25,7 @@ export function WordsSwitch(props: { label: string }) {
   const page = () => main()?.querySelector('.page')
   function tell() {
     const kind = isTranslated() ? 'auto-seen' : 'original'
-    main()?.dispatchEvent(
+    page()?.dispatchEvent(
       new CustomEvent(READING_TRANSLATION_STATE_EVENT, { detail: { kind } }),
     )
   }
@@ -56,6 +57,16 @@ export function WordsSwitch(props: { label: string }) {
         if (!isTranslated()) tell()
       },
       { signal: asked.signal },
+    )
+    // The lists under some slides have a way of their own to their own words, which is
+    // for all of the page (F50-AC305).
+    region.addEventListener(
+      TRANSLATION_ORIGINAL_EVENT,
+      () => {
+        meet()
+        if (isTranslated()) turn()
+      },
+      { capture: true, signal: asked.signal },
     )
   })
   onCleanup(() => {

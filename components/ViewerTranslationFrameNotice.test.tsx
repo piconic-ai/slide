@@ -3,8 +3,12 @@ import { isValidElement } from 'hono/jsx'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { watchArticleFrameTranslation } from '../src/articles/article-frame-translation-client'
 import type { watchViewerText } from '../src/share/viewer-text-translation-client'
-import { TRANSLATED_PAGE_EVENT } from '../src/share/viewer-translation-events'
+import {
+  TRANSLATED_AROUND_EVENT,
+  TRANSLATED_PAGE_EVENT,
+} from '../src/share/viewer-translation-events'
 import type { NoticeText } from '../src/share/viewer-translation-notice'
+import { IN_READERS_LANGUAGE } from '../src/share/words-switch'
 import { ViewerTranslation } from './ViewerTranslation'
 
 const { mount, frames, text, signals } = vi.hoisted(() => ({
@@ -71,7 +75,11 @@ function snapshot(candidates: NoticeText[] = ['article-frame']) {
   }
 }
 
-function mountViewer(candidates?: NoticeText[], pictured = false) {
+function mountViewer(
+  candidates?: NoticeText[],
+  /** What is there before the mark is at work. */
+  before?: 'page' | 'around',
+) {
   const frame = Object.assign(new EventTarget(), {
     dataset: { origin: 'https://slides.example' },
     contentWindow: { postMessage: vi.fn() },
@@ -81,7 +89,9 @@ function mountViewer(candidates?: NoticeText[], pictured = false) {
   const viewer = Object.assign(new EventTarget(), {
     querySelector: (selector: string) =>
       selector === 'iframe#deck[data-share]' ||
-      (pictured && selector.includes('img[data-cover] + img'))
+      (before === 'page' &&
+        selector.startsWith('.viewer-article img[data-cover] + img')) ||
+      (before !== undefined && selector === IN_READERS_LANGUAGE)
         ? frame
         : null,
   })
@@ -109,6 +119,8 @@ function mountViewer(candidates?: NoticeText[], pictured = false) {
   return {
     press: () => isValidElement(button) && button.props.onClick(),
     translatePage: () => viewer.dispatchEvent(new Event(TRANSLATED_PAGE_EVENT)),
+    translateAround: () =>
+      viewer.dispatchEvent(new Event(TRANSLATED_AROUND_EVENT)),
     notice: frames.mock.lastCall![1].onNotice!,
     showText: () => text.mock.lastCall![1].choice.dispatch({ kind: 'shown' }),
     dispose,
@@ -203,7 +215,7 @@ test('F50-AC296 F50-AC226: Given slides and words in the language of the reader,
 })
 
 test('F50-AC296: Given a page of other slides that was translated before the mark is at work, When it is, Then the mark is on', () => {
-  const viewer = mountViewer([], true)
+  const viewer = mountViewer([], 'page')
   try {
     expect(snapshot([])).toMatchObject({ hidden: false, pressed: true })
   } finally {
@@ -220,6 +232,43 @@ test('F50-AC279 F50-AC296: Given a page of other slides that may be translated, 
     viewer.translatePage()
     const mark = { hidden: false, idle: undefined, disabled: false }
     expect(snapshot(candidates)).toMatchObject({ ...mark, pressed: true })
+  } finally {
+    viewer.dispose()
+  }
+})
+
+test('F50-AC314: Given slides and words in the language of the reader, When a cover or a name around them comes in it, Then the mark turns on without a word, and leads back to the original', () => {
+  const viewer = mountViewer([])
+  try {
+    expect(snapshot([]).hidden).toBe(true)
+    viewer.translateAround()
+    const shown = {
+      hidden: false,
+      idle: undefined,
+      disabled: false,
+      status: expect.not.stringContaining('Auto-translated from Japanese'),
+    }
+    expect(snapshot([])).toMatchObject({ ...shown, pressed: true })
+    viewer.press()
+    expect(snapshot([])).toMatchObject({ ...shown, pressed: false })
+    // A list that is read again does not choose for the reader.
+    viewer.translateAround()
+    expect(snapshot([])).toMatchObject({ ...shown, pressed: false })
+    viewer.press()
+    expect(snapshot([])).toMatchObject({ ...shown, pressed: true })
+  } finally {
+    viewer.dispose()
+  }
+})
+
+test('F50-AC314: Given a list that came before the mark is at work, When it is, Then the mark is on without a word', () => {
+  const viewer = mountViewer([], 'around')
+  try {
+    expect(snapshot([])).toMatchObject({
+      hidden: false,
+      pressed: true,
+      status: expect.not.stringContaining('Auto-translated from Japanese'),
+    })
   } finally {
     viewer.dispose()
   }

@@ -20,6 +20,8 @@ export function Poster(props: {
   place: PosterPlace
   /** What its slides are, where the name alone does not say it. */
   label?: string
+  /** The same with the name that it has itself, where it is shown another (F50-AC313). */
+  ownLabel?: string
   /** What else can be done, at the end of the line of the name. */
   children?: Child
 }) {
@@ -28,7 +30,11 @@ export function Poster(props: {
   const sizes = coverSizes(slides.length, props.place)
   const atOnce = coversAtOnce(slides.length, props.place)
   return (
-    <section className="poster" aria-label={props.label}>
+    <section
+      className="poster"
+      aria-label={props.label}
+      data-own-label={props.ownLabel}
+    >
       <h2
         className="poster-name"
         {...nameDigits({ text: poster.title, original: poster.original })}

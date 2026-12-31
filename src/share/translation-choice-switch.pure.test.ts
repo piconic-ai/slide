@@ -5,13 +5,13 @@ import {
   parseTranslationStateDetail,
 } from './viewer-translation-events'
 
-it('F50-AC87: Given original When choosing auto Then the choice becomes auto-seen', () => {
-  expect(nextTranslationChoice({ kind: 'original' }, { kind: 'auto' })).toEqual(
-    {
-      kind: 'auto-seen',
-    },
-  )
-})
+it.each(['auto-seen', 'auto-unseen'] as const)(
+  'F50-AC87, F49-AC65: Given the original chosen at %s, as names around the slides turn back too, When choosing auto Then the choice is what it was',
+  (kind) => {
+    const original = nextTranslationChoice({ kind }, { kind: 'original' })
+    expect(nextTranslationChoice(original, { kind: 'auto' })).toEqual({ kind })
+  },
+)
 
 it.each(['auto-unseen', 'auto-seen'] as const)(
   'F50-AC87: Given %s When choosing auto Then the same choice object is returned',

@@ -37,7 +37,7 @@ import { viewerArticleFrame } from './viewer-article-frame'
 import { relatedFrameSources, xPostId } from './x-post'
 import { NoteUndoToast } from '@/components/NoteUndoToast'
 import { ViewerPostFrames } from '@/components/ViewerPostFrames'
-import { linkRowOf } from './link-row'
+import { linkRowOf, type LinkRow } from './link-row'
 import { viewerLinksFrame } from './viewer-links-frame'
 import type { ViewerLink } from './viewer-parts-store'
 import { eventAndLinks, type ViewerEvent } from './viewer-event'
@@ -46,6 +46,7 @@ import { ViewerMute } from '@/components/ViewerMute'
 import { ListTitleTranslation } from '@/components/ListTitleTranslation'
 import type { SlideColours } from '../decks/slide-colours'
 import type { ReceiveCaps } from '../translations/receive-caps'
+import type { KeptWords } from '../translations/shown-words'
 import { ViewerLists } from '@/components/ViewerLists'
 import { ViewerPageNav } from '@/components/ViewerPageNav'
 import { SLIDE_TITLE } from './opened-slide-page'
@@ -376,6 +377,8 @@ type ViewerPageData = {
   listCaps?: ReceiveCaps
   /** Whether readers have the covers of those lists in their language. */
   translatedCovers?: boolean
+  /** What is kept of the names of gatherings on the page in its reader's language. */
+  words?: KeptWords
   /** The deck's related links, in the order they were added. */
   links: readonly ViewerLink[]
   /** The events the slides were presented at, in the order they were added. */
@@ -566,6 +569,8 @@ function translationMark(
   name: string,
   lang: Lang,
   publicDeck: boolean,
+  /** Whether a name on the page is not the one that it has itself (F50-AC314). */
+  hasNames: boolean,
 ) {
   if (view.coverFace || !view.translation) return ''
   const { endpoint, stream, caps } = view.translation
@@ -582,7 +587,7 @@ function translationMark(
       notice={text[lang].translationNotice}
       pending={text[lang].translationPending}
       expected={holdMark(view.translation, name, lang) === ''}
-      shown={comesTranslated(view.translation.kept) || undefined}
+      shown={comesTranslated(view.translation.kept) || hasNames || undefined}
       candidates={noticeCandidates(view, lang, publicDeck)}
       label={text[lang].translationLabel}
     />
@@ -669,7 +674,7 @@ const viewerHeading = (view: ViewerPageData, name: string, lang: Lang) => {
 /** What is read under the title: what it is about, where to go on, the article. */
 const viewerWords = (
   view: ViewerPageData,
-  links: readonly ViewerLink[],
+  links: readonly LinkRow[],
   lang: Lang,
   publicDeck: boolean,
 ) => {
@@ -689,7 +694,7 @@ const viewerWords = (
           {kept?.kind === 'translated' ? kept.text : view.description}
         </p>
       )}
-      {viewerLinksFrame(links.map(linkRowOf), lang)}
+      {viewerLinksFrame(links, lang)}
       {view.links.some((link) => xPostId(link.href)) && (
         <ViewerPostFrames __instanceId="ViewerPostFrames_viewer" />
       )}
@@ -707,7 +712,11 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
   const name = view.title ?? view.slug
   const slide = new URL(view.shareUrl).pathname
   const { handle, controls, shareUrl, editPath } = view
-  const { event, links } = eventAndLinks(view.links, view.events)
+  const { event, links } = eventAndLinks(view.links, view.events, view.words)
+  const rows = links.map((link) => linkRowOf(link, view.words))
+  const hasNames =
+    event?.original !== undefined ||
+    rows.some((row) => row.original ?? row.underOriginal)
   // The slides as a whole: what is copied and posted until a page is told,
   // and what another site embeds.
   const deckUrl = new URL(`/@${handle}/${view.slug}`, shareUrl).href
@@ -764,7 +773,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
           view,
           actions,
           lang,
-          translationMark(view, name, lang, publicDeck),
+          translationMark(view, name, lang, publicDeck, hasNames),
         ),
         note: viewerNote(actions, lang),
         head: (
@@ -775,7 +784,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
         ),
         hasNotes: view.notes.length > 0,
         canPutAway: true,
-        words: viewerWords(view, links, lang, publicDeck),
+        words: viewerWords(view, rows, lang, publicDeck),
         lists: (
           <>
             {viewerLists(view, lang, publicDeck)}
@@ -807,8 +816,9 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
       colours: view.colours,
       upload: 'none',
       opened: 'slide',
-      translatedCovers: publicDeck && view.translatedCovers,
-      hasWordsSwitch: true,
+      // An author who looks at slides ahead has all of the page in its own words.
+      translatedCovers: publicDeck ? view.translatedCovers : undefined,
+      hasWordsSwitch: view.translation !== null && !view.coverFace,
       hasNotes: view.notes.length > 0,
       head: viewerHead(name, deckUrl, view),
     },

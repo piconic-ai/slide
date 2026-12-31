@@ -92,7 +92,7 @@ test('F50-AC269 F50-AC162: Given a viewer list, When Show original is pressed, T
 })
 
 test.each([...PANELS, '.deck-grid', '.citation-list', 'compact', null])(
-  'F50-AC303: Given a sibling of type %s, When the hidden marker mounts, Then it watches only a supported open list under main',
+  'F50-AC303: Given a sibling of type %s, When the hidden marker mounts, Then it watches only a supported open list, for the page it is on',
   (list) => {
     const { tree, dispose } = createRoot((dispose) => ({
       tree: ListTitles(props),
@@ -102,7 +102,7 @@ test.each([...PANELS, '.deck-grid', '.citation-list', 'compact', null])(
       if (!isValidElement(tree)) throw new Error('Missing marker')
       expect(tree.tag).toBe('span')
       expect(tree.props.hidden).toBe(true)
-      const main = new EventTarget()
+      const page = new EventTarget()
       const grid = {
         matches: named(list),
         querySelector: (selector: string) =>
@@ -112,7 +112,7 @@ test.each([...PANELS, '.deck-grid', '.citation-list', 'compact', null])(
             : null,
       }
       tree.props.ref({
-        closest: (selector: string) => (selector === 'main' ? main : null),
+        closest: (selector: string) => (selector === '.page' ? page : null),
         nextElementSibling: isPanel(list) ? { matches: named(list) } : grid,
         parentElement: {
           querySelector: (selector: string) =>
@@ -129,7 +129,7 @@ test.each([...PANELS, '.deck-grid', '.citation-list', 'compact', null])(
       const [watched, options] = vi.mocked(watchListTitleTranslation).mock
         .lastCall!
       expect(watched).toBe(grid)
-      expect(options.page).toBe(main)
+      expect(options.page).toBe(page)
       expect(options.mode).toBe(isPanel(list) ? 'timeline' : 'list')
       expect(options.onShown).toBeUndefined()
     } finally {

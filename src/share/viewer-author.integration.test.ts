@@ -40,3 +40,10 @@ test('F45-AC64: Given slides that are listed with a presenter or without one, Wh
   expect(nameless).not.toContain('author-face')
   expect(viewerPresenter('', null)).toBeFalsy()
 })
+
+test('F50-AC313: Given an event that its reader is shown by another name, When it is drawn, Then the tip over it has that name too, and both have its own beside', () => {
+  const shown = { ...night, name: 'Shimokita #3', original: 'しもきた #3' }
+  expect(flat(viewerEvent(shown, 'en'))).toBe(
+    '<a class="author-event" href="/link/connpass.com/event/410601" title="Shimokita #3" data-own-label="しもきた #3"><span class="visually-hidden">Presented at</span><span data-own-words="しもきた #3">Shimokita #3</span></a>',
+  )
+})

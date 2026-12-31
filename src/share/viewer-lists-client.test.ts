@@ -1,6 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { observeViewerLists } from './viewer-lists-client'
 import { viewerListVisibility } from './viewer-list-visibility'
+import { TRANSLATED_AROUND_EVENT } from './viewer-translation-events'
+import { IN_READERS_LANGUAGE } from './words-switch'
 
 afterEach(() => vi.unstubAllGlobals())
 function section() {
@@ -12,6 +14,10 @@ function section() {
     get childNodes() {
       return children
     },
+    querySelector: (selector: string) =>
+      selector === IN_READERS_LANGUAGE
+        ? (children.find((child) => child.startsWith('translated')) ?? null)
+        : null,
     replaceChildren(...nodes: string[]) {
       children = nodes
     },
@@ -168,4 +174,22 @@ test('Given incomplete fragments or a detached anchor, when the response settles
   await Promise.resolve()
   expect(v.slots.every((s) => !s.firstElementChild)).toBe(true)
   v.stop?.()
+})
+
+test('F50-AC314: Given lists of which none, and then one, has something in the language of the reader, When they are put in, Then the viewer is told only of the second, once they are there', async () => {
+  const v = setup()
+  const told: unknown[] = []
+  v.page.addEventListener(TRANSLATED_AROUND_EVENT, () =>
+    told.push(v.slots[3]!.firstElementChild),
+  )
+  v.load
+    .mockResolvedValueOnce({ html: 'source||talk|group' })
+    .mockResolvedValueOnce({ html: 'source||talk|translated group' })
+  v.approach(true)
+  await Promise.resolve()
+  expect(v.slots[3]!.firstElementChild).toBe('group')
+  expect(told).toEqual([])
+  v.changed()
+  await Promise.resolve()
+  expect(told).toEqual(['translated group'])
 })

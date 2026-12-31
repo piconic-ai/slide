@@ -33,17 +33,21 @@ export type KeptSlides = Readonly<{
   titles: ReadonlyMap<string, string>
   /** The versions whose covers are there in it. */
   covers: ReadonlySet<string>
+  /** The names of their events, as the pages of the slides have them (F50-AC313). */
+  events: ReadonlyMap<string, string>
 }>
 
 /** A slide of a list with what is kept for its reader, if anything (F53-AC18, F50-AC300). */
-export function inLanguage<T extends Pick<ShownSlide, 'cover'>>(
-  slide: T,
-  kept: KeptSlides | undefined,
-): T & Pick<ShownSlide, 'translated'> {
+export function inLanguage<
+  T extends Pick<ShownSlide, 'cover'> & Partial<Pick<ShownSlide, 'event'>>,
+>(slide: T, kept: KeptSlides | undefined): T & Pick<ShownSlide, 'translated'> {
+  if (!kept) return slide
   const { cover } = slide
-  if (!kept || cover?.kind !== 'deployment') return slide
+  const event = kept.events.get(slide.event ?? '')
+  const named = event === undefined ? slide : { ...slide, event }
+  if (cover?.kind !== 'deployment') return named
   const translated = kept.titles.get(cover.id)
-  const titled = translated === undefined ? slide : { ...slide, translated }
+  const titled = translated === undefined ? named : { ...named, translated }
   return kept.covers.has(cover.id)
     ? { ...titled, cover: { ...cover, language: kept.language } }
     : titled

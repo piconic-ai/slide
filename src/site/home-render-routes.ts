@@ -71,6 +71,7 @@ export async function newSlideCards(
   const covered = contentBaseOf(env) !== null
   const named = slides.map((slide) => ({
     title: deckName(slide),
+    event: slide.event,
     cover: { kind: 'deployment', id: slide.deploymentId } as const,
   }))
   const [eligibility, kept] = await Promise.all([

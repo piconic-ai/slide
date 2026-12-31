@@ -1,13 +1,12 @@
 import type { ReadingWindowInput, readingWindow } from './reading-window'
-import type {
-  TranslationChoice,
-  TranslationChoiceEvent,
-} from './translation-choice'
+import type { ToldChoice, TranslationChoiceEvent } from './translation-choice'
 
 export const TRANSLATION_SHOWN_EVENT = 'viewer-translation-shown'
 export const TRANSLATION_ORIGINAL_EVENT = 'viewer-translation-original'
 /** A page of other slides in the article is in the reader's language (F50-AC296). */
 export const TRANSLATED_PAGE_EVENT = 'viewer-translated-page'
+/** Something else around the slides is in the reader's language now (F50-AC314). */
+export const TRANSLATED_AROUND_EVENT = 'viewer-translated-around'
 export const READING_TRANSLATION_SYNC_EVENT = 'reading-translation-sync'
 export const READING_TRANSLATION_STATE_EVENT = 'reading-translation-state'
 export const READING_TRANSLATION_REQUEST_EVENT = 'reading-translation-request'
@@ -22,7 +21,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function isChoiceKind(value: unknown): value is TranslationChoice['kind'] {
+function isChoiceKind(value: unknown): value is ToldChoice['kind'] {
   return (
     value === 'auto-unseen' || value === 'auto-seen' || value === 'original'
   )
@@ -30,7 +29,7 @@ function isChoiceKind(value: unknown): value is TranslationChoice['kind'] {
 
 export function parseTranslationChoiceDetail(
   detail: unknown,
-): TranslationChoice | null {
+): ToldChoice | null {
   if (!isRecord(detail)) return null
   const { kind } = detail
   return isChoiceKind(kind) ? { kind } : null
@@ -38,7 +37,7 @@ export function parseTranslationChoiceDetail(
 
 export function parseTranslationStateDetail(
   detail: unknown,
-): { choice: TranslationChoice; readingShown: boolean } | null {
+): { choice: ToldChoice; readingShown: boolean } | null {
   if (!isRecord(detail)) return null
   const choice = parseTranslationChoiceDetail(detail)
   return choice ? { choice, readingShown: detail.readingShown === true } : null

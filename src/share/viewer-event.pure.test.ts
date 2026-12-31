@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest'
-import { eventAndLinks, type ViewerEvent } from './viewer-event'
+import type { EventCommunityView } from '../communities/community'
+import { NO_WORDS } from '../translations/shown-words'
+import { eventAndLinks, viewerNames, type ViewerEvent } from './viewer-event'
 import type { ViewerLink } from './viewer-parts-store'
 
 const event = (id: number, named: Partial<ViewerEvent> = {}): ViewerEvent => ({
@@ -66,4 +68,39 @@ test('F24-AC57: Given no event, When the links are looked at, Then there is none
     event: null,
     links: [article],
   })
+})
+
+test('F50-AC313: Given an event whose name is kept as a reader of English can say it, When it is named, Then it has that name, with its own beside it, whichever it is known by', () => {
+  const words = {
+    ...NO_WORDS,
+    name: new Map([['しもきた LT ナイト', 'Shimokita LT Night']]),
+  }
+  const shown = { name: 'Shimokita LT Night', original: 'しもきた LT ナイト' }
+  const [title, plain] = ['しもきた LT ナイト', linkTo(1)]
+  for (const [link, named] of [
+    [plain, { name: title }],
+    [plain, { firstTitle: title }],
+    [linkTo(1, { title }), {}],
+  ] as const) {
+    const { event: found } = eventAndLinks([link], [event(1, named)], words)
+    expect(found).toMatchObject(shown)
+  }
+  const other = eventAndLinks([plain], [event(1, { name: 'Other' })], words)
+  expect(other.event?.name).toBe('Other')
+  expect(other.event?.original).toBeUndefined()
+})
+
+test('F50-AC313: Given links of every kind, When the names of the page are gathered, Then they are those that it shows: of the first event, and of links that are a gathering’s or a community’s', () => {
+  const community = { name: 'しもきた' } as EventCommunityView
+  const names = viewerNames(
+    [
+      article,
+      linkTo(1, { title: 'その日の題', community }),
+      linkTo(2, { title: 'ナイト' }),
+      { ...article, title: '開催報告', pagePath: '/link/a', community },
+    ],
+    [event(1, { name: '第1回' }), event(2, { name: '第2回' })],
+  ).filter(Boolean)
+  expect(names).toEqual(['第1回', 'ナイト', '開催報告', 'しもきた'])
+  expect(viewerNames([article], [])).toEqual([])
 })

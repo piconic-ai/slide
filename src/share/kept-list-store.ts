@@ -19,16 +19,19 @@ import {
 import { listTranslationCaps } from '../translations/list-translation-caps'
 import { pageHashOf, sourceLangFor } from '../translations/page-key'
 import { TRANSLATION_VERSION } from '../translations/prompt'
+import { askedWords } from '../translations/shown-words'
 import type { ReceiveCaps } from '../translations/receive-caps'
 import { normalizeSentence } from '../translations/sentences'
 import { hasKanaOrKanji } from '../translations/source-language'
 import { readTranslation } from '../translations/store'
 import { maxTitleEligibilityIds } from '../translations/title-limits'
+import { writtenNames } from '../translations/words-store'
 import { keptText } from './kept-text'
 import { readyListedVersion } from './listed-source-store'
 import { viewerTextRequest } from './viewer-text-translation'
 
-type Titled = Pick<ShownSlide, 'title' | 'cover'>
+type Titled = Pick<ShownSlide, 'title' | 'cover'> &
+  Partial<Pick<ShownSlide, 'event'>>
 
 function requestedTitles(
   slides: readonly Titled[],
@@ -121,26 +124,31 @@ async function requestedCovers(slides: readonly Titled[], language: Lang) {
   )
 }
 
-/** Both in one round trip. */
-async function readBoth(
+/** All in one round trip. */
+async function readAll(
   database: D1Database,
-  titles: readonly (readonly string[])[],
-  covers: readonly (readonly string[])[],
+  asked: Readonly<{
+    titles: readonly (readonly string[])[]
+    covers: readonly (readonly string[])[]
+    events: readonly string[]
+  }>,
   language: Lang,
 ) {
   const db = drizzle(database)
-  const [rows, images] = await db.batch([
-    linkedTitles(db, titles, language),
-    keptCovers(db, covers, language),
+  const [rows, images, events] = await db.batch([
+    linkedTitles(db, asked.titles, language),
+    keptCovers(db, asked.covers, language),
+    writtenNames(db, asked.events, language),
   ])
-  return { rows, images }
+  return { rows, images, events }
 }
 
 /**
- * What is kept in the reader's language of the slides in some lists: their titles, as
- * the pages of those slides have them from the start (F50-AC285), and their covers
- * (F50-AC300). It is read at once, before anybody can tell which will be opened
- * (F53-AC18). Lists with nothing that may be in another language ask for nothing.
+ * What is kept in the reader's language of the slides in some lists: their titles and
+ * the names of their events, as the pages of those slides have them from the start
+ * (F50-AC285, F50-AC313), and their covers (F50-AC300). It is read at once, before
+ * anybody can tell which will be opened (F53-AC18). Lists with nothing that may be in
+ * another language ask for nothing.
  */
 export async function readKeptSlides(
   env: Env,
@@ -151,13 +159,18 @@ export async function readKeptSlides(
     language: target,
     titles: new Map(),
     covers: new Set(),
+    events: new Map(),
   }
   const caps = listTranslationCaps(env.TRANSLATION_LIMITS)
   if (!caps) return nothing
   const titles = requestedTitles(slides, target, caps)
   const flag: string = env.TRANSLATED_COVER_SHOTS
-  const covers = flag === 'on' ? await requestedCovers(slides, target) : []
-  if (!titles.size && !covers.length) return nothing
+  const isTaken = flag === 'on'
+  const covers = isTaken ? await requestedCovers(slides, target) : []
+  // As on the pages of the slides (src/translations/words-shared-routes.ts).
+  const name = isTaken ? slides.flatMap(({ event }) => event ?? []) : []
+  const { name: events } = askedWords({ name, text: [] }, target, caps)
+  if (!titles.size && !covers.length && !events.length) return nothing
 
   const pairs = await Promise.all(
     [...titles].map(async ([id, title]) => [
@@ -165,9 +178,10 @@ export async function readKeptSlides(
       await pageHashOf([normalizeSentence(title)]),
     ]),
   )
-  const { rows, images } = await readBoth(env.DB, pairs, covers, target)
+  const asked = { titles: pairs, covers, events }
+  const { rows, images, ...written } = await readAll(env.DB, asked, target)
     // The lists are there without them.
-    .catch(() => ({ rows: [], images: [] }))
+    .catch(() => ({ rows: [], images: [], events: [] }))
 
   const translated = new Map<string, string>()
   for (const row of rows) {
@@ -184,6 +198,9 @@ export async function readKeptSlides(
     language: target,
     titles: translated,
     covers: new Set(images.map(({ id }) => id)),
+    events: new Map(
+      written.events.map(({ words, translated }) => [words, translated!]),
+    ),
   }
 }
 

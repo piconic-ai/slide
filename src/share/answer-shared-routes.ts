@@ -29,6 +29,7 @@ import { deploymentOrigin } from '../preview/origin'
 import { articleFor } from '../articles/viewer-article-routes'
 import { countPairs, listPairs, PAIRS_PER_PAGE } from '../citations/pair-store'
 import { readViewerParts } from './viewer-parts-store'
+import { viewerNames } from './viewer-event'
 import { chooseOwnerView } from '../preview/owner-view'
 import { readOwnerDeck, readVersionCard } from '../preview/owner-view-store'
 import { issueLaunch } from '../preview/store'
@@ -108,6 +109,7 @@ import { CONTENT_ORIGIN_HEADER } from '../offline/limits'
 import { z } from 'zod'
 import { recordFrom } from '../metrics/record-routes'
 import { langOf } from '../site/lang'
+import { firstEventOf } from '../site/listed-slide'
 import { shownDeck } from '../site/shown-slide'
 import type { CommunitiesList } from '../profile/community-frames'
 import { readKeptSlides } from './kept-list-store'
@@ -297,7 +299,10 @@ async function profileTitles(
     profileTranslationCaps(env, author),
     readKeptSlides(
       env,
-      decks.map((deck) => shownDeck({ ...deck, authorName: null })),
+      decks.map((deck) => ({
+        ...shownDeck({ ...deck, authorName: null }),
+        event: firstEventOf(presentedAt.get(deck.deckId)),
+      })),
       lang,
     ),
     readShownWords(env, later, { name }, lang),
@@ -873,6 +878,20 @@ async function viewerTranslation(
   }
 }
 
+/** What stands around the slides, with the names that are kept for their reader. */
+async function viewerParts(
+  c: Context<ShareEnv>,
+  deck: Parameters<typeof readViewerParts>[1],
+  lang: Lang,
+  /** An author who looks at slides ahead sees all of the page in its own words. */
+  isPreview: boolean,
+) {
+  const parts = await readViewerParts(c.env.DB, deck)
+  const name = isPreview ? [] : viewerNames(parts.links, parts.events)
+  const words = await readShownWords(c.env, afterAnswer(c), { name }, lang)
+  return { ...parts, words }
+}
+
 /**
  * Every path under `/@`, however spelled, is answered here: the viewer, a
  * redirect to the canonical spelling, or the one unavailable page.
@@ -935,7 +954,7 @@ export async function answerShare(c: Context<ShareEnv>) {
     deckControls(c.env.DB, viewer, shared.ownerUserId),
     // Whoever may open this page may read the links: it is public, or it is
     // the author's own preview.
-    readViewerParts(c.env.DB, shared),
+    viewerParts(c, shared, lang, preview !== null),
     articleFor(
       c,
       {
@@ -951,7 +970,7 @@ export async function answerShare(c: Context<ShareEnv>) {
     preview ? [] : notesOf(c.env.DB, viewer, shared.deckId),
     viewerTranslation(c, url, lang, shared, page, settings),
   ])
-  const { author, links, events } = parts
+  const { author, links, events, words } = parts
   setViewerHeaders(c, { contentOrigin, base, preview, links, notes, url })
   recordReaderOpen(c, shared, viewer, preview !== null)
   return c.html(
@@ -993,6 +1012,7 @@ export async function answerShare(c: Context<ShareEnv>) {
         translatedCovers: takesTranslatedCovers(c.env),
         links,
         events,
+        words,
         article,
         articlePreview: null,
         translation,
