@@ -76,12 +76,16 @@ export function ProfilePictureField(props: {
     const restore = (event: PageTransitionEvent) => {
       if (event.persisted) configure()
     }
+    // Giving up its line is giving up the picture that is still being made small, too.
+    const giveUp = input.closest('details')?.querySelector('[data-give-up]')
+    giveUp?.addEventListener('click', leave)
     configure()
     form?.addEventListener('formdata', submitted)
     window.addEventListener('pagehide', leave)
     window.addEventListener('pageshow', restore)
     dispose = () => {
       selection.cancel()
+      giveUp?.removeEventListener('click', leave)
       form?.removeEventListener('formdata', submitted)
       window.removeEventListener('pagehide', leave)
       window.removeEventListener('pageshow', restore)

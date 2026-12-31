@@ -190,8 +190,10 @@ export function submitPicture(
       throw new Error(`Picture form has no file field ${small.field}`)
     fill(field, small.file)
   }
-  if (typeof form.requestSubmit === 'function') form.requestSubmit()
-  else form.submit()
+  if (typeof form.requestSubmit === 'function') return form.requestSubmit()
+  // An old browser sends it without asking the page, which may have words to save first.
+  const asked = new Event('submit', { bubbles: true, cancelable: true })
+  if (form.dispatchEvent(asked)) form.submit()
 }
 
 /** Only the current selection in a mounted field may submit or report a refusal. */

@@ -1390,6 +1390,16 @@ test('F03-AC254: Given an author at 1280px and at 375px, When they open the sett
       await page.waitForURL(`${TEST_ORIGIN}/settings`)
       await list.waitFor()
       expect(await notices.count()).toBe(0)
+      if (!wide) continue
+      // What is not saved stays in sight when the window gets narrow (F28-AC129).
+      await page
+        .locator('#bio [data-give-up]:not([hidden])')
+        .waitFor({ state: 'attached' })
+      await page.locator('#bio > summary').click()
+      await page.keyboard.type('Not saved')
+      await page.setViewportSize({ width: 375, height: 800 })
+      expect(await page.locator('#profile-bio').isVisible()).toBe(true)
+      expect(await list.isVisible()).toBe(true)
     } finally {
       await page.close()
     }

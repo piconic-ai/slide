@@ -223,7 +223,8 @@ test('Given a prepared image, When submitting it, Then only the replacement file
   const file = picture()
   const submit = vi.fn()
   const requestSubmit = vi.fn()
-  for (const form of [{ requestSubmit, submit }, { submit }]) {
+  const old = Object.assign(new EventTarget(), { submit })
+  for (const form of [{ requestSubmit, submit }, old]) {
     const input = {
       files: [picture(jpeg)],
       form,
@@ -232,6 +233,10 @@ test('Given a prepared image, When submitting it, Then only the replacement file
     expect(Array.from(input.files ?? [])).toEqual([file])
   }
   expect(requestSubmit).toHaveBeenCalledOnce()
+  expect(submit).toHaveBeenCalledOnce()
+  // The page is asked first in an old browser, too: it may have words to save (F28-AC129).
+  old.addEventListener('submit', (event) => event.preventDefault())
+  submitPicture({ files: [], form: old } as unknown as HTMLInputElement, file)
   expect(submit).toHaveBeenCalledOnce()
   expect(() => submitPicture({ form: null } as HTMLInputElement, file)).toThrow(
     'no form',
