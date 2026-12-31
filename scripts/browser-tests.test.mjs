@@ -79,7 +79,7 @@ const KNOWN = {
   'src/profile/picture-auto.browser.test.ts': 17,
   'src/profile/profile-lists.browser.test.ts': 1,
   'src/profile/profile.browser.test.ts': 1,
-  'src/profile/settings-form.browser.test.ts': 1,
+  'src/profile/settings-form.browser.test.ts': 2,
   'src/reports/form.browser.test.ts': 1,
   'src/share/delete-viewer.browser.test.ts': 2,
   'src/share/image-language.browser.test.ts': 1,

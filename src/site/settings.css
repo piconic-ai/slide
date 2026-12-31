@@ -27,6 +27,16 @@
   font: 700 var(--text-label) / 1.4 var(--font-head);
   text-decoration: none;
 }
+.profile-form .edit-item-value:has(> .settings-face) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.profile-form .edit-item-value .settings-face {
+  width: 32px;
+  height: 32px;
+  font-size: 16px;
+}
 /* The first part stands right under the heading; a line is between two of them. */
 .settings-part > .panel:first-of-type {
   padding-top: 0;

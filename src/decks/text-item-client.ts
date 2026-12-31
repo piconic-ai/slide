@@ -15,25 +15,51 @@ const leavesByLink = (event: MouseEvent) => {
   )
 }
 
+const isTick = (field: TextField): field is HTMLInputElement =>
+  field.type === 'checkbox'
+const tick = (checked: boolean) => (checked ? 'on' : 'off')
+const held = (field: TextField) =>
+  isTick(field) ? tick(field.checked) : field.value
+/** What is saved of a field: a refused form comes back with what was typed instead. */
+const savedOf = (field: TextField) =>
+  field.dataset.saved ??
+  (isTick(field) ? tick(field.defaultChecked) : field.defaultValue)
+
+/** Puts back what is saved, and takes away what was wrong with what is given up. */
+function restore(field: TextField) {
+  if (isTick(field)) field.checked = savedOf(field) === 'on'
+  else field.value = savedOf(field)
+  field.removeAttribute('aria-invalid')
+}
+
 /**
- * A line of a slide's page around the one field it opens into. `tell` hears
- * whether the field holds what is saved, now and after each change, until the
- * answer is called.
+ * A line of a page around the fields it opens into. `tell` hears whether they
+ * all hold what is saved, now and after each change, until the answer is called.
  */
 export function bindTextItem(
   item: HTMLDetailsElement,
-  id: string,
+  fields: readonly string[],
   tell: (isSaved: boolean) => void,
 ) {
-  const field = item.querySelector<TextField>('#' + id)
+  const inputs = fields
+    .map((id) => item.querySelector<TextField>('#' + id))
+    .filter((input): input is TextField => input !== null)
+  const [field] = inputs
   const summary = item.querySelector('summary')
   const giveUp = item.querySelector<HTMLButtonElement>('[data-give-up]')
   const notSaved = item.querySelector<HTMLElement>('[data-not-saved]')
-  if (!field || !summary || !giveUp || !notSaved) return () => {}
+  if (
+    inputs.length !== fields.length ||
+    !field ||
+    !summary ||
+    !giveUp ||
+    !notSaved
+  )
+    return () => {}
   const listeners = new AbortController()
   const { signal } = listeners
   // Of the same field, as the browser writes the ends of its lines in its own way.
-  const isSaved = () => field.value === field.defaultValue
+  const isSaved = () => inputs.every((input) => held(input) === savedOf(input))
   const typed = () => {
     if (isSaved()) notSaved.hidden = true
     tell(isSaved())
@@ -48,10 +74,14 @@ export function bindTextItem(
   }
   const write = () => {
     item.open = true
+    if (isTick(field)) return
     field.focus()
     field.setSelectionRange(field.value.length, field.value.length)
   }
-  field.addEventListener('input', typed, { signal })
+  for (const input of inputs) {
+    input.addEventListener('input', typed, { signal })
+    input.addEventListener('blur', goOn, { signal })
+  }
   // Opened here and not by the browser, for the field to be ready at once: a
   // phone shows its keyboard only while the press is being answered.
   summary.addEventListener(
@@ -64,13 +94,17 @@ export function bindTextItem(
     },
     { signal },
   )
-  field.addEventListener('blur', goOn, { signal })
   giveUp.addEventListener(
     'click',
     () => {
-      field.value = field.defaultValue
+      inputs.forEach(restore)
+      for (const id of fields) {
+        const error = item.querySelector<HTMLElement>(`#${id}-error`)
+        if (error) error.hidden = true
+      }
       // What follows the field hears of it as of anything typed.
-      field.dispatchEvent(new Event('input', { bubbles: true }))
+      for (const input of inputs)
+        input.dispatchEvent(new Event('input', { bubbles: true }))
       item.open = false
       summary.focus()
       goOn()
@@ -84,15 +118,16 @@ export function bindTextItem(
     if (event.defaultPrevented || isSaved()) return false
     event.preventDefault()
     notSaved.hidden = false
-    if (!field.matches(':focus')) write()
+    if (!inputs.some((input) => input.matches(':focus'))) write()
     return true
   }
   const page = item.ownerDocument
   page.addEventListener(
     'submit',
     (event) => {
-      // Its own form saves it, and a button in its own line is there to replace it.
-      if (event.target === field.form || item.contains(event.submitter)) return
+      // Its own form saves it, and one button is there to replace what it holds.
+      const replaced = event.submitter?.dataset.replaces ?? ''
+      if (event.target === field.form || fields.includes(replaced)) return
       saveFirst(event)
     },
     { signal },

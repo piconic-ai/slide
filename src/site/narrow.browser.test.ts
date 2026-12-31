@@ -1008,11 +1008,11 @@ const gapUnder = (page: Page, label: string, field: string) =>
 test.each([1280, 375])(
   'F27-AC38: Given the add form of related links on a %ipx screen, When it settles, Then each label is as near its field as in the settings, and nothing runs past the screen',
   async (width) => {
-    const settings = await open('/settings/profile', width, true)
+    const settings = await open('/settings/account', width, true)
     const wanted = await gapUnder(
       settings,
-      'label[for="profile-name"]',
-      '#profile-name',
+      'label[for="leave-confirm"]',
+      '#leave-confirm',
     )
     await settings.close()
     const page = await open('/my/slides/talk', width, true)

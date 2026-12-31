@@ -297,3 +297,107 @@ test('Given settings, When the leaving note is read, Then it says slides, articl
     '<p>Your slides, articles and share URLs will be deleted.</p>',
   )
 })
+
+const profileRows = (page: string) => {
+  const form = DomUtils.getElementsByTagName(
+    'form',
+    parseDocument(page).children,
+  ).find((element) => element.attribs.class === 'profile-form')!
+  return DomUtils.getElementsByTagName('details', form.children).map((row) => {
+    const [summary] = DomUtils.getElementsByTagName('summary', row.children)
+    const [value] = DomUtils.getElementsByClassName(
+      'edit-item-value',
+      summary.children,
+    )
+    return {
+      id: row.attribs.id,
+      open: 'open' in row.attribs,
+      value: DomUtils.textContent(value).trim(),
+      text: DomUtils.textContent(row),
+    }
+  })
+}
+
+test('F28-AC129: Given a saved profile, When settings open, Then all six rows are closed and show their values', async () => {
+  await save(full)
+  const rows = profileRows(await (await get('/settings/profile')).text())
+  expect(rows.map((row) => row.id)).toEqual([
+    'picture',
+    'name',
+    'bio',
+    'location',
+    'website',
+    'links',
+  ])
+  expect(rows.some((row) => row.open)).toBe(false)
+  expect(rows.map((row) => row.value)).toEqual([
+    'K',
+    'Kenta Demo',
+    'I write slides.',
+    'Tokyo',
+    'example.com/me',
+    'bsky.app/profile/kenta、github.com/kenta',
+  ])
+})
+
+test('F28-AC129: Given empty optional fields, When settings open, Then their rows say nothing is written yet', async () => {
+  const rows = profileRows(await (await get('/settings/profile')).text())
+  expect(rows.slice(2).map((row) => row.value)).toEqual(
+    Array(4).fill('まだありません'),
+  )
+})
+
+test('F28-AC129: Given an empty name and an HTTP website, When saving fails, Then only the name opens and both rows explain the errors', async () => {
+  const response = await save([
+    ['name', '   '],
+    ['website', 'http://example.com'],
+  ])
+  expect(response.status).toBe(400)
+  const page = await response.text()
+  const rows = profileRows(page)
+  expect(rows.filter((row) => row.open).map((row) => row.id)).toEqual(['name'])
+  expect(rows.find((row) => row.id === 'name')?.text).toContain(
+    '表示名を入力してください。',
+  )
+  expect(rows.find((row) => row.id === 'website')?.text).toContain(
+    'https:// で始まる URL だけ使えます。',
+  )
+})
+
+test.each([
+  ['https://example.com/', 'example.com'],
+  ['https://example.com/talks/', 'example.com/talks/'],
+  ['https://example.com/?next=/', 'example.com/?next=/'],
+])(
+  'F28-AC129: Given the website %s, When settings open, Then its line reads %s',
+  async (website, read) => {
+    await save([
+      ...full.filter(([name]) => name !== 'website'),
+      ['website', website],
+    ])
+    const rows = profileRows(await (await get('/settings/profile')).text())
+    expect(rows.find((row) => row.id === 'website')?.value).toBe(read)
+  },
+)
+
+test('F28-AC129: Given a saved profile, When a form with one thing wrong is refused, Then every line still says what is saved, and only the fields that differ know it', async () => {
+  await save(full)
+  const page = await (
+    await save([
+      ['name', ''],
+      ['bio', 'Written anew'],
+      ['location', 'Tokyo'],
+    ])
+  ).text()
+  const rows = profileRows(page)
+  expect(rows.slice(1, 4).map((row) => row.value)).toEqual([
+    'Kenta Demo',
+    'I write slides.',
+    'Tokyo',
+  ])
+  expect(page).toMatch(/<input[^>]*data-saved="Kenta Demo"[^>]*name="name"/)
+  expect(page).toMatch(
+    /<textarea[^>]*data-saved="I write slides."[^>]*name="bio"[^>]*>\s*Written anew/,
+  )
+  expect(page).not.toMatch(/data-saved="Tokyo"/)
+})

@@ -8,6 +8,7 @@ const labels = {
   imageUrl: '/avatars/owner',
   uploaded: true,
   useGravatar: true,
+  savedGravatar: true,
   heading: 'Profile picture',
   pick: 'Choose',
   remove: 'Remove',
