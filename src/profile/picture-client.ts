@@ -1,3 +1,5 @@
+import { LEAVE_EVENT } from '../drops/leave-event'
+
 export type PictureRefusal =
   | 'unsupported'
   | 'tooLarge'
@@ -192,8 +194,9 @@ export function submitPicture(
   }
   if (typeof form.requestSubmit === 'function') return form.requestSubmit()
   // An old browser sends it without asking the page, which may have words to save first.
-  const asked = new Event('submit', { bubbles: true, cancelable: true })
-  if (form.dispatchEvent(asked)) form.submit()
+  // It is not asked by a `submit` of our own: Firefox sends the form for that one, too.
+  const leave = new Event(LEAVE_EVENT, { bubbles: true, cancelable: true })
+  if (form.dispatchEvent(leave)) form.submit()
 }
 
 /** Only the current selection in a mounted field may submit or report a refusal. */

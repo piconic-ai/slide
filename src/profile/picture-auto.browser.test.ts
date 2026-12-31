@@ -95,7 +95,6 @@ async function respond(request: Request) {
   return response
 }
 
-/** Opens settings with the Worker answering the browser. */
 /** What can be done with the picture is in its line, which a press opens (F28-AC129). */
 async function openPicture(page: Page) {
   const line = page.locator('#picture')
@@ -103,6 +102,7 @@ async function openPicture(page: Page) {
     await line.locator('summary').click()
 }
 
+/** Opens settings with the Worker answering the browser. */
 async function settingsPage({
   javaScript = true,
   init,
