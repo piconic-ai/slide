@@ -117,6 +117,8 @@ function stand(cover: HTMLElement, frame: HTMLIFrameElement) {
   // Some say another page first, and go to the one that was asked for as they load.
   const opened = Number(frame.src.split('#')[1] ?? 1)
   let wereThere = opened === 1
+  let areDrawn = false
+  let areTranslated = false
   // As slides-drawn-client.ts hears of it, which is a part of another script.
   let doTell = false
   addEventListener(
@@ -128,10 +130,14 @@ function stand(cover: HTMLElement, frame: HTMLIFrameElement) {
       // They have the keys, and may be turned before there is anything of them.
       const isTurned = type === PAGE && data.page !== opened && wereThere
       wereThere ||= type === PAGE && data.page === opened
-      if (type === TRANSLATED || isTurned) return there()
-      if (type !== SHOWN) return
-      if (!frame.hasAttribute(KEPT)) return there()
+      // They may be translated before there is anything of them to be seen.
+      areTranslated ||= type === TRANSLATED
+      const isFirst = type === SHOWN && !areDrawn
+      areDrawn ||= isFirst
+      const isAwaited = !areTranslated && frame.hasAttribute(KEPT)
+      if (isTurned || (areDrawn && !isAwaited)) return there()
       // Their words came with the page: they are in the reader's language in a moment.
+      if (!isFirst) return
       clearTimeout(timer)
       timer = setTimeout(there, AWAITED_MS)
     },

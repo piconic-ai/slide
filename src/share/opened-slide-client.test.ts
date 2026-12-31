@@ -115,6 +115,24 @@ test('F50-AC301: Given such slides that are drawn long after they were opened, W
   expect(page.isGoing()).toBe(true)
 })
 
+test('F50-AC301: Given such slides that are translated before there is anything of them to be seen, When they are drawn, Then the cover stays until that, and no longer', async () => {
+  const page = await open({ areKept: true })
+  page.tell('slide:translated')
+  expect(page.isGoing()).toBe(false)
+  page.tell('slide:shown')
+  expect(page.isGoing()).toBe(true)
+})
+
+test('F50-AC301: Given such slides that are not translated, When they say again that they are drawn, Then the cover stays no longer for that', async () => {
+  const page = await open({ areKept: true })
+  page.tell('slide:shown')
+  vi.advanceTimersByTime(WORDS_MS - 100)
+  page.tell('slide:shown')
+  expect(page.isGoing()).toBe(false)
+  vi.advanceTimersByTime(100)
+  expect(page.isGoing()).toBe(true)
+})
+
 test.each<[string, (page: Page) => unknown]>([
   ['the slides are translated', (page) => page.tell('slide:translated')],
   ['the slides are turned', (page) => page.tell('slide:page', 2)],

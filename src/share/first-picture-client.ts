@@ -54,23 +54,31 @@ export function showFirstPicture() {
   }
   let timer = setTimeout(end, LONGEST_MS)
   signal.addEventListener('abort', () => clearTimeout(timer))
+  let areDrawn = false
+  let areTranslated = false
   const drawn = () => {
-    if (!isThere() || !slidesFrame()?.hasAttribute(KEPT)) return end()
+    const isFirst = !areDrawn
+    areDrawn = true
+    const isAwaited = !areTranslated && slidesFrame()?.hasAttribute(KEPT)
+    if (!isAwaited || !isThere()) return end()
     // They are in the language of the reader in a moment (F50-AC301). What they say may
     // be something else than was kept, though.
+    if (!isFirst) return
     clearTimeout(timer)
     timer = setTimeout(end, AWAITED_MS)
   }
   whenDrawn(drawn, signal)
   const isOnIt = ({ target }: Event) =>
     (target as Element).matches('.first-picture')
-  // They have the keys from the start, and may be turned before there is anything of them.
   window.addEventListener(
     'message',
     ({ source, data }) => {
+      if (!source || source !== slidesFrame()?.contentWindow) return
+      // They may be translated before there is anything of them to be seen.
+      areTranslated ||= data?.type === TRANSLATED
+      // They have the keys from the start, and may be turned before that, too.
       const isTurned = data?.type === PAGE && data.page > 1
-      const isDone = isTurned || data?.type === TRANSLATED
-      if (isDone && source === slidesFrame()?.contentWindow) end()
+      if (isTurned || (areDrawn && areTranslated)) end()
     },
     { signal },
   )

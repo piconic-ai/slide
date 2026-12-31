@@ -520,7 +520,7 @@ F50-AC300。一覧を出すとき、`readKeptSlides`(`src/share/kept-list-store.
 
 F50-AC301。スライドのページを返すとき(`viewerTranslation`)、ページと一緒に届ける訳を読むのと並べて、`isCoverKept` が、しまってある表紙を探す。1 ページ目の訳も、ページと一緒に届く(`areAmong`。32 KB に収まらなかった分は届かない)ときだけ、`firstPicture` に `language` を渡す。訳がないのに訳した 1 枚を出すと、訳、原文、訳と、2 回替わって見えるからである。
 
-スライドは、訳を渡されるまでの短い間、原文で描かれる(手元で 0.01〜0.04 秒。viewer の script がスライドより遅く届くと、もっと長い)。そこで、開いたページの訳がページと一緒に届くときは、`iframe` に `data-words-kept` を付ける。`src/share/first-picture-client.ts`(最初の 1 枚)と `src/share/opened-slide-client.ts`(一覧から持ってきた表紙)は、これがあると、`slide:shown` ではなく `slide:translated` を待って、場所を譲る。待つのは、描かれてから最長 `WORDS_MS`(2 秒)である。
+スライドは、訳を渡されるまでの短い間、原文で描かれる(手元で 0.01〜0.04 秒。viewer の script がスライドより遅く届くと、もっと長い)。そこで、開いたページの訳がページと一緒に届くときは、`iframe` に `data-words-kept` を付ける。`src/share/first-picture-client.ts`(最初の 1 枚)と `src/share/opened-slide-client.ts`(一覧から持ってきた表紙)は、これがあると、`slide:shown` と `slide:translated` の両方が届いてから、場所を譲る(どちらが先でもよい)。`slide:translated` を待つのは、はじめて描かれてから最長 `WORDS_MS`(2 秒)である。
 
 撮影(`translateShotTexts`)は、使った訳を、そのページのものとして `slide_translations` に記録する。ふつうは読者がスライドを開いて初めて記録されるが、これで、一覧で表紙を見たあとにはじめて開くスライドも、1 ページ目の訳が一緒に届く。
 

@@ -134,6 +134,27 @@ test('F50-AC301: Given such slides that are drawn just before the picture would 
   expect(page.isSeen()).toBe(false)
 })
 
+test('F50-AC301: Given such slides that are translated before there is anything of them to be seen, When they are drawn, Then the picture stays until that, and no longer', () => {
+  const page = open({ areKept: true })
+  page.tell('slide:translated')
+  page.draw()
+  expect(page.isSeen()).toBe(true)
+  page.tell('slide:shown')
+  page.draw()
+  expect(page.isSeen()).toBe(false)
+})
+
+test('F50-AC301: Given such slides that are not translated, When they say again that they are drawn, Then the picture stays no longer for that', () => {
+  const page = open({ areKept: true })
+  page.tell('slide:shown')
+  vi.advanceTimersByTime(WORDS_MS - 100)
+  page.tell('slide:shown')
+  expect(page.isSeen()).toBe(true)
+  vi.advanceTimersByTime(100)
+  page.draw()
+  expect(page.isSeen()).toBe(false)
+})
+
 test('F50-AC301: Given a picture in the language of the reader, When they ask for the original before the slides are there, Then the picture goes, and not for any other choice', () => {
   const page = open({ areKept: true })
   page.choose('auto')
