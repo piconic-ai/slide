@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest'
 import {
   translatedImagePath,
-  translatedImagesEnabled,
   imageAction,
   imageDistance,
 } from './translated-image'
@@ -9,18 +8,6 @@ import {
 const id = '12345678-1234-4123-8123-123456789abc'
 const cover = `/covers/${id}.jpg`
 const english = `/covers/en/${id}.jpg`
-
-test.each([
-  ['on', true],
-  ['', false],
-  ['ON', false],
-  ['on ', false],
-] as const)(
-  'F50-AC237: Given flag %j, When eligibility is checked, Then only on enables covers',
-  (flag, expected) => {
-    expect(translatedImagesEnabled(flag)).toBe(expected)
-  },
-)
 
 test.each([
   [cover, english],

@@ -1,10 +1,9 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { OPEN_PANEL } from './list-title-translation'
 import { watchTranslatedImages } from './translated-image-client'
 
 const cover = '/covers/12345678-1234-4123-8123-123456789abc.jpg'
 const selector =
-  '.timeline-card-body a.card-cover.compact-slide .deck-cover > img[data-cover]'
+  ':is(.slide-face, .deck-cover) > img[data-cover]:not(.article-text *)'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -37,16 +36,10 @@ test('F50-AC224: Given a pending English image, When its original cover is hidde
   const root = Object.assign(new EventTarget(), {
     isConnected: true,
     parentElement: ancestor,
-    querySelector(query: string): unknown {
-      if (query === OPEN_PANEL) return panel
-    },
-  })
-  const panel = {
-    parentElement: root,
     contains: (node: unknown) => node === original,
     querySelectorAll: (query: string) =>
       original.matches(query) ? [original] : [],
-  }
+  })
   class Observer {
     observe() {}
     disconnect() {}
@@ -62,19 +55,16 @@ test('F50-AC224: Given a pending English image, When its original cover is hidde
     'window',
     Object.assign(new EventTarget(), { innerHeight: 100 }),
   )
-  vi.stubGlobal('document', {
-    documentElement: html,
-    querySelector: () => root,
-  })
+  vi.stubGlobal('document', { documentElement: html })
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) =>
     frames.push(fn),
   )
 
   const send = async () => new Response()
-  watchTranslatedImages(document.querySelector('.home-tabs')!, true, 'en', send)
+  watchTranslatedImages(root as unknown as Element, 'en', send)
   await vi.advanceTimersByTimeAsync(0)
   expect(decode).toHaveBeenCalledOnce()
-  // Above the tab root, only child list changes reach the observer.
+  // Above the root, only child list changes reach the observer.
   ancestor.hidden = true
   decoded.resolve()
   await vi.advanceTimersByTimeAsync(0)

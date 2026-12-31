@@ -4,12 +4,13 @@ import { onCleanup, onMount } from '@barefootjs/client'
 import type { Lang } from '../src/site/i18n'
 import { watchTranslatedImages } from '../src/share/translated-image-client'
 
-export function TranslatedImages(props: { enabled: boolean; language: Lang }) {
+/** Has the covers of the page it stands on in the reader's language (F50-AC295). */
+export function TranslatedImages(props: { language: Lang }) {
   let marker: HTMLElement
   let stop: (() => void) | undefined
   onMount(() => {
-    const root = marker.parentElement?.querySelector('.home-slides')
-    if (root) stop = watchTranslatedImages(root, props.enabled, props.language)
+    const page = marker.closest('main')
+    if (page) stop = watchTranslatedImages(page, props.language)
   })
   onCleanup(() => stop?.())
   return (

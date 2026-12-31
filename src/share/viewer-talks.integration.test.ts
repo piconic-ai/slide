@@ -23,6 +23,7 @@ const talk = (slug: string, handle = 'owner'): Talk => ({
   slug: deckSlugSchema.parse(slug),
   title: slug,
   deploymentId: `d-${slug}`,
+  coverPath: null,
   // The event of these tests.
   firstEventId: 5,
   colours: null,
@@ -221,9 +222,15 @@ describe('the sections', () => {
     expect(drawn).not.toContain('<b>')
   })
 
-  test('F24-AC46, F52-AC3: Given cards on the citations, When the sections are made, Then those slides are not among them, and the others have their covers and colours', () => {
+  test('F24-AC46, F52-AC3, F50-AC249: Given cards on the citations, When the sections are made, Then those slides are not among them, and the others have their covers and colours', () => {
     const view = toViewerTalks(
-      read([talk('e0'), { ...talk('e1'), colours: 'matcha' }], talks('o', 1)),
+      read(
+        [
+          talk('e0'),
+          { ...talk('e1'), colours: 'matcha', coverPath: 'cover.png' },
+        ],
+        talks('o', 1),
+      ),
       {
         cites: {
           shown: [
@@ -249,6 +256,7 @@ describe('the sections', () => {
         title: 'e0',
         href: '/@owner/e0',
         cover: { kind: 'deployment', id: 'd-e0' },
+        ownCover: false,
         colours: coloursOf('e0'),
       },
       {
@@ -257,6 +265,7 @@ describe('the sections', () => {
         title: 'e1',
         href: '/@owner/e1',
         cover: { kind: 'deployment', id: 'd-e1' },
+        ownCover: true,
         colours: 'matcha',
       },
     ])

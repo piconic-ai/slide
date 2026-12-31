@@ -8,6 +8,7 @@ import type { Context } from 'hono'
 import { html } from 'hono/html'
 import { href as stylesheet } from '../../dist/service-css.json'
 import { SiteFooter } from '@/components/SiteFooter'
+import { TranslatedImages } from '@/components/TranslatedImages'
 import { openedSlideScript, wholeBeginning } from '../share/opened-slide-page'
 import { serviceHeader } from './service-header'
 import type { Lang } from './i18n'
@@ -38,6 +39,8 @@ export async function servicePage(
     colours?: SlideColours
     /** Whether a list may lead here by the cover of a slide (F53-AC4). */
     opened?: 'slide'
+    /** Whether the reader has the covers of its lists in their language (F50-AC295). */
+    translatedCovers?: boolean
     /** Whether its reader has notes on the slides, which are there or not from the start. */
     hasNotes?: boolean
     languageSwitchUrl?: URL
@@ -90,6 +93,7 @@ export async function servicePage(
             >
               {await body}
             </div>
+            {options.translatedCovers && <TranslatedImages language={lang} />}
           </main>
           <SiteFooter lang={lang} />
           <BfScripts />

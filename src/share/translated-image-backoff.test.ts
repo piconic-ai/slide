@@ -16,7 +16,7 @@ function card(id = 1) {
     parentElement: { dataset: {} },
     after: vi.fn(),
     matches: () => true,
-    closest: () => null,
+    closest: (): unknown => null,
     getAttribute(name: string) {
       return name === 'src' ? this.src : null
     },
@@ -29,16 +29,16 @@ function card(id = 1) {
 function setup(language: 'ja' | 'en' = 'en', cards = [card()]) {
   vi.useFakeTimers()
   const html = { lang: language }
+  /** What the covers are in, which may not be shown. */
+  const panel = { hidden: false, contains: () => true }
   const root = Object.assign(new EventTarget(), {
     isConnected: true,
-    querySelector: (): unknown => (panel.hidden ? null : panel),
-  })
-  const panel = {
-    hidden: false,
-    parentElement: root,
     contains: (node: unknown) => cards.some((item) => item === node),
-    querySelectorAll: () => cards,
-  }
+    querySelectorAll: () =>
+      cards.map((item) =>
+        Object.assign(item, { closest: () => (panel.hidden ? panel : null) }),
+      ),
+  })
   const records: object[] = []
   class Observer {
     observe() {}
@@ -61,18 +61,10 @@ function setup(language: 'ja' | 'en' = 'en', cards = [card()]) {
     'window',
     Object.assign(new EventTarget(), { innerHeight: 100 }),
   )
-  vi.stubGlobal('document', {
-    documentElement: html,
-    querySelector: () => root,
-  })
+  vi.stubGlobal('document', { documentElement: html })
   const send = vi.fn<typeof fetch>(async () => busy())
   const start = () =>
-    watchTranslatedImages(
-      document.querySelector('.home-tabs')!,
-      true,
-      language,
-      send,
-    )
+    watchTranslatedImages(root as unknown as Element, language, send)
   return { cards, first: cards[0], html, panel, root, send, start, toggle }
 }
 

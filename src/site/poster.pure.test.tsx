@@ -18,6 +18,7 @@ const poster: Gathered = {
       event: null,
       href: '/@bob/first',
       cover: { kind: 'deployment', id: '0f8fad5b-d9cb-469f-a165-70867728950e' },
+      ownCover: true,
       colours: 'mikan',
     },
     {
@@ -26,6 +27,7 @@ const poster: Gathered = {
       event: null,
       href: '/view/slides.example/a',
       cover: { kind: 'external-talk', id: 7 },
+      ownCover: false,
       colours: 'grape',
     },
     {
@@ -34,6 +36,7 @@ const poster: Gathered = {
       title: 'No picture',
       href: '/@bob/x',
       cover: null,
+      ownCover: false,
       colours: 'matcha',
     },
   ],
@@ -62,6 +65,13 @@ test('F44-AC37: Given a gathering, When its poster is drawn, Then its name leads
   expect(DomUtils.textContent(children)).toBe(
     [poster, ...poster.slides].map(({ title }) => title).join(''),
   )
+})
+
+test("F50-AC249: Given a cover that is the author's own picture and one that is not, When the poster is drawn, Then only the first says so", () => {
+  const own = drawn('first')
+    .all('img')
+    .map(({ attribs }) => attribs['data-own'])
+  expect(own).toEqual(['', undefined])
 })
 
 test.each(['first', 'half', 'slide'] as const)(

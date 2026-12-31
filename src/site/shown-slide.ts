@@ -19,6 +19,8 @@ export type ShownSlide = Readonly<{
   href: string
   /** What its small cover is made from; null for its title alone. */
   cover: CoverOf | null
+  /** Whether the cover is a picture of the author's own, not of the slide. */
+  ownCover: boolean
   colours: SlideColours
   /** The title in the reader's language, where a translation of it is kept. */
   translated?: string
@@ -73,6 +75,7 @@ export const shownDeck = (
     deck.deploymentId === null
       ? null
       : { kind: 'deployment', id: deck.deploymentId },
+  ownCover: deck.coverPath !== null,
   // Without a choice, one on another site has its colours whoever lists it
   // (F52-AC4).
   colours:
@@ -98,5 +101,6 @@ export const shownTalk = (
   event: event?.name ?? null,
   href: externalDocumentPath(talk.url),
   cover: { kind: 'external-talk', id: talk.id },
+  ownCover: false,
   colours: coloursOf(normalizedUrlOf(talk.url)),
 })

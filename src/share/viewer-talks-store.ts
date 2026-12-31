@@ -34,6 +34,7 @@ const talkSchema = z.object({
   slug: deckSlugSchema,
   title: z.string().nullable(),
   deploymentId: z.string(),
+  coverPath: z.string().nullable(),
   firstEventId: z.number().int().nullable(),
   colours: chosenColoursSchema,
 })
@@ -66,6 +67,7 @@ const listTalks = (
       slug: decks.slug,
       title: deployments.title,
       deploymentId: deployments.id,
+      coverPath: deployments.cover_path,
       firstEventId,
       colours: decks.colours,
       at: publishedAt.as('published_at'),

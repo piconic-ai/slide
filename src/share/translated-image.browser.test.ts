@@ -1,6 +1,7 @@
 import type { Locator, Page } from 'playwright'
 import { expect, test } from 'vitest'
 import { smallCoverPath } from '../covers/small-cover-path'
+import { seedTalkLink } from '../communities/test-communities'
 import { applyMigrations } from '../db/test-migrations'
 import {
   seedPublic,
@@ -65,7 +66,7 @@ function monitor(original: Locator) {
   })
 }
 
-test('F50-AC252 F50-AC253 F50-AC254 F50-AC237: Given a visible original, When English arrives and Show original is clicked, Then the cover stays in place and Japanese makes no English requests', async () => {
+test('F50-AC252 F50-AC253 F50-AC254 F50-AC295: Given covers on a poster and in the list of new slides, with titles in Japanese, When English arrives and Show original is clicked, Then each cover stays in place, and the Japanese page asks for none of them', async () => {
   const platform = await getPlatformProxy<Env>({ persist: false })
   const env = testEnv(platform.env)
   Object.assign(env, {
@@ -91,7 +92,17 @@ test('F50-AC252 F50-AC253 F50-AC254 F50-AC237: Given a visible original, When En
     const small = (id: string) =>
       smallCoverPath({ kind: 'deployment', id }, 480)
     const path = small(await seedPublic(env.DB, 'sky', 2, '青い空'))
-    const failed = small(await seedPublic(env.DB, 'sea', 1, '青い海'))
+    await seedPublic(env.DB, 'sea', 1, '青い海')
+    const gathered = small(await seedPublic(env.DB, 'hill', 3, '青い丘'))
+    const latin = small(await seedPublic(env.DB, 'lake', 3, 'Lake'))
+    await seedPublic(env.DB, 'moon', 3, 'Moon')
+    // It takes three to make a poster.
+    for (const deckId of ['hill', 'lake', 'moon'])
+      await seedTalkLink(env.DB, {
+        deckId,
+        url: 'https://meetup.connpass.com/event/1/',
+        title: 'Meetup #1',
+      })
     const page = await browser.newPage({
       viewport: { width: 1280, height: 1100 },
     })
@@ -101,14 +112,16 @@ test('F50-AC252 F50-AC253 F50-AC254 F50-AC237: Given a visible original, When En
     const japanese: string[] = []
     await page.route('**/*', async (route) => {
       const url = new URL(route.request().url()).pathname
-      if (url === failed) return route.abort()
-      if (url === path)
+      const isJapanese = page.url().endsWith('ja')
+      if (url === path || url === gathered || (url === latin && isJapanese))
         return route.fulfill({ contentType: 'image/jpeg', body: blue })
-      if (url.startsWith('/covers/small/480/ja/')) {
+      // The other slides have no cover, so theirs is asked for in no language.
+      if (/^\/covers\/small\/\d+\/[^/]+$/.test(url)) return route.abort()
+      if (/^\/covers\/small\/\d+\/ja\//.test(url)) {
         japanese.push(url)
         return route.fulfill({ status: 204 })
       }
-      if (url.startsWith('/covers/small/480/en/')) {
+      if (/^\/covers\/small\/\d+\/en\//.test(url)) {
         requests.push(url)
         await gate.promise
         return route.fulfill({ contentType: 'image/jpeg', body: red })
@@ -124,10 +137,10 @@ test('F50-AC252 F50-AC253 F50-AC254 F50-AC237: Given a visible original, When En
     )
     await page.goto(TEST_ORIGIN + '/?lang=ja')
     await original.waitFor()
-    const ja = path.replace('/480/', '/480/ja/')
-    await expect.poll(() => japanese.length).toBeGreaterThanOrEqual(1)
-    expect(japanese.length).toBeLessThanOrEqual(2)
-    expect(new Set(japanese)).toEqual(new Set([ja]))
+    // The one with a title in Latin letters may be in English, so it is asked for.
+    await expect
+      .poll(() => japanese)
+      .toEqual([latin.replace('/480/', '/480/ja/')])
     expect(requests).toEqual([])
 
     await page.goto(TEST_ORIGIN + '/?lang=en')
@@ -135,23 +148,35 @@ test('F50-AC252 F50-AC253 F50-AC254 F50-AC237: Given a visible original, When En
     const restore = page.getByRole('button', { name: 'Show original' })
     await restore.waitFor()
     const english = path.replace('/480/', '/480/en/')
+    const gatheredEnglish = gathered.replace('/480/', '/480/en/')
     // The initial fetch and the Image load can request the same URL twice.
-    await expect.poll(() => requests.length).toBeGreaterThanOrEqual(1)
-    expect(requests.length).toBeLessThanOrEqual(2)
-    expect(new Set(requests)).toEqual(new Set([english]))
+    await expect
+      .poll(() => new Set(requests))
+      .toEqual(new Set([english, gatheredEnglish]))
     const layer = page.locator(`img[data-cover] + img[src="${english}"]`)
+    const poster = page.locator(`.poster img[data-cover][src="${gathered}"]`)
+    const overPoster = page.locator(
+      `.poster img[data-cover] + img[src="${gatheredEnglish}"]`,
+    )
     const watch = await monitor(original)
+    const place = await poster.boundingBox()
     const before = await original.screenshot()
     expect(await layer.count()).toBe(0)
+    expect(await overPoster.count()).toBe(0)
     gate.resolve()
     await layer.waitFor()
+    await overPoster.waitFor()
     // Both images fill the same containing block, with no rounding gap.
     expect(await layer.boundingBox()).toEqual(await original.boundingBox())
+    expect(await overPoster.boundingBox()).toEqual(place)
+    expect(await poster.boundingBox()).toEqual(place)
     expect(await original.screenshot()).not.toEqual(before)
     await restore.click()
     await layer.waitFor({ state: 'detached' })
+    await overPoster.waitFor({ state: 'detached' })
     expect(await original.screenshot()).toEqual(before)
     expect(await watch.evaluate((stop) => stop())).toBe(true)
+    expect(japanese).toHaveLength(1)
   } finally {
     gate.resolve()
     await browser.close()

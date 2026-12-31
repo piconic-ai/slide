@@ -21,6 +21,7 @@ export async function privatePage(
   status: 200 | 400 | 401 | 404 | 409 | 413 | 429 | 503 = 200,
   width: PageWidth = 'wide',
   policy = PAGE_POLICY,
+  options?: Parameters<typeof servicePage>[4],
 ) {
   c.header(
     'Content-Security-Policy',
@@ -28,7 +29,7 @@ export async function privatePage(
   )
   c.header('Referrer-Policy', 'no-referrer')
   c.header('Cache-Control', 'private, no-store')
-  return c.html(await servicePage(c, title, body, width), status)
+  return c.html(await servicePage(c, title, body, width, options), status)
 }
 
 /** The shared document for protected forms when identity or access is missing. */

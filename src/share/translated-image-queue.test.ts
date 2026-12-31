@@ -26,13 +26,9 @@ function setup(...cards: ReturnType<typeof card>[]) {
   vi.useFakeTimers()
   const root = Object.assign(new EventTarget(), {
     isConnected: true,
-    querySelector: (): unknown => panel,
-  })
-  const panel = {
-    parentElement: root,
     contains: (node: unknown) => cards.some((c) => node === c),
     querySelectorAll: () => cards,
-  }
+  })
   class Observer {
     observe() {}
     disconnect() {}
@@ -57,14 +53,11 @@ function setup(...cards: ReturnType<typeof card>[]) {
     'window',
     Object.assign(new EventTarget(), { innerHeight: 100 }),
   )
-  vi.stubGlobal('document', {
-    documentElement: { lang: 'en' },
-    querySelector: () => root,
-  })
+  vi.stubGlobal('document', { documentElement: { lang: 'en' } })
   const gates = cards.map(() => Promise.withResolvers<Response>())
   let index = 0
   const send = vi.fn<typeof fetch>(() => gates[index++].promise)
-  watchTranslatedImages(document.querySelector('.home-tabs')!, true, 'en', send)
+  watchTranslatedImages(root as unknown as Element, 'en', send)
   return {
     cards,
     gates,

@@ -57,6 +57,7 @@ export const homeListsSchema: z.ZodType<HomeLists> = z.strictObject({
           speaker: z.string().nullable(),
           event: z.string().nullable(),
           cover: coverSchema.nullable(),
+          ownCover: z.boolean(),
           colours: z.enum(SLIDE_COLOURS),
           translated: z.string().optional(),
         }),

@@ -94,7 +94,7 @@ const RECORDED = {
   },
   'src/share/translated-image-client.ts': {
     runs: 'browser',
-    to: 'the same origin (GET /covers/small/<width>/<ja|en>/<deploymentId>.webp for home covers, then load the same image only on 200, F50-AC237)',
+    to: 'the same origin (GET /covers/small/<width>/<ja|en>/<deploymentId>.webp for the covers of slides in lists, then load the same image only on 200, F50-AC295)',
     uses: ['fetch'],
   },
   'src/share/reading-launch-client.ts': {
