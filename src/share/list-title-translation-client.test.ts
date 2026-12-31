@@ -242,7 +242,7 @@ test('F50-AC269 F50-AC294 F50-AC292: Given original at initial sync, When a view
   expect(view.onShown).toHaveBeenLastCalledWith(false)
   view.stop()
   view.state('original')
-  expect(view.choice.read().kind).toBe('auto-seen')
+  expect(view.choice.read().kind).toBe('auto-unseen')
 })
 
 test('F50-AC162: Given translated and pending titles, When the viewer chooses original and resumes, Then only missing nearby cards are requested and stale replies do not overwrite them', async () => {

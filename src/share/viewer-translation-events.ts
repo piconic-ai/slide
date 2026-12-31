@@ -1,8 +1,5 @@
 import type { ReadingWindowInput, readingWindow } from './reading-window'
-import type {
-  TranslationChoice,
-  TranslationChoiceEvent,
-} from './translation-choice'
+import type { ToldChoice, TranslationChoiceEvent } from './translation-choice'
 
 export const TRANSLATION_SHOWN_EVENT = 'viewer-translation-shown'
 export const TRANSLATION_ORIGINAL_EVENT = 'viewer-translation-original'
@@ -24,7 +21,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function isChoiceKind(value: unknown): value is TranslationChoice['kind'] {
+function isChoiceKind(value: unknown): value is ToldChoice['kind'] {
   return (
     value === 'auto-unseen' || value === 'auto-seen' || value === 'original'
   )
@@ -32,7 +29,7 @@ function isChoiceKind(value: unknown): value is TranslationChoice['kind'] {
 
 export function parseTranslationChoiceDetail(
   detail: unknown,
-): TranslationChoice | null {
+): ToldChoice | null {
   if (!isRecord(detail)) return null
   const { kind } = detail
   return isChoiceKind(kind) ? { kind } : null
@@ -40,7 +37,7 @@ export function parseTranslationChoiceDetail(
 
 export function parseTranslationStateDetail(
   detail: unknown,
-): { choice: TranslationChoice; readingShown: boolean } | null {
+): { choice: ToldChoice; readingShown: boolean } | null {
   if (!isRecord(detail)) return null
   const choice = parseTranslationChoiceDetail(detail)
   return choice ? { choice, readingShown: detail.readingShown === true } : null

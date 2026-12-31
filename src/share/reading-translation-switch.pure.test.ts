@@ -42,7 +42,10 @@ describe.each([
 )
 
 it('F49-AC62 F49-AC64: Given original after a translation When auto is reselected Then the button stays pressed before the new translation arrives', () => {
-  const choice = nextTranslationChoice({ kind: 'original' }, { kind: 'auto' })
+  const choice = nextTranslationChoice(
+    { kind: 'original', wasSeen: true },
+    { kind: 'auto' },
+  )
   expect(
     readingSwitchView({
       enabled: true,

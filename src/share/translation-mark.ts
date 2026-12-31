@@ -1,4 +1,4 @@
-import type { TranslationChoice } from './translation-choice'
+import type { ToldChoice } from './translation-choice'
 import type { NoticeState } from './viewer-translation-notice'
 
 /** The switch of the translation in the row of pages: its place alone, or on or off. */
@@ -16,7 +16,7 @@ export function nextTranslationMark(
     choice,
     notice,
     waiting,
-  }: { choice: TranslationChoice; notice: NoticeState; waiting: boolean },
+  }: { choice: ToldChoice; notice: NoticeState; waiting: boolean },
 ): TranslationMark {
   const wasThere = mark === 'on' || mark === 'off'
   if (choice.kind === 'original') return wasThere ? 'off' : mark

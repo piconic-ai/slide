@@ -1,4 +1,4 @@
-import type { TranslationChoice } from './translation-choice'
+import type { ToldChoice } from './translation-choice'
 
 export type ReadingSwitchView =
   | { button: 'absent' }
@@ -7,7 +7,7 @@ export type ReadingSwitchView =
 
 export function readingSwitchView(input: {
   enabled: boolean
-  choice: TranslationChoice['kind']
+  choice: ToldChoice['kind']
   readingShown: boolean
   // The original choice loses whether either view has ever shown a translation.
   everShown: boolean
