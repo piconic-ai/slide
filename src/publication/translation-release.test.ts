@@ -5,11 +5,15 @@ import {
   authorshipDisputes,
   externalSlides,
   slideTranslations,
+  translatedShots,
 } from '../db/schema'
+import { deckIdSchema } from '../decks/deck-id'
+import { keepShot, sweepShotLeftovers } from '../covers/kept-shot-store'
 import { applyMigrations } from '../db/test-migrations'
 import { markAccountDeleted, markDeckDeleted } from '../decks/deletion-store'
 import { decideAuthorshipDispute } from '../operator/authorship-store'
 import { getPlatformProxy } from '../test-platform'
+import { setTranslationAllowed } from '../translations/author-setting-store'
 import {
   findLinkedTranslation,
   saveLinkedTranslation,
@@ -227,3 +231,76 @@ test('F50-AC261 F50-AC265: Given a registration with a linked translation, When 
   await expectLinkedDecks('開始', [])
   expect(await findPageTranslation(db, await key('以前'))).toEqual(translation)
 })
+
+const { UPLOADS } = platform.env
+const keepCover = (deck: string, deploymentId: string) =>
+  keepShot(
+    platform.env,
+    {
+      target: { kind: 'cover', deploymentId },
+      key: { language: 'en', tag: 'now' },
+      deckId: deckIdSchema.parse(deck),
+    },
+    { kind: 'shot', bytes: new Uint8Array([1, 2, 3]) },
+    1,
+  )
+/** The versions whose covers are kept, and those that lie in the bucket. */
+async function coversKept() {
+  const rows = await orm
+    .select({ version: translatedShots.deployment_id })
+    .from(translatedShots)
+  const { objects } = await UPLOADS.list({ prefix: 'translated-shots/' })
+  return {
+    rows: new Set(rows.map(({ version }) => version)),
+    objects: new Set(objects.map(({ key }) => key.split('/')[1])),
+  }
+}
+const publishNewer = async () =>
+  applyAuthorCommand(db, {
+    ...target,
+    command: { kind: 'publish', deploymentId: await seedDeployment(db, 'a') },
+    expectedRevision: 0,
+  })
+
+test.each([
+  ['paused', pause],
+  ['deleted', () => markDeckDeleted(db, target)],
+  ['deleted with their author', () => markAccountDeleted(db, target)],
+  ['hidden', hide],
+  ['suspended', suspend],
+  ['replaced by a newer version', publishNewer],
+  [
+    'kept from translation by their author',
+    () => setTranslationAllowed(db, OWNER_ID, false, 10),
+  ],
+] as const)(
+  'F50-AC299: Given translated covers of two public decks, When the slides of one are %s, Then its cover is known no more at once, a late one is not kept either, and the files go within hours, while the other stays',
+  async (_, stop) => {
+    const { objects } = await UPLOADS.list({ prefix: 'translated-shots/' })
+    await UPLOADS.delete(objects.map(({ key }) => key))
+    const other = await seedPublic(db, 'c', 1, null, 'other')
+    await keepCover('a', publicVersion)
+    await keepCover('c', other)
+    const both = new Set([publicVersion, other])
+    expect(await coversKept()).toEqual({ rows: both, objects: both })
+
+    await stop()
+    const left = new Set([other])
+    expect(await coversKept()).toEqual({ rows: left, objects: both })
+    await keepCover('a', publicVersion)
+    expect((await coversKept()).rows).toEqual(left)
+    const now = Math.floor(Date.now() / 1000)
+    expect(await sweepShotLeftovers(platform.env, now + 3500)).toEqual({
+      // The late one was written at the time of these tests, long ago.
+      deleted: 1,
+    })
+    expect((await coversKept()).objects).toEqual(both)
+    expect(await sweepShotLeftovers(platform.env, now + 3700)).toEqual({
+      deleted: 1,
+    })
+    expect(await coversKept()).toEqual({ rows: left, objects: left })
+    expect(await sweepShotLeftovers(platform.env, now + 9999)).toEqual({
+      deleted: 0,
+    })
+  },
+)

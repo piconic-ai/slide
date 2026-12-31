@@ -72,13 +72,11 @@ export async function parseTranslatedCoverUrl(
   return key.url === url ? { target, key } : null
 }
 
-const reason = z.enum([
-  'same-language',
-  'other-language',
-  'no-text',
-  'too-many',
-  'out-of-range',
-])
+/** Why slides need no translation, for as long as their words are the same. */
+export const NEEDLESS = ['same-language', 'other-language'] as const
+export type Needless = (typeof NEEDLESS)[number]
+
+const reason = z.enum([...NEEDLESS, 'no-text', 'too-many', 'out-of-range'])
 const memo = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('not-needed'), reason }),
   z.strictObject({
@@ -172,6 +170,23 @@ export function translatedImageShotResult(
         ? { kind: 'budget-limit' }
         : { kind: 'unavailable', reason: result.reason }
   }
+}
+
+/**
+ * What stays true for as long as this version of the slides is there: the picture, or
+ * that its words need no translation. Words that could not be read, or were too many
+ * for the limits of today, may be another day.
+ */
+export function lastingResult(
+  result: ReturnType<typeof translatedImageShotResult>,
+) {
+  if (result.kind === 'shot')
+    return { kind: 'shot', bytes: result.bytes } as const
+  const reason =
+    result.kind === 'not-needed'
+      ? NEEDLESS.find((lasting) => lasting === result.reason)
+      : undefined
+  return reason === undefined ? null : ({ kind: 'not-needed', reason } as const)
 }
 
 // The caller must supply the confirmed reason before caching a non-image.

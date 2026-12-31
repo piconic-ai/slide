@@ -1,6 +1,7 @@
 import { sweepSignups } from '../auth/signup-store'
 import { deleteExpiredNotifications } from '../notifications/store'
 import { readFeedsOnSchedule } from '../feeds/reader-routes'
+import { sweepShotLeftovers } from '../covers/kept-shot-store'
 import { sweepPreviews } from '../preview/store'
 import { purgeDelaySeconds, purgeDeletedDecks } from '../decks/deletion-store'
 import { describeCleanupError } from '../uploads/cleanup'
@@ -63,6 +64,10 @@ export const CRON_TASKS = registerTasks([
   hourly('notification_sweep', (env, at) =>
     deleteExpiredNotifications(env.DB, at).then((deleted) => ({ deleted })),
   ),
+  // Translated pictures of slides that are public no more (F50-AC299).
+  hourly('translated_shot_sweep', (env, at) => sweepShotLeftovers(env, at), {
+    logsSuccess: false,
+  }),
   // The copy of the stored slide files to the backup bucket (D-66). Hourly
   // because a pass that one run cannot finish goes on at the next firing
   // (D-67): the task starts the day's pass at 18 UTC and does nothing at the

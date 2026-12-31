@@ -172,8 +172,9 @@ test('F50-AC169 F50-AC243 Given one ID, When answers repeat, Then only the first
     expect(done).toEqual({ kind: 'texts', id: text.id, texts })
     expect(nextFrameState(done, cover, reply(text), 'a', caps, 'en')).toBe(done)
   }
-  for (const texts of [[], ['Hello']])
-    expect(finish(texts)).toEqual({ kind: 'not-needed', reason: 'no-text' })
+  const needless = (reason: string) => ({ kind: 'not-needed', reason })
+  expect(finish([])).toEqual(needless('no-text'))
+  expect(finish(['Hello'])).toEqual(needless('same-language'))
   for (const texts of [
     null,
     [' '],

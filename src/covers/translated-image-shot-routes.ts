@@ -8,9 +8,11 @@ import {
   reservationOf,
   type TranslationLimitsOn,
 } from '../translations/limits'
+import { keepShot, readKeptShot } from './kept-shot-store'
 import { withLocalCoverCache } from './translated-cover-dev-routes'
 import {
   checkTranslatedImageShotRange,
+  lastingResult,
   translatedImageHeaders,
   translatedImageShotKey,
   translatedImageShotResponse,
@@ -272,9 +274,15 @@ export async function takeTranslatedCoverShot(
   const limits = parseTranslationLimits(env.TRANSLATION_LIMITS)
   if (!parsed || limits.kind === 'off') return translatedMissing()
   const { target, key } = parsed
-  return withLocalCoverCache(env.PUBLIC_ORIGIN, key.url, key.language, () =>
-    captureOnMiss(env, target, key, limits, waitUntil),
+  const answer = withLocalCoverCache(
+    env.PUBLIC_ORIGIN,
+    key.url,
+    key.language,
+    () => captureOnMiss(env, target, key, limits, waitUntil),
   )
+  // A reader who leaves the list does not take the picture from the next one.
+  waitUntil(answer)
+  return answer
 }
 
 async function captureOnMiss(
@@ -287,14 +295,30 @@ async function captureOnMiss(
   const access = await translatedImageShotEligibility(env.DB, target)
   if (access.eligibility !== 'eligible')
     return translatedMissing(access.eligibility)
-  const { ownerUserId } = access
+  const result =
+    (await readKeptShot(env, { target, key })) ??
+    (await takeNow(env, target, key, limits, access, waitUntil))
+  // The slides may have been withdrawn while it was read, taken or kept.
+  const allowed = await stillEligible(env.DB, target, access.ownerUserId)
+  if (!allowed || result.kind === 'revoked') return translatedMissing()
+  return internalAnswer(key, result)
+}
+
+/** Takes the picture if the allowances have room for it, and keeps it. */
+async function takeNow(
+  env: Env,
+  target: ShotTarget,
+  key: Key,
+  limits: TranslationLimitsOn,
+  access: Extract<TranslatedImageShotEligibility, { eligibility: 'eligible' }>,
+  waitUntil: WaitUntil,
+): Promise<Result | { kind: 'revoked' }> {
   const minimum = reservationOf(limits, {
-    ownerUserId,
+    ownerUserId: access.ownerUserId,
     sentences: [],
     now: Math.floor(Date.now() / 1000),
   })
-  if (!(await hasShotBudget(env.DB, minimum)))
-    return internalAnswer(key, { kind: 'budget-limit' })
+  if (!(await hasShotBudget(env.DB, minimum))) return { kind: 'budget-limit' }
   const limiter =
     target.kind === 'cover'
       ? env.TRANSLATED_COVER_SHOT_RATE_LIMITER
@@ -302,7 +326,7 @@ async function captureOnMiss(
   const { success } = await limiter.limit({
     key: translatedShotBudgetKey(target, key.language),
   })
-  if (!success) return internalAnswer(key, { kind: 'rate-limit' })
+  if (!success) return { kind: 'rate-limit' }
 
   const shot = await capture(
     env,
@@ -312,12 +336,28 @@ async function captureOnMiss(
     access,
     waitUntil,
   )
-  const allowed = await stillEligible(env.DB, target, ownerUserId)
-  if (!allowed || shot.kind === 'revoked') return translatedMissing()
-  const { result } = shot
-  return internalAnswer(
-    key,
-    checkTranslatedImageShotRange(target, result.total ?? null) ??
-      translatedImageShotResult(result),
+  if (shot.kind === 'revoked') return shot
+  const beyond = checkTranslatedImageShotRange(
+    target,
+    shot.result.total ?? null,
   )
+  if (beyond) return beyond
+  const result = translatedImageShotResult(shot.result)
+  await keep(env, { target, key, deckId: access.deckId }, result)
+  return result
+}
+
+/** Keeps what lasts. Without it the picture is taken again when it is asked for. */
+async function keep(
+  env: Env,
+  named: Parameters<typeof keepShot>[1],
+  result: ReturnType<typeof translatedImageShotResult>,
+) {
+  const lasting = lastingResult(result)
+  if (!lasting) return
+  try {
+    await keepShot(env, named, lasting, Math.floor(Date.now() / 1000))
+  } catch (error) {
+    console.warn('A translated picture was not kept', error)
+  }
 }

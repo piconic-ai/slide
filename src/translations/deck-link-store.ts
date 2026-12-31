@@ -6,6 +6,7 @@ import {
   deployments,
   pageTranslations,
   slideTranslations,
+  translatedShots,
 } from '../db/schema'
 import { visibleSharedDeployment } from '../share/listed-source-store'
 import type { PageKey } from './page-key'
@@ -174,13 +175,21 @@ export function releaseInvisibleDeckTranslationSteps(
   return [
     ...releaseSteps(db, inArray(deckTranslations.deck_id, invisible)),
     // Pages of a version that was replaced are of no more use than those of a deck
-    // that nobody can open.
+    // that nobody can open, and neither are their pictures.
     db
       .delete(slideTranslations)
       .where(
         and(
           inArray(slideTranslations.deck_id, targets),
           notInArray(slideTranslations.deployment_id, shown),
+        ),
+      ),
+    db
+      .delete(translatedShots)
+      .where(
+        and(
+          inArray(translatedShots.deck_id, targets),
+          notInArray(translatedShots.deployment_id, shown),
         ),
       ),
   ] as const
@@ -202,6 +211,7 @@ export async function releaseDeckTranslations(
       orm
         .delete(slideTranslations)
         .where(inArray(slideTranslations.deck_id, ids)),
+      orm.delete(translatedShots).where(inArray(translatedShots.deck_id, ids)),
     )
   }
   const [first, ...rest] = statements

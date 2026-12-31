@@ -92,9 +92,15 @@ test('F50-AC258: Given a rate refusal, When the allowance returns, Then the unca
   expect(browser.opened).toBe(1)
 })
 
-test.each(['same-language', 'other-language', 'no-text', 'too-many'] as const)(
-  'F50-AC297: Given a confirmed exclusion, When requested twice within one day, Then both responses are empty 204s with one launch (%s)',
-  async (reason) => {
+test.each([
+  ['same-language', 1],
+  ['other-language', 1],
+  // What the limits or the reading of today said may be another a day later.
+  ['no-text', 2],
+  ['too-many', 2],
+] as const)(
+  'F50-AC297 F50-AC298: Given a confirmed exclusion (%s), When requested twice within one day and once after, Then all are empty 204s, with %i launches',
+  async (reason, launches) => {
     const { get, browser, clock } = await fixture()
     vi.spyOn(shots, 'takeTranslatedShot').mockResolvedValue({
       kind: 'not-needed',
@@ -106,7 +112,7 @@ test.each(['same-language', 'other-language', 'no-text', 'too-many'] as const)(
     expect(browser.opened).toBe(1)
     clock.mockReturnValue(start + 86_400_000)
     await empty(await get(), 204)
-    expect(browser.opened).toBe(2)
+    expect(browser.opened).toBe(launches)
   },
 )
 
