@@ -220,7 +220,7 @@ describe('making a community', () => {
       'https://hono.connpass.com/',
     ])
     expect(response.status).toBe(409)
-    const body = await flat(response)
+    const body = withoutBfMarks(await flat(response))
     expect(body).toMatch(
       /このリンクは <a href="\/@hono">slide.community\/@hono<\/a> がすでに使っています。/,
     )
@@ -242,10 +242,15 @@ describe('making a community', () => {
   })
 
   test('F30-AC39: Given the form, When "add a link" and "remove" are pressed, Then rows are added and removed up to ten, what was typed kept, nothing made', async () => {
+    /** The rows in sight: one that waits to be added is not sent. */
+    const rows = (body: string) =>
+      (body.match(/<input[^>]*name="link"[^>]*>/g) ?? []).filter(
+        (field) => !/\sdisabled/.test(field),
+      )
     const added = await flat(
       await make('kanagawapm', ['https://a.connpass.com/'], [['add', 'link']]),
     )
-    expect(added.match(/name="link"/g)).toHaveLength(2)
+    expect(rows(added)).toHaveLength(2)
     expect(added).toContain('value="https://a.connpass.com/"')
     const removed = await flat(
       await make(
@@ -254,14 +259,14 @@ describe('making a community', () => {
         [['remove', '0']],
       ),
     )
-    expect(removed.match(/name="link"/g)).toHaveLength(1)
+    expect(rows(removed)).toHaveLength(1)
     expect(removed).toContain('value="https://b.connpass.com/"')
     const ten = Array.from(
       { length: 10 },
       (_, i) => `https://g${i}.connpass.com/`,
     )
     const full = await flat(await make('kanagawapm', ten, [['add', 'link']]))
-    expect(full.match(/name="link"/g)).toHaveLength(10)
+    expect(rows(full)).toHaveLength(10)
     expect(full).not.toContain('name="add"')
     expect(await orm.select().from(communities)).toEqual([])
   })
