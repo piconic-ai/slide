@@ -47,7 +47,8 @@ function observeMark() {
   if (window !== top) return
   function measure() {
     const mark = document.querySelector<HTMLElement>('[data-translation-mark]')
-    if (mark) {
+    // The page comes in parts, and a frame may be drawn with the mark still empty.
+    if (mark && document.querySelector('.viewer-title')) {
       const height = mark.getBoundingClientRect().height
       mark.dataset.firstHeight ??= String(height)
     } else requestAnimationFrame(measure)
