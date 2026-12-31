@@ -12,6 +12,7 @@ import {
 } from '../publication/test-support'
 import type { Handle } from '../share/handle'
 import { resolveEmbeds } from './embed-store'
+import { renderArticle } from './markdown'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
 const database = platform.env.DB
@@ -81,7 +82,7 @@ test('F30-AC7: Given alice’s article embeds her own page and bob’s page, Whe
   expect(await embedsOf('alice-new')).toEqual(before)
 })
 
-test('F30-AC7: Given carol’s article embeds alice’s and bob’s pages, When an operator changes both handles, Then the article shows the same pages with the same authors', async () => {
+test('F30-AC7, F50-AC320: Given carol’s article embeds alice’s and bob’s pages, When an operator changes both handles, Then the article shows the same pages with the same authors, and their titles are asked for under the new handles', async () => {
   const embeds = () =>
     resolveEmbeds(database, {
       pages,
@@ -93,14 +94,26 @@ test('F30-AC7: Given carol’s article embeds alice’s and bob’s pages, When 
       },
       contentBase,
     })
+  const origin = 'https://slide.example'
+  const body = pages
+    .map(({ handle, slug, page }) => `${origin}/@${handle}/${slug}/${page}`)
+    .join('\n\n')
+  const shown = (found: Awaited<ReturnType<typeof embeds>>) =>
+    renderArticle(body, { origin, embeds: found, lang: 'en' })
   const before = await embeds()
   expect([...before.values()]).toMatchObject([
-    { kind: 'other', title: 'Alice talk', author: 'Alice' },
-    { kind: 'other', title: 'Bob talk', author: 'Bob' },
+    { title: 'Alice talk', author: 'Alice', deck: { handle: 'alice' } },
+    { title: 'Bob talk', author: 'Bob', deck: { handle: 'bob' } },
   ])
   expect(await rename(OWNER_ID, 'alice-new')).toBe('renamed')
   expect(await rename(INVITED_ID, 'bob-new')).toBe('renamed')
-  expect(await embeds()).toEqual(before)
+  const after = await embeds()
+  expect(shown(after)).toBe(shown(before))
+  expect(shown(after)).toContain('“Alice talk” by Alice, page 2')
+  expect([...after.values()]).toMatchObject([
+    { kind: 'other', deck: { handle: 'alice-new', slug: 'talk' } },
+    { kind: 'other', deck: { handle: 'bob-new', slug: 'bob-talk' } },
+  ])
 })
 
 test('F30-AC7: Given a changed handle that someone took again after the hold, When an article embeds a page under it, Then the new holder’s slides are looked up, not the moved person’s', async () => {
