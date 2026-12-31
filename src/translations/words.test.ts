@@ -89,14 +89,15 @@ function service(
   async function page(
     words: Parameters<typeof readShownWords>[2],
     lang: Lang = 'en',
+    /** Another list of the same page. */
+    beside: Parameters<typeof readShownWords>[2] = {},
   ) {
     const work: Promise<unknown>[] = []
-    const kept = await readShownWords(
-      env,
-      (some) => work.push(some()),
-      words,
-      lang,
-    )
+    const later = (some: () => Promise<unknown>) => void work.push(some())
+    const [kept] = await Promise.all([
+      readShownWords(env, later, words, lang),
+      readShownWords(env, later, beside, lang),
+    ])
     return { kept, done: () => Promise.all(work) }
   }
   return { asked, run, page }
@@ -246,6 +247,17 @@ test('F50-AC307: Given a list of names of which the first were asked for in vain
   expect(namesOf(asked)).toEqual([...names].sort())
   await (await page({ name: names })).done()
   expect(asked).toHaveLength(25)
+})
+
+test('F50-AC307: Given a page with two lists of names, When it is read, Then 20 are asked for in all, and the rest after the next page', async () => {
+  const [some, others] = ['朝の会', '夜の会'].map((name) => ({
+    name: Array.from({ length: 13 }, (_, n) => `${name} ${n}`),
+  }))
+  const { page, asked } = service()
+  await (await page(some!, 'en', others)).done()
+  expect(asked).toHaveLength(20)
+  await (await page(some!, 'en', others)).done()
+  expect(namesOf(asked)).toEqual([...some!.name, ...others!.name].sort())
 })
 
 test.each([

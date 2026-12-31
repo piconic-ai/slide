@@ -78,32 +78,35 @@ const latinParts = (name: string): readonly string[] =>
 const inEnglishSigns = (text: string) =>
   text.replace(/\s*、\s*/g, ', ').replace(/\s*。/g, '.')
 
-const unspaced = (text: string) =>
-  inEnglishSigns(text.normalize('NFKC')).toLowerCase().replace(/\s+/g, '')
+const escaped = (text: string) => text.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&')
+
+/**
+ * Finds a finished part in an answer, as a whole: it is neither within a longer word nor
+ * within a longer number. How it is spaced and which letters are large may differ.
+ */
+function wholePart(part: string) {
+  const words = inEnglishSigns(part).match(/\p{L}+|\d+|[^\p{L}\d\s]+/gu) ?? []
+  const start = /^\p{L}/u.test(part) ? '(?<!\\p{L})' : '(?<!\\d)'
+  const end = /\p{L}$/u.test(part) ? '(?!\\p{L})' : '(?!\\d)'
+  return new RegExp(start + words.map(escaped).join('\\s*') + end, 'iu')
+}
 
 /**
  * What is finished is the same for every reader: another number is another gathering.
- * So every part is there as it was, and no longer a word or a number than it was.
+ * So an answer has every such part as it was in the name, or is of no use.
  */
-function keepsFinished(name: string, written: string) {
+function withFinished(name: string, written: string): string | null {
   const there = new Set(latinParts(written))
-  const all = unspaced(written)
-  return (
-    latinParts(name).every((part) => there.has(part)) &&
-    finishedParts(name.normalize('NFKC')).every((part) =>
-      all.includes(unspaced(part)),
-    )
-  )
+  if (!latinParts(name).every((part) => there.has(part))) return null
+  let text = written
+  for (const part of finishedParts(name.normalize('NFKC'))) {
+    const whole = wholePart(part)
+    if (!whole.test(text)) return null
+    // A model likes to write small letters large.
+    text = text.replace(whole, () => inEnglishSigns(part))
+  }
+  return text
 }
-
-/** With the finished parts as they were: a model likes to write small letters large. */
-const asFinished = (name: string, written: string) =>
-  finishedParts(name.normalize('NFKC')).reduce((text, part) => {
-    const at = text.toLowerCase().indexOf(part.toLowerCase())
-    return at < 0
-      ? text
-      : text.slice(0, at) + part + text.slice(at + part.length)
-  }, written)
 
 /** The name as the model has written it; null where that is of no use to a reader. */
 export function parseName(answer: string, name: string): string | null {
@@ -118,7 +121,5 @@ export function parseName(answer: string, name: string): string | null {
     // A suffix as in 川べり.pm stands at the word before it. That of .NET does not.
     .replace(/\s+(?=\.\p{Ll})/gu, '')
     .trim()
-  return isReadable(text) && keepsFinished(name, text)
-    ? asFinished(name, text)
-    : null
+  return isReadable(text) ? withFinished(name, text) : null
 }

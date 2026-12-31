@@ -17,9 +17,6 @@ const AGAIN_SECONDS = 60 * 60
 /** Words that were asked for no later than this may be asked for again. */
 export const dueSince = (now: number) => now - AGAIN_SECONDS
 
-/** How many of a list are written after its page: there is half a minute for all. */
-const NAMES_AT_MOST = 20
-
 /** What is to be asked for: the communities, and then the names that they are a part of. */
 export type NamePlan = Readonly<{
   known: WrittenNames
@@ -38,6 +35,8 @@ export function planNames(
   names: readonly string[],
   found: readonly NamePart[],
   now: number,
+  /** How many may be asked for. */
+  most: number,
 ): NamePlan {
   const known = new Map<string, string>()
   const communities: string[] = []
@@ -50,14 +49,14 @@ export function planNames(
     else if (isDue) communities.push(name)
     else waited.push(name)
   }
-  const first = communities.slice(0, NAMES_AT_MOST)
+  const first = communities.slice(0, most)
   return {
     known,
     communities: first,
     names: withoutParts(names, waited)
       .filter((name) => !communities.includes(name))
-      .slice(0, NAMES_AT_MOST - first.length),
-    waited: [...waited, ...communities.slice(NAMES_AT_MOST)],
+      .slice(0, most - first.length),
+    waited: [...waited, ...communities.slice(most)],
   }
 }
 

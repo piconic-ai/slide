@@ -57,10 +57,12 @@ test.each([
   ['Go 勉強会', 'Golang Study Group', false],
   ['C# 勉強会', 'C Study Group', false],
   ['C# 勉強会', 'C# Study Group', true],
-  ['しもきたLT#12', 'Shimokita LT #12', true],
   ['しもきた LT #12', 'Shimokita LT 12', false],
   ['Shimokita LT Night 春の陣', 'Shimokita Night LT Spring Camp', false],
-  ['夜の HTML、CSS の会', 'HTML, CSS Night', true],
+  // The number is there, but at another place and as a part of another.
+  ['東京 #12 十二周年', 'Tokyo #120 12th Anniversary', false],
+  ['東京 #12 十二周年', 'Tokyo #12 12th Anniversary', true],
+  ['第12回の会', '12th Club', true],
   ['夜の C++ 会', 'Night C Club', false],
   ['夜の C++ 会', 'C++ Night Club', true],
   ['川べり.pm 3', 'Kawaberi pm 3', false],
@@ -74,11 +76,19 @@ test.each([
   },
 )
 
-test('F50-AC306: Given an answer that has a finished part in other letters, When it is read, Then the part is as it was', () => {
-  const read = (written: string, name: string) =>
-    parseName(JSON.stringify([written]), name)
-  expect(read('Shimokita Lt night Spring', 'Shimokita LT Night 春の陣')).toBe(
+test.each([
+  [
+    'Shimokita LT Night 春の陣',
+    'Shimokita Lt night Spring',
     'Shimokita LT Night Spring',
-  )
-  expect(read('LT # 12 at Night', '夜の LT # 12')).toBe('LT # 12 at Night')
-})
+  ],
+  // Not where the same letters are a part of another word.
+  ['関西 AI 勉強会', 'Kansai ai Study Group', 'Kansai AI Study Group'],
+  ['夜のLT#12', 'Night lt #12', 'Night LT#12'],
+  ['夜の HTML、CSS の会', 'Night html, css Club', 'Night HTML, CSS Club'],
+])(
+  'F50-AC306: Given %s, written as %s, When it is read, Then what was finished is as it was: %s',
+  (name, written, expected) => {
+    expect(parseName(JSON.stringify([written]), name)).toBe(expected)
+  },
+)

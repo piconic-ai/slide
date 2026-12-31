@@ -289,7 +289,10 @@ async function profileTitles(
   { decks, presentedAt }: Pick<ProfileSlides, 'decks' | 'presentedAt'>,
   lang: Lang,
 ) {
-  const name = [...presentedAt.values()].map((event) => event.name)
+  // An author's slides that are not public have gatherings too.
+  const name = decks.flatMap(
+    ({ deckId }) => presentedAt.get(deckId)?.name ?? [],
+  )
   const [translationCaps, kept, words] = await Promise.all([
     profileTranslationCaps(env, author),
     readKeptSlides(

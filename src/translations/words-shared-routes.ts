@@ -58,7 +58,7 @@ export async function readShownWords(
       seconds(),
     )
     if (missing.name.length || missing.text.length)
-      later(() => translateWords(env, limits, missing, target))
+      later(() => translateWords(env, limits, missing, target, later))
     return kept
   } catch (error) {
     // The page is there without them.
@@ -72,9 +72,10 @@ async function translateWords(
   limits: TranslationLimitsOn,
   missing: Words,
   target: Lang,
+  page: Later,
 ) {
   const done = await Promise.allSettled([
-    writeNames(env, limits, missing.name, target),
+    writeNames(env, limits, missing.name, target, page),
     translateTexts(env, limits, missing.text, target),
   ])
   // They are asked for again, an hour later at the soonest.
@@ -97,18 +98,26 @@ const reserverOf =
 
 /** How many are asked for at the same time. */
 const NAMES_AT_ONCE = 5
+/** How many a page has written after it: there is half a minute for all of its lists. */
+const NAMES_A_PAGE = 20
+/** How many of those are left. */
+const namesLeft = new WeakMap<Later, number>()
 
 async function writeNames(
   env: Env,
   limits: TranslationLimitsOn,
   names: readonly string[],
   target: Lang,
+  page: Later,
 ) {
   if (!names.length) return
   const asked = { kind: 'name', target, version: VERSIONS.name } as const
   const now = seconds()
   const found = await readNameParts(env.DB, names, asked)
-  const plan = planNames(names, found, now)
+  // Nothing is awaited between these: another list of the page plans at the same time.
+  const left = namesLeft.get(page) ?? NAMES_A_PAGE
+  const plan = planNames(names, found, now, left)
+  namesLeft.set(page, left - plan.communities.length - plan.names.length)
   async function write(some: readonly string[], known: WrittenNames) {
     const all = new Map<string, string>()
     const words = some.length

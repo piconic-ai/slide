@@ -29,7 +29,7 @@ test.each([
 ])(
   'F50-AC306: Given an event whose community %s, When the names of a page are planned, Then %j comes first and then %j',
   (_, found, communities, names) => {
-    const plan = planNames([event], [found], NOW)
+    const plan = planNames([event], [found], NOW, 20)
     expect(plan).toMatchObject({ communities, names })
     expect(plan.known.get(community)).toBe(found.translated ?? undefined)
   },
@@ -37,7 +37,12 @@ test.each([
 
 test('F50-AC306: Given a community that an earlier instruction has written, When the names of a page are planned, Then it is written anew first, and until it may be asked for, an event has it as it is', () => {
   const plan = (secondsAgo: number) =>
-    planNames([event], [part(community, 'Shimokita', secondsAgo, false)], NOW)
+    planNames(
+      [event],
+      [part(community, 'Shimokita', secondsAgo, false)],
+      NOW,
+      20,
+    )
   expect(plan(3600)).toMatchObject({ communities: [community], names: [event] })
   expect(plan(3600).known.size).toBe(0)
   expect(plan(3599)).toMatchObject({ communities: [], names: [event] })
@@ -49,6 +54,7 @@ test('F50-AC306: Given a community in Latin letters, and one that the page shows
     [event, 'Workers の会', community],
     [part('Workers', null, null), part(community, null, null)],
     NOW,
+    20,
   )
   expect(plan.communities).toEqual([community])
   expect(plan.names).toEqual([event, 'Workers の会'])
@@ -57,13 +63,15 @@ test('F50-AC306: Given a community in Latin letters, and one that the page shows
 
 test('F50-AC307: Given more names than can be written after one page, When they are planned, Then 20 are, the communities among them, and the rest are left to the next page', () => {
   const names = Array.from({ length: 30 }, (_, n) => `夜の会 #${n + 1}`)
-  const plan = planNames(names, [part('夜の会', null, null)], NOW)
+  const plan = planNames(names, [part('夜の会', null, null)], NOW, 20)
   expect(plan.communities).toEqual(['夜の会'])
   expect(plan.names).toEqual(names.slice(0, 19))
   const many = Array.from({ length: 25 }, (_, n) => part(`会 ${n}`, null, null))
-  const full = planNames(names, many, NOW)
+  const full = planNames(names, many, NOW, 20)
   expect([full.communities.length, full.names.length]).toEqual([20, 0])
   expect(full.waited).toEqual(many.slice(20).map(({ name }) => name))
+  const none = planNames(names, [], NOW, 0)
+  expect([none.communities, none.names]).toEqual([[], []])
 })
 
 test('F50-AC306: Given names of which one has another in it, When those with a part are left out, Then the part itself stays', () => {
