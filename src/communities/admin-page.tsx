@@ -27,10 +27,10 @@ const text = messages({
     delete: 'コミュニティを削除',
     deleteNote:
       'コミュニティのページとハンドルがなくなります。スライドとイベントのページは残ります。元に戻せません。',
-    deleteConfirm: [
-      '確認のため、このコミュニティのハンドル(',
-      ')を入力してください',
-    ],
+    deleteConfirm: {
+      before: '確認のため、このコミュニティのハンドル(',
+      after: ')を入力してください',
+    },
     deleteButton: '削除する',
     notices: {
       'admin-added': '管理者を足しました。',
@@ -58,7 +58,10 @@ const text = messages({
     delete: 'Delete community',
     deleteNote:
       'The community’s page and handle go away. Slides and event pages stay. This cannot be undone.',
-    deleteConfirm: ['To confirm, type this community’s handle (', ')'],
+    deleteConfirm: {
+      before: 'To confirm, type this community’s handle (',
+      after: ')',
+    },
     deleteButton: 'Delete',
     notices: {
       'admin-added': 'The admin was added.',

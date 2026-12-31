@@ -5,7 +5,7 @@ test('Given the deletion form before a handle is entered, When opening the page,
   const html = CommunityDeleteForm({
     action: '/community/delete',
     handle: 'slides',
-    label: ['Type the handle (', ')'],
+    label: { before: 'Type the handle (', after: ')' },
     submit: 'Delete',
   }).toString()
   expect(html).toContain('method="post"')

@@ -8,16 +8,16 @@ export function CommunityDeleteForm(props: {
   action: string
   handle: string
   /** What stands before and after the handle. */
-  label: readonly string[]
+  label: Readonly<{ before: string; after: string }>
   submit: string
 }) {
   const [typed, setTyped] = createSignal('')
   return (
     <form method="post" action={props.action}>
       <label for="community-delete-confirm">
-        {props.label[0]}
+        {props.label.before}
         <code>{props.handle}</code>
-        {props.label[1]}
+        {props.label.after}
       </label>
       <Input
         id="community-delete-confirm"
