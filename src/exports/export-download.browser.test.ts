@@ -87,9 +87,8 @@ test.each([
           expect.arrayContaining(['private', 'no-store']),
         )
         expect(response.headers()['x-service-stylesheet']).toMatch(/\.css$/)
-        expect(
-          await page.getByRole('heading', { name: title }).isVisible(),
-        ).toBe(true)
+        // The answer is there before the page that it brings, which is to be waited for.
+        await page.getByRole('heading', { name: title }).waitFor()
         expect(
           await page.locator('html').evaluate((el) => el.scrollWidth),
         ).toBe(375)
