@@ -5,8 +5,9 @@ import { fieldClass } from '../../../src/site/field'
 
 interface InputProps extends Omit<InputHTMLAttributes, 'className'> {
   className?: string
-  /** BarefootJS's types leave it out. */
+  /** The two that BarefootJS's types leave out. */
   autocapitalize?: 'none'
+  inputmode?: 'url'
 }
 
 /**

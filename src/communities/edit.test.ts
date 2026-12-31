@@ -190,7 +190,7 @@ describe('the editing page', () => {
       fullForm({ link: 'https://hono.connpass.com/' }),
     )
     expect(response.status).toBe(409)
-    expect(await flat(response)).toContain(
+    expect(withoutBfMarks(await flat(response))).toContain(
       'slide.community/@hono</a> がすでに使っています。',
     )
     expect(

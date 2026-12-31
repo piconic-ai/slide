@@ -139,6 +139,55 @@ test('Given a reader without JavaScript, when navigating from the community list
   }
 })
 
+test('F30-AC104: Given two links refused for different reasons, When the first is taken away and others are added and written, Then the page stays, the reason goes with its own link, a new field is ready to be written in, and what is in sight is what is sent', async () => {
+  const page = await open('/communities/new', 375)
+  try {
+    const field = (n: number) =>
+      page.getByRole('textbox', { name: `紐づけ用リンク ${n}`, exact: true })
+    const links = page.locator('input[name="link"]:visible')
+    const add = page.getByRole('button', { name: 'リンクを足す' })
+    const away = (n: number) =>
+      page.getByRole('button', { name: `紐づけ用リンク ${n} を外す` })
+    const posted = async () => {
+      const request = page.waitForRequest((sent) => sent.method() === 'POST')
+      await page.getByRole('textbox', { name: '名前' }).press('Enter')
+      return new URLSearchParams((await request).postData() ?? '')
+    }
+    await page.getByRole('textbox', { name: 'ハンドル' }).fill('third')
+    await page.getByRole('textbox', { name: '名前' }).fill('Third')
+    await field(1).fill('https://first.connpass.com/event/1/')
+    await add.click()
+    await page.keyboard.type('https://github.com/second')
+    await posted()
+    await page.locator('#community-link-1-error').waitFor()
+
+    await page.evaluate(() => (document.documentElement.dataset.stays = ''))
+    await away(1).click()
+    expect(await field(1).inputValue()).toBe('https://github.com/second')
+    expect(
+      await page.locator('.community-links .field-error').innerText(),
+    ).toMatch(/^GitHub は、リポジトリの URL/)
+    await field(1).fill('https://second.connpass.com/')
+    await add.click()
+    await page.keyboard.type('https://third.connpass.com/')
+    // As many as there may be, and one less again.
+    while (await add.isVisible()) await add.click()
+    expect(await links.count()).toBe(10)
+    await away(10).click()
+    expect([await links.count(), await add.isVisible()]).toEqual([9, true])
+    expect(
+      await page.evaluate(() => 'stays' in document.documentElement.dataset),
+    ).toBe(true)
+    expect((await posted()).getAll('link')).toEqual([
+      'https://second.connpass.com/',
+      'https://third.connpass.com/',
+      ...Array.from({ length: 7 }, () => ''),
+    ])
+  } finally {
+    await page.close()
+  }
+})
+
 const overflow = (): number =>
   document.documentElement.scrollWidth - document.documentElement.clientWidth
 
