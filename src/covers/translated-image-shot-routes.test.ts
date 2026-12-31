@@ -142,8 +142,7 @@ test('F50-AC239: Given a stand-in browser, When the flag is empty, missing or ON
   }
 })
 
-// Numbered English pages are intentionally 404 until the numbered-page design is decided (F50-AC185 second half is unmet); a later PR reverses this expectation.
-test('F50-AC247: Given a stand-in browser, When paths are malformed, escaped or numbered, Then neither capture nor translation starts', async () => {
+test('F50-AC247: Given a stand-in browser, When paths are malformed, escaped or name a page that cannot be, Then neither capture nor translation starts', async () => {
   const { id, get, browser, run } = await setup()
   // A language there are no translations into is no page of the service.
   expect((await get('fr/' + id + '.jpg')).status).toBe(404)
@@ -151,7 +150,7 @@ test('F50-AC247: Given a stand-in browser, When paths are malformed, escaped or 
     'en/bad.jpg',
     'en/' + id + '%2ejpg',
     'en//' + id + '.jpg',
-    ...['0', '01', '1', '200', '201', '%31'].map((n) => `en/${id}/${n}.jpg`),
+    ...['0', '01', '201', '%31', '1/2'].map((n) => `en/${id}/${n}.jpg`),
   ])
     await empty(await get(path), 404)
   expect(browser.opened).toBeUndefined()

@@ -17,7 +17,11 @@ test.each([
   [cover.replace('8123', '0123'), null],
   [`https://other.test${cover}`, null],
   [`https://author.test${cover}`, null],
-  [`/covers/${id}/1.jpg`, null],
+  // A page of slides, which an article shows (F50-AC296).
+  [`/covers/${id}/3.jpg`, `/covers/en/${id}/3.jpg`],
+  [`/covers/${id}/0.jpg`, null],
+  [`/covers/${id}/201.jpg`, null],
+  [`/covers/en/${id}/3.jpg`, null],
   [english, null],
   [cover + '?lang=en', null],
   [cover + '#1', null],
@@ -28,7 +32,7 @@ test.each([
   ['/covers/small/480/external-talk/7', null],
   [`/covers/small/480/${id}.jpg`, null],
 ] as const)(
-  'F50-AC238: Given source %j, When a cover is parsed, Then only a generated cover yields distinct translated paths',
+  'F50-AC238: Given source %j, When it is parsed, Then only a generated cover or page yields distinct translated paths',
   (src, expected) => {
     expect(translatedImagePath(src, 'en')).toBe(expected)
     expect(translatedImagePath(src, 'ja')).toBe(

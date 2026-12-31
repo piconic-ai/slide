@@ -10,12 +10,16 @@ import { choiceAllowsTranslation } from './translation-choice'
 import {
   parseTranslationStateDetail,
   READING_TRANSLATION_STATE_EVENT,
+  TRANSLATED_PAGE_EVENT,
   TRANSLATION_ORIGINAL_EVENT,
 } from './viewer-translation-events'
 
-/** The covers of slides in any list, but not a page that an article shows (F50-AC257). */
-const COVER =
-  ':is(.slide-face, .deck-cover) > img[data-cover]:not(.article-text *)'
+/**
+ * The covers of slides in any list, and the pages of other slides in an article that
+ * may be translated: a draft is not, nor what its author keeps as it is (F50-AC296).
+ */
+export const COVER =
+  ':is(.slide-face, .deck-cover) > img[data-cover]:not(.viewer-article:not([data-translates-pages]) *)'
 
 type Delay = { attempt: number; deadline: number }
 type Retry =
@@ -408,6 +412,10 @@ function layTranslatedImages(
         if (isComing(original)) return void requestAnimationFrame(cover)
         ;(original as ChildNode).after(layer)
         states.set(original, { ...slot, kind: 'ready', layer })
+        // The mark of the translation is the way back to what an article shows.
+        original
+          .closest('.viewer-article')
+          ?.dispatchEvent(new Event(TRANSLATED_PAGE_EVENT, { bubbles: true }))
       }
       // Give even a cached original a chance to paint before covering it.
       requestAnimationFrame(() => requestAnimationFrame(cover))

@@ -1,9 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { watchTranslatedImages } from './translated-image-client'
+import { COVER, watchTranslatedImages } from './translated-image-client'
 
 const cover = '/covers/12345678-1234-4123-8123-123456789abc.jpg'
-const selector =
-  ':is(.slide-face, .deck-cover) > img[data-cover]:not(.article-text *)'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -25,7 +23,7 @@ test('F50-AC224: Given a pending English image, When its original cover is hidde
     naturalWidth: 100,
     parentElement: { dataset: { loaded: '' } },
     after: vi.fn(),
-    matches: (query: string) => query === selector,
+    matches: (query: string) => query === COVER,
     closest: (query: string) =>
       query === '[hidden]' && ancestor.hidden ? ancestor : null,
     getAttribute(name: string) {

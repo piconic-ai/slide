@@ -3,6 +3,7 @@ import { isValidElement } from 'hono/jsx'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { watchArticleFrameTranslation } from '../src/articles/article-frame-translation-client'
 import type { watchViewerText } from '../src/share/viewer-text-translation-client'
+import { TRANSLATED_PAGE_EVENT } from '../src/share/viewer-translation-events'
 import type { NoticeText } from '../src/share/viewer-translation-notice'
 import { ViewerTranslation } from './ViewerTranslation'
 
@@ -70,7 +71,7 @@ function snapshot(candidates: NoticeText[] = ['article-frame']) {
   }
 }
 
-function mountViewer(candidates?: NoticeText[]) {
+function mountViewer(candidates?: NoticeText[], pictured = false) {
   const frame = Object.assign(new EventTarget(), {
     dataset: { origin: 'https://slides.example' },
     contentWindow: { postMessage: vi.fn() },
@@ -79,7 +80,10 @@ function mountViewer(candidates?: NoticeText[]) {
   })
   const viewer = Object.assign(new EventTarget(), {
     querySelector: (selector: string) =>
-      selector === 'iframe#deck[data-share]' ? frame : null,
+      selector === 'iframe#deck[data-share]' ||
+      (pictured && selector.includes('img[data-cover] + img'))
+        ? frame
+        : null,
   })
   vi.stubGlobal('window', new EventTarget())
   vi.stubGlobal(
@@ -101,7 +105,10 @@ function mountViewer(candidates?: NoticeText[]) {
   }))
   tree.props.ref({ closest: () => viewer })
   mount.mock.lastCall![0]()
+  const [button] = tree.children
   return {
+    press: () => isValidElement(button) && button.props.onClick(),
+    translatePage: () => viewer.dispatchEvent(new Event(TRANSLATED_PAGE_EVENT)),
     notice: frames.mock.lastCall![1].onNotice!,
     showText: () => text.mock.lastCall![1].choice.dispatch({ kind: 'shown' }),
     dispose,
@@ -173,6 +180,32 @@ test('F50-AC279: Given translated text and a translated frame, When the frame hi
       disabled: false,
       status: expect.stringContaining('Auto-translated from Japanese'),
     })
+  } finally {
+    viewer.dispose()
+  }
+})
+
+test('F50-AC296 F50-AC226: Given slides and words in the language of the reader, When only a page of other slides in the article is translated, Then the mark turns on, and leads back to the original', () => {
+  const viewer = mountViewer([])
+  try {
+    expect(snapshot([]).hidden).toBe(true)
+    viewer.translatePage()
+    const shown = { hidden: false, idle: undefined, disabled: false }
+    expect(snapshot([])).toMatchObject({ ...shown, pressed: true })
+    viewer.press()
+    expect(snapshot([])).toMatchObject({ ...shown, pressed: false })
+    viewer.press()
+    viewer.translatePage()
+    expect(snapshot([])).toMatchObject({ ...shown, pressed: true })
+  } finally {
+    viewer.dispose()
+  }
+})
+
+test('F50-AC296: Given a page of other slides that was translated before the mark is at work, When it is, Then the mark is on', () => {
+  const viewer = mountViewer([], true)
+  try {
+    expect(snapshot([])).toMatchObject({ hidden: false, pressed: true })
   } finally {
     viewer.dispose()
   }

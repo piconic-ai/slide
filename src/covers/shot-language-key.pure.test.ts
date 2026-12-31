@@ -2,9 +2,9 @@ import { expect, test } from 'vitest'
 import {
   parseTranslatedCoverUrl,
   readTranslatedImageShotMemo,
-  translatedCoverShotBudgetKey,
   translatedImageShotKey,
   translatedImageShotMemo,
+  translatedShotBudgetKey,
 } from './translated-image-shot'
 
 const id = '7ae11c67-633f-4f21-b2b1-80af84107428'
@@ -43,9 +43,10 @@ test('Given a Japanese internal URL, When its language or spelling is invalid, T
 
 test('F50-AC246: Given mixed case IDs, When requesting both languages, Then each has one distinct allowance key', () => {
   for (const language of ['ja', 'en'] as const) {
-    const key = translatedCoverShotBudgetKey(id, language)
+    const key = translatedShotBudgetKey(cover, language)
     expect(key).toBe(`translated-cover-shots:${id}:${language}`)
-    expect(translatedCoverShotBudgetKey(id.toUpperCase(), language)).toBe(key)
+    const upper = { ...cover, deploymentId: id.toUpperCase() }
+    expect(translatedShotBudgetKey(upper, language)).toBe(key)
   }
 })
 

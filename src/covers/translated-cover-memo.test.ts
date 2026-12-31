@@ -9,7 +9,7 @@ import {
 } from '../publication/test-support'
 import { getPlatformProxy } from '../test-platform'
 import { setup } from './test-translated-cover-cache'
-import { translatedCoverShotBudgetKey } from './translated-image-shot'
+import { translatedShotBudgetKey } from './translated-image-shot'
 import { takeTranslatedCoverShot } from './translated-image-shot-routes'
 import { pageShotBudgetKey } from './shot'
 import * as shots from './translated-shot-routes'
@@ -74,9 +74,11 @@ test('F50-AC246: Given an exhausted English cover allowance, When originals are 
   browser.evaluate = (await setup(other, TEST_ORIGIN, ports)).browser.evaluate
   expect((await get('en/' + other + '.jpg')).status).toBe(200)
   expect(pageLimit.mock.calls).toEqual([[{ key: pageShotBudgetKey(id) }]])
+  const budget = (deploymentId: string) =>
+    translatedShotBudgetKey({ kind: 'cover', deploymentId }, 'en')
   expect(limit.mock.calls).toEqual([
-    [{ key: translatedCoverShotBudgetKey(id, 'en') }],
-    [{ key: translatedCoverShotBudgetKey(other, 'en') }],
+    [{ key: budget(id) }],
+    [{ key: budget(other) }],
   ])
 })
 

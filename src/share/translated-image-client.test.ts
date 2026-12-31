@@ -1,15 +1,14 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { watchTranslatedImages } from './translated-image-client'
+import { COVER, watchTranslatedImages } from './translated-image-client'
 import type { TranslationChoice } from './translation-choice'
 import {
   READING_TRANSLATION_STATE_EVENT,
+  TRANSLATED_PAGE_EVENT,
   TRANSLATION_ORIGINAL_EVENT,
 } from './viewer-translation-events'
 
 const cover = '/covers/12345678-1234-4123-8123-123456789abc.jpg'
 const english = cover.replace('/covers/', '/covers/en/')
-const selector =
-  ':is(.slide-face, .deck-cover) > img[data-cover]:not(.article-text *)'
 const flush = () => vi.advanceTimersByTimeAsync(0)
 
 function card(role = 'cover') {
@@ -20,9 +19,11 @@ function card(role = 'cover') {
     naturalWidth: 100,
     top: 0,
     parentElement: { dataset: { loaded: '' } },
+    /** The article it stands in. */
+    article: null as EventTarget | null,
     after: vi.fn(),
-    matches: (query: string) => role === 'cover' && query === selector,
-    closest: (): unknown => null,
+    matches: (query: string) => role === 'cover' && query === COVER,
+    closest: (_query: string): unknown => null,
     getAttribute(name: string) {
       return name === 'src' ? this.src : null
     },
@@ -60,7 +61,12 @@ function setup() {
           .filter((item) => item.matches(query))
           .map((item) =>
             Object.assign(item, {
-              closest: () => (part.hidden ? part : null),
+              closest: (query: string) =>
+                query === '[hidden]'
+                  ? part.hidden
+                    ? part
+                    : null
+                  : item.article,
             }),
           ),
       ),
@@ -260,6 +266,30 @@ test.each(['asked for', 'read'])(
     expect(v.pictures[0].remove).not.toHaveBeenCalled()
   },
 )
+
+test('F50-AC296: Given a cover in a list and a page of other slides in an article, When both are translated, Then only the page tells the viewer, whose mark leads back', async () => {
+  const v = setup()
+  const article = new EventTarget()
+  const told = vi.fn()
+  article.addEventListener(TRANSLATED_PAGE_EVENT, told)
+  const page = Object.assign(card(), {
+    article,
+    src: cover.replace('1234', '5678').replace('.jpg', '/3.jpg'),
+  })
+  v.all.cards.push(page)
+  v.start()
+  await flush()
+  expect(v.send.mock.calls.map(([asked]) => asked)).toEqual([
+    english,
+    page.src.replace('/covers/', '/covers/en/'),
+  ])
+  expect(told).not.toHaveBeenCalled()
+  v.frame()
+  v.frame()
+  expect(v.first.after).toHaveBeenCalledOnce()
+  expect(page.after).toHaveBeenCalledOnce()
+  expect(told).toHaveBeenCalledOnce()
+})
 
 test('F50-AC254: Given lists under the slides, When the reader turns the slides to their own words and back, Then the covers follow', async () => {
   const v = setup()

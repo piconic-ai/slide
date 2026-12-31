@@ -79,7 +79,7 @@ const small = (id: string, width = '480') =>
     params: { width, language: 'en', file: `${id}.webp` },
   })
 const whole = (id: string) =>
-  routeOf('GET /covers/en/:rest', { params: { rest: `${id}.jpg` } })
+  routeOf('GET /covers/en/*', { params: { '*': `${id}.jpg` } })
 const picture = () =>
   new Response(slide, { headers: { 'Content-Type': 'image/jpeg' } })
 

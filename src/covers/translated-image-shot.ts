@@ -52,23 +52,23 @@ export async function translatedImageShotKey(
   }
 }
 
-export function translatedCoverShotBudgetKey(
-  deploymentId: string,
-  language: Lang,
-): string {
-  return `translated-cover-shots:${deploymentId.toLowerCase()}:${language}`
-}
+/** Covers and pages are counted apart, and each language of a deployment too. */
+export const translatedShotBudgetKey = (target: ShotTarget, language: Lang) =>
+  `translated-${target.kind}-shots:${target.deploymentId.toLowerCase()}:${language}`
 
-type Cover = Extract<ShotTarget, { kind: 'cover' }>
 type Key = Awaited<ReturnType<typeof translatedImageShotKey>>
 
 export async function parseTranslatedCoverUrl(
   url: string,
-): Promise<{ target: Cover; key: Key } | null> {
-  const [, language, id] = /\/([^/]+)\/cover\/[^/]+\/([^/]+)\//.exec(url) ?? []
-  if (!isLang(language) || !id) return null
-  const parsed = parseCoverFile(`${id}.jpg`)
-  if (parsed?.kind !== 'cover') return null
+): Promise<{ target: ShotTarget; key: Key } | null> {
+  const [, language, kind, id = '', page] =
+    /\/([^/]+)\/(cover|page)\/[^/]+\/([^/]+)\/([^/]+)\//.exec(url) ?? []
+  if (!isLang(language)) return null
+  const parsed =
+    kind === 'page'
+      ? parsePageFile(id, `${page}.jpg`)
+      : parseCoverFile(`${id}.jpg`)
+  if (!parsed) return null
   const target = { ...parsed, deploymentId: parsed.deploymentId.toLowerCase() }
   const key = await translatedImageShotKey(target, language)
   return key.url === url ? { target, key } : null

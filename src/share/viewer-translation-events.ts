@@ -6,6 +6,8 @@ import type {
 
 export const TRANSLATION_SHOWN_EVENT = 'viewer-translation-shown'
 export const TRANSLATION_ORIGINAL_EVENT = 'viewer-translation-original'
+/** A page of other slides in the article is in the reader's language (F50-AC296). */
+export const TRANSLATED_PAGE_EVENT = 'viewer-translated-page'
 export const READING_TRANSLATION_SYNC_EVENT = 'reading-translation-sync'
 export const READING_TRANSLATION_STATE_EVENT = 'reading-translation-state'
 export const READING_TRANSLATION_REQUEST_EVENT = 'reading-translation-request'
