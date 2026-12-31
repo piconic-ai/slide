@@ -20,6 +20,8 @@ export function SiteHeader(props: {
   account?: 'shown' | 'none'
   /** The way to /upload, which its own page and the viewer do without. */
   upload?: 'shown' | 'none'
+  /** The way back to the words that the page came from, where it may be translated. */
+  words?: Child
   children?: Child
 }) {
   const t = accountText[props.lang]
@@ -30,6 +32,13 @@ export function SiteHeader(props: {
         <a className="brand" href={routeOf('GET /')} aria-label={SERVICE_NAME}>
           {logo}
         </a>
+      </div>
+      {/* The router looks for the same regions on every page. */}
+      <div
+        className="words"
+        bf-region={props.routed === false ? undefined : 'words'}
+      >
+        {props.words}
       </div>
       <LanguageMenu lang={props.lang} url={props.url} routed={props.routed} />
       {props.account !== 'none' && props.upload !== 'none' && (

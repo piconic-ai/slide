@@ -304,14 +304,6 @@ test('F50-AC134 F50-AC135 F50-AC292: Given mixed sources and titles, When the pr
         : {},
     )
   }
-  const notices = DomUtils.findAll(
-    (el) => 'data-viewer-translation' in el.attribs,
-    page,
-  )
-  expect(notices).toHaveLength(1)
-  expect(DomUtils.nextElementSibling(notices[0])?.attribs).toHaveProperty(
-    'data-list-panel',
-  )
 })
 
 test.each(['missing', 'invalid', 'stopped', 'same language'])(

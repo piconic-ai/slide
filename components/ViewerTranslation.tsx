@@ -25,6 +25,7 @@ import { isNewsAt, keepTold } from '../src/share/translation-told-client'
 import { watchViewerText } from '../src/share/viewer-text-translation-client'
 import { watchViewerTranslation } from '../src/share/viewer-translation-client'
 import { parseKeptPages } from '../src/share/kept-slides'
+import { TRANSLATE_MARK } from '../src/site/translate-mark'
 import { createTranslationSource } from '../src/share/viewer-translation-source-client'
 import {
   parseTranslationRequestDetail,
@@ -373,19 +374,8 @@ export function ViewerTranslation(props: {
         disabled={mark() === 'place'}
         onClick={turn}
       >
-        <svg
-          viewBox="-1 -1 26 26"
-          width="28"
-          height="28"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.4"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="m5 8 6 6 M4 14l6-6 2-3 M2 5h12 M7 2h1" />
-          <path d="m22 22-5-10-5 10 M14 18h6" />
+        <svg viewBox="-1 -1 26 26" width="28" height="28" aria-hidden="true">
+          <path d={TRANSLATE_MARK} />
         </svg>
       </Toggle>
       <span

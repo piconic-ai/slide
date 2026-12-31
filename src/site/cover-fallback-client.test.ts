@@ -141,7 +141,7 @@ test('F03-AC292: Given a slide whose mark is waited at, When its cover has come,
   stop()
 })
 
-test('F50-AC254, F03-AC292: Given a cover that is there, When the original takes its place, Then it does not come forward again, even where the browser speaks of its mark as if it were seen', async () => {
+test('F50-AC303, F03-AC292: Given a cover that is there, When the original takes its place, Then it does not come forward again, even where the browser speaks of its mark as if it were seen', async () => {
   const image = Object.assign(waiting(), { naturalWidth: 20, complete: true })
   const { mount, send } = documentWith(image)
   const stop = mount()

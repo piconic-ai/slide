@@ -1,6 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import { CompactDeckCard } from '@/components/CompactDeckCard'
-import { ListTitleTranslation } from '@/components/ListTitleTranslation'
+import { ListTitles } from '@/components/ListTitles'
 import type { CommunityTitleTranslation } from '../share/list-title-translation'
 import { compactDeckOf } from '../site/compact-deck-page'
 import type { Lang } from '../site/i18n'
@@ -19,9 +19,7 @@ export function externalDocumentRelatedSection(
       <div class="viewer-talks-head">
         <h2>{lang === 'ja' ? '関連スライド' : 'Related slides'}</h2>
       </div>
-      {translation && (
-        <ListTitleTranslation target={lang} {...translation.caps} />
-      )}
+      {translation && <ListTitles target={lang} {...translation.caps} />}
       <ul class="deck-grid deck-grid-4">
         {related.decks.map((talk) => (
           <CompactDeckCard

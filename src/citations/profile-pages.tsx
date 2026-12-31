@@ -14,7 +14,7 @@ import {
   type CitationList,
 } from '../share/path'
 import { DeckCover } from '@/components/DeckCover'
-import { ListTitleTranslation } from '@/components/ListTitleTranslation'
+import { ListTitles } from '@/components/ListTitles'
 import { messages, type Lang } from '../site/i18n'
 import type { PairRow } from './pair-store'
 
@@ -153,7 +153,7 @@ export function citationListBody(
   return (
     <>
       {list.translation && (
-        <ListTitleTranslation target={lang} {...list.translation.caps} />
+        <ListTitles target={lang} {...list.translation.caps} />
       )}
       {list.rows.length ? (
         <ul class="citation-list">

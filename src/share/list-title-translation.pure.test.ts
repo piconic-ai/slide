@@ -122,7 +122,7 @@ test.each(['cites', 'cited-by'])(
   },
 )
 
-test('F50-AC154: Given repeated citation pairs and ineligible counterparts, When selecting for English, Then only the permitted counterpart title is used', () => {
+test('F50-AC304: Given repeated citation pairs and ineligible counterparts, When selecting for English, Then only the permitted counterpart title is used', () => {
   const pair = { ...deck, ownTitle: '本人', ownSlug: 'mine' }
   const candidates = communityTitleCandidates(
     [

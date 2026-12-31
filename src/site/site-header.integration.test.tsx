@@ -10,6 +10,8 @@ const brand =
   '<header class="site-header"><div class="brand-room"><a class="brand" href="/" aria-label="slide.community">' +
   LOGO_SVG +
   '</a></div>'
+/** The place of the switch of words, on every page. */
+const words = '<div class="words" bf-region="words"></div>'
 
 const url = new URL('https://example.test/')
 
@@ -92,8 +94,27 @@ test.each(cases)(
     const markup = withoutBfMarks(String(node))
     expect(markup.match(language)).not.toBeNull()
     expect(markup.replace(language, '').replace(account, 'ACCOUNT')).toBe(
-      brand + tail,
+      brand + words + tail,
     )
+  },
+)
+
+test.each([
+  ['ja', '自動翻訳'],
+  ['en', 'Automatic translation'],
+] as const)(
+  'F50-AC302: Given the %s header of a page that may be translated, When rendered, Then the switch stands before the languages, pressed',
+  (lang, name) => {
+    const page = new URL('/@owner?page=2', url)
+    const markup = withoutBfMarks(
+      String(serviceHeader(lang, page, { translates: true })),
+    )
+    const [before] = markup.split('<div class="language"')
+    expect(before).toMatch(
+      /<div class="words" bf-region="words"><button[^>]*>.*<\/button><\/div>$/s,
+    )
+    for (const said of [`aria-label="${name}"`, 'aria-pressed="true"'])
+      expect(before).toContain(said)
   },
 )
 

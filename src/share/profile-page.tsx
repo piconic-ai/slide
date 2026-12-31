@@ -2,7 +2,7 @@
 import { EmptyState } from '@/components/EmptyState'
 import { messages, type Lang } from '../site/i18n'
 import { SlideCard } from '@/components/SlideCard'
-import { ListTitleTranslation } from '@/components/ListTitleTranslation'
+import { ListTitles } from '@/components/ListTitles'
 import {
   listTitleRequest,
   type CommunityTitleTranslation,
@@ -121,7 +121,7 @@ function profileSlides(
   return (
     <>
       {caps && cards.some((card) => card.translation) && (
-        <ListTitleTranslation target={lang} {...caps} />
+        <ListTitles target={lang} {...caps} />
       )}
       <div data-list-panel="">
         <ul class="slide-list" aria-label={profileTabName('slides', lang)}>

@@ -456,6 +456,30 @@ export const pageStyle = html`<style>
     stroke-linecap: round;
     stroke-linejoin: round;
   }
+  /* The way back to the words that a page came from (F50-AC302). It is seen as soon as
+     any of the page is in the language of its reader, and stays once it was pressed.
+     What stands beside it does not move for it. */
+  .site-header .words {
+    flex: none;
+  }
+  body:not(
+      :has(
+        main
+          :is(
+            [data-title-translated],
+            img[data-cover]:is([src*='/ja/'], [src*='/en/']):not([src^='http']),
+            img[data-cover] + img:not([data-preview-image])
+          )
+      )
+    )
+    .words-switch:not([data-was-pressed]) {
+    display: none;
+  }
+  @media (scripting: none) {
+    .site-header .words {
+      display: none;
+    }
+  }
   .site-header .to-upload {
     flex: none;
   }
@@ -510,6 +534,9 @@ export const pageStyle = html`<style>
     .site-header .brand {
       width: 44px;
       overflow: hidden;
+    }
+    .site-header .words {
+      margin-right: 1px;
     }
     .site-header .language summary {
       width: 44px;
@@ -1533,32 +1560,6 @@ export const pageStyle = html`<style>
   }
   .deck-card[data-translation-slug] .deck-name {
     height: 3em;
-  }
-  :is(
-      .published,
-      .community-page,
-      .followed-communities,
-      .home-slides,
-      .gathering,
-      .citations-list
-    )
-    [data-viewer-translation]
-    .viewer-notice {
-    flex-wrap: wrap;
-  }
-  :is(
-      .published,
-      .community-page,
-      .followed-communities,
-      .home-slides,
-      .gathering,
-      .citations-list
-    )
-    [data-viewer-translation]
-    .viewer-notice
-    p
-    span {
-    white-space: normal;
   }
   .deck-card .card-meta {
     overflow-wrap: anywhere;

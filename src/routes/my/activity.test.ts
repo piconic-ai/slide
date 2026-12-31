@@ -117,7 +117,9 @@ test('F54-AC2, F54-AC5, F54-AC21: Given two readers with notes, When one opens t
     now: noon(21),
   })
   const pressed = (html: string) =>
-    [...html.matchAll(/<button[^>]* aria-pressed="(\w+)"/g)].map(([, is]) => is)
+    [
+      ...html.split('<main')[1]!.matchAll(/<button[^>]* aria-pressed="(\w+)"/g),
+    ].map(([, is]) => is)
   expect(pressed(await page('?kind=notes'))).toEqual(['true', 'false'])
 })
 

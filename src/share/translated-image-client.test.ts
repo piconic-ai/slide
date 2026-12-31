@@ -295,7 +295,7 @@ test('F50-AC296: Given a cover in a list and a page of other slides in an articl
   expect(told).toHaveBeenCalledOnce()
 })
 
-test('F50-AC254: Given lists under the slides, When the reader turns the slides to their own words and back, Then the covers follow', async () => {
+test('F50-AC303: Given lists under the slides, When the reader turns the slides to their own words and back, Then the covers follow', async () => {
   const v = setup()
   const shown = async () => {
     v.refresh()
@@ -524,7 +524,7 @@ test.each(['success', 'failure'])(
 )
 
 test.each([true, false])(
-  'F50-AC254: Given translated covers, When the original event arrives while another part is shown (%s), Then every part and later cards stay original',
+  'F50-AC303: Given translated covers, When the original event arrives while another part is shown (%s), Then every part and later cards stay original',
   async (following) => {
     const v = setup()
     v.start()
@@ -547,7 +547,7 @@ test.each([true, false])(
   },
 )
 
-test('F50-AC300, F50-AC254: Given covers that came in the language of the reader, When the original is chosen, Then those there, one added later and one named anew are all in their own words, until the translation is chosen again and they are as they came', async () => {
+test('F50-AC300, F50-AC303: Given covers that came in the language of the reader, When the original is chosen, Then those there, one added later and one named anew are all in their own words, until the translation is chosen again and they are as they came', async () => {
   const v = setup()
   const sources =
     '/covers/small/480/en/a.webp 480w, /covers/small/960/en/a.webp 960w'

@@ -1,3 +1,4 @@
+import { READING_TRANSLATION_STATE_EVENT } from './viewer-translation-events'
 import { drizzle } from 'drizzle-orm/d1'
 import type { Page } from 'playwright'
 import { beforeAll, expect, test } from 'vitest'
@@ -19,7 +20,6 @@ const { db, seedSlides, withReader } = await readingTranslationTests(
 const url = TEST_ORIGIN + '/@owner?lang='
 const endpoint = '**/api/public/translations/titles'
 const cards = '.published .slide-list > li'
-const notice = '.published [data-viewer-translation] .viewer-notice'
 const count = 48
 const HEIGHT = 844
 const title = (n: number) =>
@@ -106,7 +106,7 @@ const wrong = (page: Page) =>
 const restored = [...originals, '123'].map((name) => [name, name])
 
 for (const width of [390, 1280]) {
-  test(`F21-AC71 F50-AC134 F50-AC136 F50-AC137 F50-AC140 F50-AC141 F50-AC292: Given a ${width}px profile whose covers do not load, When its titles come near and the reader then chooses the originals, Then the words and the names of the covers change together, there to read in every frame, each asked for once, and all come back`, () =>
+  test(`F21-AC71 F50-AC134 F50-AC136 F50-AC137 F50-AC303 F50-AC292: Given a ${width}px profile whose covers do not load, When its titles come near and the reader then chooses the originals, Then the words and the names of the covers change together, there to read in every frame, each asked for once, and all come back`, () =>
     withReader('start', async (page, model) => {
       await page.setViewportSize({ width, height: HEIGHT })
       await page.addInitScript(watchCovers, cards)
@@ -142,12 +142,6 @@ for (const width of [390, 1280]) {
       await expect
         .poll(async () => (await pairs(page)).slice(0, seen))
         .toEqual(translated)
-      const button = page.getByRole('button', { name: 'Show original' })
-      await button.waitFor()
-      expect(await page.locator(notice).count()).toBe(1)
-      expect(await page.locator(notice).innerText()).toContain(
-        'Auto-translated',
-      )
       expect(await page.title()).toBe(tab)
       expect(await positions(page)).toEqual(before)
       // Those within a screen of what is seen, and no others. A title is due once its
@@ -163,9 +157,16 @@ for (const width of [390, 1280]) {
       expect(await wrong(page)).toEqual([])
 
       await scroll(page, 0)
-      await button.click()
+      await page
+        .locator('main')
+        .evaluate(
+          (main, type) =>
+            main.dispatchEvent(
+              new CustomEvent(type, { detail: { kind: 'original' } }),
+            ),
+          READING_TRANSLATION_STATE_EVENT,
+        )
       await expect.poll(() => pairs(page)).toEqual(restored)
-      expect(await button.count()).toBe(0)
       expect(await positions(page)).toEqual(before)
       const total = asked.length
       await scroll(page, before[Math.floor(count / 2)][1])
@@ -185,7 +186,6 @@ test.each(['same language', 'author opt-out'])(
         await openProfile(page, stopped ? 'en' : 'ja')
         await scroll(page, (await positions(page))[count - 1][1])
         expect(await pairs(page)).toEqual(restored)
-        expect(await page.locator(notice).count()).toBe(0)
         expect(
           posts.requests.filter((r) => r.url().endsWith('/titles')),
         ).toHaveLength(0)
@@ -217,5 +217,4 @@ test('F50-AC292: Given titles that are asked for, When that fails, Then every or
     await scroll(page, 1)
     expect(await pairs(page)).toEqual(restored)
     expect(await wrong(page)).toEqual([])
-    expect(await page.locator(notice).isVisible()).toBe(false)
   }))

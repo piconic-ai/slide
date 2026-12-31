@@ -1,3 +1,4 @@
+import { READING_TRANSLATION_STATE_EVENT } from '../share/viewer-translation-events'
 import { drizzle } from 'drizzle-orm/d1'
 import type { Page } from 'playwright'
 import { beforeAll, expect, test } from 'vitest'
@@ -85,7 +86,7 @@ async function openWithoutCovers(page: Page) {
 }
 
 for (const width of [390, 1280]) {
-  test(`F50-AC272 F50-AC293 F50-AC292: Given two authors at ${width}px, When their titles are translated and the reader chooses originals, Then each was asked for once, and one notice controls both cards without moving either`, () =>
+  test(`F50-AC303 F50-AC293 F50-AC292: Given two authors at ${width}px, When their titles are translated and the reader chooses originals, Then each was asked for once, and the page switches both cards without moving either`, () =>
     withReader('start', async (page, model, posts) => {
       await page.setViewportSize({ width, height: 844 })
       model.open()
@@ -106,8 +107,6 @@ for (const width of [390, 1280]) {
       const before = await positions(page)
       const originals = talks.map(({ title }) => [title, title])
       expect(await pairs(page)).toEqual(originals)
-      const button = page.getByRole('button', { name: 'Show original' })
-      expect(await button.count()).toBe(0)
       // A later update could hide that the words of a cover changed before its name.
       const titles = page.locator(cards).locator('.deck-cover-name')
       await titles.evaluateAll((nodes) => {
@@ -124,7 +123,6 @@ for (const width of [390, 1280]) {
         }
       })
       gate.resolve()
-      await button.waitFor()
       const translated = [1, 2].map((n) => [english(n), english(n)])
       await expect.poll(() => pairs(page)).toEqual(translated)
       expect(
@@ -134,13 +132,17 @@ for (const width of [390, 1280]) {
           ),
         ),
       ).toEqual(translated)
-      const notice = page.locator('.community-page [data-viewer-translation]')
-      expect(await notice.count()).toBe(1)
-      expect(await notice.innerText()).toContain('Auto-translated')
       expect(await positions(page)).toEqual(before)
-      await button.click()
+      await page
+        .locator('main')
+        .evaluate(
+          (main, type) =>
+            main.dispatchEvent(
+              new CustomEvent(type, { detail: { kind: 'original' } }),
+            ),
+          READING_TRANSLATION_STATE_EVENT,
+        )
       await expect.poll(() => pairs(page)).toEqual(originals)
-      expect(await button.count()).toBe(0)
       expect(await positions(page)).toEqual(before)
       expect(asked()).toEqual(talks)
     }))

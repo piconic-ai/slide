@@ -66,7 +66,7 @@ function monitor(original: Locator) {
   })
 }
 
-test('F50-AC252 F50-AC253 F50-AC254 F50-AC295: Given covers on a poster and in the list of new slides, with titles in Japanese, When English arrives and Show original is clicked, Then each cover stays in place, and the Japanese page asks for none of them', async () => {
+test('F50-AC253 F50-AC295 F50-AC300 F50-AC302 F50-AC303: Given covers on a poster and in the list of new slides, with titles in Japanese, When English arrives and the switch that comes with it is pressed, Then each cover stays in place, and the Japanese page asks for none of them', async () => {
   const platform = await getPlatformProxy<Env>({ persist: false })
   const env = testEnv(platform.env)
   Object.assign(env, {
@@ -145,8 +145,6 @@ test('F50-AC252 F50-AC253 F50-AC254 F50-AC295: Given covers on a poster and in t
 
     await page.goto(TEST_ORIGIN + '/?lang=en')
     await stylesApplied(page)
-    const restore = page.getByRole('button', { name: 'Show original' })
-    await restore.waitFor()
     const english = path.replace('/480/', '/480/en/')
     const gatheredEnglish = gathered.replace('/480/', '/480/en/')
     // The initial fetch and the Image load can request the same URL twice.
@@ -163,6 +161,7 @@ test('F50-AC252 F50-AC253 F50-AC254 F50-AC295: Given covers on a poster and in t
     const before = await original.screenshot()
     expect(await layer.count()).toBe(0)
     expect(await overPoster.count()).toBe(0)
+    const turn = page.getByRole('button', { name: 'Automatic translation' })
     gate.resolve()
     await layer.waitFor()
     await overPoster.waitFor()
@@ -171,12 +170,21 @@ test('F50-AC252 F50-AC253 F50-AC254 F50-AC295: Given covers on a poster and in t
     expect(await overPoster.boundingBox()).toEqual(place)
     expect(await poster.boundingBox()).toEqual(place)
     expect(await original.screenshot()).not.toEqual(before)
-    await restore.click()
+    await turn.click()
     await layer.waitFor({ state: 'detached' })
     await overPoster.waitFor({ state: 'detached' })
     expect(await original.screenshot()).toEqual(before)
     expect(await watch.evaluate((stop) => stop())).toBe(true)
     expect(japanese).toHaveLength(1)
+    // Pressed again, it stays under the finger while nothing is translated yet.
+    await turn.click()
+    expect(
+      await turn.evaluate(
+        (button) =>
+          button === document.activeElement && button.checkVisibility(),
+      ),
+    ).toBe(true)
+    await layer.waitFor()
   } finally {
     gate.resolve()
     await browser.close()

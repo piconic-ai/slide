@@ -44,7 +44,7 @@ function setup(tops: number[]) {
       return key === 'hidden' && this.hidden
     },
     parentElement: {},
-    querySelectorAll: () => cards,
+    querySelectorAll: () => cards.filter((card) => card.connected),
     contains: (card: (typeof cards)[number]) => card.connected,
   }
   const screen = Object.assign(new EventTarget(), { innerHeight: 800 })
@@ -96,11 +96,16 @@ function setup(tops: number[]) {
   vi.stubGlobal('fetch', send)
   const choice = createTranslationChoice()
   const onShown = vi.fn()
+  const page = new EventTarget()
+  const state = (kind: string) =>
+    page.dispatchEvent(
+      new CustomEvent(READING_TRANSLATION_STATE_EVENT, { detail: { kind } }),
+    )
   const start = (timeline = false) =>
     watchListTitleTranslation(grid as unknown as Element, {
       mode: timeline ? 'timeline' : 'list',
       choice,
-      onShown,
+      page: page as unknown as Element,
       target: 'en',
       caps: { maxSentences: 200, maxSentenceChars: 2000, maxTotalChars: 10000 },
     })
@@ -121,6 +126,7 @@ function setup(tops: number[]) {
     signal: (index = 0) => send.mock.calls[index][1].signal!,
     choice,
     onShown,
+    state,
     start,
     send,
     replies,
@@ -158,6 +164,7 @@ function viewerList(tops: number[], original = false) {
       state('original'),
     )
   const stop = watchListTitleTranslation(viewer as unknown as Element, {
+    page: viewer as unknown as Element,
     mode: { kind: 'viewer', notice: {} as Element },
     choice: view.choice,
     onShown: view.onShown,
@@ -261,7 +268,7 @@ test('F50-AC162: Given translated and pending titles, When the viewer chooses or
   view.stop()
 })
 
-test('F50-AC151 F50-AC153 F50-AC292: Given a timeline with no initial candidates, When cards arrive, Then only eligible titles are posted once', async () => {
+test('F50-AC151 F50-AC303 F50-AC292: Given a timeline with no initial candidates, When cards arrive, Then only eligible titles are posted once', async () => {
   const view = setup([])
   view.start(true)
   const titles = ['星', 'Stars', '  ', '星'.repeat(2001), '月']
@@ -307,7 +314,7 @@ function timeline() {
 }
 
 test.each(['refusal', 'failure'])(
-  'F50-AC153: Given a %s, When the reader returns to the tab, Then the original remains without another request',
+  'F50-AC303: Given a %s, When the reader returns to the tab, Then the original remains without another request',
   async (result) => {
     const view = timeline()
     await view.finish(result === 'refusal' ? [{ translated: false }] : [])
@@ -320,7 +327,7 @@ test.each(['refusal', 'failure'])(
 )
 
 test.each(['before', 'after'])(
-  'F50-AC153: Given a pending title, When the reader returns %s the reply, Then only the open panel shows the translation without resending',
+  'F50-AC303: Given a pending title, When the reader returns %s the reply, Then only the open panel shows the translation without resending',
   async (order) => {
     const view = timeline()
     view.open('following')
@@ -337,17 +344,17 @@ test.each(['before', 'after'])(
   },
 )
 
-test('F50-AC153: Given a gap between open panels, When a panel reopens, Then translation resumes and the original choice still works', async () => {
+test('F50-AC303: Given a gap between open panels, When a panel reopens, Then translation resumes and the original choice still works', async () => {
   const view = timeline()
   view.open(null)
   await view.finish([success])
   view.open('all')
   expect(view.card.read()).toEqual(['<Stars>', '<Stars>'])
-  view.choice.dispatch({ kind: 'original' })
+  view.state('original')
   expect(view.card.read()).toEqual([view.card.title, view.card.title])
 })
 
-test('F50-AC153: Given a pending title in a hidden tab, When the page is hidden and restored, Then the interrupted title is retried on return', async () => {
+test('F50-AC303: Given a pending title in a hidden tab, When the page is hidden and restored, Then the interrupted title is retried on return', async () => {
   const view = timeline()
   view.open('following')
   view.hide()
@@ -361,7 +368,7 @@ test('F50-AC153: Given a pending title in a hidden tab, When the page is hidden 
 })
 
 test.each(['author', 'slug', 'title'])(
-  'F50-AC151 F50-AC153: Given a saved translation, When the %s changes, Then the card requests its own translation',
+  'F50-AC151 F50-AC303: Given a saved translation, When the %s changes, Then the card requests its own translation',
   async (field) => {
     const view = timeline()
     await view.finish([success])
@@ -398,7 +405,7 @@ test('F50-AC151: Given an ineligible title, When unrelated children change, Then
   expect(view.body().items[0].title).toBe('月')
 })
 
-test('F50-AC153: Given a queued title, When tabs switch before sending and back after translation, Then only the open panel sends and revisiting reuses its translation', async () => {
+test('F50-AC303: Given a queued title, When tabs switch before sending and back after translation, Then only the open panel sends and revisiting reuses its translation', async () => {
   const view = setup([20])
   const following = cardAt(20, 1)
   const other = { ...view.grid, querySelectorAll: () => [following] }
@@ -423,7 +430,7 @@ test('F50-AC153: Given a queued title, When tabs switch before sending and back 
   chooseFollowing(true)
   expect(following.read()).toEqual(['<Stars>', '<Stars>'])
   expect(view.send).toHaveBeenCalledTimes(2)
-  view.choice.dispatch({ kind: 'original' })
+  view.state('original')
   chooseFollowing(false)
   expect(following.read()).toEqual(['星 1', '星 1'])
   expect(view.cards[0].read()).toEqual(['星 0', '星 0'])
@@ -444,7 +451,7 @@ test('F50-AC137: Given a regular card with a loaded cover, When translated and r
   vi.advanceTimersByTime(0)
   await view.finish([success])
   expect(card.read()).toEqual(['<Stars>', '<Stars>'])
-  view.choice.dispatch({ kind: 'original' })
+  view.state('original')
   expect(card.read()).toEqual([card.title, card.title])
 })
 
@@ -508,19 +515,18 @@ test('F50-AC136: Given distant cards, When resizing and scrolling bring them nea
   expect(view.body().items).toHaveLength(3)
 })
 
-test('F50-AC137 F50-AC140 F50-AC292: Given a nearby card, When translation is requested, Then both titles show the original until the reply replaces them', async () => {
+test('F50-AC137 F50-AC303 F50-AC292: Given a nearby card, When translation is requested, Then both titles show the original until the reply replaces them', async () => {
   const view = setup([20])
   const [card] = view.cards
   view.start()
   vi.advanceTimersByTime(0)
   expect(card.read()).toEqual([card.title, card.title])
   expect(view.choice.read().kind).toBe('auto-unseen')
-  expect(view.onShown).not.toHaveBeenCalled()
+  expect(card.dataset).not.toHaveProperty('titleTranslated')
   await view.finish([success])
   expect(card.read()).toEqual(['<Stars>', '<Stars>'])
   expect(card.extra.data).toBe('marker')
-  expect(view.choice.read().kind).toBe('auto-seen')
-  expect(view.onShown).toHaveBeenCalledWith(true)
+  expect(card.dataset).toHaveProperty('titleTranslated', '')
 })
 
 test('F50-AC136 F50-AC292: Given a card that leaves before sending, When it returns, Then the original is visible and the title is requested once', () => {
@@ -575,7 +581,7 @@ test('F50-AC292: Given a refusal and a changed title, When results arrive, Then 
   expect(last.read()).toEqual(['<Stars>', '<Stars>'])
 })
 
-test('F50-AC141: Given shown, pending and unsent titles, When original is chosen, Then all are restored and later work stops', async () => {
+test('F50-AC303: Given shown, pending and unsent titles, When original is chosen, Then all are restored and later work stops', async () => {
   const view = setup([10, 2000, 3000])
   const [, second, third] = view.cards
   view.start()
@@ -586,14 +592,13 @@ test('F50-AC141: Given shown, pending and unsent titles, When original is chosen
   vi.advanceTimersByTime(0)
   third.top = 30
   view.scroll()
-  view.choice.dispatch({ kind: 'original' })
+  view.state('original')
   expect(view.signal(1).aborted).toBe(true)
   view.restore()
   view.scroll()
   await view.finish([success], 1)
   expect(view.send).toHaveBeenCalledTimes(2)
   expect(view.choice.read().kind).toBe('original')
-  expect(view.onShown).toHaveBeenLastCalledWith(false)
   for (const card of view.cards) {
     expect(card.read()).toEqual([card.title, card.title])
   }
@@ -644,14 +649,14 @@ test('F50-AC293: Given mismatched titles and missing markers, When the list star
   expect(view.send).not.toHaveBeenCalled()
 })
 
-test('F50-AC136 F50-AC137 F50-AC140: Given a translated list, When restored from the page cache, Then the translation stays and newly nearby cards are posted', async () => {
+test('F50-AC136 F50-AC137 F50-AC303: Given a translated list, When restored from the page cache, Then the translation stays and newly nearby cards are posted', async () => {
   const view = setup([10, 2000])
   view.start()
   vi.advanceTimersByTime(0)
   await view.finish([success])
   view.hide()
   expect(view.cards[0].read()).toEqual(['<Stars>', '<Stars>'])
-  expect(view.onShown).toHaveBeenLastCalledWith(true)
+  expect(view.cards[0].dataset).toHaveProperty('titleTranslated', '')
   view.restore()
   view.cards[1].top = 20
   view.scroll()
@@ -739,3 +744,44 @@ test('F50-AC292: Given a pending title, When the request times out before pagehi
     timer.mockRestore()
   }
 })
+
+test.each(['list', 'timeline'])(
+  'F50-AC303: Given a translated %s, When cards approach and arrive while originals are selected, Then only missing titles are requested on return and all can return to original again',
+  async (mode) => {
+    const view = setup([10, 2000])
+    const [first, distant] = view.cards
+    view.start(mode === 'timeline')
+    vi.advanceTimersByTime(0)
+    await view.finish([success])
+    expect(first.dataset).toHaveProperty('titleTranslated', '')
+
+    view.state('original')
+    expect(first.read()).toEqual([first.title, first.title])
+    expect(first.dataset).not.toHaveProperty('titleTranslated')
+    distant.top = 20
+    view.intersect()
+    view.cards.push(cardAt(30, 2))
+    view.removed()
+    vi.advanceTimersByTime(0)
+    expect(view.send).toHaveBeenCalledOnce()
+
+    view.state('auto-seen')
+    expect(first.read()).toEqual(['<Stars>', '<Stars>'])
+    expect(first.dataset).toHaveProperty('titleTranslated', '')
+    vi.advanceTimersByTime(0)
+    expect(view.send).toHaveBeenCalledTimes(2)
+    expect(view.body(1).items).toEqual([
+      { handle: 'alice', slug: '1', title: '星 1' },
+      { handle: 'alice', slug: '2', title: '星 2' },
+    ])
+    await view.finish([success, success], 1)
+    for (const card of view.cards)
+      expect(card.read()).toEqual(['<Stars>', '<Stars>'])
+
+    view.state('original')
+    for (const card of view.cards) {
+      expect(card.read()).toEqual([card.title, card.title])
+      expect(card.dataset).not.toHaveProperty('titleTranslated')
+    }
+  },
+)

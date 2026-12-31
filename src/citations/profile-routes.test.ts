@@ -117,14 +117,14 @@ test.each([
   ['alice/cited', 'bob', 'reply', 'Bob’s reply', 'Alice’s keynote'],
   ['bob/citing', 'alice', 'keynote', 'Alice’s keynote', 'Bob’s reply'],
 ])(
-  'F50-AC154 F50-AC292: Given a public pair, When @%s opens in Japanese, Then only the counterpart is marked and both titles and the cover label stay original',
+  'F50-AC304 F50-AC292: Given a public pair, When @%s opens in Japanese, Then only the counterpart is marked and both titles and the cover label stay original',
   async (path, handle, slug, title, own) => {
     await cite('reply', 'alice', 'keynote')
     const html = await translatedList('/@' + path + '?lang=ja', 1)
     const page = parseDocument(html).children
     const byClass = (name: string) =>
       DomUtils.findAll((el) => el.attribs.class === name, page)[0]
-    expect(html.match(/data-viewer-translation/g)).toHaveLength(1)
+    expect(html).not.toContain('data-viewer-translation')
     expect(byClass('citation-row').attribs).toMatchObject({
       'data-translation-handle': handle,
       'data-translation-slug': slug,
@@ -138,7 +138,7 @@ test.each([
   },
 )
 
-test('F50-AC154: Given an opted-out counterpart, When the cited list opens, Then its row has no marks or notice', async () => {
+test('F50-AC304: Given an opted-out counterpart, When the cited list opens, Then its row has no marks or notice', async () => {
   await cite('reply', 'alice', 'keynote')
   await setTranslationAllowed(database, INVITED_ID, false, 1)
   const html = await translatedList('/@alice/cited?lang=ja', 1)
@@ -147,7 +147,7 @@ test('F50-AC154: Given an opted-out counterpart, When the cited list opens, Then
   expect(html).not.toContain('data-viewer-translation')
 })
 
-test('F50-AC154: Given two authors with different permissions, When the cited list opens, Then only the allowed row is marked', async () => {
+test('F50-AC304: Given two authors with different permissions, When the cited list opens, Then only the allowed row is marked', async () => {
   version.notes = await seedPublic(
     database,
     'notes',
@@ -171,7 +171,7 @@ test('F50-AC154: Given two authors with different permissions, When the cited li
   })
 })
 
-test('F50-AC154: Given one deck citing two of Alice’s decks, When her cited list opens, Then one permission query marks both rows for the same version', async () => {
+test('F50-AC304: Given one deck citing two of Alice’s decks, When her cited list opens, Then one permission query marks both rows for the same version', async () => {
   await seedPublic(database, 'second', 2, 'Second')
   await cite('reply', 'alice', 'keynote')
   await cite('reply', 'alice', 'second')
@@ -192,7 +192,7 @@ test('F50-AC154: Given one deck citing two of Alice’s decks, When her cited li
   }
 })
 
-test('F50-AC154: Given no translation limits, When the cited list opens in another language, Then there is no permission query, mark or notice', async () => {
+test('F50-AC304: Given no translation limits, When the cited list opens in another language, Then there is no permission query, mark or notice', async () => {
   await cite('reply', 'alice', 'keynote')
   const html = await translatedList('/@alice/cited?lang=ja', 0, false)
   expect(rows(html)).toEqual(['/@bob/reply'])
@@ -200,7 +200,7 @@ test('F50-AC154: Given no translation limits, When the cited list opens in anoth
   expect(html).not.toContain('data-viewer-translation')
 })
 
-test('F50-AC154: Given a same-language deck and an external target, When the citing list opens, Then only the same-language deck appears with no permission query, marks or notice', async () => {
+test('F50-AC304: Given a same-language deck and an external target, When the citing list opens, Then only the same-language deck appears with no permission query, marks or notice', async () => {
   await seedDeck(database, 'external')
   await db.insert(externalSlides).values({
     deck_id: 'external',

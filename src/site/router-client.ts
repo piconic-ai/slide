@@ -236,11 +236,11 @@ window.addEventListener('popstate', (event) => {
 router = startRouter(options)
 
 // The router brings the focus to the first heading of a page. Where there is none
-// it takes the first region, which is the languages in the header: the page itself
-// is the next one (F03-AC53).
+// it takes the first region, which is in the header: the page itself is the last one
+// (F03-AC53).
 document.addEventListener('focusin', ({ target }) => {
   if (!(target instanceof Element)) return
-  if (!target.matches('[bf-region="language"]')) return
+  if (!target.matches('.site-header [bf-region]')) return
   const main = document.querySelector('main')
   main?.setAttribute('tabindex', '-1')
   main?.focus({ preventScroll: true })

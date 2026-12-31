@@ -182,7 +182,7 @@ test.each(PAGES)(
 const MOVING_PAGES = PAGES.filter(([, path]) => !path.startsWith('/uploads/'))
 
 test.each(MOVING_PAGES)(
-  'F03-AC233: Given %s, When it is opened, Then only the page and the header’s language links are replaced, with the header and footer around the main',
+  'F03-AC233: Given %s, When it is opened, Then only the page and what the header says of it, its switch of words and its language links, are replaced, with the header and footer around the main',
   async (_name, path, signedIn) => {
     const response = await server.fetch(
       new Request(`${TEST_ORIGIN}${path}`, {
@@ -193,7 +193,7 @@ test.each(MOVING_PAGES)(
     const page = await response.text()
     expect(
       [...page.matchAll(/bf-region="([^"]+)"/g)].map((match) => match[1]),
-    ).toEqual(['language', 'language-row', 'page'])
+    ).toEqual(['words', 'language', 'language-row', 'page'])
     const header = page.slice(
       page.indexOf('<header'),
       page.indexOf('</header>'),

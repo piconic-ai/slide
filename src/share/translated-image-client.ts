@@ -114,7 +114,7 @@ function changed(state: State, record: MutationRecord) {
 
 /**
  * Has the covers of a page in the reader's language, until the reader chooses the
- * original on any part of it, and again after the translation is chosen (F50-AC254).
+ * original on any part of it, and again after the translation is chosen (F50-AC303).
  */
 export function watchTranslatedImages(
   root: Element,

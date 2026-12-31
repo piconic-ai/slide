@@ -203,6 +203,13 @@ export const viewerStyle = html`<style>
     background: none;
     color: inherit;
   }
+  .translation-switch svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
   /* What it stands for, in words, the first time that one reads a translation
      (F50-AC284). They are under the end of the row, clear of the title, and go with
      their animation. Nothing moves for them. */
@@ -276,9 +283,6 @@ export const viewerStyle = html`<style>
     rotate: -45deg;
   }
   /* The line over a list whose titles are translated. Its place is kept in the same way. */
-  [data-viewer-translation][hidden] {
-    display: none;
-  }
   [data-viewer-translation] .viewer-notice {
     display: flex;
     flex-wrap: nowrap;

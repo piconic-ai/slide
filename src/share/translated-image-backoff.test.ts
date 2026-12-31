@@ -206,7 +206,7 @@ test('F50-AC256: Given an in-flight retry, When a cover leaves range and receive
   expect(v.first.after).toHaveBeenCalledOnce()
 })
 
-test('F50-AC254 F50-AC256: Given an in-flight retry, When the reader selects original, Then the request is aborted and a late 503 cannot schedule another retry', async () => {
+test('F50-AC256 F50-AC303: Given an in-flight retry, When the reader selects original, Then the request is aborted and a late 503 cannot schedule another retry', async () => {
   const v = setup()
   const reply = Promise.withResolvers<Response>()
   v.start()
@@ -247,7 +247,7 @@ test('F50-AC256: Given a cover displayed after its third retry, When another car
 })
 
 test.each(['original', 'stop'])(
-  'F50-AC254 F50-AC256: Given a scheduled retry, When %s is selected, Then no timer or further request remains',
+  'F50-AC256 F50-AC303: Given a scheduled retry, When %s is selected, Then no timer or further request remains',
   async (choice) => {
     const v = setup()
     const stop = v.start()

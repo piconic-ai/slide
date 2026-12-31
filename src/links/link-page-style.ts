@@ -53,12 +53,4 @@ export const linkPageStyle = html`<style>
   .gathering > .poster-name {
     margin-bottom: var(--under-name);
   }
-  /* The line that says the titles are translated, 44px high, stands in that
-     space, so the slides begin where they do without it. */
-  .gathering > .poster-name:has(+ [data-viewer-translation]) {
-    margin-bottom: 0;
-  }
-  .gathering > [data-viewer-translation] {
-    margin-bottom: calc(var(--under-name) - 44px);
-  }
 </style>`

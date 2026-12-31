@@ -13,7 +13,7 @@ import { listedDeck } from '../site/listed-slide'
 import { type KeptSlides, inLanguage } from '../site/shown-slide'
 import { nameWidth } from '../site/name-width'
 import { widthDigits } from '../site/poster-shape'
-import { ListTitleTranslation } from '@/components/ListTitleTranslation'
+import { ListTitles } from '@/components/ListTitles'
 import type { CommunityTitleTranslation } from '../share/list-title-translation'
 import { messages, type Lang } from '../site/i18n'
 import {
@@ -227,7 +227,7 @@ function slideList(
   return (
     <>
       {view.translation && (
-        <ListTitleTranslation target={lang} {...view.translation.caps} />
+        <ListTitles target={lang} {...view.translation.caps} />
       )}
       <div data-list-panel="">
         <ul class="slide-list" aria-label={text[lang].slides}>
