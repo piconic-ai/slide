@@ -1,6 +1,6 @@
 import type { Lang } from '../site/i18n'
 import { hasKanaOrKanji } from '../translations/source-language'
-import { nameOwnWords } from './own-words-client'
+import { askForWords, nameOwnWords } from './own-words-client'
 import {
   translatedImagePath,
   imageAction,
@@ -124,7 +124,7 @@ export function watchTranslatedImages(
   const listeners = new AbortController()
   // Both are told on one part of the page, and do not bubble.
   const told = { capture: true, signal: listeners.signal }
-  let stop: (() => void) | undefined = layTranslatedImages(root, language, send)
+  let stop: (() => void) | undefined
   let originals: MutationObserver | undefined
   /** What brings back the covers that the page came with (F50-AC300), by their image. */
   const back = new Map<HTMLImageElement, () => void>()
@@ -165,6 +165,9 @@ export function watchTranslatedImages(
     },
     told,
   )
+  // Not one is asked for where the reader wants the original already.
+  askForWords(root)
+  if (!originals) stop ??= layTranslatedImages(root, language, send)
   return () => {
     listeners.abort()
     originals?.disconnect()

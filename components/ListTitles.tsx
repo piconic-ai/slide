@@ -3,7 +3,6 @@
 import { onCleanup, onMount } from '@barefootjs/client'
 import { LIST_PANEL, OPEN_PANEL } from '../src/share/list-title-translation'
 import { watchListTitleTranslation } from '../src/share/list-title-translation-client'
-import { askForWords } from '../src/share/own-words-client'
 import { createTranslationChoice } from '../src/share/translation-choice-client'
 
 /**
@@ -43,7 +42,6 @@ export function ListTitles(props: {
         maxTotalChars: props.maxTotalChars,
       },
     })
-    askForWords(page)
   })
   onCleanup(() => stop?.())
   return (

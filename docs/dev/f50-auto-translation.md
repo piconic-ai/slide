@@ -420,7 +420,7 @@ SSR、追加 JSON、HTML 断片には、しまってある表紙だけ、訳し�
 F50-AC302、F50-AC303。`WordsSwitch`(`components/WordsSwitch.tsx`)が、帯の中の領域 `bf-region="words"` に立つ。`servicePage` に `translatedCovers` を渡すページ(表紙の並ぶページ)で置き、スライドのページは自分のしるしを持つので置かない(`hasWordsSwitch`)。領域は、ルーターが移るどのページにもあり、しるしのないページでは空である。同じ中身の領域は、ルーターがそのまま残すので、しるしは、`main` の中身が次のページに替わったのを見て、訳の状態に戻る。
 
 - **見えるとき**: CSS が決める(`noWaySeen`、`src/share/words-switch.ts`)。`main` の中に、訳した画像の `src`、重ねた画像、`data-title-translated` のどれかがあるときと、一度押したあとである。トップの折りたたんだカードは、折りたたむ規則の隣(`src/site/home-style.ts`)で除く。訳に戻した直後は、訳した画像がまだ重なっていないので、中身だけで決めると、しるしが消えて、フォーカスを失う。はじめから訳で見えるページでは、script を待たずに、最初の表示から見える。
-- **切り替え**: 押すと、`main` に `READING_TRANSLATION_STATE_EVENT` を送る。画像は `watchTranslatedImages`、題名は `watchListTitleTranslation` が聞く。スライドのページの下の一覧は、同じ知らせを `.viewer` で聞く。ルーターで移ったすぐあとは、しるしだけが先に動いていて、知らせを聞く部品がまだいないことがある。部品は、動き出したときに `askForWords` で尋ね、しるしは、原文が選んであれば知らせを送り直す。
+- **切り替え**: 押すと、`main` に `READING_TRANSLATION_STATE_EVENT` を送る。画像は `watchTranslatedImages`、題名は `watchListTitleTranslation` が聞く。スライドのページの下の一覧は、同じ知らせを `.viewer` で聞く。ルーターで移ったすぐあとは、しるしだけが先に動いていて、知らせを聞く部品がまだいないことがある。どの見張りも、知らせを聞けるようにしてから `askForWords` で尋ね、そのあとで訳を求め始める。しるしは、原文が選んであれば知らせを送り直す。順番が逆だと、原文を選んだあとに要求が 1 回出る。
 
 ### 認可と保存
 

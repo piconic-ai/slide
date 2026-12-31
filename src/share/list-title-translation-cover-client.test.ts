@@ -94,7 +94,7 @@ function setup(hasImage: boolean, second?: ReturnType<typeof makeCover>) {
   const send = vi.fn((_url: string, _init: RequestInit) => reply.promise)
   vi.stubGlobal('fetch', send)
   const choice = createTranslationChoice()
-  const page = new EventTarget()
+  const page = Object.assign(new EventTarget(), { querySelector: () => null })
   return {
     ...first,
     send,

@@ -3,6 +3,7 @@ import { COVER, watchTranslatedImages } from './translated-image-client'
 import type { TranslationChoice } from './translation-choice'
 import {
   READING_TRANSLATION_STATE_EVENT,
+  READING_TRANSLATION_SYNC_EVENT,
   TRANSLATED_PAGE_EVENT,
   TRANSLATION_ORIGINAL_EVENT,
 } from './viewer-translation-events'
@@ -58,6 +59,7 @@ function setup() {
   const parts = [all, following]
   const root = Object.assign(new EventTarget(), {
     isConnected: true,
+    querySelector: () => null,
     contains: (node: unknown) => parts.some((part) => part.contains(node)),
     querySelectorAll: (query: string) =>
       parts.flatMap((part) =>
@@ -588,5 +590,25 @@ test('F50-AC300, F50-AC303: Given covers that came in the language of the reader
   expect(v.send.mock.calls.map(([url]) => url)).toEqual([
     other.replace('/covers/', '/covers/en/'),
   ])
+  stop()
+})
+
+test('F50-AC303: Given a reader who chose the original before the covers of the page were at work, When they are, Then those that came in the language of the reader are in their own words and none is asked for, until the translation is chosen', async () => {
+  const v = setup()
+  const came = card()
+  came.src = english.replace('1234', '5678')
+  v.all.cards.push(came)
+  v.root.addEventListener(READING_TRANSLATION_SYNC_EVENT, () =>
+    v.choose('original'),
+  )
+  const stop = v.start()
+  v.refresh()
+  await flush()
+  expect(came.src).toBe(cover.replace('1234', '5678'))
+  expect(v.send).not.toHaveBeenCalled()
+  v.choose('auto-seen')
+  await flush()
+  expect(came.src).toBe(english.replace('1234', '5678'))
+  expect(v.send.mock.calls.map(([asked]) => asked)).toEqual([english])
   stop()
 })

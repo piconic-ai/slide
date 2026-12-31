@@ -8,12 +8,12 @@ import {
   listTitleText,
   OPEN_PANEL,
 } from './list-title-translation'
+import { askForWords } from './own-words-client'
 import { choiceAllowsTranslation } from './translation-choice'
 import type { createTranslationChoice } from './translation-choice-client'
 import {
   parseTranslationStateDetail,
   READING_TRANSLATION_STATE_EVENT,
-  READING_TRANSLATION_SYNC_EVENT,
 } from './viewer-translation-events'
 
 type Options = {
@@ -492,8 +492,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   }
 
   page.addEventListener(READING_TRANSLATION_STATE_EVENT, sync)
-  if (viewerNotice)
-    page.dispatchEvent(new Event(READING_TRANSLATION_SYNC_EVENT))
+  askForWords(page)
   const unsubscribe = choice.subscribe((state) =>
     switchTitles(choiceAllowsTranslation(state)),
   )

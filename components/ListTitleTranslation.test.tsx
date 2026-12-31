@@ -3,14 +3,9 @@ import { isValidElement } from 'hono/jsx'
 import { expect, test, vi } from 'vitest'
 import { OPEN_PANEL } from '../src/share/list-title-translation'
 import { watchListTitleTranslation } from '../src/share/list-title-translation-client'
-import { watchTranslatedImages } from '../src/share/translated-image-client'
-import {
-  READING_TRANSLATION_SYNC_EVENT,
-  TRANSLATION_ORIGINAL_EVENT,
-} from '../src/share/viewer-translation-events'
+import { TRANSLATION_ORIGINAL_EVENT } from '../src/share/viewer-translation-events'
 import { ListTitleTranslation } from './ListTitleTranslation'
 import { ListTitles } from './ListTitles'
-import { TranslatedImages } from './TranslatedImages'
 
 const mount = vi.hoisted(() => vi.fn<(callback: () => void) => void>())
 vi.mock('@barefootjs/client', async (original) => ({
@@ -19,9 +14,6 @@ vi.mock('@barefootjs/client', async (original) => ({
 }))
 vi.mock('../src/share/list-title-translation-client', () => ({
   watchListTitleTranslation: vi.fn(),
-}))
-vi.mock('../src/share/translated-image-client', () => ({
-  watchTranslatedImages: vi.fn(),
 }))
 
 /** What holds a list on the top page: a tab's panel, or the one list there is. */
@@ -110,9 +102,7 @@ test.each([...PANELS, '.deck-grid', '.citation-list', 'compact', null])(
       if (!isValidElement(tree)) throw new Error('Missing marker')
       expect(tree.tag).toBe('span')
       expect(tree.props.hidden).toBe(true)
-      const main = Object.assign(new EventTarget(), {
-        querySelector: () => null,
-      })
+      const main = new EventTarget()
       const grid = {
         matches: named(list),
         querySelector: (selector: string) =>
@@ -142,42 +132,6 @@ test.each([...PANELS, '.deck-grid', '.citation-list', 'compact', null])(
       expect(options.page).toBe(main)
       expect(options.mode).toBe(isPanel(list) ? 'timeline' : 'list')
       expect(options.onShown).toBeUndefined()
-    } finally {
-      dispose()
-    }
-  },
-)
-
-test.each([
-  ['titles of a list', () => ListTitles(props), watchListTitleTranslation],
-  [
-    'covers of a page',
-    () => TranslatedImages({ language: 'en' }),
-    watchTranslatedImages,
-  ],
-] as const)(
-  'F50-AC303: Given the %s, When they are at work on a page whose switch may have been pressed before, Then they ask the page which words it is to be in, once they would hear the answer',
-  (_, part, watch) => {
-    vi.clearAllMocks()
-    const { tree, dispose } = createRoot((dispose) => ({
-      tree: part(),
-      dispose,
-    }))
-    try {
-      if (!isValidElement(tree)) throw new Error('Missing marker')
-      const page = new EventTarget()
-      const main = { querySelector: () => page }
-      const asked = vi.fn(() => expect(watch).toHaveBeenCalledOnce())
-      page.addEventListener(READING_TRANSLATION_SYNC_EVENT, asked)
-      tree.props.ref({
-        closest: (selector: string) => (selector === 'main' ? main : null),
-        nextElementSibling: { matches: named('.deck-grid') },
-      })
-      mount.mock.lastCall![0]()
-      // The switch of a list page listens on the element around the page.
-      expect(asked).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ bubbles: true }),
-      )
     } finally {
       dispose()
     }

@@ -70,7 +70,9 @@ test.each([
       contains: (element: unknown) => element === row,
       querySelectorAll: () => [row],
     }
-    const page = new EventTarget()
+    const page = Object.assign(new EventTarget(), {
+      querySelector: () => null,
+    })
     const choice = createTranslationChoice()
     const send = vi.fn(async (_url: string, _init: RequestInit) =>
       Response.json({ results: [{ translated: true, texts: ['Stars'] }] }),

@@ -96,7 +96,9 @@ function setup(tops: number[]) {
   vi.stubGlobal('fetch', send)
   const choice = createTranslationChoice()
   const onShown = vi.fn()
-  const page = new EventTarget()
+  const page = Object.assign(new EventTarget(), {
+    querySelector: (): Element | null => null,
+  })
   const state = (kind: string) =>
     page.dispatchEvent(
       new CustomEvent(READING_TRANSLATION_STATE_EVENT, { detail: { kind } }),
@@ -127,6 +129,9 @@ function setup(tops: number[]) {
     choice,
     onShown,
     state,
+    /** When the page is asked which words it is to be in. */
+    whenAsked: (answer: () => void) =>
+      page.addEventListener(READING_TRANSLATION_SYNC_EVENT, answer),
     start,
     send,
     replies,
@@ -153,7 +158,8 @@ function viewerList(tops: number[], original = false) {
   const viewer = Object.assign(new EventTarget(), view.grid, {
     querySelectorAll: (selector: string) =>
       selector === '[data-reader-lists]' ? slots : view.cards,
-    querySelector: () => (view.cards.length ? first : null),
+    querySelector: (selector: string) =>
+      selector !== ':scope > .page' && view.cards.length ? first : null,
   })
   const state = (kind: string) =>
     viewer.dispatchEvent(
@@ -602,6 +608,19 @@ test('F50-AC303: Given shown, pending and unsent titles, When original is chosen
   for (const card of view.cards) {
     expect(card.read()).toEqual([card.title, card.title])
   }
+})
+
+test('F50-AC303: Given a reader who chose the original before the list was at work, When it is, Then no title is sent for until the translation is chosen', async () => {
+  const view = setup([10])
+  view.whenAsked(() => view.state('original'))
+  view.start()
+  view.scroll()
+  vi.advanceTimersByTime(0)
+  expect(view.send).not.toHaveBeenCalled()
+  view.state('auto-seen')
+  vi.advanceTimersByTime(0)
+  await view.finish([success])
+  expect(view.cards[0].read()).toEqual(['<Stars>', '<Stars>'])
 })
 
 test.each(['pagehide', 'removal', 'cleanup'])(

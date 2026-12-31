@@ -22,6 +22,7 @@ function setup(lang: string) {
   }
   const root = Object.assign(new EventTarget(), {
     isConnected: true,
+    querySelector: () => null,
     parentElement: ancestor,
     contains: (node: unknown) => node === original,
     querySelectorAll: (query: string) =>

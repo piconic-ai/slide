@@ -33,6 +33,7 @@ test('F50-AC224: Given a pending English image, When its original cover is hidde
   }
   const root = Object.assign(new EventTarget(), {
     isConnected: true,
+    querySelector: () => null,
     parentElement: ancestor,
     contains: (node: unknown) => node === original,
     querySelectorAll: (query: string) =>

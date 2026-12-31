@@ -33,6 +33,7 @@ function setup(language: 'ja' | 'en' = 'en', cards = [card()]) {
   const panel = { hidden: false, contains: () => true }
   const root = Object.assign(new EventTarget(), {
     isConnected: true,
+    querySelector: () => null,
     contains: (node: unknown) => cards.some((item) => item === node),
     querySelectorAll: () =>
       cards.map((item) =>

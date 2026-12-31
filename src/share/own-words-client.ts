@@ -29,7 +29,8 @@ export function nameOwnWords(image: HTMLImageElement): (() => void) | null {
 /**
  * Asks which words a page is to be in, which its switch tells if they are not those that
  * the page came with. A part that is at work only now has missed a press on the page as
- * it came (F50-AC303).
+ * it came (F50-AC303), so it asks once it would hear the answer, and before it asks for
+ * any translation.
  */
 export function askForWords(root: Element) {
   const page = root.querySelector(':scope > .page') ?? root
