@@ -1,5 +1,7 @@
 import { resolve } from 'node:path'
 import { defineConfig, mergeConfig } from 'vitest/config'
+// @ts-expect-error -- a plain ES module without type declarations
+import ShardSequencer from './scripts/shard-sequencer.mjs'
 
 // Coverage is measured with `pnpm test:coverage`. The thresholds are a floor,
 // not a target: they sit just under the measured values, and CI fails when a
@@ -43,6 +45,8 @@ export default mergeConfig(
       // busy runner. A poll ends as soon as its expectation holds.
       expect: { poll: { timeout: 10_000 } },
       reporters: ['default', './scripts/slow-test-reporter.mjs'],
+      // Splits the files of `--shard` by the time they take.
+      sequence: { sequencer: ShardSequencer },
       globalSetup: ['./src/test-browser-server.ts'],
       setupFiles: ['./src/test-browser-setup.ts'],
       coverage: {
@@ -79,6 +83,8 @@ export default mergeConfig(
           // The command line around ci-scope.mjs; scripts/ci-scope.test.mjs runs it
           // as a child process.
           '**/scripts/ci-scope-run.mjs',
+          // The GitHub calls around shard-times.mjs, run by hand.
+          '**/scripts/shard-times-run.mjs',
           // The command line around er-generate.mjs; its logic is tested there.
           '**/scripts/db-er.mjs',
           // The command line around db-export-plan.mjs, run as a child process

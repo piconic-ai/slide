@@ -18,15 +18,16 @@ concurrency:
 jobs:
   # What a pull request has to be checked for (scripts/ci-scope.mjs). One that
   # changes only documents skips the tests, the build and the complexity
-  # check; one that does not reach the viewer skips Firefox and WebKit. Pushes
-  # to main always run everything, since deploys check main's latest run.
+  # check. Firefox and WebKit run for a release and for a change to what CI
+  # itself runs with. Pushes to main always run everything, since deploys
+  # check main's latest run; so does a run started by hand on a branch.
   changes:
     name: Changed files
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       code: ${{ steps.classify.outputs.code }}
-      viewer: ${{ steps.classify.outputs.viewer }}
+      engines: ${{ steps.classify.outputs.engines }}
     steps:
       - uses: actions/checkout@v7.0.1
         if: github.event_name == 'pull_request'
@@ -37,7 +38,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
         run: |
-          scope=$(printf 'code=true\nviewer=true')
+          scope=$(printf 'code=true\nengines=true')
           if [ "$EVENT" = pull_request ]; then
             # The merge commit's first parent is the base it is tested on.
             # A failing diff stops the step, so it never reads as documents.
@@ -186,7 +187,7 @@ jobs:
     # Skipped step by step, not as a job: a skipped matrix job is shown
     # under its unexpanded name.
     env:
-      VIEWER: ${{ needs.changes.outputs.viewer }}
+      ENGINES: ${{ needs.changes.outputs.engines }}
     runs-on: ubuntu-latest
     # WebKit needs well over a hundred system packages, and on a slow
     # package mirror installing them alone has taken more than 15 minutes.
@@ -196,28 +197,28 @@ jobs:
       matrix:
         browser: [webkit, firefox]
     steps:
-      - if: env.VIEWER != 'true'
-        run: echo "Nothing the viewer is made of changed; main runs this after the merge."
-      - if: env.VIEWER == 'true'
+      - if: env.ENGINES != 'true'
+        run: echo "Left to main, which runs this after the merge. gh workflow run ci.yml --ref <branch> runs it now."
+      - if: env.ENGINES == 'true'
         uses: actions/checkout@v7.0.1
-      - if: env.VIEWER == 'true'
+      - if: env.ENGINES == 'true'
         uses: pnpm/action-setup@v6.1.1
         with:
           version: 12.16.1
-      - if: env.VIEWER == 'true'
+      - if: env.ENGINES == 'true'
         uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           cache: pnpm
-      - if: env.VIEWER == 'true'
+      - if: env.ENGINES == 'true'
         run: pnpm install --frozen-lockfile
-      - if: env.VIEWER == 'true'
+      - if: env.ENGINES == 'true'
         run: pnpm build
-      - if: env.VIEWER == 'true'
+      - if: env.ENGINES == 'true'
         run: |
           scripts/prefer-fast-mirror.sh ${{ matrix.browser }}
           pnpm exec playwright install --with-deps ${{ matrix.browser }}
-      - if: env.VIEWER == 'true'
+      - if: env.ENGINES == 'true'
         run: |
           args=()
           pattern=$(node scripts/quarantine-run.mjs exclude "$BROWSER")
@@ -227,7 +228,7 @@ jobs:
         env:
           BROWSER: ${{ matrix.browser }}
       - id: quarantined
-        if: ${{ !cancelled() && env.VIEWER == 'true' }}
+        if: ${{ !cancelled() && env.ENGINES == 'true' }}
         continue-on-error: true
         run: node scripts/quarantine-run.mjs run "$BROWSER"
         env:
