@@ -92,3 +92,16 @@ test.each([
     expect(parseName(JSON.stringify([written]), name)).toBe(expected)
   },
 )
+
+test('F50-AC306: Given names with every sign of the keyboard between, before and after what is finished, When the answer has them as they are, Then it is kept', () => {
+  const signs = Array.from({ length: 95 }, (_, n) =>
+    String.fromCharCode(32 + n),
+  )
+  for (const sign of signs.filter((one) => /[^a-z\d]/i.test(one)))
+    for (const [name, written] of [
+      [`Wi${sign}Fi 勉強会`, `Wi${sign}Fi Study Group`],
+      [`夜の${sign}HTML`, `Night ${sign}HTML`],
+      [`HTML${sign}の夜`, `HTML${sign} Night`],
+    ] as const)
+      expect(parseName(JSON.stringify([written]), name), name).not.toBeNull()
+})

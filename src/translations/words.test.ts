@@ -249,15 +249,31 @@ test('F50-AC307: Given a list of names of which the first were asked for in vain
   expect(asked).toHaveLength(25)
 })
 
-test('F50-AC307: Given a page with two lists of names, When it is read, Then 20 are asked for in all, and the rest after the next page', async () => {
+test('F50-AC307: Given a page with two lists of names, When it is read, Then they are asked for 5 at a time and 20 in all, and the rest after the next page', async () => {
   const [some, others] = ['朝の会', '夜の会'].map((name) => ({
     name: Array.from({ length: 13 }, (_, n) => `${name} ${n}`),
   }))
-  const { page, asked } = service()
+  let [active, most] = [0, 0]
+  const { page, asked } = service(async () => {
+    most = Math.max(most, ++active)
+    await orm.$count(translatedWords)
+    active -= 1
+    return ['']
+  })
   await (await page(some!, 'en', others)).done()
-  expect(asked).toHaveLength(20)
+  expect([asked.length, most]).toEqual([20, 5])
   await (await page(some!, 'en', others)).done()
   expect(namesOf(asked)).toEqual([...some!.name, ...others!.name].sort())
+})
+
+test('F50-AC306, F50-AC307: Given a page with its events on one list and their community on the next, When it is read, Then both are written after it, the community once', async () => {
+  await named(1, community)
+  const { page, asked } = service()
+  const beside = { name: [community] }
+  await (await page({ name: [event] }, 'en', beside)).done()
+  expect(namesOf(asked)).toEqual([community])
+  const { kept } = await page({ name: [event, community] })
+  expect(kept.name.get(event)).toBe('Shimokita LT Night #12')
 })
 
 test.each([

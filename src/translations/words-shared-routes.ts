@@ -75,7 +75,7 @@ async function translateWords(
   page: Later,
 ) {
   const done = await Promise.allSettled([
-    writeNames(env, limits, missing.name, target, page),
+    inTurn(page, (left) => writeNames(env, limits, missing.name, target, left)),
     translateTexts(env, limits, missing.text, target),
   ])
   // They are asked for again, an hour later at the soonest.
@@ -100,24 +100,38 @@ const reserverOf =
 const NAMES_AT_ONCE = 5
 /** How many a page has written after it: there is half a minute for all of its lists. */
 const NAMES_A_PAGE = 20
-/** How many of those are left. */
-const namesLeft = new WeakMap<Later, number>()
+/** How many of those are left, once the lists before have had their turn. */
+const namesLeft = new WeakMap<Later, Promise<number>>()
 
+/**
+ * Has the names of one list written after those of the lists before it on the same page:
+ * then a community that was on one of them is known, and no more are asked for at once
+ * than of a single list.
+ */
+function inTurn(page: Later, write: (left: number) => Promise<number>) {
+  const before = namesLeft.get(page) ?? Promise.resolve(NAMES_A_PAGE)
+  const turn = before.then(write)
+  const asked = turn.catch(() => 0)
+  namesLeft.set(
+    page,
+    Promise.all([before, asked]).then(([left, some]) => left - some),
+  )
+  return turn
+}
+
+/** Has names written, so many at most, and answers how many were asked for. */
 async function writeNames(
   env: Env,
   limits: TranslationLimitsOn,
   names: readonly string[],
   target: Lang,
-  page: Later,
-) {
-  if (!names.length) return
+  most: number,
+): Promise<number> {
+  if (!names.length || most === 0) return 0
   const asked = { kind: 'name', target, version: VERSIONS.name } as const
   const now = seconds()
   const found = await readNameParts(env.DB, names, asked)
-  // Nothing is awaited between these: another list of the page plans at the same time.
-  const left = namesLeft.get(page) ?? NAMES_A_PAGE
-  const plan = planNames(names, found, now, left)
-  namesLeft.set(page, left - plan.communities.length - plan.names.length)
+  const plan = planNames(names, found, now, most)
   async function write(some: readonly string[], known: WrittenNames) {
     const all = new Map<string, string>()
     const words = some.length
@@ -145,6 +159,7 @@ async function writeNames(
     (community) => !known.has(community),
   )
   await write(withoutParts(plan.names, unwritten), known)
+  return plan.communities.length + plan.names.length
 }
 
 /** One name, and null where it is not to be had: the others go on. */

@@ -78,7 +78,8 @@ const latinParts = (name: string): readonly string[] =>
 const inEnglishSigns = (text: string) =>
   text.replace(/\s*、\s*/g, ', ').replace(/\s*。/g, '.')
 
-const escaped = (text: string) => text.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&')
+/** By the `u` flag no other sign may have a backslash. */
+const escaped = (text: string) => text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')
 
 /**
  * Finds a finished part in an answer, as a whole: it is neither within a longer word nor
