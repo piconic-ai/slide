@@ -11,6 +11,8 @@ const FILE =
 /**
  * Seconds of tests by file, from what `gh run view <id> --log` prints. Only
  * the shards count: the jobs on Firefox and WebKit run some of the same files.
+ * A file can appear twice, as quarantined tests run again by themselves; the
+ * longer time is the one of its other tests.
  */
 export function timesInLog(log) {
   const times = new Map()
@@ -19,7 +21,8 @@ export function timesInLog(log) {
     const found = FILE.exec(line.replace(COLOUR, ''))
     if (!found) continue
     const [, path, time, unit] = found
-    times.set(path, unit === 'ms' ? Number(time) / 1000 : Number(time))
+    const seconds = unit === 'ms' ? Number(time) / 1000 : Number(time)
+    times.set(path, Math.max(seconds, times.get(path) ?? 0))
   }
   return times
 }

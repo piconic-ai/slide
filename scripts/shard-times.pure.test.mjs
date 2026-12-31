@@ -25,6 +25,14 @@ test('Given a log of CI, When it is read, Then the files of the shards have thei
   ])
 })
 
+test('Given a file whose quarantined tests ran again by themselves, When the log is read, Then the time of the whole file is kept', () => {
+  const log = [
+    line(shard, ' ✓ src/a.test.ts (30 tests) 42000ms'),
+    line(shard, ' ✓ src/a.test.ts (30 tests | 29 skipped) 900ms'),
+  ].join('\n')
+  expect(timesInLog(log).get('src/a.test.ts')).toBe(42)
+})
+
 test('Given a log without test files, Then nothing is found', () => {
   expect(timesInLog('').size).toBe(0)
 })
