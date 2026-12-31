@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import {
   keepProfileTabInView,
   revealProfileTab,
@@ -43,11 +43,7 @@ class Strip extends EventTarget {
     this.open!.at = at
     this.scrollLeft = this.#left
   }
-  /** Somebody or something moves the strip, and the browser says so. */
-  move(to: number) {
-    this.scrollLeft = to
-    this.dispatchEvent(new Event('scroll'))
-  }
+  readonly children = [{}, {}]
 }
 const strip = (width: number, scrollWidth: number, open: Open | null) =>
   new Strip(width, scrollWidth, open)
@@ -80,52 +76,84 @@ test.each([
 )
 
 describe('F21-AC66: Given a strip shown before the faces of the service have come', () => {
-  /** The last of six tabs is open, so the strip stands at its end (400). */
-  const opened = () => strip(300, 700, { at: 620, width: 80 })
-
-  test('When they come and the links grow wider, Then the open tab is brought into view again', async () => {
-    const row = opened()
-    await keepProfileTabInView(element(row), async () => row.grow(760, 680))
-    expect(row.scrollLeft).toBe(460)
+  const watched = new Set<object>()
+  let widthsChange = () => {}
+  beforeEach(() => {
+    watched.clear()
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(act: () => void) {
+          widthsChange = () => watched.size && act()
+        }
+        observe = (link: object) => watched.add(link)
+        disconnect = () => watched.clear()
+      },
+    )
   })
+  afterEach(() => vi.unstubAllGlobals())
 
-  test('When the links grow narrow and wide again meanwhile, and the browser moves the strip back for it, Then the open tab is brought into view again', async () => {
-    const row = opened()
-    await keepProfileTabInView(element(row), async () => {
-      row.grow(500, 420)
-      row.dispatchEvent(new Event('scroll'))
-      expect(row.scrollLeft).toBe(200)
-      row.grow(760, 680)
-    })
+  /** The last of six tabs is open, so the strip stands at its end (400). */
+  function opened() {
+    const row = strip(300, 700, { at: 620, width: 80 })
+    const leave = keepProfileTabInView(element(row))
+    expect(row.scrollLeft).toBe(400)
+    expect(watched).toEqual(new Set(row.children))
+    return { row, leave }
+  }
+
+  test('When they come and the links grow wider, Then the open tab is brought into view again', () => {
+    const { row } = opened()
+    row.grow(760, 680)
+    widthsChange()
     expect(row.scrollLeft).toBe(460)
   })
 
   test.each([
-    ['before the links changed width', (row: Strip) => row, 12],
-    [
-      'after the links changed width',
-      (row: Strip) => {
-        row.grow(760, 680)
-        return row
-      },
-      12,
-    ],
+    ['at once', () => {}],
+    ['one after another', () => widthsChange()],
   ])(
-    'When the reader has moved the strip %s, Then it stays where the reader left it',
-    async (_, change, to) => {
-      const row = opened()
-      await keepProfileTabInView(element(row), async () => change(row).move(to))
-      expect(row.scrollLeft).toBe(to)
+    'When the links grow narrow and wide again %s, and the browser moves the strip back for it, Then the open tab is brought into view again',
+    (_, meanwhile) => {
+      const { row } = opened()
+      row.grow(500, 420)
+      row.dispatchEvent(new Event('scroll'))
+      expect(row.scrollLeft).toBe(200)
+      meanwhile()
+      row.grow(760, 680)
+      widthsChange()
+      expect(row.scrollLeft).toBe(460)
     },
   )
 
-  test('When the first tab is open and the reader has moved the strip to its end at once, Then it stays there', async () => {
-    const row = strip(300, 620, { at: 0, width: 80 })
-    await keepProfileTabInView(element(row), async () => {
-      row.grow(660, 0)
-      row.move(1000)
-    })
-    expect(row.scrollLeft).toBe(360)
+  test.each([
+    ['wheel', 'scroll'],
+    ['touchstart', 'scroll'],
+    ['pointerdown', 'scroll'],
+    ['focusin'],
+  ])(
+    'When the reader has moved the strip, as is told by %s, Then it stays where they left it',
+    (...told) => {
+      const { row } = opened()
+      row.scrollLeft = 12
+      for (const type of told) row.dispatchEvent(new Event(type))
+      row.grow(760, 680)
+      widthsChange()
+      expect(row.scrollLeft).toBe(12)
+    },
+  )
+
+  test('When the reader scrolls the page with the strip under their finger, Then the open tab is brought into view all the same', () => {
+    const { row } = opened()
+    row.dispatchEvent(new Event('touchstart'))
+    row.grow(760, 680)
+    widthsChange()
+    expect(row.scrollLeft).toBe(460)
+  })
+
+  test('When the strip is taken away, Then nothing is watched any more', () => {
+    opened().leave()
+    expect(watched.size).toBe(0)
   })
 })
 

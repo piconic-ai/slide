@@ -8,35 +8,33 @@ export function revealProfileTab(row: HTMLElement) {
     openBox.left - rowBox.left - (rowBox.width - openBox.width) / 2
 }
 
+/** What readers move the strip with. The browser moves it by itself without any of these. */
+const TOUCHES = ['wheel', 'touchstart', 'pointerdown'] as const
+
 /**
- * Bring the active link into view, and once more when the faces of the service
- * have come: the links change width with them. A reader who has moved the strip
- * in the meantime is left where they are.
+ * Keep the active link in view while the links change width, as they do when the faces
+ * of the service come, one after another. A reader who has moved the strip is left where
+ * they are, and one who reaches a link with the keyboard. What the strip was moved by is
+ * not to be told from where it stands: the browser moves it, too, where the links have
+ * grown narrow (F21-AC66).
  */
-export async function keepProfileTabInView(
-  row: HTMLElement,
-  faces: () => Promise<unknown>,
-) {
+export function keepProfileTabInView(row: HTMLElement) {
   revealProfileTab(row)
-  const left = row.scrollLeft
-  let before = left
-  let moved = false
-  const waiting = new AbortController()
-  row.addEventListener(
-    'scroll',
-    () => {
-      // Where the links have grown narrow and the strip stood past its new end,
-      // the browser has moved it back there by itself.
-      const end = row.scrollWidth - row.clientWidth
-      const cut = before > end && row.scrollLeft >= end - 1
-      before = row.scrollLeft
-      if (!cut && row.scrollLeft !== left) moved = true
-    },
-    { passive: true, signal: waiting.signal },
-  )
-  await faces()
-  waiting.abort()
-  if (!moved) revealProfileTab(row)
+  const watching = new AbortController()
+  const widths = new ResizeObserver(() => revealProfileTab(row))
+  for (const link of row.children) widths.observe(link)
+  const leave = () => {
+    widths.disconnect()
+    watching.abort()
+  }
+  const told = { passive: true, signal: watching.signal }
+  // Somebody who scrolls the page with the strip under their finger does not move it.
+  let isTouched = false
+  for (const touch of TOUCHES)
+    row.addEventListener(touch, () => (isTouched = true), told)
+  row.addEventListener('scroll', () => isTouched && leave(), told)
+  row.addEventListener('focusin', leave, told)
+  return leave
 }
 
 /**
