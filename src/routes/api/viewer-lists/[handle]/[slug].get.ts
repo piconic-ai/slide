@@ -25,7 +25,11 @@ import {
 import { readHandleOwner, readSharedDeployment } from '../../../../share/store'
 import { readViewerTalks } from '../../../../share/viewer-talks-store'
 import { toViewerTalks, type ViewerTalks } from '../../../../share/viewer-talks'
-import { withKeptSlides } from '../../../../share/kept-list-store'
+import type { KeptCovers } from '../../../../share/cover'
+import {
+  readKeptCovers,
+  withKeptSlides,
+} from '../../../../share/kept-list-store'
 import { readShownWords } from '../../../../translations/words-shared-routes'
 
 async function visibleDeck(
@@ -97,20 +101,22 @@ export default defineHandler({
     ),
   ])
   const base = contentBaseOf(c.env)
-  const cards = toViewerCitations(citations, base, citations.counts)
+  const cardsIn = (kept?: KeptCovers) =>
+    toViewerCitations(citations, base, citations.counts, kept)
+  const cards = cardsIn()
   const lang = langOf(c)
   const others = toViewerTalks(recommendations, cards)
   const name = preview ? [] : viewerTalksNames(others)
-  const [talks, words, translation] = await Promise.all([
+  const sources = viewerCardSources(cards)
+  const [talks, words, translation, kept] = await Promise.all([
     // An author who looks at slides ahead sees all of the page in its own words.
     preview ? others : inTheirLanguage(c.env, others, lang),
     readShownWords(c.env, afterAnswer(c), { name }, lang),
-    preview
-      ? undefined
-      : communityTitleTranslation(c.env, viewerCardSources(cards), lang),
+    preview ? undefined : communityTitleTranslation(c.env, sources, lang),
+    preview ? undefined : readKeptCovers(c.env, sources, lang),
   ])
   const isTranslating = c.req.query('translate') === '1'
-  const marked = markViewerCards(cards, translation, isTranslating)
+  const marked = markViewerCards(cardsIn(kept), translation, isTranslating)
   const fragments = await Promise.all([
     viewerCitations(marked.citations, lang, marked.notice),
     viewerSameEventFrame(talks, lang, words),

@@ -1,5 +1,5 @@
 import type { Lang } from '../site/i18n'
-import { hasKanaOrKanji } from '../translations/source-language'
+import { mayDiffer } from '../translations/source-language'
 import { askForWords, nameOwnWords } from './own-words-client'
 import {
   translatedImagePath,
@@ -12,7 +12,6 @@ import {
   parseTranslationStateDetail,
   READING_TRANSLATION_STATE_EVENT,
   TRANSLATED_AROUND_EVENT,
-  TRANSLATED_PAGE_EVENT,
   TRANSLATION_ORIGINAL_EVENT,
 } from './viewer-translation-events'
 
@@ -79,15 +78,6 @@ function titleOf(image: HTMLImageElement) {
   besides.set(image, title)
   return title
 }
-
-/**
- * Whether a cover may be in another language than the reader's. Slides with Japanese in
- * their title are taken to have it on their cover, so a reader of it needs no other: to
- * find that out of the cover itself takes the service a browser and some seconds. A
- * title without says nothing, as many a talk in Japanese has one (F50-AC240).
- */
-const mayDiffer = (image: HTMLImageElement, language: Lang) =>
-  language !== 'ja' || !hasKanaOrKanji(titleOf(image))
 
 function loaded(image: HTMLImageElement) {
   return image.complete && image.naturalWidth > 0 && !image.hidden
@@ -319,7 +309,7 @@ function layTranslatedImages(
 
   function inspect(original: HTMLImageElement): Candidate | undefined {
     // Before all else, for a title that is read as it first was.
-    if (!mayDiffer(original, language)) return
+    if (!mayDiffer(titleOf(original), language)) return
     const parent = original.parentElement
     if (!parent || !loaded(original) || original.closest('[hidden]')) return
     const state = states.get(original)
@@ -442,11 +432,9 @@ function layTranslatedImages(
         ;(original as ChildNode).after(layer)
         states.set(original, { ...slot, kind: 'ready', layer })
         // On the page of a slide, the mark of the translation is the way back to it.
-        const article = original.closest('.viewer-article')
-        const kind = article ? TRANSLATED_PAGE_EVENT : TRANSLATED_AROUND_EVENT
-        ;(article ?? original.closest('.viewer'))?.dispatchEvent(
-          new Event(kind, { bubbles: true }),
-        )
+        original
+          .closest('.viewer')
+          ?.dispatchEvent(new Event(TRANSLATED_AROUND_EVENT, { bubbles: true }))
       }
       // Give even a cached original a chance to paint before covering it.
       requestAnimationFrame(() => requestAnimationFrame(cover))

@@ -1,4 +1,5 @@
 import type { Context } from 'hono'
+import type { Lang } from '../site/i18n'
 import { langOf } from '../site/lang'
 import { embeddedPages, parseArticle, renderArticle } from './markdown'
 import {
@@ -31,6 +32,8 @@ export async function articleFor<E extends { Bindings: Env }>(
     seenBy: 'reader' | 'author' | 'preview'
   }>,
   base: URL | null,
+  /** In which pages of other slides are shown where they are kept in it. */
+  language: Lang | null = null,
 ): Promise<ViewerArticle | null> {
   const stored = await readArticle(c.env.DB, deck.deckId)
   if (!stored) return null
@@ -59,6 +62,7 @@ export async function articleFor<E extends { Bindings: Env }>(
         }
       : { ...name, audience: 'author', previewVersion: deck.version },
     contentBase: base,
+    language: asReader ? language : null,
   })
   const html = renderArticle(parsed, { origin, embeds, lang })
   if (key !== null && pages.length === 0)

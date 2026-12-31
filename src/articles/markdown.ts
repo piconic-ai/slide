@@ -7,6 +7,7 @@ import { sharePath } from '../share/path'
 import type { Handle } from '../share/handle'
 import type { DeckSlug } from '../decks/deck-id'
 import { messages, type Lang } from '../site/i18n'
+import { inOwnWords } from '../share/translated-image'
 
 /**
  * The Markdown of an article, turned into HTML the viewer can show. The text
@@ -254,6 +255,12 @@ export const otherTitles = (html: string): string[] =>
       /<span class="deck-cover-name" aria-hidden="true">([^<]*) · [1-9]\d{0,3}<\/span><img data-cover /g,
     ),
     ([, title]) => title!,
+  )
+
+/** Whether an article came with a page of other slides in the reader's language (F50-AC316). */
+export const hasTranslatedPage = (html: string) =>
+  Array.from(html.matchAll(/<img data-cover src="([^"]*)"/g)).some(
+    ([, src]) => inOwnWords(src!) !== src,
   )
 
 parser.renderer.rules.article_embed = (tokens, index) => {

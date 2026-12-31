@@ -19,6 +19,7 @@ import {
 } from '../../communities/external-document'
 import { readExternalDocument } from '../../communities/external-document-store'
 import { servicePage } from '../../site/service-page'
+import { readKeptCovers } from '../../share/kept-list-store'
 import { takesTranslatedCovers } from '../../site/translated-covers-shared-routes'
 import { coloursOf } from '../../decks/slide-colours'
 import { externalDocumentBody } from '../../communities/external-document-page'
@@ -152,7 +153,11 @@ export default defineHandler(
       heading ?? '',
       community?.name ?? '',
     ])
-    const words = await readShownWords(c.env, afterAnswer(c), { name }, lang)
+    const [words, translation, kept] = await Promise.all([
+      readShownWords(c.env, afterAnswer(c), { name }, lang),
+      communityTitleTranslation(c.env, related.decks, lang),
+      readKeptCovers(c.env, related.decks, lang),
+    ])
     return c.html(
       await servicePage(
         c,
@@ -175,7 +180,8 @@ export default defineHandler(
               related,
               contentBase,
               lang,
-              await communityTitleTranslation(c.env, related.decks, lang),
+              translation,
+              kept,
             ),
           },
           lang,

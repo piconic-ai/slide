@@ -13,6 +13,7 @@ import { presentedDeck } from '../site/listed-slide'
 import { type KeptSlides, inLanguage } from '../site/shown-slide'
 import type { KeptWords } from '../translations/shown-words'
 import { type CitationList } from './path'
+import type { KeptCovers } from './cover'
 import type { Handle } from './handle'
 import {
   profileFollowForm,
@@ -76,6 +77,7 @@ export type ProfileView =
       list: CitationList
       rows: readonly PairRow[]
       translation?: CommunityTitleTranslation
+      kept?: KeptCovers
       page: number
       contentBase: URL | null
     }>

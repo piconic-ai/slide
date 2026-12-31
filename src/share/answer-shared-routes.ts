@@ -112,7 +112,7 @@ import { langOf } from '../site/lang'
 import { firstEventOf } from '../site/listed-slide'
 import { shownDeck } from '../site/shown-slide'
 import type { CommunitiesList } from '../profile/community-frames'
-import { isCoverKept, readKeptSlides } from './kept-list-store'
+import { readKeptCovers, readKeptSlides } from './kept-list-store'
 
 export type ShareEnv = {
   Bindings: Env
@@ -383,10 +383,13 @@ async function showProfile<E extends { Bindings: Env }>(
     ])
   const lang = langOf(c)
   const later = afterAnswer(c)
-  const citationPairs = async () => ({
-    rows: cited.rows,
-    translation: await communityTitleTranslation(c.env, cited.rows, lang),
-  })
+  const citationPairs = async () => {
+    const [translation, kept] = await Promise.all([
+      communityTitleTranslation(c.env, cited.rows, lang),
+      readKeptCovers(c.env, cited.rows, lang),
+    ])
+    return { rows: cited.rows, translation, kept }
+  }
   const view: ProfileView =
     path.kind === 'people'
       ? {
@@ -828,6 +831,20 @@ const tellsLanguage = (c: Context<ShareEnv>, url: URL) =>
   )
 
 /**
+ * The language that pages of other slides in an article are shown in from the start, or
+ * null for their own: also where its author lets nobody translate it (F50-AC316).
+ */
+const pagesLanguage = (
+  c: Context<ShareEnv>,
+  url: URL,
+  lang: Lang,
+  settings: ReturnType<typeof translationOf>,
+) =>
+  settings && takesTranslatedCovers(c.env) && tellsLanguage(c, url)
+    ? lang
+    : null
+
+/**
  * How the page is translated, with what is kept of its title and description
  * (F50-AC285). Where that cannot be read, the browser asks as for one not kept.
  */
@@ -854,8 +871,7 @@ async function viewerTranslation(
     words.map((text) => keptTextHash(text, asked)),
   )
   const isTold = tellsLanguage(c, url)
-  const cover = { kind: 'deployment', id: shared.id } as const
-  const [{ texts, slides, opened: said }, isPictured] = await Promise.all([
+  const [{ texts, slides, opened: said }, pictures] = await Promise.all([
     readKeptTranslations(c.env.DB, {
       deckId: shared.deckId,
       deploymentId: shared.id,
@@ -870,8 +886,12 @@ async function viewerTranslation(
       opened: [],
     })),
     isTold && opened === 1 && shared.coverPath === null
-      ? isCoverKept(c.env, { title: shared.title ?? '', cover }, target)
-      : false,
+      ? readKeptCovers(
+          c.env,
+          [{ title: shared.title, deploymentId: shared.id }],
+          target,
+        )
+      : null,
   ])
   const keptPages = isTold ? keptPagesOf(slides) : {}
   // Its words may be too many to come with the page.
@@ -887,7 +907,7 @@ async function viewerTranslation(
     keptPages,
     opensTranslated,
     // The slides are in it from the first that is seen of them (F50-AC301).
-    pictured: isPictured && opensTranslated ? target : undefined,
+    pictured: opensTranslated && pictures?.covers.size ? target : undefined,
     kept: { title: title ?? null, description: description ?? null },
   }
 }
@@ -979,6 +999,7 @@ export async function answerShare(c: Context<ShareEnv>) {
         seenBy: articleSeenBy(viewer === shared.ownerUserId, preview !== null),
       },
       base,
+      pagesLanguage(c, url, lang, settings),
     ),
     // An unpublished version has none: a note is stuck on what readers see.
     preview ? [] : notesOf(c.env.DB, viewer, shared.deckId),

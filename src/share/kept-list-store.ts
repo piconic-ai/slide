@@ -22,10 +22,11 @@ import { TRANSLATION_VERSION } from '../translations/prompt'
 import { askedWords } from '../translations/shown-words'
 import type { ReceiveCaps } from '../translations/receive-caps'
 import { normalizeSentence } from '../translations/sentences'
-import { hasKanaOrKanji } from '../translations/source-language'
+import { mayDiffer } from '../translations/source-language'
 import { readTranslation } from '../translations/store'
 import { maxTitleEligibilityIds } from '../translations/title-limits'
 import { writtenNames } from '../translations/words-store'
+import type { KeptCovers } from './cover'
 import { keptText } from './kept-text'
 import { readyListedVersion } from './listed-source-store'
 import { viewerTextRequest } from './viewer-text-translation'
@@ -103,14 +104,14 @@ const linkedTitles = (
 
 /**
  * The covers that may be in another language than the reader's, each by its version and
- * by what a picture of today is called. As the script of a list, this takes slides with
- * Japanese in their title to have it on their cover (F50-AC295).
+ * by what a picture of today is called. The script of a list asks for no others either
+ * (F50-AC295).
  */
 async function requestedCovers(slides: readonly Titled[], language: Lang) {
   const ids = new Set<string>()
   for (const { cover, title } of slides) {
     if (cover?.kind !== 'deployment') continue
-    if (language === 'ja' && hasKanaOrKanji(title)) continue
+    if (!mayDiffer(title, language)) continue
     ids.add(cover.id)
   }
   return Promise.all(
@@ -219,21 +220,33 @@ export async function withKeptSlides<
   }))
 }
 
-/** Whether the cover of some slides is kept in the language of a reader of their page. */
-export async function isCoverKept(
+/**
+ * Which of these slides have their cover kept in the language of a reader, for lists that
+ * show it whole (F50-AC317), and for the page of the slides themselves.
+ */
+export async function readKeptCovers(
   env: Env,
-  slide: Titled,
-  target: Lang,
-): Promise<boolean> {
+  slides: readonly Readonly<{
+    title: string | null
+    deploymentId: string | null
+  }>[],
+  language: Lang,
+): Promise<KeptCovers> {
+  const none: KeptCovers = { language, covers: new Set() }
   const flag: string = env.TRANSLATED_COVER_SHOTS
-  if (flag !== 'on' || !listTranslationCaps(env.TRANSLATION_LIMITS))
-    return false
-  const asked = await requestedCovers([slide], target)
-  if (!asked.length) return false
+  if (flag !== 'on' || !listTranslationCaps(env.TRANSLATION_LIMITS)) return none
+  const titled = slides.flatMap(({ title, deploymentId: id }) =>
+    id
+      ? [{ title: title ?? '', cover: { kind: 'deployment', id } as const }]
+      : [],
+  )
+  const asked = await requestedCovers(titled, language)
+  if (!asked.length) return none
   try {
-    return (await keptCovers(drizzle(env.DB), asked, target)).length > 0
+    const found = await keptCovers(drizzle(env.DB), asked, language)
+    return { language, covers: new Set(found.map(({ id }) => id)) }
   } catch {
-    // The page is there without it.
-    return false
+    // The lists are there without them.
+    return none
   }
 }

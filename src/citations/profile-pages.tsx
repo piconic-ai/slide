@@ -1,6 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import { initialOf, neighbourPages } from '../follows/people'
-import { coverUrl } from '../share/cover'
+import { shownCoverUrl, type KeptCovers } from '../share/cover'
 import { dayFormats } from '../share/dates'
 import type { Handle } from '../share/handle'
 import type {
@@ -77,6 +77,7 @@ const pairRow = (
   contentBase: URL | null,
   lang: Lang,
   translation?: ListTitle,
+  kept?: KeptCovers,
 ) => {
   const t = text[lang]
   const name = row.title ?? row.slug
@@ -97,7 +98,12 @@ const pairRow = (
           coverUrl={
             contentBase === null
               ? null
-              : coverUrl(contentBase, row.deploymentId, row.coverPath)
+              : shownCoverUrl(
+                  contentBase,
+                  row.deploymentId,
+                  row.coverPath,
+                  kept,
+                )
           }
         />
       </a>
@@ -135,6 +141,7 @@ export function citationListBody(
     list: CitationList
     rows: readonly PairRow[]
     translation?: CommunityTitleTranslation
+    kept?: KeptCovers
     page: number
     /** How many pairs the whole list shows, over all its pages. */
     total: number
@@ -164,6 +171,7 @@ export function citationListBody(
               list.contentBase,
               lang,
               list.translation?.titles.get(row.deploymentId),
+              list.kept,
             ),
           )}
         </ul>
