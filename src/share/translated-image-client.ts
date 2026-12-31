@@ -1,15 +1,21 @@
 import type { Lang } from '../site/i18n'
+import { hasKanaOrKanji } from '../translations/source-language'
 import {
   translatedImagePath,
   imageAction,
   imageDistance,
   nextImages,
 } from './translated-image'
-import { OPEN_PANEL } from './list-title-translation'
-import { TRANSLATION_ORIGINAL_EVENT } from './viewer-translation-events'
+import { choiceAllowsTranslation } from './translation-choice'
+import {
+  parseTranslationStateDetail,
+  READING_TRANSLATION_STATE_EVENT,
+  TRANSLATION_ORIGINAL_EVENT,
+} from './viewer-translation-events'
 
+/** The covers of slides in any list, but not a page that an article shows (F50-AC257). */
 const COVER =
-  '.timeline-card-body a.card-cover.compact-slide .deck-cover > img[data-cover]'
+  ':is(.slide-face, .deck-cover) > img[data-cover]:not(.article-text *)'
 
 type Delay = { attempt: number; deadline: number }
 type Retry =
@@ -20,7 +26,6 @@ type Retry =
   | { kind: 'stopped' }
 
 type Slot = {
-  panel: Element
   parent: Element
   original: HTMLImageElement
   src: string
@@ -55,6 +60,29 @@ function shownPath(image: HTMLImageElement) {
     : (image.getAttribute('src') ?? '')
 }
 
+const besides = new WeakMap<HTMLImageElement, string>()
+
+/**
+ * The title of the slides that a cover is of. Some covers leave it to the name beside
+ * them, which a translation is written into later: it is read as it first was.
+ */
+function titleOf(image: HTMLImageElement) {
+  if (image.alt) return image.alt
+  const title =
+    besides.get(image) ?? image.previousElementSibling?.textContent ?? ''
+  besides.set(image, title)
+  return title
+}
+
+/**
+ * Whether a cover may be in another language than the reader's. Slides with Japanese in
+ * their title are taken to have it on their cover, so a reader of it needs no other: to
+ * find that out of the cover itself takes the service a browser and some seconds. A
+ * title without says nothing, as many a talk in Japanese has one (F50-AC240).
+ */
+const mayDiffer = (image: HTMLImageElement, language: Lang) =>
+  language !== 'ja' || !hasKanaOrKanji(titleOf(image))
+
 function loaded(image: HTMLImageElement) {
   return image.complete && image.naturalWidth > 0 && !image.hidden
 }
@@ -79,19 +107,60 @@ function changed(state: State, record: MutationRecord) {
   return state.kind === 'pending' && record.target.contains(original)
 }
 
+/**
+ * Has the covers of a page in the reader's language, until the reader chooses the
+ * original on any part of it, and again after the translation is chosen (F50-AC254).
+ */
 export function watchTranslatedImages(
   root: Element,
-  enabled: boolean,
   language: Lang,
   send: typeof fetch = fetch,
 ) {
-  if (!enabled) return
+  const listeners = new AbortController()
+  // Both are told on one part of the page, and do not bubble.
+  const told = { capture: true, signal: listeners.signal }
+  let stop: (() => void) | undefined = layTranslatedImages(root, language, send)
+  const original = () => {
+    stop?.()
+    stop = undefined
+  }
+  root.addEventListener(TRANSLATION_ORIGINAL_EVENT, original, told)
+  root.addEventListener(
+    READING_TRANSLATION_STATE_EVENT,
+    (event) => {
+      const state =
+        event instanceof CustomEvent &&
+        parseTranslationStateDetail(event.detail)
+      if (!state) return
+      if (!choiceAllowsTranslation(state.choice)) original()
+      else stop ??= layTranslatedImages(root, language, send)
+    },
+    told,
+  )
+  return () => {
+    listeners.abort()
+    original()
+  }
+}
+
+/**
+ * Lays the cover in the reader's language over each cover in a part of the page, once
+ * it is there. It is asked for as a reader comes near, a few at a time (F50-AC255).
+ */
+function layTranslatedImages(
+  root: Element,
+  language: Lang,
+  send: typeof fetch,
+) {
   const states = new Map<HTMLImageElement, State>()
   const retries = new Map<string, Retry>()
   const listeners = new AbortController()
   const { signal } = listeners
   let sequence = 0
   let active = 0
+  let isLeft = false
+  /** How often the page was left: what was under way then may never end. */
+  let leaves = 0
 
   function current() {
     return (
@@ -101,11 +170,10 @@ export function watchTranslatedImages(
     )
   }
 
-  function sameSlot({ original, panel, parent, src }: Slot) {
+  function sameSlot({ original, parent, src }: Slot) {
     return (
       current() &&
-      panel.parentElement === root &&
-      panel.contains(original) &&
+      root.contains(original) &&
       original.parentElement === parent &&
       original.matches(COVER) &&
       original.getAttribute('src') === src &&
@@ -155,12 +223,7 @@ export function watchTranslatedImages(
     if (records.length) refresh(records)
     const state = states.get(slot.original)
     if (state?.kind !== 'pending' || state.id !== slot.id) return false
-    if (
-      sameSlot(slot) &&
-      root.querySelector(OPEN_PANEL) === slot.panel &&
-      !slot.original.closest('[hidden]')
-    )
-      return true
+    if (sameSlot(slot) && !slot.original.closest('[hidden]')) return true
     // An unobserved change can otherwise leave this request pending forever.
     discard(state)
     return false
@@ -192,11 +255,10 @@ export function watchTranslatedImages(
   }
 
   function check() {
-    const panel = current() && root.querySelector(OPEN_PANEL)
-    if (!panel) return syncRetries([])
+    if (!current() || isLeft) return syncRetries([])
     const candidates: Candidate[] = []
-    for (const original of panel.querySelectorAll<HTMLImageElement>(COVER)) {
-      const candidate = inspect(panel, original)
+    for (const original of root.querySelectorAll<HTMLImageElement>(COVER)) {
+      const candidate = inspect(original)
       if (candidate) candidates.push(candidate)
     }
     syncRetries(candidates)
@@ -222,10 +284,9 @@ export function watchTranslatedImages(
     void download(url, transfer, attempt)
   }
 
-  function inspect(
-    panel: Element,
-    original: HTMLImageElement,
-  ): Candidate | undefined {
+  function inspect(original: HTMLImageElement): Candidate | undefined {
+    // Before all else, for a title that is read as it first was.
+    if (!mayDiffer(original, language)) return
     const parent = original.parentElement
     if (!parent || !loaded(original) || original.closest('[hidden]')) return
     const state = states.get(original)
@@ -239,7 +300,7 @@ export function watchTranslatedImages(
     const src = original.getAttribute('src') ?? ''
     const url = translatedImagePath(shownPath(original), language)
     if (!url) return
-    return join({ panel, parent, original, src, url }, gap)
+    return join({ parent, original, src, url }, gap)
   }
 
   function join(slot: Slot, gap: number): Candidate | undefined {
@@ -272,8 +333,8 @@ export function watchTranslatedImages(
     return pending
   }
 
-  function release() {
-    active--
+  function release(since: number) {
+    if (since === leaves) active--
     queueMicrotask(scan)
   }
 
@@ -282,6 +343,7 @@ export function watchTranslatedImages(
     transfer: AbortController,
     attempt: number,
   ) {
+    const since = leaves
     try {
       const response = await send(url, {
         mode: 'same-origin',
@@ -298,7 +360,7 @@ export function watchTranslatedImages(
     } catch {
       finish(transfer, { kind: 'original', reason: 'failed' }, attempt)
     } finally {
-      release()
+      release(since)
     }
   }
 
@@ -330,6 +392,7 @@ export function watchTranslatedImages(
   }
 
   async function decode(slot: Slot & Pending) {
+    const since = leaves
     try {
       const layer = new Image()
       states.set(slot.original, { ...slot, phase: 'decode', layer })
@@ -356,16 +419,8 @@ export function watchTranslatedImages(
           reason: 'failed',
         })
     } finally {
-      release()
+      release(since)
     }
-  }
-
-  function original() {
-    listeners.abort()
-    observer.disconnect()
-    syncRetries([])
-    retries.clear()
-    for (const state of states.values()) discard(state)
   }
 
   const observer = new MutationObserver(refresh)
@@ -374,7 +429,7 @@ export function watchTranslatedImages(
     subtree: true,
     attributeFilter: ['hidden', 'src'],
   })
-  // A removal of the whole tab set is invisible from inside the root.
+  // A removal of the whole part is invisible from inside it.
   const html = document.documentElement
   for (
     let node = root.parentElement;
@@ -387,7 +442,33 @@ export function watchTranslatedImages(
   root.addEventListener('load', scan, { capture: true, signal })
   window.addEventListener('scroll', scan, { capture: true, signal })
   window.addEventListener('resize', scan, { signal })
-  root.addEventListener(TRANSLATION_ORIGINAL_EVENT, original, { signal })
+  // A browser breaks off what is under way when a page is left. It is asked for again
+  // when the reader comes back to the page as it was, where nothing is loaded anew.
+  window.addEventListener(
+    'pagehide',
+    () => {
+      isLeft = true
+      leaves++
+      active = 0
+      for (const state of states.values())
+        if (state.kind === 'pending') discard(state)
+    },
+    { signal },
+  )
+  window.addEventListener(
+    'pageshow',
+    () => {
+      isLeft = false
+      scan()
+    },
+    { signal },
+  )
   check()
-  return original
+  return () => {
+    listeners.abort()
+    observer.disconnect()
+    syncRetries([])
+    retries.clear()
+    for (const state of states.values()) discard(state)
+  }
 }

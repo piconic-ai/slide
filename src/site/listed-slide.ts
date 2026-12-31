@@ -16,8 +16,6 @@ export type ListedSlide = ShownSlide &
   Readonly<{
     /** Null when there is none to name; without a way to it when it has no page here. */
     under: Readonly<{ name: string; href: string | null }> | null
-    /** Whether the cover is a picture of the author's own, not of the slide. */
-    ownCover: boolean
     /** Images of its first pages, for a mouse that moves over it. */
     previewPages: readonly string[]
   }>
@@ -29,7 +27,6 @@ const listed = (
 ): ListedSlide => ({
   ...shownDeck(deck, event),
   under,
-  ownCover: deck.coverPath !== null,
   previewPages:
     deck.deploymentId === null ? [] : previewPages(deck.deploymentId),
 })
@@ -65,6 +62,5 @@ export const listedTalk = (
 ): ListedSlide => ({
   ...shownTalk(talk, event),
   under: talk.presenter ? { name: talk.presenter, href: null } : null,
-  ownCover: false,
   previewPages: [],
 })

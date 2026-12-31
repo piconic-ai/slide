@@ -8,6 +8,7 @@ import { homePagePolicy } from '../../decks/pages'
 import { contentBaseOf } from '../../preview/config'
 import { langOf } from '../../site/lang'
 import { privatePage } from '../../site/private-page-routes'
+import { takesTranslatedCovers } from '../../site/translated-covers-shared-routes'
 import { noteListPolicy } from '../../sticky-notes/list-policy'
 
 /** What the signed-in person did, day by day, for them alone (F54-AC2). */
@@ -28,5 +29,6 @@ export default defineHandler(async (c) => {
     'wide',
     // Of all the notes: the days that are asked for later come into this page.
     noteListPolicy(homePagePolicy(contentBaseOf(c.env)), notes),
+    { translatedCovers: takesTranslatedCovers(c.env) },
   )
 })

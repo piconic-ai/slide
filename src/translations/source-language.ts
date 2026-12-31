@@ -1,5 +1,8 @@
 import type { Lang } from '../site/i18n'
 
+export const hasKanaOrKanji = (text: string) =>
+  /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(text)
+
 /**
  * Whether asking for a translation can end in one. A page already in the
  * reader's language, or in a script of neither Japanese nor English, is not
@@ -10,10 +13,8 @@ export function worthAsking(
   target: Lang,
 ): boolean {
   const text = sentences.join('')
-  const hasKanaOrKanji =
-    /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(text)
-  if (target === 'en') return hasKanaOrKanji
-  if (hasKanaOrKanji) return false
+  if (target === 'en') return hasKanaOrKanji(text)
+  if (hasKanaOrKanji(text)) return false
 
   const hasLatin = /\p{Script=Latin}/u.test(text)
   // Letters of the common script (µ, ℓ, ー) belong to no one language, so they do not count.

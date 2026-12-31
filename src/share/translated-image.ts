@@ -2,8 +2,6 @@ import { routeOf } from '@/zero/shared'
 import { parseCoverFile } from '../covers/shot'
 import type { Lang } from '../site/i18n'
 
-export const translatedImagesEnabled = (flag: string) => flag === 'on'
-
 const SMALL = /^\/covers\/small\/(\d+)\/([0-9a-f-]{36})\.webp$/i
 
 /** The path of a cover in another language, as wide as the one in `src`. */

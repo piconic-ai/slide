@@ -12,6 +12,7 @@ import { homePagePolicy, PAGE_POLICY } from '../../decks/pages'
 import { contentBaseOf } from '../../preview/config'
 import { langOf } from '../../site/lang'
 import { servicePage } from '../../site/service-page'
+import { takesTranslatedCovers } from '../../site/translated-covers-shared-routes'
 import type { LinkTarget } from '../../links/link-address'
 import {
   linkMissingBody,
@@ -58,6 +59,7 @@ async function show(c: C, target: LinkTarget, page: Shown) {
   return c.html(
     await servicePage(c, page.title, page.body, page.width, {
       languageSwitchUrl: switchUrlOf(c, target.rest),
+      translatedCovers: takesTranslatedCovers(c.env, page.status === 200),
     }),
     page.status,
   )

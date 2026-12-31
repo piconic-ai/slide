@@ -64,6 +64,7 @@ import { currentOwner, readerLogin } from '../auth/owner-middleware'
 import { OWNER_COOKIE, randomToken } from '../auth/owner-session'
 import { homePagePolicy } from '../decks/pages'
 import { servicePage } from '../site/service-page'
+import { takesTranslatedCovers } from '../site/translated-covers-shared-routes'
 import { PROFILE_DECKS_SHOWN } from './list-pages'
 import {
   profileBody,
@@ -425,6 +426,9 @@ async function showProfile<E extends { Bindings: Env }>(
         lang,
       ),
       'wide',
+      {
+        translatedCovers: takesTranslatedCovers(c.env, view.kind !== 'people'),
+      },
     ),
   )
 }
@@ -970,6 +974,7 @@ export async function answerShare(c: Context<ShareEnv>) {
         author: viewerAuthorOf(path.handle, author),
         listsVersion: shared.id,
         listCaps: listTranslationCaps(c.env.TRANSLATION_LIMITS),
+        translatedCovers: takesTranslatedCovers(c.env),
         links,
         events,
         article,

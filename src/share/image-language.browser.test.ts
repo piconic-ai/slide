@@ -24,7 +24,7 @@ async function jpeg(page: Page, color: string) {
   return Buffer.from(data.split(',')[1], 'base64')
 }
 
-test('F50-AC237 F50-AC252 F50-AC253 F50-AC254: Given a Japanese home with an English slide, When its cover decodes, Then one Japanese layer covers the original in place until Show original', async () => {
+test('F50-AC252 F50-AC253 F50-AC254 F50-AC295: Given a Japanese home with an English slide, When its cover decodes, Then one Japanese layer covers the original in place until Show original', async () => {
   const platform = await getPlatformProxy<Env>({ persist: false })
   const env = testEnv(platform.env)
   Object.assign(env, {

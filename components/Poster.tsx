@@ -57,6 +57,7 @@ export function Poster(props: {
                 {slide.cover && (
                   <img
                     data-cover=""
+                    data-own={slide.ownCover ? '' : undefined}
                     {...smallCoverSources(slide.cover, sizes)}
                     alt={slide.title}
                     aria-hidden="true"

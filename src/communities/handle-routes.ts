@@ -1,5 +1,6 @@
 import { newestFirst } from '../links/gather'
 import { servicePage } from '../site/service-page'
+import { takesTranslatedCovers } from '../site/translated-covers-shared-routes'
 import type { Context } from 'hono'
 import type { CommunityLink } from './community'
 import { currentOwner } from '../auth/owner-middleware'
@@ -270,6 +271,12 @@ export async function showCommunity<E extends { Bindings: Env }>(
         lang,
       ),
       'wide',
+      {
+        translatedCovers: takesTranslatedCovers(
+          c.env,
+          view.kind !== 'followers',
+        ),
+      },
     ),
   )
 }

@@ -24,13 +24,9 @@ test('F50-AC224 F50-AC255: Given two Japanese covers sharing a request, When the
   const cards = [card(), card()]
   const root = Object.assign(new EventTarget(), {
     isConnected: true,
-    querySelector: (): unknown => panel,
-  })
-  const panel = {
-    parentElement: root,
     contains: () => true,
     querySelectorAll: () => cards,
-  }
+  })
   const decoded = Promise.withResolvers<void>()
   const decode = vi.fn(() => decoded.promise)
   class Picture {
@@ -45,13 +41,11 @@ test('F50-AC224 F50-AC255: Given two Japanese covers sharing a request, When the
   vi.stubGlobal('MutationObserver', Observer)
   vi.stubGlobal('Image', Picture)
   const screen = Object.assign(new EventTarget(), { innerHeight: 100 })
-  const doc = { documentElement: html, querySelector: () => root }
-  vi.stubGlobal('document', doc)
+  vi.stubGlobal('document', { documentElement: html })
   vi.stubGlobal('window', screen)
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => fn(0))
   const send = vi.fn<typeof fetch>(async () => new Response())
-  const tabs = document.querySelector('.home-tabs')!
-  const stop = watchTranslatedImages(tabs, true, 'ja', send)
+  const stop = watchTranslatedImages(root as unknown as Element, 'ja', send)
   await vi.advanceTimersByTimeAsync(0)
   expect(send).toHaveBeenCalledOnce()
   expect(send.mock.calls[0][0]).toBe(src.replace('/covers/', '/covers/ja/'))

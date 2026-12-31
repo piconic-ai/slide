@@ -506,7 +506,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   const unsubscribe = choice.subscribe((state) => {
     if (viewerNotice) switchViewer(choiceAllowsTranslation(state))
     else if (!choiceAllowsTranslation(state)) {
-      if (timeline && grid.parentElement instanceof EventTarget)
+      if (grid.parentElement instanceof EventTarget)
         grid.parentElement.dispatchEvent(new Event(TRANSLATION_ORIGINAL_EVENT))
       stop()
     } else options.onShown(state.kind === 'auto-seen')

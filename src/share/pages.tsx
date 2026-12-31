@@ -373,6 +373,8 @@ type ViewerPageData = {
   author: Readonly<{ name: string | null; avatarUrl: string | null }>
   listsVersion: string | null
   listCaps?: ReceiveCaps
+  /** Whether readers have the covers of those lists in their language. */
+  translatedCovers?: boolean
   /** The deck's related links, in the order they were added. */
   links: readonly ViewerLink[]
   /** The events the slides were presented at, in the order they were added. */
@@ -804,6 +806,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
       colours: view.colours,
       upload: 'none',
       opened: 'slide',
+      translatedCovers: publicDeck && view.translatedCovers,
       hasNotes: view.notes.length > 0,
       head: viewerHead(name, deckUrl, view),
     },

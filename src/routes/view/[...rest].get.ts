@@ -18,6 +18,7 @@ import {
 } from '../../communities/external-document'
 import { readExternalDocument } from '../../communities/external-document-store'
 import { servicePage } from '../../site/service-page'
+import { takesTranslatedCovers } from '../../site/translated-covers-shared-routes'
 import { coloursOf } from '../../decks/slide-colours'
 import { externalDocumentBody } from '../../communities/external-document-page'
 import { externalHttpUrl } from '../../communities/external-talk-input'
@@ -175,6 +176,7 @@ export default defineHandler(
         {
           pageClass: 'viewer',
           opened: 'slide',
+          translatedCovers: takesTranslatedCovers(c.env),
           hasNotes: Boolean(notes?.length),
           colours: coloursOf(normalizedUrlOf(document.registered.url)),
           upload: 'none',

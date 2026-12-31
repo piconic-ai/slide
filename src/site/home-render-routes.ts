@@ -6,7 +6,6 @@ import { contentBaseOf } from '../preview/config'
 import { readKeptTitles, withKeptTitles } from '../share/kept-titles-store'
 import { deckName } from '../share/list-pages'
 import { timelineCandidateIds } from '../share/list-title-translation'
-import { translatedImagesEnabled } from '../share/translated-image'
 import { listTranslationCaps } from '../translations/list-translation-caps'
 import type { ReceiveCaps } from '../translations/receive-caps'
 import { href as stylesheet } from '../../dist/service-css.json'
@@ -43,6 +42,7 @@ import { alternateLinks, type Lang } from './i18n'
 import { listFollowedPeople, listNewPeople } from './new-people-store'
 import { toHomeSlide } from './new-slide'
 import { titled } from './shown-slide'
+import { takesTranslatedCovers } from './translated-covers-shared-routes'
 
 type Asked = Readonly<{
   viewer: string | null
@@ -189,7 +189,6 @@ async function readContent(
 ): Promise<HomeContent> {
   const env = c.env as Env
   const caps = listTranslationCaps(env.TRANSLATION_LIMITS)
-  const flag: string = env.TRANSLATED_COVER_SHOTS
   const [lists, others, followed, communities] = await Promise.all([
     listsFor(c, lang, viewer),
     listNewPeople(env.DB, { viewer, limit: HOME_NEWCOMERS_SHOWN }),
@@ -211,7 +210,7 @@ async function readContent(
     communities: communities.map(toHomeCommunity),
     signedIn: viewer !== null,
     translationCaps: caps,
-    translatedImages: !!caps && translatedImagesEnabled(flag),
+    translatedImages: takesTranslatedCovers(env),
   }
 }
 

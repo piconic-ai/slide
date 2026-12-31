@@ -1,12 +1,15 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { OPEN_PANEL } from './list-title-translation'
 import { watchTranslatedImages } from './translated-image-client'
-import { TRANSLATION_ORIGINAL_EVENT } from './viewer-translation-events'
+import type { TranslationChoice } from './translation-choice'
+import {
+  READING_TRANSLATION_STATE_EVENT,
+  TRANSLATION_ORIGINAL_EVENT,
+} from './viewer-translation-events'
 
 const cover = '/covers/12345678-1234-4123-8123-123456789abc.jpg'
 const english = cover.replace('/covers/', '/covers/en/')
 const selector =
-  '.timeline-card-body a.card-cover.compact-slide .deck-cover > img[data-cover]'
+  ':is(.slide-face, .deck-cover) > img[data-cover]:not(.article-text *)'
 const flush = () => vi.advanceTimersByTimeAsync(0)
 
 function card(role = 'cover') {
@@ -19,7 +22,7 @@ function card(role = 'cover') {
     parentElement: { dataset: { loaded: '' } },
     after: vi.fn(),
     matches: (query: string) => role === 'cover' && query === selector,
-    closest: () => null,
+    closest: (): unknown => null,
     getAttribute(name: string) {
       return name === 'src' ? this.src : null
     },
@@ -39,25 +42,29 @@ function setup() {
   const screen = Object.assign(new EventTarget(), { innerHeight: 100 })
   const html = { lang: 'en' }
   const first = card()
+  /** A part of the page, of which one is shown and one is not. */
+  const part = (hidden: boolean, cards: ReturnType<typeof card>[]) => ({
+    hidden,
+    cards,
+    contains: (node: unknown) => cards.some((item) => item === node),
+  })
+  const all = part(false, [first])
+  const following = part(true, [card()])
+  const parts = [all, following]
   const root = Object.assign(new EventTarget(), {
     isConnected: true,
-    querySelector(query: string): unknown {
-      if (query === OPEN_PANEL) return panels.find((panel) => !panel.hidden)
-    },
+    contains: (node: unknown) => parts.some((part) => part.contains(node)),
+    querySelectorAll: (query: string) =>
+      parts.flatMap((part) =>
+        part.cards
+          .filter((item) => item.matches(query))
+          .map((item) =>
+            Object.assign(item, {
+              closest: () => (part.hidden ? part : null),
+            }),
+          ),
+      ),
   })
-  function panel(hidden: boolean, cards: ReturnType<typeof card>[]) {
-    return {
-      hidden,
-      cards,
-      parentElement: root,
-      contains: (node: unknown) => cards.some((item) => item === node),
-      querySelectorAll: (query: string) =>
-        cards.filter((c) => c.matches(query)),
-    }
-  }
-  const all = panel(false, [first])
-  const following = panel(true, [card()])
-  const panels = [all, following]
   const records: object[] = []
   const frames: FrameRequestCallback[] = []
   const pictures: Picture[] = []
@@ -82,10 +89,7 @@ function setup() {
   vi.stubGlobal('MutationObserver', Observer)
   vi.stubGlobal('Image', Picture)
   vi.stubGlobal('window', screen)
-  vi.stubGlobal('document', {
-    documentElement: html,
-    querySelector: () => root,
-  })
+  vi.stubGlobal('document', { documentElement: html })
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) =>
     frames.push(fn),
   )
@@ -93,9 +97,9 @@ function setup() {
     records.push({ type: 'attributes', target, attributeName })
   }
   function toggle() {
-    for (const panel of panels) {
-      panel.hidden = !panel.hidden
-      attribute(panel, 'hidden')
+    for (const part of parts) {
+      part.hidden = !part.hidden
+      attribute(part, 'hidden')
     }
   }
   return {
@@ -109,18 +113,18 @@ function setup() {
     pictures,
     attribute,
     toggle,
-    start: (enabled = true) =>
-      watchTranslatedImages(
-        document.querySelector('.home-tabs')!,
-        enabled,
-        'en',
-        send,
-      ),
+    start: (language: 'ja' | 'en' = 'en') =>
+      watchTranslatedImages(root as unknown as Element, language, send),
     refresh: () => refresh(),
     removed: (...removedNodes: object[]) =>
       records.push({ type: 'childList', removedNodes }),
     frame: () => frames.splice(0).forEach((fn) => fn(0)),
     original: () => root.dispatchEvent(new Event(TRANSLATION_ORIGINAL_EVENT)),
+    /** What the viewer tells the page of its slides. */
+    choose: (kind: TranslationChoice['kind']) =>
+      root.dispatchEvent(
+        new CustomEvent(READING_TRANSLATION_STATE_EVENT, { detail: { kind } }),
+      ),
   }
 }
 
@@ -129,7 +133,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-test('F50-AC237: Given both panels and previews, When originals load or cards arrive, Then only eligible open covers are requested', async () => {
+test('F50-AC295: Given a part that is not shown and previews, When originals load or cards arrive, Then only eligible covers that are shown are requested', async () => {
   const v = setup()
   const first = Promise.withResolvers<Response>()
   v.send.mockReturnValueOnce(first.promise).mockImplementation(
@@ -144,12 +148,11 @@ test('F50-AC237: Given both panels and previews, When originals load or cards ar
   v.all.cards.push(
     far,
     card('preview'),
-    card('other list'),
+    card('in an article'),
     Object.assign(card(), { hidden: true }),
     Object.assign(card(), { naturalWidth: 0 }),
     Object.assign(card(), { src: 'https://other.test' + cover }),
   )
-  expect(v.start(false)).toBeUndefined()
   v.start()
   expect(v.send).not.toHaveBeenCalled()
   v.first.complete = true
@@ -176,6 +179,106 @@ test('F50-AC237: Given both panels and previews, When originals load or cards ar
   await flush()
   expect(v.send).toHaveBeenCalledTimes(4)
   expect(v.send.mock.calls[3][0]).toBe(english)
+})
+
+test.each([
+  ['ja', ['YAPC::Tokyo', '2026', '']],
+  ['en', ['星空の観察', 'YAPC::Tokyo', '2026', '']],
+] as const)(
+  'F50-AC295: Given slides with titles in Japanese, in Latin letters, in neither and with none, When a reader in %s sees their covers, Then those that may be in another language are asked for: %j',
+  async (language, expected) => {
+    const v = setup()
+    v.html.lang = language
+    const titles = ['星空の観察', 'YAPC::Tokyo', '2026', '']
+    const url = (n: number) => cover.replace('1234', `000${n}`)
+    v.all.cards.splice(
+      0,
+      1,
+      ...titles.map((alt, n) => Object.assign(card(), { alt, src: url(n) })),
+    )
+    v.send.mockResolvedValue(new Response(null, { status: 204 }))
+    v.start(language)
+    await flush()
+    expect(v.send.mock.calls.map(([asked]) => asked)).toEqual(
+      expected.map((title) =>
+        url(titles.indexOf(title)).replace('/covers/', `/covers/${language}/`),
+      ),
+    )
+  },
+)
+
+test('F50-AC295: Given covers with the title beside them, When a title is translated in its place before its cover is there, Then each is asked for by the title it came with', async () => {
+  const v = setup()
+  v.html.lang = 'ja'
+  const beside = (textContent: string, n: number) =>
+    Object.assign(card(), {
+      complete: false,
+      src: cover.replace('1234', `000${n}`),
+      previousElementSibling: { textContent },
+    })
+  const japanese = beside('星空の観察', 1)
+  const other = beside('Color spaces', 2)
+  v.all.cards.splice(0, 1, japanese, other)
+  v.send.mockResolvedValue(new Response(null, { status: 204 }))
+  v.start('ja')
+  other.previousElementSibling.textContent = '色空間'
+  japanese.complete = other.complete = true
+  v.root.dispatchEvent(new Event('load'))
+  await flush()
+  expect(v.send.mock.calls.map(([asked]) => asked)).toEqual([
+    other.src.replace('/covers/', '/covers/ja/'),
+  ])
+})
+
+test.each(['asked for', 'read'])(
+  'F50-AC295: Given one cover translated and one being %s, When the reader opens a slide and comes back to the page as it was, Then the first is still there and the other comes',
+  async (phase) => {
+    const v = setup()
+    const later = Object.assign(card(), { src: cover.replace('1234', '5678') })
+    const url = later.src.replace('/covers/', '/covers/en/')
+    v.start()
+    await flush()
+    v.frame()
+    v.frame()
+    // A browser that keeps the page for the way back may never end either.
+    if (phase === 'read')
+      v.decode.mockImplementationOnce(() => new Promise(() => {}))
+    else v.send.mockImplementationOnce(() => new Promise(() => {}))
+    v.all.cards.push(later)
+    v.refresh()
+    await flush()
+    window.dispatchEvent(new Event('pagehide'))
+    v.refresh()
+    await flush()
+    expect(v.send.mock.calls.map(([asked]) => asked)).toEqual([english, url])
+    window.dispatchEvent(new Event('pageshow'))
+    await flush()
+    v.frame()
+    v.frame()
+    expect(v.send.mock.calls.slice(2).map(([asked]) => asked)).toEqual([url])
+    expect(later.after).toHaveBeenCalledOnce()
+    expect(v.pictures[0].remove).not.toHaveBeenCalled()
+  },
+)
+
+test('F50-AC254: Given lists under the slides, When the reader turns the slides to their own words and back, Then the covers follow', async () => {
+  const v = setup()
+  const shown = async () => {
+    v.refresh()
+    await flush()
+    v.frame()
+    v.frame()
+    return v.pictures.filter(({ remove }) => !remove.mock.calls.length).length
+  }
+  v.start()
+  expect(await shown()).toBe(1)
+  v.choose('auto-seen')
+  expect(await shown()).toBe(1)
+  v.choose('original')
+  expect(await shown()).toBe(0)
+  v.choose('auto-seen')
+  expect(await shown()).toBe(1)
+  expect(v.first.after).toHaveBeenCalledTimes(2)
 })
 
 test('F50-AC238, F44-AC52: Given a cover in two widths, When it is shown, Then the translated one is as wide, and a picture of the author’s own is left alone', async () => {
@@ -311,7 +414,7 @@ const changes: Record<string, (v: View) => void> = {
     v.first.parentElement = { dataset: { loaded: '' } }
   },
   reinsertion: (v) => v.removed(v.first),
-  'tab round trip': (v) => {
+  'hidden round trip': (v) => {
     v.toggle()
     v.toggle()
   },
@@ -387,7 +490,7 @@ test.each(['success', 'failure'])(
 )
 
 test.each([true, false])(
-  'F50-AC254: Given translated covers, When the original event arrives with Following open=%s, Then both panels and later cards stay original',
+  'F50-AC254: Given translated covers, When the original event arrives while another part is shown (%s), Then every part and later cards stay original',
   async (following) => {
     const v = setup()
     v.start()
