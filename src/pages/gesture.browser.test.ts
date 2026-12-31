@@ -12,6 +12,7 @@ import {
   type Page,
   type Route,
 } from 'playwright'
+import { slidesHear } from '../test-page-ready'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { uploadFiles } from '../db/schema'
@@ -170,28 +171,14 @@ async function serve(route: Route, article: string) {
   })
 }
 
-/**
- * Waits until every frame, from the innermost out, has drawn two frames. The
- * browser routes a touch to the frame under it by the drawn output of the
- * frames; until the slides' frame has been drawn and its parents have drawn
- * after it, a touch over the slides lands on the parent and is lost (#1083).
- */
-async function drawn(page: Page) {
-  for (const frame of [...page.frames()].reverse())
-    await frame.evaluate(
-      () =>
-        new Promise<void>((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-        ),
-    )
-}
-
 type Setting = {
   page: Page
   cdp: CDPSession
   /** The frame element of the slides, and its box in the page. */
   frame: () => Promise<{ x: number; y: number; width: number; height: number }>
   page_: () => Promise<string | null>
+  /** Settles once that page shows, and the slides hear of the next touch. */
+  turnedTo: (page: string) => Promise<void>
   clicks: () => Promise<string | null>
   /** How far the sideways-scrolling block has scrolled. */
   scrolled: () => Promise<number>
@@ -227,17 +214,28 @@ async function onPhone(
     await expect
       .poll(async () => (await outer.boundingBox())?.width ?? 0)
       .toBeGreaterThan(300)
-    await drawn(page)
+    // For the article, the slides' frame is inside the embed's frame.
+    const slides =
+      where === 'viewer'
+        ? outer
+        : page.frameLocator('iframe').locator('iframe#deck')
+    // A finger that is taken back is no tap.
+    const hears = () =>
+      slidesHear(slides, {
+        type: 'touchstart',
+        send: async (at) => {
+          const send = (type: 'touchStart' | 'touchCancel', points: At[]) =>
+            cdp.send('Input.dispatchTouchEvent', {
+              type,
+              touchPoints: touches(points),
+            })
+          await send('touchStart', [at])
+          await send('touchCancel', [])
+        },
+      })
+    await hears()
     const frame = async () => {
-      // For the article, the slides' frame is inside the embed's frame.
-      const box =
-        where === 'viewer'
-          ? await outer.boundingBox()
-          : await page
-              .frames()
-              .find((f) => f.url().includes('/embed/'))!
-              .locator('iframe#deck')
-              .boundingBox()
+      const box = await slides.boundingBox()
       if (!box) throw new Error('no frame')
       return box
     }
@@ -246,6 +244,10 @@ async function onPhone(
       cdp,
       frame,
       page_: () => inner.locator('#page').textContent(),
+      turnedTo: async (to) => {
+        await expect.poll(() => inner.locator('#page').textContent()).toBe(to)
+        await hears()
+      },
       clicks: () => inner.locator('#clicks').textContent(),
       scrolled: () =>
         inner.locator('#wide').evaluate((element) => element.scrollLeft),
@@ -386,15 +388,15 @@ test('F03-AC203: Given a frame without a reading notice, When the reader taps it
 test.each(['viewer', 'article'] as const)(
   'F03-AC202, F03-AC204: Given slides that know only the keyboard, in the %s, When the reader swipes left and then right, Then the next and the previous page show',
   async (where) => {
-    await onPhone(where, 'keys', async ({ cdp, frame, page_ }) => {
+    await onPhone(where, 'keys', async ({ cdp, frame, turnedTo }) => {
       const box = await frame()
       const mid = (fx: number) => within(box, fx, 0.5)
       await touch(cdp, [mid(0.8)], [mid(0.3)])
-      await expect.poll(page_).toBe('2')
+      await turnedTo('2')
       await touch(cdp, [mid(0.8)], [mid(0.3)])
-      await expect.poll(page_).toBe('3')
+      await turnedTo('3')
       await touch(cdp, [mid(0.3)], [mid(0.8)])
-      await expect.poll(page_).toBe('2')
+      await turnedTo('2')
     })
   },
   60000,
@@ -403,16 +405,16 @@ test.each(['viewer', 'article'] as const)(
 test.each(['viewer', 'article'] as const)(
   'F03-AC203, F03-AC204: Given slides that know only the keyboard, in the %s, When the reader taps the right, the right again, the left, and the middle, Then they go to the next, the next, the previous, and stay',
   async (where) => {
-    await onPhone(where, 'keys', async ({ cdp, frame, page_ }) => {
+    await onPhone(where, 'keys', async ({ cdp, frame, page_, turnedTo }) => {
       const box = await frame()
       // Below the button, which sits in the top right corner.
       const tap = (fx: number) => touch(cdp, [within(box, fx, 0.6)])
       await tap(0.9)
-      await expect.poll(page_).toBe('2')
+      await turnedTo('2')
       await tap(0.9)
-      await expect.poll(page_).toBe('3')
+      await turnedTo('3')
       await tap(0.1)
-      await expect.poll(page_).toBe('2')
+      await turnedTo('2')
       await tap(0.5)
       await new Promise((resolve) => setTimeout(resolve, SETTLED))
       expect(await page_()).toBe('2')

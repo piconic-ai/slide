@@ -22,7 +22,7 @@ import {
   type Request as PlaywrightRequest,
   type Route,
 } from 'playwright'
-import { scrolledTo } from '../test-page-ready'
+import { scrolledTo, slidesHear } from '../test-page-ready'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { accounts, citations, mutes, uploadFiles } from '../db/schema'
@@ -1016,6 +1016,7 @@ test('F49-AC4 F49-AC59: Given a phone viewer whose reader turned to page three, 
     async (context) => {
       const page = await context.newPage()
       await page.goto(`${TEST_ORIGIN}/@owner/paged`)
+      await slidesHear(page.locator('iframe#deck'))
       await page.frameLocator('iframe#deck').locator('#hash').click()
       await expect
         .poll(() => new URL(page.url()).pathname)
@@ -1079,6 +1080,7 @@ test('Given the viewer starts on page two, when slides move to page five, the la
   await withContext({}, async (context) => {
     const page = await context.newPage()
     await page.goto(TEST_ORIGIN + '/@owner/paged/2?ref=slides&lang=en')
+    await slidesHear(page.locator('iframe#deck'))
     await page.frameLocator('iframe#deck').locator('#state').click()
     await expect
       .poll(() => new URL(page.url()).pathname)
