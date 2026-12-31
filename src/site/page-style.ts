@@ -1,4 +1,5 @@
-import { html } from 'hono/html'
+import { html, raw } from 'hono/html'
+import { noWaySeen } from '../share/words-switch'
 import { designTokensCssRaw } from './design-tokens'
 
 /** The styles every service page shares: the frame, type, controls and parts. */
@@ -462,17 +463,7 @@ export const pageStyle = html`<style>
   .site-header .words {
     flex: none;
   }
-  body:not(
-      :has(
-        main
-          :is(
-            [data-title-translated],
-            img[data-cover]:is([src*='/ja/'], [src*='/en/']):not([src^='http']),
-            img[data-cover] + img:not([data-preview-image])
-          )
-      )
-    )
-    .words-switch:not([data-was-pressed]) {
+  ${raw(noWaySeen(''))} {
     display: none;
   }
   @media (scripting: none) {

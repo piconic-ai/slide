@@ -1,4 +1,9 @@
-import { html } from 'hono/html'
+import { html, raw } from 'hono/html'
+import { noWaySeen } from '../share/words-switch'
+
+/** Not in a slide that is folded away, which are this one of the list and the next (F50-AC302). */
+const seenOf = (first: number) =>
+  `:not(.home-slides:not([data-open]) .slide-list > :nth-child(n + ${first}) *)`
 
 /**
  * The top page under its posters: the new slides, the newest people and
@@ -48,12 +53,18 @@ export const homeStyle = html`<style>
     .home-slides:not([data-open]) .slide-list > :nth-child(5) {
       display: none;
     }
+    ${raw(noWaySeen(seenOf(5)))} {
+      display: none;
+    }
     .home-slides:not([data-open])[data-count='5'] > .home-more {
       display: block;
     }
   }
   @media (min-width: 761px) and (max-width: 1099px) and (min-height: 481px) and (orientation: landscape) {
     .home-slides:not([data-open]) .slide-list > :nth-child(4) {
+      display: none;
+    }
+    ${raw(noWaySeen(seenOf(4)))} {
       display: none;
     }
     .home-slides:not([data-open])[data-count='4'] > .home-more {
