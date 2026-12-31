@@ -594,6 +594,10 @@ async function versionShown<E extends { Bindings: Env }>(
   return { preview: owned, shared }
 }
 
+/** As whom somebody has the article; see `articleFor`. */
+const articleSeenBy = (isAuthor: boolean, isPreview: boolean) =>
+  isPreview ? 'preview' : isAuthor ? 'author' : 'reader'
+
 /**
  * The page whose image a viewer offers: none for an author-only version,
  * whose pages are not taken (only public versions are), so it offers its
@@ -919,7 +923,7 @@ export async function answerShare(c: Context<ShareEnv>) {
         handle: path.handle,
         slug: path.slug,
         version: shared,
-        seenByAuthor: viewer === shared.ownerUserId,
+        seenBy: articleSeenBy(viewer === shared.ownerUserId, preview !== null),
       },
       base,
     ),

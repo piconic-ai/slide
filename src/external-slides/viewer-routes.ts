@@ -67,7 +67,7 @@ export async function showOwnUnpublishedDocument<E extends { Bindings: Env }>(
       handle: doc.handle,
       slug: doc.slug,
       version: null,
-      seenByAuthor: true,
+      seenBy: 'preview',
     },
     contentBaseOf(c.env),
   )
@@ -110,7 +110,7 @@ export async function showAuthorDocument<E extends { Bindings: Env }>(
         handle: shown.handle,
         slug: shown.slug,
         version: null,
-        seenByAuthor: viewer === shown.owner,
+        seenBy: viewer === shown.owner ? 'author' : 'reader',
       },
       contentBaseOf(c.env),
     ),
