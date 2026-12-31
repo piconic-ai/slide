@@ -1,3 +1,5 @@
+import { nameOwnWords } from '../share/own-words-client'
+
 /** Whether the mark of a slide that waits for its cover is there to be seen. */
 function waitsInSight(holder: Element) {
   if (!holder.hasAttribute('data-hold-name')) return false
@@ -28,6 +30,8 @@ export function showCoversThere(part: Document | Element) {
 async function land(image: HTMLImageElement) {
   const holder = image.parentElement
   if (!holder || holder.hasAttribute('data-landing')) return
+  // It has come before, and another picture has taken its place (F50-AC254).
+  if (holder.hasAttribute('data-loaded')) return
   if (!waitsInSight(holder)) return markLoaded(image)
   // The picture is ready to be drawn from the first moment on.
   await image.decode().catch(() => undefined)
@@ -52,6 +56,8 @@ export function mountCoverFallbacks(doc: Document) {
       !image.getAttribute('src')
     )
       return
+    // A cover in the language of the reader gives way to the slides' own (F50-AC300).
+    if (nameOwnWords(image)) return
     failed.add(image)
     image.hidden = true
   }

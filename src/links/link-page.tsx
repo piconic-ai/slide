@@ -20,7 +20,7 @@ import { linkCheckPrompt } from '../share/link-check-prompt'
 import type { CommunityTitleTranslation } from '../share/list-title-translation'
 import { messages, type Lang } from '../site/i18n'
 import { listedDeck, listedTalk } from '../site/listed-slide'
-import { type KeptTitles, titled } from '../site/shown-slide'
+import { type KeptSlides, inLanguage } from '../site/shown-slide'
 import { nameWidth } from '../site/name-width'
 import { widthDigits } from '../site/poster-shape'
 import { eventNameOf, headingOf, type NamedEvent } from './link-heading'
@@ -46,7 +46,7 @@ const text = messages({
 /** What the page of the links to one address shows. */
 export type LinkPageView = Readonly<{
   translation?: CommunityTitleTranslation
-  titles?: KeptTitles
+  kept?: KeptSlides
   path: string
   /** What the heading is made of: an event, or a link that is none. */
   event: NamedEvent & Readonly<{ id: number | null }>
@@ -148,7 +148,7 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
   const heading = headingOf(view.event)
   const event = { id: view.event.id, name: eventNameOf(view.event) }
   const talks = view.talks.map((talk) =>
-    titled(listedDeck(talk, event), view.titles),
+    inLanguage(listedDeck(talk, event), view.kept),
   )
   const externalTalks = view.externalTalks.map((talk) =>
     listedTalk(talk, event),

@@ -10,7 +10,7 @@ import { Poster } from '@/components/Poster'
 import { SlideCard } from '@/components/SlideCard'
 import type { Poster as Shown } from '../site/home-posters'
 import { listedDeck } from '../site/listed-slide'
-import { type KeptTitles, titled } from '../site/shown-slide'
+import { type KeptSlides, inLanguage } from '../site/shown-slide'
 import { nameWidth } from '../site/name-width'
 import { widthDigits } from '../site/poster-shape'
 import { ListTitleTranslation } from '@/components/ListTitleTranslation'
@@ -202,7 +202,7 @@ export type CommunityTabView =
       kind: 'slides'
       slides: readonly CommunityTalk[]
       translation?: CommunityTitleTranslation
-      titles?: KeptTitles
+      kept?: KeptSlides
     }>
   /** The followers, which the work on following lists. */
   | Readonly<{ kind: 'followers'; list: Child }>
@@ -221,7 +221,7 @@ function slideList(
   lang: Lang,
 ) {
   const slides = view.slides.map((deck) =>
-    titled(listedDeck(deck), view.titles),
+    inLanguage(listedDeck(deck), view.kept),
   )
   const firstCover = slides.findIndex(({ cover }) => cover !== null)
   return (

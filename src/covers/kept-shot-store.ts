@@ -1,5 +1,15 @@
-import { and, asc, eq, exists, isNull, lte, notExists, sql } from 'drizzle-orm'
-import { drizzle } from 'drizzle-orm/d1'
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  isNotNull,
+  isNull,
+  lte,
+  notExists,
+  sql,
+} from 'drizzle-orm'
+import { drizzle, type DrizzleD1Database } from 'drizzle-orm/d1'
 import { z } from 'zod'
 import {
   decks,
@@ -10,6 +20,7 @@ import {
 } from '../db/schema'
 import type { DeckId } from '../decks/deck-id'
 import { visibleSharedDeployment } from '../share/listed-source-store'
+import { nextHomeGeneration } from '../site/home-generation-store'
 import type { Lang } from '../site/i18n'
 import { isFlatShot, type ShotTarget } from './shot'
 import { NEEDLESS, type Needless } from './translated-image-shot'
@@ -81,6 +92,30 @@ export async function readKeptShot(
   return bytes && { kind: 'shot', bytes }
 }
 
+/**
+ * Which of these covers are kept in a language, each asked for by its version and by
+ * what a picture of today is called. That a row is there says that the slides are public
+ * and may be translated (F50-AC299).
+ */
+export const keptCovers = (
+  db: DrizzleD1Database,
+  asked: readonly (readonly string[])[],
+  language: Lang,
+) =>
+  db
+    .select({ id: shots.deployment_id })
+    .from(sql`json_each(${JSON.stringify(asked)}) AS asked`)
+    .innerJoin(
+      shots,
+      and(
+        eq(shots.deployment_id, sql`asked.value ->> 0`),
+        eq(shots.tag, sql`asked.value ->> 1`),
+        eq(shots.page, 0),
+        eq(shots.language, language),
+        isNotNull(shots.object_key),
+      ),
+    )
+
 /** Public now, with this version, by an author who lets the service translate it. */
 const stillTranslated = (deckId: DeckId, deploymentId: string) => sql`
   FROM ${decks}
@@ -134,6 +169,8 @@ export async function keepShot(
           kept_at: sql`excluded.kept_at`,
         },
       }),
+    // The top page, which visitors share, has this cover from the start now (F50-AC300).
+    ...(page === 0 && objectKey ? [nextHomeGeneration(db)] : []),
     db
       .delete(leftovers)
       .where(

@@ -1,6 +1,6 @@
 import { routeOf } from '@/zero/shared'
 import { parseCoverFile, parsePageFile } from '../covers/shot'
-import type { Lang } from '../site/i18n'
+import { LANGS, type Lang } from '../site/i18n'
 
 const SMALL = /^\/covers\/small\/(\d+)\/([0-9a-f-]{36})\.webp$/i
 
@@ -28,6 +28,18 @@ export function translatedImagePath(src: string, language: Lang) {
     target.kind === 'cover' ? `${id}.jpg` : `${id}/${target.page}.jpg`
   return routeOf(`GET /covers/${language}/*`, { params: { '*': rest } })
 }
+
+const IN_A_LANGUAGE = new RegExp(
+  String.raw`(^|[\s,])/covers/(small/\d+/)?(?:${LANGS.join('|')})/`,
+  'g',
+)
+
+/**
+ * The way back: a `src` or a `srcset` with the slides in their own words, wherever it
+ * names a picture of them in the language of a reader.
+ */
+export const inOwnWords = (sources: string) =>
+  sources.replace(IN_A_LANGUAGE, '$1/covers/$2')
 
 export function imageDistance(top: number, bottom: number, height: number) {
   const distance = Math.max(0, top - height, -bottom)

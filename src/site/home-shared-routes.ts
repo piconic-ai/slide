@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { CoverOf } from '../covers/small-cover-path'
 import { SLIDE_COLOURS } from '../decks/slide-colours'
 import type { HomeLists } from './home-content'
+import { LANGS } from './i18n'
 import type { NoticeVariables } from '../maintenance/notice-middleware'
 
 export type HomeEnv = { Bindings: Env; Variables: NoticeVariables }
@@ -29,7 +30,11 @@ export const homeSlideSchema = z.strictObject({
   slug: z.string(),
   publishedAt: z.string(),
   cover: z
-    .strictObject({ kind: z.literal('deployment'), id: z.string() })
+    .strictObject({
+      kind: z.literal('deployment'),
+      id: z.string(),
+      language: z.enum(LANGS).optional(),
+    })
     .nullable(),
   ownCover: z.boolean(),
   colours: z.enum(SLIDE_COLOURS),
@@ -39,7 +44,11 @@ export const homeSlideSchema = z.strictObject({
 })
 
 const coverSchema: z.ZodType<CoverOf> = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('deployment'), id: z.string() }),
+  z.strictObject({
+    kind: z.literal('deployment'),
+    id: z.string(),
+    language: z.enum(LANGS).optional(),
+  }),
   z.strictObject({ kind: z.literal('external-talk'), id: z.number() }),
 ])
 

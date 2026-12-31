@@ -14,6 +14,7 @@ const flush = () => vi.advanceTimersByTimeAsync(0)
 function card(role = 'cover') {
   return {
     src: cover,
+    srcset: '',
     hidden: false,
     complete: true,
     naturalWidth: 100,
@@ -25,7 +26,10 @@ function card(role = 'cover') {
     matches: (query: string) => role === 'cover' && query === COVER,
     closest: (_query: string): unknown => null,
     getAttribute(name: string) {
-      return name === 'src' ? this.src : null
+      return name === 'src' ? this.src : name === 'srcset' ? this.srcset : null
+    },
+    setAttribute(name: 'src' | 'srcset', value: string) {
+      this[name] = value
     },
     getBoundingClientRect() {
       return { top: this.top, bottom: this.top + 10 }
@@ -542,3 +546,47 @@ test.each([true, false])(
     expect(v.send).toHaveBeenCalledTimes(2)
   },
 )
+
+test('F50-AC300, F50-AC254: Given covers that came in the language of the reader, When the original is chosen, Then those there, one added later and one named anew are all in their own words, until the translation is chosen again and they are as they came', async () => {
+  const v = setup()
+  const sources =
+    '/covers/small/480/en/a.webp 480w, /covers/small/960/en/a.webp 960w'
+  const own = '/covers/small/480/a.webp 480w, /covers/small/960/a.webp 960w'
+  v.first.src = english
+  v.first.srcset = sources
+  const stop = v.start()
+  v.choose('original')
+  expect(v.first.src).toBe(cover)
+  expect(v.first.srcset).toBe(own)
+  const added = card()
+  const replaced = card()
+  added.src = replaced.src = english
+  v.all.cards.push(added, replaced)
+  v.refresh()
+  expect([added.src, replaced.src]).toEqual([cover, cover])
+  added.src = english
+  added.srcset = sources
+  v.attribute(added, 'src')
+  v.refresh()
+  expect(added.src).toBe(cover)
+  expect(added.srcset).toBe(own)
+  // The first has no cover of its own, and another version comes to the third.
+  v.first.hidden = true
+  const other = '/covers/22345678-1234-4123-8123-123456789abc.jpg'
+  replaced.src = other
+  v.send.mockClear()
+  v.choose('auto-seen')
+  for (const image of [v.first, added])
+    expect([image.src, image.srcset, image.hidden]).toEqual([
+      english,
+      sources,
+      false,
+    ])
+  expect(replaced.src).toBe(other)
+  await flush()
+  // The browser has those that came with the page.
+  expect(v.send.mock.calls.map(([url]) => url)).toEqual([
+    other.replace('/covers/', '/covers/en/'),
+  ])
+  stop()
+})

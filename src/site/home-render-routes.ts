@@ -3,7 +3,7 @@ import { hidesSomeone } from '../blocks/store'
 import { listNewCommunities } from '../communities/list-store'
 import { topPagePolicy } from '../decks/pages'
 import { contentBaseOf } from '../preview/config'
-import { readKeptTitles, withKeptTitles } from '../share/kept-titles-store'
+import { readKeptSlides, withKeptSlides } from '../share/kept-list-store'
 import { deckName } from '../share/list-pages'
 import { timelineCandidateIds } from '../share/list-title-translation'
 import { listTranslationCaps } from '../translations/list-translation-caps'
@@ -41,7 +41,7 @@ import { timelineEligibility } from './home-title-store'
 import { alternateLinks, type Lang } from './i18n'
 import { listFollowedPeople, listNewPeople } from './new-people-store'
 import { toHomeSlide } from './new-slide'
-import { titled } from './shown-slide'
+import { inLanguage } from './shown-slide'
 import { takesTranslatedCovers } from './translated-covers-shared-routes'
 
 type Asked = Readonly<{
@@ -69,12 +69,12 @@ export async function newSlideCards(
     title: deckName(slide),
     cover: { kind: 'deployment', id: slide.deploymentId } as const,
   }))
-  const [eligibility, titles] = await Promise.all([
+  const [eligibility, kept] = await Promise.all([
     timelineEligibility(env.DB, timelineCandidateIds(slides, caps, target)),
-    lang ? readKeptTitles(env, named, lang) : undefined,
+    lang ? readKeptSlides(env, named, lang) : undefined,
   ])
   return slides.map((slide) =>
-    titled(toHomeSlide(slide, covered, eligibility), titles),
+    inLanguage(toHomeSlide(slide, covered, eligibility), kept),
   )
 }
 
@@ -89,7 +89,7 @@ export async function readLists(
     after: null,
   })
   const [inTheirLanguage, slides] = await Promise.all([
-    withKeptTitles(env, posters, lang),
+    withKeptSlides(env, posters, lang),
     newSlideCards(
       env,
       { viewer, limit: HOME_SLIDES_FIRST + 1, after: null, except: decks },
@@ -168,7 +168,7 @@ async function pressed(
       if (!next) continue
       const limit = HOME_POSTERS_STEP
       const came = await listPosters(env.DB, viewer, { limit, after: next })
-      posters = [...posters, ...(await withKeptTitles(env, came.posters, lang))]
+      posters = [...posters, ...(await withKeptSlides(env, came.posters, lang))]
       next = came.next
       continue
     }

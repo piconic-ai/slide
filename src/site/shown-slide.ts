@@ -5,6 +5,7 @@ import { coloursOf, type SlideColours } from '../decks/slide-colours'
 import { normalizedUrlOf } from '../links/normalize'
 import type { Handle } from '../share/handle'
 import { listedSlidePath, type ListedSource } from '../share/listed-source'
+import type { Lang } from './i18n'
 
 /** A slide as a poster or a list shows it (DESIGN.md, "ポスター" and "一覧"). */
 export type ShownSlide = Readonly<{
@@ -26,17 +27,26 @@ export type ShownSlide = Readonly<{
   translated?: string
 }>
 
-/** The titles that are kept in a reader's language, by the version of the slides. */
-export type KeptTitles = ReadonlyMap<string, string>
+/** What is kept of the slides in a list, in a reader's language, by their version. */
+export type KeptSlides = Readonly<{
+  language: Lang
+  titles: ReadonlyMap<string, string>
+  /** The versions whose covers are there in it. */
+  covers: ReadonlySet<string>
+}>
 
-/** A slide of a list with the title that is kept for it, if any (F53-AC18). */
-export function titled<T extends Pick<ShownSlide, 'cover'>>(
+/** A slide of a list with what is kept for its reader, if anything (F53-AC18, F50-AC300). */
+export function inLanguage<T extends Pick<ShownSlide, 'cover'>>(
   slide: T,
-  titles: KeptTitles | undefined,
+  kept: KeptSlides | undefined,
 ): T & Pick<ShownSlide, 'translated'> {
-  const kept =
-    slide.cover?.kind === 'deployment' ? titles?.get(slide.cover.id) : undefined
-  return kept === undefined ? slide : { ...slide, translated: kept }
+  const { cover } = slide
+  if (!kept || cover?.kind !== 'deployment') return slide
+  const translated = kept.titles.get(cover.id)
+  const titled = translated === undefined ? slide : { ...slide, translated }
+  return kept.covers.has(cover.id)
+    ? { ...titled, cover: { ...cover, language: kept.language } }
+    : titled
 }
 
 /** A slide of an author here, kept here or on another site. */

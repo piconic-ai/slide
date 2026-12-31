@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import server from '../app/routes'
 import { seedCommunity, seedTalkLink } from '../communities/test-communities'
+import { keepCover } from '../covers/test-kept-cover'
 import { applyMigrations } from '../db/test-migrations'
 import {
   seedPublic,
@@ -8,6 +9,7 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
+import type { HomeSlide } from '../site/home-slides'
 import { getPlatformProxy } from '../test-platform'
 import { saveLinkedTranslation } from '../translations/deck-link-store'
 import { pageKeyOf } from '../translations/page-key'
@@ -19,6 +21,7 @@ const env = {
   ...testEnv(platform.env),
   // Without the origin of the slides no list has a cover.
   CONTENT_ORIGIN: 'https://content.example',
+  TRANSLATED_COVER_SHOTS: 'on',
   TRANSLATION_LIMITS: {
     uncheckedSentencesAccepted: true,
     monthlyBudgetUnits: 100,
@@ -33,8 +36,8 @@ const env = {
 } as unknown as Env
 
 let owner: string
-/** The public version of the first slides. */
-let first: string
+/** The public version of the second slides. */
+let second: string
 beforeAll(async () => {
   await applyMigrations(db)
   owner = await signIn(env)
@@ -47,7 +50,7 @@ beforeAll(async () => {
   for (const [n, title] of ['話し方', '聞き方', '書き方'].entries()) {
     const deckId = `talk-${n}`
     const version = await seedPublic(db, deckId, 100 - n, title)
-    if (n === 0) first = version
+    if (n === 1) second = version
     const key = await pageKeyOf({
       sentences: [title],
       target: 'en',
@@ -55,6 +58,8 @@ beforeAll(async () => {
     })
     const translation = { kind: 'translated', texts: [`Way ${n}`] } as const
     await saveLinkedTranslation(db, { deckId, key, translation, now: 1 })
+    // The cover of the second is not there yet.
+    if (n !== 1) await keepCover(env, deckId, version, 'en')
     if (n < 2)
       await seedTalkLink(db, {
         deckId,
@@ -65,7 +70,10 @@ beforeAll(async () => {
 })
 afterAll(() => platform.dispose())
 
-/** For each slide that a page or an answer lists, its title and what it has as translated. */
+/**
+ * For each slide that a page or an answer lists, its title, what it has as translated,
+ * and the language that its cover is in where that is not its own.
+ */
 async function listed(path: string, lang: 'ja' | 'en') {
   const response = await server.fetch(
     new Request(TEST_ORIGIN + path, {
@@ -79,28 +87,31 @@ async function listed(path: string, lang: 'ja' | 'en') {
   const text = await response.text()
   if (path.startsWith('/api/public/slides'))
     return Object.fromEntries(
-      (JSON.parse(text) as { name: string; translated?: string }[]).map(
-        ({ name, translated }) => [name, translated],
-      ),
+      (JSON.parse(text) as HomeSlide[]).map(({ name, translated, cover }) => [
+        name,
+        [translated, cover?.language],
+      ]),
     )
   const html = path.startsWith('/api/')
     ? (JSON.parse(text) as { html: string }).html
     : text
-  const links = html.match(
-    /<a\b[^>]*\bclass="(?:[^"]* )?slide(?: [^"]*)?"[^>]*>/g,
+  const slides = html.match(
+    /<a\b[^>]*\bclass="(?:[^"]* )?slide(?: [^"]*)?"[^>]*>.*?<\/a>/gs,
   )
-  const said = (link: string, name: string) =>
-    new RegExp(`\\b${name}="([^"]*)"`).exec(link)?.[1]
   return Object.fromEntries(
-    (links ?? []).map((link) => [
-      said(link, 'aria-label'),
-      said(link, 'data-translated'),
-    ]),
+    (slides ?? []).map((slide) => {
+      const said = (name: string) =>
+        new RegExp(`\\b${name}="([^"]*)"`).exec(slide)?.[1]
+      const small = /^\/covers\/small\/480\/(?:(\w+)\/)?[\da-f-]{36}\.webp$/
+      const [src, language] = small.exec(said('src') ?? '') ?? []
+      expect(src, slide).toBeDefined()
+      return [said('aria-label'), [said('data-translated'), language]]
+    }),
   )
 }
 
-const both = { 話し方: 'Way 0', 聞き方: 'Way 1' }
-const all = { ...both, 書き方: 'Way 2' }
+const both = { 話し方: ['Way 0', 'en'], 聞き方: ['Way 1', undefined] }
+const all = { ...both, 書き方: ['Way 2', 'en'] }
 test.each([
   ['the top page', () => '/', all],
   [
@@ -116,17 +127,18 @@ test.each([
   ['a gathering', () => '/link/connpass.com/event/1', both],
   [
     'what stands under other slides',
-    () => `/api/viewer-lists/owner/talk-0?version=${first}`,
-    { 聞き方: 'Way 1' },
+    () => `/api/viewer-lists/owner/talk-1?version=${second}`,
+    { 話し方: both.話し方 },
   ],
   ['what one has done', () => '/my/activity', all],
 ])(
-  'F53-AC18: Given slides whose titles are kept in translation, When a reader of the other language asks for %s, Then each has its translated title along, and for a reader of their own language none has',
-  async (_, path, titles) => {
+  'F53-AC18, F50-AC300: Given slides whose titles are kept in translation, and all covers but one, When a reader of the other language asks for %s, Then each has its translated title along, and those covers from the start, and for a reader of their own language none has',
+  async (_, path, kept) => {
     expect(await listed(path().replace(':lang', 'en'), 'en')).toStrictEqual(
-      titles,
+      kept,
     )
-    const own = Object.keys(titles).map((title) => [title, undefined])
+    const nothing = [undefined, undefined]
+    const own = Object.keys(kept).map((title) => [title, nothing])
     expect(await listed(path().replace(':lang', 'ja'), 'ja')).toStrictEqual(
       Object.fromEntries(own),
     )
@@ -138,10 +150,15 @@ test.each([
   '/api/public/slides?titles=fr',
   '/api/home/posters?at=9999999999&key=-&titles=',
 ])(
-  'F53-AC18: Given %s, which names no language that titles are kept in, When it is asked for, Then the slides come in the words of their authors alone',
+  'F53-AC18, F50-AC300: Given %s, which names no language that titles are kept in, When it is asked for, Then the slides come in the words of their authors alone',
   async (path) => {
     const slides = await listed(path, 'en')
     expect(Object.keys(slides)).toEqual(expect.arrayContaining(['話し方']))
-    expect(Object.values(slides).filter(Boolean)).toEqual([])
+    expect(Object.values(slides).flat().filter(Boolean)).toEqual([])
   },
 )
+
+test('F50-AC300: Given slides whose author looks at them ahead, When what stands under them is asked for, Then the others there are in their own words', async () => {
+  const path = `/api/viewer-lists/owner/talk-1?version=${second}&preview=1`
+  expect(await listed(path, 'en')).toEqual({ 話し方: [undefined, undefined] })
+})

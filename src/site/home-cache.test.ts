@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
 import server from '../app/routes'
 import { counting } from '../cost/test-counting'
+import { keepCover } from '../covers/test-kept-cover'
 import { applyMigrations } from '../db/test-migrations'
 import { noticeCache } from '../maintenance/notice-middleware'
 import { clearNotice, saveNotice } from '../maintenance/notice-store'
@@ -302,6 +303,40 @@ test('Given a cached deck, when its publication is withdrawn, then an old ETag a
   expect(response.status).toBe(200)
   expect(response.headers.get('ETag')).not.toBe(tag)
   expect(await response.text()).not.toContain('/@owner/removed')
+})
+
+test('F50-AC300: Given the English page that visitors share, when the cover of a slide is kept in English, then the next visitor has it from the start, and those after them share that page', async () => {
+  const id = await seedPublic(env.DB, 'covered', 20, '表紙')
+  const cache = transport({
+    ...env,
+    CONTENT_ORIGIN: 'https://content.example',
+    TRANSLATED_COVER_SHOTS: 'on',
+    TRANSLATION_LIMITS: {
+      uncheckedSentencesAccepted: true,
+      monthlyBudgetUnits: 1000,
+      authorMonthlyBudgetUnits: 1000,
+      unitsPerMillionChars: 100,
+      authorWindowSeconds: 3600,
+      authorPagesPerWindow: 100,
+      maxSentences: 50,
+      maxSentenceChars: 200,
+      maxTotalChars: 2000,
+    },
+  } as unknown as Env)
+  const visit = async () => {
+    const page = await cache.get('/', { headers: { 'Accept-Language': 'en' } })
+    const html = await page.text()
+    const covers = html.matchAll(/ src="(\/covers\/small\/480\/[^"]*)"/g)
+    const cover = [...covers].map(([, src]) => src).find((s) => s?.includes(id))
+    return [page.headers.get('X-Home-Cache'), cover]
+  }
+  const own = `/covers/small/480/${id}.webp`
+  const english = `/covers/small/480/en/${id}.webp`
+  expect(await visit()).toEqual(['MISS', own])
+  expect(await visit()).toEqual(['HIT', own])
+  await keepCover(env, 'covered', id, 'en')
+  expect(await visit()).toEqual(['MISS', english])
+  expect(await visit()).toEqual(['HIT', english])
 })
 
 test('Given a public page kept in the cache, when maintenance or an announcement starts and ends, then those responses are never read from the shared cache', async () => {

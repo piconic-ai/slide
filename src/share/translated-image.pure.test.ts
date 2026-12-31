@@ -3,6 +3,7 @@ import {
   translatedImagePath,
   imageAction,
   imageDistance,
+  inOwnWords,
 } from './translated-image'
 
 const id = '12345678-1234-4123-8123-123456789abc'
@@ -38,6 +39,34 @@ test.each([
     expect(translatedImagePath(src, 'ja')).toBe(
       expected?.replace('/en/', '/ja/') ?? null,
     )
+  },
+)
+
+test.each(['en', 'ja'] as const)(
+  'F50-AC300: Given pictures of slides in %s, alone or in a choice of two, When their own words are wanted, Then each is the picture that the other was made for',
+  (language) => {
+    const both = [480, 960].map((width) => `/covers/small/${width}/${id}.webp`)
+    const translated = (src: string) => translatedImagePath(src, language)!
+    for (const src of [cover, `/covers/${id}/3.jpg`, ...both])
+      expect(inOwnWords(translated(src))).toBe(src)
+    const choice = (from: (src: string) => string) =>
+      both.map((src, n) => `${from(src)} ${n + 1}x`).join(', ')
+    expect(inOwnWords(choice(translated))).toBe(choice((src) => src))
+  },
+)
+
+test.each([
+  '',
+  cover,
+  `/covers/small/480/${id}.webp`,
+  '/covers/small/480/external-talk/7',
+  `https://other.test${english}`,
+  `/covers/fr/${id}.jpg`,
+  '/content/covers/en/one.jpg',
+])(
+  'F50-AC300: Given %j, which is no picture in the language of a reader, When its own words are wanted, Then it stays',
+  (src) => {
+    expect(inOwnWords(src)).toBe(src)
   },
 )
 

@@ -27,7 +27,11 @@ class Cover {
   /** Ends when the test says that the slide has come forward. */
   arrived = Promise.withResolvers<void>()
   hasAttribute = (name: string) => name === 'data-cover' && this.marked
-  getAttribute = () => this.src
+  srcset = ''
+  getAttribute = (name: string) => (name === 'srcset' ? this.srcset : this.src)
+  setAttribute(name: 'src' | 'srcset', value: string) {
+    this[name] = value
+  }
   decode = () => Promise.resolve()
   getAnimations = () => [{ finished: this.arrived.promise }]
 }
@@ -137,6 +141,20 @@ test('F03-AC292: Given a slide whose mark is waited at, When its cover has come,
   stop()
 })
 
+test('F50-AC254, F03-AC292: Given a cover that is there, When the original takes its place, Then it does not come forward again, even where the browser speaks of its mark as if it were seen', async () => {
+  const image = Object.assign(waiting(), { naturalWidth: 20, complete: true })
+  const { mount, send } = documentWith(image)
+  const stop = mount()
+  const face = image.parentElement
+  expect(face.hasAttribute('data-loaded')).toBe(true)
+  // Safari does, of a mark that is taken away once the cover is there.
+  face.mark = '1'
+  send('load', image)
+  await settled()
+  expect(face.hasAttribute('data-landing')).toBe(false)
+  stop()
+})
+
 test('F03-AC292: Given a slide that goes away while it comes forward, When its animation is dropped, Then its cover is there all the same', async () => {
   const image = waiting()
   const { mount, send } = documentWith(image)
@@ -181,3 +199,37 @@ test.each<[string, (image: Cover) => void]>([
     stop()
   },
 )
+
+test('F50-AC300: Given a cover in the language of the reader, When it fails, Then the original takes its place, and that is not asked for again when it fails as well', () => {
+  const image = new Cover()
+  image.complete = false
+  image.src = '/covers/small/480/ja/a.webp'
+  image.srcset =
+    '/covers/small/480/ja/a.webp 480w, /covers/small/960/ja/a.webp 960w'
+  const { mount, send } = documentWith(image)
+  const stop = mount()
+  image.complete = true
+  send('error', image)
+  expect(image.hidden).toBe(false)
+  expect(image.src).toBe('/covers/small/480/a.webp')
+  expect(image.srcset).toBe(
+    '/covers/small/480/a.webp 480w, /covers/small/960/a.webp 960w',
+  )
+  const written = vi.spyOn(image, 'setAttribute')
+  send('error', image)
+  expect(image.hidden).toBe(true)
+  expect(written).not.toHaveBeenCalled()
+  stop()
+})
+
+test('F50-AC300: Given a cover in the language of the reader that has failed before the script, When it starts, Then the original takes its place', () => {
+  const image = new Cover()
+  image.src = '/covers/en/a.jpg'
+  const { mount, send } = documentWith(image)
+  const stop = mount()
+  expect(image.src).toBe('/covers/a.jpg')
+  image.naturalWidth = 100
+  send('load', image)
+  expect(image.hidden).toBe(false)
+  stop()
+})
