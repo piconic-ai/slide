@@ -74,7 +74,7 @@ test.each([
 )
 
 const exclusion = { kind: 'not-needed', reason: 'no-text' } as const
-test('F50-AC250: Given a loopback exclusion, When fetched again, Then a stored decision avoids a second miss', async () => {
+test('F50-AC297: Given a loopback exclusion, When fetched again, Then a stored decision avoids a second miss', async () => {
   const { get, miss } = fixture()
   const memo = translatedImageShotMemo(exclusion, Date.now(), 'test', 'en')
   miss.mockResolvedValueOnce(new Response(memo.body, memo))
@@ -118,11 +118,7 @@ test('Given unusable records, When read on loopback, Then each causes a miss', a
   for (const record of [
     new Response('{', { headers }),
     Response.json({ language: 'en', value: exclusion, savedMs: savedMs + 1 }),
-    Response.json({
-      language: 'en',
-      value: { kind: 'total', total: 1 },
-      savedMs,
-    }),
+    Response.json({ language: 'en', value: { kind: 'unknown' }, savedMs }),
     new Response('unknown'),
   ]) {
     await cache.put(url, record)

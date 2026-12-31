@@ -93,7 +93,7 @@ test('F50-AC258: Given a rate refusal, When the allowance returns, Then the unca
 })
 
 test.each(['same-language', 'other-language', 'no-text', 'too-many'] as const)(
-  'F50-AC250: Given a confirmed exclusion, When requested twice within one day, Then both responses are empty 204s with one launch (%s)',
+  'F50-AC297: Given a confirmed exclusion, When requested twice within one day, Then both responses are empty 204s with one launch (%s)',
   async (reason) => {
     const { get, browser, clock } = await fixture()
     vi.spyOn(shots, 'takeTranslatedShot').mockResolvedValue({

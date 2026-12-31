@@ -110,7 +110,7 @@ test('F26-AC115: Given a draft under public slides, When its author opens them, 
   expect(article).not.toMatch(/data-article-frame|ArticlePageFrames/)
 })
 
-test('F26-AC122, F50-AC235: Given only a different public deck, When a reader opens the article, Then the image links to its page without mounting frames', async () => {
+test('F26-AC122, F50-AC296: Given only a different public deck, When a reader opens the article, Then the image links to its page without mounting frames', async () => {
   const other = await seedPublic(db, 'other', 2, 'Other')
   await keepArticle(db, {
     deckId: 'talk',

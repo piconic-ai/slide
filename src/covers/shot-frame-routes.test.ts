@@ -95,7 +95,7 @@ test('F50-AC243 Given a shorter remaining deadline, When the page replies after 
   }
 })
 
-test('F50-AC250 Given a different page, When it reports the deck total, Then the count survives the failed match', async () => {
+test('F50-AC297 Given a different page, When it reports the deck total, Then the count survives the failed match', async () => {
   const evaluate = vi.fn(async () => ({
     fromFrame: true,
     origin: deck,

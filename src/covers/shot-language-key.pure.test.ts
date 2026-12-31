@@ -10,7 +10,7 @@ import {
 const id = '7ae11c67-633f-4f21-b2b1-80af84107428'
 const cover = { kind: 'cover', deploymentId: id } as const
 
-test('F50-AC244 F50-AC245: Given two languages, When keying covers and first pages, Then images and validators differ and totals follow the language', async () => {
+test('F50-AC244 F50-AC245: Given two languages, When keying covers and first pages, Then images and validators differ', async () => {
   const page = { kind: 'page', deploymentId: id, page: 1 } as const
   const keys = []
   for (const language of ['ja', 'en'] as const) {
@@ -22,9 +22,6 @@ test('F50-AC244 F50-AC245: Given two languages, When keying covers and first pag
     expect(key.language).toBe(language)
     expect(new URL(key.url).pathname).toBe('/' + key.tag)
     expect(key.tag.startsWith(language + '/cover/')).toBe(true)
-    expect(first.totalUrl).toBe(key.totalUrl)
-    const total = `/${language}/total/${id}/rev-e2/`
-    expect(new URL(key.totalUrl).pathname).toBe(total)
     const parsed = await parseTranslatedCoverUrl(key.url)
     expect(parsed).toEqual({ target: cover, key })
     expect(await parseTranslatedCoverUrl(old.url)).toBeNull()
@@ -52,9 +49,9 @@ test('F50-AC246: Given mixed case IDs, When requesting both languages, Then each
 
 test.each([
   { kind: 'not-needed', reason: 'other-language' },
-  { kind: 'total', total: 1 },
+  { kind: 'unavailable', reason: 'failed' },
 ] as const)(
-  'F50-AC250: Given a stored %j, When its language is missing or different, Then it cannot suppress a capture',
+  'F50-AC297: Given a stored %j, When its language is missing or different, Then it cannot suppress a capture',
   (value) => {
     const { body } = translatedImageShotMemo(value, 0, id, 'ja')
     expect(readTranslatedImageShotMemo(body, 0, 'ja')).toMatchObject(value)

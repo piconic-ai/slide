@@ -59,7 +59,7 @@ test.each([
   ['Body', 'en', 'ja'],
   ['本文', 'ja', 'en'],
 ])(
-  'F50-AC244 F50-AC250: Given %s, When the %s exclusion and %s JPEG are requested twice, Then each is reused without another launch',
+  'F50-AC244 F50-AC297: Given %s, When the %s exclusion and %s JPEG are requested twice, Then each is reused without another launch',
   async (text, same, other) => {
     const { get, id, browser, run, limit, stored } = await fixture(text)
     for (let round = 0; round < 2; round++) {

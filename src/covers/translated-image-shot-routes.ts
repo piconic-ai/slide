@@ -245,11 +245,7 @@ async function translatedReaderResponse(
   const body = await shot.text()
   if (type === 'application/json') {
     const memo = readTranslatedImageShotMemo(body, Date.now(), key.language)
-    if (
-      memo &&
-      memo.kind !== 'total' &&
-      shot.status === (memo.kind === 'unavailable' ? 503 : 200)
-    )
+    if (memo && shot.status === (memo.kind === 'unavailable' ? 503 : 200))
       return new Response(null, memo.reader)
   }
   if (
