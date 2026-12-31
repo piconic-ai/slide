@@ -547,7 +547,7 @@ test.each([true, false])(
   },
 )
 
-test('F50-AC300, F50-AC254: Given covers that came in the language of the reader, When the original is chosen, Then those there, one added later and one named anew are all in their own words, until the translation is chosen again', async () => {
+test('F50-AC300, F50-AC254: Given covers that came in the language of the reader, When the original is chosen, Then those there, one added later and one named anew are all in their own words, until the translation is chosen again and they are as they came', async () => {
   const v = setup()
   const sources =
     '/covers/small/480/en/a.webp 480w, /covers/small/960/en/a.webp 960w'
@@ -559,24 +559,34 @@ test('F50-AC300, F50-AC254: Given covers that came in the language of the reader
   expect(v.first.src).toBe(cover)
   expect(v.first.srcset).toBe(own)
   const added = card()
-  added.src = english
-  v.all.cards.push(added)
+  const replaced = card()
+  added.src = replaced.src = english
+  v.all.cards.push(added, replaced)
   v.refresh()
-  expect(added.src).toBe(cover)
+  expect([added.src, replaced.src]).toEqual([cover, cover])
   added.src = english
   added.srcset = sources
   v.attribute(added, 'src')
   v.refresh()
   expect(added.src).toBe(cover)
   expect(added.srcset).toBe(own)
+  // The first has no cover of its own, and another version comes to the third.
+  v.first.hidden = true
+  const other = '/covers/22345678-1234-4123-8123-123456789abc.jpg'
+  replaced.src = other
   v.send.mockClear()
   v.choose('auto-seen')
+  for (const image of [v.first, added])
+    expect([image.src, image.srcset, image.hidden]).toEqual([
+      english,
+      sources,
+      false,
+    ])
+  expect(replaced.src).toBe(other)
   await flush()
-  v.frame()
-  expect(v.send).toHaveBeenCalled()
-  added.src = english
-  v.attribute(added, 'src')
-  v.refresh()
-  expect(added.src).toBe(english)
+  // The browser has those that came with the page.
+  expect(v.send.mock.calls.map(([url]) => url)).toEqual([
+    other.replace('/covers/', '/covers/en/'),
+  ])
   stop()
 })

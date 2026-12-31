@@ -126,10 +126,13 @@ export function watchTranslatedImages(
   const told = { capture: true, signal: listeners.signal }
   let stop: (() => void) | undefined = layTranslatedImages(root, language, send)
   let originals: MutationObserver | undefined
-  /** The slides in their own words, where the page came with others (F50-AC300). */
+  /** What brings back the covers that the page came with (F50-AC300), by their image. */
+  const back = new Map<HTMLImageElement, () => void>()
   function restore() {
-    for (const image of root.querySelectorAll<HTMLImageElement>(COVER))
-      nameOwnWords(image)
+    for (const image of root.querySelectorAll<HTMLImageElement>(COVER)) {
+      const bring = nameOwnWords(image)
+      if (bring) back.set(image, bring)
+    }
   }
   const original = () => {
     stop?.()
@@ -155,6 +158,8 @@ export function watchTranslatedImages(
       else {
         originals?.disconnect()
         originals = undefined
+        for (const bring of back.values()) bring()
+        back.clear()
         stop ??= layTranslatedImages(root, language, send)
       }
     },

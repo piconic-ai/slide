@@ -493,7 +493,7 @@ F50-AC300。一覧を出すとき、`readKeptSlides`(`src/share/kept-list-store.
 
 - **聞く条件**: `TRANSLATED_COVER_SHOTS` が `on` で、`TRANSLATION_LIMITS` が有効なとき。日本語の画面では、題名に日本語の文字があるスライドを聞かない(F50-AC295 と同じ)。
 - **訪問者が共有するトップ**: 表紙をしまうバッチが、`public_home_generation` を進める([匿名トップの中身の世代](home-generation.md))。
-- **原文を選んだとき**: `watchTranslatedImages` が、`main` の中の `src` と `srcset` を原文に替える(`nameOwnWords`)。原文の画像が届くまで、訳した画像が見えたままになる(2026-12-31 に、Chromium・WebKit・Firefox で確かめた)。あとから足された表紙も、選んでいる間は替える。訳に戻すと、原文の上に訳した画像を重ねる。
+- **原文を選んだとき**: `watchTranslatedImages` が、`main` の中の `src` と `srcset` を原文に替える(`nameOwnWords`)。原文の画像が届くまで、訳した画像が見えたままになる(2026-12-31 に、Chromium・WebKit・Firefox で確かめた)。あとから足された表紙も、選んでいる間は替える。訳に戻すと、はじめから訳だった表紙は、元の `src` と `srcset` に戻し、ほかは原文の上に訳した画像を重ねる。
 - **読めないとき**: `mountCoverFallbacks` が、一度だけ原文に替える。原文も読めなければ、題名を見せる。
 
 ### 費用の見積もり
