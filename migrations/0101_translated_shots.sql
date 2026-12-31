@@ -20,6 +20,7 @@ CREATE TABLE translated_shots (
 );
 
 CREATE INDEX translated_shots_deck ON translated_shots (deck_id);
+CREATE INDEX translated_shots_object_key ON translated_shots (object_key);
 
 -- Objects that no row names: those to be deleted, and one that is being written.
 CREATE TABLE translated_shot_leftovers (

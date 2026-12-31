@@ -1460,6 +1460,7 @@ export const translatedShots = sqliteTable(
   (table) => [
     primaryKey({ columns: [table.deployment_id, table.page, table.language] }),
     index('translated_shots_deck').on(table.deck_id),
+    index('translated_shots_object_key').on(table.object_key),
     check('translated_shots_page', sql`${table.page} >= 0`),
     check(
       'translated_shots_object',

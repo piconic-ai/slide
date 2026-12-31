@@ -65,7 +65,9 @@ export async function readKeptShot(
     )
     .get()
   if (!row) return null
-  const said = outcome.parse(row.outcome)
+  const { data: said } = outcome.safeParse(row.outcome)
+  // One that a later version of the service has kept is not known here.
+  if (!said) return null
   if (said !== 'shot') return { kind: 'not-needed', reason: said }
   const bytes =
     row.objectKey === null ? null : await readObject(UPLOADS, row.objectKey)

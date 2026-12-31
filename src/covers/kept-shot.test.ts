@@ -128,16 +128,19 @@ test('F50-AC298, F50-AC239: Given a kept cover, When its file cannot be read, an
 })
 
 test.each([
-  ['was taken with words of an earlier model', 'row'],
-  ['has lost its file', 'file'],
+  ['was taken with words of an earlier model', { tag: 'earlier' }],
+  [
+    'says what only a later version of the service knows',
+    { outcome: 'unheard-of', object_key: null },
+  ],
+  ['has lost its file', null],
 ] as const)(
   'F50-AC298, F50-AC245: Given a kept cover that %s, When it is asked for, Then another is taken and kept in its place',
-  async (_, lost) => {
+  async (_, row) => {
     const { later, browser } = await slides()
     const { body } = await later()
     const [{ object_key: old }] = await orm.select().from(translatedShots)
-    if (lost === 'row')
-      await orm.update(translatedShots).set({ tag: 'earlier' })
+    if (row) await orm.update(translatedShots).set(row)
     else await platform.env.UPLOADS.delete(old!)
     const renewed = await later()
     expect(renewed.status).toBe(200)
