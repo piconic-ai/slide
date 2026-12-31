@@ -1,6 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import { CompactDeckCard } from '@/components/CompactDeckCard'
 import { ListTitles } from '@/components/ListTitles'
+import type { KeptCovers } from '../share/cover'
 import type { CommunityTitleTranslation } from '../share/list-title-translation'
 import { compactDeckOf } from '../site/compact-deck-page'
 import type { Lang } from '../site/i18n'
@@ -12,6 +13,7 @@ export function externalDocumentRelatedSection(
   contentBase: URL | null,
   lang: Lang,
   translation?: CommunityTitleTranslation,
+  kept?: KeptCovers,
 ) {
   if (!related.decks.length && !related.external.length) return null
   return (
@@ -24,7 +26,7 @@ export function externalDocumentRelatedSection(
         {related.decks.map((talk) => (
           <CompactDeckCard
             key={`${talk.handle}/${talk.slug}`}
-            deck={compactDeckOf(talk, contentBase)}
+            deck={compactDeckOf(talk, contentBase, kept)}
             translation={
               talk.deploymentId
                 ? translation?.titles.get(talk.deploymentId)

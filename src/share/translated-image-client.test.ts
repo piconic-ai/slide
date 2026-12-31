@@ -5,7 +5,6 @@ import {
   READING_TRANSLATION_STATE_EVENT,
   READING_TRANSLATION_SYNC_EVENT,
   TRANSLATED_AROUND_EVENT,
-  TRANSLATED_PAGE_EVENT,
   TRANSLATION_ORIGINAL_EVENT,
 } from './viewer-translation-events'
 
@@ -22,8 +21,7 @@ function card(role = 'cover') {
     naturalWidth: 100,
     top: 0,
     parentElement: { dataset: { loaded: '' } },
-    /** The article it stands in, or else the page of a slide. */
-    article: null as EventTarget | null,
+    /** The page of a slide that it stands on. */
     viewer: null as EventTarget | null,
     after: vi.fn(),
     matches: (query: string) => role === 'cover' && query === COVER,
@@ -74,9 +72,7 @@ function setup() {
                   ? part.hidden
                     ? part
                     : null
-                  : query === '.viewer'
-                    ? item.viewer
-                    : item.article,
+                  : item.viewer,
             }),
           ),
       ),
@@ -277,18 +273,14 @@ test.each(['asked for', 'read'])(
   },
 )
 
-test('F50-AC296, F50-AC314: Given a cover in a list under slides and a page of other slides in their article, When both are translated, Then each tells the viewer what it is, whose mark leads back', async () => {
+test('F50-AC296, F50-AC314: Given a cover in a list under slides and a page of other slides in their article, When both are translated, Then each tells the page of the slides, whose mark leads back', async () => {
   const v = setup()
-  const article = new EventTarget()
   const viewer = new EventTarget()
-  const told = vi.fn()
-  article.addEventListener(TRANSLATED_PAGE_EVENT, told)
   const around = vi.fn()
   viewer.addEventListener(TRANSLATED_AROUND_EVENT, around)
-  viewer.addEventListener(TRANSLATED_PAGE_EVENT, around)
   v.first.viewer = viewer
   const page = Object.assign(card(), {
-    article,
+    viewer,
     src: cover.replace('1234', '5678').replace('.jpg', '/3.jpg'),
   })
   v.all.cards.push(page)
@@ -298,16 +290,12 @@ test('F50-AC296, F50-AC314: Given a cover in a list under slides and a page of o
     english,
     page.src.replace('/covers/', '/covers/en/'),
   ])
-  expect(told).not.toHaveBeenCalled()
   expect(around).not.toHaveBeenCalled()
   v.frame()
   v.frame()
   expect(v.first.after).toHaveBeenCalledOnce()
   expect(page.after).toHaveBeenCalledOnce()
-  expect(told).toHaveBeenCalledOnce()
-  expect(around).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ type: TRANSLATED_AROUND_EVENT }),
-  )
+  expect(around).toHaveBeenCalledTimes(2)
 })
 
 test('F50-AC303: Given lists under the slides, When the reader turns the slides to their own words and back, Then the covers follow', async () => {

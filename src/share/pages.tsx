@@ -32,6 +32,7 @@ import type { FirstPicture } from './first-picture'
 import { WORDS_KEPT } from './slides-first'
 import { viewerAuthor, viewerEvent } from './viewer-author'
 import { slidePageFrame } from './slide-page-frame'
+import { hasTranslatedPage } from '../articles/markdown'
 import type { ViewerArticle } from '../articles/viewer-article'
 import type { ViewerNote } from '../sticky-notes/viewer-list'
 import { viewerArticleFrame } from './viewer-article-frame'
@@ -582,6 +583,7 @@ function translationMark(
   /** Whether a name on the page is not the one that it has itself (F50-AC314). */
   hasNames: boolean,
 ) {
+  const hasPages = hasTranslatedPage(view.article?.html ?? '')
   if (view.coverFace || !view.translation) return ''
   const { endpoint, stream, caps } = view.translation
   return (
@@ -597,7 +599,12 @@ function translationMark(
       notice={text[lang].translationNotice}
       pending={text[lang].translationPending}
       expected={holdMark(view.translation, name, lang) === ''}
-      shown={comesTranslated(view.translation.kept) || hasNames || undefined}
+      shown={
+        comesTranslated(view.translation.kept) ||
+        hasNames ||
+        hasPages ||
+        undefined
+      }
       candidates={noticeCandidates(view, lang, publicDeck)}
       label={text[lang].translationLabel}
     />

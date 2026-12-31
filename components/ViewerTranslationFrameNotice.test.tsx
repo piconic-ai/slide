@@ -3,10 +3,7 @@ import { isValidElement } from 'hono/jsx'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { watchArticleFrameTranslation } from '../src/articles/article-frame-translation-client'
 import type { watchViewerText } from '../src/share/viewer-text-translation-client'
-import {
-  TRANSLATED_AROUND_EVENT,
-  TRANSLATED_PAGE_EVENT,
-} from '../src/share/viewer-translation-events'
+import { TRANSLATED_AROUND_EVENT } from '../src/share/viewer-translation-events'
 import type { NoticeText } from '../src/share/viewer-translation-notice'
 import { IN_READERS_LANGUAGE } from '../src/share/words-switch'
 import { ViewerTranslation } from './ViewerTranslation'
@@ -77,8 +74,8 @@ function snapshot(candidates: NoticeText[] = ['article-frame']) {
 
 function mountViewer(
   candidates?: NoticeText[],
-  /** What is there before the mark is at work. */
-  before?: 'page' | 'around',
+  /** Whether something around the slides is translated before the mark is at work. */
+  isAround = false,
 ) {
   const frame = Object.assign(new EventTarget(), {
     dataset: { origin: 'https://slides.example' },
@@ -89,9 +86,7 @@ function mountViewer(
   const viewer = Object.assign(new EventTarget(), {
     querySelector: (selector: string) =>
       selector === 'iframe#deck[data-share]' ||
-      (before === 'page' &&
-        selector.startsWith('.viewer-article img[data-cover] + img')) ||
-      (before !== undefined && selector === IN_READERS_LANGUAGE)
+      (isAround && selector === IN_READERS_LANGUAGE)
         ? frame
         : null,
   })
@@ -118,7 +113,6 @@ function mountViewer(
   const [button] = tree.children
   return {
     press: () => isValidElement(button) && button.props.onClick(),
-    translatePage: () => viewer.dispatchEvent(new Event(TRANSLATED_PAGE_EVENT)),
     translateAround: () =>
       viewer.dispatchEvent(new Event(TRANSLATED_AROUND_EVENT)),
     notice: frames.mock.lastCall![1].onNotice!,
@@ -197,39 +191,13 @@ test('F50-AC279: Given translated text and a translated frame, When the frame hi
   }
 })
 
-test('F50-AC296 F50-AC226: Given slides and words in the language of the reader, When only a page of other slides in the article is translated, Then the mark turns on, and leads back to the original', () => {
-  const viewer = mountViewer([])
-  try {
-    expect(snapshot([]).hidden).toBe(true)
-    viewer.translatePage()
-    const shown = { hidden: false, idle: undefined, disabled: false }
-    expect(snapshot([])).toMatchObject({ ...shown, pressed: true })
-    viewer.press()
-    expect(snapshot([])).toMatchObject({ ...shown, pressed: false })
-    viewer.press()
-    viewer.translatePage()
-    expect(snapshot([])).toMatchObject({ ...shown, pressed: true })
-  } finally {
-    viewer.dispose()
-  }
-})
-
-test('F50-AC296: Given a page of other slides that was translated before the mark is at work, When it is, Then the mark is on', () => {
-  const viewer = mountViewer([], 'page')
-  try {
-    expect(snapshot([])).toMatchObject({ hidden: false, pressed: true })
-  } finally {
-    viewer.dispose()
-  }
-})
-
 test('F50-AC279 F50-AC296: Given a page of other slides that may be translated, When it is not yet and when it is, Then the place of the mark is kept from the start, and the mark comes into it', () => {
   const candidates: NoticeText[] = ['article-page']
   const viewer = mountViewer(candidates)
   try {
     const place = { hidden: false, idle: '', disabled: true }
     expect(snapshot(candidates)).toMatchObject(place)
-    viewer.translatePage()
+    viewer.translateAround()
     const mark = { hidden: false, idle: undefined, disabled: false }
     expect(snapshot(candidates)).toMatchObject({ ...mark, pressed: true })
   } finally {
@@ -237,7 +205,7 @@ test('F50-AC279 F50-AC296: Given a page of other slides that may be translated, 
   }
 })
 
-test('F50-AC314: Given slides and words in the language of the reader, When a cover or a name around them comes in it, Then the mark turns on without a word, and leads back to the original', () => {
+test('F50-AC314, F50-AC296: Given slides and words in the language of the reader, When a cover, a name or a page of other slides around them comes in it, Then the mark turns on without a word, and leads back to the original', () => {
   const viewer = mountViewer([])
   try {
     expect(snapshot([]).hidden).toBe(true)
@@ -261,8 +229,8 @@ test('F50-AC314: Given slides and words in the language of the reader, When a co
   }
 })
 
-test('F50-AC314: Given a list that came before the mark is at work, When it is, Then the mark is on without a word', () => {
-  const viewer = mountViewer([], 'around')
+test('F50-AC314, F50-AC316: Given a name, a list or a page of other slides that came before the mark is at work, When it is, Then the mark is on without a word', () => {
+  const viewer = mountViewer([], true)
   try {
     expect(snapshot([])).toMatchObject({
       hidden: false,

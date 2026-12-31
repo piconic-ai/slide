@@ -34,7 +34,6 @@ import {
   READING_TRANSLATION_STATE_EVENT,
   READING_TRANSLATION_SYNC_EVENT,
   TRANSLATED_AROUND_EVENT,
-  TRANSLATED_PAGE_EVENT,
   TRANSLATION_ORIGINAL_EVENT,
   TRANSLATION_SHOWN_EVENT,
 } from '../src/share/viewer-translation-events'
@@ -128,14 +127,13 @@ export function ViewerTranslation(props: {
     let resumable: NoticeText[] = []
     let textShown = false
     let framesShown = false
-    let picturesShown = false
     let readingShown = false
     const updateNotice = () => {
       const current = choice.read()
       const notice = viewerTranslationNotice(
         current,
         main,
-        textShown || framesShown || picturesShown || readingShown,
+        textShown || framesShown || readingShown,
         pending,
       )
       const next = nextTranslationMark(mark(), {
@@ -166,19 +164,9 @@ export function ViewerTranslation(props: {
       setWaiting(value)
       updateNotice()
     }
-    const showPicture = () => {
-      picturesShown = true
-      choice.dispatch({ kind: 'shown' })
-      updateNotice()
-    }
-    viewer.addEventListener(TRANSLATED_PAGE_EVENT, showPicture, {
-      signal: listeners.signal,
-    })
-    // One may have been there before this part of the page was at work.
-    if (viewer.querySelector('.viewer-article img[data-cover] + img'))
-      showPicture()
-    // Names and covers around the slides turn back with them, and nothing is said of
-    // these: the slides themselves may be in the reader's language already (F50-AC314).
+    // Names, covers, and pages of other slides in the article turn back with the slides,
+    // and nothing is said of these: the slides themselves may be in the reader's language
+    // already (F50-AC314, F50-AC316). They may have come with the page, too.
     const showAround = () => {
       if (choiceAllowsTranslation(choice.read())) setMark('on')
     }
@@ -233,7 +221,6 @@ export function ViewerTranslation(props: {
       if (!choiceAllowsTranslation(state)) {
         textShown = false
         framesShown = false
-        picturesShown = false
         updateNotice()
         readingShown = false
         readingControls?.stop()

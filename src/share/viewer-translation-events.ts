@@ -3,9 +3,10 @@ import type { ToldChoice, TranslationChoiceEvent } from './translation-choice'
 
 export const TRANSLATION_SHOWN_EVENT = 'viewer-translation-shown'
 export const TRANSLATION_ORIGINAL_EVENT = 'viewer-translation-original'
-/** A page of other slides in the article is in the reader's language (F50-AC296). */
-export const TRANSLATED_PAGE_EVENT = 'viewer-translated-page'
-/** Something else around the slides is in the reader's language now (F50-AC314). */
+/**
+ * Something around the slides is in the reader's language now: a name, a cover under them
+ * (F50-AC314), or a page of other slides in their article (F50-AC316).
+ */
 export const TRANSLATED_AROUND_EVENT = 'viewer-translated-around'
 export const READING_TRANSLATION_SYNC_EVENT = 'reading-translation-sync'
 export const READING_TRANSLATION_STATE_EVENT = 'reading-translation-state'

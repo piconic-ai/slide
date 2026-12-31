@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { coverUrl } from '../share/cover'
+import { shownCoverUrl, type KeptCovers } from '../share/cover'
 import { dayFormats } from '../share/dates'
 import type { ListTitle } from '../share/list-title-translation'
 import { profilePath, sharePath } from '../share/path'
@@ -53,6 +53,7 @@ export const toCitationCard = (
   deck: CitedDeck,
   contentBase: URL | null,
   citedBy: ReadonlyMap<string, number> = new Map(),
+  kept?: KeptCovers,
 ): CitationCard => ({
   name: deck.title ?? deck.slug,
   href: sharePath(deck.handle, deck.slug),
@@ -60,7 +61,7 @@ export const toCitationCard = (
   authorHref: profilePath(deck.handle),
   publishedAt: deck.at,
   coverUrl: contentBase
-    ? coverUrl(contentBase, deck.deploymentId, deck.coverPath)
+    ? shownCoverUrl(contentBase, deck.deploymentId, deck.coverPath, kept)
     : null,
   citedBy: citedBy.get(citedKey(deck.handle, deck.slug)) ?? 0,
 })
@@ -113,9 +114,10 @@ export const toViewerCitations = (
   contentBase: URL | null,
   /** How many decks cite each, by `handle/slug`; a deck left out has none. */
   counts: ReadonlyMap<string, number> = new Map(),
+  kept?: KeptCovers,
 ): SourcedCitations => {
   const card = (deck: CitedDeck) => ({
-    ...toCitationCard(deck, contentBase, counts),
+    ...toCitationCard(deck, contentBase, counts, kept),
     source: deck,
   })
   const cites = shorten(read.cites)

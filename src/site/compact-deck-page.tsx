@@ -1,4 +1,4 @@
-import { coverUrl } from '../share/cover'
+import { shownCoverUrl, type KeptCovers } from '../share/cover'
 import type { DeckSlug } from '../decks/deck-id'
 import type { Handle } from '../share/handle'
 import { listedSlidePath, type ListedSource } from '../share/listed-source'
@@ -14,7 +14,11 @@ export type CompactDeck = Readonly<{
 }> &
   ListedSource
 
-export const compactDeckOf = (talk: CompactDeck, contentBase: URL | null) => ({
+export const compactDeckOf = (
+  talk: CompactDeck,
+  contentBase: URL | null,
+  kept?: KeptCovers,
+) => ({
   name: talk.title ?? talk.slug,
   href: listedSlidePath(talk),
   handle: talk.handle,
@@ -22,7 +26,7 @@ export const compactDeckOf = (talk: CompactDeck, contentBase: URL | null) => ({
   authorHref: profilePath(talk.handle),
   coverUrl:
     contentBase && talk.deploymentId
-      ? coverUrl(contentBase, talk.deploymentId, talk.coverPath)
+      ? shownCoverUrl(contentBase, talk.deploymentId, talk.coverPath, kept)
       : null,
   deploymentId: talk.deploymentId,
 })
