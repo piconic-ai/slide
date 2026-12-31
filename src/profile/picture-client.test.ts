@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
+import { LEAVE_EVENT } from '../drops/leave-event'
 import {
   canShrinkPictures,
   preparePicture,
@@ -235,7 +236,7 @@ test('Given a prepared image, When submitting it, Then only the replacement file
   expect(requestSubmit).toHaveBeenCalledOnce()
   expect(submit).toHaveBeenCalledOnce()
   // The page is asked first in an old browser, too: it may have words to save (F28-AC129).
-  old.addEventListener('submit', (event) => event.preventDefault())
+  old.addEventListener(LEAVE_EVENT, (event) => event.preventDefault())
   submitPicture({ files: [], form: old } as unknown as HTMLInputElement, file)
   expect(submit).toHaveBeenCalledOnce()
   expect(() => submitPicture({ form: null } as HTMLInputElement, file)).toThrow(
