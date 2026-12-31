@@ -126,30 +126,62 @@ describe('F21-AC66: Given a strip shown before the faces of the service have com
     },
   )
 
-  test.each([
-    ['wheel', 'scroll'],
-    ['touchstart', 'scroll'],
-    ['pointerdown', 'scroll'],
-    ['focusin'],
+  /** A finger goes from one point to another. */
+  const swipe = (x: number, y: number) => [
+    ['touchstart', { touches: [{ clientX: 200, clientY: 200 }] }] as const,
+    [
+      'touchmove',
+      { touches: [{ clientX: 200 + x, clientY: 200 + y }] },
+    ] as const,
+  ]
+  const wheel = (deltaX: number, deltaY: number, shiftKey = false) => [
+    ['wheel', { deltaX, deltaY, shiftKey }] as const,
+  ]
+  type Done = readonly (readonly [string, object])[]
+  const does = (row: Strip, done: Done) => {
+    for (const [type, what] of done)
+      row.dispatchEvent(Object.assign(new Event(type), what))
+  }
+
+  test.each<[string, Done]>([
+    ['with a finger', swipe(-60, 8)],
+    ['with a trackpad', wheel(40, 3)],
+    ['with a wheel and the shift key', wheel(0, 40, true)],
+    ['by its scroll bar', [['pointerdown', { pointerType: 'mouse' }]]],
+    ['by going to a link with the keyboard', [['focusin', {}]]],
   ])(
-    'When the reader has moved the strip, as is told by %s, Then it stays where they left it',
-    (...told) => {
+    'When the reader moves the strip %s, Then it stays where they left it',
+    (_, done) => {
       const { row } = opened()
+      does(row, done)
       row.scrollLeft = 12
-      for (const type of told) row.dispatchEvent(new Event(type))
       row.grow(760, 680)
       widthsChange()
       expect(row.scrollLeft).toBe(12)
     },
   )
 
-  test('When the reader scrolls the page with the strip under their finger, Then the open tab is brought into view all the same', () => {
-    const { row } = opened()
-    row.dispatchEvent(new Event('touchstart'))
-    row.grow(760, 680)
-    widthsChange()
-    expect(row.scrollLeft).toBe(460)
-  })
+  test.each<[string, Done]>([
+    ['a finger', swipe(6, -80)],
+    ['a wheel', wheel(1, 40)],
+  ])(
+    'When the reader scrolls the page with the strip under %s, Then the open tab is brought into view all the same, each time that the links change width',
+    (_, done) => {
+      const { row } = opened()
+      does(row, done)
+      for (const [width, at, left] of [
+        [760, 680, 460],
+        [500, 420, 200],
+        [820, 740, 520],
+      ] as const) {
+        row.grow(width, at)
+        widthsChange()
+        // The browser says so of each move, whoever made it.
+        row.dispatchEvent(new Event('scroll'))
+        expect(row.scrollLeft).toBe(left)
+      }
+    },
+  )
 
   test('When the strip is taken away, Then nothing is watched any more', () => {
     opened().leave()

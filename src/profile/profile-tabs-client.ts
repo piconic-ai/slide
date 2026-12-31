@@ -8,15 +8,15 @@ export function revealProfileTab(row: HTMLElement) {
     openBox.left - rowBox.left - (rowBox.width - openBox.width) / 2
 }
 
-/** What readers move the strip with. The browser moves it by itself without any of these. */
-const TOUCHES = ['wheel', 'touchstart', 'pointerdown'] as const
+/** Whether a move goes along the strip, not up or down the page with the strip under it. */
+const isSideways = (x: number, y: number) => Math.abs(x) > Math.abs(y)
 
 /**
  * Keep the active link in view while the links change width, as they do when the faces
- * of the service come, one after another. A reader who has moved the strip is left where
- * they are, and one who reaches a link with the keyboard. What the strip was moved by is
- * not to be told from where it stands: the browser moves it, too, where the links have
- * grown narrow (F21-AC66).
+ * of the service come, one after another. A reader who moves the strip is left where
+ * they are, and one who reaches a link with the keyboard. That is told by what they do,
+ * not by where the strip stands: the browser moves it, too, where the links have grown
+ * narrow (F21-AC66).
  */
 export function keepProfileTabInView(row: HTMLElement) {
   revealProfileTab(row)
@@ -28,11 +28,36 @@ export function keepProfileTabInView(row: HTMLElement) {
     watching.abort()
   }
   const told = { passive: true, signal: watching.signal }
-  // Somebody who scrolls the page with the strip under their finger does not move it.
-  let isTouched = false
-  for (const touch of TOUCHES)
-    row.addEventListener(touch, () => (isTouched = true), told)
-  row.addEventListener('scroll', () => isTouched && leave(), told)
+  row.addEventListener(
+    'wheel',
+    ({ deltaX, deltaY, shiftKey }) => {
+      if (shiftKey || isSideways(deltaX, deltaY)) leave()
+    },
+    told,
+  )
+  let start: Touch | undefined
+  row.addEventListener(
+    'touchstart',
+    ({ touches }) => (start = touches[0]),
+    told,
+  )
+  row.addEventListener(
+    'touchmove',
+    ({ touches: [now] }) => {
+      if (!start || !now) return
+      if (isSideways(now.clientX - start.clientX, now.clientY - start.clientY))
+        leave()
+    },
+    told,
+  )
+  // Its scroll bar is none of its links.
+  row.addEventListener(
+    'pointerdown',
+    ({ pointerType, target }) => {
+      if (pointerType === 'mouse' && target === row) leave()
+    },
+    told,
+  )
   row.addEventListener('focusin', leave, told)
   return leave
 }
