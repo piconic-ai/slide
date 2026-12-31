@@ -426,7 +426,9 @@ async function showProfile<E extends { Bindings: Env }>(
         lang,
       ),
       'wide',
-      { translatedCovers: takesTranslatedCovers(c.env) },
+      {
+        translatedCovers: takesTranslatedCovers(c.env, view.kind !== 'people'),
+      },
     ),
   )
 }

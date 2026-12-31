@@ -271,7 +271,12 @@ export async function showCommunity<E extends { Bindings: Env }>(
         lang,
       ),
       'wide',
-      { translatedCovers: takesTranslatedCovers(c.env) },
+      {
+        translatedCovers: takesTranslatedCovers(
+          c.env,
+          view.kind !== 'followers',
+        ),
+      },
     ),
   )
 }

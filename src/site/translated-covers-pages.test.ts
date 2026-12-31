@@ -44,7 +44,7 @@ beforeAll(async () => {
 afterAll(() => platform.dispose())
 
 /** The languages that a page has its covers in, of each part that sees to it. */
-async function languages(path: string, flag = 'on') {
+async function languages(path: string, flag = 'on', status = 200) {
   const bindings = Object.assign(
     { ...env },
     {
@@ -68,7 +68,7 @@ async function languages(path: string, flag = 'on') {
     new Request(TEST_ORIGIN + path, { headers }),
     bindings,
   )
-  expect(response.status, path).toBe(200)
+  expect(response.status, path).toBe(status)
   const [main] = DomUtils.getElementsByTagName(
     'main',
     parseDocument(await response.text()),
@@ -83,7 +83,8 @@ test.each([
   '/',
   '/link/connpass.com/event/1',
   '/@owner',
-  '/@owner?tab=communities',
+  '/@owner/communities',
+  '/@owner/cited',
   '/@meetup',
   '/@meetup/slides',
   '/@owner/sky',
@@ -97,8 +98,17 @@ test.each([
   },
 )
 
-test('F50-AC295: Given a page without slides, and two where authors look after their own, When they are opened, Then nothing on them asks for other covers', async () => {
+test('F50-AC295: Given pages that list people or nothing, and two where authors look after their own slides, When they are opened, Then nothing on them asks for other covers', async () => {
   const unpublished = await seedDeployment(db, 'sky')
-  for (const path of ['/help', '/my/slides', `/@owner/sky?v=${unpublished}`])
+  for (const path of [
+    '/help',
+    '/@owner/followers',
+    '/@owner/following',
+    '/@meetup/followers',
+    '/my/slides',
+    `/@owner/sky?v=${unpublished}`,
+  ])
     expect(await languages(path), path).toEqual([])
+  const missing = '/link/connpass.com/event/2'
+  expect(await languages(missing, 'on', 404)).toEqual([])
 })

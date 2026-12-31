@@ -59,7 +59,7 @@ async function show(c: C, target: LinkTarget, page: Shown) {
   return c.html(
     await servicePage(c, page.title, page.body, page.width, {
       languageSwitchUrl: switchUrlOf(c, target.rest),
-      translatedCovers: takesTranslatedCovers(c.env),
+      translatedCovers: takesTranslatedCovers(c.env, page.status === 200),
     }),
     page.status,
   )
