@@ -130,7 +130,7 @@
   display: none;
 }
 /* The way into a line: two sides of a turned square. */
-.edit-item > summary::after {
+:is(.edit-item, .community-link-fold) > summary::after {
   content: '';
   width: 9px;
   height: 9px;
@@ -139,7 +139,7 @@
   border-width: 0 2.6px 2.6px 0;
   transform: rotate(45deg);
 }
-.edit-item[open] > summary::after {
+:is(.edit-item, .community-link-fold)[open] > summary::after {
   margin: 6px 4px 0 5px;
   transform: rotate(225deg);
 }
@@ -172,17 +172,20 @@
 }
 /* The field says it while the line is open. */
 .edit-item:is(#title, #description, #url)[open] .edit-item-value,
-.profile-form .edit-item[open] .edit-item-value {
+:is(.profile-form, .community-edit) .edit-item[open] .edit-item-value {
   visibility: hidden;
 }
 .edit-item-body {
   padding: 4px 0 26px calc(var(--name) + 20px);
 }
+.edit-items > form,
 .edit-item-body > :first-child,
 .edit-item-body form {
   margin-top: 0;
 }
+.edit-items > form,
 .edit-item-body form,
+.edit-item-body form > .field:last-child,
 .edit-item-body > :last-child {
   margin-bottom: 0;
 }
@@ -197,6 +200,12 @@
 }
 .edit-item-buttons > button {
   margin: 0;
+}
+/* It is there from the start, and does nothing without its script. */
+@media (scripting: none) {
+  .edit-item-buttons > [data-give-up] {
+    display: none;
+  }
 }
 .deck-meta-source {
   overflow-wrap: anywhere;

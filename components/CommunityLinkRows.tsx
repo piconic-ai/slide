@@ -1,12 +1,13 @@
 'use client'
 
-import { createSignal, onMount } from '@barefootjs/client'
+import { createSignal, onCleanup, onMount } from '@barefootjs/client'
 import type {
   LinkListProblem,
   LinkProblem,
 } from '../src/communities/link-fields'
-import { rowsShown, withoutRow } from '../src/communities/link-rows'
+import { linkRowId, rowsShown, withoutRow } from '../src/communities/link-rows'
 import { linkText } from '../src/communities/link-text'
+import { GIVE_UP_EVENT } from '../src/decks/give-up-event'
 import type { Lang } from '../src/site/i18n'
 import { SERVICE_NAME } from '../src/site/service'
 import { Button } from './ui/button'
@@ -40,6 +41,7 @@ export function CommunityLinkRows(props: CommunityLinkRowsProps) {
   const [problems, setProblems] = createSignal(
     props.rows.map((row) => row.problem),
   )
+  const [listProblem, setListProblem] = createSignal(props.problem)
   let root: HTMLElement | undefined
   const inputs = () =>
     Array.from(
@@ -48,22 +50,28 @@ export function CommunityLinkRows(props: CommunityLinkRowsProps) {
 
   /**
    * Takes in what the fields hold, which may come from the reader, from the browser on
-   * the way back to the page, or from what gives all of it up. What was wrong with a
-   * link is over once it is what is saved again.
+   * the way back to the page, or from what gives all of it up.
    */
   function read() {
     const held = inputs().map((input) => input.value)
     setValues(held)
     setShown(rowsShown(held, shown()))
-    setProblems(
-      problems().map((problem, index) =>
-        held[index] === props.rows[index]?.saved ? null : problem,
-      ),
-    )
   }
+
+  /** Only what is saved is left: no row that was added, and nothing that was wrong. */
+  function giveUp() {
+    setShown(rowsShown(values(), 1))
+    setProblems(props.rows.map(() => null))
+    setListProblem(null)
+  }
+  let line: HTMLElement | null | undefined
   onMount(() => {
-    if (root) read()
+    if (!root) return
+    read()
+    line = root.closest('details')
+    line?.addEventListener(GIVE_UP_EVENT, giveUp)
   })
+  onCleanup(() => line?.removeEventListener(GIVE_UP_EVENT, giveUp))
 
   function add(event: Event) {
     event.preventDefault()
@@ -96,6 +104,11 @@ export function CommunityLinkRows(props: CommunityLinkRowsProps) {
     return problem?.kind === 'refused' ? t.refused[problem.reason] : ''
   }
 
+  function listRefusal() {
+    const problem = listProblem()
+    return problem ? t.list(props.most)[problem] : ''
+  }
+
   return (
     <div
       ref={(element: HTMLElement) => {
@@ -111,7 +124,7 @@ export function CommunityLinkRows(props: CommunityLinkRowsProps) {
         >
           <div className="community-link-line">
             <Input
-              id={`community-link-${index}`}
+              id={linkRowId(index)}
               name="link"
               type="url"
               inputmode="url"
@@ -124,7 +137,7 @@ export function CommunityLinkRows(props: CommunityLinkRowsProps) {
               aria-label={t.field(index + 1)}
               aria-invalid={problems()[index] ? 'true' : undefined}
               aria-describedby={
-                problems()[index] ? `community-link-${index}-error` : undefined
+                problems()[index] ? linkRowId(index) + '-error' : undefined
               }
             />
             <Button
@@ -143,7 +156,7 @@ export function CommunityLinkRows(props: CommunityLinkRowsProps) {
           {problems()[index] && (
             <p
               className="field-error"
-              id={`community-link-${index}-error`}
+              id={linkRowId(index) + '-error'}
               role="alert"
             >
               {/* Its own text: a choice of two would keep the words of another
@@ -162,9 +175,9 @@ export function CommunityLinkRows(props: CommunityLinkRowsProps) {
           )}
         </div>
       ))}
-      {props.problem && (
+      {listRefusal() && (
         <p className="field-error" id="community-links-error" role="alert">
-          {t.list(props.most)[props.problem]}
+          {listRefusal()}
         </p>
       )}
       {shown() < props.most && (

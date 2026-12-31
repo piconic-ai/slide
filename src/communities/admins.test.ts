@@ -107,7 +107,7 @@ describe('admins', () => {
       ['handle', '@bob'],
     ])
     expect(response.headers.get('Location')).toBe(
-      '/@kanagawapm/edit?notice=admin-added',
+      '/@kanagawapm/edit?notice=admin-added#admins',
     )
     expect(await admins()).toEqual([BOB, OWNER_ID].sort())
     expect((await open('/@kanagawapm/edit', bob)).status).toBe(200)
@@ -127,7 +127,7 @@ describe('admins', () => {
         ['handle', handle],
       ])
       expect(response.headers.get('Location')).toBe(
-        '/@kanagawapm/edit?notice=admin-unknown',
+        '/@kanagawapm/edit?notice=admin-unknown#admins',
       )
     }
     expect(await admins()).toEqual([OWNER_ID])
@@ -142,7 +142,7 @@ describe('admins', () => {
       (await post(`/communities/${ID}/admins/${BOB}/remove`, [])).headers.get(
         'Location',
       ),
-    ).toBe('/@kanagawapm/edit?notice=admin-removed')
+    ).toBe('/@kanagawapm/edit?notice=admin-removed#admins')
     expect(await admins()).toEqual([OWNER_ID])
     await post(`/communities/${ID}/admins`, [['handle', 'bob']])
     const left = await post(`/communities/${ID}/admins/${OWNER_ID}/remove`, [])
@@ -157,7 +157,7 @@ describe('admins', () => {
       [],
     )
     expect(response.headers.get('Location')).toBe(
-      '/@kanagawapm/edit?notice=admin-last',
+      '/@kanagawapm/edit?notice=admin-last#admins',
     )
     expect(await admins()).toEqual([OWNER_ID])
     expect(
@@ -218,7 +218,7 @@ describe('admins', () => {
       [],
     )
     expect(response.headers.get('Location')).toBe(
-      '/@kanagawapm/edit?notice=admin-last',
+      '/@kanagawapm/edit?notice=admin-last#admins',
     )
     expect(await admins()).toEqual([BOB, OWNER_ID].sort())
     expect(
@@ -232,7 +232,7 @@ describe('admins', () => {
       ['handle', '@Bob'],
     ])
     expect(response.headers.get('Location')).toBe(
-      '/@kanagawapm/edit?notice=admin-added',
+      '/@kanagawapm/edit?notice=admin-added#admins',
     )
     expect(await admins()).toEqual([BOB, OWNER_ID].sort())
   })

@@ -90,17 +90,19 @@ const outside = (href: string, label: string) => (
   </a>
 )
 
+/** What a link that gathers slides is called: its site, or its repository. */
+export const communityLinkLabel = (
+  link: Community['links'][number],
+  lang: Lang,
+) => {
+  if (link.kind === 'luma') return text[lang].luma
+  return link.kind === 'github' ? link.url.slice('https://'.length) : link.host
+}
+
 /** Its handle, and where it is elsewhere: its links, then its other links. */
 function places(community: Community, lang: Lang) {
   const links = community.links.map((link) =>
-    link.kind === 'luma'
-      ? outside(link.url, text[lang].luma)
-      : outside(
-          link.url,
-          link.kind === 'github'
-            ? link.url.slice('https://'.length)
-            : link.host,
-        ),
+    outside(link.url, communityLinkLabel(link, lang)),
   )
   const sites = community.sites.map((site) => outside(site, websiteLabel(site)))
   return (

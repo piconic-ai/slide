@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { LEAVE_EVENT } from '../drops/leave-event'
+import { GIVE_UP_EVENT } from './give-up-event'
 import { bindTextItem } from './text-item-client'
 
 /** A part of the page, with what is inside it by the selectors that ask for it. */
@@ -107,9 +108,14 @@ test('F03-AC258: Given a line, When it is pressed, Then it is ready to be writte
 
 test('F03-AC258: Given what is typed, When it is given up, Then the field has what is saved again and the line closes', () => {
   const v = setup()
+  const heard: string[] = []
+  v.item.addEventListener(GIVE_UP_EVENT, () => heard.push(v.field.value))
   v.press(v.summary)
   v.type('Other')
+  expect(heard).toEqual([])
   v.press(v.giveUp)
+  // What is in the line hears of it once all is as it was.
+  expect(heard).toEqual(['Saved'])
   expect(v.told).toEqual([true, false, true])
   expect(v.field.value).toBe('Saved')
   expect(v.item.open).toBe(false)

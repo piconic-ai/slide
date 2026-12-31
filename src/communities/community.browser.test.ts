@@ -188,6 +188,81 @@ test('F30-AC104: Given two links refused for different reasons, When the first i
   }
 })
 
+test('F30-AC105: Given the editing page, When an admin writes in one line, takes a link away in another and goes on to a third, Then both say that they are not saved, no admin is added before that, giving up brings the links back as they were, and a moderator is appointed without loading the page', async () => {
+  await signIn(env, 'haru', { id: '20', name: '春' })
+  const page = await open('/@kanagawapm/edit', 375)
+  try {
+    const line = (id: string) => page.locator('#' + id)
+    const says = (id: string) =>
+      line(id).locator(':scope > summary .edit-item-value').innerText()
+    const opened = (id: string) => line(id).locator(':scope > summary').click()
+    const sent: string[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'POST')
+        sent.push(new URL(request.url()).pathname)
+    })
+    const gathers = 'kanagawapm.connpass.com、a-very-long-host-name'
+    await line('name').locator('[data-give-up]:not([hidden])').waitFor({
+      state: 'attached',
+    })
+    await opened('name')
+    await page.keyboard.press('End')
+    await page.keyboard.type('!')
+    await opened('gathering')
+    expect(await line('name').getAttribute('open')).toBeNull()
+    await page.getByRole('button', { name: '紐づけ用リンク 2 を外す' }).click()
+    await opened('admins')
+    expect([await says('name'), await says('gathering')]).toEqual([
+      '保存していません',
+      '保存していません',
+    ])
+    await page.getByLabel('管理者を足す(ハンドル)').fill('haru')
+    await page.getByRole('button', { name: '足す', exact: true }).click()
+    const told = page.locator('[data-not-saved]:visible')
+    expect(await told.innerText()).toBe(
+      'まだ保存していません。先に、保存するか、やめてください。',
+    )
+    expect(sent).toEqual([])
+
+    await opened('gathering')
+    const add = page.getByRole('button', { name: 'リンクを足す' })
+    await add.click()
+    await add.click()
+    await page.getByRole('button', { name: 'やめる' }).click()
+    expect(await says('gathering')).toContain(gathers)
+    await opened('gathering')
+    expect(
+      await page
+        .locator('input[name="link"]:visible')
+        .evaluateAll((all) =>
+          all.map((one) => (one as HTMLInputElement).value),
+        ),
+    ).toEqual([
+      'https://kanagawapm.connpass.com/',
+      'https://a-very-long-host-name-for-the-community.example/',
+    ])
+
+    // This loads no page, so what is typed elsewhere stays, and holds nothing up.
+    await page.evaluate(() => (document.documentElement.dataset.stays = ''))
+    await opened('moderators')
+    await page.getByRole('combobox').fill('haru')
+    await page.getByRole('option').click()
+    await page.getByRole('button', { name: '任命する' }).click()
+    await line('moderators').getByText('モデレーターに任命しました。').waitFor()
+    await opened('moderators')
+    expect([await says('moderators'), await says('name')]).toEqual([
+      '春',
+      '保存していません',
+    ])
+    expect(sent).toEqual(['/communities/3/moderators'])
+    expect(
+      await page.evaluate(() => 'stays' in document.documentElement.dataset),
+    ).toBe(true)
+  } finally {
+    await page.close()
+  }
+})
+
 const overflow = (): number =>
   document.documentElement.scrollWidth - document.documentElement.clientWidth
 

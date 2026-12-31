@@ -39,6 +39,7 @@
 }
 .account-picker button {
   justify-self: start;
+  width: auto;
 }
 .account-picker .account-card a {
   display: inline-flex;

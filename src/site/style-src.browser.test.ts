@@ -259,10 +259,16 @@ test('Given the login page, When a person asks for a code and enters a wrong one
 test('Given a community admin on the edit page, When they pick pictures, add a link, look up a moderator and save, Then nothing inline is allowed or blocked', async () => {
   const seen = await visit('/@kanagawapm/edit', true)
   const { page } = seen
+  await page.locator('#gathering > summary').click()
   await page.getByRole('button', { name: 'リンクを足す' }).click()
+  await page.locator('#moderators > summary').click()
   await page.getByLabel('任命するアカウントのハンドル').fill('own')
+  await page.locator('#description > summary').click()
   await page.getByLabel('説明').fill('A meeting in Kanagawa.')
-  await page.getByRole('button', { name: '保存する' }).click()
+  await page
+    .locator('#description')
+    .getByRole('button', { name: '保存する' })
+    .click()
   await expect.poll(() => page.url(), SETTLE).toContain('notice=saved')
   for (const image of ['logo', 'cover'] as const) {
     // The picture is sent by a form of its own, which comes back here.

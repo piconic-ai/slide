@@ -1,3 +1,6 @@
+/** The id of the field of a link, counted from 0. */
+export const linkRowId = (index: number) => `community-link-${index}`
+
 /** What the rows hold once one is taken away: those after it move up, and the last is empty. */
 export function withoutRow(values: readonly string[], index: number) {
   const remaining = values.filter((_, i) => i !== index)

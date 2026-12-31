@@ -79,8 +79,13 @@ async function openEdit(): Promise<Page> {
   return page
 }
 
-const pick = (page: Page, image: 'logo' | 'cover') =>
-  page.locator(`input[form="community-${image}-form"]`)
+/** The field of a picture, in its line of the page (F30-AC105). */
+async function pick(page: Page, image: 'logo' | 'cover') {
+  const line = page.locator('#' + image)
+  if ((await line.getAttribute('open')) === null)
+    await line.locator('summary').click()
+  return page.locator(`input[form="community-${image}-form"]`)
+}
 const stored = async () => drizzle(db).select().from(communities).get()
 
 test.each([
@@ -90,7 +95,9 @@ test.each([
   'F30-AC30: Given a %ix%i picture chosen as the cover, When the page sends it, Then a 4:1 PNG %ix%i is kept, never drawn larger',
   async (width, height, keptWidth, keptHeight) => {
     const page = await openEdit()
-    await pick(page, 'cover').setInputFiles({
+    await (
+      await pick(page, 'cover')
+    ).setInputFiles({
       name: 'cover.png',
       mimeType: 'image/png',
       buffer: Buffer.from(png(width, height)),
@@ -114,7 +121,9 @@ test.each([
 
 test('F30-AC30: Given a picture chosen as the logo, When the page sends it, Then a 256 square PNG is kept and shown', async () => {
   const page = await openEdit()
-  await pick(page, 'logo').setInputFiles({
+  await (
+    await pick(page, 'logo')
+  ).setInputFiles({
     name: 'logo.png',
     mimeType: 'image/png',
     buffer: Buffer.from(png(300, 120)),
@@ -163,13 +172,17 @@ test('F30-AC29, F30-AC30: Given an image still being decoded, When a different f
       }
     })
   })
-  await pick(page, 'logo').setInputFiles({
+  await (
+    await pick(page, 'logo')
+  ).setInputFiles({
     name: 'earlier.png',
     mimeType: 'image/png',
     buffer: Buffer.from(png(10, 10)),
   })
   await page.locator('html[data-decode="waiting"]').waitFor()
-  await pick(page, 'logo').setInputFiles({
+  await (
+    await pick(page, 'logo')
+  ).setInputFiles({
     name: 'later.png',
     mimeType: 'image/png',
     buffer: Buffer.from('not a picture'),
@@ -213,7 +226,9 @@ test.each([
   'F30-AC29: Given %s, When it is chosen, Then the reason shows under the field and nothing is sent',
   async (_name, image, file, mimeType, buffer, reason) => {
     const page = await openEdit()
-    await pick(page, image).setInputFiles({ name: file, mimeType, buffer })
+    await (
+      await pick(page, image)
+    ).setInputFiles({ name: file, mimeType, buffer })
     await expect
       .poll(() => page.locator(`#community-${image}-error`).textContent())
       .toBe(reason)
@@ -226,6 +241,7 @@ test.each([
 
 test('F30-AC32, F03-AC297: Given the deletion at the bottom of the editing page, When the handle is typed, Then "delete" is enabled only once it matches, and its heading and it are red all the while', async () => {
   const page = await openEdit()
+  await page.locator('#delete > summary').click()
   const button = page.getByRole('button', { name: '削除する' })
   const field = page.getByLabel(
     '確認のため、このコミュニティのハンドル(kanagawapm)を入力してください',
@@ -234,7 +250,7 @@ test('F30-AC32, F03-AC297: Given the deletion at the bottom of the editing page,
   const red = '196, 22, 28'
   const colours = () =>
     page
-      .locator('.community-delete')
+      .locator('#delete')
       .evaluate((panel) =>
         ['h2', 'button'].map(
           (selector) => getComputedStyle(panel.querySelector(selector)!).color,
@@ -271,8 +287,9 @@ test.each([1280, 375])(
     await page.waitForURL('**/@kanagawapm')
     await page.locator('a[href="/@kanagawapm/edit"]').first().click()
     await page.waitForURL('**/@kanagawapm/edit')
+    await page.locator('#delete > summary').click()
     const field = page.locator('#community-delete-confirm')
-    const button = page.locator('.community-delete button')
+    const button = page.locator('#delete button')
     await field.fill('wrong')
     expect(await button.isDisabled()).toBe(true)
     await field.fill('kanagawapm')
