@@ -1,3 +1,4 @@
+import { READING_TRANSLATION_STATE_EVENT } from '../share/viewer-translation-events'
 import { drizzle } from 'drizzle-orm/d1'
 import type { Page } from 'playwright'
 import { beforeAll, expect, test } from 'vitest'
@@ -55,7 +56,7 @@ const positions = (page: Page) =>
   })
 
 for (const width of [390, 1280]) {
-  test(`F50-AC154 F50-AC292: Given failed citation covers at ${width}px, When one POST translates the list and the reader chooses originals, Then the titles are there to read meanwhile, and one notice controls both without moving rows or changing quotations`, () =>
+  test(`F50-AC292 F50-AC303 F50-AC304: Given failed citation covers at ${width}px, When one POST translates the list and the reader chooses originals, Then the titles are there to read meanwhile, and the page switches both without moving rows or changing quotations`, () =>
     withReader('start', async (page, model, posts) => {
       await page.setViewportSize({ width, height: 844 })
       await page.route('**/covers/**', (route) => route.abort())
@@ -90,8 +91,6 @@ for (const width of [390, 1280]) {
           )
       const originalLabels = items.map(({ title }) => title)
       const lines = page.locator('.citation-line')
-      const notice = page.locator('.citations-list [data-viewer-translation]')
-      const button = notice.getByRole('button', { name: 'Show original' })
       const originals = items.flatMap(({ title }) => [title, title])
       await expect.poll(batches).toEqual([{ target: 'en', items }])
       await expect.poll(() => failed.count()).toBe(2)
@@ -102,11 +101,7 @@ for (const width of [390, 1280]) {
       expect(await opacity()).toEqual(['1', '1', '1', '1'])
       await page.clock.resume()
       const before = await positions(page)
-      expect(await notice.count()).toBe(1)
-      expect(await button.count()).toBe(0)
       gate.resolve()
-      await button.waitFor()
-      expect(await notice.innerText()).toContain('Auto-translated')
       await expect
         .poll(() => titles.allTextContents())
         .toEqual([english(1), english(1), english(2), english(2)])
@@ -114,11 +109,17 @@ for (const width of [390, 1280]) {
       expect(await opacity()).toEqual(['1', '1', '1', '1'])
       expect(await lines.allTextContents()).toEqual(quotations)
       expect(await positions(page)).toEqual(before)
-      await button.click()
+      await page
+        .locator('main')
+        .evaluate(
+          (main, type) =>
+            main.dispatchEvent(
+              new CustomEvent(type, { detail: { kind: 'original' } }),
+            ),
+          READING_TRANSLATION_STATE_EVENT,
+        )
       await expect.poll(() => titles.allTextContents()).toEqual(originals)
       expect(await labels()).toEqual(originalLabels)
-      expect(await page.locator('.citation-title:focus').count()).toBe(1)
-      expect(await button.count()).toBe(0)
       expect(await lines.allTextContents()).toEqual(quotations)
       expect(await positions(page)).toEqual(before)
       expect(batches()).toHaveLength(1)

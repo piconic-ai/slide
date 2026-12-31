@@ -63,12 +63,13 @@ import { noticeCandidates } from './viewer-translation-candidates'
 import type { KeptPages } from './kept-slides'
 import { comesTranslated, type KeptText } from './kept-text'
 import { asksForDescription, asksForTitle } from './viewer-text-translation'
+import { WORDS_SWITCH } from './words-switch'
 
 const text = messages({
   ja: {
     articlePreview: 'プレビューです。まだ保存していません。',
     backToEditing: '編集に戻る',
-    translationLabel: '自動翻訳',
+    translationLabel: WORDS_SWITCH.ja,
     translationNotice: '英語から自動翻訳',
     translationPending: '翻訳しています…',
     exitFullscreen: '全画面を閉じる',
@@ -95,7 +96,7 @@ const text = messages({
   en: {
     articlePreview: 'This is a preview. It is not saved yet.',
     backToEditing: 'Back to editing',
-    translationLabel: 'Automatic translation',
+    translationLabel: WORDS_SWITCH.en,
     translationNotice: 'Auto-translated from Japanese',
     translationPending: 'Translating…',
     exitFullscreen: 'Exit full screen',
@@ -645,7 +646,7 @@ function viewerLists(view: ViewerPageData, lang: Lang, publicDeck: boolean) {
   return (
     <>
       <ViewerLists __instanceId="ViewerLists_public" url={url} />
-      {caps && <ListTitleTranslation viewer={true} target={lang} {...caps} />}
+      {caps && <ListTitleTranslation target={lang} {...caps} />}
     </>
   )
 }
@@ -807,6 +808,7 @@ export function viewerPage(context: Context, view: ViewerPageData, lang: Lang) {
       upload: 'none',
       opened: 'slide',
       translatedCovers: publicDeck && view.translatedCovers,
+      hasWordsSwitch: true,
       hasNotes: view.notes.length > 0,
       head: viewerHead(name, deckUrl, view),
     },

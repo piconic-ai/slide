@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { watchListTitleTranslation } from './list-title-translation-client'
 import { createTranslationChoice } from './translation-choice-client'
+import { READING_TRANSLATION_STATE_EVENT } from './viewer-translation-events'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -93,15 +94,14 @@ function setup(hasImage: boolean, second?: ReturnType<typeof makeCover>) {
   const send = vi.fn((_url: string, _init: RequestInit) => reply.promise)
   vi.stubGlobal('fetch', send)
   const choice = createTranslationChoice()
-  const onShown = vi.fn()
+  const page = Object.assign(new EventTarget(), { querySelector: () => null })
   return {
     ...first,
     send,
-    onShown,
     start: () =>
       watchListTitleTranslation(grid as unknown as Element, {
         choice,
-        onShown,
+        page: page as unknown as Element,
         target: 'en',
         caps: {
           maxSentences: 40,
@@ -109,7 +109,10 @@ function setup(hasImage: boolean, second?: ReturnType<typeof makeCover>) {
           maxTotalChars: 10000,
         },
       }),
-    original: () => choice.dispatch({ kind: 'original' }),
+    state: (kind: string) =>
+      page.dispatchEvent(
+        new CustomEvent(READING_TRANSLATION_STATE_EVENT, { detail: { kind } }),
+      ),
     hover: () => notify({ matches: () => false }),
     hideImage(hidden: boolean, { image } = first) {
       image.hidden = hidden
@@ -125,7 +128,7 @@ function setup(hasImage: boolean, second?: ReturnType<typeof makeCover>) {
   }
 }
 
-test('F50-AC147 F50-AC275 F50-AC292: Given a cover without an image, When translated and restored, Then the fallback and link label change together', async () => {
+test('F50-AC147 F50-AC303 F50-AC292: Given a cover without an image, When translated and restored, Then the fallback and link label change together', async () => {
   const view = setup(false)
   view.start()
   vi.advanceTimersByTime(0)
@@ -136,7 +139,7 @@ test('F50-AC147 F50-AC275 F50-AC292: Given a cover without an image, When transl
   })
   await view.finish()
   expect(view.read()).toEqual(['Stars', 'Stars'])
-  view.original()
+  view.state('original')
   expect(view.read()).toEqual(['星', '星'])
 })
 
@@ -170,7 +173,7 @@ test('F50-AC147 F50-AC292: Given a pending cover, When the image fails, Then the
   expect(view.read()).toEqual(['Stars', 'Stars'])
   view.hideImage(false)
   expect(view.read()).toEqual(['星', '星'])
-  expect(view.onShown).toHaveBeenLastCalledWith(false)
+  expect(view.card.dataset).not.toHaveProperty('titleTranslated')
 })
 
 test('F50-AC147 F50-AC292: Given two pending covers, When both fail before the scheduled request, Then both originals appear and are requested together', () => {
@@ -190,7 +193,7 @@ test('F50-AC147 F50-AC292: Given two pending covers, When both fail before the s
   ])
 })
 
-test('F50-AC147 F50-AC275: Given a translated cover whose image then loads, When another fallback is translated, Then the notice reappears', async () => {
+test('F50-AC147 F50-AC303: Given a translated cover whose image then loads, When another fallback is translated, Then only the second card is marked as translated', async () => {
   const second = makeCover(true, 'moon', '月')
   const view = setup(true, second)
   view.start()
@@ -198,15 +201,15 @@ test('F50-AC147 F50-AC275: Given a translated cover whose image then loads, When
   vi.advanceTimersByTime(0)
   await view.finish()
   expect(view.read()).toEqual(['Stars', 'Stars'])
-  expect(view.onShown).toHaveBeenLastCalledWith(true)
+  expect(view.card.dataset).toHaveProperty('titleTranslated', '')
   view.hideImage(false)
   expect(view.read()).toEqual(['星', '星'])
-  expect(view.onShown).toHaveBeenLastCalledWith(false)
+  expect(view.card.dataset).not.toHaveProperty('titleTranslated')
   view.hideImage(true, second)
   vi.advanceTimersByTime(0)
   await view.finish('Moon')
   expect(second.read()).toEqual(['Moon', 'Moon'])
-  expect(view.onShown).toHaveBeenLastCalledWith(true)
+  expect(second.card.dataset).toHaveProperty('titleTranslated', '')
 })
 
 test('F50-AC147: Given a pending cover restored from the page cache, When its image fails, Then the resumed observer triggers one request', () => {
@@ -249,4 +252,20 @@ test('F50-AC147: Given a different link label, When the card is registered, Then
   vi.advanceTimersByTime(0)
   expect(view.send).not.toHaveBeenCalled()
   expect(view.read()).toEqual(['星', 'Other'])
+})
+
+test('F50-AC303: Given a translated fallback, When its cover loads while originals are selected, Then returning to translation keeps the original label and fallback', async () => {
+  const view = setup(true)
+  view.start()
+  view.hideImage(true)
+  vi.advanceTimersByTime(0)
+  await view.finish()
+  expect(view.read()).toEqual(['Stars', 'Stars'])
+  view.state('original')
+  view.hideImage(false)
+  view.state('auto-seen')
+  vi.advanceTimersByTime(0)
+  expect(view.read()).toEqual(['星', '星'])
+  expect(view.card.dataset).not.toHaveProperty('titleTranslated')
+  expect(view.send).toHaveBeenCalledOnce()
 })

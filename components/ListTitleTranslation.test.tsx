@@ -5,6 +5,7 @@ import { OPEN_PANEL } from '../src/share/list-title-translation'
 import { watchListTitleTranslation } from '../src/share/list-title-translation-client'
 import { TRANSLATION_ORIGINAL_EVENT } from '../src/share/viewer-translation-events'
 import { ListTitleTranslation } from './ListTitleTranslation'
+import { ListTitles } from './ListTitles'
 
 const mount = vi.hoisted(() => vi.fn<(callback: () => void) => void>())
 vi.mock('@barefootjs/client', async (original) => ({
@@ -26,16 +27,16 @@ const named = (list: string | null) => (selector: string) =>
     ? selector.includes(list)
     : selector.split(/,\s*/).includes(list))
 
-function checkList(list: string | null, linkSelector: string | null) {
-  const panel = isPanel(list)
+const props = {
+  target: 'en',
+  maxSentences: 10,
+  maxSentenceChars: 100,
+  maxTotalChars: 1000,
+} as const
+
+function checkViewer(notice: object | null) {
   const { tree, dispose } = createRoot((dispose) => ({
-    tree: ListTitleTranslation({
-      viewer: list === '.viewer',
-      target: 'en',
-      maxSentences: 10,
-      maxSentenceChars: 100,
-      maxTotalChars: 1000,
-    }),
+    tree: ListTitleTranslation(props),
     dispose,
   }))
   try {
@@ -47,30 +48,21 @@ function checkList(list: string | null, linkSelector: string | null) {
     const events: string[] = []
     const link = { focus: () => events.push('focus') }
     const grid = Object.assign(new EventTarget(), {
-      matches: named(list),
       querySelector: (selector: string) =>
-        linkSelector && selector.split(/,\s*/).includes(linkSelector)
+        selector === '[data-reader-lists] .deck-card a.card-title'
           ? link
           : null,
     })
     grid.addEventListener(TRANSLATION_ORIGINAL_EVENT, () =>
       events.push('viewer'),
     )
-    const parentElement = {
-      querySelector: (selector: string) =>
-        selector === OPEN_PANEL ? grid : null,
-    }
-    const hidden = { matches: named(list) }
-    const notice = list === '.viewer' && !linkSelector ? null : {}
     tree.props.ref({
       firstElementChild: notice,
       closest: (selector: string) => (selector === '.viewer' ? grid : null),
-      nextElementSibling: panel ? hidden : grid,
-      parentElement,
     })
     vi.mocked(watchListTitleTranslation).mockClear()
     mount.mock.lastCall![0]()
-    if (!notice || (!list && !linkSelector)) {
+    if (!notice) {
       expect(watchListTitleTranslation).not.toHaveBeenCalled()
       return
     }
@@ -78,44 +70,70 @@ function checkList(list: string | null, linkSelector: string | null) {
     const [watched, options] = vi.mocked(watchListTitleTranslation).mock
       .lastCall!
     expect(watched).toBe(grid)
-    if (list === '.viewer')
-      expect(options.mode).toEqual({ kind: 'viewer', notice })
-    else expect(options.mode).toBe(panel ? 'timeline' : 'list')
+    expect(options.page).toBe(grid)
+    expect(options.mode).toEqual({ kind: 'viewer', notice })
     const { choice, onShown } = options
     choice.dispatch({ kind: 'shown' })
-    onShown(true)
+    onShown!(true)
     choice.subscribe((state) => events.push(state.kind))
     button.props.onClick()
-    if (list === '.viewer')
-      expect(events).toEqual(['focus', 'viewer', 'original'])
-    else expect(events).toEqual(['focus', 'original'])
+    expect(events).toEqual(['focus', 'viewer', 'original'])
   } finally {
     dispose()
   }
 }
 
 test('F50-AC294: Given a viewer without a notice, When the island mounts, Then it does not watch the viewer as a list', () => {
-  checkList('.viewer', null)
+  checkViewer(null)
 })
 
 test('F50-AC269 F50-AC162: Given a viewer list, When Show original is pressed, Then the first card receives focus and the same viewer and local choice receive the selection', () => {
-  checkList('.viewer', '[data-reader-lists] .deck-card a.card-title')
+  checkViewer({})
 })
 
-test.each(['.deck-grid'])(
-  'F50-AC140 F50-AC272: Given a translated %s, When Show original is pressed, Then the first card receives focus before the notice disappears',
-  (list) => checkList(list, '.deck-card a.card-title'),
-)
-
-test('F50-AC275: Given a group of compact grids, When Show original is pressed, Then the first cover link receives focus before the notice disappears', () => {
-  checkList(null, '.deck-card a.card-cover.compact-slide')
-})
-
-test('F50-AC275: Given a sibling with neither a grid nor a cover link, When the notice mounts, Then the translation client stays inactive', () => {
-  checkList(null, null)
-})
-
-test.each(PANELS)(
-  'F50-AC153: Given a list in %s after a hidden one, When the shared notice mounts, Then it watches and focuses only the open list',
-  (panel) => checkList(panel, '.timeline-card-body a.card-cover'),
+test.each([...PANELS, '.deck-grid', '.citation-list', 'compact', null])(
+  'F50-AC303: Given a sibling of type %s, When the hidden marker mounts, Then it watches only a supported open list under main',
+  (list) => {
+    const { tree, dispose } = createRoot((dispose) => ({
+      tree: ListTitles(props),
+      dispose,
+    }))
+    try {
+      if (!isValidElement(tree)) throw new Error('Missing marker')
+      expect(tree.tag).toBe('span')
+      expect(tree.props.hidden).toBe(true)
+      const main = new EventTarget()
+      const grid = {
+        matches: named(list),
+        querySelector: (selector: string) =>
+          list === 'compact' &&
+          selector === '.deck-card a.card-cover.compact-slide'
+            ? {}
+            : null,
+      }
+      tree.props.ref({
+        closest: (selector: string) => (selector === 'main' ? main : null),
+        nextElementSibling: isPanel(list) ? { matches: named(list) } : grid,
+        parentElement: {
+          querySelector: (selector: string) =>
+            selector === OPEN_PANEL ? grid : null,
+        },
+      })
+      vi.mocked(watchListTitleTranslation).mockClear()
+      mount.mock.lastCall![0]()
+      if (!list) {
+        expect(watchListTitleTranslation).not.toHaveBeenCalled()
+        return
+      }
+      expect(watchListTitleTranslation).toHaveBeenCalledOnce()
+      const [watched, options] = vi.mocked(watchListTitleTranslation).mock
+        .lastCall!
+      expect(watched).toBe(grid)
+      expect(options.page).toBe(main)
+      expect(options.mode).toBe(isPanel(list) ? 'timeline' : 'list')
+      expect(options.onShown).toBeUndefined()
+    } finally {
+      dispose()
+    }
+  },
 )

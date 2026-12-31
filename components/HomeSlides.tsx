@@ -23,7 +23,7 @@ import { keepFocus } from '../src/site/more-focus-client'
 import { onPoster } from '../src/site/more-posters-client'
 import type { ReceiveCaps } from '../src/translations/receive-caps'
 import { HomeSlideCard } from './HomeSlideCard'
-import { ListTitleTranslation } from './ListTitleTranslation'
+import { ListTitles } from './ListTitles'
 import { Button } from './ui/button'
 
 /**
@@ -137,7 +137,7 @@ export function HomeSlides(props: {
     >
       <h2 id="home-slides-title">{t.newSlides}</h2>
       {props.translationCaps ? (
-        <ListTitleTranslation
+        <ListTitles
           target={props.lang}
           maxSentences={props.translationCaps.maxSentences}
           maxSentenceChars={props.translationCaps.maxSentenceChars}

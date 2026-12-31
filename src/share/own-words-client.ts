@@ -1,4 +1,5 @@
 import { inOwnWords } from './translated-image'
+import { READING_TRANSLATION_SYNC_EVENT } from './viewer-translation-events'
 
 /**
  * Has a cover name the slides in their own words, where it names them in the language of
@@ -23,4 +24,17 @@ export function nameOwnWords(image: HTMLImageElement): (() => void) | null {
     // The slides' own may not have come. A browser does not load what is hidden.
     image.hidden = false
   }
+}
+
+/**
+ * Asks which words a page is to be in, which its switch tells if they are not those that
+ * the page came with. A part that is at work only now has missed a press on the page as
+ * it came (F50-AC303), so it asks once it would hear the answer, and before it asks for
+ * any translation.
+ */
+export function askForWords(root: Element) {
+  const page = root.querySelector(':scope > .page') ?? root
+  page.dispatchEvent(
+    new Event(READING_TRANSLATION_SYNC_EVENT, { bubbles: true }),
+  )
 }

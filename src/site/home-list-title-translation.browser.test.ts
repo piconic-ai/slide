@@ -1,3 +1,4 @@
+import { READING_TRANSLATION_STATE_EVENT } from '../share/viewer-translation-events'
 import { drizzle } from 'drizzle-orm/d1'
 import { DomUtils, parseDocument } from 'htmlparser2'
 import type { Browser, Locator } from 'playwright'
@@ -154,9 +155,15 @@ async function open(width: number, delaySea = false) {
   checkInitial(await response!.text())
   const list = page.locator('.home-slides')
   const rows = list.locator('.timeline-card-body')
-  const notice = list.locator('[data-viewer-translation]')
-  const original = notice.getByRole('button', { name: '原文を表示' })
-  return { page, batches, first, late, list, rows, notice, original }
+  const select = (kind: 'original' | 'auto-seen') =>
+    page
+      .locator('main')
+      .evaluate(
+        (main, { type, kind }) =>
+          main.dispatchEvent(new CustomEvent(type, { detail: { kind } })),
+        { type: READING_TRANSLATION_STATE_EVENT, kind },
+      )
+  return { page, batches, first, late, list, rows, select }
 }
 
 /** A card of a slide, once its cover is on the screen and has failed. */
@@ -175,27 +182,47 @@ const expectedBatches = (...slugs: string[]) =>
   slugs.map((slug) => ({ target: 'ja', slugs: [slug] }))
 
 test.each([390, 1280])(
-  'F50-AC151 F50-AC153: Given original covers at %ipx, When one fails and the reader chooses originals, Then one batch and one notice preserve positions, and added cards stay original',
+  'F50-AC151 F50-AC303: Given original covers at %ipx, When the reader switches to originals, adds cards and switches back and forth, Then only new titles need translation and the first card stays in place',
   async (width) => {
-    const { page, batches, first, list, rows, notice, original } =
-      await open(width)
+    const { page, batches, first, list, rows, select } = await open(width)
     try {
       await rows.nth(1).locator('.deck-cover[data-loaded]').waitFor()
       await expect.poll(() => batches).toEqual(expectedBatches('sky'))
-      expect(await notice.count()).toBe(1)
       const before = await positions(rows)
+      const turn = page.locator('.words-switch')
+      const mark = (isTranslated: boolean) =>
+        rows.nth(4).evaluate((card: HTMLElement, isTranslated) => {
+          card.toggleAttribute('data-title-translated', isTranslated)
+        }, isTranslated)
+      // The fifth is folded away, so nothing that is seen leads anywhere yet.
+      expect(await rows.nth(4).isVisible()).toBe(false)
+      await mark(true)
+      expect(await turn.isVisible()).toBe(false)
+      await mark(false)
       first.resolve()
-      await original.waitFor()
       await checkTitle(rows.first(), '訳：Sky')
+      expect(await turn.isVisible()).toBe(true)
       await checkTitle(rows.nth(1), 'Sea')
       expect(await positions(rows)).toEqual(before)
-      await original.click()
+      await select('original')
       await checkTitle(rows.first(), 'Sky')
       expect(await positions(rows)).toEqual(before)
+      expect(await turn.isVisible()).toBe(false)
       await list.getByRole('button', { name: 'もっと見る' }).click()
-      await checkTitle(await failedCard(list, '/@bob/last'), 'Last')
-      expect(await notice.locator('button:visible').count()).toBe(0)
+      const last = await failedCard(list, '/@bob/last')
+      await checkTitle(last, 'Last')
+      await mark(true)
+      expect(await turn.isVisible()).toBe(true)
+      await mark(false)
       expect(batches).toEqual(expectedBatches('sky'))
+      await select('auto-seen')
+      await checkTitle(rows.first(), '訳：Sky')
+      await checkTitle(last, '訳：Last')
+      const asked = batches.flatMap(({ slugs }) => slugs)
+      expect(asked.filter((slug) => slug === 'sky')).toHaveLength(1)
+      await select('original')
+      await checkTitle(rows.first(), 'Sky')
+      await checkTitle(last, 'Last')
     } finally {
       first.resolve()
       await page.close()
@@ -203,14 +230,13 @@ test.each([390, 1280])(
   },
 )
 
-test('F50-AC151 F50-AC153: Given translated titles, When covers fail later and in cards that were added, Then only eligible titles are asked for, each once, and the first ones never change back', async () => {
-  const { page, batches, first, late, list, rows, original } = await open(
+test('F50-AC151 F50-AC303: Given translated titles, When covers fail later and in cards that were added, Then only eligible titles are asked for, each once, and the first ones never change back', async () => {
+  const { page, batches, first, late, list, rows, select } = await open(
     1280,
     true,
   )
   try {
     first.resolve()
-    await original.waitFor()
     await checkTitle(rows.first(), '訳：Sky')
     const watch = await rows.first().evaluateHandle((card) => {
       let changed = false
@@ -244,7 +270,7 @@ test('F50-AC151 F50-AC153: Given translated titles, When covers fail later and i
     expect(asked.toSorted()).toEqual(['forest', 'last', 'sea', 'sky'])
     expect(await watch.evaluate((stop) => stop())).toBe(false)
     await watch.dispose()
-    await original.click()
+    await select('original')
     await checkTitle(rows.first(), 'Sky')
     await checkTitle(rows.last(), 'Last')
   } finally {

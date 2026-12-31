@@ -3,7 +3,10 @@ import { watchTranslatedImages } from './translated-image-client'
 import { OPEN_PANEL } from './list-title-translation'
 import { watchListTitleTranslation } from './list-title-translation-client'
 import { createTranslationChoice } from './translation-choice-client'
-import { TRANSLATION_ORIGINAL_EVENT } from './viewer-translation-events'
+import {
+  READING_TRANSLATION_STATE_EVENT,
+  TRANSLATION_ORIGINAL_EVENT,
+} from './viewer-translation-events'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -11,7 +14,7 @@ afterEach(() => {
 })
 
 test.each(['timeline', 'list'] as const)(
-  'F50-AC254: Given a translated cover in a %s, When the reader chooses the original of its titles, Then what is around it is told and the layer disappears',
+  'F50-AC303: Given a translated cover in a %s, When the page selects originals, Then titles and covers follow without forwarding another event',
   async (mode) => {
     vi.useFakeTimers()
     const remove = vi.fn()
@@ -65,24 +68,28 @@ test.each(['timeline', 'list'] as const)(
     vi.stubGlobal('Image', Picture)
     vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => fn(0))
 
-    const root = document.querySelector('.home-tabs')!
+    const root = document.querySelector('main')!
     const original = vi.fn()
     root.addEventListener(TRANSLATION_ORIGINAL_EVENT, original)
     const choice = createTranslationChoice()
     watchListTitleTranslation(root.querySelector(OPEN_PANEL)!, {
       mode,
       choice,
-      onShown: vi.fn(),
+      page: root,
       target: 'en',
       caps: { maxSentences: 10, maxSentenceChars: 100, maxTotalChars: 1000 },
     })
     watchTranslatedImages(root, 'en', async () => new Response())
     await vi.advanceTimersByTimeAsync(0)
-    choice.dispatch({ kind: 'shown' })
     expect(image.after).toHaveBeenCalledWith(expect.any(Picture))
     expect(remove).not.toHaveBeenCalled()
-    choice.dispatch({ kind: 'original' })
-    expect(original).toHaveBeenCalledOnce()
+    root.dispatchEvent(
+      new CustomEvent(READING_TRANSLATION_STATE_EVENT, {
+        detail: { kind: 'original' },
+      }),
+    )
+    expect(choice.read().kind).toBe('original')
+    expect(original).not.toHaveBeenCalled()
     expect(remove).toHaveBeenCalledOnce()
   },
 )

@@ -525,7 +525,7 @@ describe("a community's page", () => {
   })
 
   test.each(['/link/connpass.com/event/2', '/view/slides.example/notes'])(
-    'F50-AC274 F50-AC275 F50-AC292: Given English covers, When %s opens in Japanese, Then one notice precedes all marked previews with original names and labels',
+    'F50-AC274 F50-AC303 F50-AC292: Given English covers, When %s opens in Japanese, Then marked previews keep their original names and labels',
     async (path) => {
       await seedEvents()
       if (path.startsWith('/view/')) {
@@ -564,17 +564,11 @@ describe("a community's page", () => {
       const html = await response.text()
       expect(html).not.toContain('data-translation-hold')
       const page = parseDocument(html).children
-      const notices = DomUtils.findAll(
-        (el) => 'data-viewer-translation' in el.attribs,
-        page,
-      )
-      expect(notices).toHaveLength(1)
-      const list = DomUtils.nextElementSibling(notices[0])!
       const cards = DomUtils.findAll(
         (el) =>
           'data-translation-handle' in el.attribs ||
           'data-translation-slug' in el.attribs,
-        list.children,
+        page,
       )
       expect(cards).toHaveLength(expected.length)
       for (const [i, card] of cards.entries()) {
@@ -657,14 +651,6 @@ describe("a community's page", () => {
           : {},
       )
     }
-    const notices = DomUtils.findAll(
-      (el) => 'data-viewer-translation' in el.attribs,
-      page,
-    )
-    expect(notices).toHaveLength(1)
-    expect(DomUtils.nextElementSibling(notices[0])?.attribs).toHaveProperty(
-      'data-list-panel',
-    )
   })
 
   test('F30-AC21 F30-AC98: Given talks, When the slides tab opens, Then every public talk comes once, newest first, each a cover with who spoke', async () => {

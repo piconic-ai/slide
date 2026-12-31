@@ -81,13 +81,16 @@ test('F03-AC242: Given the top page, When its address is shared, Then it is name
 
 test('F44-AC48: Given a top page with nothing on it yet, When it is opened, Then nothing stands in for what will be there, and it loads the script of every part that can', async () => {
   const page = await (await get()).text()
-  expect(page).not.toMatch(/<section|class="[^"]*(slide|poster|newcomer|words)/)
+  const [, content] = page.split('<main')
+  expect(content).not.toMatch(
+    /<section|class="[^"]*(slide|poster|newcomer|words)/,
+  )
   for (const part of [
     'HomeDrop',
     'MorePosters',
     'HomeSlides',
     'CompactSlideCover',
-    'ListTitleTranslation',
+    'ListTitles',
     'TranslatedImages',
     'FollowPlus',
   ])

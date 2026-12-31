@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import { routeOf } from '@/zero/shared'
 import { CommunityLogo } from '@/components/CommunityLogo'
-import { ListTitleTranslation } from '@/components/ListTitleTranslation'
+import { ListTitles } from '@/components/ListTitles'
 import { MoreMenu } from '@/components/MoreMenu'
 import { SlideCard } from '@/components/SlideCard'
 import { type EventCommunityView } from '../communities/community'
@@ -166,9 +166,7 @@ export function linkPageBody(view: LinkPageView, lang: Lang) {
             <span>{heading}</span>
           </span>
         </h1>
-        {translation && (
-          <ListTitleTranslation target={lang} {...translation.caps} />
-        )}
+        {translation && <ListTitles target={lang} {...translation.caps} />}
         <div data-list-panel="">
           <ul class="slide-list" aria-label={text[lang].talks}>
             {view.talks.map((talk, n) => (

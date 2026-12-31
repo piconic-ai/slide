@@ -39,8 +39,13 @@ export async function servicePage(
     colours?: SlideColours
     /** Whether a list may lead here by the cover of a slide (F53-AC4). */
     opened?: 'slide'
-    /** Whether the reader has the covers of its lists in their language (F50-AC295). */
+    /**
+     * Whether the reader has the covers of its lists in their language (F50-AC295). A
+     * page with lists says it either way.
+     */
     translatedCovers?: boolean
+    /** Whether the way back to its own words is on the page itself, and not in the header. */
+    hasWordsSwitch?: boolean
     /** Whether its reader has notes on the slides, which are there or not from the start. */
     hasNotes?: boolean
     languageSwitchUrl?: URL
@@ -84,6 +89,8 @@ export async function servicePage(
             account: options.account,
             upload: options.upload,
             routed: !options.fullNavigation,
+            translates:
+              options.translatedCovers !== undefined && !options.hasWordsSwitch,
           })}
           <main bf-region={options.fullNavigation ? undefined : 'page'}>
             <div

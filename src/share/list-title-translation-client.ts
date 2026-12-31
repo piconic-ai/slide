@@ -8,19 +8,20 @@ import {
   listTitleText,
   OPEN_PANEL,
 } from './list-title-translation'
+import { askForWords } from './own-words-client'
 import { choiceAllowsTranslation } from './translation-choice'
 import type { createTranslationChoice } from './translation-choice-client'
 import {
   parseTranslationStateDetail,
   READING_TRANSLATION_STATE_EVENT,
-  READING_TRANSLATION_SYNC_EVENT,
-  TRANSLATION_ORIGINAL_EVENT,
 } from './viewer-translation-events'
 
 type Options = {
   mode?: 'list' | 'timeline' | { kind: 'viewer'; notice: Element }
   choice: ReturnType<typeof createTranslationChoice>
-  onShown: (shown: boolean) => void
+  /** What is told that the page is wanted in its own words, or translated again. */
+  page: Element
+  onShown?: (shown: boolean) => void
   target: Lang
   caps: ReceiveCaps
 }
@@ -108,6 +109,8 @@ function write(card: Card, text: string) {
     card.citationCover.setAttribute('aria-label', text)
   card.cover.data = text
   card.current = text
+  if (text === card.item.title) delete card.element.dataset.titleTranslated
+  else card.element.dataset.titleTranslated = ''
 }
 
 function showsTitle(card: Card) {
@@ -145,7 +148,7 @@ async function requestTitles(
  * comes near. Until then they are there in the words of their authors (F50-AC292).
  */
 export function watchListTitleTranslation(grid: Element, options: Options) {
-  const { choice, target, caps, mode = 'list' } = options
+  const { page, choice, target, caps, mode = 'list' } = options
   const timeline = mode === 'timeline'
   const viewerNotice = typeof mode === 'object' ? mode.notice : null
   let notice: Element | null = null
@@ -260,17 +263,8 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
     if (!card || (timeline && grid.hasAttribute('hidden'))) return
     if (text === item.title || !showsTitle(card) || !matches(grid, card)) return
     write(card, text)
-    if (viewerNotice) {
-      card.translated = text
-      options.onShown(true)
-      return
-    }
-    if (
-      choice.read().kind === 'auto-seen' &&
-      (timeline || card.title.kind === 'compact')
-    )
-      options.onShown(true)
-    else choice.dispatch({ kind: 'shown' })
+    card.translated = text
+    options.onShown?.(true)
   }
 
   function send() {
@@ -348,8 +342,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
     pagehide()
     unsubscribe()
     notice?.remove()
-    if (viewerNotice)
-      grid.removeEventListener(READING_TRANSLATION_STATE_EVENT, sync)
+    page.removeEventListener(READING_TRANSLATION_STATE_EVENT, sync)
     window.removeEventListener('pagehide', pagehide)
     window.removeEventListener('pageshow', restore)
     clearCards(choice.read().kind === 'original')
@@ -357,7 +350,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   }
 
   function clearCards(original: boolean) {
-    if (original) options.onShown(false)
+    if (original) options.onShown?.(false)
     for (const card of cards.values()) {
       known.delete(card.element)
       if (original && card.current !== card.item.title && matches(grid, card))
@@ -394,7 +387,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
         forget(card)
       else if (changed) restoreLoadedCover(card)
     }
-    if ((timeline || viewerNotice) && children) {
+    if (children) {
       collect()
       updateNotice()
     }
@@ -414,7 +407,6 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
     )
     if (!changed && !children) return
     refreshCards(changed, children)
-    if (!changed && mode === 'list') return
     check()
   })
 
@@ -426,10 +418,11 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   }
 
   function updateNotice() {
+    if (!options.onShown) return
     const shown = [...cards.values()].some(
       (other) => other.current !== other.item.title,
     )
-    if (viewerNotice || !shown) options.onShown(shown)
+    options.onShown(shown)
   }
 
   function isCoverChange(record: MutationRecord) {
@@ -457,8 +450,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
     if (!grid.isConnected) return stop()
     if (timeline && grid.hasAttribute('hidden')) return switchPanel()
     active = true
-    if (viewerNotice) refreshCards(false, true)
-    else if (timeline) collect()
+    refreshCards(false, true)
     for (const card of cards.values()) restoreLoadedCover(card)
     observeChanges()
     // Capture non-bubbling side-column scrolls before visibility is reported.
@@ -475,7 +467,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   }
 
   function sync(event: Event) {
-    if (event.target !== grid || !(event instanceof CustomEvent)) return
+    if (event.target !== page || !(event instanceof CustomEvent)) return
     const state = parseTranslationStateDetail(event.detail)
     if (state)
       choice.dispatch({
@@ -483,7 +475,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
       })
   }
 
-  function switchViewer(auto: boolean) {
+  function switchTitles(auto: boolean) {
     if (!auto) {
       clearTimeout(pending)
       pending = undefined
@@ -492,29 +484,20 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
       requests = new AbortController()
     }
     for (const card of cards.values()) {
-      if (card.translated && matches(grid, card))
+      if (card.translated && (!auto || showsTitle(card)) && matches(grid, card))
         write(card, auto ? card.translated : card.item.title)
     }
     updateNotice()
     if (auto) observe()
   }
 
-  if (viewerNotice) {
-    grid.addEventListener(READING_TRANSLATION_STATE_EVENT, sync)
-    grid.dispatchEvent(new Event(READING_TRANSLATION_SYNC_EVENT))
-  }
-  const unsubscribe = choice.subscribe((state) => {
-    if (viewerNotice) switchViewer(choiceAllowsTranslation(state))
-    else if (!choiceAllowsTranslation(state)) {
-      if (grid.parentElement instanceof EventTarget)
-        grid.parentElement.dispatchEvent(new Event(TRANSLATION_ORIGINAL_EVENT))
-      stop()
-    } else options.onShown(state.kind === 'auto-seen')
-  })
+  page.addEventListener(READING_TRANSLATION_STATE_EVENT, sync)
+  askForWords(page)
+  const unsubscribe = choice.subscribe((state) =>
+    switchTitles(choiceAllowsTranslation(state)),
+  )
   window.addEventListener('pagehide', pagehide)
   window.addEventListener('pageshow', restore)
-  if (mode === 'list') collect()
-  if (viewerNotice || choiceAllowsTranslation(choice.read())) resume()
-  else stop()
+  resume()
   return stop
 }

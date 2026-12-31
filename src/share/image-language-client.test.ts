@@ -24,6 +24,7 @@ test('F50-AC224 F50-AC255: Given two Japanese covers sharing a request, When the
   const cards = [card(), card()]
   const root = Object.assign(new EventTarget(), {
     isConnected: true,
+    querySelector: () => null,
     contains: () => true,
     querySelectorAll: () => cards,
   })

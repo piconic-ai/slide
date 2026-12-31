@@ -221,16 +221,17 @@ test('F47-AC65, F50-AC3, F50-AC4, F52-AC4, F53-AC17: Given an external talk and 
     expect(html).toContain('sticky-trigger')
     expect(html).not.toContain('share-menu')
     expect(html).not.toContain('class="action-menu more-menu"')
+    // The switch in the header is for the covers under the slides (F50-AC302).
+    const [, main] = html.split('<main')
     for (const marker of [
       'data-translation-mark',
-      '英語から自動翻訳',
       '自動翻訳',
       '原文を表示',
       'Auto-translated from Japanese',
       'Automatic translation',
       'Show original',
     ]) {
-      expect(html).not.toContain(marker)
+      expect(main).not.toContain(marker)
     }
   }
 })

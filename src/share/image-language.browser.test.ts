@@ -25,7 +25,7 @@ async function jpeg(page: Page, color: string) {
   return Buffer.from(data.split(',')[1], 'base64')
 }
 
-test('F50-AC253 F50-AC254 F50-AC295 F50-AC300: Given a Japanese home with English slides, some of whose covers are kept in Japanese, one of them for nothing, When it opens, Then a kept cover is Japanese from the start, another gets a Japanese layer in place, and Show original takes both away, also from slides that come later', async () => {
+test('F50-AC253 F50-AC295 F50-AC300 F50-AC302 F50-AC303: Given a Japanese home with English slides, some of whose covers are kept in Japanese, one of them for nothing, When it opens, Then a kept cover is Japanese from the start, another gets a Japanese layer in place, and the switch takes both away, also from slides that come later, and brings them back, for this page alone', async () => {
   const platform = await getPlatformProxy<Env>({ persist: false })
   const env = testEnv(platform.env)
   Object.assign(env, {
@@ -100,8 +100,8 @@ test('F50-AC253 F50-AC254 F50-AC295 F50-AC300: Given a Japanese home with Englis
       `.deck-cover[data-loaded] > img[data-cover][src="${path}"]`,
     )
     const layer = page.locator(`img[data-cover] + img[src="${translated}"]`)
-    const restore = page.getByRole('button', { name: '原文を表示' })
-    await restore.waitFor()
+    const turn = page.getByRole('button', { name: '自動翻訳' })
+    await turn.waitFor()
     await original.waitFor()
     await expect.poll(() => requests.length).toBeGreaterThanOrEqual(1)
     expect(requests.length).toBeLessThanOrEqual(2)
@@ -128,7 +128,8 @@ test('F50-AC253 F50-AC254 F50-AC295 F50-AC300: Given a Japanese home with Englis
     expect(await layer.boundingBox()).toEqual(bounds)
     expect(await original.screenshot()).not.toEqual(before)
     expect(new Set(requests)).toEqual(new Set([translated]))
-    await restore.click()
+    await turn.click()
+    expect(await turn.getAttribute('aria-pressed')).toBe('false')
     await layer.waitFor({ state: 'detached' })
     await expect.poll(seen).toEqual([path, lake, lost].sort())
     await page.getByRole('button', { name: 'もっと見る' }).click()
@@ -136,6 +137,31 @@ test('F50-AC253 F50-AC254 F50-AC295 F50-AC300: Given a Japanese home with Englis
     expect(requests).not.toContain(inJapanese(later))
     expect(await original.boundingBox()).toEqual(bounds)
     expect(await original.screenshot()).toEqual(before)
+
+    await turn.click()
+    await layer.waitFor()
+    await expect
+      .poll(seen)
+      .toEqual([path, inJapanese(lake), lost, inJapanese(later)].sort())
+
+    await turn.click()
+    const go = async (path: string) => {
+      await page.evaluate((href) => {
+        const link = Object.assign(document.createElement('a'), { href })
+        document.querySelector('main')!.appendChild(link)
+        link.click()
+      }, path)
+      await page.waitForURL('**' + path)
+    }
+    await go('/@owner')
+    await expect.poll(seen).toContain(inJapanese(lake))
+    expect(await turn.getAttribute('aria-pressed')).toBe('true')
+    // Nothing is to be turned back here, and what stands beside the switch stays.
+    const upload = page.locator('.site-header .to-upload')
+    const beside = await upload.boundingBox()
+    await go('/@owner/followers')
+    await turn.waitFor({ state: 'detached' })
+    expect(await upload.boundingBox()).toEqual(beside)
   } finally {
     gate.resolve()
     await browser.close()

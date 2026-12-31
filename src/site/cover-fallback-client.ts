@@ -30,7 +30,7 @@ export function showCoversThere(part: Document | Element) {
 async function land(image: HTMLImageElement) {
   const holder = image.parentElement
   if (!holder || holder.hasAttribute('data-landing')) return
-  // It has come before, and another picture has taken its place (F50-AC254).
+  // It has come before, and another picture has taken its place (F50-AC303).
   if (holder.hasAttribute('data-loaded')) return
   if (!waitsInSight(holder)) return markLoaded(image)
   // The picture is ready to be drawn from the first moment on.

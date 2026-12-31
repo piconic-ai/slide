@@ -338,7 +338,7 @@ describe('listing slides', () => {
     expectDefaults('list-community', PER_USE.list.community)
   }, 120_000)
 
-  it('COST-AC10 F50-AC144 F50-AC154: Given candidates on the slides of a community and on citation lists, When translation is enabled, Then each list adds one D1 query, and one of covers another for the titles that are kept', async () => {
+  it('COST-AC10 F50-AC144 F50-AC304: Given candidates on the slides of a community and on citation lists, When translation is enabled, Then each list adds one D1 query, and one of covers another for the titles that are kept', async () => {
     await seedCommunity(database, {
       id: LARGE_DATASET.communities + 1,
       handle: 'costpm',

@@ -26,6 +26,7 @@ function setup(...cards: ReturnType<typeof card>[]) {
   vi.useFakeTimers()
   const root = Object.assign(new EventTarget(), {
     isConnected: true,
+    querySelector: () => null,
     contains: (node: unknown) => cards.some((c) => node === c),
     querySelectorAll: () => cards,
   })
