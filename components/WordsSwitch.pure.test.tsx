@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import {
   parseTranslationStateDetail,
   READING_TRANSLATION_STATE_EVENT,
+  READING_TRANSLATION_SYNC_EVENT,
 } from '../src/share/viewer-translation-events'
 import { WordsSwitch } from './WordsSwitch'
 
@@ -40,9 +41,15 @@ function setup() {
   return {
     told,
     press: () => button.props.onClick(),
+    /** What a part of the page does once it is at work. */
+    ask: () => main.dispatchEvent(new Event(READING_TRANSLATION_SYNC_EVENT)),
     change: (isAnother: boolean) => {
       if (isAnother) page = {}
       changed()
+    },
+    /** Another page is there, and nobody has been told yet. */
+    move: () => {
+      page = {}
     },
     dispose,
   }
@@ -65,4 +72,23 @@ test('F50-AC303: Given a page that is wanted in its own words, When something el
   press()
   expect(told).toEqual(['original', 'auto-seen', 'original', 'original'])
   dispose()
+})
+
+test('F50-AC303: Given a part of the page that is at work only after the switch was pressed, When it asks, Then it is told of the choice for its page, and where there is none, nothing', () => {
+  const { told, press, ask, move, dispose } = setup()
+  ask()
+  expect(told).toEqual([])
+  press()
+  ask()
+  expect(told).toEqual(['original', 'original'])
+  move()
+  ask()
+  press()
+  press()
+  ask()
+  expect(told.slice(2)).toEqual(['original', 'auto-seen'])
+  dispose()
+  press()
+  ask()
+  expect(told.slice(4)).toEqual(['original'])
 })

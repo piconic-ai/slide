@@ -1,7 +1,10 @@
 'use client'
 
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
-import { READING_TRANSLATION_STATE_EVENT } from '../src/share/viewer-translation-events'
+import {
+  READING_TRANSLATION_STATE_EVENT,
+  READING_TRANSLATION_SYNC_EVENT,
+} from '../src/share/viewer-translation-events'
 import { TRANSLATE_MARK } from '../src/site/translate-mark'
 import { Toggle } from './ui/toggle'
 
@@ -16,15 +19,19 @@ export function WordsSwitch(props: { label: string }) {
   /** Then it stays, also while the page has none of its words translated yet. */
   const [wasPressed, setPressed] = createSignal(false)
   let moves: MutationObserver | undefined
+  let asked: AbortController | undefined
   const main = () => document.querySelector('main')
   const page = () => main()?.querySelector('.page')
-  function turn() {
-    setPressed(true)
-    setTranslated(!isTranslated())
+  function tell() {
     const kind = isTranslated() ? 'auto-seen' : 'original'
     main()?.dispatchEvent(
       new CustomEvent(READING_TRANSLATION_STATE_EVENT, { detail: { kind } }),
     )
+  }
+  function turn() {
+    setPressed(true)
+    setTranslated(!isTranslated())
+    tell()
   }
   onMount(() => {
     const region = main()
@@ -32,15 +39,29 @@ export function WordsSwitch(props: { label: string }) {
     let shown = page()
     // The router brings another page into it and leaves the header, and what was
     // chosen was for the page before.
-    moves = new MutationObserver(() => {
+    const meet = () => {
       if (page() === shown) return
       shown = page()
       setPressed(false)
       setTranslated(true)
-    })
+    }
+    moves = new MutationObserver(meet)
     moves.observe(region, { childList: true })
+    // A part of the page may be at work only after it was pressed.
+    asked = new AbortController()
+    region.addEventListener(
+      READING_TRANSLATION_SYNC_EVENT,
+      () => {
+        meet()
+        if (!isTranslated()) tell()
+      },
+      { signal: asked.signal },
+    )
   })
-  onCleanup(() => moves?.disconnect())
+  onCleanup(() => {
+    moves?.disconnect()
+    asked?.abort()
+  })
   return (
     <Toggle
       type="button"
