@@ -13,7 +13,9 @@ import type { ViewerArticle } from './viewer-article'
  * The article under the slides, as this reader may see it: a published one by
  * anyone who sees the slides, a draft by its author alone. The slides are
  * public or the reader is their author, since the viewer answers nothing
- * else. Its HTML is made here, from the text, by the one renderer.
+ * else. An author has a published article as everybody else has it, but not
+ * a draft, or one under a version that readers are not shown. Its HTML is
+ * made here, from the text, by the one renderer.
  */
 export async function articleFor<E extends { Bindings: Env }>(
   c: Context<E>,
@@ -25,18 +27,22 @@ export async function articleFor<E extends { Bindings: Env }>(
       id: string
       coverPath: string | null
     }> | null
-    seenByAuthor: boolean
+    /** "preview": by the author, of what readers are not shown. */
+    seenBy: 'reader' | 'author' | 'preview'
   }>,
   base: URL | null,
 ): Promise<ViewerArticle | null> {
   const stored = await readArticle(c.env.DB, deck.deckId)
-  if (!stored || (stored.status === 'draft' && !deck.seenByAuthor)) return null
+  if (!stored) return null
+  const isDraft = stored.status === 'draft'
+  if (isDraft && deck.seenBy === 'reader') return null
+  const asReader = !isDraft && deck.seenBy !== 'preview'
   const origin = c.env.PUBLIC_ORIGIN
   const lang = langOf(c)
   const key =
-    deck.seenByAuthor || !deck.version
-      ? null
-      : publicFragmentKey(origin, deck.version.id, stored.revision, lang)
+    asReader && deck.version
+      ? publicFragmentKey(origin, deck.version.id, stored.revision, lang)
+      : null
   const cached = key === null ? undefined : readPublicFragment(key, stored.body)
   if (cached !== undefined) return { html: cached, status: stored.status }
   // A missing embedded deck can become public without changing this article.
@@ -45,13 +51,13 @@ export async function articleFor<E extends { Bindings: Env }>(
   const name = { handle: deck.handle, slug: deck.slug }
   const embeds = await resolveEmbeds(c.env.DB, {
     pages,
-    own: deck.seenByAuthor
-      ? { ...name, audience: 'author', previewVersion: deck.version }
-      : {
+    own: asReader
+      ? {
           ...name,
           audience: 'reader',
           readVersionId: deck.version?.id ?? null,
-        },
+        }
+      : { ...name, audience: 'author', previewVersion: deck.version },
     contentBase: base,
   })
   const html = renderArticle(parsed, { origin, embeds, lang })

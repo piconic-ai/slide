@@ -81,17 +81,32 @@ test('F26-AC122, F50-AC205: Given a public article, When a reader opens it, Then
   expect(article).not.toMatch(/<img|<iframe/)
 })
 
-test('F26-AC115, F26-AC117, F26-AC119, F26-AC124: Given a published article, When the author opens the viewer, editor and previews, Then the original image remains without a frame', async () => {
-  for (const [url, preview] of [
-    [viewer, false],
-    [viewer + '?v=' + id, false],
-    [editor, false],
-    [editor, true],
-  ] as const) {
-    const article = await section(await open(url, owner, preview))
+test('F26-AC128: Given a published article under public slides, When its author opens them, by their address or as the version readers see, Then the article is the one readers get', async () => {
+  const article = await section(await open())
+  expect(article).toContain(' data-article-frame="')
+  for (const url of [viewer, viewer + '?v=' + id])
+    expect(await section(await open(url, owner))).toBe(article)
+})
+
+test('F26-AC117, F26-AC119, F26-AC124: Given a published article, When its author edits it and previews the edit, Then the original image remains without a frame', async () => {
+  for (const preview of [false, true]) {
+    const article = await section(await open(editor, owner, preview))
     expect(article).toContain(`src="/covers/${id}/3.jpg"`)
     expect(article).not.toMatch(/data-article-frame|ArticlePageFrames/)
   }
+})
+
+test('F26-AC115: Given a draft under public slides, When its author opens them, Then the original image is there without a frame', async () => {
+  await keepArticle(db, {
+    deckId: 'talk',
+    body,
+    status: 'draft',
+    citations: [],
+    now: 5,
+  })
+  const article = await section(await open(viewer, owner))
+  expect(article).toContain(`src="/covers/${id}/3.jpg"`)
+  expect(article).not.toMatch(/data-article-frame|ArticlePageFrames/)
 })
 
 test('F26-AC122, F50-AC235: Given only a different public deck, When a reader opens the article, Then the image links to its page without mounting frames', async () => {
