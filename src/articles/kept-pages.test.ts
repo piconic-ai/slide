@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import server from '../app/routes'
+import { counting } from '../cost/test-counting'
 import { keepCover, keepPage } from '../covers/test-kept-cover'
 import { decks, deployments } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
@@ -105,6 +106,23 @@ test('F50-AC316: Given a page after the last that is taken, When the article is 
     `/covers/en/${other}/2.jpg`,
     `/covers/${other}.jpg`,
   ])
+})
+
+test('F50-AC316: Given an article with one page of other slides, When many more of theirs are kept, Then no more is read for it', async () => {
+  await write('published', [2])
+  const rowsRead = async () => {
+    const counted = counting(env)
+    try {
+      await opened(inEnglish, counted.env)
+      return counted.usage.d1RowsRead
+    } finally {
+      counted.restore()
+    }
+  }
+  const before = await rowsRead()
+  for (let page = 3; page < 43; page++)
+    await keepPage(env, 'other', other, page, 'en')
+  expect(await rowsRead()).toBe(before)
 })
 
 test('F50-AC316: Given a draft, When its author opens it in English, Then the pages are as they are', async () => {

@@ -70,7 +70,8 @@ const namedRowSchema = z.object({
 
 /**
  * Which of the pages asked for of some slides are kept in a language, by what their
- * picture is called. Anybody can have any page of slides taken, so it reads no others.
+ * picture is called. Anybody can have any page of slides taken, so it reads no others:
+ * CROSS JOIN has the pages come first, and each picture be found by its key.
  */
 const takenIn = (language: Lang | null, lookup: readonly PageRef[]) => {
   if (!language) return sql`NULL`
@@ -79,7 +80,7 @@ const takenIn = (language: Lang | null, lookup: readonly PageRef[]) => {
   )
   return sql`(SELECT json_group_array(${shots.tag})
     FROM json_each(${pages}) AS page
-    JOIN ${shots} ON ${shots.deployment_id} = ${deployments.id}
+    CROSS JOIN ${shots} ON ${shots.deployment_id} = ${deployments.id}
       AND ${shots.page} = page.value ->> 2 AND ${shots.language} = ${language}
     WHERE page.value ->> 0 = named.asked AND page.value ->> 1 = ${decks.slug}
       AND ${shots.object_key} IS NOT NULL)`
