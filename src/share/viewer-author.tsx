@@ -38,6 +38,7 @@ export const viewerEvent = (event: ShownEvent | null, lang: Lang) =>
       class="author-event"
       href={event.href}
       title={event.name}
+      data-own-label={event.original}
       {...(event.to === 'site' && {
         rel: 'noopener nofollow ugc',
         'data-link-check': '',
@@ -45,7 +46,7 @@ export const viewerEvent = (event: ShownEvent | null, lang: Lang) =>
       })}
     >
       <span class="visually-hidden">{text[lang].event} </span>
-      <span>{event.name}</span>
+      <span data-own-words={event.original}>{event.name}</span>
     </a>
   )
 

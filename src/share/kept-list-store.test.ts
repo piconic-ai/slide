@@ -2,7 +2,12 @@ import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import { translatedImageShotKey } from '../covers/translated-image-shot'
-import { decks, translatedShots, translationOptOuts } from '../db/schema'
+import {
+  decks,
+  translatedShots,
+  translatedWords,
+  translationOptOuts,
+} from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import { seedDeployment, seedPublic } from '../publication/test-support'
 import { getPlatformProxy } from '../test-platform'
@@ -245,3 +250,43 @@ test('F50-AC300, F50-AC295: Given slides with Japanese in their title, When a li
   await readKeptSlides(env, slides, 'ja')
   expect(prepare).not.toHaveBeenCalled()
 })
+
+test('F50-AC313: Given slides with events, When a list of them is read in English, Then the names that are written come in the same round trip, and the others are left for the pages that ask for them', async () => {
+  const kept = (words: string, translated: string | null, target = 'en') => ({
+    words,
+    kind: 'name' as const,
+    target_lang: target,
+    translated,
+    version: 'names',
+    asked_at: 1,
+  })
+  await drizzle(db)
+    .insert(translatedWords)
+    .values([
+      kept('しもきたナイト', 'Shimokita Night'),
+      kept('未定の会', null),
+      kept('別の会', 'ベツノカイ', 'ja'),
+    ])
+  const first = await published('presented', '発表', said('Talk'))
+  const at = (event: string | null) => ({ ...first, event })
+  const { env, batch } = countedEnv('on')
+  const slides = ['しもきたナイト', '未定の会', '別の会', 'Night', '', null]
+  const read = await readKeptSlides(env, slides.map(at), 'en')
+  expect(read.events).toEqual(new Map([['しもきたナイト', 'Shimokita Night']]))
+  expect(read.titles.size).toBe(1)
+  expect(batch).toHaveBeenCalledTimes(1)
+})
+
+test.each([
+  ['in Japanese', 'ja', 'on'],
+  ['where covers are not taken, which a page could not turn back', 'en', ''],
+] as const)(
+  'F50-AC313: Given a slide with an event, When a list is read %s, Then its name is not asked for',
+  async (_, language, covers) => {
+    const { env, prepare } = countedEnv(covers)
+    const slides = [{ ...slide('one', '123'), event: 'しもきたナイト' }]
+    const read = await readKeptSlides(env, slides, language)
+    expect(read.events.size).toBe(0)
+    if (language === 'en') expect(prepare).not.toHaveBeenCalled()
+  },
+)

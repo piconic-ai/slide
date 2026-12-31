@@ -10,7 +10,7 @@ import {
   or,
   sql,
 } from 'drizzle-orm'
-import { drizzle } from 'drizzle-orm/d1'
+import { drizzle, type DrizzleD1Database } from 'drizzle-orm/d1'
 import { alias } from 'drizzle-orm/sqlite-core'
 import {
   communities,
@@ -72,6 +72,25 @@ export async function readWords(
     missing: { name: name.missing, text: text.missing },
   }
 }
+
+/** How these names are written, of those that are: the rest have yet to be asked for. */
+export const writtenNames = (
+  db: DrizzleD1Database,
+  names: readonly string[],
+  target: Lang,
+) =>
+  db
+    .select({ words: kept.words, translated: kept.translated })
+    .from(sql`json_each(${JSON.stringify(names)}) AS asked`)
+    .innerJoin(
+      kept,
+      and(
+        eq(kept.words, sql`asked.value`),
+        eq(kept.kind, 'name'),
+        eq(kept.target_lang, target),
+        isNotNull(kept.translated),
+      ),
+    )
 
 /**
  * Takes words to ask for. Two pages at once do not get the same, and neither does one

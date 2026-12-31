@@ -139,12 +139,15 @@ type Known = Readonly<{
   words?: KeptWords
 }>
 
-/** The slides that the covers of a day are of. */
-export const slidesOn = (day: Day): ListedSlide[] =>
+/** The slides that the covers of a day are of, with the events that they name. */
+export const slidesOn = (day: Day, presentedAt: Events): ListedSlide[] =>
   day.slides.flatMap((shown) => {
-    if (shown.did !== 'noted') return [shown.of.slide]
+    const event = (deckId: string) => firstEventOf(presentedAt.get(deckId))
+    if (shown.did !== 'noted')
+      return [{ ...shown.of.slide, event: event(shown.of.deckId) }]
     const { look } = shown.notes[0]
-    return look.kind === 'open' ? [look.slide] : []
+    if (look.kind !== 'open') return []
+    return [{ ...look.slide, event: event(look.deckId ?? '') }]
   })
 
 /** The slide of some notes: nothing of one that nobody can read (F54-AC14). */

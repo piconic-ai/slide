@@ -165,7 +165,9 @@ const overHeading = (view: LinkPageView, lang: Lang) => {
  */
 export function linkPageBody(view: LinkPageView, lang: Lang) {
   const heading = shownWords(headingOf(view.event), view.words)
-  const event = { id: view.event.id, name: eventNameOf(view.event) }
+  // As the pages of its slides name it (F50-AC313).
+  const { text: name } = shownWords(eventNameOf(view.event), view.words)
+  const event = { id: view.event.id, name }
   const talks = view.talks.map((talk) =>
     inLanguage(listedDeck(talk, event), view.kept),
   )

@@ -18,7 +18,7 @@ export function ListTitles(props: {
   let marker: HTMLElement
   let stop: (() => void) | undefined
   onMount(() => {
-    const page = marker.closest('main')
+    const page = marker.closest('.page')
     const next = marker.nextElementSibling
     const grid = next?.matches(LIST_PANEL)
       ? marker.parentElement?.querySelector(OPEN_PANEL)

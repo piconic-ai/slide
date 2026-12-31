@@ -15,7 +15,7 @@ const text = messages({
  * way to the slides that carry the same link.
  */
 function linkRow(link: LinkRow, lang: Lang, isNewTab: boolean) {
-  const { kind, href, title, under } = link
+  const { kind, href, title, original, under, underOriginal } = link
   const site = link.to === 'site' ? link : null
   const away = site && {
     ...(isNewTab && { target: '_blank' }),
@@ -33,9 +33,15 @@ function linkRow(link: LinkRow, lang: Lang, isNewTab: boolean) {
         {kind !== 'other' && (
           <span class="visually-hidden">{kindNames[lang][kind]} </span>
         )}
-        <span class="related-link-title">{title}</span>
+        <span class="related-link-title" data-own-words={original}>
+          {title}
+        </span>
       </a>
-      {under && <p class="related-link-under">{under}</p>}
+      {under && (
+        <p class="related-link-under" data-own-words={underOriginal}>
+          {under}
+        </p>
+      )}
       {site?.pagePath && (
         <p class="related-link-more">
           <a class="related-link-page" href={site.pagePath}>

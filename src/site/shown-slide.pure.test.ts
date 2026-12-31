@@ -8,6 +8,7 @@ const kept = {
     ['both', 'Second'],
   ]),
   covers: new Set(['cover', 'both', '1']),
+  events: new Map([['ナイト', 'Night']]),
 } as const
 
 test.each([
@@ -33,3 +34,19 @@ test('F50-AC300: Given an external talk or undefined translations, When listed, 
   expect(inLanguage(talk, kept)).toBe(talk)
   expect(inLanguage(slide, undefined)).toBe(slide)
 })
+
+test.each([
+  ['kept here', { kind: 'deployment', id: 'none' }],
+  ['listed from another site', { kind: 'external-talk', id: 1 }],
+  ['without a cover', null],
+] as const)(
+  'F50-AC313: Given a slide %s with an event, When it is listed, Then the event has the name that is kept, or its own',
+  (_, cover) => {
+    const slide = { cover, event: 'ナイト' }
+    expect(inLanguage(slide, kept)).toStrictEqual({ cover, event: 'Night' })
+    for (const event of ['Other', '', null]) {
+      const other = { cover, event }
+      expect(inLanguage(other, kept)).toBe(other)
+    }
+  },
+)

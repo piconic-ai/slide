@@ -158,10 +158,10 @@ for (const width of [390, 1280]) {
 
       await scroll(page, 0)
       await page
-        .locator('main')
+        .locator('main > .page')
         .evaluate(
-          (main, type) =>
-            main.dispatchEvent(
+          (page, type) =>
+            page.dispatchEvent(
               new CustomEvent(type, { detail: { kind: 'original' } }),
             ),
           READING_TRANSLATION_STATE_EVENT,

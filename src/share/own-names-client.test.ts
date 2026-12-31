@@ -54,15 +54,9 @@ function name(shown: string, own: string, widths?: [number, number]) {
   }
 }
 
-/** A button, or an image, that says whom it is for only to who hears the page. */
-const button = (label: string, own: string, isImage = false) => ({
-  node: {
-    ...element({
-      [isImage ? 'alt' : 'aria-label']: label,
-      'data-own-label': own,
-    }),
-    tagName: isImage ? 'IMG' : 'BUTTON',
-  },
+/** What has a name in a label that is not on the page itself. */
+const button = (label: string, own: string, where = 'aria-label') => ({
+  node: element({ [where]: label, 'data-own-label': own }),
 })
 
 type Named = ReturnType<typeof name> | ReturnType<typeof button>
@@ -123,16 +117,18 @@ test('F50-AC303: Given a large name and a small one in the language of their rea
   stop()
 })
 
-test('F50-AC312: Given a button and an image that name a community to who hears the page, When the page is turned to its own words and back, Then they name it as the page does', () => {
-  const follow = button('Follow Shimokita', 'Follow しもきた')
-  const cover = button('Cover of Shimokita', 'Cover of しもきた', true)
-  const { choose } = pageWith(name('Shimokita', 'しもきた'), follow, cover)
+test('F50-AC312, F50-AC313: Given a button, an image and a tip that name a gathering, When the page is turned to its own words and back, Then they name it as the page does', () => {
+  const places = ['aria-label', 'alt', 'title']
+  const labels = places.map((where) =>
+    button('Follow Shimokita', 'Follow しもきた', where),
+  )
+  const nowhere = button('Shimokita', 'しもきた', 'data-other')
+  const { choose } = pageWith(name('Shimokita', 'しもきた'), ...labels, nowhere)
+  const read = () => labels.map(({ node }, n) => node.getAttribute(places[n]!))
   choose('original')
-  expect(follow.node.getAttribute('aria-label')).toBe('Follow しもきた')
-  expect(cover.node.getAttribute('alt')).toBe('Cover of しもきた')
+  expect(read()).toEqual(Array(3).fill('Follow しもきた'))
   choose('auto-seen')
-  expect(follow.node.getAttribute('aria-label')).toBe('Follow Shimokita')
-  expect(cover.node.getAttribute('alt')).toBe('Cover of Shimokita')
+  expect(read()).toEqual(Array(3).fill('Follow Shimokita'))
 })
 
 test('F50-AC303: Given a page in its own words, When it is told so again and names are added, Then those turn as well, and all of them turn back once', () => {

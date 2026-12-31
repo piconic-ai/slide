@@ -38,6 +38,7 @@ import {
 } from '../share/viewer-author'
 import type { Child } from 'hono/jsx'
 import type { Lang } from '../site/i18n'
+import { type KeptWords, shownWords } from '../translations/shown-words'
 import { linkCheckPrompt } from '../share/link-check-prompt'
 import { xPostId } from '../share/x-post'
 import { ViewerPostFrames } from '@/components/ViewerPostFrames'
@@ -74,6 +75,8 @@ type DocumentView = {
     community?: EventCommunityView
   }[]
   cover?: boolean
+  /** What is kept of the names of gatherings on the page in its reader's language. */
+  words?: KeptWords
   previewBand?: Child
   article?: Child
   related: Child
@@ -233,14 +236,14 @@ function documentActions(view: DocumentView, lang: Lang) {
 }
 
 /** A meeting by the heading of its page, or by the service that holds it. */
-function meetingEvent({
-  href,
-  address,
-  heading,
-}: DocumentView['meetings'][number]): ShownEvent {
+function meetingEvent(
+  { href, address, heading }: DocumentView['meetings'][number],
+  words: KeptWords | undefined,
+): ShownEvent {
   const event = eventRefOf(address)
   const name = heading ?? (event ? serviceNameOf(event) : address)
-  return { name, href, to: 'page' }
+  const { text, original } = shownWords(name, words)
+  return { name: text, original, href, to: 'page' }
 }
 
 /** Where the slides were presented, and the links that stand under them. */
@@ -257,26 +260,33 @@ function placeAndLinks(
       under: siteNameOf(href),
       post,
     }) as const
-  const own = eventAndLinks(view.links ?? [], view.events ?? [])
+  const { words } = view
+  const own = eventAndLinks(view.links ?? [], view.events ?? [], words)
   const [first] = view.meetings
   // The first meeting that lists them is where they were presented (F45-AC64).
   const meeting = first?.kind === 'event' ? first : null
   return {
-    event: own.event ?? (meeting && meetingEvent(meeting)),
+    event: own.event ?? (meeting && meetingEvent(meeting, words)),
     links: [
       // The policy of this page shows only the posts of who presented the slides.
       ...own.links
-        .map(linkRowOf)
+        .map((link) => linkRowOf(link, words))
         .map((link) => (link.to === 'site' ? { ...link, post: null } : link)),
       ...view.meetings
         .filter((other) => other !== meeting)
-        .map(({ kind, href, address, heading, community }) => ({
-          kind,
-          to: 'page' as const,
-          href,
-          title: heading ?? address,
-          under: community?.name ?? null,
-        })),
+        .map(({ kind, href, address, heading, community }) => {
+          const title = shownWords(heading ?? address, words)
+          const under = shownWords(community?.name ?? '', words)
+          return {
+            kind,
+            to: 'page' as const,
+            href,
+            title: title.text,
+            original: title.original,
+            under: under.text || null,
+            underOriginal: under.original,
+          }
+        }),
       ...view.posts.map((href) =>
         site(
           href,

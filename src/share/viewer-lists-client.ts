@@ -1,4 +1,6 @@
 import type { viewerListVisibility } from './viewer-list-visibility'
+import { TRANSLATED_AROUND_EVENT } from './viewer-translation-events'
+import { IN_READERS_LANGUAGE } from './words-switch'
 
 const names = ['cites', 'cited-by', 'same-event', 'same-community'] as const
 
@@ -28,6 +30,8 @@ export function observeViewerLists(
       lists.forEach((list, i) => {
         if (list) places[i]?.replaceChildren(...Array.from(list.childNodes))
       })
+      if (lists.some((_, i) => places[i]?.querySelector(IN_READERS_LANGUAGE)))
+        page.dispatchEvent(new Event(TRANSLATED_AROUND_EVENT))
     })
   const observer = new IntersectionObserver(
     ([entry]) => {

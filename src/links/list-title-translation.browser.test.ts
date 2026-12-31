@@ -201,10 +201,10 @@ for (const width of [390, 1280]) {
       expect(await image.isVisible()).toBe(true)
       expect(await positions(page)).toEqual(before)
       await page
-        .locator('main')
+        .locator('main > .page')
         .evaluate(
-          (main, type) =>
-            main.dispatchEvent(
+          (page, type) =>
+            page.dispatchEvent(
               new CustomEvent(type, { detail: { kind: 'original' } }),
             ),
           READING_TRANSLATION_STATE_EVENT,

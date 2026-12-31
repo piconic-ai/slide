@@ -32,7 +32,11 @@ export async function readDays<E extends { Bindings: Env }>(
     ),
   ]
   const [kept, words] = await Promise.all([
-    readKeptSlides(c.env, days.flatMap(slidesOn), lang),
+    readKeptSlides(
+      c.env,
+      days.flatMap((day) => slidesOn(day, presentedAt)),
+      lang,
+    ),
     readShownWords(c.env, afterAnswer(c), { name }, lang),
   ])
   const how = {

@@ -157,10 +157,10 @@ async function open(width: number, delaySea = false) {
   const rows = list.locator('.timeline-card-body')
   const select = (kind: 'original' | 'auto-seen') =>
     page
-      .locator('main')
+      .locator('main > .page')
       .evaluate(
-        (main, { type, kind }) =>
-          main.dispatchEvent(new CustomEvent(type, { detail: { kind } })),
+        (page, { type, kind }) =>
+          page.dispatchEvent(new CustomEvent(type, { detail: { kind } })),
         { type: READING_TRANSLATION_STATE_EVENT, kind },
       )
   return { page, batches, first, late, list, rows, select }
