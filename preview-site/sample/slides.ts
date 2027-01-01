@@ -13,6 +13,8 @@ export type SampleSlide = Readonly<{
   /** Hours since it was published; null for one that only its author sees. */
   hours: number | null
   events?: readonly EventName[]
+  /** Pages of other slides that its last page links to. */
+  quotes?: readonly (readonly [slug: string, page: number])[]
   look: Look
   pages: readonly string[]
 }>
@@ -44,6 +46,7 @@ export const SLIDES: readonly SampleSlide[] = [
     colour: 'sakura-mochi',
     hours: 3,
     events: ['night-12'],
+    quotes: [['meetup-notes', 3]],
     look: { ground: '#ffd9b8', ink: '#1a1a1a' },
     pages: [
       '<h1>はじめての<br>登壇で、<br>話したこと</h1><svg viewBox="0 0 100 90"><path d="M50 4c26 0 46 15 46 34S76 72 50 72c-5 0-10-.6-14-1.600L16 86l4-22C10 58 4 49 4 38 4 19 24 4 50 4z" fill="#fff"/><g fill="#1a1a1a"><circle cx="30" cy="38" r="5"/><circle cx="50" cy="38" r="5"/><circle cx="70" cy="38" r="5"/></g></svg>',
@@ -152,6 +155,7 @@ export const SLIDES: readonly SampleSlide[] = [
     colour: 'cream-soda',
     hours: 126,
     events: ['night-11'],
+    quotes: [['colour-space', 2]],
     look: {
       ground: '#0c0f0d',
       ink: '#7dffa0',
@@ -192,6 +196,7 @@ export const SLIDES: readonly SampleSlide[] = [
     colour: 'black-sesame',
     hours: 22,
     events: ['night-12'],
+    quotes: [['one-bit', 1]],
     look: {
       ground: '#e6e0d6',
       ink: '#161616',
@@ -275,6 +280,7 @@ export const SLIDES: readonly SampleSlide[] = [
     line: 'ほかの人のページを、自分のスライドの中で見せます。',
     colour: 'strawberry-milk',
     hours: 420,
+    quotes: [['first-talk', 4]],
     look: {
       ground: '#ffdde8',
       ink: '#7a1f3d',

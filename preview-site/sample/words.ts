@@ -43,18 +43,6 @@ ${origin}/@haru/needle/3
   },
 ]
 
-/** A slide that shows a page of another. */
-export const CITATIONS: readonly Readonly<{
-  from: string
-  to: string
-  page: number
-}>[] = [
-  { from: 'quoting', to: 'first-talk', page: 4 },
-  { from: 'needle', to: 'one-bit', page: 1 },
-  { from: 'one-bit', to: 'colour-space', page: 2 },
-  { from: 'first-talk', to: 'meetup-notes', page: 3 },
-]
-
 export const FOLLOWS: readonly (readonly [who: Handle, whom: Handle])[] = [
   ['yuzu', 'rin'],
   ['yuzu', 'mio'],
