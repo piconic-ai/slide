@@ -115,12 +115,16 @@ async function gravatarFace(
   ])
   if (large.kind === 'unreachable' || small.kind === 'unreachable')
     return keptInOutage(env.UPLOADS, userId, kept, size)
-  await keepGravatar(env.UPLOADS, userId, large, now, 'large')
-  await keepGravatar(env.UPLOADS, userId, small, now, 'small')
-  // There is a picture as long as one of them comes: the lists ask for it then.
-  const kind = small.kind === 'image' ? small.kind : large.kind
-  await markGravatarAsked(env.DB, userId, { kind, at: now })
-  const answer = size === 'small' ? small : large
+  // There is a picture as long as one of them comes, and it stands for the other: a
+  // page that was told of a picture finds one at either size.
+  const both = {
+    large: large.kind === 'image' ? large : small,
+    small: small.kind === 'image' ? small : large,
+  }
+  await keepGravatar(env.UPLOADS, userId, both.large, now, 'large')
+  await keepGravatar(env.UPLOADS, userId, both.small, now, 'small')
+  await markGravatarAsked(env.DB, userId, { kind: both.large.kind, at: now })
+  const answer = both[size]
   return answer.kind === 'image'
     ? {
         body: answer.bytes as BodyInit,

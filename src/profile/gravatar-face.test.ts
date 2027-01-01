@@ -356,17 +356,28 @@ test('F28-AC130: Given somebody whose Gravatar is not known yet, When lists are 
   expect(await asksFor()).toBe(true)
 })
 
-test('F28-AC130: Given Gravatar that has a picture at one size alone, When it has been asked, Then the lists ask for the picture', async () => {
-  await seedPublic(database, 'one-size', 100, 'One size')
-  gravatar.mockImplementation(async (url) =>
-    url.includes('s=96&')
-      ? new Response(PICTURE, { headers: { 'Content-Type': 'image/png' } })
-      : new Response('', { status: 404 }),
-  )
-  expect((await get(`/avatars/${OWNER_ID}?v=g&s=96`)).status).toBe(200)
-  const list = await (await get('/')).text()
-  expect(list).toContain(`src="/avatars/${OWNER_ID}`)
-})
+test.each([
+  ['small', 's=96&', '&s=96'],
+  ['large', 's=256&', ''],
+])(
+  'F28-AC130: Given Gravatar that has the %s picture alone, When it has been asked, Then that one is there at both sizes, and the lists ask for it',
+  async (name, only, size) => {
+    await seedPublic(database, `only-${name}`, 100, 'One of them')
+    gravatar.mockImplementation(async (url) =>
+      url.includes(only)
+        ? new Response(PICTURE, { headers: { 'Content-Type': 'image/png' } })
+        : new Response('', { status: 404 }),
+    )
+    expect((await get(`/avatars/${OWNER_ID}?v=g${size}`)).status).toBe(200)
+    // Noted anew from what is kept, as for an answer from before it was noted.
+    await db.update(profiles).set({ gravatar_at: null, gravatar_found: null })
+    for (const each of ['', '&s=96'])
+      expect((await get(`/avatars/${OWNER_ID}?v=g${each}`)).status).toBe(200)
+    expect(asks()).toBe(1)
+    const list = await (await get('/')).text()
+    expect(list).toContain(`src="/avatars/${OWNER_ID}`)
+  },
+)
 
 /** How long an answer may be kept without asking again, in seconds. */
 const keptSeconds = (response: Response) => {

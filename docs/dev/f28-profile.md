@@ -86,7 +86,7 @@ migration は 0042(リンクと切り替え)、0043(画像と運営の記録)、
 4. 「Gravatar の画像を使う」が入なら、Gravatar の画像を返す(下)。
 5. どれもなければ 404。
 
-`?s=96` は縮小版を求める(`faceSizeOf`。ほかの値と、ないときは 256×256)。アップロードした画像では R2 の `avatars-small/<id>` を返し、なければ(縮小版を作る前にアップロードした人、WebP の人)`avatars/<id>` をそのまま返す(F28-AC124)。Gravatar では、96 ピクセルで求めた画像を返す(F28-AC125。下)。`Cache-Control` と `?v=` の扱いは、`s` があってもなくても同じである。
+`?s=96` は縮小版を求める(`faceSizeOf`。ほかの値と、ないときは 256×256)。アップロードした画像では R2 の `avatars-small/<id>` を返し、なければ(縮小版を作る前にアップロードした人、WebP の人)`avatars/<id>` をそのまま返す(F28-AC124)。Gravatar では、96 ピクセルで求めた画像を返す(F28-AC125。下)。Gravatar が片方の大きさにだけ画像を返したときは、その画像を両方の大きさに使うので、大きさによって「ある」「ない」が食い違うことはない。`Cache-Control` と `?v=` の扱いは、`s` があってもなくても同じである。
 
 応答は、画像だけを持つ。`Content-Type` は、保存した物の型が `image/png` なら `image/png`、それ以外(ブラウザで縮める前に保存した WebP、型のない物、ほかの型を名乗る物)は `image/webp` に固定する(`servedPictureType`、`src/profile/picture-policy.ts`。保存済みの値も信用しない)。`X-Content-Type-Options: nosniff`、`Content-Security-Policy: default-src 'none'; sandbox`。`Cache-Control` は、求められた版で決める(下の「画像の版」)。メールアドレスやハッシュは、ヘッダーにも出さない。
 
