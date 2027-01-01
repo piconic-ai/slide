@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, expect, test } from 'vitest'
 import server from '../../src/app/routes'
 import { accessTeam, AUDIENCE, TEAM } from '../../src/operator/test-support'
+import { pictureKey, smallPictureKey } from '../../src/profile/picture-store'
 import { getPlatformProxy } from '../../src/test-platform'
 import type { ResolvedWorker } from '../../src/worker-config'
 import settings from '../cloudflare.config'
@@ -24,6 +25,18 @@ const env = {
 } as unknown as Env
 const { DB, UPLOADS } = env
 const sample = buildSample(ORIGIN, Date.now())
+
+const FACE = pictureKey('910002')
+/** The sample of a build a moment later, in which a person has another face. */
+const LATER: Sample = {
+  ...sample,
+  madeAt: sample.madeAt + 1,
+  files: sample.files.map((file) =>
+    file.key === FACE
+      ? { key: FACE, type: 'image/png', text: 'another face' }
+      : file,
+  ),
+}
 
 const { keys, sign } = await accessTeam()
 const pass = await sign()
@@ -169,7 +182,11 @@ test.each([
 test('PRV-AC6: Given a place where people have worked, When a later version answers, Then it is as the sample is, and a version before leaves it so', async () => {
   const first = visitor()
   await first.open('/my/slides')
-  const left = await UPLOADS.put('left/behind', 'x')
+  await Promise.all(
+    ['left/behind', smallPictureKey('910002')].map((key) =>
+      UPLOADS.put(key, 'x'),
+    ),
+  )
   await DB.batch([
     DB.prepare('DELETE FROM sticky_notes'),
     DB.prepare('CREATE TABLE of_another_branch (id TEXT)'),
@@ -178,7 +195,8 @@ test('PRV-AC6: Given a place where people have worked, When a later version answ
     "SELECT value FROM preview_site WHERE name = 'secret'",
   ).first('value')
 
-  const later = visitor({ ...sample, madeAt: left!.uploaded.getTime() + 1 })
+  // Built before those files were left, as the version before answers until the deploy.
+  const later = visitor(LATER)
   // A page that was open goes on with the cookies of the version before, whose session is
   // gone, and asks for the next page by itself.
   for (const [name, value] of first.jar) later.jar.set(name, value)
@@ -207,46 +225,97 @@ test('PRV-AC6: Given a place where people have worked, When a later version answ
   ).toBe(secret)
 })
 
-test('PRV-AC6: Given an empty place, When many ask at once, Then each is answered from the one sample', async () => {
+/** The settings with a bucket that does some things its own way. */
+const withBucket = (own: Partial<R2Bucket>) =>
+  ({
+    ...env,
+    UPLOADS: {
+      get: UPLOADS.get.bind(UPLOADS),
+      put: UPLOADS.put.bind(UPLOADS),
+      list: UPLOADS.list.bind(UPLOADS),
+      delete: UPLOADS.delete.bind(UPLOADS),
+      ...own,
+    },
+  }) as unknown as Env
+
+const madeAt = () =>
+  DB.prepare("SELECT value FROM preview_site WHERE name = 'made_at'").first(
+    'value',
+  )
+
+test('PRV-AC6: Given an empty place, When many ask at once, Then each is answered from the one sample, and each file is written once', async () => {
+  const written: string[] = []
+  const counted = withBucket({
+    put: ((key: string, ...rest: [string]) => {
+      written.push(key)
+      return UPLOADS.put(key, ...rest)
+    }) as R2Bucket['put'],
+  })
   const responses = await Promise.all(
-    Array.from({ length: 4 }, () => visitor().open('/@yuzu')),
+    Array.from({ length: 4 }, () => visitor(sample, counted).open('/@yuzu')),
   )
   expect(responses.map(({ status }) => status)).toEqual([200, 200, 200, 200])
   expect(await DB.prepare('SELECT count(*) AS n FROM decks').first('n')).toBe(
     SLIDES.length,
   )
+  expect(written.toSorted()).toEqual(
+    sample.files.map(({ key }) => key).toSorted(),
+  )
 })
 
-test('PRV-AC6: Given a version that is slow to fill the place, When a later one gets there first, Then the later sample is the one that stays', async () => {
-  const [slow, late] = [
+/** A visit to the sample whose files do not get through until they are let go. */
+async function slowVisit() {
+  const [held, free] = [
     Promise.withResolvers<void>(),
     Promise.withResolvers<void>(),
   ]
-  const bucket = {
-    list: UPLOADS.list.bind(UPLOADS),
-    delete: UPLOADS.delete.bind(UPLOADS),
-    put: async (...file: Parameters<R2Bucket['put']>) => {
-      slow.resolve()
-      await late.promise
+  const bucket = withBucket({
+    put: (async (...file: Parameters<R2Bucket['put']>) => {
+      held.resolve()
+      await free.promise
       return UPLOADS.put(...file)
-    },
-  }
-  const first = visitor(sample, { ...env, UPLOADS: bucket } as unknown as Env)
-  const answered = first.open('/my/slides')
-  await slow.promise
-  const later = { ...sample, madeAt: sample.madeAt + 1 }
-  await visitor(later).open('/')
-  await DB.prepare('DELETE FROM sticky_notes').run()
-  late.resolve()
+    }) as R2Bucket['put'],
+  })
+  const answered = visitor(sample, bucket).open('/my/slides')
+  await held.promise
+  return { answered, letGo: free.resolve }
+}
 
-  expect((await answered).status).toBe(200)
-  const notes = 'SELECT count(*) AS n FROM sticky_notes'
-  expect(await DB.prepare(notes).first('n')).toBe(0)
+test('PRV-AC6: Given a version that is slow to fill the place, When a later one comes meanwhile, Then the later sample is the one that stays, with its pictures', async () => {
+  const slow = await slowVisit()
+  const next = visitor(LATER).open('/')
+  slow.letGo()
+  expect((await slow.answered).status).toBe(200)
+  expect((await next).status).toBe(200)
+  expect(await madeAt()).toBe(String(LATER.madeAt))
+  expect(await (await UPLOADS.get(FACE))!.text()).toBe('another face')
+})
+
+test('PRV-AC6: Given a request that fills the place for over a minute, When another comes, Then it takes over, and the first leaves the tables alone', async () => {
+  const slow = await slowVisit()
+  await DB.prepare(
+    "UPDATE preview_site SET value = CAST(value AS INTEGER) - 61000 WHERE name = 'claim'",
+  ).run()
+  expect((await visitor(LATER).open('/')).status).toBe(200)
+  await DB.prepare('DELETE FROM sticky_notes').run()
+  slow.letGo()
+  expect((await slow.answered).status).toBe(200)
+  expect(await madeAt()).toBe(String(LATER.madeAt))
   expect(
-    await DB.prepare(
-      "SELECT value FROM preview_site WHERE name = 'made_at'",
-    ).first('value'),
-  ).toBe(String(later.madeAt))
+    await DB.prepare('SELECT count(*) AS n FROM sticky_notes').first('n'),
+  ).toBe(0)
+})
+
+test('PRV-AC6: Given files of before that cannot be taken away, When the next request comes, Then it starts over, and none is left', async () => {
+  await UPLOADS.put('left/behind', 'x')
+  const broken = withBucket({
+    list: () => Promise.reject(new Error('no list today')),
+  })
+  await expect(visitor(sample, broken).open('/')).rejects.toThrow(
+    'no list today',
+  )
+  expect((await visitor().open('/')).status).toBe(200)
+  expect((await UPLOADS.list()).objects).toHaveLength(sample.files.length)
 })
 
 test('PRV-AC6: Given an empty place, When a host of the slides is asked for a version that is not there, Then it is missing and the sample is in place', async () => {
