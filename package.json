@@ -10,6 +10,7 @@
     "build:worker": "vite build -c vite.worker.config.ts",
     "build:worker:service-assets": "vite build -c vite.worker.config.ts --mode service-assets",
     "build:preview-site": "vite build -c preview-site/vite.config.ts",
+    "deploy:preview-site": "node preview-site/deploy.mjs",
     "check:worker-build": "node scripts/check-worker-build.mjs",
     "check:watcher-build": "node scripts/check-watcher-build.mjs",
     "test": "vitest run",

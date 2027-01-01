@@ -57,6 +57,13 @@ export default defineConfig({
       CONTENT_ORIGIN: bindings.text('https://*-preview.slideusercontent.com'),
       ACCESS_AUD: bindings.text(ACCESS_AUD),
       OPEN_SIGNUP: bindings.text('on'),
+      // Enough to read the sample in another language many times over. What was used is
+      // kept with the sample, so each deploy begins anew.
+      TRANSLATION_LIMITS: bindings.json({
+        ...env.TRANSLATION_LIMITS.value,
+        monthlyBudgetUnits: 50,
+        authorMonthlyBudgetUnits: 50,
+      }),
     },
   },
 })
