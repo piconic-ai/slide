@@ -19,7 +19,7 @@ import {
 import { rememberPress } from '../src/site/home-presses-client'
 import { homeText } from '../src/site/home-text'
 import type { Lang } from '../src/site/i18n'
-import { keepFocus } from '../src/site/more-focus-client'
+import { keepFocus, showInRow } from '../src/site/more-focus-client'
 import { onPoster } from '../src/site/more-posters-client'
 import type { ReceiveCaps } from '../src/translations/receive-caps'
 import { HomeSlideCard } from './HomeSlideCard'
@@ -67,6 +67,8 @@ export function HomeSlides(props: {
   let button: HTMLElement | undefined
   /** How many cards stood on the screen before the last press. */
   let stood = 0
+  /** Whether the first that the press brought has not been shown yet. */
+  let toShow = false
   /** The last request that the address tells of: it may be answered twice. */
   let remembered: string | null = null
   const cards = () => [
@@ -74,14 +76,18 @@ export function HomeSlides(props: {
   ]
   /**
    * Makes a change after which there may be no more to ask for. The focus then
-   * goes to the first card that came, or to the last one when none did.
+   * goes to the first card that came, or to the last one when none did. On a phone
+   * it came at the end of a row, which moves on to it.
    */
-  const change = (by: () => void) =>
-    button
-      ? keepFocus(button, by, () =>
-          (cards()[stood] ?? cards().at(-1))?.querySelector('a'),
-        )
-      : by()
+  const change = (by: () => void) => {
+    if (!button) return by()
+    keepFocus(button, by, () =>
+      (cards()[stood] ?? cards().at(-1))?.querySelector('a'),
+    )
+    queueMicrotask(() => {
+      if (toShow && showInRow(cards()[stood])) toShow = false
+    })
+  }
   createEffect(() => {
     const came = answer()
     const query = untrack(() => asked())
@@ -118,6 +124,7 @@ export function HomeSlides(props: {
     if (load.isPending()) return
     button = event.currentTarget as HTMLElement
     stood = cards().filter((card) => card.getClientRects().length > 0).length
+    toShow = true
     change(() => setOpen(true))
     if (failed()) load()
     else if (list().next) setAsked(list().next)
