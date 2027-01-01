@@ -356,6 +356,18 @@ test('F28-AC130: Given somebody whose Gravatar is not known yet, When lists are 
   expect(await asksFor()).toBe(true)
 })
 
+test('F28-AC130: Given Gravatar that has a picture at one size alone, When it has been asked, Then the lists ask for the picture', async () => {
+  await seedPublic(database, 'one-size', 100, 'One size')
+  gravatar.mockImplementation(async (url) =>
+    url.includes('s=96&')
+      ? new Response(PICTURE, { headers: { 'Content-Type': 'image/png' } })
+      : new Response('', { status: 404 }),
+  )
+  expect((await get(`/avatars/${OWNER_ID}?v=g&s=96`)).status).toBe(200)
+  const list = await (await get('/')).text()
+  expect(list).toContain(`src="/avatars/${OWNER_ID}`)
+})
+
 /** How long an answer may be kept without asking again, in seconds. */
 const keptSeconds = (response: Response) => {
   const header = response.headers.get('cache-control') ?? ''

@@ -117,7 +117,9 @@ async function gravatarFace(
     return keptInOutage(env.UPLOADS, userId, kept, size)
   await keepGravatar(env.UPLOADS, userId, large, now, 'large')
   await keepGravatar(env.UPLOADS, userId, small, now, 'small')
-  await markGravatarAsked(env.DB, userId, { kind: large.kind, at: now })
+  // There is a picture as long as one of them comes: the lists ask for it then.
+  const kind = small.kind === 'image' ? small.kind : large.kind
+  await markGravatarAsked(env.DB, userId, { kind, at: now })
   const answer = size === 'small' ? small : large
   return answer.kind === 'image'
     ? {
