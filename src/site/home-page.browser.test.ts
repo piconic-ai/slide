@@ -106,11 +106,13 @@ const names = (cards: Locator) =>
 const more = (page: Page, of: Locator = page.locator('main')) =>
   of.getByRole('button', { name: /もっと見る|もう一度読み込む/ })
 
-/** The columns of a poster on a screen of a width (DESIGN.md, "ポスター"). */
+/**
+ * The columns of a poster on a screen of a width (DESIGN.md, "ポスター"), or how wide a
+ * slide is in the row that a phone has instead, and what is between it and the next.
+ */
 const columnsOf = (slides: number, first: boolean, width: number) => {
-  const { wide, middle, half, narrow } = POSTER_SIZES[posterSize(slides)]!
-  if (width < 380) return Math.min(narrow, 3)
-  if (width < 761) return narrow
+  const { wide, middle, half } = POSTER_SIZES[posterSize(slides)]!
+  if (width < 761) return { slide: width - 36 - 38, gap: 16 }
   return first ? (width < 1100 ? middle : wide) : half
 }
 
@@ -135,21 +137,38 @@ const measured = (page: Page) =>
       posters: [...document.querySelectorAll('.poster')].map((poster) => {
         const name = poster.querySelector('h2 > a')!
         const list = poster.querySelector('ul')!
+        const style = getComputedStyle(list)
+        const [pad = 0, over = 0] = ['left', 'top'].map((side) =>
+          Number.parseFloat(style.getPropertyValue(`padding-${side}`)),
+        )
+        const [slide, next] = [...list.children].map(box)
         return {
           size: Number.parseFloat(getComputedStyle(name).fontSize),
           name: lines(name.querySelector('span')!),
           link: box(name).width,
-          columns: getComputedStyle(list).gridTemplateColumns.split(' ').length,
-          left: box(list).left,
-          top: box(list).top,
-          width: box(list).width,
+          columns:
+            style.display === 'flex'
+              ? { slide: slide!.width, gap: next!.left - slide!.right }
+              : style.gridTemplateColumns.split(' ').length,
+          // A row goes on to the edges of the screen.
+          left: box(list).left + pad,
+          top: box(list).top + over,
+          width: box(list).width - 2 * pad,
         }
       }),
       slides: [...document.querySelectorAll('.slide-list > li')].filter(
         (item) => box(item).height > 0,
       ).length,
+      // Those of the covers that are all on the screen, from one side to the other.
       faces: [...document.querySelectorAll('.cover-author')]
-        .filter((face) => box(face).height > 0)
+        .filter((face) => {
+          const cover = box(face.parentElement!)
+          return (
+            box(face).height > 0 &&
+            cover.left >= 0 &&
+            cover.right <= window.innerWidth
+          )
+        })
         .map((face) => {
           const [at, cover] = [box(face), box(face.parentElement!)]
           return {
@@ -755,7 +774,7 @@ test('F44-AC59, F52-AC17: Given a poster, When a cover is pointed at or reached 
   await page.context().close()
 })
 
-test('F52-AC18: Given a screen that is touched, When the top page is read, Then one slide after the other, and it alone, shows its two discs, from the first of the page to the last, or the one that has the focus, and none before its cover is there', async () => {
+test('F52-AC18, F44-AC60: Given a screen that is touched, When the top page is read and a row of it is moved sideways, Then one slide after the other, and it alone, shows its two discs, or the one that has the focus, and none before its cover is there', async () => {
   await gathering('会', 4, 100)
   // The last of them stays hidden until the reader asks for more.
   for (let n = 1; n <= 5; n += 1) await talk(90 - n, `Alone ${n}`)
@@ -806,29 +825,116 @@ test('F52-AC18: Given a screen that is touched, When the top page is read, Then 
       POLL,
     )
     .toBe(0)
-  const seen = await page.evaluate(async () => {
-    const frame = () => new Promise((done) => requestAnimationFrame(done))
-    const covers = [...document.querySelectorAll('.slide')].filter((cover) =>
-      cover.checkVisibility(),
-    )
-    const turns: string[] = []
-    const end = document.documentElement.scrollHeight - innerHeight
-    for (let at = 0; at <= end; at += 5) {
-      scrollTo(0, at)
-      await frame()
-      await frame()
-      const lit = covers.filter((cover) =>
-        ['::before', '::after'].every(
-          (disc) => getComputedStyle(cover, disc).scale === '1',
-        ),
-      )
-      const now = lit.map((cover) => cover.getAttribute('aria-label')).join()
-      if (now !== turns.at(-1)) turns.push(now)
-    }
-    return turns
+  const rows = page.locator('.slide-row')
+  for (const row of await rows.all())
+    await row.evaluate((list) => list.scrollTo(0, 0))
+  /** The slides that show their discs one after the other, while something is moved. */
+  const turnsOf = (what: Locator, way: 'down' | 'sideways') =>
+    what.evaluate(async (moved, way) => {
+      const frame = () => new Promise((done) => requestAnimationFrame(done))
+      const covers = [...document.querySelectorAll('.slide')]
+      const turns: string[] = []
+      const end =
+        way === 'down'
+          ? moved.scrollHeight - moved.clientHeight
+          : moved.scrollWidth - moved.clientWidth
+      // The row would go back to the nearest slide at each step.
+      if (way === 'sideways')
+        (moved as HTMLElement).style.scrollSnapType = 'none'
+      for (let at = 0; at <= end; at += 5) {
+        moved.scrollTo(way === 'down' ? { top: at } : { left: at })
+        await frame()
+        await frame()
+        const lit = covers.filter((cover) =>
+          ['::before', '::after'].every(
+            (disc) => getComputedStyle(cover, disc).scale === '1',
+          ),
+        )
+        const now = lit.map((cover) => cover.getAttribute('aria-label')).join()
+        if (now !== turns.at(-1)) turns.push(now)
+      }
+      return turns
+    }, way)
+  // Down the page it is the first of each row. The page goes on below its slides, where
+  // none is looked at.
+  const html = page.locator('html')
+  expect(await turnsOf(html, 'down')).toEqual([order[0], order[4], ''])
+  await html.evaluate((all) => all.scrollTo(0, 0))
+  expect(await turnsOf(rows.first(), 'sideways')).toEqual(order.slice(0, 4))
+
+  // What the reader asks for stands at the end of the row, which moves on to it.
+  await more(page).click()
+  const added = page.getByRole('link', { name: 'Alone 5' })
+  const isSeen = () =>
+    added.evaluate((slide) => {
+      const { left, right } = slide.getBoundingClientRect()
+      return right > left && left >= 0 && right <= innerWidth
+    })
+  await expect.poll(isSeen, POLL).toBe(true)
+  await context.close()
+})
+
+test('F44-AC49, F44-AC60, F53-AC22: Given a phone and a gathering of five, When a finger moves its slides sideways, Then they stop at the next one, whose neighbour is asked for only now, the page stays, and the row stands there again once the reader comes back from a slide and from another page', async () => {
+  await gathering('会', 5, 100)
+  await gathering('前の会', 3, 50)
+  const context = await browser.newContext({
+    locale: 'ja-JP',
+    viewport: { width: 390, height: 700 },
+    hasTouch: true,
+    isMobile: true,
   })
-  // The page goes on below its slides, where none is looked at.
-  expect(seen).toEqual([...order, ''])
+  const asked = new Set<string>()
+  const { page } = await openPage(browser, env, '/', {
+    context,
+    hold: (_method, path) => {
+      if (path.startsWith('/covers/')) asked.add(path)
+      return undefined
+    },
+  })
+  // The one that is seen and the edge of the next, of each gathering.
+  await page.locator('[data-looked]').waitFor()
+  await expect.poll(() => asked.size, POLL).toBe(4)
+  const row = page.locator('.slide-row').first()
+  const place = () => row.evaluate(({ scrollLeft }) => Math.round(scrollLeft))
+  const at = (await row.locator('.slide').first().boundingBox())!
+  const finger = await context.newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', moved = 0) =>
+    finger.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints:
+        type === 'touchEnd'
+          ? []
+          : [{ x: at.x + at.width * 0.9 - moved, y: at.y + at.height / 2 }],
+    })
+  await touch('touchStart')
+  // It comes to rest before it lets go, a frame after the other: nothing is flung.
+  for (const moved of [40, 80, 120, 160, 200, 240, 240, 240, 240, 240]) {
+    await touch('touchMove', moved)
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(resolve)),
+    )
+  }
+  await touch('touchEnd')
+  // One slide further: as wide as the screen but for 74px, and 16px to the next.
+  const one = 390 - 74 + 16
+  await expect.poll(place, POLL).toBe(one)
+  await expect.poll(() => asked.size, POLL).toBe(5)
+  expect(await page.evaluate(() => [scrollX, scrollY])).toEqual([0, 0])
+  // The row is over the name under it, which is pressed through it.
+  const name = page.locator('.poster-name > a').nth(1)
+  await name.click({ trial: true, position: { x: 200, y: 4 } })
+
+  // The browser keeps no page here: it reads this one again.
+  await row.locator('.slide').nth(1).click()
+  await page.locator('main .slide-page').waitFor()
+  await page.goBack()
+  await expect.poll(place, POLL).toBe(one)
+  // And so does the router, from the page of the gathering.
+  await page.locator('.poster-name > a').first().click()
+  await page.locator('.gathering').waitFor()
+  await page.goBack()
+  await page.locator('.poster').first().waitFor()
+  await expect.poll(place, POLL).toBe(one)
   await context.close()
 })
 
@@ -974,10 +1080,10 @@ test('F03-AC10, F44-AC52, F44-AC54: Given covers on a poster and in the list, Wh
           }
         }),
       )
-  // The poster shows its two larger than 240px on a wide screen alone.
+  // Two on a poster as wide as the page are larger than 240px, and every one on a phone.
   for (const [screen, dense, widths] of [
     [1280, 1, [960, 960, 480]],
-    [390, 3, [480, 480, 480]],
+    [390, 3, [960, 960, 960]],
   ] as const) {
     const context = await browser.newContext({
       locale: 'ja-JP',

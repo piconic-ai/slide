@@ -213,12 +213,15 @@ test.each(PAGES)(
         wide: [...document.querySelectorAll('body *')]
           // A closed menu's items keep a box but are not drawn, and a row
           // that slides sideways by itself (a profile's tabs, the top page's
-          // newest people) holds what it hides inside its own box.
+          // newest people, the slides of a gathering) holds what it hides inside
+          // its own box.
           .filter(
             (element) =>
               element.checkVisibility() &&
               element.getBoundingClientRect().right > 375.5 &&
-              !element.parentElement?.closest('.profile-tabs, .newcomers') &&
+              !element.parentElement?.closest(
+                '.profile-tabs, .newcomers, .slide-row',
+              ) &&
               // The line of a large name runs on unseen, so that it never breaks.
               !element.matches('.poster-name > * > span') &&
               !clippedTitle(element),

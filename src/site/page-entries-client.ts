@@ -1,7 +1,9 @@
 // The history entries of the pages that the router moves in: which page stands on
 // which entry, and where each was scrolled. See docs/dev/f03-sharing.md, "同じページの
 // 戻る・進む" and "スクロールの位置".
+import { keptByPage } from './kept-by-page-client'
 import { entryOfPage, markedEntry, pageOfEntry } from './router-policy'
+import { keepRows, putRows } from './slide-rows-client'
 
 /**
  * The page on screen leaves its mark on the history entries it stands on.
@@ -23,35 +25,17 @@ const markPageOnScreen = (mark = `${thisDocument}.${(moves += 1)}`) => {
   }
 }
 markPageOnScreen(pageOfEntry(history.state))
+putRows(shown)
 
 /** Whether an entry is one of the page on screen, which the reader stays on. */
 export const isOnScreen = (state: unknown = history.state) =>
   entryOfPage(state, shown)
 
-/** Where the pages of this tab were left, by their marks, the last of them last. */
-const PLACES = 'slide:places'
-const MOST_PLACES = 50
-function readPlaces(): [unknown, unknown][] {
-  try {
-    const kept: unknown = JSON.parse(sessionStorage.getItem(PLACES) ?? '[]')
-    return Array.isArray(kept) ? kept.map((one) => [one?.[0], one?.[1]]) : []
-  } catch {
-    return []
-  }
-}
-const places = new Map(readPlaces())
-function keepPlace(place = window.scrollY) {
-  places.delete(shown)
-  places.set(shown, place)
-  try {
-    const last = [...places].slice(-MOST_PLACES)
-    sessionStorage.setItem(PLACES, JSON.stringify(last))
-  } catch {
-    // Kept for as long as the document stays, where nothing else may be.
-  }
-}
+/** Where the pages of this tab were left. */
+const places = keptByPage('slide:places')
+const keepPlace = (place = window.scrollY) => places.keep(shown, place)
 function placeHere() {
-  const place = places.get(pageOfEntry(history.state))
+  const place = places.of(pageOfEntry(history.state))
   return typeof place === 'number' ? place : 0
 }
 
@@ -70,6 +54,7 @@ let isReadAnew = false
 /** How the document was left, for when the browser shows it again as it is. */
 let leftBehind = { place: 0, wasOurs: false }
 window.addEventListener('pagehide', () => {
+  keepRows(shown)
   leftBehind = { place: window.scrollY, wasOurs: isOurs() }
   if (!isOurs() || isReadAnew) return
   keepPlace()
@@ -85,7 +70,9 @@ window.addEventListener('pageshow', ({ persisted }) => {
 })
 // A phone may drop a page that is out of sight without another word.
 document.addEventListener('visibilitychange', () => {
-  if (isOurs() && document.visibilityState === 'hidden') keepPlace()
+  if (document.visibilityState !== 'hidden') return
+  keepRows(shown)
+  if (isOurs()) keepPlace()
 })
 
 /** Whether the page asked for is one gone back or on to, and not that of a link. */
@@ -121,6 +108,7 @@ let place: number | null = null
 
 /** The page asked for has come, and is about to take the place of this one. */
 export function expectPage() {
+  keepRows(shown)
   left = window.scrollY
   place = null
 }
@@ -145,4 +133,5 @@ export function arrive() {
 export function settle() {
   window.scrollTo(0, place ?? 0)
   if (!isOnScreen()) markPageOnScreen()
+  putRows(shown)
 }
