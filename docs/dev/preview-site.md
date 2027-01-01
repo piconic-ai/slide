@@ -18,7 +18,7 @@
 | 反映 | リリース PR の merge([リリースの流れの設計](release-flow.md)) | `pnpm deploy:preview-site`([反映](#反映)) |
 | 定時の処理 | ある | ない |
 
-設定は `preview-site/cloudflare.config.ts` にある。本体の設定(`cloudflare.config.ts`)を読み、本番だけのもの(名前、D1、R2、ドメイン、route、回数を数える場所、計測、運営の画面、AI Gateway)を替えるか外す。本体に binding を足すと、ここにも足される。本番のものが混ざっていないことは、`preview-site/apart.mjs` が決まりを持ち、CI のテストと、置く命令の両方が確かめる。知らない種類の binding が増えたときも、ここで止まる。
+設定は `preview-site/cloudflare.config.ts` にある。本体の設定(`cloudflare.config.ts`)を読み、本番だけのもの(名前、D1、R2、ドメイン、route、回数を数える場所、計測、運営の画面、AI Gateway)を替えるか外す。本体に binding を足すと、ここにも足される。本番のものが混ざっていないことは、`preview-site/apart.mjs` が決まりを持ち、CI のテストと、置く命令の両方が確かめる。知らない種類の binding が増えたときも、ここで止まる。D1 と R2 は、名前が `slide-preview` で始まるものだけを受け付ける。見本を入れるときに、中身を全部消すためである。
 
 Browser Rendering、Images、Workers AI は、account に 1 つの枠を、本番と分け合う。見本のスライドは 14 本で、撮った表紙は版の ID で使い回すので、使う量は小さい。本体の画面をそのまま確かめるために、外さない。
 
@@ -61,9 +61,9 @@ Browser Rendering、Images、Workers AI は、account に 1 つの枠を、本�
 1. ビルドする。見本のデータも、ここで作る。
 2. 設定に本番のものが混ざっていないことと、ビルドした設定がそれと同じであることを確かめる。違えば、置かない。
 3. `cf deploy --prebuilt` で置く。
-4. 外から見て確かめる。ページの前に Cloudflare Access が立っていること、スライドの中身のホストに、いま置いた `slide-preview` が答えることの 2 つである。プレビューの応答には、ビルドした時刻が `X-Preview-Site` で付く。
+4. 外から見て確かめる。ページの前に Cloudflare Access が立っていること、スライドの中身のホストに、いま置いた `slide-preview` が答えることの 2 つである。プレビューの応答には、見本を作った時刻が `X-Preview-Site` で付くので、この命令が作ったものかどうかを、それで見分ける。
 
-`--dry-run` を付けると、3 の手前で止まる。CI は、どの PR でもこれを動かす(`pnpm check:preview-site-build`)。
+`--dry-run` を付けると、3 の手前で止まる。CI は、どの PR でもこれを動かす(`pnpm check:preview-site-build`)。ほかの引数は受け付けない。
 
 - 動かすには、Cloudflare にログインした `cf` が要る。依頼者は、2027-01-01 に、エージェントがこの命令で `slide-preview` を置き直すことを許した。許したのは、この Worker だけである。同じログインは本番も変えられるので、ほかの `cf` の命令で、作る・変える・消すことはしない。
 - 置くのは、`main` に、見てほしい変更を合わせたものである。本番の流れ(リリース PR、`release` ブランチ)とは、関係がない。

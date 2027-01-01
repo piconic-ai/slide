@@ -8,16 +8,26 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 import { isDeepStrictEqual } from 'node:util'
 import { loadWorkerConfig } from '../scripts/release-config.mjs'
+import { childEnvironment } from '../scripts/release-options.mjs'
 import { checkWorkerOutput, DRY_RUN_ARGS } from '../scripts/worker-output.mjs'
 import { notApart } from './apart.mjs'
-import { previewSiteProblems } from './checks.mjs'
+import { modeOf, previewSiteProblems } from './checks.mjs'
 
 const DIRECTORY = 'preview-site'
 const OUTPUT = `${DIRECTORY}/.cloudflare/output/v1/workers/default`
 
+// The sample is made with this time, and the answers of the build name it.
+const madeAt = Date.now()
+const env = {
+  // Without the variables by which Workers Builds gives a deploy to another Worker.
+  ...childEnvironment(process.env, { assets: true }),
+  SLIDE_PREVIEW_MADE_AT: String(madeAt),
+}
+
 function run(command, args, options = {}) {
   const { error, status, stdout } = spawnSync(command, args, {
     stdio: 'inherit',
+    env,
     ...options,
   })
   if (error) throw error
@@ -30,7 +40,9 @@ function stopFor(problems) {
   if (problems.length > 0) process.exit(1)
 }
 
-const since = Date.now()
+const mode = modeOf(process.argv.slice(2))
+if (!mode) stopFor(['Nothing may follow but --dry-run.'])
+
 const { worker: production } = await loadWorkerConfig('production')
 const { worker } = await loadWorkerConfig('production', DIRECTORY)
 stopFor(notApart(production, worker))
@@ -55,7 +67,7 @@ stopFor([
 ])
 
 // Inside the directory: the Build Output at the root is that of another Worker.
-if (process.argv.includes('--dry-run')) {
+if (mode === 'rehearse') {
   run('pnpm', DRY_RUN_ARGS, { cwd: DIRECTORY })
   process.exit(0)
 }
@@ -73,7 +85,7 @@ const look = () =>
       site: PUBLIC_ORIGIN.value,
       content: CONTENT_ORIGIN.value,
       team: ACCESS_TEAM_DOMAIN.value,
-      since,
+      madeAt,
     },
   )
 // A new host takes a while to get its certificate.

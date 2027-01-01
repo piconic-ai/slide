@@ -1,11 +1,11 @@
 import { expect, test } from 'vitest'
-import { previewSiteProblems } from './checks.mjs'
+import { modeOf, previewSiteProblems } from './checks.mjs'
 
 const origins = {
   site: 'https://preview.slide.example',
   content: 'https://*-preview.slides.example',
   team: 'https://team.access.example',
-  since: Date.UTC(2027, 0, 1, 12),
+  madeAt: Date.UTC(2027, 0, 1, 12, 0, 9),
 }
 const SLIDES =
   'https://d-00000000-0000-4000-8000-000000000000-preview.slides.example/'
@@ -49,6 +49,14 @@ test.each([
     () => Response.redirect('https://team.access.example.evil.example/', 302),
     /Access does not stand/,
   ],
+  [
+    'shows the page and names Access beside it',
+    () =>
+      new Response('top', {
+        headers: { Location: 'https://team.access.example/cdn-cgi/x' },
+      }),
+    /Access does not stand/,
+  ],
   ['has no certificate yet', () => Promise.reject(new Error()), /not answer/],
 ])(
   'PRV-AC3: Given the host of the pages %s, When it is looked at from outside, Then that is told',
@@ -68,7 +76,9 @@ test.each([
       }),
     /another Worker/,
   ],
-  ['the build before', builtAt('11:59:59'), /still answers/],
+  ['the build before', builtAt('11:59:59'), /not this one/],
+  ['a build of somebody else', builtAt('12:00:10'), /not this one/],
+  ['a build of no time', builtAt('25:00:00'), /not this one/],
   ['a place that is not filled', builtAt('12:00:09', 500), /not in place/],
   ['a page', () => new Response('x'), /another Worker/],
   ['nobody', () => Promise.reject(new Error()), /not answer/],
@@ -78,5 +88,18 @@ test.each([
     expect(await problemsWith({ [SLIDES]: answer })).toEqual([
       expect.stringMatching(words),
     ])
+  },
+)
+
+test.each([
+  [[], 'deploy'],
+  [['--dry-run'], 'rehearse'],
+  [['--dryrun'], null],
+  [['--', '--dry-run'], null],
+  [['--dry-run', '--force'], null],
+])(
+  'PRV-AC1: Given the command is run with %j, When it is read, Then it is to %s',
+  (args, mode) => {
+    expect(modeOf(args)).toBe(mode)
   },
 )

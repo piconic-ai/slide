@@ -1,18 +1,30 @@
-// What must hold of the preview site from outside, once it is deployed. Pure apart from
-// the `send` it is given: `fetch`, or a stand-in of a test.
+// What the deploy of the preview site is asked to do, and what must hold of it from
+// outside afterwards. Pure apart from the `send` it is given: `fetch`, or a stand-in of a
+// test.
+
+/** Null for anything else: a slip of the pen must not put a build up. */
+export function modeOf(args) {
+  if (args.length === 0) return 'deploy'
+  return args.length === 1 && args[0] === '--dry-run' ? 'rehearse' : null
+}
 
 /** A version that no slide has. */
 const NO_VERSION = 'd-00000000-0000-4000-8000-000000000000'
 
+const isSentOnTo = ({ status, headers }, start) =>
+  status >= 300 &&
+  status < 400 &&
+  (headers.get('Location') ?? '').startsWith(start)
+
 /**
  * @param {(url: string) => Promise<Response>} send follows no redirect
- * @param {{ site: string, content: string, team: string, since: number }} expected the origins
- *   in the settings of the Worker, and the time its build began
+ * @param {{ site: string, content: string, team: string, madeAt: number }} expected the origins
+ *   in the settings of the Worker, and the time its sample was made
  * @returns {Promise<string[]>} a sentence for each thing that does not hold
  */
 export async function previewSiteProblems(
   send,
-  { site, content, team, since },
+  { site, content, team, madeAt },
 ) {
   const answer = async (url) => {
     try {
@@ -24,7 +36,7 @@ export async function previewSiteProblems(
   const problems = []
   const page = await answer(`${site}/`)
   if (!page) problems.push(`${site} does not answer yet`)
-  else if (!(page.headers.get('Location') ?? '').startsWith(`${team}/`))
+  else if (!isSentOnTo(page, `${team}/`))
     problems.push(
       `${site} answers ${page.status} itself: Cloudflare Access does not stand before it`,
     )
@@ -37,8 +49,8 @@ export async function previewSiteProblems(
     problems.push(
       `another Worker answers on the hosts of the slides (${slides.status})`,
     )
-  else if (Date.parse(made) < since)
-    problems.push(`the build of ${made} still answers`)
+  else if (made !== new Date(madeAt).toISOString())
+    problems.push(`the build of ${made} answers, not this one`)
   else if (slides.status !== 404)
     problems.push(`the sample is not in place (${slides.status})`)
   return problems

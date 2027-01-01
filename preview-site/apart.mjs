@@ -14,6 +14,8 @@ const NAMING = [
   'ACCESS_AUD',
   'TRANSLATION_AI_GATEWAY',
 ]
+/** How the stores of the preview site are named. What it is filled with takes the place of all they hold. */
+const OWN_STORE = /^slide-preview(?:-|$)/
 const PRODUCTION_HOST =
   /(?<!preview\.)slide\.community|(?<!-preview\.)slideusercontent\.com/
 
@@ -42,6 +44,8 @@ function bindingProblem(name, binding, production, taken) {
   }
   const identity = identityOf(binding)
   if (!identity) return `${name} is a ${binding.type}, which has no rule here`
+  if (binding.type !== 'rate-limit' && !OWN_STORE.test(binding.name))
+    return `${name} is not a store of the preview site`
   return identity.some((part) => taken.has(part))
     ? `${name} is production's`
     : null

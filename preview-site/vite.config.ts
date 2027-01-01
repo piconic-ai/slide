@@ -6,7 +6,10 @@ import settings from './cloudflare.config'
 const HERE = import.meta.dirname
 const SAMPLE = 'virtual:preview-sample'
 
-/** Makes the sample with the build, so that its dates count back from now. */
+/**
+ * Makes the sample with the build, so that its dates count back from now. The deploy gives
+ * the time, to know its build again (preview-site/deploy.mjs).
+ */
 const sample = (origin: string): Plugin => ({
   name: 'slide-preview-sample',
   resolveId: (id) => (id === SAMPLE ? `\0${SAMPLE}` : null),
@@ -20,7 +23,8 @@ const sample = (origin: string): Plugin => ({
         resolve: { alias: { '@/zero': resolve(HERE, '../zero') } },
       },
     )
-    return `export default ${JSON.stringify(module.buildSample(origin))}`
+    const madeAt = Number(process.env.SLIDE_PREVIEW_MADE_AT) || undefined
+    return `export default ${JSON.stringify(module.buildSample(origin, madeAt))}`
   },
 })
 
