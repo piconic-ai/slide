@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { lettersOf } from './opened-picture-write'
+import { FACE_SIDE } from './opened-slide'
 import { FADE_MS, WORDS_KEPT, WORDS_MS } from './slides-first'
 
 beforeEach(() => {
@@ -12,7 +14,7 @@ afterEach(() => {
 })
 
 /** A page of slides on their way, which was opened from a list. */
-async function open({ areKept = false, at = '' } = {}) {
+async function open({ areKept = false, at = '', face = '' } = {}) {
   const view = new EventTarget()
   const classes = new Set<string>()
   const remove = vi.fn()
@@ -22,6 +24,9 @@ async function open({ areKept = false, at = '' } = {}) {
     appendChild() {},
     remove,
   })
+  const putImageData = vi.fn()
+  const canvas = { getContext: () => ({ putImageData }) }
+  const author = { insertBefore: vi.fn(), firstChild: 'O' }
   const frame = Object.assign(new EventTarget(), {
     id: 'deck',
     src: 'https://slides.example/' + at,
@@ -32,11 +37,12 @@ async function open({ areKept = false, at = '' } = {}) {
   const page = Object.assign(new EventTarget(), {
     readyState: 'loading',
     documentElement: { removeAttribute() {} },
-    createElement: () => cover,
-    querySelector: () => frame,
+    createElement: (name: string) => (name === 'canvas' ? canvas : cover),
+    querySelector: (selector: string) =>
+      selector.endsWith('.author-face') ? author : frame,
   })
   let readOn = () => {}
-  const opened = { path: '/@owner/talk', title: 'Talk', picture: null }
+  const opened = { path: '/@owner/talk', title: 'Talk', picture: null, face }
   for (const [name, value] of Object.entries({
     document: page,
     location: { pathname: opened.path, hash: '' },
@@ -47,9 +53,19 @@ async function open({ areKept = false, at = '' } = {}) {
     localStorage: { getItem: () => null },
     addEventListener: view.addEventListener.bind(view),
     requestAnimationFrame: (draw: () => void) => setTimeout(draw, 16),
+    ImageData: class {
+      constructor(
+        readonly data: Uint8ClampedArray,
+        readonly width: number,
+      ) {}
+    },
     MutationObserver: class {
       constructor(act: () => void) {
-        readOn = act
+        const before = readOn
+        readOn = () => {
+          before()
+          act()
+        }
       }
       observe() {}
       disconnect() {}
@@ -60,6 +76,13 @@ async function open({ areKept = false, at = '' } = {}) {
   readOn()
   expect(frame.parentNode.insertBefore).toHaveBeenCalledOnce()
   return {
+    /** The picture that stands for the author, if any. */
+    author: () => {
+      if (!author.insertBefore.mock.calls.length) return null
+      expect(author.insertBefore.mock.calls).toEqual([[canvas, 'O']])
+      const [drawn] = putImageData.mock.calls[0] as [ImageData]
+      return { width: drawn.width, pixels: drawn.data.length / 4 }
+    },
     tell: (type: string, page = 1) =>
       view.dispatchEvent(
         Object.assign(new Event('message'), {
@@ -84,6 +107,15 @@ async function open({ areKept = false, at = '' } = {}) {
   }
 }
 type Page = Awaited<ReturnType<typeof open>>
+
+test('F53-AC21: Given the picture of an author that the list showed, When the page is read, Then it stands beside their name from the first, and no other does', async () => {
+  const pixels = new Uint8ClampedArray(4 * FACE_SIDE * FACE_SIDE).fill(200)
+  const face = lettersOf(pixels)
+  const size = { width: FACE_SIDE, pixels: FACE_SIDE * FACE_SIDE }
+  expect((await open({ face })).author()).toEqual(size)
+  vi.resetModules()
+  expect((await open()).author()).toBeNull()
+})
 
 test('F53-AC4: Given the cover that a list was left by, When the slides have drawn something, Then it goes, once', async () => {
   const page = await open()

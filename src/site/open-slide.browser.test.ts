@@ -199,7 +199,6 @@ const pressed = (page: Page) =>
     }
     const link = document.querySelector<HTMLAnchorElement>('a.slide')!
     const cover = box(link.firstElementChild!)
-    const face = link.querySelector<HTMLImageElement>('.cover-author > img')
     const { width, scale } = getComputedStyle(link, '::before')
     const disc = Number.parseFloat(width) * Number.parseFloat(scale)
     link.click()
@@ -231,11 +230,7 @@ const pressed = (page: Page) =>
     return {
       cover,
       disc,
-      /** The picture of the author on the cover, and beside their name. */
-      faces: [
-        face?.currentSrc,
-        over.querySelector<HTMLImageElement>('.author-face > img')?.src,
-      ],
+      faces: over.querySelectorAll('.author-face > canvas').length,
       start,
       shown: [
         stage.querySelectorAll('canvas').length,
@@ -320,12 +315,7 @@ test.each([
             ?.naturalWidth,
       )
     const { cover, disc, faces, start, rest, shown } = await pressed(page)
-    expect(faces).toEqual(
-      Array(2).fill(
-        pictured ? expect.stringContaining('/avatars/') : undefined,
-      ),
-    )
-    expect(faces[0]).toBe(faces[1])
+    expect(faces).toBe(pictured ? 1 : 0)
     near(start.slide, cover, 'at the start')
     // The mouse is on the cover, whose discs look out as far.
     expect(disc).toBeGreaterThan(0)
@@ -342,6 +332,10 @@ test.each([
     await stylesApplied(page)
     await facesLoaded(page)
     const there = await laid(page)
+    // It does not go back to a letter until the page has read its own.
+    expect(
+      await page.locator('main .slide-page .author-face > canvas').count(),
+    ).toBe(faces)
     near(rest.slide, there.slide, 'the slide')
     near(rest.logo, there.logo, 'the logo')
     expect(rest.discs).toHaveLength(2)

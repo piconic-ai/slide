@@ -28,6 +28,10 @@ export const slideListStyle = html`<style>
     --ring: 4px;
     translate: 10% 16%;
   }
+  /* But for the three dots under it. */
+  .slide-list > li:has(> .slide-line > .more-menu) .cover-author {
+    translate: 10% 0;
+  }
   .slide > .deck-cover {
     /* What stands behind a cover: white here also once its image has failed. */
     --stage: var(--card);

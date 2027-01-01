@@ -409,7 +409,7 @@ export const viewerStyle = html`<style>
     background: var(--background);
     font-weight: 800;
   }
-  .viewer-author .author-face img {
+  .viewer-author .author-face > :is(img, canvas) {
     position: absolute;
     inset: 0;
     width: 100%;
