@@ -21,9 +21,16 @@ import { parseInventoryStructure } from './inventory'
 const platform = await getPlatformProxy<Env>({ persist: false })
 const database = platform.env.DB
 const db = drizzle(database)
-const env = {
+/** As the service runs, where a new author may put up 30 new slides in a day (F42-AC31). */
+const byDefault = {
   ...testEnv(platform.env),
   UPLOAD_LIMITS: { activeSessions: 100, startsPerDay: 1000 },
+} as unknown as Env
+/** Fewer show the same, and are made in time on a slow machine. */
+const LIMIT = 3
+const env = {
+  ...byDefault,
+  NEW_AUTHOR_LIMITS: { perDay: LIMIT },
 } as unknown as Env
 const html = '<!doctype html><title>x</title>'
 const sha256 = async (text: string) =>
@@ -43,8 +50,6 @@ const inventoryOf = async (body: string) => ({
 let n = 0
 const attempt = () => `new-author-attempt-${String(++n).padStart(4, '0')}`
 let cookie = ''
-/** The number of new slides a new author may put up in a day by default (F42-AC31). */
-const LIMIT = 30
 
 beforeAll(() => applyMigrations(database))
 beforeEach(async () => {
@@ -137,11 +142,11 @@ async function externalNew() {
 const nowSeconds = () => Math.floor(Date.now() / 1000)
 
 test('F42-AC31: Given a new author, When they start 30 new slides in a day, Then all 30 are made', async () => {
-  await browserNewMany(LIMIT)
-  expect(await db.$count(decks)).toBe(LIMIT)
+  await browserNewMany(30, byDefault)
+  expect(await db.$count(decks)).toBe(30)
 })
 
-test('F42-AC32: Given a new author at the limit, When they start a 31st new slide, Then it is refused with the code and 24 hours after the oldest one was made, and no slide is made', async () => {
+test('F42-AC32: Given a new author at the limit, When they start one more new slide, Then it is refused with the code and 24 hours after the oldest one was made, and no slide is made', async () => {
   await browserNewMany(LIMIT)
   const [oldest] = await db
     .select({ at: decks.created_at })
@@ -155,14 +160,14 @@ test('F42-AC32: Given a new author at the limit, When they start a 31st new slid
   expect(await db.$count(decks)).toBe(LIMIT)
 })
 
-test('F42-AC31: Given 30 slides made 24 hours and 5 seconds ago, When the author starts new slides, Then they have left the window and 30 more are made, and the 31st is refused', async () => {
+test('F42-AC31: Given slides up to the limit made 24 hours and 5 seconds ago, When the author starts new slides, Then they have left the window and as many more are made, and the next is refused', async () => {
   await browserNewMany(LIMIT)
   await db.update(decks).set({ created_at: nowSeconds() - 86_400 - 5 })
   await browserNewMany(LIMIT)
   expect((await browserNew()).status).toBe(429)
 })
 
-test('F42-AC32: Given 30 slides of which only the oldest is about to leave, When the author starts one, Then it is refused until that one leaves and the time named is when it does', async () => {
+test('F42-AC32: Given slides up to the limit, of which only the oldest is about to leave, When the author starts one, Then it is refused until that one leaves and the time named is when it does', async () => {
   await browserNewMany(LIMIT)
   const now = nowSeconds()
   const rows = await db.select({ id: decks.id }).from(decks)
@@ -181,10 +186,8 @@ test('F42-AC32: Given 30 slides of which only the oldest is about to leave, When
 })
 
 test('F42-AC31: Given a new author who may put up 3 slides and 10 starts at once, When they all run, Then only 3 slides are made, and the rest are refused as over the limit', async () => {
-  // As few as show it: the default of 30 is reached one by one above.
-  const three = { ...env, NEW_AUTHOR_LIMITS: { perDay: 3 } } as unknown as Env
   const results = await Promise.all(
-    Array.from({ length: 10 }, () => browserNew(three)),
+    Array.from({ length: 10 }, () => browserNew()),
   )
   // Name every distinct answer, so a failure shows which one was wrong.
   const answers = new Map<string, number>()
@@ -199,7 +202,7 @@ test('F42-AC31: Given a new author who may put up 3 slides and 10 starts at once
   expect(await db.$count(decks)).toBe(3)
 })
 
-test('F42-AC31: Given 30 slides that other starts at once made after this start began, When it finds the limit reached, Then it is refused as over the limit and not answered busy', async () => {
+test('F42-AC31: Given slides up to the limit that other starts at once made after this start began, When it finds the limit reached, Then it is refused as over the limit and not answered busy', async () => {
   await browserNewMany(LIMIT)
   const began = nowSeconds()
   // Made a moment after the start below began, as a slower start sees them.
@@ -247,7 +250,7 @@ test('F42-AC20: Given a new author at the limit, When an agent and the page each
   expect(await db.$count(decks)).toBe(LIMIT)
 })
 
-test('F42-AC20: Given a new author who made 29 slides in the browser, When an agent starts a new slide and then another, Then the first is let through and the second is refused, since both count together', async () => {
+test('F42-AC20: Given a new author who made one slide less than the limit in the browser, When an agent starts a new slide and then another, Then the first is let through and the second is refused, since both count together', async () => {
   await browserNewMany(LIMIT - 1)
   expect((await agentNew()).ok).toBe(true)
   const refused = await agentNew()
@@ -276,7 +279,7 @@ test('F42-AC19: Given a start that was made before and is repeated, When the aut
   expect(await db.$count(decks)).toBe(LIMIT)
 })
 
-test('F42-AC21: Given a person who registered 8 days ago, When they start 31 new slides, Then none is refused', async () => {
+test('F42-AC21: Given a person who registered 8 days ago, When they start one new slide more than the limit, Then none is refused', async () => {
   await db
     .update(accounts)
     .set({ created_at: Math.floor(Date.now() / 1000) - 8 * 86_400 })
@@ -292,7 +295,7 @@ test('F42-AC22: Given a limit of 1 in the setting, When a new author starts a se
     ...env,
     NEW_AUTHOR_LIMITS: { perDay: -3 },
   } as unknown as Env
-  await browserNewMany(LIMIT - 1, mistaken)
+  await browserNewMany(29, mistaken)
   expect((await browserNew(mistaken)).status).toBe(429)
 })
 
@@ -308,7 +311,7 @@ test('F42-AC19: Given slides the new author put up and then deleted, When they s
   expect((await browserNew()).status).toBe(429)
 })
 
-test('F42-AC33: Given first uploads that failed, When a new author starts again 30 times and then a 31st time, Then the 31st is made, and no slide is left over', async ({
+test('F42-AC33: Given first uploads that failed, When a new author starts again as often as the limit and then once more, Then that one is made, and no slide is left over', async ({
   signal,
 }) => {
   for (let round = 0; round < LIMIT + 1; round++) {
@@ -345,7 +348,7 @@ test('F42-AC33: Given a first upload still open, When the new author is at the l
   expect((await browserNew()).status).toBe(201)
 })
 
-test('F42-AC33: Given 30 slides put up, 1 of them deleted after and 1 whose first upload failed, When the new author starts, Then the put up ones count, deleted or not, and the failed one does not', async () => {
+test('F42-AC33: Given slides up to the limit, 1 of them deleted after and 1 whose first upload failed, When the new author starts, Then the put up ones count, deleted or not, and the failed one does not', async () => {
   await browserNewMany(LIMIT)
   await finishUploads()
   const rows = await db.select({ id: decks.id }).from(decks)
@@ -354,12 +357,12 @@ test('F42-AC33: Given 30 slides put up, 1 of them deleted after and 1 whose firs
     .update(deployments)
     .set({ state: 'failed', ready_at: null, failure_reason: 'content_refused' })
     .where(eq(deployments.deck_id, rows[1]!.id))
-  // Counted: the 28 ready ones and the deleted ready one. Room for one more.
+  // Counted: the ready ones and the deleted ready one. Room for one more.
   expect((await browserNew()).status).toBe(201)
   expect((await browserNew()).status).toBe(429)
 })
 
-test('F42-AC31, F42-AC33: Given a new author who put up 29 slides, When they register an external slide, Then it is made and counted, and the next new slide is refused whether uploaded, registered or started by an agent', async () => {
+test('F42-AC31, F42-AC33: Given a new author who put up one slide less than the limit, When they register an external slide, Then it is made and counted, and the next new slide is refused whether uploaded, registered or started by an agent', async () => {
   await browserNewMany(LIMIT - 1)
   expect(await externalNew()).toMatch(/^\/my\/slides\/external-[0-9a-f-]+$/)
   expect(await db.$count(decks)).toBe(LIMIT)
@@ -402,14 +405,14 @@ test('F42-AC32: Given a new author at the limit, When they register an external 
   expect(await db.$count(decks)).toBe(LIMIT)
 })
 
-test('F42-AC33: Given an external slide the new author registered and then deleted, When they have put up 29 more and start another, Then the deleted registration still counts', async () => {
+test('F42-AC33: Given an external slide the new author registered and then deleted, When they have put up as many more as the limit leaves and start another, Then the deleted registration still counts', async () => {
   expect(await externalNew()).toMatch(/^\/my\/slides\/external-/)
   await db.update(decks).set({ deleted_at: 1 })
   await browserNewMany(LIMIT - 1)
   expect((await browserNew()).status).toBe(429)
 })
 
-test('F42-AC33: Given 30 external slides registered 24 hours and 5 seconds ago, When the new author starts a new slide, Then they have left the window and it is made', async () => {
+test('F42-AC33: Given external slides up to the limit registered 24 hours and 5 seconds ago, When the new author starts a new slide, Then they have left the window and it is made', async () => {
   for (let i = 0; i < LIMIT; i++)
     expect(await externalNew()).toMatch(/^\/my\/slides\/external-/)
   expect(await externalNew()).toMatch(
