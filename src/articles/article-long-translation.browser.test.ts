@@ -42,7 +42,7 @@ beforeAll(async () => {
 })
 
 /** The batches that were on screen translated, and those that were there and not seen. */
-type Paints = { translations: number[]; hidden: number[] }
+type Paints = { translations: number[]; hidden: string[] }
 type Observed = Window & { paints: Paints }
 
 function watchArticle(size: number) {
@@ -51,6 +51,8 @@ function watchArticle(size: number) {
   Object.assign(window, { paints })
   function tick() {
     document.querySelectorAll('.article-text > p').forEach((p, i) => {
+      // While the page is still being read, its last paragraph may have no words yet.
+      if (document.readyState === 'loading' && !p.nextElementSibling) return
       const el = p.querySelector('[data-article-piece]') ?? p
       const { top, bottom } = el.getBoundingClientRect()
       if (bottom <= 0 || top >= innerHeight) return
@@ -60,10 +62,14 @@ function watchArticle(size: number) {
       })
       const text = el.textContent ?? ''
       if (isSeen && text.startsWith('星空の記録')) return
-      const isTranslated = isSeen && text.startsWith('Sky notes')
-      const told = isTranslated ? paints.translations : paints.hidden
       const batch = Math.floor(i / size)
-      if (!told.includes(batch)) told.push(batch)
+      if (isSeen && text.startsWith('Sky notes')) {
+        if (!paints.translations.includes(batch))
+          paints.translations.push(batch)
+        return
+      }
+      const found = `${batch}: ${document.readyState} ${p.outerHTML.slice(0, 200)}`
+      if (!paints.hidden.includes(found)) paints.hidden.push(found)
     })
     requestAnimationFrame(tick)
   }
