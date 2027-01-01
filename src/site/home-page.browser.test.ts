@@ -707,7 +707,7 @@ test('F44-AC59, F52-AC17: Given a poster, When a cover is pointed at or reached 
   await page.context().close()
 })
 
-test('F52-AC18: Given a screen that is touched, When the top page is read, Then one slide after the other, and it alone, shows its two discs, from the first of the page to the last', async () => {
+test('F52-AC18: Given a screen that is touched, When the top page is read, Then one slide after the other, and it alone, shows its two discs, from the first of the page to the last, or the one that has the focus, and none before its cover is there', async () => {
   await gathering('会', 4, 100)
   // The last of them stays hidden until the reader asks for more.
   for (let n = 1; n <= 5; n += 1) await talk(90 - n, `Alone ${n}`)
@@ -718,10 +718,38 @@ test('F52-AC18: Given a screen that is touched, When the top page is read, Then 
     isMobile: true,
     reducedMotion: 'reduce',
   })
-  const { page } = await openPage(browser, env, '/', { context })
+  const late = Promise.withResolvers<void>()
+  const { page } = await openPage(browser, env, '/', {
+    context,
+    waitUntil: 'commit',
+    hold: (_method, path) =>
+      path.startsWith('/covers/') ? late.promise : undefined,
+  })
+  await page.locator(':root[data-covers] [data-looked]').waitFor()
   const slides = page.locator('.slide:visible')
   const order = await names(slides)
   expect(order).toHaveLength(8)
+  /** The slides that show their discs, by their names. */
+  const shown = () =>
+    slides.evaluateAll((all) =>
+      all.flatMap((slide) =>
+        ['::before', '::after'].every(
+          (disc) => getComputedStyle(slide, disc).scale === '1',
+        )
+          ? [slide.getAttribute('aria-label')]
+          : [],
+      ),
+    )
+  await page.locator('.poster-name > a').focus()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  expect(await focused(page)).toBe(order[1])
+  expect(await shown()).toEqual([])
+  late.resolve()
+  await expect.poll(shown, POLL).toEqual([order[1]])
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+  await expect.poll(shown, POLL).toEqual([order[0]])
+
   // Every cover is there, and nothing waits for one any more.
   for (const slide of await slides.all()) await slide.scrollIntoViewIfNeeded()
   await expect
@@ -730,7 +758,6 @@ test('F52-AC18: Given a screen that is touched, When the top page is read, Then 
       POLL,
     )
     .toBe(0)
-
   const seen = await page.evaluate(async () => {
     const frame = () => new Promise((done) => requestAnimationFrame(done))
     const covers = [...document.querySelectorAll('.slide')].filter((cover) =>
@@ -742,31 +769,18 @@ test('F52-AC18: Given a screen that is touched, When the top page is read, Then 
       scrollTo(0, at)
       await frame()
       await frame()
-      const shown = covers.filter((cover) =>
+      const lit = covers.filter((cover) =>
         ['::before', '::after'].every(
           (disc) => getComputedStyle(cover, disc).scale === '1',
         ),
       )
-      const now = shown.map((cover) => cover.getAttribute('aria-label')).join()
+      const now = lit.map((cover) => cover.getAttribute('aria-label')).join()
       if (now !== turns.at(-1)) turns.push(now)
     }
     return turns
   })
   // The page goes on below its slides, where none is looked at.
   expect(seen).toEqual([...order, ''])
-
-  // With a keyboard, it is the one that has the focus, and no other.
-  await page.evaluate(() => scrollTo(0, 0))
-  await page.locator('.poster-name > a').focus()
-  await page.keyboard.press('Tab')
-  await page.keyboard.press('Tab')
-  const discs = () =>
-    slides.evaluateAll((all) =>
-      all.map((slide) => getComputedStyle(slide, '::before').scale),
-    )
-  await expect
-    .poll(discs, POLL)
-    .toEqual(order.map((_, n) => (n === 1 ? '1' : '0')))
   await context.close()
 })
 
