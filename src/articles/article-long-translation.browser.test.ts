@@ -51,16 +51,20 @@ function watchArticle(size: number) {
   Object.assign(window, { paints })
   function tick() {
     document.querySelectorAll('.article-text > p').forEach((p, i) => {
-      // While the page is still being read, its last paragraph may have no words yet.
-      if (document.readyState === 'loading' && !p.nextElementSibling) return
       const el = p.querySelector('[data-article-piece]') ?? p
+      const text = el.textContent ?? ''
+      // While the page is still being read, its last paragraph may not have all its words yet.
+      const isBeingRead =
+        document.readyState === 'loading' &&
+        !p.nextElementSibling &&
+        text.length < '星空の記録'.length
+      if (isBeingRead) return
       const { top, bottom } = el.getBoundingClientRect()
       if (bottom <= 0 || top >= innerHeight) return
       const isSeen = el.checkVisibility({
         checkOpacity: true,
         checkVisibilityCSS: true,
       })
-      const text = el.textContent ?? ''
       if (isSeen && text.startsWith('星空の記録')) return
       const batch = Math.floor(i / size)
       if (isSeen && text.startsWith('Sky notes')) {
