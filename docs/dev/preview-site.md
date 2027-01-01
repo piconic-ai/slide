@@ -4,7 +4,7 @@
 
 この置き場所は、読者や作者から見える結果を持たない。そのため、機能の仕様(`docs/features/`)は作らず、確かめる条件をこの文書の [受け入れ条件](#受け入れ条件) に書く。
 
-作る順番は [#1799](https://github.com/piconic-ai/slide/issues/1799) にある。いまあるのは、[スライドの中身のホスト](#スライドの中身のホスト) と [見本のデータ](#見本のデータ) である。ほかの節は、これから作るものの設計である。
+作る順番は [#1799](https://github.com/piconic-ai/slide/issues/1799) にある。Worker と見本は、もう作ってある。[反映](#反映) の節は、これから作るものの設計である。
 
 ## 全体の形
 
@@ -17,6 +17,8 @@
 | データ | 作者のスライド | 架空の作者の見本 |
 | 反映 | リリース PR の merge([リリースの流れの設計](release-flow.md)) | `preview` ブランチへの push(GitHub Actions) |
 | 定時の処理 | ある | ない |
+
+設定は `preview-site/cloudflare.config.ts` にある。本体の設定(`cloudflare.config.ts`)を読み、本番だけのもの(名前、D1、R2、ドメイン、route、回数を数える場所、計測、運営の画面、AI Gateway)を替えるか外す。本体に binding を足すと、ここにも足される。本番のものが混ざっていないことは、`preview-site/config.pure.test.ts` が確かめる。知らない種類の binding が増えたときも落ちる。
 
 本番の流れは、何も変えない。`preview` ブランチは、見てほしい変更を `main` に合わせたもので、いつでも作り直してよい。`main` には merge しない。
 
@@ -40,13 +42,14 @@
 - 引用の行は、手で書かない。サービスと同じ関数で、スライドの HTML と記事のリンクから読み取る。
 - `build.ts` が、ビルドのときに、`migrations/` を全部当てた空のデータベース(Node の SQLite)に行を入れ、表・行・索引・トリガーを SQL の文として書き出す。トリガーが作る行も、ここで入る。
 - 日付は、ビルドした時から数えて戻る。「3 時間前に公開」が、いつ置いても 3 時間前になる。スライドの ID は、中身が同じなら変わらない。撮った表紙を使い回すためである。
-- Worker は、置かれた版の見本がまだ D1 に入っていないと、最初の要求のときに、D1 を空にして入れ直す。だから、ブランチごとに migration が違っても、いつも動く。試しに貼った付箋などは、新しい版を置くと消える。
+- Worker は、置かれた版の見本がまだ D1 に入っていないと、最初の要求のときに、D1 を空にして入れ直す(`preview-site/src/fill-store.ts`)。表の入れ替えは 1 回のまとまりで行うので、途中の状態は見えない。入れ直すのは、いちどに 1 つの要求だけで、ほかの要求は、終わるのを待つ。途中で失敗したら、次の要求が、はじめからやり直す。だから、ブランチごとに migration が違っても、いつも動く。試しに貼った付箋などは、新しい版を置くと消える。
 
 ## ログイン
 
 - 人が開けるのは、Cloudflare Access を通った後だけである。Access が要求に付ける署名を、Worker でも確かめる(`verifyAccessToken`。運営の画面と同じ)。
-- 確かめられた人は、見本の作者としてログインした状態になる。ログインしていない読者として見るための口も置く。
-- この仕組みと、データを入れ直す仕組みは、プレビュー用の入口のファイルだけに置く。本番の Worker の束には入らない。
+- 確かめられた人がページを開くと、見本の作者「ゆず」としてログインした状態になる。`/_as/reader` を開くと、ログインしていない読者として見られる。`/_as/author` で「ゆず」に戻る。
+- ログインの署名に使う鍵は、Worker が最初に 1 回だけ作り、専用の D1 に置く。だれも設定しなくてよい。
+- この仕組みと、データを入れ直す仕組みは、プレビュー用の入口(`preview-site/src/`)だけに置く。本番の Worker の束には入らない。
 - スライドの中身のホストには、Access を付けない。Safari は、iframe の中の別のサイトに cookie を渡さないので、付けると中身が表示されない。中身は見本だけで、ホストの名前は推測できない。
 
 ## 反映
@@ -64,11 +67,11 @@ ID は `PRV-AC<番号>` の形で付ける。テストの名前の先頭に ID �
 | ID | 条件 | 確かめるもの |
 | --- | --- | --- |
 | PRV-AC1 | `preview` ブランチへの push で変わるのは、Worker `slide-preview` だけである。本番の Worker、D1、R2、route は変わらない | これから作る(workflow のテストと、token の範囲) |
-| PRV-AC2 | `slide-preview` の設定に、本番の D1、R2、ドメイン、route、計測、定時の処理が 1 つも入らない | これから作る(設定のテスト) |
-| PRV-AC3 | `https://preview.slide.community` は、Cloudflare Access を通った人だけが開ける。検索に載らない | これから作る(入口のテストと、反映の後の確認) |
-| PRV-AC4 | Access を通った人が開くと、見本の作者としてログインしている。ログインしていない読者としても見られる | これから作る(入口のテスト) |
+| PRV-AC2 | `slide-preview` の設定に、本番の D1、R2、ドメイン、route、計測、定時の処理が 1 つも入らない | `preview-site/config.pure.test.ts` |
+| PRV-AC3 | `https://preview.slide.community` は、Cloudflare Access を通った人だけが開ける。検索に載らない | `preview-site/src/site.test.ts`。反映の後の確認は、これから作る |
+| PRV-AC4 | Access を通った人が開くと、見本の作者としてログインしている。ログインしていない読者としても見られる | `preview-site/src/site.test.ts` |
 | PRV-AC5 | スライドの中身は、`CONTENT_ORIGIN` の `*` に版の名前を入れたホストから届き、ページの CSP が、それを許す。同じドメインを使うもう 1 つの Worker のホストは、どちらの Worker でも、版としても管理の画面としても答えない | `src/preview/content-hosts.pure.test.ts`、`src/preview/origin.pure.test.ts`、`src/offline/limits.pure.test.ts`、`src/site/service-origins.pure.test.ts`、`src/metrics/referrer.pure.test.ts`、`src/operator/config.pure.test.ts`、`src/share/viewer.test.ts` |
-| PRV-AC6 | 新しい版を置くと、データは見本の最初の状態に戻る | これから作る(入れ直しのテスト) |
+| PRV-AC6 | 新しい版を置くと、データは見本の最初の状態に戻る。入れ替わりの間に前の版が答えても、新しい見本は元に戻らない | `preview-site/src/site.test.ts` |
 | PRV-AC7 | 家の外の iPhone の Safari で、トップ、集まり、スライドが開く | 人の確認 |
 | PRV-AC8 | 見本は、いまの `migrations/` の形に合い、行が指すものがすべてある。登壇先と引用の一覧には、スライドと記事に書いたものがそのまま出る。見本の中の住所は、見本のページか、どこにもつながらないものだけである | `preview-site/sample/build.test.ts`、`preview-site/sample/served.test.ts`、`preview-site/sample/sql.pure.test.ts` |
 

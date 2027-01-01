@@ -9,7 +9,8 @@ const accountId = 'e680616185a3b617a32987a6571991b7'
 const limiter = (namespace: string, limit: number) =>
   bindings.rateLimit({ namespace, simple: { limit, period: 60 } })
 
-const application = {
+/** Also what the preview site is made of (preview-site/cloudflare.config.ts). */
+export const application = {
   accountId,
   worker: {
     name: 'slide',

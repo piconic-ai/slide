@@ -170,6 +170,7 @@ describe('the source tree', () => {
   const sources = [
     ...sourcesUnder('src', () => true),
     ...sourcesUnder('watcher/src', () => true),
+    ...sourcesUnder('preview-site', () => true),
     ...sourcesUnder(
       'components',
       (_, source) => !CLIENT_COMPONENT.test(source),
