@@ -251,8 +251,9 @@ const kept = (page: Page) =>
 const path = (page: Page) => new URL(page.url()).pathname
 
 /** Presses a link and waits for the router to finish its move. */
-async function follow(page: Page, selector: string) {
-  await page.locator(selector).first().click()
+async function follow(page: Page, selector: string, by?: 'keyboard') {
+  const link = page.locator(selector).first()
+  await (by ? link.press('Enter') : link.click())
   await expect
     .poll(
       () =>
@@ -473,7 +474,14 @@ const facts = (page: Page) =>
     }
   })
 
-test('F03-AC53: Given a move to a page with no heading, When it has come, Then the focus is on main', async () => {
+/** What has the focus, and whether a ring is drawn around it. */
+const focusHere = (page: Page) =>
+  page.evaluate(() => ({
+    tag: document.activeElement!.tagName,
+    ring: getComputedStyle(document.activeElement!).outlineStyle,
+  }))
+
+test('F03-AC53, F03-AC300: Given a move to a page with no heading, When it has come, Then the focus is on main, with no ring around the page', async () => {
   await withPage(null, async (page) => {
     // The contact page, answered without its headings.
     rewrites.set('/contact', (html) =>
@@ -481,12 +489,10 @@ test('F03-AC53: Given a move to a page with no heading, When it has come, Then t
     )
     await page.goto(`${TEST_ORIGIN}/terms`)
     await mark(page)
-    await follow(page, '.site-footer a[href="/contact"]')
+    await follow(page, '.site-footer a[href="/contact"]', 'keyboard')
     await expect.poll(() => path(page), SETTLE).toBe('/contact')
     expect(await page.locator('main h1, main h2').count()).toBe(0)
-    expect(await page.evaluate(() => document.activeElement?.tagName)).toBe(
-      'MAIN',
-    )
+    expect(await focusHere(page)).toEqual({ tag: 'MAIN', ring: 'none' })
   })
 }, 30000)
 
@@ -968,11 +974,11 @@ test('F03-AC279, F03-AC251: Given a signed-in author who went to another page in
   })
 }, 30000)
 
-test('F03-AC53, F03-AC233, F03-AC251: Given a visitor on the help search results, When they open help and choose another language by the keyboard, Then the help heading takes focus on the first move and the second loads the translated page whole', async () => {
+test('F03-AC53, F03-AC300, F03-AC233, F03-AC251: Given a visitor on the help search results, When they open help and choose another language by the keyboard, Then the help heading takes focus on the first move, without a ring, and the second loads the translated page whole', async () => {
   await withPage(null, async (page) => {
     await page.goto(`${TEST_ORIGIN}/help?q=slide`)
     await mark(page)
-    await follow(page, '.site-footer a[href="/help"]')
+    await follow(page, '.site-footer a[href="/help"]', 'keyboard')
     await expect.poll(() => path(page), SETTLE).toBe('/help')
     expect(
       await page.evaluate(() => ({
@@ -982,6 +988,7 @@ test('F03-AC53, F03-AC233, F03-AC251: Given a visitor on the help search results
         heading: document.querySelector('main h1, main h2')?.textContent,
       })),
     ).toEqual({ tag: 'H1', text: 'ヘルプ', inMain: true, heading: 'ヘルプ' })
+    expect(await focusHere(page)).toEqual({ tag: 'H1', ring: 'none' })
     // Copying or opening the link in another tab uses its href without a primary click.
     expect(
       await page.locator('.language a[hreflang="en"]').getAttribute('href'),

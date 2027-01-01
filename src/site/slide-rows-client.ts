@@ -1,4 +1,5 @@
 import { keptByPage } from './kept-by-page-client'
+import { seenMost } from './looked-slide'
 import { isInRow, moveRow } from './row-client'
 
 /**
@@ -20,15 +21,17 @@ const cardsOf = (row: HTMLElement) =>
     (card) => card.getClientRects().length > 0,
   )
 
-/** The card that a row stands at: none is as near to its beginning. */
+/**
+ * The card that a row stands at, which is the one that is looked at. At the end of a row
+ * the last one stands at the far side, with most of the one before beside it.
+ */
 function cardAtRest(row: HTMLElement) {
-  const away = (card: HTMLElement) =>
-    Math.abs(
-      card.getBoundingClientRect().left - row.getBoundingClientRect().left,
-    )
-  return cardsOf(row).reduce((nearest, card) =>
-    away(card) < away(nearest) ? card : nearest,
-  )
+  const { left: from, right: to } = row.getBoundingClientRect()
+  const cards = cardsOf(row).map((card) => {
+    const { left, right } = card.getBoundingClientRect()
+    return { card, left: left - from, right: right - from }
+  })
+  return seenMost(cards, to - from).card
 }
 
 /** Keeps where the rows of the page on screen stand, by its mark. */

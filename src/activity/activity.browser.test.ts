@@ -112,6 +112,12 @@ test('F54-AC22, F54-AC5, F54-AC12, F54-AC13, F54-AC17: Given eleven days of note
         ),
       )
       .toBe(true)
+    // F03-AC300: the page has not changed, so a ring says where that is.
+    expect(
+      await page.evaluate(
+        () => getComputedStyle(document.activeElement!).outlineStyle,
+      ),
+    ).toBe('solid')
     await expect.poll(() => address(page)).toBe('?kind=notes&days=11')
     const last = page.locator('.day').last().locator('a.slide')
     // What came later is as alive as what came first.
