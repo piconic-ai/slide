@@ -25,8 +25,11 @@ async function open({ areKept = false, at = '', face = '' } = {}) {
     remove,
   })
   const putImageData = vi.fn()
-  const canvas = { getContext: () => ({ putImageData }) }
-  const author = { insertBefore: vi.fn(), firstChild: 'O' }
+  const canvas = { getContext: () => ({ putImageData }), remove: vi.fn() }
+  const author = Object.assign(new EventTarget(), {
+    insertBefore: vi.fn(),
+    firstChild: 'O',
+  })
   const frame = Object.assign(new EventTarget(), {
     id: 'deck',
     src: 'https://slides.example/' + at,
@@ -83,6 +86,16 @@ async function open({ areKept = false, at = '', face = '' } = {}) {
       const [drawn] = putImageData.mock.calls[0] as [ImageData]
       return { width: drawn.width, pixels: drawn.data.length / 4 }
     },
+    /** The picture that the page itself has of them has come, and is drawn then. */
+    async authorComes(isDrawn: Promise<unknown>) {
+      const come = new Event('load')
+      Object.defineProperty(come, 'target', {
+        value: { decode: () => isDrawn },
+      })
+      author.dispatchEvent(come)
+      await vi.advanceTimersByTimeAsync(0)
+      return canvas.remove.mock.calls.length
+    },
     tell: (type: string, page = 1) =>
       view.dispatchEvent(
         Object.assign(new Event('message'), {
@@ -115,6 +128,18 @@ test('F53-AC21: Given the picture of an author that the list showed, When the pa
   expect((await open({ face })).author()).toEqual(size)
   vi.resetModules()
   expect((await open()).author()).toBeNull()
+})
+
+test('F53-AC21: Given such a picture, When the one of the page itself has come, Then it goes once that can be drawn, as another one may let it through', async () => {
+  const pixels = new Uint8ClampedArray(4 * FACE_SIDE * FACE_SIDE).fill(200)
+  const page = await open({ face: lettersOf(pixels) })
+  expect(await page.authorComes(Promise.reject(new Error('Gone')))).toBe(0)
+  const isDrawn = Promise.withResolvers<void>()
+  expect(await page.authorComes(isDrawn.promise)).toBe(0)
+  isDrawn.resolve()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(page.author()).not.toBeNull()
+  expect(await page.authorComes(new Promise(() => {}))).toBe(1)
 })
 
 test('F53-AC4: Given the cover that a list was left by, When the slides have drawn something, Then it goes, once', async () => {

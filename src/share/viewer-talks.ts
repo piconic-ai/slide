@@ -18,7 +18,7 @@ export type Talk = Readonly<{
   deckId: string
   handle: Handle
   authorName: string | null
-  avatarUrl: string
+  avatarUrl: string | null
   slug: DeckSlug
   title: string | null
   deploymentId: string

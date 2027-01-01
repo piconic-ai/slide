@@ -138,8 +138,8 @@ export type ProfileFormView = Readonly<{
 
 /** The picture part of the frame: what shows now, and what just happened. */
 export type PictureView = Readonly<{
-  /** Where the picture is served from, with the time it was put up. */
-  src: string
+  /** Where the picture is served from, with the time it was put up; null for none. */
+  src: string | null
   /** Whether an uploaded picture exists, and so can be removed. */
   uploaded: boolean
   result:
@@ -269,7 +269,7 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
                 <>
                   <span class="settings-face" aria-hidden="true">
                     {initialOf(stored.name)}
-                    <FaceImage src={picture.src} />
+                    {picture.src && <FaceImage src={picture.src} />}
                   </span>
                   {textItemValue(
                     { fields: ['profile-gravatar'], saved: '', none: '' },

@@ -12,6 +12,7 @@ import {
   faceVersion,
   type FaceFacts,
   type FaceSource,
+  personAvatarUrl,
 } from './face'
 
 const facts = (over: Partial<FaceFacts>): FaceFacts => ({
@@ -155,6 +156,7 @@ describe('authorAvatarUrl', () => {
     uploadedAt: null,
     useGravatar: null,
     gravatarAt: null,
+    gravatarFound: null,
   }
 
   test('Given an author with no profile row and no picture, When their address is made, Then Gravatar is on, as for everyone at first', () => {
@@ -167,11 +169,43 @@ describe('authorAvatarUrl', () => {
     ).toBe('/avatars/u1?v=u1234')
   })
 
-  test('Given Gravatar turned off and no picture, When their address is made, Then it names no picture', () => {
-    expect(authorAvatarUrl({ ...columns, useGravatar: 0 })).toBe(
-      '/avatars/u1?v=n',
-    )
-  })
+  test.each([
+    ['Gravatar turned off', { useGravatar: 0 }, null],
+    [
+      'Gravatar that had none',
+      { useGravatar: 1, gravatarAt: 99, gravatarFound: 0 },
+      null,
+    ],
+    [
+      'Gravatar that had none for somebody with a picture of their own',
+      { useGravatar: 1, gravatarAt: 99, gravatarFound: 0, uploadedAt: 1234 },
+      '/avatars/u1?v=u1234',
+    ],
+    [
+      'Gravatar that had one',
+      { useGravatar: 1, gravatarAt: 99, gravatarFound: 1 },
+      '/avatars/u1?v=g99',
+    ],
+  ])(
+    'F28-AC130: Given %s, When the address for a list is made, Then there is one only where a picture may be',
+    (_, facts, address) => {
+      expect(authorAvatarUrl({ ...columns, ...facts })).toBe(address)
+    },
+  )
+
+  test.each([
+    ['a moment ago', 1000, 1000, null],
+    ['within the hour', 1000, 1000 + 3599, null],
+    ['an hour ago', 1000, 1000 + 3600, '/avatars/u1?v=g1000'],
+    ['in the future (a clock moved back)', 1000, 900, '/avatars/u1?v=g1000'],
+  ])(
+    'F28-AC130: Given Gravatar that had none %s, When the address is made where one person is shown, Then it is there again once an hour has passed, and never in a list',
+    (_, gravatarAt, now, address) => {
+      const facts = { ...columns, gravatarAt, gravatarFound: 0 }
+      expect(personAvatarUrl(facts, now)).toBe(address)
+      expect(authorAvatarUrl(facts)).toBeNull()
+    },
+  )
 
   test('Given Gravatar asked at a time, When their address is made, Then that time is the version', () => {
     expect(
