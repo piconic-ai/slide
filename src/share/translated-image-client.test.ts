@@ -33,7 +33,7 @@ function card(role = 'cover') {
       this[name] = value
     },
     getBoundingClientRect() {
-      return { top: this.top, bottom: this.top + 10 }
+      return { top: this.top, bottom: this.top + 10, left: 0, right: 10 }
     },
     contains(node: unknown) {
       return node === this
@@ -45,7 +45,10 @@ function setup() {
   vi.useFakeTimers()
   const send = vi.fn<typeof fetch>(async () => new Response())
   const decode = vi.fn(async () => {})
-  const screen = Object.assign(new EventTarget(), { innerHeight: 100 })
+  const screen = Object.assign(new EventTarget(), {
+    innerHeight: 100,
+    innerWidth: 100,
+  })
   const html = { lang: 'en' }
   const first = card()
   /** A part of the page, of which one is shown and one is not. */

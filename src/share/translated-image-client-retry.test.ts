@@ -18,7 +18,7 @@ function setup(lang: string) {
     closest: (query: string) =>
       query === '[hidden]' && ancestor.hidden ? ancestor : null,
     getAttribute: (name: string) => (name === 'src' ? cover : null),
-    getBoundingClientRect: () => ({ top: 0, bottom: 10 }),
+    getBoundingClientRect: () => ({ top: 0, bottom: 10, left: 0, right: 10 }),
   }
   const root = Object.assign(new EventTarget(), {
     isConnected: true,
@@ -42,7 +42,7 @@ function setup(lang: string) {
   vi.stubGlobal('Image', Picture)
   vi.stubGlobal(
     'window',
-    Object.assign(new EventTarget(), { innerHeight: 100 }),
+    Object.assign(new EventTarget(), { innerHeight: 100, innerWidth: 100 }),
   )
   vi.stubGlobal('document', { documentElement: html })
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) =>

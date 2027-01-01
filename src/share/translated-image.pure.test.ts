@@ -80,7 +80,7 @@ test.each([
   [1, 0, 100, null],
   [0, 1, 0, null],
 ] as const)(
-  'F50-AC255: Given bounds %i to %i, When measured against %i px, Then both one-screen boundaries are inclusive',
+  'F50-AC322: Given bounds %i to %i, When measured against %i px, Then both one-screen boundaries are inclusive',
   (top, bottom, height, expected) => {
     expect(imageDistance(top, bottom, height)).toBe(expected)
   },

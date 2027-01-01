@@ -8,6 +8,7 @@ function card(id: number, top = 0) {
   const src = `/covers/12345678-1234-4123-8123-123456789ab${id}.jpg`
   return {
     top,
+    left: 0,
     url: src.replace('/covers/', '/covers/en/'),
     complete: true,
     naturalWidth: 100,
@@ -17,7 +18,8 @@ function card(id: number, top = 0) {
     closest: () => null,
     getAttribute: (name: string) => (name === 'src' ? src : null),
     getBoundingClientRect() {
-      return { top: this.top, bottom: this.top + 10 }
+      const { top, left } = this
+      return { top, bottom: top + 10, left, right: left + 10 }
     },
   }
 }
@@ -52,7 +54,7 @@ function setup(...cards: ReturnType<typeof card>[]) {
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => fn(0))
   vi.stubGlobal(
     'window',
-    Object.assign(new EventTarget(), { innerHeight: 100 }),
+    Object.assign(new EventTarget(), { innerHeight: 100, innerWidth: 100 }),
   )
   vi.stubGlobal('document', { documentElement: { lang: 'en' } })
   const gates = cards.map(() => Promise.withResolvers<Response>())
@@ -73,7 +75,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('F50-AC255: Given two busy slots, When a body finishes after scrolling, Then only the nearest eligible operation starts', async () => {
+test('F50-AC322: Given two busy slots, When a body finishes after scrolling, Then only the nearest eligible operation starts', async () => {
   const [a, b, d] = [card(1), card(2), card(4, 180)]
   const c = card(3, 120)
   const v = setup(a, b, c, d)
@@ -97,8 +99,25 @@ test('F50-AC255: Given two busy slots, When a body finishes after scrolling, The
   expect(v.decode).not.toHaveBeenCalled()
 })
 
+test('F50-AC322: Given covers in a row that reaches past the screen, When the row is moved, Then the nearest to the screen are asked for, and one farther than a screen beside it is not', async () => {
+  const cards = [0, 90, 180, 270, 360].map((left, n) =>
+    Object.assign(card(n + 1), { left }),
+  )
+  const v = setup(...cards)
+  const url = (n: number) => cards[n]!.url
+  expect(v.urls()).toEqual([url(0), url(1)])
+  for (const gate of v.gates.slice(0, 3))
+    gate.resolve(new Response(null, { status: 204 }))
+  await flush()
+  // The fourth stands more than a screen beside it.
+  expect(v.urls()).toEqual([url(0), url(1), url(2)])
+  for (const each of cards) each.left -= 270
+  scroll()
+  expect(v.urls()).toEqual([url(0), url(1), url(2), url(3), url(4)])
+})
+
 test.each(['resolve', 'reject'])(
-  'F50-AC224 F50-AC255: Given a shared download and a returning copy, When a discarded decode settles via %s, Then its source is cleared but its slot stays busy until settlement',
+  'F50-AC224 F50-AC322: Given a shared download and a returning copy, When a discarded decode settles via %s, Then its source is cleared but its slot stays busy until settlement',
   async (outcome) => {
     const [a, b, copy] = [card(1), card(2), card(1)]
     const c = card(3, 150)

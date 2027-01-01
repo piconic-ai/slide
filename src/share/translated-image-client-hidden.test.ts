@@ -29,7 +29,7 @@ test('F50-AC224: Given a pending English image, When its original cover is hidde
     getAttribute(name: string) {
       return name === 'src' ? this.src : null
     },
-    getBoundingClientRect: () => ({ top: 0, bottom: 10 }),
+    getBoundingClientRect: () => ({ top: 0, bottom: 10, left: 0, right: 10 }),
   }
   const root = Object.assign(new EventTarget(), {
     isConnected: true,
@@ -52,7 +52,7 @@ test('F50-AC224: Given a pending English image, When its original cover is hidde
   vi.stubGlobal('Image', Picture)
   vi.stubGlobal(
     'window',
-    Object.assign(new EventTarget(), { innerHeight: 100 }),
+    Object.assign(new EventTarget(), { innerHeight: 100, innerWidth: 100 }),
   )
   vi.stubGlobal('document', { documentElement: html })
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) =>
