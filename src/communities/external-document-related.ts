@@ -1,5 +1,5 @@
 import { localDeckIdentity } from './linked-deck-url'
-import type { CompactDeck } from '../site/compact-deck-page'
+import type { ShownDeck } from '../site/shown-slide'
 import { normalizedUrlOf } from '../links/normalize'
 import { listedSlidePath } from '../share/listed-source'
 import type { MeetingTalk } from './external-talk-store'
@@ -9,16 +9,16 @@ type RelatedListing = Pick<
   'id' | 'url' | 'title' | 'presenter' | 'linkedDeckId'
 >
 
-export function uniqueRelatedDocuments({
+export function uniqueRelatedDocuments<Deck extends ShownDeck>({
   native,
   rowsShown,
   linked,
   sourceKey,
   publicOrigin,
 }: {
-  native: readonly CompactDeck[]
+  native: readonly Deck[]
   rowsShown: readonly RelatedListing[]
-  linked: ReadonlyMap<string, CompactDeck>
+  linked: ReadonlyMap<string, Deck>
   sourceKey: string
   publicOrigin: string
 }) {

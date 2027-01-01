@@ -415,6 +415,12 @@ function learnLetters(link: HTMLAnchorElement) {
   void document.fonts.load(`700 20px ${face}`, speaker)
 }
 
+/** The link that a press goes by: the title under a cover leads on as that cover does. */
+const leading = (link: HTMLAnchorElement | null | undefined) =>
+  (link?.matches('.citation-title') &&
+    link.closest('li')?.querySelector<HTMLAnchorElement>('a.slide')) ||
+  link
+
 /** Whether a press asks for the page of the link here, and for nothing else. */
 const follows = (event: MouseEvent, link: HTMLAnchorElement) =>
   event.button === 0 &&
@@ -507,7 +513,7 @@ export function mountOpenSlides() {
       if (performance.now() - opening.since > PATIENCE_MS) giveUp()
       return
     }
-    const link = target?.closest<HTMLAnchorElement>('a[href]')
+    const link = leading(target?.closest<HTMLAnchorElement>('a[href]'))
     if (!link || link === passing || !follows(event, link)) return
     // As Enter does when it is held down.
     const again = link === opening?.link && opening.way !== 'back'

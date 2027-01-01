@@ -54,9 +54,7 @@ function cardTitle(
   element: HTMLElement,
   cover: CharacterData,
 ): Card['title'] | null {
-  const regular =
-    element.querySelector('.deck-name') ??
-    element.querySelector('.citation-title')
+  const regular = element.querySelector('.citation-title')
   if (regular) {
     const name = titleNode(regular)
     return name?.data === cover.data ? { kind: 'regular', name } : null
@@ -72,9 +70,7 @@ function register(element: HTMLElement): Card | null {
   const cover = titleNode(element.querySelector('.deck-cover-name'))
   const title = cover && cardTitle(element, cover)
   if (!handle || !slug || !cover || !title) return null
-  const link = element.querySelector('.deck-name')
-    ? null
-    : element.querySelector('a.citation-cover')
+  const link = element.querySelector('a.slide')
   return {
     element,
     citationCover:
@@ -177,7 +173,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   function placeNotice() {
     if (!viewerNotice) return
     const first = grid.querySelector<HTMLElement>(
-      '[data-reader-lists] .deck-grid',
+      '[data-reader-lists] .citation-list',
     )
     if (!first || !cards.size) {
       notice?.remove()
@@ -201,7 +197,7 @@ export function watchListTitleTranslation(grid: Element, options: Options) {
   function collect() {
     const selector = timeline
       ? '.timeline-card-body[data-translation-handle][data-translation-slug]'
-      : ':is(.deck-card, .citation-row)[data-translation-handle][data-translation-slug]'
+      : '.citation-row[data-translation-handle][data-translation-slug]'
     const scope = viewerNotice ? '[data-reader-lists] ' + selector : selector
     for (const element of grid.querySelectorAll<HTMLElement>(scope)) {
       if (alreadyChecked(element)) continue

@@ -73,32 +73,25 @@
   }
 }
 /* The beat goes through a list, one slide after the other, eight at a time. */
-:is(.poster-slides, .slide-list, .deck-rows, .deck-grid, .notices)
-  > :nth-child(8n + 2) {
+:is(.poster-slides, .slide-list, .deck-rows, .notices) > :nth-child(8n + 2) {
   --beat: 1;
 }
-:is(.poster-slides, .slide-list, .deck-rows, .deck-grid, .notices)
-  > :nth-child(8n + 3) {
+:is(.poster-slides, .slide-list, .deck-rows, .notices) > :nth-child(8n + 3) {
   --beat: 2;
 }
-:is(.poster-slides, .slide-list, .deck-rows, .deck-grid, .notices)
-  > :nth-child(8n + 4) {
+:is(.poster-slides, .slide-list, .deck-rows, .notices) > :nth-child(8n + 4) {
   --beat: 3;
 }
-:is(.poster-slides, .slide-list, .deck-rows, .deck-grid, .notices)
-  > :nth-child(8n + 5) {
+:is(.poster-slides, .slide-list, .deck-rows, .notices) > :nth-child(8n + 5) {
   --beat: 4;
 }
-:is(.poster-slides, .slide-list, .deck-rows, .deck-grid, .notices)
-  > :nth-child(8n + 6) {
+:is(.poster-slides, .slide-list, .deck-rows, .notices) > :nth-child(8n + 6) {
   --beat: 5;
 }
-:is(.poster-slides, .slide-list, .deck-rows, .deck-grid, .notices)
-  > :nth-child(8n + 7) {
+:is(.poster-slides, .slide-list, .deck-rows, .notices) > :nth-child(8n + 7) {
   --beat: 6;
 }
-:is(.poster-slides, .slide-list, .deck-rows, .deck-grid, .notices)
-  > :nth-child(8n + 8) {
+:is(.poster-slides, .slide-list, .deck-rows, .notices) > :nth-child(8n + 8) {
   --beat: 7;
 }
 

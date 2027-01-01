@@ -16,6 +16,7 @@ import {
 } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import { applyOperatorCommand } from '../publication/takedown-store'
+import { withoutBfMarks } from '../site/test-bf-marks'
 import {
   resetTables,
   seedDeck,
@@ -77,7 +78,7 @@ const open = (path: string, cookie = '', lang = 'ja') =>
 
 /** The share paths of the cards in a piece of a page, in order. */
 const cardLinks = (part: string) =>
-  [...part.matchAll(/<a class="card-title" href="([^"]+)"/g)].map(
+  [...part.matchAll(/<a class="citation-title" href="([^"]+)"/g)].map(
     (match) => match[1],
   )
 
@@ -144,15 +145,17 @@ test('F24-AC1, F24-AC2: Given slides whose HTML links to a page of another deck�
     '<h2 id="cited-by">このスライドを引用しているスライド</h2>',
   )
   expect(cardLinks(citedBy)).toEqual(['/@reader/answer'])
-  expect(citedBy).toContain(`src="/covers/${answer}.jpg"`)
-  expect(citedBy).toContain('<a href="/@reader">@reader</a>')
+  expect(citedBy).toContain(`src="/covers/small/480/${answer}.webp"`)
+  expect(withoutBfMarks(citedBy)).toContain(
+    '<a class="slide-by" href="/@reader">@reader</a>',
+  )
   expect(listOf(cited, 'cites')).toBe('')
   const cites = listOf(citing, 'cites') ?? ''
   expect(cites).toContain(
     '<h2 id="cites">このスライドが引用しているスライド</h2>',
   )
   expect(cardLinks(cites)).toEqual(['/@owner/talk'])
-  expect(cites).toContain(`src="/covers/${talk}.jpg"`)
+  expect(cites).toContain(`src="/covers/small/480/${talk}.webp"`)
   expect(listOf(citing, 'cited-by')).toBe('')
 })
 
@@ -329,8 +332,15 @@ test('F24-AC14, F03-AC45: Given decks on both sides of the citations, When the v
   )
   expect(page).not.toContain('data-mini')
   const lists = await followViewerLists(page, open)
-  expect(lists.match(/<img\s[^>]*data-cover/g)).toHaveLength(2)
-  expect(lists).toContain(`src="https://d-${reply}.content.example/og.png"`)
+  const covers = DomUtils.findAll(
+    (el) => el.attribs.class === 'deck-cover',
+    parseDocument(lists).children,
+  ).map((cover) => DomUtils.findOne(({ name }) => name === 'img', [cover]))
+  // The service makes each from the file that its deck names, or else its first page.
+  expect(covers.map((image) => image?.attribs.src)).toEqual([
+    `/covers/small/480/${reply}.webp`,
+    `/covers/small/480/${reply}.webp`,
+  ])
   const policy = response.headers.get('Content-Security-Policy') ?? ''
   expect(policy).toContain(
     `frame-src https://d-${talk}.content.example 'self';`,

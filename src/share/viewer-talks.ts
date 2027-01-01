@@ -103,7 +103,7 @@ export function toViewerTalks(
 ): ViewerTalks {
   const shown = new Set(
     [...citations.cites.shown, ...citations.citedBy.shown].map(
-      (card) => card.href,
+      (card) => card.slide.href,
     ),
   )
   const sections = planTalkSections(read, shown)

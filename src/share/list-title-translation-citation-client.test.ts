@@ -57,7 +57,7 @@ test.each([
       querySelector(selector: string) {
         if (selector === '.citation-title') return { childNodes: [title] }
         if (selector === '.deck-cover-name') return { childNodes: [cover] }
-        if (selector === 'a.citation-cover') return link
+        if (selector === 'a.slide') return link
         if (selector === '.citation-line') return line
         if (selector === '.deck-cover > img[data-cover]')
           return { hidden: false }

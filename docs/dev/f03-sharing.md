@@ -124,7 +124,7 @@ viewer、スライドの編集、スライドの管理、設定、トップは�
 
 スライドの編集の行は `<details name>` で、ブラウザーが 1 つだけ開いておく。どの行を開いて出すかは、URL の `item`(`src/decks/edit-items.ts`)で決まる。フォームのあとの行き先と、AI エージェントに返す URL は、`itemPath` で作る。
 
-viewer の共有 URL と埋め込みコードのコピーは `ViewerShareMenu`(`components/ViewerShareMenu.tsx`)、設定の MCP URL のコピーは `CopyField`(`components/CopyField.tsx`) が扱う。アップロード、スライドの管理、差し替えのドロップ枠は `DropZone`(`components/DropZone.tsx`) を共有する。表紙のカードは `DeckCard`(`components/DeckCard.tsx`)、日付の書式は `dayFormats`(`src/share/dates.ts`)、メニューは `<details data-menu>`(`public/share.js` が 1 か所で開閉を扱う)である。
+viewer の共有 URL と埋め込みコードのコピーは `ViewerShareMenu`(`components/ViewerShareMenu.tsx`)、設定の MCP URL のコピーは `CopyField`(`components/CopyField.tsx`) が扱う。アップロード、スライドの管理、差し替えのドロップ枠は `DropZone`(`components/DropZone.tsx`) を共有する。スライドの一覧のカードは `SlideCard`(`components/SlideCard.tsx`)、日付の書式は `dayFormats`(`src/share/dates.ts`)、メニューは `<details data-menu>`(`public/share.js` が 1 か所で開閉を扱う)である。
 
 スライドの管理の一覧と、スライドの編集の題名・表紙は、作者のスライドを `listOwnDecks`(`src/decks/own-decks-store.ts`)で読む。
 

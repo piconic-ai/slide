@@ -25,7 +25,7 @@ const { db, seedSlides, withReader } = await readingTranslationTests(
   process.env.BROWSER,
 )
 const orm = drizzle(db)
-const cards = '[data-reader-lists] .deck-card'
+const cards = '[data-reader-lists] .citation-row'
 const notice = '[data-reader-lists] [data-viewer-translation]'
 const reply = { handle: 'owner', slug: 'reply', page: 0 }
 const titles = ['Reply', 'Reply', 'Stopped', 'Sky', 'Sea']
@@ -57,7 +57,7 @@ const pairs = (page: Page) =>
     .locator(cards)
     .evaluateAll((rows) =>
       rows.map((row) => [
-        row.querySelector('.deck-name')?.textContent,
+        row.querySelector('.citation-title')?.textContent,
         row.querySelector('.deck-cover-name')?.textContent,
       ]),
     )
@@ -171,7 +171,9 @@ for (const width of [390, 1280]) {
       await stylesApplied(page)
       const { html } = await (await response).json()
       expect(html.match(/data-translation-slug/g)).toHaveLength(4)
-      expect(html).not.toContain('訳 ')
+      // Only for the way to its page it may say how a slide is called there.
+      expect(html.replace(/<[^>]*>/g, '')).not.toContain('訳 ')
+      expect(html).not.toContain('aria-label="訳 ')
       expect(html).toContain('Reply')
       await page.locator(notice).waitFor({ state: 'attached' })
       await page.clock.runFor(1)
@@ -185,7 +187,8 @@ for (const width of [390, 1280]) {
       const button = row.getByRole('button', { name: '原文を表示' })
       expect(await button.count()).toBe(0)
       const names = page.locator(
-        cards + '[data-translation-slug] :is(.deck-name, .deck-cover-name)',
+        cards +
+          '[data-translation-slug] :is(.citation-title, .deck-cover-name)',
       )
       expect(await opacities(names)).toEqual(Array(8).fill('1'))
       await page.clock.resume()
@@ -194,9 +197,14 @@ for (const width of [390, 1280]) {
       await button.waitFor()
       expect(await pairs(page)).toEqual(expected(translated))
       expect(await positions(page)).toEqual(before)
+      // A phone asks for the covers alone that its rows show.
       await expect
-        .poll(() => page.locator(cards + ' img[data-cover][hidden]').count())
-        .toBe(titles.length)
+        .poll(() =>
+          page
+            .locator(cards + ' .deck-cover > img[data-cover][hidden]')
+            .count(),
+        )
+        .toBe(width > 760 ? titles.length : 3)
       const { root: main } = translationMark(page)
       expect(await main.count()).toBe(1)
       expect(await main.isVisible()).toBe(false)
@@ -255,7 +263,8 @@ test('F50-AC136 F50-AC292: Given eight citations in a short window, When the pag
   await saveCitations(db, deck.id, cites)
 
   await withReader('start', async (page, model, posts) => {
-    await page.setViewportSize({ width: 390, height: 300 })
+    // A phone has each list in one row, which is near as a whole.
+    await page.setViewportSize({ width: 800, height: 300 })
     await stopClock(page)
     await page.goto(TEST_ORIGIN + '/@owner/eight?lang=en')
     await stylesApplied(page)
@@ -263,7 +272,7 @@ test('F50-AC136 F50-AC292: Given eight citations in a short window, When the pag
     await page
       .locator('.viewer-lists-anchor')
       .evaluate((anchor) => anchor.scrollIntoView())
-    const rows = page.locator('.slide-lists .deck-card')
+    const rows = page.locator('.slide-lists .citation-row')
     await expect.poll(() => rows.count()).toBe(8)
     await page.clock.runFor(1)
     const last = rows.last()
@@ -293,7 +302,7 @@ test('F50-AC136 F50-AC292: Given eight citations in a short window, When the pag
         return requested()
       })
       .toContain(slug)
-    const names = last.locator('.deck-name, .deck-cover-name')
+    const names = last.locator('.citation-title, .deck-cover-name')
     expect((await pairs(page)).at(-1)).toEqual(own)
     expect(await opacities(names)).toEqual(['1', '1'])
     model.open()

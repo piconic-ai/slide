@@ -110,6 +110,52 @@ export const slideListStyle = html`<style>
       margin-left: 35px;
     }
   }
+  /*
+   * Slides that quote others, or are quoted: what joins them stands under each cover.
+   * It may be of any length, so these covers hang from one line, and a name that is
+   * longer than its cover is cut short.
+   */
+  .slide-list.citation-list {
+    align-items: start;
+  }
+  .citation-list > li > .slide-line > .slide-by {
+    display: block;
+    overflow: hidden;
+    padding-top: calc(39px - 1.3em);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* Over the disc that looks out from the corner of the cover. */
+  .citation-note {
+    position: relative;
+    z-index: 2;
+    margin-top: 12px;
+  }
+  .citation-title {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    color: inherit;
+    font: 700 var(--text-body) / 1.5 var(--font-head);
+    overflow-wrap: anywhere;
+    text-decoration: none;
+  }
+  /* As high in any language: nothing moves as it is translated. */
+  .citation-row[data-translation-slug] .citation-title {
+    height: 3em;
+  }
+  .citation-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 14px;
+    margin: 4px 0 0;
+    color: var(--muted-foreground);
+    font-size: var(--text-note);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
   /* Three dots alone, that end near the edge of the cover. */
   .slide-line > .more-menu {
     margin: 0 -9px 0 auto;

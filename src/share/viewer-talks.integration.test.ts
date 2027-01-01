@@ -8,6 +8,7 @@ import {
   viewerSameCommunityFrame,
   viewerSameEventFrame,
 } from './viewer-recommendations-frame'
+import { listedDeck } from '../site/listed-slide'
 import {
   NO_TALKS,
   planTalkSections,
@@ -235,15 +236,7 @@ describe('the sections', () => {
       {
         cites: {
           shown: [
-            {
-              name: 'o0',
-              href: '/@owner/o0',
-              handle: 'owner',
-              authorHref: '/@owner',
-              publishedAt: 1,
-              coverUrl: null,
-              citedBy: 0,
-            },
+            { slide: listedDeck(talk('o0')), publishedAt: 1, citedBy: 0 },
           ],
           more: 0,
         },

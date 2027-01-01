@@ -81,7 +81,7 @@ async function citedBy(path = '/@owner/talk', cookie = '') {
     /<div data-reader-lists="cited-by">([\s\S]*?)<\/div>\s*(?:<div (?:class="posters" )?data-reader-lists|(?:<\/div>\s*)?<\/main>)/.exec(
       page,
     )?.[1] ?? ''
-  return [...part.matchAll(/<a class="card-title" href="([^"]+)"/g)].map(
+  return [...part.matchAll(/<a class="citation-title" href="([^"]+)"/g)].map(
     (match) => match[1],
   )
 }
@@ -193,7 +193,7 @@ async function cites(path = '/@reader/reply', cookie = '') {
       page,
     )?.[1] ?? ''
   return {
-    cards: [...part.matchAll(/<a class="card-title" href="([^"]+)"/g)].map(
+    cards: [...part.matchAll(/<a class="citation-title" href="([^"]+)"/g)].map(
       (match) => match[1],
     ),
     more: /ほか (\d+) 件/.exec(part)?.[1] ?? null,

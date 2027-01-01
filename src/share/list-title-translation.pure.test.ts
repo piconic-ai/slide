@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { deckSlugSchema } from '../decks/deck-id'
 import { maxBodyBytes } from '../translations/receive-caps'
+import { listedDeck } from '../site/listed-slide'
 import { handleSchema } from './handle'
 import {
   allowedCommunityTitles,
@@ -16,6 +17,20 @@ import {
 const caps = { maxSentences: 2, maxSentenceChars: 4, maxTotalChars: 6 }
 const item = { handle: 'alice', slug: 'intro', title: '入門' }
 const deck = { ...item, deploymentId: 'live' }
+/** What is read of a slide on one side of a citation. */
+const sourceOf = (slug: string, title: string, deploymentId: string) => ({
+  deckId: slug,
+  handle: handleSchema.parse('alice'),
+  authorName: null,
+  avatarUrl: '/avatars/1?v=g',
+  slug: deckSlugSchema.parse(slug),
+  title,
+  deploymentId,
+  coverPath: null,
+  firstEventId: null,
+  colours: null,
+  at: 1,
+})
 
 test('F50-AC267: Given a repeated deployment ID and a null title, When collecting candidates, Then the ID appears once and the null title is skipped', () => {
   const cards = Array.from({ length: 22 }, (_, i) => ({
@@ -35,25 +50,15 @@ test('F50-AC267: Given a repeated deployment ID and a null title, When collectin
 test.each([true, false])(
   'F50-AC267, F50-AC157, F50-AC294: Given isTranslating=%s and distinct cards on both sides, When marking allowed titles, Then each card stays on its side without its source',
   (isTranslating) => {
+    const source = (slug: string) => sourceOf(slug, slug, 'id-' + slug)
     const card = (slug: string) => ({
-      name: slug,
-      href: '/@alice/' + slug,
-      handle: 'alice',
-      authorHref: '/@alice',
+      slide: listedDeck(source(slug)),
       publishedAt: 1,
-      coverUrl: null,
       citedBy: 0,
     })
     const sourced = (slug: string) => ({
       ...card(slug),
-      source: {
-        handle: handleSchema.parse('alice'),
-        slug: deckSlugSchema.parse(slug),
-        title: slug,
-        deploymentId: 'id-' + slug,
-        coverPath: null,
-        at: 1,
-      },
+      source: source(slug),
     })
     const cards = {
       cites: { shown: [sourced('out')], more: 2 },
@@ -95,21 +100,12 @@ test.each([true, false])(
 test.each(['cites', 'cited-by'])(
   'F50-AC294: Given %s is the first nonempty side and only the last card is allowed, When translation is enabled, Then the first side reserves the notice',
   (first) => {
+    const source = sourceOf('intro', '入門', 'live')
     const card = {
-      name: '入門',
-      href: '/@alice/intro',
-      handle: 'alice',
-      authorHref: '/@alice',
+      slide: listedDeck(source),
       publishedAt: 1,
-      coverUrl: null,
       citedBy: 0,
-      source: {
-        ...deck,
-        handle: handleSchema.parse('alice'),
-        slug: deckSlugSchema.parse('intro'),
-        coverPath: null,
-        at: 1,
-      },
+      source,
     }
     const other = { ...card, source: { ...card.source, deploymentId: 'other' } }
     const cards = {

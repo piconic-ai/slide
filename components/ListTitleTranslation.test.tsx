@@ -49,9 +49,7 @@ function checkViewer(notice: object | null) {
     const link = { focus: () => events.push('focus') }
     const grid = Object.assign(new EventTarget(), {
       querySelector: (selector: string) =>
-        selector === '[data-reader-lists] .deck-card a.card-title'
-          ? link
-          : null,
+        selector === '[data-reader-lists] .citation-row a.slide' ? link : null,
     })
     grid.addEventListener(TRANSLATION_ORIGINAL_EVENT, () =>
       events.push('viewer'),
@@ -91,7 +89,7 @@ test('F50-AC269 F50-AC162: Given a viewer list, When Show original is pressed, T
   checkViewer({})
 })
 
-test.each([...PANELS, '.deck-grid', '.citation-list', 'compact', null])(
+test.each([...PANELS, '.citation-list', null])(
   'F50-AC303: Given a sibling of type %s, When the hidden marker mounts, Then it watches only a supported open list, for the page it is on',
   (list) => {
     const { tree, dispose } = createRoot((dispose) => ({
@@ -103,14 +101,7 @@ test.each([...PANELS, '.deck-grid', '.citation-list', 'compact', null])(
       expect(tree.tag).toBe('span')
       expect(tree.props.hidden).toBe(true)
       const page = new EventTarget()
-      const grid = {
-        matches: named(list),
-        querySelector: (selector: string) =>
-          list === 'compact' &&
-          selector === '.deck-card a.card-cover.compact-slide'
-            ? {}
-            : null,
-      }
+      const grid = { matches: named(list) }
       tree.props.ref({
         closest: (selector: string) => (selector === '.page' ? page : null),
         nextElementSibling: isPanel(list) ? { matches: named(list) } : grid,

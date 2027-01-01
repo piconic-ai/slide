@@ -114,13 +114,15 @@ async function expectRecommendations(
       ).exec(page)?.[1] ?? ''
     const cards = [
       ...withoutBfMarks(list).matchAll(
-        /<a class="card-title" href="([^"]+)">[\s\S]*?<img\s[^>]*src="([^"]+)"/g,
+        /<a class="[^"]* slide"[^>]* href="([^"]+)"[\s\S]*?<img\s[^>]*src="([^"]+)"/g,
       ),
     ]
     expect(cards.map((card) => card[1])).toEqual(links)
     // Each card shows the cover of the version readers see.
     for (const [, link, cover] of cards)
-      expect(cover).toBe(`/covers/${deploymentsByLink.get(link)}.jpg`)
+      expect(cover).toBe(
+        `/covers/small/480/${deploymentsByLink.get(link)}.webp`,
+      )
     expect(
       /<p class="citations-more">\s*ほか (\d+) 件\s*<\/p>/.exec(list)?.[1] ??
         '0',
