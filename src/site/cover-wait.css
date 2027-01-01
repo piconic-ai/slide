@@ -1,41 +1,22 @@
 /*
- * A slide whose cover is on its way (F03-AC292). Where it will be, the mark of the
- * service beats, small and grey: two discs, and between them the slide that nobody
- * drew. When the cover is there, the discs take the colours of the slide and all of
- * it comes forward, until the sheet between them, which is the cover, is as large as
- * its place. The script says when (src/site/cover-fallback-client.ts); a cover that
- * is there within 0.3s is shown at once.
+ * A slide whose cover is on its way (F03-AC303). Its place is white for 0.3s, in which
+ * most covers come; then it is a pale sheet that breathes quietly. As soon as all of
+ * the cover is there it comes over the sheet. The script says when
+ * (src/site/cover-fallback-client.ts).
  *
- * Only `transform` and `opacity` move, so that many slides can do it together.
+ * Only `opacity` changes, so that many slides can do it together.
  */
 [data-hold-name] {
   background: var(--card);
 }
-/* The mark at the size it has in the end: a sheet as large as the slide, and on two
-   of its corners a disc with the height of the slide as its radius. */
 [data-hold-name]::before {
   content: '';
   position: absolute;
-  inset: -100% -56.25%;
-  background:
-    linear-gradient(var(--card) 0 0) center / 47.06% 33.34%,
-    radial-gradient(
-        closest-side,
-        var(--mark-colour, var(--waiting)) 99.6%,
-        transparent
-      )
-      0 0 / 52.94% 66.67%,
-    radial-gradient(
-        closest-side,
-        var(--mark-colour, var(--waiting)) 99.6%,
-        transparent
-      )
-      100% 100% / 52.94% 66.67%;
-  background-repeat: no-repeat;
+  inset: 0;
+  background: var(--waiting);
   opacity: 0;
-  transform: scale(0.11);
   pointer-events: none;
-  animation: cover-waits 9.7s 0.3s;
+  animation: cover-waits 9.6s 0.3s;
 }
 @keyframes cover-waits {
   from,
@@ -43,65 +24,28 @@
     opacity: 1;
   }
 }
-@keyframes cover-beats {
-  0% {
-    transform: scale(0.1);
-    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+@keyframes cover-breathes {
+  from,
+  to {
+    opacity: 0.35;
   }
-  12% {
-    transform: scale(0.138);
-    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
-  }
-  25% {
-    transform: scale(0.108);
-    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
-  }
-  36% {
-    transform: scale(0.126);
-    animation-timing-function: cubic-bezier(0.4, 0, 0.5, 1);
-  }
-  58%,
-  100% {
-    transform: scale(0.1);
+  50% {
+    opacity: 1;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-hold-name]::before {
-    animation:
-      cover-waits 9.7s 0.3s,
-      cover-beats 1.3s calc(0.3s + var(--beat, 0) * 45ms) infinite;
+    animation: cover-breathes 1.6s 0.3s ease-in-out 6;
   }
 }
-/* The beat goes through a list, one slide after the other, eight at a time. */
-:is(.poster-slides, .slide-list, .deck-rows, .notices) > :nth-child(8n + 2) {
-  --beat: 1;
-}
-:is(.poster-slides, .slide-list, .deck-rows, .notices) > :nth-child(8n + 3) {
-  --beat: 2;
-}
-:is(.poster-slides, .slide-list, .deck-rows, .notices) > :nth-child(8n + 4) {
-  --beat: 3;
-}
-:is(.poster-slides, .slide-list, .deck-rows, .notices) > :nth-child(8n + 5) {
-  --beat: 4;
-}
-:is(.poster-slides, .slide-list, .deck-rows, .notices) > :nth-child(8n + 6) {
-  --beat: 5;
-}
-:is(.poster-slides, .slide-list, .deck-rows, .notices) > :nth-child(8n + 7) {
-  --beat: 6;
-}
-:is(.poster-slides, .slide-list, .deck-rows, .notices) > :nth-child(8n + 8) {
-  --beat: 7;
-}
 
-/* With the script there, the mark waits as long as it takes, and a cover is not
+/* With the script there, the sheet waits as long as it takes, and a cover is not
    shown before all of it has come. */
 :root[data-covers] [data-hold-name]::before {
   animation-iteration-count: infinite;
 }
 :root[data-covers]
-  [data-hold-name]:not([data-loaded], [data-landing])
+  [data-hold-name]:not([data-loaded], [data-coming])
   > img[data-cover] {
   opacity: 0;
 }
@@ -121,21 +65,13 @@
   }
 }
 
-/* There: it comes forward. */
-[data-hold-name][data-landing]::before {
-  --mark-colour: var(--slide-colour, var(--waiting));
-  opacity: 1;
+/* There: it comes over the sheet. */
+[data-hold-name][data-coming] > img[data-cover] {
+  animation: cover-comes 0.2s ease-out both;
 }
-:root [data-hold-name][data-landing]::before,
-[data-hold-name][data-landing] > img[data-cover] {
-  animation: cover-lands var(--landing-time) var(--landing) both;
-}
-@keyframes cover-lands {
+@keyframes cover-comes {
   from {
-    transform: scale(0.11);
-  }
-  to {
-    transform: none;
+    opacity: 0;
   }
 }
 /* There and at rest, or failed: a name is black on white, or white on the black of

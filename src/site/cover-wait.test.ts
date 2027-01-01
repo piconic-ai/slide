@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from 'vitest'
 
-test('F03-AC292: Given the styles of a slide that waits for its cover, When they are read, Then nothing moves but by transform and opacity, and nothing beats for who wants no motion', async () => {
+test('F03-AC303: Given the styles of a slide that waits for its cover, When they are read, Then nothing changes but how much is seen of it, and nothing breathes for who wants no motion', async () => {
   const css = await readFile(
     new URL('./cover-wait.css', import.meta.url),
     'utf8',
@@ -9,20 +9,16 @@ test('F03-AC292: Given the styles of a slide that waits for its cover, When they
   const moving = [...css.matchAll(/@keyframes ([\w-]+) \{([\s\S]*?)\n\}/g)]
   expect(moving.map(([, name]) => name)).toEqual([
     'cover-waits',
-    'cover-beats',
+    'cover-breathes',
     'cover-names',
-    'cover-lands',
+    'cover-comes',
   ])
   for (const [, name, frames] of moving)
     for (const [, property] of frames!.matchAll(/^\s*([\w-]+):/gm))
-      expect(property).toMatch(
-        name === 'cover-names'
-          ? /^color$/
-          : /^(transform|opacity|animation-timing-function)$/,
-      )
-  const beats = [...css.matchAll(/cover-beats 1\.3s/g)]
-  expect(beats).toHaveLength(1)
-  expect(css.slice(0, beats[0]!.index)).toMatch(
-    /@media \(prefers-reduced-motion: no-preference\) \{\s*\[data-hold-name\]::before \{\s*animation:\s*cover-waits 9\.7s 0\.3s,\s*$/,
+      expect(property).toBe(name === 'cover-names' ? 'color' : 'opacity')
+  const breathes = [...css.matchAll(/cover-breathes 1\.6s/g)]
+  expect(breathes).toHaveLength(1)
+  expect(css.slice(0, breathes[0]!.index)).toMatch(
+    /@media \(prefers-reduced-motion: no-preference\) \{\s*\[data-hold-name\]::before \{\s*animation: $/,
   )
 })

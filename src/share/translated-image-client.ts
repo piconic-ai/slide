@@ -89,7 +89,7 @@ function loaded(image: HTMLImageElement) {
 }
 
 /**
- * Whether a cover has not come to rest: its slide comes forward with it first
+ * Whether a cover is still on its way, or coming over the sheet that waited for it
  * (src/site/cover-wait.css). Nobody says so where that script is not there.
  */
 const isComing = ({ parentElement: holder }: HTMLImageElement) =>
