@@ -42,7 +42,7 @@ export const gatheringWords = (html: string) => {
   return page && wordsOf(page)
 }
 
-/** The slides of the list of a gathering, in order (F45-AC53, F45-AC58). */
+/** The slides of the list of a gathering, in order (F45-AC53, F45-AC66). */
 export function gatheringSlides(html: string) {
   const { children } = parseDocument(html)
   const list = DomUtils.findOne(hasClass('slide-list'), children)

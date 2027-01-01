@@ -639,7 +639,9 @@ describe("a community's page", () => {
     expect(cards).toHaveLength(9)
     for (const [i, card] of cards.entries()) {
       const title = i === 0 ? 'Two' : `One ${8 - i}`
-      const link = DomUtils.getElementsByTagName('a', card)[0]!
+      const link = DomUtils.getElementsByTagName('a', card).find(
+        ({ attribs }) => attribs.class?.split(' ').includes('slide'),
+      )!
       expect([DomUtils.textContent(link), link.attribs['aria-label']]).toEqual([
         title,
         title,

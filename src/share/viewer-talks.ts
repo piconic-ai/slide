@@ -1,7 +1,7 @@
 import type { DeckSlug } from '../decks/deck-id'
 import { coloursOf, type SlideColours } from '../decks/slide-colours'
 import { eventNameOf } from '../links/link-heading'
-import { coverAuthorOf, type ShownSlide } from '../site/shown-slide'
+import { coverAuthorOf, type ShownSlide, speakerOf } from '../site/shown-slide'
 import type { Handle } from './handle'
 import { sharePath } from './path'
 import type { ViewerCitations } from './viewer-citations'
@@ -109,7 +109,7 @@ export function toViewerTalks(
   const sections = planTalkSections(read, shown)
   const slide = (talk: Talk): ShownSlide => ({
     title: talk.title ?? talk.slug,
-    speaker: talk.authorName ?? `@${talk.handle}`,
+    speaker: speakerOf(talk),
     author: coverAuthorOf(talk.authorName || talk.handle, talk.avatarUrl),
     event:
       read && read.event.id === talk.firstEventId

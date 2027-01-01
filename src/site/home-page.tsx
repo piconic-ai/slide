@@ -71,7 +71,7 @@ const ONE_OF_EACH: HomeContent = {
 }
 
 /**
- * The top page is the gatherings and their slides (F44-AC37); it says nothing of
+ * The top page is the gatherings and their slides (F44-AC62); it says nothing of
  * itself. A file can be dropped anywhere on it (F22-AC60).
  */
 const homePage = (lang: Lang) => (

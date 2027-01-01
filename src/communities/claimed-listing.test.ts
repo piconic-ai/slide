@@ -125,7 +125,7 @@ test('F47-AC20, F47-AC22, F47-AC45: Given a gathering, event and community tab l
     expect(keynotes, at).toEqual([
       expect.objectContaining({
         cover: null,
-        by: { name: 'bob', href: '/@bob' },
+        by: { name: '@bob', href: '/@bob' },
       }),
     ])
   }

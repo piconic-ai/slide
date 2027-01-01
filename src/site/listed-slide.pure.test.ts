@@ -29,11 +29,11 @@ test('F45-AC53: Given a slide of here, When a list shows it, Then it has its cov
 })
 
 test.each([
-  ['no name', { authorName: null }, { under: { name: 'mio', href: '/@mio' } }],
+  ['no name', { authorName: null }, { under: { name: '@mio', href: '/@mio' } }],
   [
     'an empty name',
     { authorName: '' },
-    { under: { name: 'mio', href: '/@mio' } },
+    { under: { name: '@mio', href: '/@mio' } },
   ],
   ['no title', { title: null }, { title: 'vinyl' }],
   ['a cover of its own', { coverPath: 'og.png' }, { ownCover: true }],
@@ -71,7 +71,7 @@ test.each([
   ['somebody', 'いずみ', { name: 'いずみ', href: null }],
   ['nobody', '', null],
 ])(
-  'F45-AC53, F46-AC47: Given a slide a community listed that names %s, When a list shows it, Then the name leads nowhere, and is left out when there is none',
+  'F45-AC53, F46-AC61: Given a slide a community listed that names %s, When a list shows it, Then the name leads nowhere, and is left out when there is none',
   (_, presenter, under) => {
     expect(
       listedTalk({
@@ -92,7 +92,7 @@ test.each([
 )
 
 test.each([true, false])(
-  'F21-AC71, F53-AC21: Given a slide on the page of its author, When it was presented at a gathering, its first: %s, Then that is named under it, and nothing is otherwise, and its cover carries the first alone',
+  'F21-AC74, F53-AC21: Given a slide on the page of its author, When it was presented at a gathering, its first: %s, Then that is named under it, and nothing is otherwise, and its cover carries the first alone',
   (isFirst) => {
     const at = {
       url: 'https://connpass.com/event/12/',
@@ -111,7 +111,7 @@ test.each([true, false])(
 test('F53-AC21: Given an author with a name of their own, one without, and a talk from elsewhere by nobody known, When a list has their slides, Then each speaker is named as the page of the slide names them', () => {
   expect(listedDeck(hosted).speaker).toBe('みお')
   expect(listedDeck({ ...hosted, authorName: null }).speaker).toBe('@mio')
-  expect(listedDeck({ ...hosted, authorName: '' }).speaker).toBe('')
+  expect(listedDeck({ ...hosted, authorName: '' }).speaker).toBe('@mio')
   expect(
     listedTalk({
       id: 7,

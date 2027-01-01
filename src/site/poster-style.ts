@@ -113,7 +113,8 @@ export const posterStyle = html`<style>
      stands here. The link stays, and with it the focus. */
   .slide[data-away] > *,
   .slide[data-away]::before,
-  .slide[data-away]::after {
+  .slide[data-away]::after,
+  .slide-line:has(+ .slide[data-away] > .cover-author) > .slide-by {
     visibility: hidden;
   }
   /* The two discs as the mark of a slide, before the words that say who can open
@@ -174,13 +175,18 @@ export const posterStyle = html`<style>
   .slide-face > img[hidden] {
     display: none;
   }
-  /* Whose slide it is: their face on the lower right corner, as the "+" stands on
-     the faces of the newest people (F03-AC299). */
+  /*
+   * Whose slide it is: their face, whose middle is the upper left corner of the cover,
+   * as the corners of the slide in the logo are the middles of its discs (F03-AC301).
+   * In a list with faces a cover stands in by half of one, so that the faces begin
+   * where the names over the list do.
+   */
   .cover-author {
     --ring: 2.5px;
     position: absolute;
-    right: -3px;
-    bottom: -3px;
+    left: 0;
+    top: 0;
+    translate: -50% -50%;
     box-sizing: border-box;
     width: clamp(20px, 12px + 10%, 52px);
     aspect-ratio: 1;
@@ -450,6 +456,40 @@ export const posterStyle = html`<style>
       --most: 110px;
     }
   }
+  /* Half a face, by the width of the cover and of the face beside it. */
+  :is(.poster-slides, .slide-list):has(.cover-author) > li {
+    --face-out: clamp(10px, (6px + 5%) / 1.05, 26px);
+    padding-left: var(--face-out);
+  }
+  .poster-slides:has(.cover-author) > li {
+    padding-top: var(--face-out);
+  }
+  /*
+   * The covers of two posters side by side begin at one height (F44-AC40), though
+   * covers of different sizes have different faces over them. The room over the first
+   * ones and half a face make 22px, which no face in half of the page needs more than:
+   * here it is worked out from the width of all the covers of a row.
+   */
+  @media (min-width: 761px) {
+    :is(.poster:not(:first-child), .posters-even > .poster) > .poster-slides {
+      padding-top: 22px;
+    }
+    :is(.poster:not(:first-child), .posters-even > .poster)
+      > .poster-slides:has(.cover-author) {
+      padding-top: calc(
+        22px -
+          clamp(
+            10px,
+            (6px + (5% - 0.3px * (var(--half) - 1)) / var(--half)) / 1.05,
+            22px
+          )
+      );
+    }
+  }
+  /* Who spoke is written beside the face in the row of a phone alone. */
+  .cover-name {
+    display: none;
+  }
   .poster-slides {
     display: grid;
     grid-template-columns: repeat(var(--half), minmax(0, 1fr));
@@ -485,11 +525,15 @@ export const posterStyle = html`<style>
     ul.slide-row {
       --beside: 18px;
       --discs: 70px;
+      /* Over the names too, which take a part of that room. */
+      --over: calc(var(--discs) - 26px);
       display: flex;
-      align-items: start;
+      /* A name of several lines goes upwards here too. */
+      align-items: end;
       gap: 16px;
-      margin: calc(-1 * var(--discs)) calc(-1 * var(--beside));
-      padding: var(--discs) var(--beside);
+      margin: calc(-1 * var(--over)) calc(-1 * var(--beside))
+        calc(-1 * var(--discs));
+      padding: var(--over) var(--beside) var(--discs);
       overflow: auto hidden;
       overscroll-behavior-x: contain;
       scroll-padding-inline: var(--beside);
@@ -505,6 +549,39 @@ export const posterStyle = html`<style>
     /* It ends where the names do, whether or not its disc reaches on. */
     .slide-row > :last-child {
       scroll-snap-align: end;
+    }
+    ul.slide-row:not(:has(.cover-author)) {
+      --over: var(--discs);
+    }
+    /* The face is as large as on the page of the slide. */
+    .cover-author {
+      --ring: 3.5px;
+      width: 52px;
+    }
+    :is(.poster-slides, .slide-list):has(.cover-author) > li {
+      --face-out: 26px;
+    }
+    .poster-slides:has(.cover-author) > li {
+      padding-top: 0;
+    }
+    /* The name has a row of its own over the cover, and is pressed as the cover is. */
+    .poster-slides .slide {
+      display: grid;
+      grid-template: auto auto / minmax(0, 1fr);
+    }
+    .poster-slides .slide > .cover-name {
+      display: block;
+      grid-row: 1;
+      box-sizing: border-box;
+      min-height: 26px;
+      padding: 0 0 4px 35px;
+      font: 700 var(--text-label) / 1.3 var(--font-head);
+      overflow-wrap: anywhere;
+    }
+    .poster-slides .slide > :not(.cover-name),
+    .poster-slides .slide::before,
+    .poster-slides .slide::after {
+      grid-row: 2;
     }
   }
 </style>`

@@ -318,7 +318,7 @@ F50-AC285〜F50-AC287。`readKeptTranslations`(`src/translations/kept-store.ts`)
 
 ## プロフィールの一覧の題名を訳す設計
 
-PR3b はプロフィールのスライドタブで、サーバーが描画する 1 作者の一覧だけを扱う(F50-AC134〜AC137、AC292、AC303)。引用、集まりの題名の例、動的な追加、複数作者の一覧は含めない。2026-12-27 に、この一覧は表紙と集まりの名前だけになった(`SlideCard`。F21-AC71)。通常の題名はないので、訳すのは、表紙がないか読めず、題名が表紙に出ているときである(PR3d と同じ)。
+PR3b はプロフィールのスライドタブで、サーバーが描画する 1 作者の一覧だけを扱う(F50-AC134〜AC137、AC292、AC303)。引用、集まりの題名の例、動的な追加、複数作者の一覧は含めない。2026-12-27 に、この一覧は表紙と集まりの名前だけになった(`SlideCard`。F21-AC74)。通常の題名はないので、訳すのは、表紙がないか読めず、題名が表紙に出ているときである(PR3d と同じ)。
 
 - **対象印**　`showProfile` は `parseTranslationLimits` と作者ごとに 1 回の `readTranslationAllowed` で有効な上限を決める。`listProfileDecks` が `readyListedVersion` で公開版を照合済みなので、外部資料(`deploymentId === null`)を除く。`profile-page.tsx` は `deckName()` で slug を補う前の原題を `viewerTextRequest` に渡す。正規化前後の量と `worthAsking` の文字種の判定を通り、単独で送れるカードだけ、`SlideCard` の `<li>` に handle と slug の印を付ける。HTML には原文を残す。
 - **原文**　題名は隠さず、訳が届くまで原文を見せる(F50-AC292)。

@@ -482,7 +482,7 @@ test('F24-AC22: Given the cited deck has no title, When the cited list is opened
   )
 })
 
-test('F21-AC71: Given Bob’s deck cites Alice’s, When her profile is opened, Then only the tab says how many, and no cover does', async () => {
+test('F21-AC74: Given Bob’s deck cites Alice’s, When her profile is opened, Then only the tab says how many, and no cover does', async () => {
   await cite('reply', 'alice', 'keynote')
   const page = await (await get('/@alice')).text()
   expect(page).toContain('href="/@alice/keynote"')
