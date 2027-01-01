@@ -579,8 +579,9 @@ test('F53-AC5, F53-AC6: Given a gathering on the top page, When the reader goes 
   await page.goBack()
   // Back at its place, and nothing of the motion is left.
   expect(await atRest(onPoster)).toEqual(first)
-  expect(first.over).toBe('auto')
-  expect(second.over).toBe('auto')
+  // Over the discs of its slides, as its style has it, and no more than that.
+  expect(first.over).toBe('2')
+  expect(second.over).toBe('2')
   // Its letters set out as large as they were, from where they were.
   const starts = await begun.jsonValue()
   expect(starts).toHaveLength(2)
@@ -621,7 +622,7 @@ test('F44-AC13: Given every slide of the page on the screen, When the reader ask
   await context.close()
 })
 
-test('F44-AC59, F52-AC5: Given a poster, When a cover is pointed at or reached by the keyboard, Then two discs in the colour of that slide alone look out from its corners, and nothing changes its size or place', async () => {
+test('F44-AC59, F52-AC17: Given a poster, When a cover is pointed at or reached by the keyboard, Then two discs in the colour of that slide alone look out from its corners, and nothing changes its size or place', async () => {
   await gathering('会', 4, 100)
   const { page } = await openPage(browser, env, '/')
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -630,17 +631,24 @@ test('F44-AC59, F52-AC5: Given a poster, When a cover is pointed at or reached b
     slides.evaluateAll((all) =>
       all.map((slide) => {
         const { left, top, width, height } = slide.getBoundingClientRect()
-        const shown = ['::before', '::after'].map((disc) => {
-          const { scale, backgroundColor } = getComputedStyle(slide, disc)
-          return scale === '0' ? null : backgroundColor
-        })
-        return { box: [left, top, width, height], shown }
+        const discs = ['::before', '::after'].map((disc) =>
+          getComputedStyle(slide, disc),
+        )
+        return {
+          box: [left, top, width, height],
+          shown: discs.map(({ scale, backgroundColor }) =>
+            scale === '0' ? null : backgroundColor,
+          ),
+          radii: discs.map((disc) => Number.parseFloat(disc.width) / 2 / width),
+        }
       }),
     )
   const still = await look()
   expect(still.every(({ shown }) => shown.every((disc) => disc === null))).toBe(
     true,
   )
+  for (const radius of still.flatMap(({ radii }) => radii))
+    expect(radius).toBeCloseTo(0.16, 2)
 
   await slides.nth(1).hover()
   const pointed = await look()
@@ -697,6 +705,83 @@ test('F44-AC59, F52-AC5: Given a poster, When a cover is pointed at or reached b
   ])
   expect(reached[0]!.shown).toEqual(discsOf(0))
   await page.context().close()
+})
+
+test('F52-AC18: Given a screen that is touched, When the top page is read, Then one slide after the other, and it alone, shows its two discs, from the first of the page to the last, or the one that has the focus, and none before its cover is there', async () => {
+  await gathering('会', 4, 100)
+  // The last of them stays hidden until the reader asks for more.
+  for (let n = 1; n <= 5; n += 1) await talk(90 - n, `Alone ${n}`)
+  const context = await browser.newContext({
+    locale: 'ja-JP',
+    viewport: { width: 390, height: 500 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'reduce',
+  })
+  const late = Promise.withResolvers<void>()
+  const { page } = await openPage(browser, env, '/', {
+    context,
+    waitUntil: 'commit',
+    hold: (_method, path) =>
+      path.startsWith('/covers/') ? late.promise : undefined,
+  })
+  await page.locator(':root[data-covers] [data-looked]').waitFor()
+  const slides = page.locator('.slide:visible')
+  const order = await names(slides)
+  expect(order).toHaveLength(8)
+  /** The slides that show their discs, by their names. */
+  const shown = () =>
+    slides.evaluateAll((all) =>
+      all.flatMap((slide) =>
+        ['::before', '::after'].every(
+          (disc) => getComputedStyle(slide, disc).scale === '1',
+        )
+          ? [slide.getAttribute('aria-label')]
+          : [],
+      ),
+    )
+  await page.locator('.poster-name > a').focus()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  expect(await focused(page)).toBe(order[1])
+  expect(await shown()).toEqual([])
+  late.resolve()
+  await expect.poll(shown, POLL).toEqual([order[1]])
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+  await expect.poll(shown, POLL).toEqual([order[0]])
+
+  // Every cover is there, and nothing waits for one any more.
+  for (const slide of await slides.all()) await slide.scrollIntoViewIfNeeded()
+  await expect
+    .poll(
+      () => slides.locator('> [data-hold-name]:not([data-loaded])').count(),
+      POLL,
+    )
+    .toBe(0)
+  const seen = await page.evaluate(async () => {
+    const frame = () => new Promise((done) => requestAnimationFrame(done))
+    const covers = [...document.querySelectorAll('.slide')].filter((cover) =>
+      cover.checkVisibility(),
+    )
+    const turns: string[] = []
+    const end = document.documentElement.scrollHeight - innerHeight
+    for (let at = 0; at <= end; at += 5) {
+      scrollTo(0, at)
+      await frame()
+      await frame()
+      const lit = covers.filter((cover) =>
+        ['::before', '::after'].every(
+          (disc) => getComputedStyle(cover, disc).scale === '1',
+        ),
+      )
+      const now = lit.map((cover) => cover.getAttribute('aria-label')).join()
+      if (now !== turns.at(-1)) turns.push(now)
+    }
+    return turns
+  })
+  // The page goes on below its slides, where none is looked at.
+  expect(seen).toEqual([...order, ''])
+  await context.close()
 })
 
 test('F44-AC21, F44-AC32, F44-AC46: Given a reader who follows nobody, When they press the marks of a person and a community, Then each follow is kept in place, a failure can be tried again, and a page put away meanwhile is read anew', async () => {

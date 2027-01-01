@@ -8,6 +8,7 @@ import type { SESSION_HINT_KEY } from './account-menu-client'
 import { showCoversThere } from './cover-fallback-client'
 import { moveName, noteName } from './heading-motion-client'
 import { lastChange, mountKeptPage } from './kept-page-client'
+import { mountLookedSlide } from './looked-slide-client'
 import { mountOpenSlides } from './open-slide-client'
 import {
   arrive,
@@ -80,6 +81,7 @@ const asked = new Map<
 const withoutHash = (href: string) => href.split('#')[0] ?? href
 
 const keptPage = mountKeptPage(window, readKeptAnew)
+const lookAgain = mountLookedSlide()
 /** Whether a page says itself that nobody may write it down. */
 const saysNoStore = (response: Response) =>
   /\bno-store\b/.test(response.headers.get('Cache-Control') ?? '')
@@ -192,6 +194,7 @@ const options: RouterOptions = {
     if (settled !== move) {
       settled = move
       settle()
+      lookAgain()
       const page = asked.get(withoutHash(location.href))
       ofPage = page?.policy
       scripts = page?.scripts ?? []

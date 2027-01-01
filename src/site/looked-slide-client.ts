@@ -1,0 +1,45 @@
+import { lookedAt } from './looked-slide'
+
+const COVERS = ':is(.slide-list, .poster-slides) .slide'
+
+/**
+ * A finger hovers over nothing. Where there is no mouse, the one cover that the
+ * reader looks at shows the colours of its slide, and passes them on as they read.
+ * Returns what looks again, for a page that has come without being read on.
+ */
+export function mountLookedSlide() {
+  const touched = matchMedia('(hover: none)')
+  let looked: Element | null = null
+  let waits = false
+
+  function look() {
+    waits = false
+    const covers = touched.matches ? [...document.querySelectorAll(COVERS)] : []
+    const height = innerHeight
+    const above = scrollY
+    const below = document.documentElement.scrollHeight - height - above
+    const at = lookedAt(
+      covers.map((cover) => {
+        const { top, bottom, left } = cover.getBoundingClientRect()
+        return { top, bottom, left }
+      }),
+      { height, above, below },
+    )
+    const next = at === null ? null : covers[at]!
+    if (next === looked) return
+    looked?.removeAttribute('data-looked')
+    next?.setAttribute('data-looked', '')
+    looked = next
+  }
+  function lookSoon() {
+    if (waits) return
+    waits = true
+    requestAnimationFrame(look)
+  }
+  window.addEventListener('scroll', lookSoon, { passive: true })
+  window.addEventListener('resize', lookSoon)
+  touched.addEventListener('change', lookSoon)
+  // A list that has grown.
+  new ResizeObserver(lookSoon).observe(document.body)
+  return lookSoon
+}

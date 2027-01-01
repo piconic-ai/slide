@@ -30,10 +30,9 @@ export const posterStyle = html`<style>
   ${raw(colours + sizes + digits)}
   /*
    * A slide has right angles and a thin edge laid inside it. Two discs look out
-   * from behind its corners while it is touched; it never grows or moves.
+   * from behind its corners while it is looked at; it never grows or moves.
    */
   .slide {
-    --disc: clamp(7px, 0.9vw, 14px);
     position: relative;
     display: block;
     isolation: isolate;
@@ -45,30 +44,51 @@ export const posterStyle = html`<style>
     content: '';
     position: absolute;
     z-index: -1;
-    width: calc(2 * var(--disc));
-    height: calc(2 * var(--disc));
+    /* As large beside every cover: its radius is 16% of the width. */
+    width: 32%;
+    aspect-ratio: 1;
     border-radius: 50%;
+    background: var(--slide-colour);
     scale: 0;
     /* They reach over the covers beside it, which are pressed through them. */
     pointer-events: none;
   }
   .slide::before {
-    left: calc(-1 * var(--disc));
-    top: calc(-1 * var(--disc));
-    background: var(--slide-colour);
+    left: 0;
+    top: 0;
+    translate: -50% -50%;
   }
   .slide::after {
-    right: calc(-1 * var(--disc));
-    bottom: calc(-1 * var(--disc));
-    background: var(--slide-colour);
+    right: 0;
+    bottom: 0;
+    translate: 50% 50%;
   }
-  /* Above the covers after it as well as those before it. */
-  .slide:focus-visible {
+  /* Above the covers after it as well as those before it. Where nothing hovers, it is
+     the one that is looked at (src/site/looked-slide-client.ts). */
+  .slide:is(:focus-visible, [data-looked]) {
     z-index: 1;
   }
-  .slide:focus-visible::before,
-  .slide:focus-visible::after {
+  .slide:is(:focus-visible, [data-looked])::before,
+  .slide:is(:focus-visible, [data-looked])::after {
     scale: 1;
+  }
+  /* With a keyboard it is the one that has the focus, and no other. */
+  :root:has(.slide:focus-visible)
+    .slide[data-looked]:not(:focus-visible)::before,
+  :root:has(.slide:focus-visible)
+    .slide[data-looked]:not(:focus-visible)::after {
+    scale: 0;
+  }
+  /* Until the cover is there, the mark that waits for it stands alone (F03-AC292). */
+  :root[data-covers]
+    .slide:has(
+      > [data-hold-name]:not([data-loaded]) > img[data-cover]:not([hidden])
+    )::before,
+  :root[data-covers]
+    .slide:has(
+      > [data-hold-name]:not([data-loaded]) > img[data-cover]:not([hidden])
+    )::after {
+    scale: 0;
   }
   @media (hover: hover) {
     .slide:hover {
@@ -84,10 +104,17 @@ export const posterStyle = html`<style>
     .slide::after {
       transition: scale 90ms ease-in;
     }
-    .slide:is(:hover, :focus-visible)::before,
-    .slide:is(:hover, :focus-visible)::after {
+    .slide:is(:hover, :focus-visible, [data-looked])::before,
+    .slide:is(:hover, :focus-visible, [data-looked])::after {
       transition: scale var(--pop-time) var(--pop);
     }
+  }
+  /* On its way to its own page (src/site/open-slide-client.ts), which begins as it
+     stands here. The link stays, and with it the focus. */
+  .slide[data-away] > *,
+  .slide[data-away]::before,
+  .slide[data-away]::after {
+    visibility: hidden;
   }
   /* The two discs as the mark of a slide, before the words that say who can open
      it (components/SlideState.tsx). */
@@ -340,6 +367,11 @@ export const posterStyle = html`<style>
     align-self: end;
     margin: 0;
     container-type: inline-size;
+  }
+  /* Over the disc of the first cover under it. */
+  :is(.poster, .gathering) > .poster-name {
+    position: relative;
+    z-index: 2;
   }
   /*
    * The name of a poster leads to its page, whose heading is the same name.

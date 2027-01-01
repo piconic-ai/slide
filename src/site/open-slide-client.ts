@@ -245,13 +245,26 @@ function takeBack() {
   }
 }
 
-/** What puts the slide where its cover is in the list; null if that is gone. */
-function atCover({ face, stage }: Opening) {
+/** Where the cover of a slide is in the list, for what stands on its page. */
+type AtCover = Readonly<{
+  /** What puts the slide where its cover is. */
+  slide: string
+  /** How much of its discs looks out from behind the cover. */
+  discs: number
+}>
+
+/** Where the cover is now; null if it is gone. */
+function atCover({ link, face, stage, over }: Opening): AtCover | null {
   const cover = face.getBoundingClientRect()
   const slide = stage.getBoundingClientRect()
   if (cover.width === 0 || slide.width === 0) return null
-  const scale = `${cover.width / slide.width}, ${cover.height / slide.height}`
-  return `translate(${cover.left - slide.left}px, ${cover.top - slide.top}px) scale(${scale})`
+  const wide = cover.width / slide.width
+  const disc = over.querySelector<HTMLElement>('.opening-disc')!.offsetWidth
+  const out = getComputedStyle(link, '::before')
+  return {
+    slide: `translate(${cover.left - slide.left}px, ${cover.top - slide.top}px) scale(${wide}, ${cover.height / slide.height})`,
+    discs: (parseFloat(out.width) * parseFloat(out.scale)) / (disc * wide) || 0,
+  }
 }
 
 /** How what a selector finds in the page over the list moves. */
@@ -262,11 +275,13 @@ const SLIDE = '.stage, .opening-discs'
 /** What stands around the slide. */
 const WORDS = '.viewer-author, .viewer-nav, .viewer-note, .slide-words'
 
-const forth = (from: string): Move[] => [
-  [SLIDE, [{ transform: from }, { transform: 'none' }], SET],
+const forth = (from: AtCover): Move[] => [
+  [SLIDE, [{ transform: from.slide }, { transform: 'none' }], SET],
   [
     '.opening-disc',
-    POP.map((size) => ({ transform: `scale(${size})` })),
+    POP.map((part) => ({
+      transform: `scale(${from.discs + (1 - from.discs) * part})`,
+    })),
     { duration: POP_MS },
   ],
   // All that is known of it is there with the slide (F53-AC16).
@@ -277,11 +292,11 @@ const forth = (from: string): Move[] => [
   ],
 ]
 
-const back = (to: string): Move[] => [
-  [SLIDE, [{ transform: 'none' }, { transform: to }], SET],
+const back = (to: AtCover): Move[] => [
+  [SLIDE, [{ transform: 'none' }, { transform: to.slide }], SET],
   [
     '.opening-disc',
-    [{ transform: 'none' }, { transform: 'scale(0)' }],
+    [{ transform: 'none' }, { transform: `scale(${to.discs})` }],
     { duration: 180, easing: 'ease-out' },
   ],
   [WORDS, [{ opacity: 1 }, { opacity: 0 }], { duration: VEIL_MS }],
@@ -334,7 +349,7 @@ export function mountOpenSlides() {
   function drop() {
     if (!opening) return
     opening.over.remove()
-    opening.face.style.visibility = ''
+    opening.link.removeAttribute('data-away')
     opening = null
     takeBack()
   }
@@ -387,7 +402,7 @@ export function mountOpenSlides() {
     document.body.appendChild(mine.over)
     const from = atCover(mine)
     if (from !== null) {
-      mine.face.style.visibility = 'hidden'
+      link.setAttribute('data-away', '')
       void play(mine, forth(from))
       // Safari draws no more once it leaves: let it begin before.
       await nextFrame()
