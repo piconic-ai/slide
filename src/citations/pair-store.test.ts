@@ -98,12 +98,11 @@ test('F24-AC22, F24-AC23: Given another author’s deck citing mine, When both p
 
   expect(await list('cited', OWNER_ID)).toEqual([
     {
+      deckId: 'reply',
       handle: 'reader',
       slug: 'reply',
       title: 'Reply',
-      authorName: 'Reader Name',
       deploymentId: version.reply,
-      coverPath: null,
       ownTitle: 'Talk',
       ownSlug: 'talk',
       at: 2,

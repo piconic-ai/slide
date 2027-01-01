@@ -3,6 +3,7 @@
 // 戻る・進む" and "スクロールの位置".
 import { keptByPage } from './kept-by-page-client'
 import { entryOfPage, markedEntry, pageOfEntry } from './router-policy'
+import { ROWS_CAME, ROWS_LEAVE } from './slide-rows'
 import { keepRows, putRows } from './slide-rows-client'
 
 /**
@@ -26,6 +27,9 @@ const markPageOnScreen = (mark = `${thisDocument}.${(moves += 1)}`) => {
 }
 markPageOnScreen(pageOfEntry(history.state))
 putRows(shown)
+// The lists under a slide come after their page, and go before it does.
+document.addEventListener(ROWS_LEAVE, () => keepRows(shown))
+document.addEventListener(ROWS_CAME, () => putRows(shown))
 
 /** Whether an entry is one of the page on screen, which the reader stays on. */
 export const isOnScreen = (state: unknown = history.state) =>

@@ -109,10 +109,11 @@ import { CONTENT_ORIGIN_HEADER } from '../offline/limits'
 import { z } from 'zod'
 import { recordFrom } from '../metrics/record-routes'
 import { langOf } from '../site/lang'
-import { firstEventOf } from '../site/listed-slide'
-import { shownDeck } from '../site/shown-slide'
+import { firstEventOf, listedDeck } from '../site/listed-slide'
+import { inLanguage, shownDeck } from '../site/shown-slide'
 import type { CommunitiesList } from '../profile/community-frames'
 import { readKeptCovers, readKeptSlides } from './kept-list-store'
+import { linkedDecks } from '../communities/linked-decks-store'
 
 export type ShareEnv = {
   Bindings: Env
@@ -384,11 +385,28 @@ async function showProfile<E extends { Bindings: Env }>(
   const lang = langOf(c)
   const later = afterAnswer(c)
   const citationPairs = async () => {
-    const [translation, kept] = await Promise.all([
-      communityTitleTranslation(c.env, cited.rows, lang),
-      readKeptCovers(c.env, cited.rows, lang),
+    const { rows } = cited
+    const ids = rows.map((row) => row.deckId)
+    const covers = rows.map(({ title, slug, deploymentId: id }) => ({
+      title: title ?? slug,
+      cover: { kind: 'deployment', id } as const,
+    }))
+    const [listed, translation, kept] = await Promise.all([
+      linkedDecks(database, ids, viewer),
+      communityTitleTranslation(c.env, rows, lang),
+      readKeptSlides(c.env, covers, lang),
     ])
-    return { rows: cited.rows, translation, kept }
+    const pairs = rows.flatMap((row) => {
+      const deck = listed.get(row.deckId)
+      if (!deck) return []
+      const slide = inLanguage(listedDeck(deck), kept)
+      return {
+        row,
+        slide,
+        translation: translation?.titles.get(row.deploymentId),
+      }
+    })
+    return { pairs, translationCaps: translation?.caps }
   }
   const view: ProfileView =
     path.kind === 'people'
@@ -405,7 +423,6 @@ async function showProfile<E extends { Bindings: Env }>(
             list: path.list,
             ...(await citationPairs()),
             page,
-            contentBase: base,
           }
         : followed !== null
           ? {

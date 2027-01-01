@@ -103,7 +103,7 @@ async function readerList(cookie: string, name: 'cites' | 'cited-by') {
   return {
     cards: [
       ...withoutBfMarks(list).matchAll(
-        /<a class="card-title" href="([^"]+)">/g,
+        /<a class="citation-title" href="([^"]+)"/g,
       ),
     ].map((card) => card[1]),
     more: Number(

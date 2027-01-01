@@ -837,13 +837,6 @@ export const pageStyle = html`<style>
       column-gap: 14px;
     }
   }
-  .card-title {
-    font-weight: 700;
-    font-family: var(--font-head);
-    font-size: var(--text-body);
-    color: inherit;
-    overflow-wrap: anywhere;
-  }
   .settings-rows {
     list-style: none;
     padding: 0;
@@ -1353,8 +1346,6 @@ export const pageStyle = html`<style>
     align-items: center;
     min-height: 44px;
   }
-  /* A profile's citations: the cover, then who and what, then the day. */
-
   .admin-badge {
     display: inline-flex;
     align-items: center;
@@ -1362,94 +1353,6 @@ export const pageStyle = html`<style>
     color: var(--muted-foreground);
   }
 
-  .citation-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .citation-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 16px;
-    padding: 16px 0;
-    border-bottom: 1px solid var(--border);
-  }
-  .citation-cover {
-    flex: none;
-    width: 160px;
-    max-width: 100%;
-  }
-  .citation-cover .deck-cover {
-    margin-bottom: 0;
-  }
-  .citation-body {
-    flex: 1 1 280px;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .citation-deck,
-  .citation-line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 8px;
-    margin: 0;
-  }
-  .citation-deck {
-    font-size: var(--text-note);
-  }
-  .citation-deck a {
-    color: var(--foreground);
-    text-decoration: none;
-  }
-  .citation-deck .citation-title {
-    font-weight: 700;
-    font-family: var(--font-head);
-  }
-  .citation-deck a:hover {
-    text-decoration: underline;
-  }
-  .citation-face {
-    display: grid;
-    place-items: center;
-    width: 20px;
-    height: 20px;
-    border-radius: var(--radius-full);
-    background: var(--secondary);
-    font-size: 11px;
-    font-weight: 700;
-    font-family: var(--font-head);
-  }
-  .citation-line {
-    margin-top: 8px;
-    color: var(--muted-foreground);
-    font-size: var(--text-note);
-  }
-  /* Cards wrap and never run sideways: 2 across on a phone, 3 or 4 wider. */
-  .deck-grid {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 24px 16px;
-  }
-  @media (min-width: 760px) {
-    .deck-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 24px;
-    }
-    .deck-grid-4 {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-  }
-  .deck-card {
-    min-width: 0;
-    background: none;
-    border: 0;
-    padding: 0;
-  }
   .compact-slide {
     display: block;
   }
@@ -1544,74 +1447,6 @@ export const pageStyle = html`<style>
   }
   .deck-cover img[hidden] {
     display: none;
-  }
-  .deck-card .card-title {
-    display: block;
-    min-height: 44px;
-    font-size: var(--text-body);
-    font-weight: 700;
-    font-family: var(--font-head);
-    line-height: 1.5;
-    text-decoration: none;
-  }
-  .citation-row[data-translation-slug] .citation-title {
-    flex-basis: 100%;
-    height: 3em;
-    line-height: 1.5;
-  }
-  .citation-row[data-translation-slug] .citation-title,
-  .deck-card .deck-name {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-  }
-  .deck-card[data-translation-slug] .deck-name {
-    height: 3em;
-  }
-  .deck-card .card-meta {
-    overflow-wrap: anywhere;
-    margin: 4px 0 0;
-    color: var(--muted-foreground);
-    font-size: var(--text-note);
-    font-weight: 400;
-    line-height: 1.6;
-  }
-  .card-author {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    font: 700 var(--text-note) / 1.6 var(--font-head);
-  }
-  .card-author-face {
-    position: relative;
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 20px;
-    height: 20px;
-    overflow: hidden;
-    border-radius: var(--radius-full);
-    background: var(--secondary);
-    font-size: 11px;
-    font-weight: 700;
-    font-family: var(--font-head);
-    line-height: 1;
-  }
-  .card-author-face img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-  .card-author-face img[hidden] {
-    display: none;
-  }
-  .deck-card .card-meta a {
-    color: inherit;
   }
   .visually-hidden {
     position: absolute;
@@ -2406,13 +2241,6 @@ export const pageStyle = html`<style>
   }
   .link-missing-address {
     overflow-wrap: anywhere;
-  }
-  .deck-card > .more-menu {
-    width: fit-content;
-    margin-inline-start: auto;
-  }
-  .deck-card > .more-menu .menu-items {
-    min-width: min(14em, calc(50vw - 24px));
   }
   /* One part of a page, under a black line. */
   .panel {

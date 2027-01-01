@@ -75,7 +75,7 @@ export function ListTitleTranslation(props: {
             const page = root?.closest('.viewer')
             page
               ?.querySelector<HTMLAnchorElement>(
-                '[data-reader-lists] .deck-card a.card-title',
+                '[data-reader-lists] .citation-row a.slide',
               )
               ?.focus()
             page?.dispatchEvent(new Event(TRANSLATION_ORIGINAL_EVENT))

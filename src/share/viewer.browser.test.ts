@@ -1488,7 +1488,7 @@ const readerList = (page: Page, name: 'cites' | 'cited-by') =>
   page.locator(`[data-reader-lists="${name}"]`).evaluate((place) => ({
     visible: place.getClientRects().length > 0,
     heading: place.querySelector('h2')?.textContent?.trim() ?? null,
-    cards: Array.from(place.querySelectorAll('a.card-title'), (link) =>
+    cards: Array.from(place.querySelectorAll('a.citation-title'), (link) =>
       link.getAttribute('href'),
     ),
     more: place.querySelector('.citations-more')?.textContent?.trim() ?? null,
@@ -1499,7 +1499,7 @@ const readerList = (page: Page, name: 'cites' | 'cited-by') =>
     ).filter((image) => image.complete && !image.naturalWidth && !image.hidden)
       .length,
     hiddenCovers: Array.from(
-      place.querySelectorAll<HTMLImageElement>('img[data-cover]'),
+      place.querySelectorAll<HTMLImageElement>('.deck-cover > img[data-cover]'),
     )
       .filter((image) => image.hidden)
       .map((image) => image.closest('a')?.getAttribute('href')),

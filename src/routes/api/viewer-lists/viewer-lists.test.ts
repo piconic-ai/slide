@@ -200,7 +200,7 @@ test('F50-AC267, F50-AC157, F50-AC292: Given four lists and a mutual citation, W
     fetches: 0,
   })
   const cards = DomUtils.findAll(
-    (el) => el.attribs.class === 'deck-card',
+    (el) => /\bcitation-row\b/.test(el.attribs.class),
     parseDocument(html).children,
   )
   expect(cards.map((card) => card.attribs['data-translation-slug'])).toEqual([
@@ -213,11 +213,13 @@ test('F50-AC267, F50-AC157, F50-AC292: Given four lists and a mutual citation, W
     expect(handle).toBe(slug ? 'bob' : undefined)
     const original = slug === 'reply' ? 'Reply & notes' : (slug ?? 'stopped')
     const byClass = (name: string) =>
-      DomUtils.findAll((el) => el.attribs.class === name, card.children)[0]
-    expect(DomUtils.textContent(byClass('deck-name'))).toBe(original)
+      DomUtils.findAll(
+        (el) => el.attribs.class?.split(' ').includes(name) ?? false,
+        card.children,
+      )[0]
+    expect(DomUtils.textContent(byClass('citation-title'))).toBe(original)
     expect(DomUtils.textContent(byClass('deck-cover-name'))).toBe(original)
-    // The visible title supplies the link's accessible name.
-    expect(byClass('card-title').attribs['aria-label']).toBeUndefined()
+    expect(byClass('slide').attribs['aria-label']).toBe(original)
   }
   await setTranslationAllowed(db, INVITED_ID, false, 2)
   expect((await fragments()).html).not.toContain('data-translation-')
@@ -307,7 +309,8 @@ test('F50-AC268: Given an external talk, an F47 registration without a public ve
   expect(html).toContain('日本語')
   expect(html).not.toMatch(/Hidden title|Guest slides|External slides/)
   expect(html).not.toContain('data-translation-')
-  expect(usage.d1Queries).toBe(off.usage.d1Queries)
+  // What is kept of the slides is read all the same, as for those on posters.
+  expect(usage.d1Queries).toBe(off.usage.d1Queries + 1)
 })
 
 test('F24-AC55: Given four other talks of the same event, When the viewer opens, Then both the event’s section and the community’s section stand', async () => {
@@ -403,7 +406,9 @@ test('F24-AC46: Given a talk the slides cite, and one in two of the community’
   // e1 is a talk of the other event too: it stays in the event's section.
   await seedTalkLink(db, { deckId: 'e1', url: OTHER_EVENT })
   const page = await viewer()
-  expect(page.match(/class="card-title" href="\/@owner\/e4"/g)).toHaveLength(1)
+  expect(
+    page.match(/class="citation-title" href="\/@owner\/e4"/g),
+  ).toHaveLength(1)
   expect(section(page, 'same-event')).toEqual(decksOf('e3', 'e2', 'e1'))
   expect(section(page, 'same-community')).toBeNull()
 })

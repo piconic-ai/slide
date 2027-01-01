@@ -338,7 +338,7 @@ describe('listing slides', () => {
     expectDefaults('list-community', PER_USE.list.community)
   }, 120_000)
 
-  it('COST-AC10 F50-AC144 F50-AC304: Given candidates on the slides of a community and on citation lists, When translation is enabled, Then each list adds one D1 query, and one of covers another for the titles that are kept', async () => {
+  it('COST-AC10 F50-AC144 F50-AC304: Given candidates on the slides of a community and on citation lists, When translation is enabled, Then each list adds two D1 queries, for who allows it and for what is kept of the slides', async () => {
     await seedCommunity(database, {
       id: LARGE_DATASET.communities + 1,
       handle: 'costpm',
@@ -363,11 +363,7 @@ describe('listing slides', () => {
         maxTotalChars: 1000,
       },
     }
-    for (const [path, added] of [
-      ['/@costpm/slides', 2],
-      ['/@p1/citing', 1],
-      ['/@p2/cited', 1],
-    ] as const) {
+    for (const path of ['/@costpm/slides', '/@p1/citing', '/@p2/cited']) {
       const url = TEST_ORIGIN + path + '?lang=ja'
       const off = await measure(async () => {
         expect((await drain(await get(url))).status).toBe(200)
@@ -380,7 +376,7 @@ describe('listing slides', () => {
         expect(html).toContain('data-translation-handle=')
         expect(html).toContain('data-translation-slug=')
       })
-      expect(on.d1Queries, path).toBe(off.d1Queries + added)
+      expect(on.d1Queries, path).toBe(off.d1Queries + 2)
     }
   }, 120_000)
 })

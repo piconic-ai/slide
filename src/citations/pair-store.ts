@@ -9,7 +9,6 @@ import {
   citations,
   decks,
   deployments,
-  profiles,
 } from '../db/schema'
 import { deckSlugSchema } from '../decks/deck-id'
 import { notBlockedByOf } from '../blocks/store'
@@ -28,12 +27,11 @@ export const PAIRS_PER_PAGE = 50
 
 const rowSchema = z.object({
   /** The deck on the other side: the one that is not the author's. */
+  deckId: z.string(),
   handle: handleSchema,
   slug: deckSlugSchema,
   title: z.string().nullable(),
-  authorName: z.string().nullable(),
   deploymentId: z.string(),
-  coverPath: z.string().nullable(),
   /** The title of the author's own deck of the pair. */
   ownTitle: z.string().nullable(),
   /** The slug of the author's own deck, which names it without a title. */
@@ -106,12 +104,11 @@ function pairs(
   ) AS pair_links`
   const linkRows = db
     .select({
+      deckId: far.id,
       handle: farAuthor.handle,
       slug: far.slug,
       title: farVersion.title,
-      authorName: profiles.name,
       deploymentId: farVersion.id,
-      coverPath: farVersion.cover_path,
       ownTitle: nearVersion.title,
       ownSlug: near.slug,
       at: citingVersion.ready_at,
@@ -152,16 +149,14 @@ function pairs(
   const withCited = handles
     ? fromLinks.crossJoin(cited)
     : fromLinks.innerJoin(cited, linkedTarget)
-  const base = withCited
-    .innerJoin(
-      citedVersion,
-      and(
-        eq(citedVersion.id, cited.public_deployment_id),
-        eq(citedVersion.deck_id, cited.id),
-        eq(citedVersion.state, 'ready'),
-      ),
-    )
-    .leftJoin(profiles, eq(profiles.user_id, farAuthor.user_id))
+  const base = withCited.innerJoin(
+    citedVersion,
+    and(
+      eq(citedVersion.id, cited.public_deployment_id),
+      eq(citedVersion.deck_id, cited.id),
+      eq(citedVersion.state, 'ready'),
+    ),
+  )
   const visible = and(
     handles ? and(linkedSource, linkedTarget) : undefined,
     isNull(citing.deleted_at),

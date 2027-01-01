@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { citationCardGrid, type CitationCard } from '../citations/cards'
+import { citationCards, type CitationCard } from '../citations/cards'
 import type { Shortened } from '../citations/citing'
 import { messages, type Lang } from '../site/i18n'
 
@@ -44,7 +44,7 @@ const side = (
       <section class="citations">
         <h2 id={name}>{heading}</h2>
         {reserve && viewerListNotice()}
-        {citationCardGrid(list.shown, lang, name, 4)}
+        {citationCards(list.shown, lang, name)}
         {list.more > 0 && (
           <p class="citations-more">{text[lang].more(list.more)}</p>
         )}

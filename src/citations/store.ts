@@ -19,11 +19,17 @@ import {
   citations,
   decks,
   deployments,
+  profilePictures,
+  profiles,
   uploadFiles,
 } from '../db/schema'
+import { chosenColoursSchema } from '../decks/chosen-colours'
 import { deckSlugSchema, type DeckSlug } from '../decks/deck-id'
 import { notBlockedBy } from '../blocks/store'
+import { firstEventId } from '../events/first-event-store'
 import { notMutedBy } from '../mutes/store'
+import { authorFaceFields } from '../profile/author-face-store'
+import { authorAvatarUrl, authorFaceColumns } from '../profile/face'
 import { notHidden } from '../publication/takedown-store'
 import { handleSchema } from '../share/handle'
 import type { Citation } from './citation'
@@ -89,17 +95,34 @@ export async function saveCitations(
 }
 
 const citedDeckSchema = z.object({
+  deckId: z.string(),
   handle: handleSchema,
+  authorName: z.string().nullable(),
+  avatarUrl: authorFaceColumns.transform(authorAvatarUrl),
   slug: deckSlugSchema,
   title: z.string().nullable(),
   deploymentId: z.string(),
   /** The image file the deck names as its cover, from the deck's root. */
   coverPath: z.string().nullable(),
+  firstEventId: z.number().int().nullable(),
+  /** What its author chose, if anything. */
+  colours: chosenColoursSchema,
   /** When the deployment readers see became ready. */
   at: z.number().int(),
 })
 /** A public deck on one side of a citation, and the deployment readers see. */
 export type CitedDeck = Readonly<z.infer<typeof citedDeckSchema>>
+
+/** What is read of the deck and its author, whichever version is the one that is shown. */
+const ofDeck = {
+  deckId: decks.id,
+  handle: accounts.handle,
+  authorName: profiles.name,
+  avatarUrl: authorFaceFields,
+  slug: decks.slug,
+  firstEventId,
+  colours: decks.colours,
+}
 
 /**
  * The public decks whose current public deployment links to the given deck,
@@ -145,6 +168,8 @@ export async function readCitedBy(
         ),
       )
       .innerJoin(accounts, eq(accounts.user_id, decks.owner_user_id))
+      .leftJoin(profiles, eq(profiles.user_id, accounts.user_id))
+      .leftJoin(profilePictures, eq(profilePictures.user_id, accounts.user_id))
       .where(
         and(
           links,
@@ -156,8 +181,7 @@ export async function readCitedBy(
         ),
       )
   const newestFirst = citing({
-    handle: accounts.handle,
-    slug: decks.slug,
+    ...ofDeck,
     title: deployments.title,
     deploymentId: deployments.id,
     coverPath: deployments.cover_path,
@@ -201,8 +225,7 @@ export async function readCites(
   ) AS cite_links`
   const rows = await drizzle(database)
     .selectDistinct({
-      handle: accounts.handle,
-      slug: decks.slug,
+      ...ofDeck,
       title: target.title,
       deploymentId: target.id,
       coverPath: target.cover_path,
@@ -229,6 +252,8 @@ export async function readCites(
         eq(target.state, 'ready'),
       ),
     )
+    .leftJoin(profiles, eq(profiles.user_id, accounts.user_id))
+    .leftJoin(profilePictures, eq(profilePictures.user_id, accounts.user_id))
     .orderBy(desc(target.ready_at), accounts.handle, decks.slug)
   return citedDeckSchema.array().parse(rows)
 }

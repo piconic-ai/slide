@@ -1,6 +1,7 @@
 import { drizzle } from 'drizzle-orm/d1'
 import type { Browser, Locator, Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
+import { saveCitations } from '../citations/store'
 import { addExternalTalk } from '../communities/external-talk-store'
 import { seedCommunity, seedTalkLink } from '../communities/test-communities'
 import { drawnCovers } from '../covers/test-drawn-covers'
@@ -69,7 +70,12 @@ beforeAll(async () => {
     })
   }
   // Presented at one event before the other.
-  await seedPublic(db, 'talk-again', 50, 'もう一度')
+  const again = await seedPublic(db, 'talk-again', 50, 'もう一度')
+  // It quotes slides of the reader, who finds it on their own page.
+  await seedPublic(db, 'quoted', 0, '元の話', 'reader')
+  await saveCitations(db, again, [
+    { handle: 'reader', slug: 'quoted', page: 0 },
+  ])
   for (const [event, title] of [
     [8, 'Meetup #0'],
     [7, 'Meetup, again'],
@@ -175,8 +181,8 @@ async function list(
   const { page } = await openPage(browser, service, path, {
     context,
     cookie,
-    hold: (_method, path) =>
-      /^\/(@[^/]+|view)\/.+$/.test(path) ? hold : undefined,
+    hold: (_method, asked) =>
+      asked !== path && /^\/(@[^/]+|view)\/.+$/.test(asked) ? hold : undefined,
   })
   await stylesApplied(page)
   await expect
@@ -243,7 +249,10 @@ const pressed = (page: Page) =>
     }
     const { width, scale } = getComputedStyle(link, '::before')
     const disc = Number.parseFloat(width) * Number.parseFloat(scale)
-    link.click()
+    // A title under the cover leads the same way.
+    const title =
+      link.parentElement!.querySelector<HTMLElement>('.citation-title')
+    ;(title ?? link).click()
     const over = document.querySelector<HTMLElement>('.opening')!
     const moves = over.getAnimations({ subtree: true })
     const stage = over.querySelector('.stage')!
@@ -433,16 +442,19 @@ test.each([
 )
 
 test.each([
-  [{ width: 390, height: 844 }, ALL - 1],
+  ['/link/connpass.com/event/7', { width: 390, height: 844 }, ALL - 1],
   // The marks are under the event here, and come with it.
-  [{ width: 1280, height: 800 }, ALL - 3],
+  ['/link/connpass.com/event/7', { width: 1280, height: 800 }, ALL - 3],
+  // Of no event, and it is the title of the slide that is pressed.
+  ['/@reader/cited', { width: 390, height: 844 }, ALL - 1],
 ])(
-  'F53-AC21: Given a list of another event than the first of a slide, in a window of %o, When the slide is pressed and its page comes late, Then the name of the first event comes with that page, and nothing moves for it',
-  async (size, around) => {
+  'F53-AC21, F03-AC302: Given %s, a list of something else than the first event of a slide, in a window of %o, When the slide is pressed and its page comes late, Then the name of the first event comes with that page, and nothing moves for it',
+  async (path, size, around) => {
     const late = Promise.withResolvers<void>()
-    const path = '/link/connpass.com/event/7'
     const page = await list(path, size, late.promise, 1)
-    const { rest } = await pressed(page)
+    const { author, start, rest } = await pressed(page)
+    near(start.author!.face, author!.face, 'the face at the start')
+    near(start.author!.name!, author!.name!, 'the name at the start')
     late.resolve()
     await page.locator('main .slide-page').waitFor()
     await stylesApplied(page)
