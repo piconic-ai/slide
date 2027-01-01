@@ -66,9 +66,9 @@ export const accountMismatchBody = (lang: Lang) => {
     <>
       <h1>{t.deleteAccountFailedTitle}</h1>
       <Notice tone="danger">{t.deleteAccountMismatch}</Notice>
-      <p>
-        <a href={routeOf('GET /settings/account')}>{t.backToSettings}</a>
-      </p>
+      <a class="back-link" href={routeOf('GET /settings/account')}>
+        {t.backToSettings}
+      </a>
     </>
   )
 }

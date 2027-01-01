@@ -82,7 +82,7 @@ export default defineArticle({
         <h2>うまくいかないとき</h2>
         <ul>
           <li>
-            入力した名前が違うと、「削除できませんでした」と出て、「入力したスライド名が一致しません。何も削除していません。」と表示されます。「スライドに戻る」を押して、欄の見出しに出ている名前をそのまま入力し直します。
+            入力した名前が違うと、「削除できませんでした」と出て、「入力したスライド名が一致しません。何も削除していません。」と表示されます。「スライドの編集」を押して、欄の見出しに出ている名前をそのまま入力し直します。
           </li>
           <li>
             利用を止められているアカウントでは、スライドを 1
@@ -168,7 +168,7 @@ export default defineArticle({
           <li>
             If the name you type does not match, “Could not delete” appears with
             “The slide ID you typed does not match. Nothing was deleted.” Press
-            “Back to the slides” and type the name shown in the label, exactly.
+            “Edit slide” and type the name shown in the label, exactly.
           </li>
           <li>
             An account whose use is stopped cannot delete slides one by one.

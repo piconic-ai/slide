@@ -20,7 +20,7 @@ const text = messages({
       title: '書き出せませんでした',
       note: '保存したファイルの一部を読めませんでした。時間をおいて、もう一度お試しください。続くときは、お問い合わせください。',
     },
-    back: '戻る',
+    back: 'スライドの編集',
   },
   en: {
     busy: {
@@ -35,7 +35,7 @@ const text = messages({
       title: 'Could not export',
       note: 'Some of the stored files could not be read. Try again in a while; if it keeps happening, please contact us.',
     },
-    back: 'Back',
+    back: 'Edit slide',
   },
 })
 
@@ -52,8 +52,8 @@ export const exportRefusalBody = (
     <h1>{text[lang][refusal].title}</h1>
     <p>{text[lang][refusal].note}</p>
     <FrameHelpLink place="export-refused" lang={lang} />
-    <p>
-      <a href={back}>{text[lang].back}</a>
-    </p>
+    <a class="back-link" href={back}>
+      {text[lang].back}
+    </a>
   </>
 )

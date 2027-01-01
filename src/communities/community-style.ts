@@ -165,6 +165,10 @@ export const communityStyle = html`<style>
     max-width: 600px;
     margin: 20px 0 0;
   }
+  /* The way back starts where it does on every page (F03-AC298). */
+  .community-form-page:has(> .back-link) {
+    margin-top: 0;
+  }
   .community-form-page h1 {
     margin: 0 0 8px;
   }

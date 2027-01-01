@@ -129,8 +129,11 @@ const fieldOf = (html: string, id: string) =>
   DomUtils.getElementById(id, parseDocument(html).children)!
 
 describe('the editing page', () => {
-  test('F30-AC105: Given a community, When its editing page opens, Then every thing has a line that says what it is now, all of them closed, and one opens at a time', async () => {
+  test('F30-AC105, F03-AC298: Given a community, When its editing page opens, Then every thing has a line that says what it is now, all of them closed, one opens at a time, and its name leads back', async () => {
     const fresh = await (await request('/@kanagawapm/edit')).text()
+    expect(fresh).toMatch(
+      /class="back-link" href="\/@kanagawapm">\s*Kanagawa\.pm\s*<\/a>/,
+    )
     expect(linesOf(fresh)).toEqual([
       ['logo', false, 'K'],
       ['cover', false, 'まだありません'],

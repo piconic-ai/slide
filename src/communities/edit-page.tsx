@@ -471,9 +471,9 @@ export function editPageBody(view: EditView, lang: Lang) {
   const id = String(community.id)
   return (
     <div class="community-form-page community-edit">
-      <p>
-        <a href={profilePath(community.handle)}>‹ {community.name}</a>
-      </p>
+      <a class="back-link" href={profilePath(community.handle)}>
+        {community.name}
+      </a>
       <h1>{t.title}</h1>
       <FrameHelpLink place="community-edit" lang={lang} />{' '}
       {notice && !place ? noticeLine(notice, lang) : ''}
