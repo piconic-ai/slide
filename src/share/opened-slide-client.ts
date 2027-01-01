@@ -214,10 +214,13 @@ if (document.readyState === 'loading') {
       asItComes('.slide-page .author-face', (place) => {
         place.insertBefore(face, place.firstChild)
         // It goes once that can be drawn: another one may let through what is under it.
-        const go = () => face.remove()
         const come = ({ target }: Event) =>
-          (target as HTMLImageElement).decode().then(go, go)
-        place.addEventListener('load', come, { capture: true, once: true })
+          (target as HTMLImageElement).decode().then(
+            () => face.remove(),
+            // Given another address meanwhile: that one comes too, or there is none.
+            () => {},
+          )
+        place.addEventListener('load', come, { capture: true })
       })
     }
   }
