@@ -119,6 +119,13 @@ test('F50-AC253 F50-AC295 F50-AC300 F50-AC302 F50-AC303: Given a Japanese home w
         )
     await expect.poll(seen).toEqual([path, inJapanese(lake), lost].sort())
     expect(originals).not.toContain(lake)
+    // Without the face on its corner: its round edge is drawn anew as the page scrolls.
+    await original.evaluate((cover) =>
+      cover
+        .closest('a')
+        ?.querySelector<HTMLElement>('.cover-author')
+        ?.style.setProperty('visibility', 'hidden'),
+    )
     const before = await original.screenshot()
     const bounds = await original.boundingBox()
     gate.resolve()
