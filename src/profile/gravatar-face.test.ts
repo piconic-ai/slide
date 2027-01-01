@@ -330,6 +330,9 @@ test('F28-AC130: Given somebody whose Gravatar is not known yet, When lists are 
   await face()
   expect(await asksFor()).toBe(false)
   expect(await onTheirPage()).toBeUndefined()
+  const settings = await (await get('/settings/profile', cookie)).text()
+  expect(settings).toContain('class="settings-face"')
+  expect(settings).not.toContain('/avatars/')
 
   // An hour later their own page asks for it again, and by now there is one.
   const hourAgo = Math.floor(Date.now() / 1000) - GRAVATAR_KEEP_SECONDS.none - 5
