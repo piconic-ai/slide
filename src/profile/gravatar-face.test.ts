@@ -63,9 +63,12 @@ beforeEach(async () => {
   vi.stubGlobal('fetch', (url: string) => gravatar(String(url)))
   gravatar.mockReset()
   await db.delete(profilePictures)
-  await db
-    .update(profiles)
-    .set({ use_gravatar: 1, name: 'Owner', gravatar_at: null })
+  await db.update(profiles).set({
+    use_gravatar: 1,
+    name: 'Owner',
+    gravatar_at: null,
+    gravatar_found: null,
+  })
   for (const prefix of ['avatars/', 'gravatar/', 'gravatar-small/']) {
     const listed = await platform.env.UPLOADS.list({ prefix })
     await platform.env.UPLOADS.delete(listed.objects.map(({ key }) => key))
@@ -311,6 +314,45 @@ test('D-33: Given a Gravatar answer, When the face is asked for twice, Then Grav
   expect(asks()).toBe(1)
 })
 
+test('F28-AC130: Given somebody whose Gravatar is not known yet, When lists are opened before and after it is asked, Then they ask for the picture until it is known that there is none, and again once their page found one', async () => {
+  await seedPublic(database, 'listed', 100, 'Listed')
+  /** Whether the face on the cover in the list asks for a picture. */
+  const asksFor = async () => {
+    const page = await (await get('/')).text()
+    expect(page).toContain('data-initial="O"')
+    return page.includes(`src="/avatars/${OWNER_ID}`)
+  }
+  /** The address that their own page asks for it at. */
+  const onTheirPage = async () =>
+    /src="(\/avatars\/[^"]+)"/.exec(await (await get('/@owner')).text())?.[1]
+  hasNone()
+  expect(await asksFor()).toBe(true)
+  await face()
+  expect(await asksFor()).toBe(false)
+  expect(await onTheirPage()).toBeUndefined()
+
+  // An hour later their own page asks for it again, and by now there is one.
+  const hourAgo = Math.floor(Date.now() / 1000) - GRAVATAR_KEEP_SECONDS.none - 5
+  await platform.env.UPLOADS.put(`gravatar/${OWNER_ID}`, '', {
+    customMetadata: { kind: 'none', at: String(hourAgo) },
+  })
+  await db.update(profiles).set({ gravatar_at: hourAgo })
+  hasPicture()
+  expect(await asksFor()).toBe(false)
+  expect((await get((await onTheirPage())!)).status).toBe(200)
+  expect(await asksFor()).toBe(true)
+
+  // Turned off and on, it is not known any more.
+  for (const on of [[], [['gravatar', '1']]] as [string, string][][])
+    await post('/settings/profile', [
+      ['name', 'Owner'],
+      ['gravatar', '0'],
+      ...on,
+    ])
+  expect((await db.select().from(profiles).get())?.gravatar_found).toBeNull()
+  expect(await asksFor()).toBe(true)
+})
+
 /** How long an answer may be kept without asking again, in seconds. */
 const keptSeconds = (response: Response) => {
   const header = response.headers.get('cache-control') ?? ''
@@ -366,7 +408,7 @@ test('F28-AC101: Given a Gravatar picture, When it is first asked for, asked for
     ['name', 'Owner'],
     ['gravatar', '0'],
   ])
-  expect(await sessionFace()).toBe(`/avatars/${OWNER_ID}?v=n`)
+  expect(await sessionFace()).toBeNull()
   await post('/settings/profile', [
     ['name', 'Owner'],
     ['gravatar', '1'],

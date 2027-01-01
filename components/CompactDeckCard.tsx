@@ -11,7 +11,7 @@ export function CompactDeckCard(props: {
     href: string
     coverUrl: string | null
     deploymentId: string | null
-    avatarUrl: string
+    avatarUrl: string | null
     authorHref: string
     handle: string
   }>
@@ -41,7 +41,9 @@ export function CompactDeckCard(props: {
         <a className="card-author" href={deck.authorHref}>
           <span className="card-author-face" aria-hidden="true">
             {initial}
-            <FaceImage src={deck.avatarUrl} shown={FACE_SHOWN.card} />
+            {deck.avatarUrl && (
+              <FaceImage src={deck.avatarUrl} shown={FACE_SHOWN.card} />
+            )}
           </span>
           @{deck.handle}
         </a>

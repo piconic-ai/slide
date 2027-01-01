@@ -217,7 +217,8 @@ export async function listRecentCommunityTalks(
   )
   const rows = await drizzle(database).all(sql`
     SELECT communityId, deckId, handle, authorName, firstEventId, slug, title, publishedAt,
-      deploymentId, coverPath, colours, authorUserId, uploadedAt, useGravatar, gravatarAt
+      deploymentId, coverPath, colours, authorUserId, uploadedAt, useGravatar, gravatarAt,
+      gravatarFound
     FROM (
       SELECT *, ROW_NUMBER() OVER (PARTITION BY communityId
         ORDER BY publishedAt DESC, handle, slug) AS rank
@@ -228,7 +229,8 @@ export async function listRecentCommunityTalks(
           ${publishedAt} AS publishedAt, ${deployments.id} AS deploymentId,
           ${deployments.cover_path} AS coverPath, ${decks.colours} AS colours,
           ${accounts.user_id} AS authorUserId, ${profilePictures.uploaded_at} AS uploadedAt,
-          ${profiles.use_gravatar} AS useGravatar, ${profiles.gravatar_at} AS gravatarAt
+          ${profiles.use_gravatar} AS useGravatar, ${profiles.gravatar_at} AS gravatarAt,
+          ${profiles.gravatar_found} AS gravatarFound
         FROM ${communities}
         JOIN ${decks} ON ${deckInCommunity(communities.id)}
         JOIN ${accounts} ON ${accounts.user_id} = ${decks.owner_user_id}

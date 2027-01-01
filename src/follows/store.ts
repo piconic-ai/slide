@@ -9,7 +9,7 @@ import {
   suspensions,
 } from '../db/schema'
 import { notBlocking } from '../blocks/store'
-import { facePath, faceSourceOf } from '../profile/face'
+import { authorAvatarUrl } from '../profile/face'
 import { notifyFollowed } from '../notifications/store'
 import { handleSchema, type Handle } from '../share/handle'
 import type { PeopleList } from '../share/path'
@@ -147,6 +147,7 @@ export const personColumns = (viewer: string | null) => ({
   uploadedAt: profilePictures.uploaded_at,
   useGravatar: profiles.use_gravatar,
   gravatarAt: profiles.gravatar_at,
+  gravatarFound: profiles.gravatar_found,
   followedByViewer:
     viewer === null
       ? sql<number>`0`
@@ -168,6 +169,7 @@ type PersonRow = Readonly<{
   uploadedAt: number | null
   useGravatar: number | null
   gravatarAt: number | null
+  gravatarFound: number | null
   followedByViewer: number
   followsViewer: number
 }>
@@ -179,15 +181,7 @@ export const toPerson = (row: PersonRow): Person => ({
   name: row.name,
   followedByViewer: row.followedByViewer === 1,
   followsViewer: row.followsViewer === 1,
-  avatarUrl: facePath(
-    row.userId,
-    faceSourceOf({
-      uploadedAt: row.uploadedAt,
-      // A person with no profile row yet has Gravatar on, as everyone starts.
-      useGravatar: row.useGravatar !== 0,
-      gravatarAt: row.gravatarAt,
-    }),
-  ),
+  avatarUrl: authorAvatarUrl({ ...row, authorUserId: row.userId }),
 })
 
 /** One page of the list, the newest follow first. */

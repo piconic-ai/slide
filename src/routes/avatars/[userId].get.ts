@@ -103,7 +103,7 @@ async function gravatarFace(
     // from the large copy only: two copies kept a second apart (two requests
     // that asked Gravatar at once) would otherwise move it back and forth.
     if (size === 'large' && kept.kept.at !== notedAt)
-      await markGravatarAsked(env.DB, userId, kept.kept.at)
+      await markGravatarAsked(env.DB, userId, kept.kept)
     return fromKept(kept)
   }
   const email = await readEmail(env.DB, userId)
@@ -117,7 +117,7 @@ async function gravatarFace(
     return keptInOutage(env.UPLOADS, userId, kept, size)
   await keepGravatar(env.UPLOADS, userId, large, now, 'large')
   await keepGravatar(env.UPLOADS, userId, small, now, 'small')
-  await markGravatarAsked(env.DB, userId, now)
+  await markGravatarAsked(env.DB, userId, { kind: large.kind, at: now })
   const answer = size === 'small' ? small : large
   return answer.kind === 'image'
     ? {

@@ -614,6 +614,8 @@ export const profiles = sqliteTable('profiles', {
   use_gravatar: integer().notNull().default(1),
   /** When Gravatar was last asked for the picture, in seconds; see 0048. */
   gravatar_at: integer(),
+  /** Whether it had a picture then: 1 or 0, or null while that is not known. */
+  gravatar_found: integer(),
 })
 
 /** Up to three links an author wrote, in their order; see migrations/0042. */
