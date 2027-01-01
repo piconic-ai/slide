@@ -238,7 +238,7 @@ test.each([
   '/@owner',
   '/my/activity',
 ])(
-  'F50-AC313, F53-AC16: Given %s, whose covers tell the event of their slides, When a reader presses one, Then it is the name that the page of the slides shows',
+  'F50-AC313, F53-AC21: Given %s, whose covers tell the event of their slides, When a reader presses one, Then it is the name that the page of the slides shows',
   async (path) => {
     for (const [n, lang] of (['ja', 'en'] as const).entries()) {
       const html = await page(path.replace(':lang', lang), lang)

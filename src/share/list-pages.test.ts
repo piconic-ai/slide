@@ -122,6 +122,7 @@ test('Given public, draft, paused and deleted decks of two authors, When the rec
       href: '/@owner/new',
       speaker: '@owner',
       event: null,
+      author: { initial: 'O', avatarUrl: `/avatars/${OWNER_ID}?v=g` },
       handle: 'owner',
       slug: 'new',
       authorName: 'owner',

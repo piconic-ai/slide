@@ -23,6 +23,11 @@ export const slideListStyle = html`<style>
   main:has(.slide-list, .poster-slides) {
     overflow-x: clip;
   }
+  /* There is room around a cover here. */
+  .slide-list .cover-author {
+    --ring: 4px;
+    translate: 10% 16%;
+  }
   .slide > .deck-cover {
     /* What stands behind a cover: white here also once its image has failed. */
     --stage: var(--card);

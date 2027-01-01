@@ -37,7 +37,7 @@ test.each([
   [[null, 12], 12],
   [[null], undefined],
 ])(
-  'F54-AC5, F53-AC16: Given notes on the pages %j of a slide, When the day is shown, Then its cover leads to page %s and says how many there are, who spoke and where',
+  'F54-AC5, F53-AC21: Given notes on the pages %j of a slide, When the day is shown, Then its cover leads to page %s and says how many there are, who spoke and where',
   (pages, first) => {
     const { slides } = view(
       {
@@ -78,7 +78,7 @@ test.each([
   },
 )
 
-test('F53-AC16, F54-AC4: Given notes on slides whose event has no name, on some that were presented nowhere, and on some that a community listed from another site, When the day is shown, Then each cover says as much of the event as is known, and no such event names the day', () => {
+test('F53-AC21, F54-AC4: Given notes on slides whose event has no name, on some that were presented nowhere, and on some that a community listed from another site, When the day is shown, Then each cover says as much of the event as is known, and no such event names the day', () => {
   const listed = noteOn('listed', '2026-12-27 12:00')
   const notes = [
     noteOn('nameless', '2026-12-27 10:00'),

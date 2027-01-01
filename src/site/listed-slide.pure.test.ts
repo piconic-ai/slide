@@ -92,7 +92,7 @@ test.each([
 )
 
 test.each([true, false])(
-  'F21-AC71, F53-AC16: Given a slide on the page of its author, When it was presented at a gathering, its first: %s, Then that is named under it, and nothing is otherwise, and its cover carries the first alone',
+  'F21-AC71, F53-AC21: Given a slide on the page of its author, When it was presented at a gathering, its first: %s, Then that is named under it, and nothing is otherwise, and its cover carries the first alone',
   (isFirst) => {
     const at = {
       url: 'https://connpass.com/event/12/',
@@ -108,7 +108,7 @@ test.each([true, false])(
   },
 )
 
-test('F53-AC16: Given an author with a name of their own, one without, and a talk from elsewhere by nobody known, When a list has their slides, Then each speaker is named as the page of the slide names them', () => {
+test('F53-AC21: Given an author with a name of their own, one without, and a talk from elsewhere by nobody known, When a list has their slides, Then each speaker is named as the page of the slide names them', () => {
   expect(listedDeck(hosted).speaker).toBe('みお')
   expect(listedDeck({ ...hosted, authorName: null }).speaker).toBe('@mio')
   expect(listedDeck({ ...hosted, authorName: '' }).speaker).toBe('')

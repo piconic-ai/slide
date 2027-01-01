@@ -4,6 +4,7 @@ import { deckName } from '../share/list-pages'
 import { profilePath, sharePath } from '../share/path'
 import type { HomeSlide } from './home-slides'
 import type { NewSlide } from './home-slides-store'
+import { coverAuthorOf } from './shown-slide'
 
 /** A slide as its card shows it, with every address made. */
 export const toHomeSlide = (
@@ -16,6 +17,7 @@ export const toHomeSlide = (
   href: sharePath(slide.handle, slide.slug),
   speaker: slide.authorName ?? `@${slide.handle}`,
   event: slide.firstEventId === null ? null : (slide.event ?? ''),
+  author: coverAuthorOf(slide.authorName || slide.handle, slide.avatarUrl),
   authorName: slide.authorName || slide.handle,
   authorHref: profilePath(slide.handle),
   handle: slide.handle,

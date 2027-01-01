@@ -1,4 +1,5 @@
 import { externalDocumentPath } from '../communities/external-document'
+import { initialOf } from '../communities/logo'
 import type { CoverOf } from '../covers/small-cover-path'
 import type { DeckSlug } from '../decks/deck-id'
 import { coloursOf, type SlideColours } from '../decks/slide-colours'
@@ -7,11 +8,27 @@ import type { Handle } from '../share/handle'
 import { listedSlidePath, type ListedSource } from '../share/listed-source'
 import type { Lang } from './i18n'
 
+/** Whose face stands on the cover of a slide (F03-AC299). */
+export type CoverAuthor = Readonly<{
+  /** The first letter of their name, under their picture. */
+  initial: string
+  /** Null for somebody without an account here. */
+  avatarUrl: string | null
+}>
+
+/** The name by which a list shows an author, who may have chosen none. */
+export const coverAuthorOf = (
+  name: string,
+  avatarUrl: string | null,
+): CoverAuthor => ({ initial: initialOf(name), avatarUrl })
+
 /** A slide as a poster or a list shows it (DESIGN.md, "ポスター" and "一覧"). */
 export type ShownSlide = Readonly<{
   title: string
   /** Who spoke, by the name that the page of the slide begins with; null for nobody. */
   speaker: string | null
+  /** Left out for nobody, and in a list that says elsewhere whose slides it has. */
+  author?: CoverAuthor
   /**
    * The event under that name there: null for none, and empty where the list knows only
    * that there is one. It has its place on the way to the page all the same.
@@ -59,6 +76,8 @@ export type ShownDeck = Readonly<{
   handle: Handle
   /** The name its author chose; null before they chose one. */
   authorName: string | null
+  /** Where their picture is; left out by a list that does not show their face. */
+  avatarUrl?: string
   slug: DeckSlug
   title: string | null
   /** What its author chose, if anything. */
@@ -83,6 +102,10 @@ export const shownDeck = (
 ): ShownSlide => ({
   title: deck.title ?? deck.slug,
   speaker: deck.authorName ?? `@${deck.handle}`,
+  author:
+    deck.avatarUrl === undefined
+      ? undefined
+      : coverAuthorOf(deck.authorName || deck.handle, deck.avatarUrl),
   event: eventOf(deck.firstEventId, event),
   href: listedSlidePath(deck),
   cover:
@@ -112,6 +135,7 @@ export const shownTalk = (
 ): ShownSlide => ({
   title: talk.title,
   speaker: talk.presenter || null,
+  author: talk.presenter ? coverAuthorOf(talk.presenter, null) : undefined,
   event: event?.name ?? null,
   href: externalDocumentPath(talk.url),
   cover: { kind: 'external-talk', id: talk.id },

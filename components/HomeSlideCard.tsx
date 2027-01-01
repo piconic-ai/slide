@@ -21,6 +21,7 @@ export function HomeSlideCard(props: { slide: HomeSlide }) {
         small={{
           speaker: props.slide.speaker,
           event: props.slide.event,
+          author: props.slide.author,
           translated: props.slide.translated,
           cover: props.slide.cover,
           own: props.slide.ownCover,

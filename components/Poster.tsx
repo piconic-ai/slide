@@ -1,4 +1,5 @@
 import { smallCoverSources } from '../src/covers/small-cover-path'
+import { FACE_SHOWN, faceSources } from '../src/profile/face-size'
 import type { Poster as Gathered } from '../src/site/home-posters'
 import { nameDigits } from '../src/site/name-digits'
 import type { Child } from '../types'
@@ -76,6 +77,26 @@ export function Poster(props: {
                   />
                 )}
               </span>
+              {slide.author && (
+                <span
+                  className="cover-author"
+                  data-initial={slide.author.initial}
+                  aria-hidden="true"
+                >
+                  {slide.author.avatarUrl && (
+                    <img
+                      data-cover=""
+                      {...faceSources(
+                        slide.author.avatarUrl,
+                        FACE_SHOWN.posterCover,
+                      )}
+                      alt=""
+                      loading="lazy"
+                      referrerpolicy="no-referrer"
+                    />
+                  )}
+                </span>
+              )}
             </a>
           </li>
         ))}

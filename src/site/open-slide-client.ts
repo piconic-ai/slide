@@ -1,3 +1,4 @@
+import { initialOf } from '../communities/logo'
 import { lettersOf } from '../share/opened-picture-write'
 import {
   OPENED_SLIDE,
@@ -89,9 +90,18 @@ const roomOf = (
 const titleOf = (link: HTMLAnchorElement) =>
   link.dataset.translated ?? link.firstElementChild!.textContent
 
+/** The picture of the author on a cover, where the list has it. */
+function pictureOn(link: HTMLAnchorElement) {
+  const face = link.querySelector<HTMLImageElement>(
+    '.cover-author > img:not([hidden])',
+  )
+  if (!face?.naturalWidth) return []
+  return [Object.assign(new Image(), { src: face.currentSrc, alt: '' })]
+}
+
 /**
  * Says on it what the list knows of the slide, and takes away what its page will not
- * have (F53-AC16): one on another site turns its own pages, and one that a community
+ * have (F53-AC21): one on another site turns its own pages, and one that a community
  * listed has nobody here to share it for.
  */
 function tell(over: HTMLElement, link: HTMLAnchorElement) {
@@ -105,10 +115,10 @@ function tell(over: HTMLElement, link: HTMLAnchorElement) {
     else part(selector + ' > span:last-child').textContent = words
   }
   const { speaker, event } = link.dataset
-  // An author is known by the first letter of their handle, and anyone else by their name.
-  part('.author-face').textContent = isOfAuthor
-    ? pathname.charAt(2)
-    : ([...(speaker ?? '')][0] ?? '')
+  part('.author-face').replaceChildren(
+    initialOf((speaker ?? '').replace('@', '')),
+    ...pictureOn(link),
+  )
   say('.author-link', speaker)
   say('.author-event', event)
   if (!isHere) part('.viewer-nav').remove()
@@ -284,7 +294,7 @@ const forth = (from: AtCover): Move[] => [
     })),
     { duration: POP_MS },
   ],
-  // All that is known of it is there with the slide (F53-AC16).
+  // All that is known of it is there with the slide (F53-AC21).
   [
     `${PLAIN}, ${WORDS}`,
     [{ opacity: 0 }, { opacity: 1 }],

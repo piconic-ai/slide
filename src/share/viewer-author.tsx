@@ -1,5 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import { FaceImage } from '@/components/FaceImage'
+import { initialOf } from '../communities/logo'
 import { FACE_SHOWN } from '../profile/face-size'
 import type { Child } from 'hono/jsx'
 import { messages, type Lang } from '../site/i18n'
@@ -68,7 +69,7 @@ export const viewerAuthor = (
   <div class="viewer-author">
     <a class="author-link" href={`/@${view.handle}`}>
       <span class="author-face" aria-hidden="true">
-        {view.handle.slice(0, 1)}
+        {initialOf(view.name ?? view.handle)}
         {view.avatarUrl && (
           <FaceImage src={view.avatarUrl} shown={FACE_SHOWN.viewerAuthor} />
         )}
@@ -89,7 +90,7 @@ export const viewerPresenter = (name: string, event: Child) =>
       {name && (
         <span class="author-link">
           <span class="author-face" aria-hidden="true">
-            {[...name][0]}
+            {initialOf(name)}
           </span>
           <span>{name}</span>
         </span>

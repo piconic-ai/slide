@@ -120,6 +120,51 @@ test('F44-AC53: Given a poster of 58 covers, which no screen shows large, When i
   }
 })
 
+test('F03-AC299: Given slides of somebody with a picture, of a name from elsewhere and of nobody, When the poster is drawn, Then the first two have a face on the cover, which says nothing of its own, and the title alone names the link', () => {
+  const faces = drawn('first', [
+    { ...poster.slides[0]!, author: { initial: 'み', avatarUrl: '/a?v=u1' } },
+    { ...poster.slides[1]!, author: { initial: 'N', avatarUrl: null } },
+    { ...poster.slides[2]!, author: undefined },
+  ])
+    .all('a')
+    .slice(1)
+    .map((link) => {
+      const face = DomUtils.findOne(
+        ({ attribs }) => attribs.class === 'cover-author',
+        link.children,
+      )
+      const [picture] = DomUtils.getElementsByTagName('img', face ?? [])
+      return {
+        words: DomUtils.textContent(link).trim(),
+        label: link.attribs['aria-label'],
+        face: face && [
+          face.attribs['aria-hidden'],
+          face.attribs['data-initial'],
+        ],
+        picture: picture?.attribs,
+      }
+    })
+  const title = (n: number) => {
+    const { title } = poster.slides[n]!
+    return { words: title, label: title }
+  }
+  expect(faces).toMatchObject([
+    {
+      ...title(0),
+      face: ['true', 'み'],
+      picture: {
+        src: '/a?v=u1',
+        srcset: '/a?v=u1&s=96 96w, /a?v=u1 256w',
+        sizes: '32px',
+        alt: '',
+        loading: 'lazy',
+      },
+    },
+    { ...title(1), face: ['true', 'N'], picture: undefined },
+    { ...title(2), face: null, picture: undefined },
+  ])
+})
+
 test('F44-AC41, F44-AC59: Given a poster, When it is drawn, Then the width of its name and the colours of its slides come without a style of their own, which the page forbids', () => {
   const { all, children } = drawn('first')
   expect(all('h2')[0]?.attribs).toMatchObject({
@@ -141,7 +186,7 @@ test.each([
   [12, 11, ''],
   [null, null, undefined],
 ])(
-  'F53-AC16: Given a gathering at the event %s and a slide whose page names the event %s, When the poster is drawn, Then each cover carries who spoke, and of the event all that the list knows: %j',
+  'F53-AC21: Given a gathering at the event %s and a slide whose page names the event %s, When the poster is drawn, Then each cover carries who spoke, and of the event all that the list knows: %j',
   (id, firstEventId, event) => {
     const { slides } = posterOf({
       title: poster.title,

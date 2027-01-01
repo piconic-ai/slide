@@ -2,10 +2,18 @@ import { and, desc, eq, isNotNull, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { z } from 'zod'
 import { notBlockedBy } from '../blocks/store'
-import { accounts, decks, deployments, profiles } from '../db/schema'
+import {
+  accounts,
+  decks,
+  deployments,
+  profilePictures,
+  profiles,
+} from '../db/schema'
 import { chosenColoursSchema } from '../decks/chosen-colours'
 import { deckSlugSchema } from '../decks/deck-id'
 import { notMutedBy } from '../mutes/store'
+import { authorFaceFields } from '../profile/author-face-store'
+import { authorAvatarUrl, authorFaceColumns } from '../profile/face'
 import { notHidden } from '../publication/takedown-store'
 import { firstEventId } from '../events/first-event-store'
 import { firstEventName } from '../events/store'
@@ -19,6 +27,7 @@ const newSlide = z.object({
   slug: deckSlugSchema,
   title: z.string().nullable(),
   authorName: z.string().nullable(),
+  avatarUrl: authorFaceColumns.transform(authorAvatarUrl),
   /** The event it was first presented at, if any, and its name, if it has one. */
   firstEventId: z.number().int().nullable(),
   event: z.string().nullable(),
@@ -58,6 +67,7 @@ export async function listNewSlides(
       slug: decks.slug,
       title: deployments.title,
       authorName: profiles.name,
+      avatarUrl: authorFaceFields,
       firstEventId,
       event: firstEventName,
       publishedAt: decks.first_published_at,
@@ -71,6 +81,7 @@ export async function listNewSlides(
     .crossJoin(deployments)
     .innerJoin(accounts, eq(accounts.user_id, decks.owner_user_id))
     .leftJoin(profiles, eq(profiles.user_id, accounts.user_id))
+    .leftJoin(profilePictures, eq(profilePictures.user_id, accounts.user_id))
     .where(
       and(
         readyListedVersion,
