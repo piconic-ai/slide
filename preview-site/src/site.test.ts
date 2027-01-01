@@ -1,0 +1,199 @@
+import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
+import server from '../../src/app/routes'
+import { accessTeam, AUDIENCE, TEAM } from '../../src/operator/test-support'
+import { getPlatformProxy } from '../../src/test-platform'
+import type { ResolvedWorker } from '../../src/worker-config'
+import settings from '../cloudflare.config'
+import { buildSample } from '../sample/build'
+import { AUTHOR } from '../sample/people'
+import type { Sample } from '../sample/sample'
+import { AS_AUTHOR, AS_READER, previewSite } from './site-routes'
+
+const ORIGIN = 'https://preview.slide.community'
+const platform = await getPlatformProxy<Env>({
+  persist: false,
+  worker: settings.worker as unknown as ResolvedWorker,
+  assetsDirectory: 'public',
+})
+const env = {
+  ...platform.env,
+  ACCESS_TEAM_DOMAIN: TEAM,
+  ACCESS_AUD: AUDIENCE,
+} as unknown as Env
+const { DB, UPLOADS } = env
+const sample = buildSample(ORIGIN, Date.now())
+
+let pass = ''
+let keys: Awaited<ReturnType<typeof accessTeam>>['keys']
+beforeAll(async () => {
+  const team = await accessTeam()
+  keys = team.keys
+  pass = await team.sign()
+})
+afterAll(() => platform.dispose())
+
+const tables = async () =>
+  (
+    await DB.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND substr(name, 1, 4) <> '_cf_' AND name NOT LIKE 'sqlite_%'",
+    ).all<{ name: string }>()
+  ).results.map(({ name }) => name)
+
+beforeEach(async () => {
+  const left = await tables()
+  await DB.batch([
+    DB.prepare('PRAGMA defer_foreign_keys = on'),
+    ...left.reverse().map((name) => DB.prepare(`DROP TABLE "${name}"`)),
+  ])
+})
+
+/** A phone that Cloudflare Access let through: it opens pages and keeps its cookies. */
+function visitor(of: Sample = sample, bound: Env = env) {
+  const site = previewSite(server, of, () => keys)
+  const jar = new Map<string, string>()
+  const open = async (path: string, headers: Record<string, string> = {}) => {
+    const response = await site.fetch(
+      new Request(new URL(path, ORIGIN), {
+        redirect: 'manual',
+        headers: {
+          'Cf-Access-Jwt-Assertion': pass,
+          'Sec-Fetch-Mode': 'navigate',
+          Accept: 'text/html',
+          Cookie: [...jar]
+            .map(([name, value]) => `${name}=${value}`)
+            .join('; '),
+          ...headers,
+        },
+      }),
+      bound,
+    )
+    for (const cookie of response.headers.getSetCookie()) {
+      const [, name = '', value = ''] = /^([^=]+)=([^;]*)/.exec(cookie) ?? []
+      if (/max-age=0\b/i.test(cookie)) jar.delete(name)
+      else jar.set(name, value)
+    }
+    return response
+  }
+  return { open, jar }
+}
+
+test.each([
+  ['no pass', { 'Cf-Access-Jwt-Assertion': '' }, {}],
+  ['a pass that nobody signed', { 'Cf-Access-Jwt-Assertion': 'a.b.c' }, {}],
+  ['no application of Access in the settings', {}, { ACCESS_AUD: '' }],
+])(
+  'PRV-AC3: Given %s, When a page is opened, Then there is nothing, and nothing is made',
+  async (_, headers, setting) => {
+    const { open } = visitor(sample, { ...env, ...setting } as Env)
+    for (const path of ['/', '/my/slides', AS_AUTHOR]) {
+      const response = await open(path, headers)
+      expect(response.status).toBe(404)
+      expect(await response.text()).toBe('Not found')
+      expect(response.headers.getSetCookie()).toEqual([])
+    }
+    expect(await tables()).toEqual([])
+  },
+)
+
+test('PRV-AC3: Given a person whom Access let through, When pages and slides are opened, Then none of them may be listed by a search engine', async () => {
+  const { open } = visitor()
+  expect((await open('/')).headers.get('X-Robots-Tag')).toBe(
+    'noindex, nofollow',
+  )
+  const page = await (await open('/@yuzu/first-talk')).text()
+  const slides =
+    /https:\/\/d-[0-9a-f-]{36}-preview\.slideusercontent\.com\//.exec(page)?.[0]
+  expect(slides).toBeDefined()
+  // Their own host asks for no pass: a frame could not show one.
+  const content = await open(slides!, {
+    'Cf-Access-Jwt-Assertion': '',
+    Cookie: '',
+    'Sec-Fetch-Dest': 'iframe',
+    'Sec-Fetch-Site': 'cross-site',
+  })
+  expect(content.status).toBe(200)
+  expect(content.headers.get('X-Robots-Tag')).toBe('noindex, nofollow')
+  expect(await content.text()).toContain('1 枚目を、声に出して読む')
+})
+
+test('PRV-AC4: Given a first visit, When a page of an author is opened, Then it is the page of the author of the sample, and stays so', async () => {
+  const { open } = visitor()
+  for (let turn = 0; turn < 2; turn += 1) {
+    const response = await open('/my/slides')
+    expect(response.status).toBe(200)
+    // Their draft, which nobody else sees.
+    expect(await response.text()).toContain('つぎに話したいこと')
+  }
+  const { results } = await DB.prepare('SELECT user_id FROM auth_session').all()
+  expect(results).toEqual([{ user_id: AUTHOR.id }])
+})
+
+test('PRV-AC4: Given the address for readers, When it is opened, Then pages are those of a reader who is not signed in, until the address for the author is', async () => {
+  const { open } = visitor()
+  await open('/')
+  expect((await open(AS_READER)).headers.get('Location')).toBe('/')
+  expect((await open('/')).status).toBe(200)
+  expect((await open('/my/slides')).status).not.toBe(200)
+  expect((await open(AS_AUTHOR)).headers.get('Location')).toBe('/')
+  expect((await open('/my/slides')).status).toBe(200)
+})
+
+test.each([
+  ['/', 'はじめての登壇で、話したこと'],
+  ['/@yuzu', 'ゆず'],
+  ['/@yuzu/first-talk', 'うちも同じ'],
+  ['/@shimokita-lt', 'しもきた LT ナイト'],
+  ['/link/sample-lt-night.connpass.com/event/90000012/', 'カレーの水分を'],
+  ['/@yonayona-make', '猫の首輪に、加速度センサー'],
+  // What the author put notes on.
+  ['/my/activity', '踏切の待ち時間を、測りつづけた話'],
+  ['/notifications', 'りん'],
+  ['/avatars/910002', null],
+])(
+  'PRV-AC4: Given the sample, When %s is opened, Then it is shown with what the sample holds',
+  async (path, words) => {
+    const { open } = visitor()
+    let response = await open(path)
+    const moved = response.headers.get('Location')
+    if (moved) response = await open(moved)
+    expect(response.status).toBe(200)
+    if (words) expect(await response.text()).toContain(words)
+  },
+)
+
+test('PRV-AC6: Given a place where people have worked, When a later version answers, Then it is as the sample is, and a version before leaves it so', async () => {
+  const first = visitor()
+  await first.open('/my/slides')
+  await UPLOADS.put('left/behind', 'x')
+  await DB.batch([
+    DB.prepare('DELETE FROM sticky_notes'),
+    DB.prepare('CREATE TABLE of_another_branch (id TEXT)'),
+  ])
+  const secret = await DB.prepare(
+    "SELECT value FROM preview_site WHERE name = 'secret'",
+  ).first('value')
+
+  const later = visitor({ ...sample, madeAt: sample.madeAt + 1 })
+  // A page that was open goes on with the cookies of the version before, whose session is
+  // gone, and asks for the next page by itself.
+  for (const [name, value] of first.jar) later.jar.set(name, value)
+  const response = await later.open('/my/activity', {
+    'Sec-Fetch-Mode': 'cors',
+  })
+  expect(response.status).toBe(200)
+  expect(await response.text()).toContain('踏切の待ち時間を、測りつづけた話')
+  expect(await tables()).not.toContain('of_another_branch')
+  expect((await UPLOADS.list()).objects).toHaveLength(sample.files.length)
+
+  await DB.prepare('DELETE FROM sticky_notes').run()
+  await visitor().open('/')
+  const notes = await DB.prepare(
+    'SELECT count(*) AS n FROM sticky_notes',
+  ).first('n')
+  expect(notes).toBe(0)
+  expect(
+    await DB.prepare(
+      "SELECT value FROM preview_site WHERE name = 'secret'",
+    ).first('value'),
+  ).toBe(secret)
+})

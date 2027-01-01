@@ -36,7 +36,7 @@ const KNOWN = {
 }
 
 it('Given the test tree, when fixed sleeps are counted, then only the recorded counts are found', () => {
-  const paths = ['src', 'components', 'scripts', 'watcher']
+  const paths = ['src', 'components', 'scripts', 'watcher', 'preview-site']
     .flatMap((dir) =>
       readdirSync(join(ROOT, dir), { recursive: true }).map(
         (file) => dir + '/' + file.replaceAll('\\', '/'),
