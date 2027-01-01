@@ -20,18 +20,20 @@ function row(
   slides: readonly string[],
   wide = 316,
   scrollLeft = 0,
+  screen = 390,
 ) {
   const link = (href: string) => ({ getAttribute: () => href })
   const element = {
     scrollLeft,
     scrollWidth: 36 + slides.length * (wide + 16) - 16,
-    clientWidth: 390,
-    getBoundingClientRect: () => ({ left: 0, right: 390 }),
+    clientWidth: screen,
+    getBoundingClientRect: () => ({ left: 0, right: screen }),
     closest: () =>
       heading === null ? null : { querySelector: () => link(heading) },
     children: [] as unknown[],
     scrollBy({ left }: { left: number }) {
-      element.scrollLeft += left
+      const end = element.scrollWidth - element.clientWidth
+      element.scrollLeft = Math.min(element.scrollLeft + left, end)
     },
   }
   const shown = slides.filter((slide) => !slide.startsWith('-'))
@@ -102,6 +104,17 @@ test('F53-AC22: Given slides that were added meanwhile, a slide that is gone and
   ]
   ;(await read(rows)).putRows('top')
   expect(places(rows)).toEqual([0, 2 * 436, 0, 2 * 436])
+})
+
+test('F53-AC22: Given a screen of 700px and a row at its end, When the page is read again, Then the row stands at its end', async () => {
+  const slides = ['/a', '/b', '/c', '/d', '/e']
+  // The last slide is whole from 262px on, and the one before begins at -174px.
+  const before = await read([row('/one', slides, 420, 1500, 700)])
+  before.keepRows('top')
+
+  const rows = [row('/one', slides, 420, 0, 700)]
+  ;(await read(rows)).putRows('top')
+  expect(places(rows)).toEqual([1500])
 })
 
 test('F53-AC22: Given something else where the rows are kept, When the page is read, Then its rows stand at their beginning', async () => {
