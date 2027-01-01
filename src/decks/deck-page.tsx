@@ -42,7 +42,7 @@ import { shareUrlFrame, urlNameNotice, type UrlName } from './share-url-frame'
 
 const text = messages({
   ja: {
-    back: '‹ スライドの管理',
+    back: 'スライドの管理',
     title: 'スライドの編集',
     publication: '公開',
     publicationButtons: {
@@ -60,7 +60,7 @@ const text = messages({
       '配布元で確認コードを確かめ、元の登録を削除して、この資料をあなたの下書きとして登録しました。説明文に書き足した確認コードは、消してかまいません。',
   },
   en: {
-    back: '‹ Your slides',
+    back: 'Your slides',
     title: 'Edit slide',
     publication: 'Publishing',
     publicationButtons: {
@@ -222,11 +222,9 @@ export const deckPageBody = (
   }
   return (
     <div class="deck-page" data-deck-editor>
-      <p>
-        <a class="back-link" href={routeOf('GET /my/slides')}>
-          {t.back}
-        </a>
-      </p>
+      <a class="back-link" href={routeOf('GET /my/slides')}>
+        {t.back}
+      </a>
       <h1>{t.title}</h1>
       <div class="edit-notices">
         {view.authorshipVerified && (
@@ -297,11 +295,12 @@ export function deletionMismatchBody(deck: string, lang: Lang) {
     <>
       <h1>{t.deleteFailedTitle}</h1>
       <Notice tone="danger">{t.deleteMismatch}</Notice>
-      <p>
-        <a href={routeOf('GET /my/slides/:deck', { params: { deck } })}>
-          {t.backToDeck}
-        </a>
-      </p>
+      <a
+        class="back-link"
+        href={routeOf('GET /my/slides/:deck', { params: { deck } })}
+      >
+        {t.backToDeck}
+      </a>
     </>
   )
 }

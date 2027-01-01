@@ -49,7 +49,11 @@ export function SlidePreview(props: SlidePreviewProps) {
     >
       <p className="edit-look-head">
         <span>{props.heading}</span>
-        {props.href && <a href={props.href}>{props.view}</a>}
+        {props.href && (
+          <a className="on-link" href={props.href}>
+            {props.view}
+          </a>
+        )}
       </p>
       <div className="edit-look-page">
         <div className="edit-look-stage" data-colours={colours()}>

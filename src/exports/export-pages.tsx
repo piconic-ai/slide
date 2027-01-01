@@ -52,8 +52,8 @@ export const exportRefusalBody = (
     <h1>{text[lang][refusal].title}</h1>
     <p>{text[lang][refusal].note}</p>
     <FrameHelpLink place="export-refused" lang={lang} />
-    <p>
-      <a href={back}>{text[lang].back}</a>
-    </p>
+    <a class="back-link" href={back}>
+      {text[lang].back}
+    </a>
   </>
 )

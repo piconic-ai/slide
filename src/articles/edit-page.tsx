@@ -188,10 +188,11 @@ export const refusalBody = (
     <Notice tone="danger" role="alert">
       {refusalText[lang][reason]}
     </Notice>
-    <p>
-      <a href={routeOf('GET /my/slides/:deck', { params: { deck: slug } })}>
-        {refusalText[lang].back}
-      </a>
-    </p>
+    <a
+      class="back-link"
+      href={routeOf('GET /my/slides/:deck', { params: { deck: slug } })}
+    >
+      {refusalText[lang].back}
+    </a>
   </>
 )

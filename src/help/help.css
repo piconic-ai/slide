@@ -98,10 +98,28 @@
   align-items: center;
   min-height: 44px;
 }
+.help-crumbs a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  font: 700 var(--text-note) / 1.4 var(--font-head);
+  text-decoration: none;
+}
+.help-crumbs a:hover {
+  text-decoration: underline;
+}
+/* The arrow of the links between pages (src/site/page-style.ts), a little smaller. */
 .help-crumbs li + li::before {
-  content: '/';
-  margin-right: 8px;
-  color: var(--muted-foreground);
+  content: '';
+  flex: none;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  margin-right: 10px;
+  border: solid var(--muted-foreground);
+  border-width: 2.2px 2.2px 0 0;
+  transform: rotate(45deg);
 }
 .help-crumbs [aria-current='page'] {
   color: var(--muted-foreground);

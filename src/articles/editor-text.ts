@@ -3,7 +3,7 @@ import { messages } from '../site/i18n'
 export const editorText = messages({
   ja: {
     title: '記事の編集',
-    back: (name: string) => `‹ 『${name}』の管理`,
+    back: (name: string) => `『${name}』の管理`,
     heading: '記事',
     draft: '下書き',
     published: '公開中',
@@ -37,7 +37,7 @@ export const editorText = messages({
   },
   en: {
     title: 'Edit the article',
-    back: (name: string) => `‹ Manage “${name}”`,
+    back: (name: string) => `Manage “${name}”`,
     heading: 'Article',
     draft: 'Draft',
     published: 'Published',
