@@ -89,7 +89,8 @@ export async function gatheringSlides(
       ${deployments.cover_path} AS coverPath, ${externalSlides.normalized_url} AS externalUrl,
       ${profiles.name} AS authorName, ${firstEventId} AS firstEventId, ${decks.colours} AS colours,
       ${accounts.user_id} AS authorUserId, ${profilePictures.uploaded_at} AS uploadedAt,
-      ${profiles.use_gravatar} AS useGravatar, ${profiles.gravatar_at} AS gravatarAt
+      ${profiles.use_gravatar} AS useGravatar, ${profiles.gravatar_at} AS gravatarAt,
+      ${profiles.gravatar_found} AS gravatarFound
     FROM members m JOIN related_links l ON l.id = m.id ${linkedDeck}
     LEFT JOIN ${profiles} ON ${profiles.user_id} = ${accounts.user_id}
     LEFT JOIN ${profilePictures} ON ${profilePictures.user_id} = ${accounts.user_id}

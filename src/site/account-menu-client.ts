@@ -71,6 +71,20 @@ export function knownAccount(host?: Window) {
   }
 }
 /**
+ * A picture that did not come is not asked for by the next page either, before the
+ * service has told it who is signed in (F28-AC130).
+ */
+export function forgetFace(path: string | null, host?: Window) {
+  const account = knownAccount(host)
+  if (!path || !account?.signedIn || account.avatarUrl !== path) return
+  const kept = JSON.stringify({ ...account, avatarUrl: null })
+  try {
+    ;(host ?? window).localStorage.setItem(SESSION_HINT_KEY, kept)
+  } catch {
+    // It is asked for once more.
+  }
+}
+/**
  * Asks the service who is signed in, by a request of its own each time. For a
  * list it says that nothing is to be written down (unkept-middleware.ts).
  */

@@ -13,7 +13,7 @@
 | 集まりと、その見出し(F44-AC62) | 関連リンクの追加・編集・削除、イベントの名前、Luma のフィード。related_links・related_link_events・events・luma_event_aliases | リンクの行き先・題名・集める鍵、イベントとのつながり、イベントの名前が変わる。下書きのリンクでも更新する |
 | コミュニティが足した外部のスライド | 掲載の追加・編集・削除、運営の非表示、コミュニティの URL とリポジトリ、フィード。external_talks・community_links・community_repo_links・community_feed_events | 掲載の題名・URL・集まり・公開範囲、コミュニティが持つ URL が変わる。表紙の URL の取り直しでは更新しない |
 | 作者が登録した外部のスライド | 登録・公開・停止・削除と、その作者。external_slides・decks・accounts・suspensions | 公開中の登録の題名・URL・公開範囲、作者のハンドル・停止が変わる。下書きの登録では更新しない |
-| 新しい人とコミュニティ(F44-AC46) | 登録・退会、停止・復帰、名前と顔画像の変更、コミュニティの作成・名前の変更・削除。accounts・suspensions・profiles・profile_pictures・communities・handles | スライドのない人とコミュニティも含めて、ハンドル・名前・顔画像・停止が変わる。Gravatar を見に行った時刻だけの更新では変えない |
+| 新しい人とコミュニティ(F44-AC46) | 登録・退会、停止・復帰、名前と顔画像の変更、コミュニティの作成・名前の変更・削除。accounts・suspensions・profiles・profile_pictures・communities・handles | スライドのない人とコミュニティも含めて、ハンドル・名前・顔画像・停止が変わる。Gravatar を見に行った時刻だけの更新では変えない。画像があるかどうか(`gravatar_found`)が変わったときは変える(0103) |
 | 個人の設定と下書き | フォロー・ミュート・ブロック、未公開 HTML、記事の下書き保存 | 匿名カードが読む値を変更しない間は、同じ世代を使える |
 | スライドの色(F52-AC2) | スライドの編集の「色」。decks の colours | 作者が、いまと違う組を選ぶ。trigger ではなく、書き込みと同じ batch で進める(`chooseColours`)。公開する前のスライドでも進む |
 | しまってある、訳した表紙(F50-AC300) | 表紙を撮り終えてしまう処理。translated_shots | 公開中のスライドの表紙を、日本語か英語でしまう。trigger ではなく、書き込みと同じ batch で進める(`keepShot`)。記事のページの画像と、画像のない記録では進まない。消えるのは、公開の状態か作者の設定が変わるときで、そのどちらも世代を進める |

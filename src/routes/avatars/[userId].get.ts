@@ -103,7 +103,7 @@ async function gravatarFace(
     // from the large copy only: two copies kept a second apart (two requests
     // that asked Gravatar at once) would otherwise move it back and forth.
     if (size === 'large' && kept.kept.at !== notedAt)
-      await markGravatarAsked(env.DB, userId, kept.kept.at)
+      await markGravatarAsked(env.DB, userId, kept.kept)
     return fromKept(kept)
   }
   const email = await readEmail(env.DB, userId)
@@ -115,10 +115,16 @@ async function gravatarFace(
   ])
   if (large.kind === 'unreachable' || small.kind === 'unreachable')
     return keptInOutage(env.UPLOADS, userId, kept, size)
-  await keepGravatar(env.UPLOADS, userId, large, now, 'large')
-  await keepGravatar(env.UPLOADS, userId, small, now, 'small')
-  await markGravatarAsked(env.DB, userId, now)
-  const answer = size === 'small' ? small : large
+  // There is a picture as long as one of them comes, and it stands for the other: a
+  // page that was told of a picture finds one at either size.
+  const both = {
+    large: large.kind === 'image' ? large : small,
+    small: small.kind === 'image' ? small : large,
+  }
+  await keepGravatar(env.UPLOADS, userId, both.large, now, 'large')
+  await keepGravatar(env.UPLOADS, userId, both.small, now, 'small')
+  await markGravatarAsked(env.DB, userId, { kind: both.large.kind, at: now })
+  const answer = both[size]
   return answer.kind === 'image'
     ? {
         body: answer.bytes as BodyInit,

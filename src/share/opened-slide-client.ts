@@ -211,9 +211,17 @@ if (document.readyState === 'loading') {
     // Over the letter of their name, and under their picture once that has come.
     if (opened.face) {
       const face = drawn(opened.face, SIDE, SIDE)
-      asItComes('.slide-page .author-face', (place) =>
-        place.insertBefore(face, place.firstChild),
-      )
+      asItComes('.slide-page .author-face', (place) => {
+        place.insertBefore(face, place.firstChild)
+        // It goes once that can be drawn: another one may let through what is under it.
+        const come = ({ target }: Event) =>
+          (target as HTMLImageElement).decode().then(
+            () => face.remove(),
+            // Given another address meanwhile: that one comes too, or there is none.
+            () => {},
+          )
+        place.addEventListener('load', come, { capture: true })
+      })
     }
   }
   const isAsked = isAskedForNotes()

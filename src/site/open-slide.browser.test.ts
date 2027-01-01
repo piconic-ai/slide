@@ -201,7 +201,21 @@ async function list(
   // The letters of what its page begins with are asked for as one comes to a cover.
   await page.locator('a.slide').first().hover()
   await facesLoaded(page)
+  await page.addInitScript(noteHandedOver)
   return page
+}
+
+type Noted = { handedOver?: 'under the picture' | 'alone' }
+/** What the picture of an author that the list handed over left behind as it went. */
+function noteHandedOver() {
+  new MutationObserver((changes) => {
+    for (const { target, removedNodes } of changes)
+      if ([...removedNodes].some(({ nodeName }) => nodeName === 'CANVAS')) {
+        const own = (target as Element).querySelector('img')
+        const isThere = own?.complete && own.naturalWidth > 0
+        ;(window as Noted).handedOver = isThere ? 'under the picture' : 'alone'
+      }
+  }).observe(document, { childList: true, subtree: true })
 }
 
 /**
@@ -395,10 +409,11 @@ test.each([
     await stylesApplied(page)
     await facesLoaded(page)
     const there = await laid(page)
-    // It does not go back to a letter until the page has read its own.
-    expect(
-      await page.locator('main .slide-page .author-face > canvas').count(),
-    ).toBe(faces)
+    // It does not go back to a letter: the picture that the list had is there until
+    // the page can draw its own.
+    await expect
+      .poll(() => page.evaluate(() => (window as Noted).handedOver), POLL)
+      .toBe(pictured ? 'under the picture' : undefined)
     near(rest.slide, there.slide, 'the slide')
     near(rest.logo, there.logo, 'the logo')
     expect(rest.discs).toHaveLength(2)
@@ -412,13 +427,15 @@ test.each([
       if (seen && meant) near(seen.at, meant.at, name)
     }
     if (pictured) {
-      const handed = page.locator('main .author-face > canvas')
-      expect(await handed.isVisible()).toBe(true)
-      // The picture is gone by the time that the page asks for it.
-      await page
-        .locator('main .author-face > img')
-        .evaluate((picture) => ((picture as HTMLElement).hidden = true))
-      expect(await handed.isVisible()).toBe(false)
+      // Where its own is gone by the time that the page asks for it, that one goes too.
+      const seen = await page.locator('main .author-face').evaluate((face) => {
+        const handed = document.createElement('canvas')
+        face.insertBefore(handed, face.firstChild)
+        const before = getComputedStyle(handed).display
+        face.querySelector('img')!.hidden = true
+        return [before, getComputedStyle(handed).display]
+      })
+      expect(seen).toEqual(['block', 'none'])
     }
     await page.context().close()
   },

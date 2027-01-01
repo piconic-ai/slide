@@ -45,6 +45,7 @@ test('F28-AC32: Given the migrated schema, When the user-keyed tables are read, 
     [
       'bio',
       'gravatar_at',
+      'gravatar_found',
       'location',
       'name',
       'use_gravatar',
