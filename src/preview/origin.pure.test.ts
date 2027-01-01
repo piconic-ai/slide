@@ -36,6 +36,15 @@ describe('parseContentBase', () => {
     ['a parent of the management host', 'https://example'],
     ['a subdomain of the management host', 'https://u.slide.example'],
     ['a trailing dot', 'https://slideusercontent.example.'],
+    ['a star alone', 'https://*.slideusercontent.example'],
+    ['a star that is not first', 'https://a*-preview.slideusercontent.example'],
+    ['two stars', 'https://*-a.*.slideusercontent.example'],
+    ['a star that ends a label', 'https://*-.slideusercontent.example'],
+    [
+      'more than a label holds',
+      `https://*-${'a'.repeat(25)}.slideusercontent.example`,
+    ],
+    ['a star on the management site', 'https://*-preview.slide.example'],
   ])(
     'Given %s, When parsed, Then the configuration is rejected',
     (_, value) => {
@@ -73,6 +82,37 @@ describe('deploymentOrigin and deploymentOfUrl', () => {
     ['a bad ID', 'https://d-123.slideusercontent.example/'],
   ])('Given %s, When resolved, Then no deployment is addressed', (_, url) => {
     expect(deploymentOfUrl(base, new URL(url))).toBeNull()
+  })
+})
+
+describe('PRV-AC5: two Workers on one content domain', () => {
+  const preview = parseContentBase(
+    'https://*-preview.slideusercontent.example',
+  ) as URL
+  const own = `https://d-${id}-preview.slideusercontent.example`
+
+  test('Given the setting with a star, When an origin is built, Then it ends as the star says and maps back to the deployment', () => {
+    expect(deploymentOrigin(preview, id)).toBe(own)
+    expect(deploymentOfUrl(preview, new URL('/index.html', own))).toBe(id)
+    expect(routeOfHost(preview, management, new URL(own))).toEqual({
+      kind: 'deployment',
+      deploymentId: id,
+    })
+  })
+
+  test('Given the origin of the one, When it is resolved by the other, Then it is no deployment of theirs and never the management app', () => {
+    const theirs = deploymentOrigin(base, id)
+    for (const [settings, url] of [
+      [preview, theirs],
+      [base, own],
+      [preview, 'https://slideusercontent.example/'],
+      [preview, 'https://www.slideusercontent.example/'],
+    ] as const) {
+      expect(deploymentOfUrl(settings, new URL(url))).toBeNull()
+      expect(routeOfHost(settings, management, new URL(url))).toEqual({
+        kind: 'content_other',
+      })
+    }
   })
 })
 

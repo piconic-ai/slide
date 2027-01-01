@@ -3,6 +3,7 @@
 // See docs/dev/f37-offline-reading.md.
 
 import { routeOf } from '@/zero/shared'
+import { hostEnding } from '../preview/content-hosts'
 
 /** How long a stored version may be shown, counted from the last time the service answered for it (D-94). */
 export const OFFLINE_MAX_AGE_MS = 24 * 60 * 60 * 1000
@@ -113,17 +114,18 @@ export const VIEWER_ATTRIBUTE = {
  */
 export function isVersionOrigin(value: string, contentBase: string): boolean {
   let url: URL
-  let base: URL
   try {
     url = new URL(value)
-    base = new URL(contentBase)
   } catch {
     return false
   }
-  if (url.origin !== value || url.protocol !== base.protocol) return false
-  const label =
-    /^d-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\./.exec(
+  const [protocol, host] = contentBase.split('//')
+  if (!host || url.origin !== value || url.protocol !== protocol) return false
+  const name =
+    /^d-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/.exec(
       url.host,
     )
-  return label !== null && url.host.slice(label[0].length) === base.host
+  return (
+    name !== null && url.host.slice(name[0].length) === hostEnding({ host })
+  )
 }

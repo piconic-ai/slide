@@ -16,6 +16,7 @@
 | [データベースの ER 図](er-diagram.md) | 全ての表の関係と、ドメインごとの列つきの図。migration から生成する |
 | [本番に反映する](deploy.md) | 反映の順番、バックアップ、migration、deploy、反映後の確認、戻し方、第四スコープで足した仕組みの運用の手順(通知、計測、バックアップ、メンテナンス、登録を開く、保存した版)と作業の分担 |
 | [リリースの流れの設計](release-flow.md) | tagpr のリリース PR、`release` ブランチ、Workers Builds、反映のスクリプトと確認。確かめる条件(REL-AC) |
+| [プレビュー専用の置き場所の設計](preview-site.md) | 作っている途中の画面を、どこからでもスマホで見る Worker `slide-preview`。中身のホスト、見本のデータ、ログイン、反映、確かめる条件(PRV-AC) |
 | [Cloudflare の道具を `cf` に揃える設計](cloudflare-cli.md) | `wrangler` をなくす段階、語を数える検査、確かめる条件(CFC-AC)、依頼者に決めてほしいこと |
 | [構成とデータ](design.md#architecture) | Workers・R2・D1 の役割と状態の持ち主 |
 | [アップロードと公開](design.md#deployment) | 置く入口、manifest、adapter、不変な版、公開競合 |

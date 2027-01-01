@@ -1,0 +1,78 @@
+# プレビュー専用の置き場所の設計
+
+作っている途中の画面を、依頼者が、どこからでもスマホで確かめるための置き場所である。本番とは別の Worker `slide-preview` を、`https://preview.slide.community` に 1 つだけ持つ。
+
+この置き場所は、読者や作者から見える結果を持たない。そのため、機能の仕様(`docs/features/`)は作らず、確かめる条件をこの文書の [受け入れ条件](#受け入れ条件) に書く。
+
+作る順番は [#1799](https://github.com/piconic-ai/slide/issues/1799) にある。いまあるのは、[スライドの中身のホスト](#スライドの中身のホスト) だけである。ほかの節は、これから作るものの設計である。
+
+## 全体の形
+
+| もの | 本番 | プレビュー |
+| --- | --- | --- |
+| Worker | `slide` | `slide-preview` |
+| ページのホスト | `slide.community` | `preview.slide.community`(Cloudflare Access を通った人だけ) |
+| スライドの中身のホスト | `d-<版>.slideusercontent.com` | `d-<版>-preview.slideusercontent.com` |
+| D1、R2 | 本番のもの | 専用のもの |
+| データ | 作者のスライド | 架空の作者の見本 |
+| 反映 | リリース PR の merge([リリースの流れの設計](release-flow.md)) | `preview` ブランチへの push(GitHub Actions) |
+| 定時の処理 | ある | ない |
+
+本番の流れは、何も変えない。`preview` ブランチは、見てほしい変更を `main` に合わせたもので、いつでも作り直してよい。`main` には merge しない。
+
+## スライドの中身のホスト
+
+スライドの中身は、版ごとに別の origin で配り、iframe の中に閉じ込める([読者向けの配信と内部 cache](f03-sharing.md#読者向けの配信と内部-cache))。プレビューでも、この隔離をそのまま確かめられるようにする。
+
+- 設定は、本番と同じ `CONTENT_ORIGIN` である。プレビューでは `https://*-preview.slideusercontent.com` と書く。`*` は、版の名前が入る場所を表す。本番の `https://slideusercontent.com` の読み方は変わらない。
+- ホストの組み立てと読み取りは、`src/preview/content-hosts.ts` と `src/preview/origin.ts` だけが行う。CSP では、どの版でもよいことを `https://*.slideusercontent.com` と書く。
+- 片方の Worker は、もう片方のホストを、自分の版として扱わない。管理の画面も出さない(404)。
+- ドメイン全体を、自分たちのものとして扱う。作者が外部のスライドとして登録することや、表紙を取りに行くことは、どちらの Worker のホストでも断る。
+- Chromium は、URL のホストの `*` を `%2A` に置き換えて読む。ブラウザーで動くコードは、設定を URL として読まず、文字のまま扱う。
+- 証明書と DNS は、`*.slideusercontent.com` のものが、そのまま使える。1 段のラベルだからである。`d-<版>.preview.slideusercontent.com` のように 2 段にすると、別の証明書が要る。
+
+本番の route `*.slideusercontent.com/*` と、プレビューの route `*-preview.slideusercontent.com/*` は、どちらも同じホストに合う。Cloudflare は、より具体的な route を選ぶ([Routes](https://developers.cloudflare.com/workers/configuration/routing/routes/))が、この形の例は文書にない。最初の反映で、`slide-preview` が答えることを確かめる。本番が答えるようなら、プレビュー用のドメインを別に取り、`CONTENT_ORIGIN` を替える。
+
+## 見本のデータ
+
+- 架空の作者、集まり、コミュニティ、スライド、引用、付箋を、リポジトリの中に書いておく。本番のデータも、実在の人の名前と写真も使わない。
+- 表は、`migrations/` を全部当てた形を、ビルドのときに書き出しておく。
+- Worker は、置かれた版の見本がまだ D1 に入っていないと、最初の要求のときに、D1 を空にして入れ直す。だから、ブランチごとに migration が違っても、いつも動く。試しに貼った付箋などは、新しい版を置くと消える。
+
+## ログイン
+
+- 人が開けるのは、Cloudflare Access を通った後だけである。Access が要求に付ける署名を、Worker でも確かめる(`verifyAccessToken`。運営の画面と同じ)。
+- 確かめられた人は、見本の作者としてログインした状態になる。ログインしていない読者として見るための口も置く。
+- この仕組みと、データを入れ直す仕組みは、プレビュー用の入口のファイルだけに置く。本番の Worker の束には入らない。
+- スライドの中身のホストには、Access を付けない。Safari は、iframe の中の別のサイトに cookie を渡さないので、付けると中身が表示されない。中身は見本だけで、ホストの名前は推測できない。
+
+## 反映
+
+GitHub Actions が、`preview` ブランチへの push で、`slide-preview` だけを反映する。
+
+- 使う鍵は、Worker `slide-preview` だけに効く Editor の token である([Workers roles and permissions](https://developers.cloudflare.com/workers/authorization/workers/))。本番の Worker、D1、R2、route を読むことも変えることもできない。`preview` という Environment の secret に置き、`preview` ブランチの run だけが読める。
+- Worker、D1、R2、ドメイン、route は、依頼者が最初に 1 回だけ作る。その後の反映は、この token だけで足りる。
+- Workers Builds は使わない。まだ、Worker を 1 つに絞った token を使えないからである。
+
+## 受け入れ条件
+
+ID は `PRV-AC<番号>` の形で付ける。テストの名前の先頭に ID を入れる。
+
+| ID | 条件 | 確かめるもの |
+| --- | --- | --- |
+| PRV-AC1 | `preview` ブランチへの push で変わるのは、Worker `slide-preview` だけである。本番の Worker、D1、R2、route は変わらない | これから作る(workflow のテストと、token の範囲) |
+| PRV-AC2 | `slide-preview` の設定に、本番の D1、R2、ドメイン、route、計測、定時の処理が 1 つも入らない | これから作る(設定のテスト) |
+| PRV-AC3 | `https://preview.slide.community` は、Cloudflare Access を通った人だけが開ける。検索に載らない | これから作る(入口のテストと、反映の後の確認) |
+| PRV-AC4 | Access を通った人が開くと、見本の作者としてログインしている。ログインしていない読者としても見られる | これから作る(入口のテスト) |
+| PRV-AC5 | スライドの中身は、`CONTENT_ORIGIN` の `*` に版の名前を入れたホストから届き、ページの CSP が、それを許す。同じドメインを使うもう 1 つの Worker のホストは、どちらの Worker でも、版としても管理の画面としても答えない | `src/preview/content-hosts.pure.test.ts`、`src/preview/origin.pure.test.ts`、`src/offline/limits.pure.test.ts`、`src/site/service-origins.pure.test.ts`、`src/metrics/referrer.pure.test.ts`、`src/operator/config.pure.test.ts`、`src/share/viewer.test.ts` |
+| PRV-AC6 | 新しい版を置くと、データは見本の最初の状態に戻る | これから作る(入れ直しのテスト) |
+| PRV-AC7 | 家の外の iPhone の Safari で、トップ、集まり、スライドが開く | 人の確認 |
+
+## 決めたこと
+
+2027-01-01 に、依頼者が、出先のスマホからもプレビューを見たいと決めた。「プレビュー環境と、PR ごとのプレビュー版は作らない」(D-156)を、この置き場所について変える。
+
+- 置き場所は 1 つにする(依頼者の決定)。URL がいつも同じで、開き直すだけでよい。
+- 落とした案: Cloudflare の Worker Previews で、PR ごとに URL を出す。Previews は Worker の route を受けないので、スライドの中身のホストに対応できない([Resources and isolation](https://developers.cloudflare.com/workers/previews/resources/))。中身のホストをこの置き場所に任せれば、あとから足せる。
+- 落とした案: 自宅の Mac への道を、外に開く(トンネル、VPN)。Mac が動いていないと見られない。
+- 負荷試験(D-142)には使わない。見本のデータしかなく、反映のたびに消えるためである。

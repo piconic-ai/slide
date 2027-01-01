@@ -1,12 +1,11 @@
 import { z } from 'zod'
+import { contentDomain, hostEnding } from './content-hosts'
 
 const deploymentIdSchema = z.uuid()
 
-/**
- * The configured content origin, such as `https://slideusercontent.example`.
- * Each deployment gets its own origin as a subdomain of it. Null disables
- * owner preview and content delivery.
- */
+/** In the place of a deployment's name, whose label it leaves room for. */
+const STAR = /^\*-[a-z0-9-]{0,23}[a-z0-9]\.[^*]+$/
+
 /**
  * Whether two hosts may belong to one site. Hosts in one site always share
  * their last two labels, so sharing them counts; this also counts some
@@ -17,6 +16,11 @@ function mayShareSite(a: string, b: string): boolean {
   return lastTwo(a) === lastTwo(b) || a.endsWith(`.${b}`) || b.endsWith(`.${a}`)
 }
 
+/**
+ * The configured content origin, such as `https://slideusercontent.example`, or one with
+ * a star (src/preview/content-hosts.ts). Each deployment gets its own origin as a
+ * subdomain of it. Null disables owner preview and content delivery.
+ */
 export function parseContentBase(
   value: string | undefined,
   publicOrigin: string,
@@ -36,6 +40,8 @@ export function parseContentBase(
     throw new Error('CONTENT_ORIGIN must be a bare origin')
   if (url.hostname.endsWith('.'))
     throw new Error('CONTENT_ORIGIN must not end with a dot')
+  if (url.hostname.includes('*') && !STAR.test(url.hostname))
+    throw new Error('CONTENT_ORIGIN has a star in the wrong place')
   const management = new URL(publicOrigin).hostname
   // Local development shares localhost, where only d-* subdomains are content.
   if (
@@ -66,7 +72,8 @@ export function routeOfHost(
   const host = url.hostname.replace(/\.+$/, '')
   if (!base || host === new URL(publicOrigin).hostname)
     return { kind: 'management' }
-  if (host !== base.hostname && !host.endsWith(`.${base.hostname}`))
+  const domain = contentDomain({ host: base.hostname })
+  if (host !== domain && !host.endsWith(`.${domain}`))
     return { kind: 'management' }
   const deploymentId = deploymentOfUrl(base, url)
   return deploymentId
@@ -77,7 +84,7 @@ export function routeOfHost(
 /** The origin that serves one deployment's files. */
 export function deploymentOrigin(base: URL, deploymentId: string): string {
   const id = deploymentIdSchema.parse(deploymentId)
-  return `${base.protocol}//d-${id}.${base.host}`
+  return `${base.protocol}//d-${id}${hostEnding(base)}`
 }
 
 /**
@@ -86,7 +93,7 @@ export function deploymentOrigin(base: URL, deploymentId: string): string {
  */
 export function deploymentOfUrl(base: URL, url: URL): string | null {
   if (url.protocol !== base.protocol || url.port !== base.port) return null
-  const suffix = `.${base.hostname}`
+  const suffix = hostEnding({ host: base.hostname })
   if (!url.hostname.endsWith(suffix)) return null
   const label = url.hostname.slice(0, -suffix.length)
   const match = /^d-(.+)$/.exec(label)

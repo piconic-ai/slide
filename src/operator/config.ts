@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { contentDomain } from '../preview/content-hosts'
 
 /** What a Cloudflare Access token must carry to be this application's. */
 export type AccessConfig = Readonly<{
@@ -68,8 +69,9 @@ function isSeparateHost(url: URL, settings: OperatorSettings): boolean {
   const content = settings.contentOrigin
     ? parseUrl(settings.contentOrigin)
     : null
-  if (!content || url.hostname === content.hostname) return content === null
-  const suffix = `.${content.hostname}`
+  const domain = content && contentDomain({ host: content.hostname })
+  if (!content || url.hostname === domain) return content === null
+  const suffix = `.${domain}`
   if (!url.hostname.endsWith(suffix)) return true
   const label = url.hostname.slice(0, -suffix.length)
   return (

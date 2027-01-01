@@ -158,6 +158,26 @@ test('Given a public deck, When its share URL is opened, Then the viewer frames 
   )
 })
 
+test('PRV-AC5: Given a Worker that shares the domain of the slides with another, When a share URL is opened, Then the slides come from the host that is its own, and the policy lets them', async () => {
+  const id = await seedDeployment(db, 'talk')
+  await act({ action: 'publish', deploymentId: id })
+  const shared = {
+    ...env,
+    CONTENT_ORIGIN: 'https://*-preview.content.example',
+  } as unknown as Env
+  const response = await view('/@owner/talk', shared)
+  const origin = `https://d-${id}-preview.content.example`
+  expect(frameSource(await response.text())).toBe(`${origin}/`)
+  const policy = response.headers.get('Content-Security-Policy')
+  expect(policy).toContain(`frame-src ${origin} 'self';`)
+  expect(policy).toContain("img-src 'self' https://*.content.example;")
+  const theirs = await server.fetch(
+    new Request(`https://d-${id}.content.example/`),
+    shared,
+  )
+  expect(theirs.status).toBe(404)
+})
+
 test('Given a public deck is replaced, When the share URL is opened, Then it frames the new deployment', async () => {
   const first = await seedDeployment(db, 'talk')
   const second = await seedDeployment(db, 'talk')

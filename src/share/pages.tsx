@@ -2,6 +2,7 @@
 import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { deadEnd } from '../site/dead-end'
+import { everyVersion } from '../preview/content-hosts'
 import { loginPrompt } from '../site/login-prompt'
 import type { Context } from 'hono'
 import { servicePage } from '../site/service-page'
@@ -153,7 +154,7 @@ export const viewerPolicy = (
     "connect-src 'self'",
     "style-src 'self'",
     "font-src 'self'",
-    `img-src 'self' ${contentBase.protocol}//*.${contentBase.host}`,
+    `img-src 'self' ${everyVersion(contentBase)}`,
     "base-uri 'none'",
     // Owner-only slides open by a form to their origin (the launch), and the
     // notice above them publishes by a form to this origin.
