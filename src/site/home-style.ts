@@ -15,6 +15,8 @@ export const homeStyle = html`<style>
     margin-top: clamp(84px, 9vw, 136px);
   }
   .home-band > h2 {
+    position: relative;
+    z-index: 2;
     margin: 0 0 clamp(26px, 2.9vw, 42px);
     font-size: var(--text-large);
     line-height: 1.2;
@@ -85,7 +87,6 @@ export const homeStyle = html`<style>
   /* Two in a row on a phone too, unlike the other lists. */
   @media (max-width: 600px) {
     .home-slides .slide-list {
-      --disc: 14px;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 22px 14px;
     }

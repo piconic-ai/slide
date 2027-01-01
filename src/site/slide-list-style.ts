@@ -11,7 +11,6 @@ export const slideListStyle = html`<style>
    * 760px or less, an upright one and a low one are not wide.
    */
   .slide-list {
-    --disc: clamp(38px, 3.4vw, 54px);
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: clamp(48px, 4.4vw, 70px) clamp(40px, 3.9vw, 60px);
@@ -19,12 +18,9 @@ export const slideListStyle = html`<style>
     padding: 0;
     list-style: none;
   }
-  .slide-list .slide {
-    --disc: inherit;
-  }
   /* The discs of the last cover of a row reach past the screen, which does not
      begin to scroll sideways for them. */
-  main:has(.slide-list) {
+  main:has(.slide-list, .poster-slides) {
     overflow-x: clip;
   }
   .slide > .deck-cover {
@@ -44,8 +40,10 @@ export const slideListStyle = html`<style>
     text-align: left;
     word-break: auto-phrase;
   }
+  /* Over the discs of its cover and of the one beside it. */
   .slide-by {
     position: relative;
+    z-index: 2;
     display: block;
     min-height: 44px;
     box-sizing: border-box;
@@ -73,7 +71,11 @@ export const slideListStyle = html`<style>
   @media (max-width: 600px) {
     .slide-list {
       grid-template-columns: minmax(0, 1fr);
-      gap: 40px;
+      /* The discs keep clear of the name over them, and of the tabs. */
+      gap: calc(16vw - 15px);
+    }
+    .profile-tabs ~ * .slide-list {
+      padding-top: calc(16vw - 30px);
     }
   }
 

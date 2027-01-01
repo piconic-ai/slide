@@ -148,6 +148,11 @@ main:has(.day-slides) {
 .day-slide .slide {
   z-index: auto;
 }
+/* Small here: what a day is about are the words and the notes. */
+.day-slide .slide::before,
+.day-slide .slide::after {
+  width: clamp(14px, 1.8vw, 28px);
+}
 .day-under > p,
 .day-follows > p {
   margin: 0;

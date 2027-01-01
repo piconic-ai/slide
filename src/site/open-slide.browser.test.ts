@@ -191,12 +191,15 @@ const pressed = (page: Page) =>
     }
     const link = document.querySelector<HTMLAnchorElement>('a.slide')!
     const cover = box(link.firstElementChild!)
+    const { width, scale } = getComputedStyle(link, '::before')
+    const disc = Number.parseFloat(width) * Number.parseFloat(scale)
     link.click()
     const over = document.querySelector<HTMLElement>('.opening')!
     const moves = over.getAnimations({ subtree: true })
     const stage = over.querySelector('.stage')!
     const start = {
       slide: box(stage),
+      disc: box(over.querySelector('.opening-disc')!),
       longest: Math.max(
         ...moves.map((move) =>
           Number(move.effect!.getComputedTiming().endTime),
@@ -218,6 +221,7 @@ const pressed = (page: Page) =>
     const discs = [...over.querySelectorAll('.opening-disc')]
     return {
       cover,
+      disc,
       start,
       shown: [
         stage.querySelectorAll('canvas').length,
@@ -289,12 +293,15 @@ test.each([
   // It turns its own pages, and all the rest is there.
   ['/@reader', { width: 1280, height: 800 }, 0, ALL - 3],
 ])(
-  'F53-AC1, F53-AC3, F53-AC4, F53-AC16: Given %s in a window of %o and a page of a slide that is late, When the slide is pressed, Then its cover sets out from its place at once and comes to rest within half a second where that page has the slide, between discs of its colours, and what stands around it there is there already',
+  'F53-AC1, F53-AC3, F53-AC4, F53-AC16, F53-AC20: Given %s in a window of %o and a page of a slide that is late, When the slide is pressed, Then its cover sets out from its place at once and comes to rest within half a second where that page has the slide, between discs of its colours that grow out of those on the cover, and what stands around it there is there already',
   async (path, size, covers, around) => {
     const late = Promise.withResolvers<void>()
     const page = await list(path, size, late.promise, covers)
-    const { cover, start, rest, shown } = await pressed(page)
+    const { cover, disc, start, rest, shown } = await pressed(page)
     near(start.slide, cover, 'at the start')
+    // The mouse is on the cover, whose discs look out as far.
+    expect(disc).toBeGreaterThan(0)
+    expect(Math.abs(start.disc.width - disc)).toBeLessThan(1)
     expect(start.longest).toBeLessThanOrEqual(500)
     expect(shown).toEqual(
       covers
