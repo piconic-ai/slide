@@ -222,7 +222,7 @@ describe('making a community', () => {
     expect(response.status).toBe(409)
     const body = withoutBfMarks(await flat(response))
     expect(body).toMatch(
-      /このリンクは <a href="\/@hono">slide.community\/@hono<\/a> がすでに使っています。/,
+      /このリンクは <a href="\/@hono" target="_blank" rel="noopener">slide.community\/@hono<\/a> がすでに使っています。/,
     )
     expect(body).toContain('aria-describedby="community-link-1-error"')
     expect(

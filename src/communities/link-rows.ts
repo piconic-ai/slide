@@ -12,3 +12,13 @@ export function withoutRow(values: readonly string[], index: number) {
 export function rowsShown(values: readonly string[], shown: number) {
   return Math.max(1, shown, values.findLastIndex((value) => value !== '') + 1)
 }
+
+/** What is still wrong with the links: nothing with one that is what is saved again. */
+export const stillWrong = <Problem>(
+  problems: readonly (Problem | null)[],
+  values: readonly string[],
+  saved: readonly (string | undefined)[],
+) =>
+  problems.map((problem, index) =>
+    values[index] === saved[index] ? null : problem,
+  )

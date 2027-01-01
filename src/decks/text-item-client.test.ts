@@ -42,7 +42,8 @@ function setup(ids = ['deck-title'], about: Partial<FakeField> = {}) {
   const wrong = Object.assign(new FakeElement(), { remove: vi.fn() })
   const button = (dataset: object) =>
     Object.assign(new FakeElement(), { dataset })
-  const page = new FakeElement()
+  const refused = { remove: vi.fn() }
+  const page = new FakeElement({ '#refused': refused })
   const item = Object.assign(
     new FakeElement({
       '#deck-title': field,
@@ -80,6 +81,7 @@ function setup(ids = ['deck-title'], about: Partial<FakeField> = {}) {
     item,
     second,
     wrong,
+    refused,
     field,
     summary,
     giveUp,
@@ -121,6 +123,20 @@ test('F03-AC258: Given what is typed, When it is given up, Then the field has wh
   expect(v.item.open).toBe(false)
   expect(v.summary.focus).toHaveBeenCalledTimes(1)
 })
+
+test.each([
+  ['with something else left to mend', { '.field-error:not([hidden])': {} }, 0],
+  ['with nothing else to mend', {}, 1],
+])(
+  'F28-AC129, F30-AC105: Given a refused form %s, When a line is given up, Then what was said over the lines goes only once nothing is left',
+  (_what, errors, times) => {
+    const v = setup()
+    v.field.form = new FakeElement(errors)
+    v.press(v.summary)
+    v.press(v.giveUp)
+    expect(v.refused.remove).toHaveBeenCalledTimes(times)
+  },
+)
 
 test('F03-AC258: Given nothing typed, When another form is sent, a link is pressed or a file is taken, Then it goes on', () => {
   const v = setup()

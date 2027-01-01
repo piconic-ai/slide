@@ -105,6 +105,9 @@ export function bindTextItem(
       for (const input of inputs)
         input.dispatchEvent(new Event('input', { bubbles: true }))
       item.dispatchEvent(new Event(GIVE_UP_EVENT))
+      // With nothing left to mend, what was said of the refused form is over.
+      if (!field.form?.querySelector('.field-error:not([hidden])'))
+        page.querySelector('#refused')?.remove()
       item.open = false
       summary.focus()
       goOn()

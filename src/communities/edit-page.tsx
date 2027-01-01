@@ -478,7 +478,7 @@ export function editPageBody(view: EditView, lang: Lang) {
       <FrameHelpLink place="community-edit" lang={lang} />{' '}
       {notice && !place ? noticeLine(notice, lang) : ''}
       {wrong && (
-        <Notice tone="danger" role="alert">
+        <Notice tone="danger" role="alert" id="refused">
           {t.failed}
         </Notice>
       )}

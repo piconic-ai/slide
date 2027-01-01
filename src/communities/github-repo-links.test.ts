@@ -130,7 +130,7 @@ test('F30-AC91: F30-AC13: Given a repository another community holds, When it is
     const body = withoutBfMarks(await response.text()).replace(/\s+/g, ' ')
     expect(body).toContain('aria-describedby="community-link-0-error"')
     expect(body).toContain(
-      'このリンクは <a href="/@hono">slide.community/@hono</a> がすでに使っています。',
+      'このリンクは <a href="/@hono" target="_blank" rel="noopener">slide.community/@hono</a> がすでに使っています。',
     )
   }
   expect(await orm.select().from(communities)).toHaveLength(2)

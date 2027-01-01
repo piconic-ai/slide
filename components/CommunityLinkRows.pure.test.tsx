@@ -70,7 +70,7 @@ test('F30-AC104: Given a taken link at the limit, When drawing the rows, Then th
   expect(html).toContain('data-saved="https://example.com/"')
   expect(html).toContain('aria-describedby="community-link-0-error"')
   expect(html).toMatch(
-    /このリンクは <a[^>]*href="\/@owner"[^>]*>slide\.community\/@owner<\/a> がすでに使っています。/,
+    /このリンクは <a[^>]*href="\/@owner"[^>]*target="_blank"[^>]*>slide\.community\/@owner<\/a> がすでに使っています。/,
   )
   expect(html).not.toContain('name="add"')
 })

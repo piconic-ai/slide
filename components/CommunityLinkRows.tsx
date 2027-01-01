@@ -5,7 +5,12 @@ import type {
   LinkListProblem,
   LinkProblem,
 } from '../src/communities/link-fields'
-import { linkRowId, rowsShown, withoutRow } from '../src/communities/link-rows'
+import {
+  linkRowId,
+  rowsShown,
+  stillWrong,
+  withoutRow,
+} from '../src/communities/link-rows'
 import { linkText } from '../src/communities/link-text'
 import { GIVE_UP_EVENT } from '../src/decks/give-up-event'
 import type { Lang } from '../src/site/i18n'
@@ -50,12 +55,20 @@ export function CommunityLinkRows(props: CommunityLinkRowsProps) {
 
   /**
    * Takes in what the fields hold, which may come from the reader, from the browser on
-   * the way back to the page, or from what gives all of it up.
+   * the way back to the page, or from what gives all of it up. What was wrong with a
+   * link is over once it is what is saved again.
    */
   function read() {
     const held = inputs().map((input) => input.value)
     setValues(held)
     setShown(rowsShown(held, shown()))
+    setProblems(
+      stillWrong(
+        problems(),
+        held,
+        props.rows.map((row) => row.saved),
+      ),
+    )
   }
 
   /** Only what is saved is left: no row that was added, and nothing that was wrong. */
@@ -165,7 +178,8 @@ export function CommunityLinkRows(props: CommunityLinkRowsProps) {
               {handle(index) && (
                 <>
                   {t.taken.before}
-                  <a href={`/@${handle(index)}`}>
+                  {/* In a tab of its own, as the form here is not saved. */}
+                  <a href={`/@${handle(index)}`} target="_blank" rel="noopener">
                     {SERVICE_NAME}/@{handle(index)}
                   </a>
                   {t.taken.after}

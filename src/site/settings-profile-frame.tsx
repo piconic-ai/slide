@@ -248,7 +248,7 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
         ''
       )}{' '}
       {problems.length > 0 ? (
-        <Notice tone="danger" role="alert">
+        <Notice tone="danger" role="alert" id="refused">
           {t.failed}
         </Notice>
       ) : (
