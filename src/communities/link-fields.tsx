@@ -3,6 +3,7 @@ import { CommunityLinkRows } from '@/components/CommunityLinkRows'
 import type { Handle } from '../share/handle'
 import { messages, type Lang } from '../site/i18n'
 import { MAX_COMMUNITY_LINKS, type LinkRefusal } from './link-rules'
+import { linkRowId } from './link-rows'
 
 /** What is wrong with one link field: its form, or another community holds it. */
 export type LinkProblem =
@@ -47,6 +48,17 @@ const text = messages({
   },
 })
 
+/** Every row that a community may have: those with a link, then those without. */
+const rowsOf = (fields: readonly LinkFieldView[]): readonly LinkFieldView[] =>
+  Array.from(
+    { length: Math.max(MAX_COMMUNITY_LINKS, fields.length) },
+    (_, index) => fields[index] ?? { value: '', problem: null },
+  )
+
+/** The ids of the fields that `linkRows` draws. */
+export const linkRowIds = (fields: readonly LinkFieldView[]) =>
+  rowsOf(fields).map((_, index) => linkRowId(index))
+
 /**
  * The rows of a community's links, as many as it may have, with those that are typed in
  * sight. `saved` is what is saved of them, on a form that changes a community.
@@ -57,12 +69,8 @@ export const linkRows = (
   lang: Lang,
   saved?: readonly string[],
 ) => {
-  const rows = Array.from(
-    { length: Math.max(MAX_COMMUNITY_LINKS, fields.length) },
-    (_, index) => {
-      const field = fields[index] ?? { value: '', problem: null }
-      return saved ? { ...field, saved: saved[index] ?? '' } : field
-    },
+  const rows = rowsOf(fields).map((field, index) =>
+    saved ? { ...field, saved: saved[index] ?? '' } : field,
   )
   return (
     <CommunityLinkRows
@@ -75,6 +83,50 @@ export const linkRows = (
   )
 }
 
+/** What the links are for. */
+export const linkIntro = (lang: Lang) => (
+  <div class="edit-item-note">
+    <p class="field-note">{text[lang].intro}</p>
+  </div>
+)
+
+/** The address for each service (F30-AC106). */
+function linkForms(lang: Lang) {
+  const t = text[lang]
+  return (
+    <dl class="community-link-forms" aria-label={t.forms}>
+      <dt>connpass</dt>
+      <dd>
+        <code>{t.connpass}</code>
+      </dd>
+      <dt>Luma</dt>
+      <dd>
+        <code>{t.luma}</code>
+      </dd>
+      <dt>Doorkeeper</dt>
+      <dd>
+        <code>{t.doorkeeper}</code>
+      </dd>
+      <dt>{t.github}</dt>
+      <dd>
+        <code>{t.githubForm}</code>
+      </dd>
+      <dt>{t.own}</dt>
+      <dd>
+        <code>{t.ownForm}</code>
+      </dd>
+    </dl>
+  )
+}
+
+/** The same, to be opened: a community that is edited has a link already. */
+export const foldedLinkForms = (lang: Lang) => (
+  <details class="community-link-fold">
+    <summary>{text[lang].forms}</summary>
+    {linkForms(lang)}
+  </details>
+)
+
 /**
  * The fields of a community's links on the form that makes one: what they do, the
  * address for each service, and the rows.
@@ -84,33 +136,11 @@ export function linkFields(
   listProblem: LinkListProblem | null,
   lang: Lang,
 ) {
-  const t = text[lang]
   return (
     <fieldset class="community-links">
-      <legend class="field-label">{t.label}</legend>
-      <p class="field-note">{t.intro}</p>
-      <dl class="community-link-forms" aria-label={t.forms}>
-        <dt>connpass</dt>
-        <dd>
-          <code>{t.connpass}</code>
-        </dd>
-        <dt>Luma</dt>
-        <dd>
-          <code>{t.luma}</code>
-        </dd>
-        <dt>Doorkeeper</dt>
-        <dd>
-          <code>{t.doorkeeper}</code>
-        </dd>
-        <dt>{t.github}</dt>
-        <dd>
-          <code>{t.githubForm}</code>
-        </dd>
-        <dt>{t.own}</dt>
-        <dd>
-          <code>{t.ownForm}</code>
-        </dd>
-      </dl>
+      <legend class="field-label">{text[lang].label}</legend>
+      <p class="field-note">{text[lang].intro}</p>
+      {linkForms(lang)}
       {linkRows(fields, listProblem, lang)}
     </fieldset>
   )

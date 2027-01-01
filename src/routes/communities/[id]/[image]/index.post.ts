@@ -42,7 +42,7 @@ export default defineHandler({ param: imagePathSchema })(
           community,
           viewer: asked.owner.userId,
           form: editFormOf(community),
-          notice: 'image-refused',
+          notice: `${image}-refused`,
         },
         400,
       )

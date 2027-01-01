@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { Context } from 'hono'
 import { handleSchema } from '../share/handle'
 import { profilePath } from '../share/path'
-import type { ModeratorNotice } from './moderator-text'
+import { isDone, type ModeratorNotice } from './moderator-text'
 import { adminRequest } from './edit-shared-routes'
 
 export type ModeratorEnv = {
@@ -25,15 +25,13 @@ export function mutationResult(
   notice: ModeratorNotice,
 ) {
   if (c.req.header('Accept') === 'application/json') {
-    const changed =
-      notice === 'moderator-added' || notice === 'moderator-removed'
-    return c.json({ notice }, changed ? 200 : 409)
+    return c.json({ notice }, isDone(notice) ? 200 : 409)
   }
   return c.redirect(
     profilePath(c.get('admin').community.handle) +
       '/edit?notice=' +
       notice +
-      '#community-moderators',
+      '#moderators',
     303,
   )
 }

@@ -1,8 +1,10 @@
 'use client'
 import { Button } from './ui/button'
+import { Notice } from './Notice'
 import { routeOf } from '@/zero/shared'
 
 import {
+  createMemo,
   createMutation,
   createQuery,
   createSignal,
@@ -11,20 +13,28 @@ import {
 } from '@barefootjs/client'
 import { AccountPicker } from './AccountPicker'
 import {
+  isDone,
   moderatorText,
   moderatorNoticeOf,
   type ModeratorNotice,
 } from '../src/communities/moderator-text'
 import type { Moderator } from '../src/communities/moderator-store'
+import { ONE_OPEN } from '../src/decks/one-open'
 import type { Lang } from '../src/site/i18n'
 
 interface ModeratorPanelProps {
   communityId: string
   initial: readonly Moderator[]
   notice?: ModeratorNotice
+  /** Whether its line is open when the page is drawn. */
+  open: boolean
   lang: Lang
 }
 
+/**
+ * The line of a community's editing page for its moderators (F30-AC105): it names them,
+ * and opens into a row for each, and the search for one more. Both change it in place.
+ */
 export function ModeratorPanel(props: ModeratorPanelProps) {
   const t = moderatorText[props.lang]
   const [roster, refresh] = createQuery(
@@ -36,8 +46,22 @@ export function ModeratorPanel(props: ModeratorPanelProps) {
       ),
     { initial: props.initial },
   )
-  const [message, setMessage] = createSignal(
-    props.notice ? t.notices[props.notice] : '',
+  const [told, setTold] = createSignal<ModeratorNotice | 'failed' | undefined>(
+    props.notice,
+  )
+  const message = createMemo(() => {
+    const notice = told()
+    if (!notice) return ''
+    return notice === 'failed' ? t.failed : t.notices[notice]
+  })
+  const tone = createMemo(() => {
+    const notice = told()
+    return notice !== 'failed' && isDone(notice) ? 'success' : 'danger'
+  })
+  const names = createMemo(() =>
+    roster()
+      .map((person) => person.name ?? '@' + person.handle)
+      .join(props.lang === 'ja' ? '、' : ', '),
   )
   const [busy, setBusy] = createSignal(false)
   let form: HTMLFormElement
@@ -68,41 +92,35 @@ export function ModeratorPanel(props: ModeratorPanelProps) {
         throw error
       })
       await refresh()
-      setMessage(t.notices[result.notice])
+      setTold(result.notice)
     } catch {
-      setMessage(t.failed)
+      setTold('failed')
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <section
-      className="panel community-admins"
+    <details
+      className="edit-item"
+      id="moderators"
+      open={props.open}
       onSubmit={submit}
-      aria-labelledby="community-moderators"
+      {...ONE_OPEN}
     >
-      <h2 id="community-moderators">{t.title}</h2>
-      <p className="field-note">{t.scope}</p>
-      <p role="status">{message()}</p>
-      <form
-        method="post"
-        action={routeOf('POST /communities/:id/moderators', {
-          params: { id: props.communityId },
-        })}
-      >
-        <AccountPicker
-          id="moderator-account"
-          label={t.handle}
-          submitLabel={t.appoint}
-          lang={props.lang}
-          searchPath={routeOf('GET /communities/:id/moderators/accounts', {
-            params: { id: props.communityId },
-          })}
-        />
-      </form>
-      <h3>{t.roster}</h3>
-      {roster().length ? (
+      <summary>
+        <h2 className="edit-item-name">{t.title}</h2>
+        <div className="edit-item-value">
+          <span data-none={names() ? undefined : ''}>{names() || t.none}</span>
+        </div>
+      </summary>
+      <div className="edit-item-body">
+        <div role="status">
+          {message() ? <Notice tone={tone()}>{message()}</Notice> : null}
+        </div>
+        <div className="edit-item-note">
+          <p className="field-note">{t.scope}</p>
+        </div>
         <ul className="people-list">
           {roster().map((person) => (
             <li key={person.userId} className="community-admin">
@@ -137,9 +155,24 @@ export function ModeratorPanel(props: ModeratorPanelProps) {
             </li>
           ))}
         </ul>
-      ) : (
-        <p className="field-note">{t.empty}</p>
-      )}
-    </section>
+        <form
+          className="community-admin-add"
+          method="post"
+          action={routeOf('POST /communities/:id/moderators', {
+            params: { id: props.communityId },
+          })}
+        >
+          <AccountPicker
+            id="moderator-account"
+            label={t.handle}
+            submitLabel={t.appoint}
+            lang={props.lang}
+            searchPath={routeOf('GET /communities/:id/moderators/accounts', {
+              params: { id: props.communityId },
+            })}
+          />
+        </form>
+      </div>
+    </details>
   )
 }

@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { LEAVE_EVENT } from '../drops/leave-event'
+import { GIVE_UP_EVENT } from './give-up-event'
 import { bindTextItem } from './text-item-client'
 
 /** A part of the page, with what is inside it by the selectors that ask for it. */
@@ -41,7 +42,8 @@ function setup(ids = ['deck-title'], about: Partial<FakeField> = {}) {
   const wrong = Object.assign(new FakeElement(), { remove: vi.fn() })
   const button = (dataset: object) =>
     Object.assign(new FakeElement(), { dataset })
-  const page = new FakeElement()
+  const refused = { remove: vi.fn() }
+  const page = new FakeElement({ '#refused': refused })
   const item = Object.assign(
     new FakeElement({
       '#deck-title': field,
@@ -79,6 +81,7 @@ function setup(ids = ['deck-title'], about: Partial<FakeField> = {}) {
     item,
     second,
     wrong,
+    refused,
     field,
     summary,
     giveUp,
@@ -107,14 +110,33 @@ test('F03-AC258: Given a line, When it is pressed, Then it is ready to be writte
 
 test('F03-AC258: Given what is typed, When it is given up, Then the field has what is saved again and the line closes', () => {
   const v = setup()
+  const heard: string[] = []
+  v.item.addEventListener(GIVE_UP_EVENT, () => heard.push(v.field.value))
   v.press(v.summary)
   v.type('Other')
+  expect(heard).toEqual([])
   v.press(v.giveUp)
+  // What is in the line hears of it once all is as it was.
+  expect(heard).toEqual(['Saved'])
   expect(v.told).toEqual([true, false, true])
   expect(v.field.value).toBe('Saved')
   expect(v.item.open).toBe(false)
   expect(v.summary.focus).toHaveBeenCalledTimes(1)
 })
+
+test.each([
+  ['with something else left to mend', { '.field-error:not([hidden])': {} }, 0],
+  ['with nothing else to mend', {}, 1],
+])(
+  'F28-AC129, F30-AC105: Given a refused form %s, When a line is given up, Then what was said over the lines goes only once nothing is left',
+  (_what, errors, times) => {
+    const v = setup()
+    v.field.form = new FakeElement(errors)
+    v.press(v.summary)
+    v.press(v.giveUp)
+    expect(v.refused.remove).toHaveBeenCalledTimes(times)
+  },
+)
 
 test('F03-AC258: Given nothing typed, When another form is sent, a link is pressed or a file is taken, Then it goes on', () => {
   const v = setup()

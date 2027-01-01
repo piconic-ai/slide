@@ -9,7 +9,7 @@ export default defineArticle({
     title: 'コミュニティを削除する',
     lead: () => (
       <>
-        管理者は、編集のページのいちばん下の「コミュニティを削除」で、ハンドルを入力して「削除する」を押すと、コミュニティを削除できます。
+        管理者は、編集のページのいちばん下の「削除」を開き、ハンドルを入力して「削除する」を押すと、コミュニティを削除できます。
       </>
     ),
     body: (n) => (
@@ -24,7 +24,7 @@ export default defineArticle({
     title: 'Delete a community',
     lead: () => (
       <>
-        At the bottom of the edit page, under “Delete community”, an admin types
+        At the bottom of the edit page, an admin opens the line “Delete”, types
         the community’s handle and presses “Delete”.
       </>
     ),

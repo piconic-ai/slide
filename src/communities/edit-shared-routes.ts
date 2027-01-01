@@ -9,13 +9,13 @@ import { profilePath } from '../share/path'
 import { langOf } from '../site/lang'
 import type { Community } from './community'
 import { editFormOf, type EditCommunityForm } from './edit-form'
+import { editPageBody, editPageTitle } from './edit-page'
 import {
-  EDIT_NOTICES,
-  editPageBody,
-  editPageTitle,
+  editNoticeOf,
+  lineOf,
+  type EditLine,
   type EditNotice,
-} from './edit-page'
-import { adminNoticeOf, type AdminNotice } from './admin-notice'
+} from './edit-notice'
 import { listCommunityModerators } from './moderator-store'
 import { moderatorNoticeOf } from './moderator-text'
 import { listCommunityAdmins } from './admin-store'
@@ -52,16 +52,14 @@ export async function adminRequest<E extends AppEnv>(
 export const notFound = <E extends AppEnv>(c: Context<E>) =>
   privateAccessPage(c, 'not-found')
 
-export const noticeOf = (value: string | undefined): EditNotice | AdminNotice =>
-  EDIT_NOTICES.find((notice) => notice === value) ?? adminNoticeOf(value)
-
 export const editPage = async <E extends AppEnv>(
   c: Context<E>,
   input: Readonly<{
     community: Community
     viewer: string
     form: EditCommunityForm
-    notice: EditNotice | AdminNotice
+    notice: EditNotice | null
+    open?: EditLine
   }>,
   status: 200 | 400 | 409 = 200,
 ) => {
@@ -110,14 +108,16 @@ export async function showCommunityEdit<E extends AppEnv>(
     community: asked.community,
     viewer: asked.owner.userId,
     form: editFormOf(asked.community),
-    notice: noticeOf(c.req.query('notice')),
+    notice: editNoticeOf(c.req.query('notice')),
   })
 }
 
-export const backToEdit = (
-  community: Community,
-  notice: EditNotice | AdminNotice,
-) => `${profilePath(community.handle)}/edit${notice ? `?notice=${notice}` : ''}`
+/** The editing page with what was done, and with the line in sight where it was done. */
+export function backToEdit(community: Community, notice: EditNotice) {
+  const line = lineOf(notice)
+  const page = `${profilePath(community.handle)}/edit?notice=${notice}`
+  return line ? `${page}#${line}` : page
+}
 
 export const communityPathSchema = z.object({ id: z.string() })
 

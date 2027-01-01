@@ -41,7 +41,7 @@ const KNOWN = {
   'src/blocks/profile-menu.browser.test.ts': 1,
   'src/citations/list-title-translation.browser.test.ts': 1,
   'src/communities/community-images.browser.test.ts': 6,
-  'src/communities/community.browser.test.ts': 11,
+  'src/communities/community.browser.test.ts': 12,
   'src/communities/external-viewer.browser.test.ts': 11,
   'src/communities/list-title-translation.browser.test.ts': 2,
   'src/covers/shot-frame.browser.test.ts': 6,

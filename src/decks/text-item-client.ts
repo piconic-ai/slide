@@ -1,4 +1,5 @@
 import { LEAVE_EVENT, type LeaveEvent } from '../drops/leave-event'
+import { GIVE_UP_EVENT } from './give-up-event'
 
 type TextField = HTMLInputElement | HTMLTextAreaElement
 
@@ -103,6 +104,10 @@ export function bindTextItem(
       // What follows the field hears of it as of anything typed.
       for (const input of inputs)
         input.dispatchEvent(new Event('input', { bubbles: true }))
+      item.dispatchEvent(new Event(GIVE_UP_EVENT))
+      // With nothing left to mend, what was said of the refused form is over.
+      if (!field.form?.querySelector('.field-error:not([hidden])'))
+        page.querySelector('#refused')?.remove()
       item.open = false
       summary.focus()
       goOn()

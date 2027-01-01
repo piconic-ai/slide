@@ -1,13 +1,18 @@
 /** @jsxImportSource hono/jsx */
 import type { Child } from 'hono/jsx'
-import { DeckTextValue } from '@/components/DeckTextValue'
 import { FaceImage } from '@/components/FaceImage'
 import { editItem } from '../decks/edit-item'
+import {
+  besideSaved,
+  inOneLine,
+  textItem,
+  textItemEnd,
+  textItemValue,
+} from '../decks/text-item'
 import { PageFieldError } from '@/components/ui/field/server'
 import { fieldState } from './field'
 import { PageInput } from '@/components/ui/input/server'
 import { PageTextarea } from '@/components/ui/textarea/server'
-import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import type { ProfileFields, ProfileProblem } from '../profile/profile-input'
@@ -46,10 +51,6 @@ const text = messages({
     location: '場所',
     website: 'Web サイト',
     links: 'SNS のリンク',
-    none: 'まだありません',
-    unsaved: '保存していません',
-    cancel: 'やめる',
-    saveFirst: 'まだ保存していません。先に、保存するか、やめてください。',
     lines: { picture: '画像', links: 'SNS' },
     linksNote: `X、Bluesky、GitHub など。${LINKS_MAX} つまで。`,
     link: (n: number) => `SNS のリンク ${n}`,
@@ -76,7 +77,6 @@ const text = messages({
       noScript:
         'スクリプトが動かないため、プロフィール画像を変えられません。画像は、このページがブラウザの中で 256×256 に縮めてから送ります。スクリプトを有効にして、開き直してください。',
     },
-    save: '保存する',
     saved: 'プロフィールを保存しました。',
     failed: '保存できませんでした。次の項目を直してください。',
     nameEmpty: '表示名を入力してください。',
@@ -91,10 +91,6 @@ const text = messages({
     location: 'Location',
     website: 'Website',
     links: 'Social links',
-    none: 'Not written yet',
-    unsaved: 'Not saved',
-    cancel: 'Cancel',
-    saveFirst: 'Not saved yet. Save it or cancel it first.',
     lines: { picture: 'Picture', links: 'Social links' },
     linksNote: `X, Bluesky, GitHub and so on; up to ${LINKS_MAX}.`,
     link: (n: number) => `Social link ${n}`,
@@ -120,7 +116,6 @@ const text = messages({
       noScript:
         'Your profile picture cannot be changed with scripts turned off: this page shrinks the image to 256 × 256 in your browser before sending it. Turn scripts on and open the page again.',
     },
-    save: 'Save',
     saved: 'Your profile was saved.',
     failed: 'It was not saved. Please fix the fields below.',
     nameEmpty: 'Enter a display name.',
@@ -183,14 +178,8 @@ const shortUrl = (url: string) =>
 function savedLine(line: TextLine, stored: ProfileFields, lang: Lang) {
   if (line === 'website') return shortUrl(stored.website)
   if (line !== 'links') return stored[line]
-  return stored.links.map(shortUrl).join(lang === 'ja' ? '、' : ', ')
+  return inOneLine(stored.links.map(shortUrl), lang)
 }
-
-const linesOf = (text: string) => text.replace(/\r\n?/g, '\n')
-
-/** A field of a refused form says what is saved, so that its line can tell the difference. */
-const besideSaved = (typed: string, stored: string) =>
-  linesOf(typed) === linesOf(stored) ? {} : { 'data-saved': linesOf(stored) }
 
 const pictureNotice = (result: PictureView['result'], t: Text) => {
   if (result.kind === 'none') return null
@@ -229,41 +218,21 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
     name: line,
     'aria-label': t[line],
   })
-  /** The end of every line: its buttons, and what its script shows when they are due. */
-  const lineEnd = (
-    <>
-      <p class="field-error" role="alert" hidden data-not-saved>
-        {t.saveFirst}
-      </p>
-      <div class="edit-item-buttons">
-        <PageButton type="submit">{t.save}</PageButton>
-        <PageButton type="button" variant="outline" hidden data-give-up>
-          {t.cancel}
-        </PageButton>
-      </div>
-    </>
-  )
-  const textItem = (line: TextLine, body: Child) => {
+  const lineItem = (line: TextLine, body: Child) => {
     const id = 'profile-' + line
     const error = wrong(line)
-    return editItem(
+    return textItem(
       {
         id: line,
         name: line === 'links' ? t.lines.links : t[line],
+        fields: line === 'links' ? slots.map(linkId) : [id],
+        saved: savedLine(line, stored, lang),
         open: open === line,
-        value: (
-          <DeckTextValue
-            fields={line === 'links' ? slots.map(linkId) : [id]}
-            saved={savedLine(line, stored, lang)}
-            none={t.none}
-            unsaved={t.unsaved}
-          />
-        ),
       },
+      lang,
       <>
         {body}
         {error && <PageFieldError id={id + '-error'}>{error}</PageFieldError>}
-        {lineEnd}
       </>,
     )
   }
@@ -279,7 +248,7 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
         ''
       )}{' '}
       {problems.length > 0 ? (
-        <Notice tone="danger" role="alert">
+        <Notice tone="danger" role="alert" id="refused">
           {t.failed}
         </Notice>
       ) : (
@@ -302,12 +271,10 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
                     {initialOf(stored.name)}
                     <FaceImage src={picture.src} />
                   </span>
-                  <DeckTextValue
-                    fields={['profile-gravatar']}
-                    saved=""
-                    none=""
-                    unsaved={t.unsaved}
-                  />
+                  {textItemValue(
+                    { fields: ['profile-gravatar'], saved: '', none: '' },
+                    lang,
+                  )}
                 </>
               ),
             },
@@ -326,12 +293,12 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
                 choice={t.pictureChoice}
                 notice={notice}
               />
-              {lineEnd}
+              {textItemEnd(lang)}
             </>,
           )}
           {/* An empty name is refused by the service, which opens its line: a browser
               cannot point at a field in a line that is closed. */}
-          {textItem(
+          {lineItem(
             'name',
             <PageInput
               {...words('name')}
@@ -340,14 +307,14 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
               value={fields.name}
             />,
           )}
-          {textItem(
+          {lineItem(
             'bio',
             <PageTextarea {...words('bio')} rows={3}>
               {'\n'}
               {fields.bio}
             </PageTextarea>,
           )}
-          {textItem(
+          {lineItem(
             'location',
             <PageInput
               {...words('location')}
@@ -355,7 +322,7 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
               value={fields.location}
             />,
           )}
-          {textItem(
+          {lineItem(
             'website',
             <PageInput
               {...words('website')}
@@ -365,7 +332,7 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
               value={fields.website}
             />,
           )}
-          {textItem(
+          {lineItem(
             'links',
             <div class="field" role="group" aria-label={t.links}>
               {slots.map((index) => {
