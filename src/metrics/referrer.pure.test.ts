@@ -72,3 +72,14 @@ test('F40-AC10: Given origins that cannot be read, When the own hosts are made, 
   expect(none).toEqual({ hosts: [], families: [] })
   expect(referrerOf('https://slide.example/', none)).toBe('slide.example')
 })
+
+test('PRV-AC5: Given a Worker that shares the domain of the slides with another, When a reader comes from a slide, Then the move is counted as internal', () => {
+  const shared = ownHostsOf({
+    publicOrigin: 'https://preview.slide.example',
+    operatorOrigin: undefined,
+    contentOrigin: 'https://*-preview.content.example',
+  })
+  expect(referrerOf('https://d-0123-preview.content.example/', shared)).toBe(
+    'internal',
+  )
+})

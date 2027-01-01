@@ -1,3 +1,5 @@
+import { contentDomain } from '../preview/content-hosts'
+
 /**
  * The hosts that belong to the service itself. A move between them is not a
  * visit from another place, so it is counted as one thing, `internal`
@@ -27,6 +29,12 @@ const hostOf = (origin: string): string | null => {
   }
 }
 
+/** The domain of the content origin, whose setting may have a star (src/preview/content-hosts.ts). */
+const contentHostOf = (origin: string) => {
+  const host = hostOf(origin)
+  return host && contentDomain({ host })
+}
+
 /** The own hosts that the origins in the settings name; an unreadable one is left out. */
 export function ownHostsOf(
   origins: Readonly<{
@@ -43,7 +51,7 @@ export function ownHostsOf(
       publicOrigin ? hostOf(publicOrigin) : null,
       operatorOrigin ? hostOf(operatorOrigin) : null,
     ]),
-    families: present([contentOrigin ? hostOf(contentOrigin) : null]),
+    families: present([contentOrigin ? contentHostOf(contentOrigin) : null]),
   }
 }
 

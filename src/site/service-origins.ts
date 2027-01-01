@@ -1,8 +1,19 @@
+import { contentDomain } from '../preview/content-hosts'
+
 /** Where each of the service's hosts is configured. */
 export type ServiceOriginConfig = {
   PUBLIC_ORIGIN: string
   CONTENT_ORIGIN: string
   OPERATOR_ORIGIN?: string
+}
+
+/**
+ * The content origin with no star in it (src/preview/content-hosts.ts), so that all
+ * hosts of the domain are under it. One that cannot be read stays as it is.
+ */
+function contentOriginOf(setting: string) {
+  const url = URL.parse(setting)
+  return url ? `${url.protocol}//${contentDomain(url)}` : setting
 }
 
 /**
@@ -18,7 +29,7 @@ export function serviceOrigins(config: ServiceOriginConfig): readonly string[] {
   const operator = config.OPERATOR_ORIGIN?.trim()
   return [
     config.PUBLIC_ORIGIN,
-    config.CONTENT_ORIGIN,
+    contentOriginOf(config.CONTENT_ORIGIN),
     ...(operator ? [operator] : []),
   ]
 }

@@ -1,4 +1,5 @@
 import { html, raw } from 'hono/html'
+import { everyVersion } from '../preview/content-hosts'
 import { OFFLINE_MESSAGE, SHELL_SCRIPT_PATH, VIEWER_ATTRIBUTE } from './limits'
 
 /**
@@ -56,7 +57,7 @@ export const managementEvictPage = (contentBase: string) =>
 export const managementEvictPolicy = (contentBase: URL) =>
   [
     "default-src 'none'",
-    `frame-src ${contentBase.protocol}//*.${contentBase.host}`,
+    `frame-src ${everyVersion(contentBase)}`,
     "script-src 'self'",
     "base-uri 'none'",
     "form-action 'none'",

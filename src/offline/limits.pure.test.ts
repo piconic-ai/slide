@@ -79,6 +79,18 @@ describe('isVersionOrigin', () => {
     [`https://d-${id}.content.example/path`, base, false],
     [`https://d-${id}.content.example; script-src *`, base, false],
     [`https://user@d-${id}.content.example`, base, false],
+    // Of a Worker that shares the domain with another (PRV-AC5).
+    [
+      `https://d-${id}-preview.content.example`,
+      'https://*-preview.content.example',
+      true,
+    ],
+    [
+      `https://d-${id}.content.example`,
+      'https://*-preview.content.example',
+      false,
+    ],
+    [`https://d-${id}-preview.content.example`, base, false],
     ['', base, false],
     [`https://d-${id}.content.example`, '', false],
     [`https://d-${id}.content.example`, 'not a url', false],
