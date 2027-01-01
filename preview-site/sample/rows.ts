@@ -1,9 +1,17 @@
 import { createHash } from 'node:crypto'
 import { drizzle } from 'drizzle-orm/d1'
+import { linkedShareUrls, parseArticle } from '../../src/articles/markdown'
 import { OPEN_SIGNUP_INVITER } from '../../src/auth/signup-mode'
+import {
+  citationsOf,
+  mergeCitations,
+  type Citation,
+} from '../../src/citations/citation'
+import { checkCommunityLink } from '../../src/communities/link-rules'
 import { authUser } from '../../src/db/auth-schema'
 import {
   accounts,
+  articleCitations,
   articles,
   citations,
   communities,
@@ -20,12 +28,15 @@ import {
   notifications,
   profilePictures,
   profiles,
+  relatedLinkEvents,
   relatedLinks,
   stickyNotes,
   uploadFiles,
 } from '../../src/db/schema'
 import { eventRefOf } from '../../src/events/event-url'
-import { linkHostOf } from '../../src/links/gather'
+import { gatherKeyOf } from '../../src/links/gather'
+import { normalizedUrlOf } from '../../src/links/normalize'
+import { sanitizedUrlOf } from '../../src/links/sanitize'
 import { deckHtml } from './deck-html'
 import {
   COMMUNITIES,
@@ -35,7 +46,7 @@ import {
 } from './gatherings'
 import { AUTHOR, idOf, PEOPLE, type Handle } from './people'
 import { SLIDES, type SampleSlide } from './slides'
-import { ARTICLES, CITATIONS, FOLLOWS, NOTES } from './words'
+import { ARTICLES, FOLLOWS, NOTES } from './words'
 
 /** A statement and what it binds. */
 export type Query = Readonly<{ sql: string; params: readonly unknown[] }>
@@ -51,16 +62,39 @@ function uuidOf(text: string) {
   return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-4${hash.slice(13, 16)}-8${hash.slice(17, 20)}-${hash.slice(20, 32)}`
 }
 
+const EVENT_NAMES = Object.keys(EVENTS) as EventName[]
 const eventOf = (name: EventName) => {
   const { url, name: title } = EVENTS[name]
-  return { ...eventRefOf(url)!, written: url, title }
+  const id = EVENT_NAMES.indexOf(name) + 1
+  return { ...eventRefOf(url)!, id, written: url, title }
 }
 
-function versionOf(slide: SampleSlide) {
-  const html = deckHtml({ lang: 'ja', ...slide })
+function communityLinkOf(page: string) {
+  const check = checkCommunityLink(page)
+  if (!check.ok || check.link.host === null)
+    throw new Error(`Not the page of a group: ${page}`)
+  return check.link
+}
+
+function versionOf(slide: SampleSlide, origin: string) {
+  const sources = (slide.quotes ?? []).map(([slug, page]) => {
+    const { by, title } = SLIDES.find((quoted) => quoted.slug === slug)!
+    return { href: `${origin}/@${by}/${slug}/${page}`, title }
+  })
+  const html = deckHtml({ lang: 'ja', ...slide, sources })
   const id = uuidOf(`version ${slide.slug} ${html}`)
   return { id, html, key: `${id}/0/${uuidOf(`file ${html}`)}` }
 }
+
+/** What a slide, or the article under it, links to, as the service reads it out of them. */
+const quotedBy = (slide: SampleSlide, found: readonly Citation[]) =>
+  mergeCitations([found], { handle: slide.by, slug: slide.slug }).map(
+    ({ handle, slug, page }) => ({
+      target_handle: handle,
+      target_slug: slug,
+      target_page: page,
+    }),
+  )
 
 /** The sample as rows, and the files they name. `now` is in seconds. */
 export function sampleRows({
@@ -77,19 +111,24 @@ export function sampleRows({
   const made = SLIDES.map((slide) => ({
     slide,
     deck: uuidOf(`deck ${slide.slug}`),
-    version: versionOf(slide),
+    version: versionOf(slide, origin),
     at: ago(slide.hours ?? 1),
   }))
   const madeOf = (slug: string) =>
     made.find(({ slide }) => slide.slug === slug)!
   const links = made.flatMap(({ slide, deck, at }) =>
     (slide.events ?? []).map((name, index) => ({
+      id: uuidOf(`link ${deck} ${name}`),
       event: eventOf(name),
       deck,
       at,
       position: index + 1,
     })),
   )
+  const written = ARTICLES.map(({ slug, body }) => ({
+    ...madeOf(slug),
+    body: body(origin),
+  }))
   const notice = (
     actor: Handle,
     hours: number,
@@ -222,9 +261,7 @@ export function sampleRows({
     db.insert(communityLinks).values(
       COMMUNITIES.map(({ id, page }) => ({
         community_id: id,
-        url: page,
-        kind: 'connpass' as const,
-        host: linkHostOf(page),
+        ...communityLinkOf(page),
         created_at: since,
       })),
     ),
@@ -238,24 +275,32 @@ export function sampleRows({
       ),
     ),
     db.insert(events).values(
-      (Object.keys(EVENTS) as EventName[]).map((name) => {
-        const { key, service, ref, host, url, title } = eventOf(name)
-        return { key, service, ref, host, url, name: title, created_at: since }
+      EVENT_NAMES.map((name) => {
+        const { id, key, service, ref, host, url } = eventOf(name)
+        return { id, key, service, ref, host, url, created_at: since }
       }),
     ),
     db.insert(relatedLinks).values(
-      links.map(({ event, deck, at, position }) => ({
-        id: uuidOf(`link ${deck} ${event.key}`),
+      links.map(({ id, event, deck, at, position }) => ({
+        id,
         deck_id: deck,
         kind: 'other' as const,
         url: event.written,
         title: event.title,
         position,
         created_at: at,
-        normalized_url: event.key,
-        sanitized_url: event.written,
-        gather_key: event.key,
+        normalized_url: normalizedUrlOf(event.written),
+        sanitized_url: sanitizedUrlOf(event.written),
+        gather_key: gatherKeyOf(event.written),
         link_host: event.linkHost,
+      })),
+    ),
+    db.insert(relatedLinkEvents).values(
+      links.map(({ id, event, at }) => ({
+        link_id: id,
+        event_id: event.id,
+        host: event.linkHost,
+        created_at: at,
       })),
     ),
     db.insert(externalTalks).values(
@@ -264,7 +309,7 @@ export function sampleRows({
         gather_key: eventOf(event).key,
         meeting_url: eventOf(event).written,
         url,
-        normalized_url: url,
+        normalized_url: normalizedUrlOf(url),
         title,
         presenter,
         added_by: AUTHOR.id,
@@ -272,22 +317,31 @@ export function sampleRows({
       })),
     ),
     db.insert(articles).values(
-      ARTICLES.map(({ slug, body }) => ({
-        deck_id: madeOf(slug).deck,
-        body: body(origin),
+      written.map(({ deck, body, at }) => ({
+        deck_id: deck,
+        body,
         status: 'published' as const,
-        created_at: madeOf(slug).at,
-        updated_at: madeOf(slug).at,
-        first_published_at: madeOf(slug).at,
+        created_at: at,
+        updated_at: at,
+        first_published_at: at,
       })),
     ),
+    db
+      .insert(articleCitations)
+      .values(
+        written.flatMap(({ slide, deck, body }) =>
+          quotedBy(slide, linkedShareUrls(parseArticle(body), origin)).map(
+            (quoted) => ({ deck_id: deck, ...quoted }),
+          ),
+        ),
+      ),
     db.insert(citations).values(
-      CITATIONS.map(({ from, to, page }) => ({
-        deployment_id: madeOf(from).version.id,
-        target_handle: madeOf(to).slide.by,
-        target_slug: to,
-        target_page: page,
-      })),
+      made.flatMap(({ slide, version }) =>
+        quotedBy(slide, citationsOf(version.html, origin)).map((quoted) => ({
+          deployment_id: version.id,
+          ...quoted,
+        })),
+      ),
     ),
     db.insert(follows).values(
       FOLLOWS.map(([who, whom]) => ({

@@ -36,7 +36,8 @@
 ## 見本のデータ
 
 - 架空の作者、集まり、コミュニティ、スライド、引用、付箋を、`preview-site/sample/` に書いておく。本番のデータも、実在の人の名前と写真も使わない。
-- 書いてあるのは、人(`people.ts`)、スライド(`slides.ts`)、集まりとコミュニティ(`gatherings.ts`)、記事・引用・付箋(`words.ts`)である。`rows.ts` が、それを表の行にする。行の形は `src/db/schema.ts` から決まるので、列が合わなければ型検査で分かる。
+- 書いてあるのは、人(`people.ts`)、スライド(`slides.ts`)、集まりとコミュニティ(`gatherings.ts`)、記事・付箋(`words.ts`)である。`rows.ts` が、それを表の行にする。行の形は `src/db/schema.ts` から決まるので、列が合わなければ型検査で分かる。
+- 引用の行は、手で書かない。サービスと同じ関数で、スライドの HTML と記事のリンクから読み取る。
 - `build.ts` が、ビルドのときに、`migrations/` を全部当てた空のデータベース(Node の SQLite)に行を入れ、表・行・索引・トリガーを SQL の文として書き出す。トリガーが作る行も、ここで入る。
 - 日付は、ビルドした時から数えて戻る。「3 時間前に公開」が、いつ置いても 3 時間前になる。スライドの ID は、中身が同じなら変わらない。撮った表紙を使い回すためである。
 - Worker は、置かれた版の見本がまだ D1 に入っていないと、最初の要求のときに、D1 を空にして入れ直す。だから、ブランチごとに migration が違っても、いつも動く。試しに貼った付箋などは、新しい版を置くと消える。
@@ -69,7 +70,7 @@ ID は `PRV-AC<番号>` の形で付ける。テストの名前の先頭に ID �
 | PRV-AC5 | スライドの中身は、`CONTENT_ORIGIN` の `*` に版の名前を入れたホストから届き、ページの CSP が、それを許す。同じドメインを使うもう 1 つの Worker のホストは、どちらの Worker でも、版としても管理の画面としても答えない | `src/preview/content-hosts.pure.test.ts`、`src/preview/origin.pure.test.ts`、`src/offline/limits.pure.test.ts`、`src/site/service-origins.pure.test.ts`、`src/metrics/referrer.pure.test.ts`、`src/operator/config.pure.test.ts`、`src/share/viewer.test.ts` |
 | PRV-AC6 | 新しい版を置くと、データは見本の最初の状態に戻る | これから作る(入れ直しのテスト) |
 | PRV-AC7 | 家の外の iPhone の Safari で、トップ、集まり、スライドが開く | 人の確認 |
-| PRV-AC8 | 見本は、いまの `migrations/` の形に合い、行が指すものがすべてある。見本の中の住所は、この置き場所か、どこにもつながらないものだけである | `preview-site/sample/build.test.ts`、`preview-site/sample/sql.pure.test.ts` |
+| PRV-AC8 | 見本は、いまの `migrations/` の形に合い、行が指すものがすべてある。登壇先と引用の一覧には、スライドと記事に書いたものがそのまま出る。見本の中の住所は、見本のページか、どこにもつながらないものだけである | `preview-site/sample/build.test.ts`、`preview-site/sample/served.test.ts`、`preview-site/sample/sql.pure.test.ts` |
 
 ## 決めたこと
 

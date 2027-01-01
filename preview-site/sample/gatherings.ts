@@ -1,5 +1,7 @@
 import type { Handle } from './people'
 
+// Every address is on a name that is kept free of sites, so a link leads nowhere.
+
 export const COMMUNITIES = [
   {
     id: 1,
@@ -7,7 +9,7 @@ export const COMMUNITIES = [
     name: 'しもきた LT ナイト',
     description: 'HTML でスライドを作る人の集まりです。',
     color: 'green',
-    page: 'https://sample-lt-night.connpass.com/',
+    page: 'https://shimokita-lt.example/',
     admins: ['yuzu', 'nagi'],
     followers: ['yuzu', 'mio', 'rin'],
   },
@@ -17,7 +19,7 @@ export const COMMUNITIES = [
     name: 'よなよな電子工作',
     description: '夜に、はんだごてを持ちよる会です。',
     color: 'navy',
-    page: 'https://sample-yonayona.connpass.com/',
+    page: 'https://yonayona-make.example/',
     admins: ['sora'],
     followers: ['yuzu'],
   },
@@ -32,25 +34,24 @@ export const COMMUNITIES = [
   followers: readonly Handle[]
 }>[]
 
-/** Numbers that connpass has not given to an event. */
 export const EVENTS = {
   'night-12': {
-    url: 'https://sample-lt-night.connpass.com/event/90000012/',
+    url: 'https://shimokita-lt.example/night/12/',
     name: 'しもきた LT ナイト #12',
   },
   'night-11': {
-    url: 'https://sample-lt-night.connpass.com/event/90000011/',
+    url: 'https://shimokita-lt.example/night/11/',
     name: 'しもきた LT ナイト #11',
   },
   'make-3': {
-    url: 'https://sample-yonayona.connpass.com/event/90000103/',
+    url: 'https://yonayona-make.example/night/3/',
     name: 'よなよな電子工作 #3',
   },
 } as const
 
 export type EventName = keyof typeof EVENTS
 
-/** Talks of an event whose slides are on other sites. The addresses lead nowhere. */
+/** Talks of an event whose slides are on other sites. */
 export const OUTSIDE_TALKS = [
   {
     event: 'night-12',

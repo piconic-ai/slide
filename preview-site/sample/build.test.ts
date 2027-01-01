@@ -70,25 +70,26 @@ test('PRV-AC8: Given two builds a day apart, When their slides are compared, The
   expect(newest).toBe(NOW / 1000 - 3 * HOUR)
 })
 
-test('PRV-AC8: Given the sample, When its addresses are read, Then they lead to the place itself or to nowhere', () => {
+test('PRV-AC8: Given the sample, When its addresses are read, Then they lead to a page of the sample or to nowhere', () => {
   const { statements, files } = buildSample(ORIGIN, NOW)
   const text = [
     ...statements.filter((statement) => statement.startsWith('INSERT ')),
     ...files.map((file) => ('text' in file ? file.text : '')),
   ].join('\n')
-  const hosts = new Set(
-    Array.from(
-      text.matchAll(/https?:\/\/([a-z0-9.-]+)|@([a-z0-9-]+\.[a-z.]+)/g),
-      ([, site, mail]) => site ?? mail!,
-    ),
+  const hosts = Array.from(
+    text.matchAll(/https?:\/\/([a-z0-9.-]+)|@([a-z0-9-]+\.[a-z.]+)/g),
+    ([, site, mail]) => site ?? mail!,
   )
-  expect(
-    [...hosts].filter(
-      (host) =>
-        // Names that are kept free of sites, and groups nobody has at connpass.
-        !/(?:^|\.)example$/.test(host) &&
-        !/^(?:sample-[a-z-]+\.)?connpass\.com$/.test(host) &&
-        host !== 'www.w3.org',
-    ),
-  ).toEqual([])
+  // The names that are kept free of sites (RFC 2606).
+  expect(hosts.filter((host) => !/(?:^|\.)example$/.test(host))).toEqual([])
+
+  const named = text.split(`${ORIGIN}/`).slice(1)
+  expect(named.length).toBeGreaterThan(4)
+  for (const rest of named) {
+    const [, handle, slug, page] =
+      /^@([a-z]+)\/([a-z-]+)\/(\d+)/.exec(rest) ?? []
+    const slide = SLIDES.find((one) => one.slug === slug && one.by === handle)
+    expect(slide?.hours, rest.slice(0, 40)).toEqual(expect.any(Number))
+    expect(Number(page)).toBeLessThanOrEqual(slide!.pages.length)
+  }
 })
