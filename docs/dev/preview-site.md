@@ -18,7 +18,9 @@
 | 反映 | リリース PR の merge([リリースの流れの設計](release-flow.md)) | `pnpm deploy:preview-site`([反映](#反映)) |
 | 定時の処理 | ある | ない |
 
-設定は `preview-site/cloudflare.config.ts` にある。本体の設定(`cloudflare.config.ts`)を読み、本番だけのもの(名前、D1、R2、ドメイン、route、回数を数える場所、計測、運営の画面、AI Gateway)を替えるか外す。本体に binding を足すと、ここにも足される。本番のものが混ざっていないことは、`preview-site/config.pure.test.ts` が確かめる。知らない種類の binding が増えたときも落ちる。
+設定は `preview-site/cloudflare.config.ts` にある。本体の設定(`cloudflare.config.ts`)を読み、本番だけのもの(名前、D1、R2、ドメイン、route、回数を数える場所、計測、運営の画面、AI Gateway)を替えるか外す。本体に binding を足すと、ここにも足される。本番のものが混ざっていないことは、`preview-site/apart.mjs` が決まりを持ち、CI のテストと、置く命令の両方が確かめる。知らない種類の binding が増えたときも、ここで止まる。
+
+Browser Rendering、Images、Workers AI は、account に 1 つの枠を、本番と分け合う。見本のスライドは 14 本で、撮った表紙は版の ID で使い回すので、使う量は小さい。本体の画面をそのまま確かめるために、外さない。
 
 本番の流れは、何も変えない。
 
@@ -41,7 +43,7 @@
 - 書いてあるのは、人(`people.ts`)、スライド(`slides.ts`)、集まりとコミュニティ(`gatherings.ts`)、記事・引用・付箋(`words.ts`)である。`rows.ts` が、それを表の行にする。行の形は `src/db/schema.ts` から決まるので、列が合わなければ型検査で分かる。
 - `build.ts` が、ビルドのときに、`migrations/` を全部当てた空のデータベース(Node の SQLite)に行を入れ、表・行・索引・トリガーを SQL の文として書き出す。トリガーが作る行も、ここで入る。
 - 日付は、ビルドした時から数えて戻る。「3 時間前に公開」が、いつ置いても 3 時間前になる。スライドの ID は、中身が同じなら変わらない。撮った表紙を使い回すためである。
-- Worker は、置かれた版の見本がまだ D1 に入っていないと、最初の要求のときに、D1 を空にして入れ直す(`preview-site/src/fill-store.ts`)。表の入れ替えは 1 回のまとまりで行うので、途中の状態は見えない。だから、ブランチごとに migration が違っても、いつも動く。試しに貼った付箋などは、新しい版を置くと消える。
+- Worker は、置かれた版の見本がまだ D1 に入っていないと、最初の要求のときに、D1 を空にして入れ直す(`preview-site/src/fill-store.ts`)。置いた直後の確認が、その最初の要求になる。表の入れ替えは 1 回のまとまりで行うので、途中の状態は見えない。同時に来ても、遅い版が後から来ても、いちばん新しい見本が残る。だから、ブランチごとに migration が違っても、いつも動く。試しに貼った付箋などは、新しい版を置くと消える。
 
 ## ログイン
 
@@ -49,24 +51,26 @@
 - 確かめられた人がページを開くと、見本の作者「ゆず」としてログインした状態になる。`/_as/reader` を開くと、ログインしていない読者として見られる。`/_as/author` で「ゆず」に戻る。
 - ログインの署名に使う鍵は、Worker が最初に 1 回だけ作り、専用の D1 に置く。だれも設定しなくてよい。
 - この仕組みと、データを入れ直す仕組みは、プレビュー用の入口(`preview-site/src/`)だけに置く。本番の Worker の束には入らない。
-- スライドの中身のホストには、Access を付けない。Safari は、iframe の中の別のサイトに cookie を渡さないので、付けると中身が表示されない。中身は見本だけで、ホストの名前は推測できない。
+- スライドの中身のホストには、Access を付けない。Safari は、iframe の中の別のサイトに cookie を渡さないので、付けると中身が表示されない。届くのは公開した見本だけである。下書きの中身は、本番と同じく、ページが渡す使い捨ての合言葉がないと出ない。
 
 ## 反映
 
 リポジトリのいちばん上で `pnpm deploy:preview-site` を動かす(`preview-site/deploy.mjs`)。次の順に進み、どこかで失敗したら止まる。
 
 1. ビルドする。見本のデータも、ここで作る。
-2. ビルドした設定が、`slide-preview` のものであることを確かめる。名前・ドメイン・route・binding のどれかが `preview-site/cloudflare.config.ts` と違えば、置かない。
+2. 設定に本番のものが混ざっていないことと、ビルドした設定がそれと同じであることを確かめる。違えば、置かない。
 3. `cf deploy --prebuilt` で置く。
-4. 外から見て確かめる。ページの前に Cloudflare Access が立っていること、スライドの中身のホストに `slide-preview` が答えることの 2 つである。
+4. 外から見て確かめる。ページの前に Cloudflare Access が立っていること、スライドの中身のホストに、いま置いた `slide-preview` が答えることの 2 つである。プレビューの応答には、ビルドした時刻が `X-Preview-Site` で付く。
 
-- 動かすには、Cloudflare にログインした `cf` が要る。このログインは本番も変えられるので、エージェントが動かすのは、依頼者が許したときだけである。許すのは、この Worker への反映に限る。
+`--dry-run` を付けると、3 の手前で止まる。CI は、どの PR でもこれを動かす(`pnpm check:preview-site-build`)。
+
+- 動かすには、Cloudflare にログインした `cf` が要る。依頼者は、2027-01-01 に、エージェントがこの命令で `slide-preview` を置き直すことを許した。許したのは、この Worker だけである。同じログインは本番も変えられるので、ほかの `cf` の命令で、作る・変える・消すことはしない。
 - 置くのは、`main` に、見てほしい変更を合わせたものである。本番の流れ(リリース PR、`release` ブランチ)とは、関係がない。
 - 鍵を `slide-preview` だけに絞るなら、Worker を 1 つ選んだ Editor の token を作り([Workers roles and permissions](https://developers.cloudflare.com/workers/authorization/workers/))、GitHub Actions から同じ命令を動かす。token は、決まったブランチの run だけが読める Environment に置く。Workers Builds は、まだこの token を使えない。
 
 ### 最初の 1 回
 
-Worker を置く前に、3 つを作る。どれも、本番のものとは別である。
+2027-01-01 に、次の 3 つを作った。どれも、本番のものとは別である。作り直すときも同じである。
 
 | 作るもの | 命令 |
 | --- | --- |
@@ -74,7 +78,7 @@ Worker を置く前に、3 つを作る。どれも、本番のものとは別�
 | R2 `slide-preview-uploads` | `cf r2 buckets create --name slide-preview-uploads --location-hint apac` |
 | Access のアプリ「slide preview」 | `cf zero-trust access applications create`。ホストは `preview.slide.community`。通れる人は、運営の画面と同じ policy「slide operators」を使い回す。1 度通ると 30 日もつ(`720h`) |
 
-D1 の ID と、Access のアプリの `aud` を、`preview-site/cloudflare.config.ts` に書く。どちらも秘密ではない。作ったものは、あとで infra リポジトリに取り込む(`pulumi import`)。
+D1 の ID と、Access のアプリの `aud` を、`preview-site/cloudflare.config.ts` に書く。どちらも秘密ではない。3 つは、infra リポジトリに取り込む(`pulumi import`)。Worker、ドメイン、route は、最初の反映が作る。
 
 やめるときは、Worker `slide-preview`、D1、R2、Access のアプリを消す。本番には影響しない。
 
@@ -84,7 +88,7 @@ ID は `PRV-AC<番号>` の形で付ける。テストの名前の先頭に ID �
 
 | ID | 条件 | 確かめるもの |
 | --- | --- | --- |
-| PRV-AC1 | 反映の命令で変わるのは、Worker `slide-preview` だけである。本番の Worker、D1、R2、route は変わらない | `preview-site/deploy.mjs` が、置く前に設定を確かめる。最初の反映の前後で、本番の Worker の版と route を見比べる |
+| PRV-AC1 | 反映の命令で変わるのは、Worker `slide-preview` だけである。本番の Worker、D1、R2、route は変わらない | `preview-site/apart.mjs`(置く前と CI で確かめる)。最初の反映の前後で、本番の Worker の版と、本番のホストの答えを見比べる |
 | PRV-AC2 | `slide-preview` の設定に、本番の D1、R2、ドメイン、route、計測、定時の処理が 1 つも入らない | `preview-site/config.pure.test.ts` |
 | PRV-AC3 | `https://preview.slide.community` は、Cloudflare Access を通った人だけが開ける。検索に載らない | `preview-site/src/site.test.ts`、`preview-site/checks.pure.test.mjs` |
 | PRV-AC4 | Access を通った人が開くと、見本の作者としてログインしている。ログインしていない読者としても見られる | `preview-site/src/site.test.ts` |

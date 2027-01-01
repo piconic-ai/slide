@@ -132,6 +132,9 @@ BarefootJS と Hono を使い、Cloudflare Workers・D1・非公開の R2 で動
   merge せず、deploy せず、タグと `release` ブランチを作らず、動かさない。
   `main` に merge しても、本番は変わらない。流れと、依頼者が merge の前に
   見るものは [本番に反映する](docs/dev/deploy.md) にある。
+- 作っている途中の画面を依頼者に見せるときは、[プレビュー専用の置き場所](docs/dev/preview-site.md)
+  に置く(`pnpm deploy:preview-site`)。本番とは別の Worker で、依頼者がエージェントに
+  任せているのは、この Worker への反映だけである。
 
 ## GitHub のレビュー
 

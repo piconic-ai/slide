@@ -5,6 +5,7 @@ const origins = {
   site: 'https://preview.slide.example',
   content: 'https://*-preview.slides.example',
   team: 'https://team.access.example',
+  since: Date.UTC(2027, 0, 1, 12),
 }
 const SLIDES =
   'https://d-00000000-0000-4000-8000-000000000000-preview.slides.example/'
@@ -13,11 +14,17 @@ const guarded = () =>
     status: 302,
     headers: { Location: 'https://team.access.example/cdn-cgi/access/login/x' },
   })
-const ours = () =>
-  new Response(null, {
-    status: 404,
-    headers: { 'X-Robots-Tag': 'noindex, nofollow' },
-  })
+const builtAt =
+  (time, status = 404) =>
+  () =>
+    new Response(null, {
+      status,
+      headers: {
+        'X-Robots-Tag': 'noindex, nofollow',
+        'X-Preview-Site': `2027-01-01T${time}.000Z`,
+      },
+    })
+const ours = builtAt('12:00:09')
 
 const problemsWith = (answers) =>
   previewSiteProblems(async (url) => {
@@ -52,7 +59,17 @@ test.each([
 )
 
 test.each([
-  ['production', () => new Response(null, { status: 404 }), /another Worker/],
+  [
+    'production',
+    () =>
+      new Response(null, {
+        status: 404,
+        headers: { 'X-Robots-Tag': 'noindex, nofollow' },
+      }),
+    /another Worker/,
+  ],
+  ['the build before', builtAt('11:59:59'), /still answers/],
+  ['a place that is not filled', builtAt('12:00:09', 500), /not in place/],
   ['a page', () => new Response('x'), /another Worker/],
   ['nobody', () => Promise.reject(new Error()), /not answer/],
 ])(

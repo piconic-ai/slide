@@ -2,18 +2,18 @@
 // Puts this checkout on https://preview.slide.community, where work is looked at before it
 // is released (docs/dev/preview-site.md): `pnpm deploy:preview-site`, at the root. It
 // deploys the Worker `slide-preview` and no other, and then looks at it from outside.
+// With --dry-run it stops before anything leaves this machine.
 import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 import { isDeepStrictEqual } from 'node:util'
 import { loadWorkerConfig } from '../scripts/release-config.mjs'
-import { checkWorkerOutput } from '../scripts/worker-output.mjs'
+import { checkWorkerOutput, DRY_RUN_ARGS } from '../scripts/worker-output.mjs'
+import { notApart } from './apart.mjs'
 import { previewSiteProblems } from './checks.mjs'
 
 const DIRECTORY = 'preview-site'
 const OUTPUT = `${DIRECTORY}/.cloudflare/output/v1/workers/default`
-/** Written here as well, so that no change of the settings can deploy another Worker. */
-const NAME = 'slide-preview'
 
 function run(command, args, options = {}) {
   const { error, status, stdout } = spawnSync(command, args, {
@@ -25,21 +25,23 @@ function run(command, args, options = {}) {
   return stdout?.toString().trim()
 }
 
-function fail(problems) {
+function stopFor(problems) {
   for (const problem of problems) console.error(problem)
-  process.exit(1)
+  if (problems.length > 0) process.exit(1)
 }
 
+const since = Date.now()
+const { worker: production } = await loadWorkerConfig('production')
 const { worker } = await loadWorkerConfig('production', DIRECTORY)
-run('pnpm', ['build'])
-run('pnpm', ['build:preview-site'])
+stopFor(notApart(production, worker))
 
+run('pnpm', ['build:preview-site'])
 const built = JSON.parse(readFileSync(`${OUTPUT}/worker.config.json`, 'utf8'))
 const files = (directory) =>
   readdirSync(`${OUTPUT}/${directory}`, { recursive: true })
-const problems = [
+stopFor([
   ...checkWorkerOutput({
-    expectedName: NAME,
+    expectedName: worker.name,
     expectedEnv: worker.env,
     config: built,
     assetCount: files('assets').length,
@@ -50,9 +52,13 @@ const problems = [
     .map(
       (key) => `built ${key} differs from ${DIRECTORY}/cloudflare.config.ts`,
     ),
-]
-if (problems.length > 0) fail(problems)
+])
 
+// Inside the directory: the Build Output at the root is that of another Worker.
+if (process.argv.includes('--dry-run')) {
+  run('pnpm', DRY_RUN_ARGS, { cwd: DIRECTORY })
+  process.exit(0)
+}
 const commit = run('git', ['log', '-1', '--format=%h %s'], { stdio: 'pipe' })
 run('pnpm', ['exec', 'cf', 'deploy', '--prebuilt', '--message', commit], {
   cwd: DIRECTORY,
@@ -67,6 +73,7 @@ const look = () =>
       site: PUBLIC_ORIGIN.value,
       content: CONTENT_ORIGIN.value,
       team: ACCESS_TEAM_DOMAIN.value,
+      since,
     },
   )
 // A new host takes a while to get its certificate.
@@ -75,5 +82,5 @@ for (let tries = 1; left.length > 0 && tries < 20; tries += 1) {
   await wait(6_000)
   left = await look()
 }
-if (left.length > 0) fail(left)
+stopFor(left)
 console.log(`ok ${PUBLIC_ORIGIN.value} ${commit}`)
