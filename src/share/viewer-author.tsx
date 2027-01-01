@@ -74,7 +74,7 @@ export const viewerAuthor = (
           <FaceImage src={view.avatarUrl} shown={FACE_SHOWN.viewerAuthor} />
         )}
       </span>
-      <span>{view.name ?? `@${view.handle}`}</span>
+      <span>{view.name || `@${view.handle}`}</span>
     </a>
     {parts.event}
     {parts.follow}

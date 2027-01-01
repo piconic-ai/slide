@@ -4,7 +4,7 @@ import type { Child } from '../types'
 import { CompactSlideCover } from './CompactSlideCover'
 
 /**
- * A slide in a list (DESIGN.md, "一覧"): its cover, and under it who spoke, or on
+ * A slide in a list (DESIGN.md, "一覧"): its cover, and over it who spoke, or on
  * the page of its author where. At the right end of that line stands what else can
  * be done with it, if anything.
  */
@@ -24,6 +24,21 @@ export function SlideCard(props: {
       data-translation-handle={props.translation?.handle}
       data-translation-slug={props.translation?.slug}
     >
+      <div className="slide-line">
+        {under &&
+          (under.href === null ? (
+            <span className="slide-by">{under.name}</span>
+          ) : (
+            <a
+              className="slide-by"
+              href={under.href}
+              data-own-words={under.original}
+            >
+              {under.name}
+            </a>
+          ))}
+        {props.children}
+      </div>
       <CompactSlideCover
         href={slide.href}
         name={slide.title}
@@ -41,21 +56,6 @@ export function SlideCard(props: {
         }}
         previewPages={slide.previewPages}
       />
-      <div className="slide-line">
-        {under &&
-          (under.href === null ? (
-            <span className="slide-by">{under.name}</span>
-          ) : (
-            <a
-              className="slide-by"
-              href={under.href}
-              data-own-words={under.original}
-            >
-              {under.name}
-            </a>
-          ))}
-        {props.children}
-      </div>
     </li>
   )
 }

@@ -6,7 +6,7 @@ import { ROW_COVER } from './poster-shape'
 
 /** The rows of a wide screen (DESIGN.md, "一覧"). */
 const WIDE = [
-  '(min-width: 1680px) and (min-height: 481px) 232px',
+  '(min-width: 1680px) and (min-height: 481px) 240px',
   '(min-width: 1100px) and (min-height: 481px) min((100vw - 180px) / 4, 310px)',
   '(min-width: 761px) and (orientation: landscape) and (min-height: 481px) calc((100vw - 140px) / 3)',
 ]

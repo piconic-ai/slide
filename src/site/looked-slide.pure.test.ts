@@ -47,6 +47,14 @@ test('F52-AC18: Given covers that stand side by side, When the page is read, The
   )
 })
 
+test('F52-AC18: Given covers of one row that are not placed quite as high, When the page is read, Then they have their turn from the left all the same', () => {
+  const uneven = list(300, [3, 3]).map((cover, n) => {
+    const by = [0.03, 0, 0.015][n % 3]!
+    return { ...cover, top: cover.top + by, bottom: cover.bottom + by }
+  })
+  expect(turns(uneven, 1400)).toEqual([0, 1, 2, 3, 4, 5])
+})
+
 test('F52-AC18: Given covers that the page keeps hidden, When it is read, Then they have no turn', () => {
   const hidden = { left: 0, right: 0, top: 0, bottom: 0 }
   const covers = list(300, [1, 1, 1])

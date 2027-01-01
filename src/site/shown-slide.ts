@@ -8,7 +8,7 @@ import type { Handle } from '../share/handle'
 import { listedSlidePath, type ListedSource } from '../share/listed-source'
 import type { Lang } from './i18n'
 
-/** Whose face stands on the cover of a slide (F03-AC299). */
+/** Whose face stands on the cover of a slide (F03-AC301). */
 export type CoverAuthor = Readonly<{
   /** The first letter of their name, under their picture. */
   initial: string
@@ -16,7 +16,12 @@ export type CoverAuthor = Readonly<{
   avatarUrl: string | null
 }>
 
-/** The name by which a list shows an author, who may have chosen none. */
+/** What the page of a slide and the lists call its author, who may have chosen no name. */
+export const speakerOf = (
+  deck: Readonly<{ authorName: string | null; handle: string }>,
+) => deck.authorName || `@${deck.handle}`
+
+/** By their name, or the handle of one who has chosen none. */
 export const coverAuthorOf = (
   name: string,
   avatarUrl: string | null,
@@ -101,7 +106,7 @@ export const shownDeck = (
   event: ListedEvent | null = null,
 ): ShownSlide => ({
   title: deck.title ?? deck.slug,
-  speaker: deck.authorName ?? `@${deck.handle}`,
+  speaker: speakerOf(deck),
   author:
     deck.avatarUrl === undefined
       ? undefined

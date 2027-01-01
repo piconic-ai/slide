@@ -6,6 +6,7 @@ import { type KeptWords, shownWords } from '../translations/shown-words'
 import {
   shownDeck,
   shownTalk,
+  speakerOf,
   type ListedEvent,
   type ShownDeck,
   type ShownSlide,
@@ -40,7 +41,7 @@ const listed = (
 /** One of an author here. */
 export const listedDeck = (deck: ShownDeck, event: ListedEvent | null = null) =>
   listed(deck, event, {
-    name: deck.authorName || deck.handle,
+    name: speakerOf(deck),
     href: profilePath(deck.handle),
   })
 

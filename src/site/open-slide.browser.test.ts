@@ -223,8 +223,24 @@ const pressed = (page: Page) =>
       const { left, top, width, height } = element.getBoundingClientRect()
       return { left, top, width, height }
     }
+    /** The first line of a name that is there to be read. */
+    const line = (name: Element | null | undefined) => {
+      if (!name?.getClientRects().length) return null
+      const letters = document.createRange()
+      letters.selectNodeContents(name)
+      const { left, top, width, height } = letters.getClientRects()[0]!
+      return { left, top, width, height }
+    }
     const link = document.querySelector<HTMLAnchorElement>('a.slide')!
     const cover = box(link.firstElementChild!)
+    const face = link.querySelector('.cover-author')
+    const author = face && {
+      face: box(face),
+      name: line(
+        link.querySelector('.cover-name') ??
+          link.previousElementSibling?.querySelector('.slide-by'),
+      ),
+    }
     const { width, scale } = getComputedStyle(link, '::before')
     const disc = Number.parseFloat(width) * Number.parseFloat(scale)
     link.click()
@@ -233,6 +249,10 @@ const pressed = (page: Page) =>
     const stage = over.querySelector('.stage')!
     const start = {
       slide: box(stage),
+      author: author && {
+        face: box(over.querySelector('.author-face')!),
+        name: line(over.querySelector('.author-link > :last-child')),
+      },
       disc: box(over.querySelector('.opening-disc')!),
       longest: Math.max(
         ...moves.map((move) =>
@@ -255,6 +275,7 @@ const pressed = (page: Page) =>
     const discs = [...over.querySelectorAll('.opening-disc')]
     return {
       cover,
+      author,
       disc,
       faces: over.querySelectorAll('.author-face > canvas').length,
       start,
@@ -318,19 +339,31 @@ const near = (seen: Box, meant: Box, at: string) => {
 /** Everything that AROUND names, but for one of the two ways to look at the slides. */
 const ALL = AROUND.length - 1
 test.each([
-  ['/', { width: 1280, height: 800 }, 2, ALL],
-  ['/', { width: 390, height: 844 }, 2, ALL],
+  ['/', { width: 1280, height: 800 }, 2, ALL, 'face'],
+  ['/', { width: 390, height: 844 }, 2, ALL, 'face and name'],
   // Low for its width: what stands on the discs comes in with them.
-  ['/link/connpass.com/event/1', { width: 1100, height: 600 }, 2, ALL],
+  [
+    '/link/connpass.com/event/1',
+    { width: 1100, height: 600 },
+    2,
+    ALL,
+    'face and name',
+  ],
   // Its title alone, and nobody's name on its page, nor anyone to share it for. It
   // turns its own pages.
-  ['/link/connpass.com/event/2', { width: 390, height: 844 }, 0, 3],
-  ['/link/connpass.com/event/4', { width: 390, height: 844 }, 0, 5],
+  ['/link/connpass.com/event/2', { width: 390, height: 844 }, 0, 3, 'nobody'],
+  [
+    '/link/connpass.com/event/4',
+    { width: 390, height: 844 },
+    0,
+    5,
+    'face and name',
+  ],
   // It turns its own pages, and all the rest is there.
-  ['/@reader', { width: 1280, height: 800 }, 0, ALL - 3],
+  ['/@reader', { width: 1280, height: 800 }, 0, ALL - 3, 'nobody'],
 ])(
-  'F53-AC1, F53-AC3, F53-AC4, F53-AC21, F53-AC20: Given %s in a window of %o and a page of a slide that is late, When the slide is pressed, Then its cover sets out from its place at once and comes to rest within half a second where that page has the slide, between discs of its colours that grow out of those on the cover, and what stands around it there is there already',
-  async (path, size, covers, around) => {
+  'F53-AC1, F53-AC3, F53-AC4, F53-AC20, F53-AC21, F53-AC23: Given %s in a window of %o and a page of a slide that is late, When the slide is pressed, Then its cover sets out from its place at once, with the author on its corner, and comes to rest within half a second where that page has the slide, between discs of its colours that grow out of those on the cover, and what stands around it there is there already',
+  async (path, size, covers, around, listed) => {
     const late = Promise.withResolvers<void>()
     const page = await list(path, size, late.promise, covers)
     // Theirs is on the covers of gatherings, and not on their own page.
@@ -341,9 +374,17 @@ test.each([
           document.querySelector<HTMLImageElement>('.cover-author > img')
             ?.naturalWidth,
       )
-    const { cover, disc, faces, start, rest, shown } = await pressed(page)
+    const { cover, author, disc, faces, start, rest, shown } =
+      await pressed(page)
     expect(faces).toBe(pictured ? 1 : 0)
     near(start.slide, cover, 'at the start')
+    // The author sets out with it from its corner, where the list has them.
+    expect(!author ? 'nobody' : author.name ? 'face and name' : 'face').toBe(
+      listed,
+    )
+    if (author) near(start.author!.face, author.face, 'the face at the start')
+    if (author?.name)
+      near(start.author!.name!, author.name, 'the name at the start')
     // The mouse is on the cover, whose discs look out as far.
     expect(disc).toBeGreaterThan(0)
     expect(Math.abs(start.disc.width - disc)).toBeLessThan(1)

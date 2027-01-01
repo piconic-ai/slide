@@ -102,7 +102,7 @@ async function open(cookie = '', path = '/') {
   }
 }
 
-test('F44-AC37, F44-AC42, F44-AC43, F44-AC46, F44-AC48: Given gatherings, slides of none, people and communities, When a visitor opens the top page, Then its first HTML holds them all in that order, and no slide of a poster again', async () => {
+test('F44-AC62, F44-AC42, F44-AC43, F44-AC46, F44-AC48: Given gatherings, slides of none, people and communities, When a visitor opens the top page, Then its first HTML holds them all in that order, and no slide of a poster again', async () => {
   await addPeople()
   await seedCommunity(db, {
     id: 1,
@@ -126,7 +126,7 @@ test('F44-AC37, F44-AC42, F44-AC43, F44-AC46, F44-AC48: Given gatherings, slides
     ['a', ['/link/meet.example/a', '/@carol/a2', '/@bob/a1']],
     [
       'あたらしいスライド',
-      ['/@carol/only-one', '/@carol', '/@bob/alone', '/@bob'],
+      ['/@carol', '/@carol/only-one', '/@bob', '/@bob/alone'],
     ],
     ['あたらしい顔ぶれ', expect.arrayContaining(['/@carol', '/@bob'])],
     ['コミュニティ', expect.arrayContaining(['/@meetup'])],

@@ -47,12 +47,14 @@ function turnsOf(covers: readonly Standing[], width: number) {
     .map((cover, n) => ({ n, ...cover }))
     // One that the page keeps hidden has no height, and no turn.
     .filter(({ top, bottom }) => bottom > top)
-    .sort((a, b) => a.top - b.top || a.left - b.left)
+    .sort((a, b) => a.top - b.top)
   const turns: { n: number; at: number }[] = []
   for (let first = 0, next = 0; first < read.length; first = next) {
     const { top, bottom } = read[first]!
-    while (read[next]?.top === top) next += 1
-    const row = withTurn(read.slice(first, next), width)
+    // Those of one row may differ by a part of a pixel, as their names do in height.
+    while (next < read.length && read[next]!.top - top < 1) next += 1
+    const inRow = read.slice(first, next).sort((a, b) => a.left - b.left)
+    const row = withTurn(inRow, width)
     const step = (bottom - top) / row.length
     for (const [place, { n }] of row.entries())
       turns.push({ n, at: top + step * (place + 0.5) })

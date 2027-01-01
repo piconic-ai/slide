@@ -14,6 +14,11 @@ export function HomeSlideCard(props: { slide: HomeSlide }) {
       data-translation-handle={marked ? props.slide.handle : undefined}
       data-translation-slug={marked ? props.slide.slug : undefined}
     >
+      <div className="slide-line">
+        <a className="slide-by" href={props.slide.authorHref}>
+          {props.slide.authorName}
+        </a>
+      </div>
       <CompactSlideCover
         href={props.slide.href}
         name={props.slide.name}
@@ -30,9 +35,6 @@ export function HomeSlideCard(props: { slide: HomeSlide }) {
         }}
         previewPages={props.slide.previewPages}
       />
-      <a className="slide-by" href={props.slide.authorHref}>
-        {props.slide.authorName}
-      </a>
     </div>
   )
 }

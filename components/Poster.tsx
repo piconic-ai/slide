@@ -11,7 +11,7 @@ import {
 } from '../src/site/poster-shape'
 
 /**
- * A gathering as its name and the covers of everyone's slides (F44-AC37). The
+ * A gathering as its name and the covers of everyone's slides (F44-AC62). The
  * name is as wide as the covers under it, by a width the service worked out, so
  * that nothing moves once the page is shown (F44-AC41, F44-AC48). A slide shows
  * its colours only while it is looked at (F52-AC17, F52-AC18), and never grows.
@@ -81,6 +81,11 @@ export function Poster(props: {
                 )}
               </span>
               {slide.author && (
+                <span className="cover-name" aria-hidden="true">
+                  {slide.speaker}
+                </span>
+              )}
+              {slide.author && (
                 <span
                   className="cover-author"
                   data-initial={slide.author.initial}
@@ -92,6 +97,7 @@ export function Poster(props: {
                       {...faceSources(
                         slide.author.avatarUrl,
                         FACE_SHOWN.posterCover,
+                        FACE_SHOWN.cover,
                       )}
                       alt=""
                       loading="lazy"

@@ -106,7 +106,7 @@ export const firstEventName = sql<string | null>`(
   SELECT coalesce(events.name, ${firstPublicTitle}) FROM events
   WHERE events.id = ${firstEventId})`
 
-/** The same of the decks of an author (F21-AC71). */
+/** The same of the decks of an author (F21-AC74). */
 export const listPresentedAt = (database: D1Database, authorUserId: string) =>
   presentedAtOf(
     database,

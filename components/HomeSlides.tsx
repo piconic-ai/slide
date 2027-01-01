@@ -82,7 +82,7 @@ export function HomeSlides(props: {
   const change = (by: () => void) => {
     if (!button) return by()
     keepFocus(button, by, () =>
-      (cards()[stood] ?? cards().at(-1))?.querySelector('a'),
+      (cards()[stood] ?? cards().at(-1))?.querySelector<HTMLElement>('a.slide'),
     )
     queueMicrotask(() => {
       if (toShow && showInRow(cards()[stood])) toShow = false

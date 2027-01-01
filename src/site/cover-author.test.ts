@@ -149,7 +149,7 @@ test.each([
   // All of them are theirs, as the page says already.
   ['a profile', '/@mio', { pictured: null, alone: null }],
 ])(
-  'F03-AC299: Given slides of people with and without a picture, and some from elsewhere, When %s is opened, Then the face of each author stands on the cover',
+  'F03-AC301: Given slides of people with and without a picture, and some from elsewhere, When %s is opened, Then the face of each author stands on the cover',
   async (_, path, faces) => {
     const text = await answer(path.replace(':version', version))
     const html = path.startsWith('/api/')

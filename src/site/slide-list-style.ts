@@ -3,7 +3,7 @@ import { html } from 'hono/html'
 /**
  * A list of slides (DESIGN.md, "一覧"): components/SlideCard.tsx draws what these
  * name, and components/HomeSlideCard.tsx on the top page. A slide itself is in
- * poster-style.ts.
+ * poster-style.ts, and so is the face on its corner.
  */
 export const slideListStyle = html`<style>
   /*
@@ -13,6 +13,8 @@ export const slideListStyle = html`<style>
   .slide-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Names of several lines go upwards: the covers of a row stand side by side. */
+    align-items: end;
     gap: clamp(48px, 4.4vw, 70px) clamp(40px, 3.9vw, 60px);
     margin: 0;
     padding: 0;
@@ -23,14 +25,12 @@ export const slideListStyle = html`<style>
   main:has(.slide-list, .poster-slides) {
     overflow-x: clip;
   }
-  /* There is room around a cover here. */
-  .slide-list .cover-author {
-    --ring: 4px;
-    translate: 10% 16%;
+  /* The faces stand in the room between the covers. The row of a phone has its own. */
+  .slide-list:where(:has(.cover-author)) {
+    column-gap: clamp(20px, 2vw, 34px);
   }
-  /* But for the three dots under it. */
-  .slide-list > li:has(> .slide-line > .more-menu) .cover-author {
-    translate: 10% 0;
+  .slide-list .cover-author {
+    --ring: 3.5px;
   }
   .slide > .deck-cover {
     /* What stands behind a cover: white here also once its image has failed. */
@@ -48,22 +48,6 @@ export const slideListStyle = html`<style>
     font: 800 10cqi / 1.3 var(--font-head);
     text-align: left;
     word-break: auto-phrase;
-  }
-  /* Over the discs of its cover and of the one beside it. */
-  .slide-by {
-    position: relative;
-    z-index: 2;
-    display: block;
-    min-height: 44px;
-    box-sizing: border-box;
-    /* It begins below the face that hangs over from the cover: that one opens the
-       slide, all of it. */
-    margin: 11px 0 -11px;
-    padding-bottom: 22px;
-    color: inherit;
-    font: 700 var(--text-label) / 1.3 var(--font-head);
-    overflow-wrap: anywhere;
-    text-decoration: none;
   }
   @media (min-width: 761px) and (min-height: 481px) and (orientation: landscape) {
     .slide-list {
@@ -83,22 +67,20 @@ export const slideListStyle = html`<style>
   @media (max-width: 600px) {
     .slide-list {
       grid-template-columns: minmax(0, 1fr);
-      /* The discs keep clear of the name over them, and of the tabs. */
-      gap: calc(16vw - 15px);
-    }
-    .profile-tabs ~ * .slide-list {
-      padding-top: calc(16vw - 30px);
+      /* The disc under a cover ends before the next one. */
+      gap: calc(16vw - 30px);
     }
   }
 
-  /* Under a cover: who spoke, and at the right end what else can be done. It
-     stands over the disc that looks out from the corner above it. On a phone the
-     menu hangs from this line and is no wider (.action-menu). */
+  /* Over a cover, as on the page of the slide: beside the face who spoke, and at the
+     right end what else can be done. It stands over the discs that look out from the
+     corners of the covers. On a phone the menu hangs from this line and is no wider
+     (.action-menu). */
   .slide-line {
     position: relative;
     z-index: 2;
     display: flex;
-    align-items: start;
+    align-items: end;
     min-height: 44px;
     pointer-events: none;
   }
@@ -106,8 +88,27 @@ export const slideListStyle = html`<style>
     pointer-events: auto;
   }
   .slide-line > .slide-by {
-    flex: 1 1 auto;
-    min-width: 0;
+    display: grid;
+    align-content: end;
+    /* No wider than the name: a press beside it, over the cover, is not meant for it. */
+    flex: 0 1 auto;
+    box-sizing: border-box;
+    min-width: 44px;
+    min-height: 44px;
+    padding-bottom: 5px;
+    color: inherit;
+    font: 700 var(--text-label) / 1.3 var(--font-head);
+    overflow-wrap: anywhere;
+    text-decoration: none;
+  }
+  /* Beside the half of the face that stands over the cover. */
+  .slide-line:has(+ .slide > .cover-author) > .slide-by {
+    margin-left: calc(clamp(10px, 6px + 5%, 26px) + 9px);
+  }
+  @media (max-width: 760px) {
+    .slide-line:has(+ .slide > .cover-author) > .slide-by {
+      margin-left: 35px;
+    }
   }
   /* Three dots alone, that end near the edge of the cover. */
   .slide-line > .more-menu {

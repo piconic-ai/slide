@@ -106,7 +106,7 @@ const wrong = (page: Page) =>
 const restored = [...originals, '123'].map((name) => [name, name])
 
 for (const width of [390, 1280]) {
-  test(`F21-AC71 F50-AC134 F50-AC136 F50-AC137 F50-AC303 F50-AC292: Given a ${width}px profile whose covers do not load, When its titles come near and the reader then chooses the originals, Then the words and the names of the covers change together, there to read in every frame, each asked for once, and all come back`, () =>
+  test(`F21-AC74 F50-AC134 F50-AC136 F50-AC137 F50-AC303 F50-AC292: Given a ${width}px profile whose covers do not load, When its titles come near and the reader then chooses the originals, Then the words and the names of the covers change together, there to read in every frame, each asked for once, and all come back`, () =>
     withReader('start', async (page, model) => {
       await page.setViewportSize({ width, height: HEIGHT })
       await page.addInitScript(watchCovers, cards)

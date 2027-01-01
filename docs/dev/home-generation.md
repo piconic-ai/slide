@@ -10,7 +10,7 @@
 | 停止中の作者の除外 | 運営の停止・復帰。suspensions | 公開ポインターを持つ作者に停止行を追加・削除する |
 | HTML からの被引用数 | HTML 版の取り込み・差し替え・削除。citations | 現在の公開版の引用を追加・削除し、引用先の資料が変わる。取り込み中の引用は版を公開した時点で反映する |
 | 記事からの被引用数 | 作者画面・MCP の記事編集／公開／取り下げ。articles・article_citations | 記事を公開・非公開にする、公開中の記事の引用を追加・削除する |
-| 集まりと、その見出し(F44-AC37) | 関連リンクの追加・編集・削除、イベントの名前、Luma のフィード。related_links・related_link_events・events・luma_event_aliases | リンクの行き先・題名・集める鍵、イベントとのつながり、イベントの名前が変わる。下書きのリンクでも更新する |
+| 集まりと、その見出し(F44-AC62) | 関連リンクの追加・編集・削除、イベントの名前、Luma のフィード。related_links・related_link_events・events・luma_event_aliases | リンクの行き先・題名・集める鍵、イベントとのつながり、イベントの名前が変わる。下書きのリンクでも更新する |
 | コミュニティが足した外部のスライド | 掲載の追加・編集・削除、運営の非表示、コミュニティの URL とリポジトリ、フィード。external_talks・community_links・community_repo_links・community_feed_events | 掲載の題名・URL・集まり・公開範囲、コミュニティが持つ URL が変わる。表紙の URL の取り直しでは更新しない |
 | 作者が登録した外部のスライド | 登録・公開・停止・削除と、その作者。external_slides・decks・accounts・suspensions | 公開中の登録の題名・URL・公開範囲、作者のハンドル・停止が変わる。下書きの登録では更新しない |
 | 新しい人とコミュニティ(F44-AC46) | 登録・退会、停止・復帰、名前と顔画像の変更、コミュニティの作成・名前の変更・削除。accounts・suspensions・profiles・profile_pictures・communities・handles | スライドのない人とコミュニティも含めて、ハンドル・名前・顔画像・停止が変わる。Gravatar を見に行った時刻だけの更新では変えない。画像があるかどうか(`gravatar_found`)が変わったときは変える(0103) |

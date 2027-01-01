@@ -130,10 +130,19 @@ const measured = (page: Page) =>
         width:
           Math.max(...rects.map(({ right }) => right)) -
           Math.min(...rects.map(({ left }) => left)),
+        left: Math.min(...rects.map(({ left }) => left)),
+        bottom: Math.max(...rects.map(({ bottom }) => bottom)),
       }
+    }
+    /** How wide a slide is in a row that moves sideways, and what is between two. */
+    const rowOf = (list: Element) => {
+      if (getComputedStyle(list).display !== 'flex') return null
+      const [slide, next] = [...list.children].map(box)
+      return { slide: slide!.width, gap: next!.left - slide!.right }
     }
     return {
       overflow: document.documentElement.scrollWidth - window.innerWidth,
+      newSlides: rowOf(document.querySelector('.slide-list')!),
       posters: [...document.querySelectorAll('.poster')].map((poster) => {
         const name = poster.querySelector('h2 > a')!
         const list = poster.querySelector('ul')!
@@ -141,18 +150,15 @@ const measured = (page: Page) =>
         const [pad = 0, over = 0] = ['left', 'top'].map((side) =>
           Number.parseFloat(style.getPropertyValue(`padding-${side}`)),
         )
-        const [slide, next] = [...list.children].map(box)
         return {
           size: Number.parseFloat(getComputedStyle(name).fontSize),
           name: lines(name.querySelector('span')!),
           link: box(name).width,
-          columns:
-            style.display === 'flex'
-              ? { slide: slide!.width, gap: next!.left - slide!.right }
-              : style.gridTemplateColumns.split(' ').length,
+          columns: rowOf(list) ?? style.gridTemplateColumns.split(' ').length,
           // A row goes on to the edges of the screen.
           left: box(list).left + pad,
           top: box(list).top + over,
+          covers: box(list.querySelector('.slide-face')!).top,
           width: box(list).width - 2 * pad,
         }
       }),
@@ -170,18 +176,32 @@ const measured = (page: Page) =>
           )
         })
         .map((face) => {
-          const [at, cover] = [box(face), box(face.parentElement!)]
+          const link = face.parentElement!
+          const [at, cover] = [box(face), box(link.firstElementChild!)]
+          const middle = at.left + at.width / 2
+          const name =
+            link.querySelector('.cover-name') ??
+            link.previousElementSibling?.querySelector('.slide-by')
           return {
             size: at.width,
-            beyond: [at.right - cover.right, at.bottom - cover.bottom],
-            inside: at.right <= window.innerWidth,
-            /** Where its lower edge leads; null for one that is not in sight. */
-            opens:
-              document
-                .elementFromPoint(at.left + at.width / 2, at.bottom - 2)
-                ?.closest('a')
-                ?.getAttribute('href') ?? null,
-            slide: face.parentElement!.getAttribute('href'),
+            /** How far its middle is from the corner of the cover. */
+            off: [middle - cover.left, at.top + at.height / 2 - cover.top],
+            /** How far it stands in from where the list begins; none for the first of a row. */
+            in: at.left - box(link.closest('li')!).left,
+            /** From the face to the name, and from the name to the cover. */
+            name: name?.getClientRects().length
+              ? [lines(name).left - at.right, cover.top - lines(name).bottom]
+              : null,
+            /** Where its two edges lead; null for what is not in sight. */
+            opens: [at.top + 2, at.bottom - 2].map(
+              (edge) =>
+                document
+                  .elementFromPoint(middle, edge)
+                  ?.closest('a')
+                  ?.getAttribute('href') ?? null,
+            ),
+            slide: link.getAttribute('href'),
+            poster: link.closest('.poster') !== null,
           }
         }),
       cut: [
@@ -196,24 +216,32 @@ const measured = (page: Page) =>
 
 type Seen = Awaited<ReturnType<typeof measured>>['posters']
 
-/** Looks at the faces on the covers: each on the lower right corner, a little past it. */
+/**
+ * Looks at the faces: the middle of each is the corner of its cover, it begins where
+ * the list does, and who it is stands beside it, but on the posters of a wide screen.
+ */
 function checkFaces(
   faces: Awaited<ReturnType<typeof measured>>['faces'],
+  named: boolean,
+  phone: boolean,
   at: string,
 ) {
   expect(faces.length, at).toBeGreaterThan(0)
-  for (const { size, beyond, inside, opens, slide } of faces) {
+  for (const { size, off, in: into, name, opens, slide } of faces) {
+    if (phone) expect(size, at).toBe(52)
     expect(size, at).toBeGreaterThanOrEqual(20)
     expect(size, at).toBeLessThanOrEqual(52)
-    for (const past of beyond) {
-      expect(past, at).toBeGreaterThan(2)
-      expect(past, at).toBeLessThan(size / 3)
+    for (const away of [...off, into])
+      expect(Math.abs(away), at).toBeLessThan(0.6)
+    expect(name !== null, at).toBe(named)
+    if (name) {
+      expect(name[0], at).toBeGreaterThanOrEqual(4)
+      expect(name[1], at).toBeGreaterThanOrEqual(0)
     }
-    expect(inside, at).toBe(true)
-    if (opens !== null) expect(opens, at).toBe(slide)
+    for (const leads of opens) if (leads !== null) expect(leads, at).toBe(slide)
   }
   expect(
-    faces.some(({ opens }) => opens !== null),
+    faces.some(({ opens }) => opens.every((leads) => leads !== null)),
     at,
   ).toBe(true)
 }
@@ -242,8 +270,9 @@ function checkPosters(
     Seen[number],
     Seen[number],
   ]
-  // The first is as wide as the page, and so is every one on a narrow screen.
-  expect(third.top === second.top, at).toBe(wide)
+  // The first is as wide as the page, and so is every one on a narrow screen. Two
+  // side by side have their covers at one height, however many stand in a row.
+  expect(Math.abs(third.covers - second.covers) < 0.5, at).toBe(wide)
   expect(second.width / first.width < 0.5, at).toBe(wide)
   expect(last.left, at).toBe(first.left)
   // Its name ends where its covers end.
@@ -295,13 +324,25 @@ test('F44-AC40, F44-AC41, F44-AC42, F44-AC51: Given gatherings of several sizes,
       expect(seen.cut, at).toEqual([])
       expect(seen.slides, at).toBe(slides)
       checkPosters(seen.posters, sizes, width, at)
-      // On the posters, and over the names that stand under the other covers.
+      // The new slides stand as those of a poster do on a phone.
+      expect(seen.newSlides, at).toEqual(
+        width < 761 ? columnsOf(2, false, width) : null,
+      )
+      // On the posters, and beside the names that stand over the other covers.
       for (const place of ['.poster-slides', '.slide-list']) {
         await page
           .locator(place)
           .first()
           .evaluate((list) => list.scrollIntoView({ block: 'center' }))
-        checkFaces((await measured(page)).faces, `${at}, ${place}`)
+        const phone = width < 761
+        const { faces } = await measured(page)
+        const isPoster = place === '.poster-slides'
+        checkFaces(
+          faces.filter(({ poster }) => poster === isPoster),
+          phone || !isPoster,
+          phone,
+          `${at}, ${place}`,
+        )
       }
       await page.evaluate(() => scrollTo(0, 0))
     }
@@ -973,11 +1014,11 @@ test('F44-AC49, F44-AC60, F53-AC22: Given a phone and a gathering of five, When 
   await row.locator('.slide').first().focus()
   for (const slide of [1, 2, 3]) {
     await page.keyboard.press('Tab')
-    await expect.poll(() => box(slide), POLL).toEqual([18, 18 + 420])
+    await expect.poll(() => box(slide), POLL).toEqual([18 + 26, 18 + 420])
   }
   // The last one ends where the heading does, also while its disc reaches on.
   await page.keyboard.press('Tab')
-  const last = [700 - 18 - 420, 700 - 18]
+  const last = [700 - 18 - 420 + 26, 700 - 18]
   await expect.poll(() => box(4), POLL).toEqual(last)
   await page.evaluate(() => (document.activeElement as HTMLElement).blur())
   await row.locator('.slide[data-looked]').last().waitFor()
@@ -1114,7 +1155,7 @@ test('F03-AC10, F44-AC52, F44-AC54: Given covers on a poster and in the list, Wh
       .locator('a.slide > :first-child > img[data-cover]')
       .evaluateAll((all) =>
         (all as HTMLImageElement[]).map((image) => {
-          const face = image.closest('a')!.getBoundingClientRect()
+          const face = image.parentElement!.getBoundingClientRect()
           const box = image.getBoundingClientRect()
           return {
             width: Number(
