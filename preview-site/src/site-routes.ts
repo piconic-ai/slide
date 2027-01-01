@@ -71,6 +71,14 @@ export function previewSite(
 ): App {
   let secret: string | undefined
 
+  async function secretOf(bound: Env, ctx: ExecutionContext | undefined) {
+    if (secret) return secret
+    const ready = standReady(bound, sample)
+    // Goes on when the visitor leaves, or the next one would wait for a claim nobody holds.
+    ctx?.waitUntil(ready)
+    return (secret = await ready)
+  }
+
   async function signedIn(request: Request, env: Env, now: number) {
     const cookie = await signIn(env.DB, {
       userId: AUTHOR.id,
@@ -98,15 +106,14 @@ export function previewSite(
     const url = new URL(request.url)
     const host = routeOfHost(contentBaseOf(bound), bound.PUBLIC_ORIGIN, url)
     if (host.kind !== 'management') {
-      secret ??= await standReady(bound, sample)
+      await secretOf(bound, ctx)
       return app.fetch(request, bound, ctx)
     }
     const now = Date.now()
     if (!(await passedAccess(request, bound, keysOf, now)))
       return new Response('Not found', { status: 404 })
 
-    secret ??= await standReady(bound, sample)
-    const env = { ...bound, BETTER_AUTH_SECRET: secret }
+    const env = { ...bound, BETTER_AUTH_SECRET: await secretOf(bound, ctx) }
     if (url.pathname === AS_READER)
       return turnTo([
         cookieOf(`${AS_COOKIE}=reader`, OWNER_SESSION_SECONDS),
