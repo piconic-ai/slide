@@ -3,7 +3,7 @@
 // loaded by PageScripts after /share.js. See docs/dev/f03-sharing.md,
 // "画面の移り方".
 import { startRouter, type RouterOptions } from '@barefootjs/router'
-import { BF_HOST, BF_SCOPE } from '@barefootjs/shared'
+import { BF_HOST, BF_REGION, BF_SCOPE } from '@barefootjs/shared'
 import type { SESSION_HINT_KEY } from './account-menu-client'
 import { showCoversThere } from './cover-fallback-client'
 import { moveName, noteName } from './heading-motion-client'
@@ -223,6 +223,23 @@ const options: RouterOptions = {
   },
 }
 
+/** A document that shows nothing, and so loads no picture. */
+const elsewhere = document.implementation.createHTMLDocument('')
+/**
+ * As it starts, the router copies the regions of the page, to tell later what has
+ * changed. Chromium loads the pictures of a copy at once, those too that are to wait
+ * until they are near (F44-AC49) where `loading` is written after `src`, unless the
+ * copy is made for another document (piconic-ai/barefootjs#4368).
+ */
+function start() {
+  const regions = [...document.querySelectorAll(`[${BF_REGION}]`)]
+  for (const region of regions)
+    region.cloneNode = (deep) => elsewhere.importNode(region, deep)
+  const started = startRouter(options)
+  for (const region of regions) Reflect.deleteProperty(region, 'cloneNode')
+  return started
+}
+
 // Going back or forward between the entries of the page on screen moves to
 // no other page, even where the page rewrote its address; the router would
 // load that address. Heard before the router's own listener (added first),
@@ -234,9 +251,9 @@ window.addEventListener('popstate', (event) => {
   if (!isOnScreen(event.state)) return goBack()
   if (!router) return
   router.stop()
-  router = startRouter(options)
+  router = start()
 })
-router = startRouter(options)
+router = start()
 
 // The router brings the focus to the first heading of a page. Where there is none
 // it takes the first region, which is in the header: the page itself is the last one
