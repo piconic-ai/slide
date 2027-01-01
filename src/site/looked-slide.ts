@@ -17,9 +17,17 @@ type Screen = Readonly<{
 const SIGHT = 0.42
 const REACH = 0.4
 
+type Across = Pick<Standing, 'left' | 'right'>
+
 /** How much of a cover is on the screen, from one side to the other. */
-const seenOf = ({ left, right }: Standing, width: number) =>
+const seenOf = ({ left, right }: Across, width: number) =>
   Math.min(right, width) - Math.max(left, 0)
+
+/** The one of a row that is seen the most; the first of those that are seen alike. */
+export const seenMost = <T extends Across>(row: readonly T[], width: number) =>
+  row.reduce((most, cover) =>
+    seenOf(cover, width) > seenOf(most, width) ? cover : most,
+  )
 
 /**
  * Those of a row that have a turn. A row that reaches past the screen is moved
@@ -27,11 +35,7 @@ const seenOf = ({ left, right }: Standing, width: number) =>
  */
 function withTurn<T extends Standing>(row: readonly T[], width: number) {
   if (row.every(({ left, right }) => left >= 0 && right <= width)) return row
-  return [
-    row.reduce((most, cover) =>
-      seenOf(cover, width) > seenOf(most, width) ? cover : most,
-    ),
-  ]
+  return [seenMost(row, width)]
 }
 
 /**
