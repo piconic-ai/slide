@@ -145,7 +145,10 @@ export function HomeSlides(props: {
         />
       ) : null}
       <div data-list-panel="">
-        <ul className="slide-list" aria-labelledby="home-slides-title">
+        <ul
+          className="slide-list slide-row"
+          aria-labelledby="home-slides-title"
+        >
           {slides().map((slide) => (
             <li key={slide.href}>
               <HomeSlideCard slide={slide} />

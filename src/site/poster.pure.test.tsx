@@ -89,9 +89,8 @@ test.each(['first', 'half', 'slide'] as const)(
 )
 
 test.each([
-  [3, 'first', 3],
-  [9, 'first', 6],
-  [58, 'first', 10],
+  [3, 'first', 2],
+  [58, 'first', 2],
   [3, 'half', 0],
   [8, 'slide', 0],
 ] as const)(
@@ -108,17 +107,6 @@ test.each([
     ])
   },
 )
-
-test('F44-AC53: Given a poster of 58 covers, which no screen shows large, When it is drawn, Then only the small ones can be read', () => {
-  const [slide] = poster.slides
-  const { all } = drawn('first', Array(58).fill(slide))
-  const images = all('img')
-  expect(images).toHaveLength(58)
-  for (const { attribs } of images) {
-    expect(attribs.src).toMatch(/^\/covers\/small\/480\//)
-    expect(attribs.srcset ?? attribs.sizes).toBeUndefined()
-  }
-})
 
 test('F03-AC299: Given slides of somebody with a picture, of a name from elsewhere and of nobody, When the poster is drawn, Then the first two have a face on the cover, which says nothing of its own, and the title alone names the link', () => {
   const faces = drawn('first', [

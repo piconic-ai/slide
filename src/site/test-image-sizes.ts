@@ -10,7 +10,7 @@ export function toldIn(sizes: string, width: number, height: number) {
       : side <= parseInt(value)
   }
   const rule = sizes
-    .split(/, (?=\(m|\d+px$|calc)/)
+    .split(/, (?=\(m|\d+px$|calc|min\()/)
     .map((each) => /^((?:\([a-z-]+: [^)]+\)(?: and )?)*) ?(.+)$/.exec(each)!)
     .find(([, screen]) => screen!.split(' and ').filter(Boolean).every(holds))!
   const inPixels = rule[2]!

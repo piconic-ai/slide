@@ -20,10 +20,11 @@ export function mountLookedSlide() {
     const below = document.documentElement.scrollHeight - height - above
     const at = lookedAt(
       covers.map((cover) => {
-        const { top, bottom, left } = cover.getBoundingClientRect()
-        return { top, bottom, left }
+        const { top, bottom, left, right } = cover.getBoundingClientRect()
+        return { top, bottom, left, right }
       }),
-      { height, above, below },
+      // That of the page: a phone may see more or less than it at the moment.
+      { width: document.documentElement.clientWidth, height, above, below },
     )
     const next = at === null ? null : covers[at]!
     if (next === looked) return
@@ -36,7 +37,8 @@ export function mountLookedSlide() {
     waits = true
     requestAnimationFrame(look)
   }
-  window.addEventListener('scroll', lookSoon, { passive: true })
+  // Also a row that is moved sideways.
+  window.addEventListener('scroll', lookSoon, { passive: true, capture: true })
   window.addEventListener('resize', lookSoon)
   touched.addEventListener('change', lookSoon)
   // A list that has grown.

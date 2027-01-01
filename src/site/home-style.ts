@@ -25,7 +25,10 @@ export const homeStyle = html`<style>
     margin-bottom: 0;
     font: 700 var(--text-label) / 1.4 var(--font-head);
   }
+  /* Over the discs of the slides above it, and the row that they stand in. */
   .home-more {
+    position: relative;
+    z-index: 2;
     margin-top: clamp(34px, 3.2vw, 48px);
   }
   .home-more[hidden] {
@@ -82,13 +85,6 @@ export const homeStyle = html`<style>
     .home-slides:not([data-open])[data-count] > .home-more,
     button.plus {
       display: none;
-    }
-  }
-  /* Two in a row on a phone too, unlike the other lists. */
-  @media (max-width: 600px) {
-    .home-slides .slide-list {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 22px 14px;
     }
   }
 

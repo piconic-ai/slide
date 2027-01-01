@@ -29,7 +29,7 @@ export function Poster(props: {
   const poster = props.poster
   const slides = poster.slides
   const sizes = coverSizes(slides.length, props.place)
-  const atOnce = coversAtOnce(slides.length, props.place)
+  const atOnce = coversAtOnce(props.place)
   return (
     <section
       className="poster"
@@ -45,7 +45,10 @@ export function Poster(props: {
         </a>
       </h2>
       {props.children}
-      <ul className="poster-slides" data-size={posterSize(slides.length)}>
+      <ul
+        className="poster-slides slide-row"
+        data-size={posterSize(slides.length)}
+      >
         {slides.map((slide, n) => (
           <li key={slide.href}>
             <a

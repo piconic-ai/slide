@@ -2,15 +2,15 @@ import { html, raw } from 'hono/html'
 import { SLIDE_COLOURS } from '../decks/slide-colours'
 import { slideColours } from './design-tokens'
 import { NAME_SPACING } from './name-width'
-import { POSTER_SIZES } from './poster-shape'
+import { POSTER_SIZES, SLIDE_ROW } from './poster-shape'
 
 const colours = SLIDE_COLOURS.map(
   (name) => `[data-colours='${name}']{--slide-colour:${slideColours[name]}}`,
 ).join('')
 
 const sizes = POSTER_SIZES.map(
-  ({ wide, middle, half, narrow }, n) =>
-    `[data-size='${n}']{--wide:${wide};--middle:${middle};--half:${half};--narrow:${narrow}}`,
+  ({ wide, middle, half }, n) =>
+    `[data-size='${n}']{--wide:${wide};--middle:${middle};--half:${half}}`,
 ).join('')
 
 const digits = ['tens', 'ones', 'tenths', 'hundredths']
@@ -475,13 +475,32 @@ export const posterStyle = html`<style>
       grid-row: auto;
       grid-template-rows: none;
     }
-    .posters > .poster > .poster-slides {
-      grid-template-columns: repeat(var(--narrow), minmax(0, 1fr));
+    /*
+     * The slides of a list stand in one row, which alone moves sideways, a slide at a
+     * time (F44-AC60). It reaches from one edge of the screen to the other, and as
+     * far over and under the covers as their discs do: what can be pressed there has
+     * to lie over it. Without touches of its own it would let them through, and
+     * Safari on a phone would not move it.
+     */
+    ul.slide-row {
+      --beside: 18px;
+      --discs: 70px;
+      display: flex;
+      align-items: start;
+      gap: 16px;
+      margin: calc(-1 * var(--discs)) calc(-1 * var(--beside));
+      padding: var(--discs) var(--beside);
+      overflow: auto hidden;
+      overscroll-behavior-x: contain;
+      scroll-padding-inline: var(--beside);
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
     }
-  }
-  @media (max-width: 379px) {
-    .posters > .poster > .poster-slides:not([data-size='0'], [data-size='1']) {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+    .slide-row > li {
+      flex: none;
+      box-sizing: border-box;
+      width: min(100% - ${SLIDE_ROW.next}px, ${SLIDE_ROW.most}px);
+      scroll-snap-align: start;
     }
   }
 </style>`
