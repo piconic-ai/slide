@@ -56,7 +56,10 @@ export const slideListStyle = html`<style>
     display: block;
     min-height: 44px;
     box-sizing: border-box;
-    padding: 11px 0;
+    /* It begins below the face that hangs over from the cover: that one opens the
+       slide, all of it. */
+    margin: 11px 0 -11px;
+    padding-bottom: 22px;
     color: inherit;
     font: 700 var(--text-label) / 1.3 var(--font-head);
     overflow-wrap: anywhere;
@@ -97,6 +100,10 @@ export const slideListStyle = html`<style>
     display: flex;
     align-items: start;
     min-height: 44px;
+    pointer-events: none;
+  }
+  .slide-line > * {
+    pointer-events: auto;
   }
   .slide-line > .slide-by {
     flex: 1 1 auto;

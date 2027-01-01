@@ -90,8 +90,20 @@ beforeAll(async () => {
     playerUrl: null,
     now: 200,
   })
+  // By somebody whose name the addresses of such slides begin with.
+  await addExternalTalk(db, {
+    meetingUrl: 'https://meetup.connpass.com/event/4/',
+    url: 'https://slides.example/view',
+    title: 'Talk elsewhere',
+    presenter: 'view',
+    communityId: 1,
+    addedBy: OWNER_ID,
+    playerUrl: null,
+    now: 200,
+  })
   const orm = drizzle(db)
-  // The author of the first ones has a picture.
+  // The author of the first ones has a name and a picture.
+  await orm.insert(profiles).values({ user_id: OWNER_ID, name: 'Owner' })
   await orm
     .insert(profilePictures)
     .values({ user_id: OWNER_ID, uploaded_at: 5000 })
@@ -299,6 +311,7 @@ test.each([
   // Its title alone, and nobody's name on its page, nor anyone to share it for. It
   // turns its own pages.
   ['/link/connpass.com/event/2', { width: 390, height: 844 }, 0, 3],
+  ['/link/connpass.com/event/4', { width: 390, height: 844 }, 0, 5],
   // It turns its own pages, and all the rest is there.
   ['/@reader', { width: 1280, height: 800 }, 0, ALL - 3],
 ])(
@@ -347,6 +360,15 @@ test.each([
       const [seen, meant] = [rest.around[n], there.around[n]]
       expect(seen?.words?.trim(), name).toBe(meant?.words?.trim())
       if (seen && meant) near(seen.at, meant.at, name)
+    }
+    if (pictured) {
+      const handed = page.locator('main .author-face > canvas')
+      expect(await handed.isVisible()).toBe(true)
+      // The picture is gone by the time that the page asks for it.
+      await page
+        .locator('main .author-face > img')
+        .evaluate((picture) => ((picture as HTMLElement).hidden = true))
+      expect(await handed.isVisible()).toBe(false)
     }
     await page.context().close()
   },

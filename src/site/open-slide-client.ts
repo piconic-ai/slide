@@ -126,10 +126,12 @@ function tell(over: HTMLElement, link: HTMLAnchorElement) {
     else part(selector + ' > span:last-child').textContent = words
   }
   const { speaker, event } = link.dataset
+  const letter = link.querySelector<HTMLElement>('.cover-author')?.dataset
   // Somebody who chose no name is called by their handle, and known by its letter.
   const name = speaker ?? ''
+  const isHandle = isOfAuthor && pathname.startsWith(`/${name}/`)
   part('.author-face').replaceChildren(
-    initialOf(pathname.startsWith(`/${name}/`) ? name.slice(1) : name),
+    letter?.initial ?? initialOf(isHandle ? name.slice(1) : name),
     ...faceOn(link),
   )
   say('.author-link', speaker)

@@ -416,6 +416,10 @@ export const viewerStyle = html`<style>
     height: 100%;
     object-fit: cover;
   }
+  /* What was handed over goes with the picture of the page: it may be gone by now. */
+  main .author-face:not(:has(> img:not([hidden]))) > canvas {
+    display: none;
+  }
   .viewer-description {
     margin: 12px 0 0;
     white-space: pre-line;
