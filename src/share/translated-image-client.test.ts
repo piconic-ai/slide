@@ -347,7 +347,7 @@ test('F50-AC238, F44-AC52: Given a cover in two widths, When it is shown, Then t
   ])
 })
 
-test('F50-AC252, F03-AC292: Given an original that is still coming forward, When its translation is ready, Then it is covered as soon as it is at rest', async () => {
+test('F50-AC252, F03-AC303: Given an original that is still coming, When its translation is ready, Then it is covered as soon as it is at rest', async () => {
   const v = setup()
   Object.assign(v.html, { dataset: { covers: '' } })
   const { parentElement: holder } = v.first

@@ -1,6 +1,5 @@
 import { raw } from 'hono/html'
 import type { SlideColours } from '../decks/slide-colours'
-import { LANDING, LANDING_MS } from './cover-landing'
 import { POP, POP_MS } from './springs'
 
 /**
@@ -96,7 +95,7 @@ export const designTokensCss = `:root {
   --border: ${frameColors.border};
   --input: #000000;
   --dash: #8c8c8c;
-  --waiting: #c9c9c9;
+  --waiting: #e2e2e2;
   --zone: #fafafa;
   --ring: ${frameColors.ring};
   --on: #ffd23c;
@@ -132,9 +131,6 @@ export const designTokensCss = `:root {
      and is at rest within --pop-time. */
   --pop: linear(${POP.join(', ')});
   --pop-time: ${POP_MS / 1000}s;
-  /* And how a slide comes forward when its cover is there. */
-  --landing: linear(${LANDING.join(', ')});
-  --landing-time: ${LANDING_MS / 1000}s;
 }
 
 @media (max-width: 760px) {

@@ -79,7 +79,7 @@ export const posterStyle = html`<style>
     .slide[data-looked]:not(:focus-visible)::after {
     scale: 0;
   }
-  /* Until the cover is there, the mark that waits for it stands alone (F03-AC292). */
+  /* Until the cover is there, the sheet that waits for it stands alone (F03-AC303). */
   :root[data-covers]
     .slide:has(
       > [data-hold-name]:not([data-loaded]) > img[data-cover]:not([hidden])
