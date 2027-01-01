@@ -290,10 +290,11 @@ test('F43-AC7 (F28-AC54): Given the pages of the fourth scope, When a signed-in 
   }
 })
 
-// Walks every page as three people, slower than the default timeout on a busy runner.
-test('F43-AC8 (F40-AC15): Given the pages of the service opened by each person, When the counts written are read, Then not one holds an address or its hash', async () => {
-  written.length = 0
-  for (const cookie of [owner, bob, ''])
+test.each(['owner', 'bob', 'a reader who is not signed in'])(
+  'F43-AC8 (F40-AC15): Given the pages of the service opened by %s, When the counts written are read, Then not one holds an address or its hash',
+  async (who) => {
+    const cookie = who === 'owner' ? owner : who === 'bob' ? bob : ''
+    written.length = 0
     for (const path of [
       ...paths,
       '/settings/account',
@@ -301,9 +302,11 @@ test('F43-AC8 (F40-AC15): Given the pages of the service opened by each person, 
       ...OTHER_PATHS,
     ])
       await (await get(path, cookie)).arrayBuffer()
-  expect(written.length).toBeGreaterThan(5)
-  expectNoSecrets('counts', JSON.stringify(written))
-}, 30_000)
+    expect(written.length).toBeGreaterThan(0)
+    expectNoSecrets('counts', JSON.stringify(written))
+  },
+  30_000,
+)
 
 const WEBHOOK =
   'https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwx'
