@@ -66,6 +66,8 @@ test('F50-AC322: Given twenty-four home covers, When the reader scrolls with two
       await seedPublic(env.DB, 'sky' + i, i, '青い空')
     const page = await browser.newPage({
       viewport: { width: 390, height: 300 },
+      // A cover that comes late grows into its place, and is further away meanwhile.
+      reducedMotion: 'reduce',
     })
     const data = await page.evaluate(() =>
       document.createElement('canvas').toDataURL('image/jpeg'),
