@@ -151,7 +151,11 @@ export function previewSite(
 
   return {
     async fetch(request, env, ctx) {
-      const response = await answer(request, env, ctx)
+      const response = await answer(request, env, ctx).catch((error) => {
+        // Without an answer of this build, the deploy would take it for another Worker's.
+        console.error(error)
+        return new Response('The sample is not in place', { status: 500 })
+      })
       const unlisted = new Response(response.body, response)
       unlisted.headers.set('X-Robots-Tag', 'noindex, nofollow')
       unlisted.headers.set(BUILD_HEADER, new Date(sample.madeAt).toISOString())
