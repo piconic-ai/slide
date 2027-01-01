@@ -141,8 +141,11 @@ async function externalNew() {
 
 const nowSeconds = () => Math.floor(Date.now() / 1000)
 
-test('F42-AC31: Given a new author, When they start 30 new slides in a day, Then all 30 are made', async () => {
+test('F42-AC31 F42-AC32: Given a new author, When they start 31 new slides in a day, Then 30 are made and the last is refused as over the limit', async () => {
   await browserNewMany(30, byDefault)
+  const refused = await browserNew(byDefault)
+  expect(refused.status).toBe(429)
+  expect(refused.body.code).toBe('new_author_limit')
   expect(await db.$count(decks)).toBe(30)
 })
 
