@@ -1,5 +1,7 @@
+import { initialOf } from '../communities/logo'
 import { lettersOf } from '../share/opened-picture-write'
 import {
+  FACE_SIDE,
   OPENED_SLIDE,
   PICTURE_HEIGHT,
   PICTURE_WIDTH,
@@ -90,8 +92,27 @@ const titleOf = (link: HTMLAnchorElement) =>
   link.dataset.translated ?? link.firstElementChild!.textContent
 
 /**
+ * The picture of the author as it is on a cover, where the list has it. It is drawn
+ * as that of the slide is, for the page to have it before it could read a file.
+ */
+function faceOn(link: HTMLAnchorElement) {
+  const face = link.querySelector<HTMLImageElement>(
+    '.cover-author > img:not([hidden])',
+  )
+  if (!face?.naturalWidth) return []
+  const size = { width: FACE_SIDE, height: FACE_SIDE }
+  const picture = Object.assign(document.createElement('canvas'), size)
+  const brush = picture.getContext('2d')
+  if (!brush) return []
+  brush.fillStyle = getComputedStyle(face.parentElement!).backgroundColor
+  brush.fillRect(0, 0, FACE_SIDE, FACE_SIDE)
+  brush.drawImage(face, 0, 0, FACE_SIDE, FACE_SIDE)
+  return [picture]
+}
+
+/**
  * Says on it what the list knows of the slide, and takes away what its page will not
- * have (F53-AC16): one on another site turns its own pages, and one that a community
+ * have (F53-AC21): one on another site turns its own pages, and one that a community
  * listed has nobody here to share it for.
  */
 function tell(over: HTMLElement, link: HTMLAnchorElement) {
@@ -105,10 +126,14 @@ function tell(over: HTMLElement, link: HTMLAnchorElement) {
     else part(selector + ' > span:last-child').textContent = words
   }
   const { speaker, event } = link.dataset
-  // An author is known by the first letter of their handle, and anyone else by their name.
-  part('.author-face').textContent = isOfAuthor
-    ? pathname.charAt(2)
-    : ([...(speaker ?? '')][0] ?? '')
+  const letter = link.querySelector<HTMLElement>('.cover-author')?.dataset
+  // Somebody who chose no name is called by their handle, and known by its letter.
+  const name = speaker ?? ''
+  const isHandle = isOfAuthor && pathname.startsWith(`/${name}/`)
+  part('.author-face').replaceChildren(
+    letter?.initial ?? initialOf(isHandle ? name.slice(1) : name),
+    ...faceOn(link),
+  )
   say('.author-link', speaker)
   say('.author-event', event)
   if (!isHere) part('.viewer-nav').remove()
@@ -208,8 +233,10 @@ function dress(opening: Opening) {
  * A picture for the page of the slide, no larger than it needs; null for one from
  * another origin, which a page can show but not read.
  */
-function handedOver(picture: HTMLCanvasElement | null) {
-  const size = { width: PICTURE_WIDTH, height: PICTURE_HEIGHT }
+function handedOver(
+  picture: HTMLCanvasElement | null,
+  size: Readonly<{ width: number; height: number }>,
+) {
   const small = Object.assign(document.createElement('canvas'), size)
   const brush = small.getContext('2d', { willReadFrequently: true })
   if (!picture || !brush) return null
@@ -227,7 +254,14 @@ function handOver(opening: Opening) {
   const opened: OpenedSlide = {
     path: new URL(link.href).pathname,
     title: titleOf(link),
-    picture: handedOver(over.querySelector('.stage canvas')),
+    picture: handedOver(over.querySelector('.stage canvas'), {
+      width: PICTURE_WIDTH,
+      height: PICTURE_HEIGHT,
+    }),
+    face: handedOver(over.querySelector('.author-face > canvas'), {
+      width: FACE_SIDE,
+      height: FACE_SIDE,
+    }),
   }
   try {
     sessionStorage.setItem(OPENED_SLIDE, JSON.stringify(opened))
@@ -284,7 +318,7 @@ const forth = (from: AtCover): Move[] => [
     })),
     { duration: POP_MS },
   ],
-  // All that is known of it is there with the slide (F53-AC16).
+  // All that is known of it is there with the slide (F53-AC21).
   [
     `${PLAIN}, ${WORDS}`,
     [{ opacity: 0 }, { opacity: 1 }],

@@ -2,7 +2,7 @@
 import { routeOf } from '@/zero/shared'
 import { EmptyNote } from '@/components/EmptyNote'
 import { adminBadge } from '../communities/admin-badge'
-import type { ProfileCommunityTalk } from './communities-store'
+import type { CommunityTalk } from '../communities/community'
 import { FollowOffer } from '@/components/FollowOffer'
 import { Poster } from '@/components/Poster'
 import { posterInLanguage, posterOf } from '../site/home-posters'
@@ -86,7 +86,7 @@ export type CommunitiesList = Readonly<{
   handle: Handle
   communities: readonly ProfileCommunity[]
   /** The newest slides of each community, by its number. */
-  talks: ReadonlyMap<number, readonly ProfileCommunityTalk[]>
+  talks: ReadonlyMap<number, readonly CommunityTalk[]>
   kept?: KeptSlides
   /** What is kept of their names in the language of the page. */
   words?: KeptWords

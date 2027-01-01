@@ -66,13 +66,14 @@ migration は 0042(リンクと切り替え)、0043(画像と運営の記録)、
 
 | 場所 | CSS の幅 | 出す画像 |
 | --- | --- | --- |
+| 一覧の表紙の角 | 20〜52 px(`sizes` は 52 px、ポスターでは 32 px) | `srcset`(`components/CompactSlideCover.tsx`、`components/Poster.tsx`) |
 | カード(作者)、引用 | 20 px | `srcset`(`<FaceImage shown>`、`components/FaceImage.tsx`) |
 | viewer の作者 | 64 px(狭い画面では 52 px) | `srcset` |
 | ヘッダー | 44 px | `srcset`(`components/AccountMenu.tsx` と、描く前に当てる `src/site/known-account-client.ts`) |
 | 人の一覧(フォロー、ブロック、トップのカルーセル、選ぶ欄) | 48 px | `srcset` |
 | プロフィールのページ、設定 | 96 px、64 px | 256×256 だけ(`srcset` なし) |
 
-画像は、頭文字の上に重ねる。画像が 404 のとき(プロフィール画像が無い人)と読めないとき、`/share.js` が画像を隠すので、頭文字が見える。壊れた画像の印は出ない。お知らせと表紙のカードは、プロフィール画像を出さない。
+画像は、頭文字の上に重ねる。画像が 404 のとき(プロフィール画像が無い人)と読めないとき、`/share.js` が画像を隠すので、頭文字が見える。壊れた画像の印は出ない。スライドの一覧では、表紙の右下の角に重ねる(F03-AC299)。表紙の画像と取り違えないように、表紙を読む側は、`.deck-cover` か `.slide-face` の直下の画像だけを見る。
 
 ### 配信の経路
 

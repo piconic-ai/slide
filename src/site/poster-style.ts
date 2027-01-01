@@ -174,6 +174,42 @@ export const posterStyle = html`<style>
   .slide-face > img[hidden] {
     display: none;
   }
+  /* Whose slide it is: their face on the lower right corner, as the "+" stands on
+     the faces of the newest people (F03-AC299). */
+  .cover-author {
+    --ring: 2.5px;
+    position: absolute;
+    right: -3px;
+    bottom: -3px;
+    box-sizing: border-box;
+    width: clamp(20px, 12px + 10%, 52px);
+    aspect-ratio: 1;
+    container-type: inline-size;
+    border-radius: 50%;
+    outline: var(--ring) solid var(--background);
+    background: var(--secondary);
+    color: var(--foreground);
+  }
+  /* Drawn, not written: the words of the link are the title alone. */
+  .cover-author::before {
+    content: attr(data-initial);
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font: 800 46cqi / 1 var(--font-head);
+  }
+  .cover-author > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+  .cover-author > img[hidden] {
+    display: none;
+  }
   /* Colours to choose from (components/SlideColourChoice.tsx): the page of the
      slide made small, with the discs on two corners of the slide and its height
      as their radius. */

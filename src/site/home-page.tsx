@@ -39,6 +39,7 @@ const ONE_OF_EACH: HomeContent = {
       href: '/',
       speaker: null,
       event: null,
+      author: { initial: '-', avatarUrl: null },
       authorName: '-',
       authorHref: '/',
       handle: '-',

@@ -4,6 +4,7 @@ import type { TRANSLATED_MESSAGE } from '../pages/translation'
 import type { NOTES_AWAY } from '../sticky-notes/notes-away'
 import type { NOTES_TAB, TO_NOTES } from '../sticky-notes/notes-tab'
 import type {
+  FACE_SIDE,
   OPENED_SLIDE,
   OpenedSlide,
   PICTURE_HEIGHT,
@@ -27,6 +28,7 @@ import type { READING_TRANSLATION_STATE_EVENT } from './viewer-translation-event
 const KEY: typeof OPENED_SLIDE = 'opened-slide'
 const WIDTH: typeof PICTURE_WIDTH = 480
 const HEIGHT: typeof PICTURE_HEIGHT = 270
+const SIDE: typeof FACE_SIDE = 96
 const SHOWN: typeof SHOWN_MESSAGE = 'slide:shown'
 const TRANSLATED: typeof TRANSLATED_MESSAGE = 'slide:translated'
 const KEPT: typeof WORDS_KEPT = 'data-words-kept'
@@ -51,16 +53,17 @@ const LONGEST_MS = { slides: 8000, player: 3000 }
 const WORD_MS = 100
 
 /** Whether what was kept is whole; the tab may hold that of an older service. */
-const isWhole = (opened: OpenedSlide) =>
-  typeof opened.title === 'string' &&
-  (opened.picture === null || opened.picture.length === 3 * WIDTH * HEIGHT)
+const isWhole = ({ title, picture, face }: OpenedSlide) =>
+  typeof title === 'string' &&
+  (picture === null || picture.length === 3 * WIDTH * HEIGHT) &&
+  (!face || face.length === 3 * SIDE * SIDE)
 
 /** Drawn there and then, for the first picture of the page to have it. */
-function drawn(picture: string) {
+function drawn(picture: string, width: number, height: number) {
   const canvas = document.createElement('canvas')
-  canvas.width = WIDTH
-  canvas.height = HEIGHT
-  const pixels = new ImageData(pixelsOf(picture), WIDTH, HEIGHT)
+  canvas.width = width
+  canvas.height = height
+  const pixels = new ImageData(pixelsOf(picture), width, height)
   canvas.getContext('2d')?.putImageData(pixels, 0, 0)
   return canvas
 }
@@ -69,7 +72,7 @@ function coverOf({ picture, title }: OpenedSlide) {
   const face = document.createElement('span')
   face.className = 'slide-face opened-cover'
   face.setAttribute('aria-hidden', 'true')
-  if (picture) face.appendChild(drawn(picture))
+  if (picture) face.appendChild(drawn(picture, WIDTH, HEIGHT))
   else {
     const name = document.createElement('span')
     name.className = 'slide-title'
@@ -80,14 +83,12 @@ function coverOf({ picture, title }: OpenedSlide) {
 }
 
 /** What the list left for this page, once; null for any other way here. */
-function coverHere() {
+function openedHere() {
   try {
     const kept = sessionStorage.getItem(KEY)
     sessionStorage.removeItem(KEY)
     const opened = JSON.parse(kept ?? 'null') as OpenedSlide | null
-    return opened?.path === location.pathname && isWhole(opened)
-      ? coverOf(opened)
-      : null
+    return opened?.path === location.pathname && isWhole(opened) ? opened : null
   } catch {
     return null
   }
@@ -197,15 +198,23 @@ function asItComes(selector: string, act: (element: Element) => void) {
   document.addEventListener('DOMContentLoaded', () => reading.disconnect())
 }
 
-const cover = coverHere()
+const opened = openedHere()
 if (document.readyState === 'loading') {
   // The page is read on from here, and the browser draws none of it before that.
-  if (cover) {
+  if (opened) {
+    const cover = coverOf(opened)
     // It is what one came by, and there is nothing under it but the slides.
     document.documentElement.removeAttribute(PICTURE)
     asItComes('.slide-page > .stage > iframe', (frame) =>
       stand(cover, frame as HTMLIFrameElement),
     )
+    // Over the letter of their name, and under their picture once that has come.
+    if (opened.face) {
+      const face = drawn(opened.face, SIDE, SIDE)
+      asItComes('.slide-page .author-face', (place) =>
+        place.insertBefore(face, place.firstChild),
+      )
+    }
   }
   const isAsked = isAskedForNotes()
   const isAway = areAway()

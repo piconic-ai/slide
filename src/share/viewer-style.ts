@@ -409,12 +409,16 @@ export const viewerStyle = html`<style>
     background: var(--background);
     font-weight: 800;
   }
-  .viewer-author .author-face img {
+  .viewer-author .author-face > :is(img, canvas) {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+  /* What was handed over goes with the picture of the page: it may be gone by now. */
+  main .author-face:not(:has(> img:not([hidden]))) > canvas {
+    display: none;
   }
   .viewer-description {
     margin: 12px 0 0;

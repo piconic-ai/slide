@@ -13,6 +13,7 @@ const slide = (at: number): HomeSlide => ({
   href: `/@bob/s${at}`,
   speaker: 'Bob',
   event: null,
+  author: { initial: 'B', avatarUrl: null },
   authorName: 'Bob',
   authorHref: '/@bob',
   handle: 'bob',

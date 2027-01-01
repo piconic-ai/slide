@@ -19,10 +19,16 @@ export const sharedPartSchema = z.object({
   generation: z.string(),
 })
 
+const coverAuthorSchema = z.strictObject({
+  initial: z.string(),
+  avatarUrl: z.string().nullable(),
+})
+
 export const homeSlideSchema = z.strictObject({
   name: z.string(),
   href: z.string(),
   speaker: z.string().nullable(),
+  author: coverAuthorSchema,
   event: z.string().nullable(),
   authorName: z.string(),
   authorHref: z.string(),
@@ -64,6 +70,7 @@ export const homeListsSchema: z.ZodType<HomeLists> = z.strictObject({
           title: z.string(),
           href: z.string(),
           speaker: z.string().nullable(),
+          author: coverAuthorSchema.optional(),
           event: z.string().nullable(),
           cover: coverSchema.nullable(),
           ownCover: z.boolean(),

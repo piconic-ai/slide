@@ -168,3 +168,8 @@ export const authorAvatarUrl = (columns: AuthorFaceColumns): string =>
       gravatarAt: columns.gravatarAt,
     }),
   )
+
+/** The same address, for a row that has the columns beside its others. */
+export const authorAvatar = authorFaceColumns.transform((columns) => ({
+  avatarUrl: authorAvatarUrl(columns),
+}))

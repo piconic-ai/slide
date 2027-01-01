@@ -231,7 +231,7 @@ test('F53-AC11, F44-AC50: Given a reader who muted an author, When the page is r
   expect(slides).toEqual([5, 4, 3, 2, 1, 0].map((n) => `/@carol/g${n}-c`))
 })
 
-test('F44-AC38, F44-AC43, F44-AC44, F53-AC16: Given a public slide in no gathering of two, When it is published and then joined by another at its gathering, Then it leads the new slides, and moves to the poster, and its cover says each time who spoke and where', async () => {
+test('F44-AC38, F44-AC43, F44-AC44, F53-AC21: Given a public slide in no gathering of two, When it is published and then joined by another at its gathering, Then it leads the new slides, and moves to the poster, and its cover says each time who spoke and where', async () => {
   await addPeople()
   await talk('earlier', 100)
   await talk('first', 200, BOB, 'meeting')

@@ -39,7 +39,17 @@ export const FACE_SHOWN = {
   header: 44,
   /** A person in a list: people, blocks, the home carousel, the picker. */
   list: 48,
+  /** The author on the cover of a slide, and on the small ones of a poster. */
+  cover: 52,
+  posterCover: 32,
 } as const
 
 /** `sizes` for a face shown `shown` pixels wide. */
 export const faceSizes = (shown: number) => `${shown}px`
+
+/** What an image of a face is read from, where it is shown `shown` pixels wide. */
+export const faceSources = (path: string, shown: number) => ({
+  src: path,
+  srcset: faceSrcset(path),
+  sizes: faceSizes(shown),
+})

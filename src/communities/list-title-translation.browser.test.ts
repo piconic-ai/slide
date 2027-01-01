@@ -78,7 +78,9 @@ async function openWithoutCovers(page: Page) {
     await document.fonts.ready
   })
   await expect
-    .poll(() => page.locator(cards + ' img[data-cover][hidden]').count())
+    .poll(() =>
+      page.locator(cards + ' .deck-cover > img[data-cover][hidden]').count(),
+    )
     .toBe(talks.length)
   await page.clock.runFor(1)
   await page.clock.resume()

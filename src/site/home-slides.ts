@@ -5,6 +5,7 @@
  */
 import type { CoverOf } from '../covers/small-cover-path'
 import type { SlideColours } from '../decks/slide-colours'
+import type { CoverAuthor } from './shown-slide'
 import {
   deckAfterOf,
   deckMoreQuery,
@@ -28,6 +29,7 @@ export type HomeSlide = Readonly<{
   /** What its page begins with, as in `ShownSlide`. */
   speaker: string | null
   event: string | null
+  author: CoverAuthor
   authorName: string
   authorHref: string
   /** With the time it was published, the keys the list is sorted on. */

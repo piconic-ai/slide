@@ -148,6 +148,23 @@ const measured = (page: Page) =>
       slides: [...document.querySelectorAll('.slide-list > li')].filter(
         (item) => box(item).height > 0,
       ).length,
+      faces: [...document.querySelectorAll('.cover-author')]
+        .filter((face) => box(face).height > 0)
+        .map((face) => {
+          const [at, cover] = [box(face), box(face.parentElement!)]
+          return {
+            size: at.width,
+            beyond: [at.right - cover.right, at.bottom - cover.bottom],
+            inside: at.right <= window.innerWidth,
+            /** Where its lower edge leads; null for one that is not in sight. */
+            opens:
+              document
+                .elementFromPoint(at.left + at.width / 2, at.bottom - 2)
+                ?.closest('a')
+                ?.getAttribute('href') ?? null,
+            slide: face.parentElement!.getAttribute('href'),
+          }
+        }),
       cut: [
         ...document.querySelectorAll(
           '.slide-by, .newcomer-name, .words > li > a',
@@ -159,6 +176,28 @@ const measured = (page: Page) =>
   })
 
 type Seen = Awaited<ReturnType<typeof measured>>['posters']
+
+/** Looks at the faces on the covers: each on the lower right corner, a little past it. */
+function checkFaces(
+  faces: Awaited<ReturnType<typeof measured>>['faces'],
+  at: string,
+) {
+  expect(faces.length, at).toBeGreaterThan(0)
+  for (const { size, beyond, inside, opens, slide } of faces) {
+    expect(size, at).toBeGreaterThanOrEqual(20)
+    expect(size, at).toBeLessThanOrEqual(52)
+    for (const past of beyond) {
+      expect(past, at).toBeGreaterThan(2)
+      expect(past, at).toBeLessThan(size / 3)
+    }
+    expect(inside, at).toBe(true)
+    if (opens !== null) expect(opens, at).toBe(slide)
+  }
+  expect(
+    faces.some(({ opens }) => opens !== null),
+    at,
+  ).toBe(true)
+}
 
 /** Looks at the posters on a screen, of so many slides each, the newest first. */
 function checkPosters(
@@ -237,6 +276,15 @@ test('F44-AC40, F44-AC41, F44-AC42, F44-AC51: Given gatherings of several sizes,
       expect(seen.cut, at).toEqual([])
       expect(seen.slides, at).toBe(slides)
       checkPosters(seen.posters, sizes, width, at)
+      // On the posters, and over the names that stand under the other covers.
+      for (const place of ['.poster-slides', '.slide-list']) {
+        await page
+          .locator(place)
+          .first()
+          .evaluate((list) => list.scrollIntoView({ block: 'center' }))
+        checkFaces((await measured(page)).faces, `${at}, ${place}`)
+      }
+      await page.evaluate(() => scrollTo(0, 0))
     }
     await page.context().close()
   }
@@ -909,19 +957,23 @@ test('F03-AC10, F44-AC52, F44-AC54: Given covers on a poster and in the list, Wh
   await gathering('会', 2, 100)
   await talk(10, 'Alone')
   const drawn = (page: Page) =>
-    page.locator('main a.slide img[data-cover]').evaluateAll((all) =>
-      (all as HTMLImageElement[]).map((image) => {
-        const face = image.closest('a')!.getBoundingClientRect()
-        const box = image.getBoundingClientRect()
-        return {
-          width: Number(/\/covers\/small\/(\d+)\//.exec(image.currentSrc)?.[1]),
-          fills:
-            image.naturalWidth > 1 &&
-            Math.abs(box.width - face.width) < 1 &&
-            Math.abs(box.height - face.height) < 1,
-        }
-      }),
-    )
+    page
+      .locator('a.slide > :first-child > img[data-cover]')
+      .evaluateAll((all) =>
+        (all as HTMLImageElement[]).map((image) => {
+          const face = image.closest('a')!.getBoundingClientRect()
+          const box = image.getBoundingClientRect()
+          return {
+            width: Number(
+              /\/covers\/small\/(\d+)\//.exec(image.currentSrc)?.[1],
+            ),
+            fills:
+              image.naturalWidth > 1 &&
+              Math.abs(box.width - face.width) < 1 &&
+              Math.abs(box.height - face.height) < 1,
+          }
+        }),
+      )
   // The poster shows its two larger than 240px on a wide screen alone.
   for (const [screen, dense, widths] of [
     [1280, 1, [960, 960, 480]],
@@ -956,7 +1008,7 @@ test('F03-AC10, F44-AC52, F44-AC54: Given covers on a poster and in the list, Wh
       waitUntil: 'commit',
       hold: (_method, path) => (isLate(path) ? scripts.promise : undefined),
     })
-    const images = bare.locator('main a.slide img[data-cover]')
+    const images = bare.locator('a.slide > :first-child > img[data-cover]')
     const states = () =>
       images.evaluateAll((all) =>
         (all as HTMLImageElement[]).map((image) =>
