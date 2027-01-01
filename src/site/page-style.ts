@@ -118,8 +118,9 @@ export const pageStyle = html`<style>
   }
   /* What the router brings the focus to, for the page to be read out from there
      (F03-AC53). Nobody can press it, which a ring would say: Safari draws one on a
-     phone too, after a link was pressed with a finger (F03-AC300). */
-  :is(h1, h2, main)[tabindex='-1']:focus-visible {
+     phone too, after a link was pressed with a finger (F03-AC300). A heading further
+     down takes it within a page and keeps its ring: that says where to go on. */
+  :is(h1, main, main:not(:has(h1)) h2)[tabindex='-1']:focus-visible {
     outline: none;
   }
   table {
