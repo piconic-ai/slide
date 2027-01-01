@@ -919,7 +919,7 @@ test('F52-AC18, F44-AC60: Given a screen that is touched, When the top page is r
   await context.close()
 })
 
-test('F44-AC49, F44-AC60, F53-AC22: Given a phone and a gathering of five, When a finger moves its slides sideways, Then they stop at the next one, whose neighbour is asked for only now, the page stays, and the row stands there again once the reader comes back from a slide and from another page', async () => {
+test('F44-AC49, F44-AC60, F53-AC22: Given a phone and a gathering of five, When a finger moves its slides sideways, Then they stop at the next one, whose neighbour is asked for only now, the page stays, and the row stands there again once the reader comes back from a slide, where the row under the slide does the same, and from another page', async () => {
   await gathering('会', 5, 100)
   await gathering('前の会', 3, 50)
   const context = await browser.newContext({
@@ -991,6 +991,25 @@ test('F44-AC49, F44-AC60, F53-AC22: Given a phone and a gathering of five, When 
   // The browser keeps no page here: it reads this one again.
   await row.locator('.slide').nth(1).click()
   await page.locator('main .slide-page').waitFor()
+  // Under a slide the lists come once the reader is near them, as they do once more
+  // when the reader comes back.
+  const under = page.locator('[data-reader-lists="same-event"] .slide-row')
+  const goDown = async () => {
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+    await under.waitFor()
+  }
+  const placeUnder = () =>
+    under.evaluate(({ scrollLeft }) => Math.round(scrollLeft))
+  await goDown()
+  await under.evaluate((list, left) => list.scrollTo({ left }), 2 * one)
+  await expect.poll(placeUnder, POLL).toBe(2 * one)
+  const opened = page.url()
+  await under.locator('.slide').nth(2).click()
+  await page.waitForURL((url) => url.href !== opened)
+  await page.goBack()
+  await page.waitForURL(opened)
+  await goDown()
+  await expect.poll(placeUnder, POLL).toBe(2 * one)
   await page.goBack()
   await expect.poll(place, POLL).toBe(one)
   // And so does the router, from the page of the gathering.

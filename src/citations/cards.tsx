@@ -26,12 +26,15 @@ export type SourcedCitations = Readonly<{
   citedBy: Shortened<SourcedCard>
 }>
 
-/** What the card of a deck shows, with links already made. */
+/**
+ * What the card of a deck shows, with links already made. No page of it is shown under the
+ * mouse: these lists come after their page, and nothing there would answer to it.
+ */
 export const toCitationCard = (
   deck: CitedDeck,
   citedBy: ReadonlyMap<string, number> = new Map(),
 ): CitationCard => ({
-  slide: listedDeck(deck),
+  slide: { ...listedDeck(deck), previewPages: [] },
   publishedAt: deck.at,
   citedBy: citedBy.get(citedKey(deck.handle, deck.slug)) ?? 0,
 })

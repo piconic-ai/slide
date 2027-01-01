@@ -12,11 +12,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 /**
- * A row of cards so wide and 16 apart, under a heading that leads somewhere, or
- * nowhere as that of the new slides. One whose name begins with "-" is hidden.
+ * A row of cards so wide and 16 apart, under a heading that leads somewhere, or nowhere:
+ * then its own name follows "#". A slide whose name begins with "-" is hidden.
  */
 function row(
-  heading: string | null,
+  heading: string,
   slides: readonly string[],
   wide = 316,
   scrollLeft = 0,
@@ -29,7 +29,8 @@ function row(
     clientWidth: screen,
     getBoundingClientRect: () => ({ left: 0, right: screen }),
     closest: () =>
-      heading === null ? null : { querySelector: () => link(heading) },
+      heading.startsWith('#') ? null : { querySelector: () => link(heading) },
+    getAttribute: () => heading.slice(1),
     children: [] as unknown[],
     scrollBy({ left }: { left: number }) {
       const end = element.scrollWidth - element.clientWidth
@@ -72,14 +73,14 @@ test('F53-AC22: Given rows that the reader has moved, When the page is read agai
   const before = await read([
     row('/one', ['/a', '/b', '/c']),
     row('/two', ['/a', '/b', '/c'], 316, 332),
-    row(null, ['-/x', '/c', '/d', '/e'], 316, 664),
+    row('#new', ['-/x', '/c', '/d', '/e'], 316, 664),
   ])
   before.keepRows('top')
 
   const rows = [
     row('/one', ['/a', '/b', '/c']),
     row('/two', ['/a', '/b', '/c']),
-    row(null, ['-/x', '/c', '/d', '/e']),
+    row('#new', ['-/x', '/c', '/d', '/e']),
   ]
   const after = await read(rows)
   after.putRows('another')
@@ -104,6 +105,32 @@ test('F53-AC22: Given slides that were added meanwhile, a slide that is gone and
   ]
   ;(await read(rows)).putRows('top')
   expect(places(rows)).toEqual([0, 2 * 436, 0, 2 * 436])
+})
+
+test('F53-AC22: Given lists that come after their page and are taken away before it is left, When the page is read again, Then the row of each stands where it was once it is there', async () => {
+  const slides = ['/a', '/b', '/c', '/d']
+  const there = [
+    row('#cites', slides, 316, 332),
+    row('#cited-by', slides, 316, 664),
+  ]
+  const before = await read(there)
+  before.keepRows('slide')
+  there.length = 0
+  before.keepRows('slide')
+
+  const rows: Row[] = []
+  const after = await read(rows)
+  after.putRows('slide')
+  after.keepRows('slide')
+  rows.push(row('#cites', slides), row('#cited-by', slides))
+  after.putRows('slide')
+  expect(places(rows)).toEqual([332, 664])
+  // Once a row has been moved back, it is at its beginning the next time as well.
+  rows[0]!.scrollLeft = 0
+  after.keepRows('slide')
+  const again = [row('#cites', slides), row('#cited-by', slides)]
+  ;(await read(again)).putRows('slide')
+  expect(places(again)).toEqual([0, 664])
 })
 
 test('F53-AC22: Given a screen of 700px and a row at its end, When the page is read again, Then the row stands at its end', async () => {

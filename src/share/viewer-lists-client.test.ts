@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
+import { ROWS_CAME, ROWS_LEAVE } from '../site/slide-rows'
 import { observeViewerLists } from './viewer-lists-client'
 import { viewerListVisibility } from './viewer-list-visibility'
 import { TRANSLATED_AROUND_EVENT } from './viewer-translation-events'
@@ -55,24 +56,24 @@ function setup(missing?: 'page' | 'slot') {
       }
     },
   )
-  vi.stubGlobal('document', {
-    createElement: () => {
-      let values: string[]
-      return {
-        set innerHTML(value: string) {
-          values = value.split('|')
+  const createElement = () => {
+    let values: string[]
+    return {
+      set innerHTML(value: string) {
+        values = value.split('|')
+      },
+      content: {
+        querySelector: (selector: string) => {
+          const value = values[index(selector)]
+          return value === undefined
+            ? null
+            : { childNodes: value ? [value] : [] }
         },
-        content: {
-          querySelector: (selector: string) => {
-            const value = values[index(selector)]
-            return value === undefined
-              ? null
-              : { childNodes: value ? [value] : [] }
-          },
-        },
-      }
-    },
-  })
+      },
+    }
+  }
+  const document = Object.assign(new EventTarget(), { createElement })
+  vi.stubGlobal('document', document)
   const load = vi.fn<() => Promise<{ html: string }>>()
   const stop = observeViewerLists(
     anchor as unknown as HTMLElement,
@@ -81,6 +82,7 @@ function setup(missing?: 'page' | 'slot') {
   )
   return {
     anchor,
+    document,
     page,
     slots,
     load,
@@ -121,6 +123,34 @@ test('Given the reader approaches the four placeholders, then one response fills
     'later',
     'other',
   ])
+  v.stop?.()
+})
+
+test('F53-AC22: Given lists with rows, When they come, are read again and go with their page, Then it is said while they are there', async () => {
+  const v = setup()
+  const said: unknown[] = []
+  for (const name of [ROWS_LEAVE, ROWS_CAME])
+    v.document.addEventListener(name, () =>
+      said.push([name, v.slots[0]!.firstElementChild]),
+    )
+  v.load
+    .mockResolvedValueOnce({ html: 'source|||' })
+    .mockResolvedValueOnce({ html: 'later|||' })
+  v.approach(true)
+  await Promise.resolve()
+  expect(said.splice(0)).toEqual([
+    [ROWS_LEAVE, undefined],
+    [ROWS_CAME, 'source'],
+  ])
+  v.changed()
+  await Promise.resolve()
+  expect(said.splice(0)).toEqual([
+    [ROWS_LEAVE, 'source'],
+    [ROWS_LEAVE, undefined],
+    [ROWS_CAME, 'later'],
+  ])
+  v.hide()
+  expect(said).toEqual([[ROWS_LEAVE, 'later']])
   v.stop?.()
 })
 

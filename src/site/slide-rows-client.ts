@@ -10,9 +10,11 @@ import { isInRow, moveRow } from './row-client'
 const moved = keptByPage('slide:rows')
 
 const rows = () => [...document.querySelectorAll<HTMLElement>('.slide-row')]
-/** A row is known by what its heading leads to. That of the new slides leads nowhere. */
+/** A row is known by what its heading leads to, or by the heading where that leads nowhere. */
 const nameOf = (row: HTMLElement) =>
-  row.closest('.poster')?.querySelector('a')?.getAttribute('href') ?? ''
+  row.closest('.poster')?.querySelector('a')?.getAttribute('href') ??
+  row.getAttribute('aria-labelledby') ??
+  ''
 const slideOf = (card: HTMLElement) =>
   card.querySelector('a.slide')?.getAttribute('href')
 /** Without those that the page keeps hidden until more are asked for. */
@@ -34,21 +36,28 @@ function cardAtRest(row: HTMLElement) {
   return seenMost(cards, to - from).card
 }
 
-/** Keeps where the rows of the page on screen stand, by its mark. */
-export function keepRows(page: string) {
-  moved.keep(
-    page,
-    rows()
-      .filter(({ scrollLeft }) => scrollLeft > 0)
-      .map((row) => [nameOf(row), slideOf(cardAtRest(row))]),
+function slidesOf(page: string) {
+  const kept = moved.of(page)
+  return new Map<unknown, unknown>(
+    Array.isArray(kept) ? (kept.filter(Array.isArray) as []) : [],
   )
+}
+
+/**
+ * Keeps where the rows of the page on screen stand, by its mark. One that is not there,
+ * as its list has not come or has been taken away already, stays as it was kept.
+ */
+export function keepRows(page: string) {
+  const slides = slidesOf(page)
+  for (const row of rows())
+    if (row.scrollLeft > 0) slides.set(nameOf(row), slideOf(cardAtRest(row)))
+    else slides.delete(nameOf(row))
+  moved.keep(page, [...slides])
 }
 
 /** Puts the rows of a page that is there again where they were left. */
 export function putRows(page: string) {
-  const kept = moved.of(page)
-  if (!Array.isArray(kept)) return
-  const slides = new Map<unknown, unknown>(kept.filter(Array.isArray) as [])
+  const slides = slidesOf(page)
   for (const row of rows()) {
     const slide = slides.get(nameOf(row))
     const card = cardsOf(row).find((each) => slideOf(each) === slide)

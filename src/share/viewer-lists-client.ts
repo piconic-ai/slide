@@ -1,3 +1,4 @@
+import { ROWS_CAME, ROWS_LEAVE } from '../site/slide-rows'
 import type { viewerListVisibility } from './viewer-list-visibility'
 import { TRANSLATED_AROUND_EVENT } from './viewer-translation-events'
 import { IN_READERS_LANGUAGE } from './words-switch'
@@ -16,6 +17,7 @@ export function observeViewerLists(
   )
   if (places.some((place) => !place)) return
   const clear = () => {
+    document.dispatchEvent(new Event(ROWS_LEAVE))
     for (const place of places) place?.replaceChildren()
   }
   const read = () =>
@@ -27,9 +29,11 @@ export function observeViewerLists(
         fragment.content.querySelector('[data-reader-lists="' + name + '"]'),
       )
       if (lists.some((list) => !list)) return
+      document.dispatchEvent(new Event(ROWS_LEAVE))
       lists.forEach((list, i) => {
         if (list) places[i]?.replaceChildren(...Array.from(list.childNodes))
       })
+      document.dispatchEvent(new Event(ROWS_CAME))
       if (lists.some((_, i) => places[i]?.querySelector(IN_READERS_LANGUAGE)))
         page.dispatchEvent(new Event(TRANSLATED_AROUND_EVENT))
     })
