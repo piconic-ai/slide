@@ -14,6 +14,8 @@ const REACH = 0.4
 function turnsOf(covers: readonly Standing[]) {
   const read = covers
     .map((cover, n) => ({ n, ...cover }))
+    // One that the page keeps hidden has no height, and no turn.
+    .filter(({ top, bottom }) => bottom > top)
     .sort((a, b) => a.top - b.top || a.left - b.left)
   const turns: { n: number; at: number }[] = []
   for (let first = 0, next = 0; first < read.length; first = next) {

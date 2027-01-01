@@ -46,6 +46,28 @@ test('F52-AC18: Given covers that stand side by side, When the page is read, The
   )
 })
 
+test('F52-AC18: Given covers that the page keeps hidden, When it is read, Then they have no turn', () => {
+  const hidden = { left: 0, top: 0, bottom: 0 }
+  const covers = list(300, [1, 1, 1])
+  // Wherever the page is, something hidden stands at the corner of the screen.
+  for (const above of [0, 300, 600])
+    expect(
+      lookedAt(
+        [
+          hidden,
+          ...covers.map(({ left, top, bottom }) => ({
+            left,
+            top: top - above,
+            bottom: bottom - above,
+          })),
+          hidden,
+        ],
+        { height: 1000, above, below: 600 - above },
+      ),
+    ).toBe(at(covers, 1600, above)! + 1)
+  expect(lookedAt([hidden], { height: 1000, above: 0, below: 0 })).toBeNull()
+})
+
 test('F52-AC18: Given two lists side by side, When the page is read, Then their rows are read as one', () => {
   const [left, right] = [list(300, [1, 1, 1]), list(300, [1, 1, 1])]
   const beside = right.map((cover) => ({ ...cover, left: 500 }))

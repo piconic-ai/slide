@@ -81,11 +81,11 @@ export const posterStyle = html`<style>
   }
   /* Until the cover is there, the mark that waits for it stands alone (F03-AC292). */
   :root[data-covers]
-    .slide[data-looked]:has(
+    .slide:has(
       > [data-hold-name]:not([data-loaded]) > img[data-cover]:not([hidden])
     )::before,
   :root[data-covers]
-    .slide[data-looked]:has(
+    .slide:has(
       > [data-hold-name]:not([data-loaded]) > img[data-cover]:not([hidden])
     )::after {
     scale: 0;
