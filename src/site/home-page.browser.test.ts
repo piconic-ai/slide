@@ -959,7 +959,9 @@ test('F44-AC49, F44-AC60, F53-AC22: Given a phone and a gathering of five, When 
   await page.locator('.poster').first().waitFor()
   await expect.poll(place, POLL).toBe(one)
 
-  // The keyboard brings all of a slide, of which only the edge was seen.
+  // The keyboard brings all of a slide of which only the edge was seen. Browsers do so
+  // by themselves where the next one is as wide as the screen, and not here.
+  await page.setViewportSize({ width: 700, height: 844 })
   const box = (slide: number) =>
     row
       .locator('.slide')
@@ -968,15 +970,18 @@ test('F44-AC49, F44-AC60, F53-AC22: Given a phone and a gathering of five, When 
         const { left, right } = link.getBoundingClientRect()
         return [left, right].map(Math.round)
       })
-  await row.locator('.slide').nth(1).focus()
-  await page.keyboard.press('Tab')
-  await expect.poll(() => box(2), POLL).toEqual([18, 390 - 56])
+  await row.locator('.slide').first().focus()
+  for (const slide of [1, 2, 3]) {
+    await page.keyboard.press('Tab')
+    await expect.poll(() => box(slide), POLL).toEqual([18, 18 + 420])
+  }
   // The last one ends where the heading does, also while its disc reaches on.
-  for (let n = 3; n < 5; n += 1) await page.keyboard.press('Tab')
-  await expect.poll(() => box(4), POLL).toEqual([56, 390 - 18])
+  await page.keyboard.press('Tab')
+  const last = [700 - 18 - 420, 700 - 18]
+  await expect.poll(() => box(4), POLL).toEqual(last)
   await page.evaluate(() => (document.activeElement as HTMLElement).blur())
   await row.locator('.slide[data-looked]').last().waitFor()
-  await expect.poll(() => box(4), POLL).toEqual([56, 390 - 18])
+  await expect.poll(() => box(4), POLL).toEqual(last)
   await context.close()
 })
 
