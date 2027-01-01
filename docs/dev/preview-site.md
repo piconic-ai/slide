@@ -96,6 +96,7 @@ ID は `PRV-AC<番号>` の形で付ける。テストの名前の先頭に ID �
 | PRV-AC6 | 新しい版を置くと、データは見本の最初の状態に戻る。入れ替わりの間に前の版が答えても、新しい見本は元に戻らない | `preview-site/src/site.test.ts` |
 | PRV-AC7 | 家の外の iPhone の Safari で、トップ、集まり、スライドが開く | 人の確認 |
 | PRV-AC8 | 見本は、いまの `migrations/` の形に合い、行が指すものがすべてある。見本の中の住所は、この置き場所か、どこにもつながらないものだけである | `preview-site/sample/build.test.ts`、`preview-site/sample/sql.pure.test.ts` |
+| PRV-AC9 | `/_slow` を開くと、10 分のあいだ、表紙が 1〜4 秒遅れて届く。もう一度開くと、元に戻る。表紙を待つあいだの見え方を確かめるためである。本番にはない | `preview-site/src/late-covers.pure.test.ts`、`preview-site/src/site.test.ts` |
 
 ## 決めたこと
 
