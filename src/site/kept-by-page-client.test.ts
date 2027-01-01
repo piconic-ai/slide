@@ -27,6 +27,17 @@ test('F53-AC22: Given more pages than a tab keeps, When another document reads t
   expect(keptByPage('rows').of('page 59')).toBeUndefined()
 })
 
+test('F53-AC22: Given a page that the browser kept while the reader went on to another, When it is left once more, Then what the other one kept is still there', () => {
+  const first = keptByPage('places')
+  first.keep('first', 1)
+  const second = keptByPage('places')
+  second.keep('second', 2)
+  first.keep('first', 3)
+  expect(first.of('second')).toBe(2)
+  const third = keptByPage('places')
+  expect([third.of('first'), third.of('second')]).toEqual([3, 2])
+})
+
 test.each(['', '{', '{}', 'null', '7', '[null, 1, "a"]'])(
   'F53-AC22: Given "%s" where the pages are kept, When they are read, Then there are none, and others can be kept',
   (text) => {
