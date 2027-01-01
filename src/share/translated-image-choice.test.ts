@@ -37,7 +37,7 @@ test.each(['timeline', 'list'] as const)(
         name === 'src'
           ? '/covers/12345678-1234-4123-8123-123456789abc.jpg'
           : null,
-      getBoundingClientRect: () => ({ top: 0, bottom: 10 }),
+      getBoundingClientRect: () => ({ top: 0, bottom: 10, left: 0, right: 10 }),
       after: vi.fn(),
     }
     const tabs = Object.assign(new EventTarget(), {
@@ -57,7 +57,7 @@ test.each(['timeline', 'list'] as const)(
     }
     vi.stubGlobal(
       'window',
-      Object.assign(new EventTarget(), { innerHeight: 100 }),
+      Object.assign(new EventTarget(), { innerHeight: 100, innerWidth: 100 }),
     )
     vi.stubGlobal('document', {
       documentElement: { lang: 'en' },

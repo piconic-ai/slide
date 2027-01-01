@@ -6,23 +6,24 @@ const list = (top: number, rows: readonly number[]) =>
   rows.flatMap((across, row) =>
     Array.from({ length: across }, (_, n) => ({
       left: n * 200,
+      right: n * 200 + 180,
       top: top + row * 140,
       bottom: top + row * 140 + 100,
     })),
   )
-/** What is looked at on a screen 1000 high of a page so high, read down to `above`. */
+/** What is looked at on a screen of 1000 by 1000 of a page so high, read down to `above`. */
 const at = (
   covers: ReturnType<typeof list>,
   page: number,
   above: number,
 ): number | null =>
   lookedAt(
-    covers.map(({ left, top, bottom }) => ({
-      left,
-      top: top - above,
-      bottom: bottom - above,
+    covers.map((cover) => ({
+      ...cover,
+      top: cover.top - above,
+      bottom: cover.bottom - above,
     })),
-    { height: 1000, above, below: page - 1000 - above },
+    { width: 1000, height: 1000, above, below: page - 1000 - above },
   )
 /** What is looked at one after the other, while the whole page is read. */
 function turns(covers: ReturnType<typeof list>, page: number) {
@@ -47,7 +48,7 @@ test('F52-AC18: Given covers that stand side by side, When the page is read, The
 })
 
 test('F52-AC18: Given covers that the page keeps hidden, When it is read, Then they have no turn', () => {
-  const hidden = { left: 0, top: 0, bottom: 0 }
+  const hidden = { left: 0, right: 0, top: 0, bottom: 0 }
   const covers = list(300, [1, 1, 1])
   // Wherever the page is, something hidden stands at the corner of the screen.
   for (const above of [0, 300, 600])
@@ -55,24 +56,49 @@ test('F52-AC18: Given covers that the page keeps hidden, When it is read, Then t
       lookedAt(
         [
           hidden,
-          ...covers.map(({ left, top, bottom }) => ({
-            left,
-            top: top - above,
-            bottom: bottom - above,
+          ...covers.map((cover) => ({
+            ...cover,
+            top: cover.top - above,
+            bottom: cover.bottom - above,
           })),
           hidden,
         ],
-        { height: 1000, above, below: 600 - above },
+        { width: 1000, height: 1000, above, below: 600 - above },
       ),
     ).toBe(at(covers, 1600, above)! + 1)
-  expect(lookedAt([hidden], { height: 1000, above: 0, below: 0 })).toBeNull()
+  const screen = { width: 1000, height: 1000, above: 0, below: 0 }
+  expect(lookedAt([hidden], screen)).toBeNull()
 })
 
 test('F52-AC18: Given two lists side by side, When the page is read, Then their rows are read as one', () => {
   const [left, right] = [list(300, [1, 1, 1]), list(300, [1, 1, 1])]
-  const beside = right.map((cover) => ({ ...cover, left: 500 }))
+  const beside = right.map((cover) => ({ ...cover, left: 500, right: 680 }))
   // In the order of the page, one list comes after the other.
   expect(turns([...left, ...beside], 1600)).toEqual([0, 3, 1, 4, 2, 5])
+})
+
+test('F52-AC18, F44-AC60: Given rows that reach past the screen, When the page is read, Then each has one turn, which is that of the cover that is seen the most as the row is moved', () => {
+  /** A row of five covers 360 wide and 16 apart, moved so far to the left. */
+  const row = (top: number, moved: number) =>
+    Array.from({ length: 5 }, (_, n) => {
+      const left = 18 + n * 376 - moved
+      return { left, right: left + 360, top, bottom: top + 200 }
+    })
+  const phone = { width: 440, height: 900, above: 0, below: 900 }
+  const looked = (moved: number) => lookedAt(row(200, moved), phone)
+  // At rest at each of its covers, the last of which stands at the right.
+  expect([0, 376, 752, 1128, 1460].map(looked)).toEqual([0, 1, 2, 3, 4])
+  // On the way, the next has its turn once more of it is there.
+  expect([100, 160, 180].map(looked)).toEqual([0, 0, 1])
+
+  // The page brings the turn from one row to the next, wherever each stands.
+  const rows = (above: number) =>
+    lookedAt([...row(200 - above, 376), ...row(700 - above, 0)], {
+      ...phone,
+      above,
+      below: 900 - above,
+    })
+  expect([0, 300, 600].map(rows)).toEqual([1, 5, 5])
 })
 
 test('F52-AC18: Given a long page whose first covers stand high, When it is read on, Then the cover near 42% of the screen is looked at soon, and until the page is about to end', () => {

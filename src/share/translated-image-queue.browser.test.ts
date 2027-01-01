@@ -24,17 +24,19 @@ async function nearby(covers: Locator) {
     await new Promise((resolve) => requestAnimationFrame(resolve))
     return images
       .map((image) => {
-        const { top, bottom } = image.getBoundingClientRect()
+        const { top, bottom, left, right } = image.getBoundingClientRect()
         const url = image.src.replace(/(\/small\/\d+\/)/, '$1en/')
-        return { url, gap: Math.max(0, -bottom, top - innerHeight) }
+        const down = Math.max(0, -bottom, top - innerHeight)
+        const aside = Math.max(0, -right, left - innerWidth)
+        return { url, down, aside }
       })
-      .filter(({ gap }) => gap <= innerHeight)
-      .sort((a, b) => a.gap - b.gap)
+      .filter(({ down, aside }) => down <= innerHeight && aside <= innerWidth)
+      .sort((a, b) => Math.max(a.down, a.aside) - Math.max(b.down, b.aside))
       .map(({ url }) => url)
   })
 }
 
-test('F50-AC255: Given twenty-four home covers, When the reader scrolls with two requests pending, Then only the nearest eligible covers start as slots open', async () => {
+test('F50-AC322: Given twenty-four home covers, When the reader scrolls with two requests pending, Then only the nearest eligible covers start as slots open', async () => {
   const platform = await getPlatformProxy<Env>({ persist: false })
   const env = Object.assign(testEnv(platform.env), {
     CONTENT_ORIGIN: 'https://content.example',
@@ -64,6 +66,8 @@ test('F50-AC255: Given twenty-four home covers, When the reader scrolls with two
       await seedPublic(env.DB, 'sky' + i, i, '青い空')
     const page = await browser.newPage({
       viewport: { width: 390, height: 300 },
+      // A cover that comes late grows into its place, and is further away meanwhile.
+      reducedMotion: 'reduce',
     })
     const data = await page.evaluate(() =>
       document.createElement('canvas').toDataURL('image/jpeg'),
@@ -118,7 +122,11 @@ test('F50-AC255: Given twenty-four home covers, When the reader scrolls with two
     const images = list.locator(cover)
     await list.getByRole('button', { name: 'Show more' }).click()
     await expect.poll(() => images.count()).toBe(24)
-    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.evaluate(() => {
+      window.scrollTo(0, 0)
+      // The focus went on to the first that came.
+      document.querySelector('.home-slides .slide-row')!.scrollTo(0, 0)
+    })
     await images.evaluateAll((nodes: HTMLImageElement[]) =>
       Promise.all(
         nodes.map((node) => {
@@ -138,7 +146,10 @@ test('F50-AC255: Given twenty-four home covers, When the reader scrolls with two
     for (const url of initial) expect(before).toContain(url)
     await images
       .nth(16)
-      .evaluate((node) => node.scrollIntoView({ block: 'center' }))
+      // Down the page, and along the row that they stand in.
+      .evaluate((node) =>
+        node.scrollIntoView({ block: 'center', inline: 'center' }),
+      )
     const after = await nearby(images)
     // Each slot gets a layer, but only the nearest copy starts a fetch.
     const next = [...new Set(after)].filter((url) => !initial.has(url))

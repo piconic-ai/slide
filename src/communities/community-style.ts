@@ -134,15 +134,6 @@ export const communityStyle = html`<style>
     grid-template-rows: subgrid;
     row-gap: clamp(8px, 1vw, 15px);
   }
-  /* The newest slides of each are one row, also on the smallest phone. */
-  .posters-even > .poster > .poster-slides {
-    --narrow: 4;
-  }
-  @media (max-width: 379px) {
-    .posters.posters-even > .poster > .poster-slides[data-size] {
-      grid-template-columns: repeat(var(--narrow), minmax(0, 1fr));
-    }
-  }
   .posters-even > .poster:first-child > .poster-slides {
     grid-template-columns: repeat(var(--half), minmax(0, 1fr));
   }
@@ -155,6 +146,8 @@ export const communityStyle = html`<style>
     grid-column: 1 / -1;
   }
   .poster-ways {
+    position: relative;
+    z-index: 2;
     display: flex;
     align-items: center;
     align-self: end;

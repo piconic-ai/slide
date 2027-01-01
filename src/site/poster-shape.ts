@@ -5,17 +5,27 @@
 
 /**
  * How many covers stand in a row, by how many slides there are at most: as wide
- * as the page, the same on a screen under 1100px, half as wide, and on one of
- * 760px or less.
+ * as the page, the same on a screen under 1100px, and half as wide. On a phone they
+ * are in one row that moves sideways (`SLIDE_ROW`).
  */
 export const POSTER_SIZES = [
-  { most: 2, wide: 2, middle: 2, half: 2, narrow: 2 },
-  { most: 3, wide: 3, middle: 3, half: 3, narrow: 2 },
-  { most: 8, wide: 4, middle: 4, half: 4, narrow: 3 },
-  { most: 15, wide: 6, middle: 5, half: 5, narrow: 4 },
-  { most: 30, wide: 8, middle: 6, half: 6, narrow: 4 },
-  { most: Infinity, wide: 10, middle: 8, half: 6, narrow: 4 },
+  { most: 2, wide: 2, middle: 2, half: 2 },
+  { most: 3, wide: 3, middle: 3, half: 3 },
+  { most: 8, wide: 4, middle: 4, half: 4 },
+  { most: 15, wide: 6, middle: 5, half: 5 },
+  { most: 30, wide: 8, middle: 6, half: 6 },
+  { most: Infinity, wide: 10, middle: 8, half: 6 },
 ] as const
+
+/**
+ * A row of slides that moves sideways, on a screen of 760px or less (F44-AC60): what
+ * it leaves of the page beside a slide, for the next one to show, and how wide a
+ * slide is at most.
+ */
+export const SLIDE_ROW = { next: 38, most: 420 } as const
+
+/** How wide a cover is there, for the browser to choose its image by. */
+export const ROW_COVER = `min(100vw - ${36 + SLIDE_ROW.next}px, ${SLIDE_ROW.most}px)`
 
 /** Which of the sizes above so many slides take. */
 export const posterSize = (slides: number) =>
@@ -45,11 +55,10 @@ export const EDGE_TO_EDGE = [
 
 /**
  * How many covers of a poster are read at once, and not only when they come
- * near: a row of the newest, as wide as the page, which every screen shows
- * first (F44-AC49).
+ * near: those of the newest that every screen shows first. A phone shows one, and
+ * the edge of the next (F44-AC49).
  */
-export const coversAtOnce = (slides: number, place: PosterPlace) =>
-  place === 'first' ? POSTER_SIZES[posterSize(slides)]!.wide : 0
+export const coversAtOnce = (place: PosterPlace) => (place === 'first' ? 2 : 0)
 
 /** What stands between two covers, in pixels. */
 const GAP = 6
@@ -89,20 +98,19 @@ function widthsOf({ from, to, share, less, most, columns }: Row) {
     : [[large, width] as const, small]
 }
 
-/**
- * How wide a cover is on the screen, for the browser to choose its image by. It
- * is null when no screen shows it wider than the smaller one is for: then there
- * is nothing to choose.
- */
-export function coverSizes(slides: number, place: PosterPlace): string | null {
-  const { wide, middle, half, narrow } = POSTER_SIZES[posterSize(slides)]!
+/** How wide a cover is on the screen, for the browser to choose its image by. */
+export const coverSizes = (slides: number, place: PosterPlace) =>
+  [...wideCoverSizes(slides, place), ROW_COVER].join(', ')
+
+/** The same for the screens over 760px alone. */
+export function wideCoverSizes(
+  slides: number,
+  place: PosterPlace,
+): readonly string[] {
+  const { wide, middle, half } = POSTER_SIZES[posterSize(slides)]!
   const page = { share: 100, less: 60, most: 1400 }
-  const phone = { ...page, from: 0, to: 760, less: 36, columns: narrow }
   if (place === 'slide') {
     const slide = `min(100vw - 2 * ${BESIDE_SLIDE}, ${SLIDE_BY_HEIGHT})`
-    const told = widthsOf(phone).map(([from, width]) =>
-      from ? `(min-width: ${from}px) ${width}` : width,
-    )
     const gaps = GAP * (wide - 1)
     return [
       ...EDGE_TO_EDGE.map(
@@ -110,11 +118,10 @@ export function coverSizes(slides: number, place: PosterPlace): string | null {
           `(min-width: 761px) and ${screen} calc((100vw - ${page.less + gaps}px) / ${wide})`,
       ),
       `(min-width: 761px) calc((${slide} - ${gaps}px) / ${wide})`,
-      ...told,
-    ].join(', ')
+    ]
   }
-  const rows: Row[] = [
-    ...(place === 'first'
+  const rows: Row[] =
+    place === 'first'
       ? [
           { ...page, from: 1100, to: Infinity, columns: wide },
           { ...page, from: 761, to: 1099, columns: middle },
@@ -130,19 +137,14 @@ export function coverSizes(slides: number, place: PosterPlace): string | null {
             most: 668,
             columns: half,
           },
-        ]),
-    phone,
-  ]
-  const widths = rows
-    .flatMap(widthsOf)
-    // The last of those that say the same holds for all of them.
-    .filter(([, width], n, all) => width !== all[n + 1]?.[1])
-  const least = widths.at(-1)![1]
-  if (widths.length === 1 && least === AS_SMALL) return null
-  const above = widths
-    .slice(0, -1)
-    .map(([from, width]) => `(min-width: ${from}px) ${width}`)
-  return [...above, least].join(', ')
+        ]
+  return (
+    rows
+      .flatMap(widthsOf)
+      // The last of those that say the same holds for all of them.
+      .filter(([, width], n, all) => width !== all[n + 1]?.[1])
+      .map(([from, width]) => `(min-width: ${from}px) ${width}`)
+  )
 }
 
 /**

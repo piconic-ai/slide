@@ -1,17 +1,48 @@
 /** Where a cover stands on the screen. */
-type Standing = Readonly<{ top: number; bottom: number; left: number }>
-/** The height of the screen, and how much of the page is over it and under it. */
-type Screen = Readonly<{ height: number; above: number; below: number }>
+type Standing = Readonly<{
+  top: number
+  bottom: number
+  left: number
+  right: number
+}>
+/** The screen, and how much of the page is over it and under it. */
+type Screen = Readonly<{
+  width: number
+  height: number
+  above: number
+  below: number
+}>
 
 /** Where a reader looks, and how far around it, as parts of the height of the screen. */
 const SIGHT = 0.42
 const REACH = 0.4
 
+type Across = Pick<Standing, 'left' | 'right'>
+
+/** How much of a cover is on the screen, from one side to the other. */
+const seenOf = ({ left, right }: Across, width: number) =>
+  Math.min(right, width) - Math.max(left, 0)
+
+/** The one of a row that is seen the most; the first of those that are seen alike. */
+export const seenMost = <T extends Across>(row: readonly T[], width: number) =>
+  row.reduce((most, cover) =>
+    seenOf(cover, width) > seenOf(most, width) ? cover : most,
+  )
+
+/**
+ * Those of a row that have a turn. A row that reaches past the screen is moved
+ * sideways (F44-AC60), and its turn is that of the cover that is seen the most.
+ */
+function withTurn<T extends Standing>(row: readonly T[], width: number) {
+  if (row.every(({ left, right }) => left >= 0 && right <= width)) return row
+  return [seenMost(row, width)]
+}
+
 /**
  * The turns that the covers have, from the first that is read to the last: those of
  * one row have theirs one after the other while the row goes by.
  */
-function turnsOf(covers: readonly Standing[]) {
+function turnsOf(covers: readonly Standing[], width: number) {
   const read = covers
     .map((cover, n) => ({ n, ...cover }))
     // One that the page keeps hidden has no height, and no turn.
@@ -21,8 +52,9 @@ function turnsOf(covers: readonly Standing[]) {
   for (let first = 0, next = 0; first < read.length; first = next) {
     const { top, bottom } = read[first]!
     while (read[next]?.top === top) next += 1
-    const step = (bottom - top) / (next - first)
-    for (const [place, { n }] of read.slice(first, next).entries())
+    const row = withTurn(read.slice(first, next), width)
+    const step = (bottom - top) / row.length
+    for (const [place, { n }] of row.entries())
       turns.push({ n, at: top + step * (place + 0.5) })
   }
   return turns
@@ -55,7 +87,7 @@ function lineOfSight(
  * turn where the page begins and the last where it ends, wherever they stand there.
  */
 export function lookedAt(covers: readonly Standing[], screen: Screen) {
-  const turns = turnsOf(covers)
+  const turns = turnsOf(covers, screen.width)
   const [first, last] = [turns[0], turns.at(-1)]
   if (!first || !last) return null
   const line = lineOfSight(first.at, last.at, screen)
