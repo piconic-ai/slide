@@ -22,6 +22,7 @@ import {
   settle,
 } from './page-entries-client'
 import { movesInFrame, policyCovers, regionHasForm } from './router-policy'
+import { mountSlideRows } from './slide-rows-client'
 
 /**
  * What /share.js offers to the scripts that bind to the page's own markup:
@@ -82,6 +83,7 @@ const withoutHash = (href: string) => href.split('#')[0] ?? href
 
 const keptPage = mountKeptPage(window, readKeptAnew)
 const lookAgain = mountLookedSlide()
+mountSlideRows()
 /** Whether a page says itself that nobody may write it down. */
 const saysNoStore = (response: Response) =>
   /\bno-store\b/.test(response.headers.get('Cache-Control') ?? '')

@@ -1,24 +1,43 @@
 import { keptByPage } from './kept-by-page-client'
+import { isInRow, moveRow } from './row-client'
 
 /**
- * Where the rows of slides stand that a reader has moved sideways (F44-AC60). A browser
- * that reads a page again puts only the page itself back to its place (F53-AC22).
+ * At which slide the rows stand that a reader has moved sideways (F44-AC60). A browser
+ * that reads a page again puts only the page itself back to its place (F53-AC22). It is
+ * the slide and not the distance: the screen may be turned, and slides added, meanwhile.
  */
 const moved = keptByPage('slide:rows')
 
-/**
- * A row is known by its first slide, as there may be others over it by now. The same
- * one may be the first of several, which stay in their order.
- */
-const firstOf = (row: Element) =>
-  row.querySelector('a.slide')?.getAttribute('href')
-const rows = () => [...document.querySelectorAll('.slide-row')]
+const rows = () => [...document.querySelectorAll<HTMLElement>('.slide-row')]
+/** A row is known by what its heading leads to. That of the new slides leads nowhere. */
+const nameOf = (row: HTMLElement) =>
+  row.closest('.poster')?.querySelector('a')?.getAttribute('href') ?? ''
+const slideOf = (card: HTMLElement) =>
+  card.querySelector('a.slide')?.getAttribute('href')
+/** Without those that the page keeps hidden until more are asked for. */
+const cardsOf = (row: HTMLElement) =>
+  ([...row.children] as HTMLElement[]).filter(
+    (card) => card.getClientRects().length > 0,
+  )
+
+/** The card that a row stands at: none is as near to its beginning. */
+function cardAtRest(row: HTMLElement) {
+  const away = (card: HTMLElement) =>
+    Math.abs(
+      card.getBoundingClientRect().left - row.getBoundingClientRect().left,
+    )
+  return cardsOf(row).reduce((nearest, card) =>
+    away(card) < away(nearest) ? card : nearest,
+  )
+}
 
 /** Keeps where the rows of the page on screen stand, by its mark. */
 export function keepRows(page: string) {
   moved.keep(
     page,
-    rows().map((row) => [firstOf(row), row.scrollLeft]),
+    rows()
+      .filter(({ scrollLeft }) => scrollLeft > 0)
+      .map((row) => [nameOf(row), slideOf(cardAtRest(row))]),
   )
 }
 
@@ -26,11 +45,23 @@ export function keepRows(page: string) {
 export function putRows(page: string) {
   const kept = moved.of(page)
   if (!Array.isArray(kept)) return
-  const places: unknown[][] = kept.filter(Array.isArray)
+  const slides = new Map<unknown, unknown>(kept.filter(Array.isArray) as [])
   for (const row of rows()) {
-    const first = firstOf(row)
-    const at = places.findIndex(([slide]) => slide === first)
-    const [place] = at < 0 ? [] : places.splice(at, 1)
-    if (typeof place?.[1] === 'number') row.scrollLeft = place[1]
+    const slide = slides.get(nameOf(row))
+    const card = cardsOf(row).find((each) => slideOf(each) === slide)
+    if (slide !== undefined && card) moveRow(card, 'instant')
   }
+}
+
+/**
+ * A browser counts a card as in sight by the edge of it that shows. One that is reached
+ * by the keyboard is brought there whole.
+ */
+export function mountSlideRows() {
+  document.addEventListener('focusin', ({ target }) => {
+    if (!(target instanceof Element) || !target.matches(':focus-visible'))
+      return
+    const card = target.closest<HTMLElement>('.slide-row > *')
+    if (card && !isInRow(card)) moveRow(card, 'instant')
+  })
 }

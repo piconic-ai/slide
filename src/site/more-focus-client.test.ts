@@ -19,19 +19,21 @@ function card(at: number, { wide = 1700, seen = 390, drawn = true } = {}) {
   }
   return { card: element as unknown as HTMLElement, scrollBy }
 }
-const motion = (reduce: boolean) =>
+function motion(reduce: boolean) {
   vi.stubGlobal('matchMedia', () => ({ matches: reduce }))
+  vi.stubGlobal('getComputedStyle', () => ({ paddingLeft: '18px' }))
+}
 
 test.each([
   [false, 'smooth'],
-  [true, 'auto'],
+  [true, 'instant'],
 ])(
   'F44-AC60: Given a row that a slide was added to, When it is to be shown and motion is reduced: %s, Then the row moves on to it: %s',
   (reduce, behavior) => {
     motion(reduce)
     const { card: added, scrollBy } = card(1346)
     expect(showInRow(added)).toBe(true)
-    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ left: 1346, behavior })
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ left: 1328, behavior })
   },
 )
 

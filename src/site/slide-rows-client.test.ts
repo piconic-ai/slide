@@ -1,8 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-/** A row by its first slide, and how far it has been moved. */
-type Row = { first: string | null; scrollLeft: number }
-
 const kept = new Map<string, string>()
 beforeEach(() => {
   kept.clear()
@@ -10,68 +7,135 @@ beforeEach(() => {
     getItem: (name: string) => kept.get(name) ?? null,
     setItem: (name: string, value: string) => kept.set(name, value),
   })
+  vi.stubGlobal('getComputedStyle', () => ({ paddingLeft: '18px' }))
 })
 afterEach(() => vi.unstubAllGlobals())
 
+/**
+ * A row of cards so wide and 16 apart, under a heading that leads somewhere, or
+ * nowhere as that of the new slides. One whose name begins with "-" is hidden.
+ */
+function row(
+  heading: string | null,
+  slides: readonly string[],
+  wide = 316,
+  scrollLeft = 0,
+) {
+  const link = (href: string) => ({ getAttribute: () => href })
+  const element = {
+    scrollLeft,
+    scrollWidth: 36 + slides.length * (wide + 16) - 16,
+    clientWidth: 390,
+    getBoundingClientRect: () => ({ left: 0, right: 390 }),
+    closest: () =>
+      heading === null ? null : { querySelector: () => link(heading) },
+    children: [] as unknown[],
+    scrollBy({ left }: { left: number }) {
+      element.scrollLeft += left
+    },
+  }
+  const shown = slides.filter((slide) => !slide.startsWith('-'))
+  element.children = slides.map((slide) => {
+    const at = shown.indexOf(slide)
+    const left = () => 18 + at * (wide + 16) - element.scrollLeft
+    return {
+      parentElement: element,
+      getClientRects: () => (at < 0 ? [] : [{}]),
+      getBoundingClientRect: () =>
+        at < 0 ? { left: 0, right: 0 } : { left: left(), right: left() + wide },
+      // The name of the author may lead to them before the slide does.
+      querySelector: (selector: string) =>
+        link(selector === 'a.slide' ? slide : '/@author'),
+    }
+  })
+  return element
+}
+type Row = ReturnType<typeof row>
+
 /** A document that has read the page with these rows. */
-async function read(rows: Row[]) {
+async function read(rows: readonly Row[]) {
+  const heard: Record<string, (event: { target: unknown }) => void> = {}
   vi.stubGlobal('document', {
-    querySelectorAll: () =>
-      rows.map((row) =>
-        Object.assign(row, {
-          // Other links of a card may stand before that of its slide.
-          querySelector: (selector: string) => {
-            const href = selector === 'a.slide' ? row.first : '/@author'
-            return href === null ? null : { getAttribute: () => href }
-          },
-        }),
-      ),
+    querySelectorAll: () => rows,
+    addEventListener: (name: string, listener: () => void) =>
+      (heard[name] = listener),
   })
   vi.resetModules()
-  return import('./slide-rows-client')
+  return { ...(await import('./slide-rows-client')), heard }
 }
-const places = (rows: Row[]) => rows.map(({ scrollLeft }) => scrollLeft)
+const places = (rows: readonly Row[]) =>
+  rows.map(({ scrollLeft }) => scrollLeft)
 
-test('F53-AC22: Given rows that the reader has moved, When the page is read again, Then each stands where it was, a row that begins with another slide by now stands at its beginning, and other pages know nothing of it', async () => {
+test('F53-AC22: Given rows that the reader has moved, When the page is read again, Then each stands at the slide where it was, and other pages know nothing of it', async () => {
   const before = await read([
-    { first: '/a', scrollLeft: 0 },
-    { first: '/b', scrollLeft: 382 },
-    { first: '/c', scrollLeft: 764 },
-    { first: null, scrollLeft: 0 },
+    row('/one', ['/a', '/b', '/c']),
+    row('/two', ['/a', '/b', '/c'], 316, 332),
+    row(null, ['-/x', '/c', '/d', '/e'], 316, 664),
   ])
   before.keepRows('top')
 
-  const rows = ['/new', '/c', '/a', '/b'].map((first) => ({
-    first,
-    scrollLeft: 0,
-  }))
+  const rows = [
+    row('/one', ['/a', '/b', '/c']),
+    row('/two', ['/a', '/b', '/c']),
+    row(null, ['-/x', '/c', '/d', '/e']),
+  ]
   const after = await read(rows)
   after.putRows('another')
-  expect(places(rows)).toEqual([0, 0, 0, 0])
+  expect(places(rows)).toEqual([0, 0, 0])
   after.putRows('top')
-  expect(places(rows)).toEqual([0, 764, 0, 382])
+  expect(places(rows)).toEqual([0, 332, 664])
 })
 
-test('F53-AC22: Given two gatherings that begin with the same slide, When the page is read again, Then each row stands where that one was', async () => {
+test('F53-AC22: Given slides that were added meanwhile, a slide that is gone and a screen that was turned, When the page is read again, Then the rows stand at the same slides, and where there is none at the beginning', async () => {
   const before = await read([
-    { first: '/a', scrollLeft: 0 },
-    { first: '/a', scrollLeft: 382 },
-    { first: '/b', scrollLeft: 764 },
+    row('/one', ['/a', '/b', '/c'], 316, 332),
+    row('/two', ['/a', '/b', '/c'], 316, 332),
+    row('/three', ['/a', '/b', '/c'], 316, 664),
   ])
   before.keepRows('top')
-  const rows = ['/a', '/a', '/a', '/b'].map((first) => ({
-    first,
-    scrollLeft: 0,
-  }))
+
+  const rows = [
+    row('/new', ['/a', '/b'], 420),
+    row('/one', ['/new', '/a', '/b', '/c'], 420),
+    row('/two', ['/a', '/c'], 420),
+    row('/three', ['/a', '/b', '/c'], 420),
+  ]
   ;(await read(rows)).putRows('top')
-  expect(places(rows)).toEqual([0, 382, 0, 764])
+  expect(places(rows)).toEqual([0, 2 * 436, 0, 2 * 436])
 })
 
 test('F53-AC22: Given something else where the rows are kept, When the page is read, Then its rows stand at their beginning', async () => {
-  for (const places of ['"far"', '["/a"]', '[["/a", "far"]]', '{}', 'null']) {
+  for (const places of ['"far"', '["/one"]', '[["/one", 7]]', '{}', 'null']) {
     kept.set('slide:rows', `[["top", ${places}]]`)
-    const rows = [{ first: '/a', scrollLeft: 0 }]
-    ;(await read(rows)).putRows('top')
-    expect(rows[0]!.scrollLeft, places).toBe(0)
+    const only = row('/one', ['/a', '/b'])
+    ;(await read([only])).putRows('top')
+    expect(only.scrollLeft, places).toBe(0)
   }
+})
+
+test('F44-AC60: Given a row of which the edge of the next slide shows, When the focus comes to a slide, Then the keyboard brings all of it, and a finger or a slide that is there already moves nothing', async () => {
+  class Element {
+    constructor(
+      readonly card: unknown,
+      readonly byKeyboard: boolean,
+    ) {}
+    matches = () => this.byKeyboard
+    closest = () => this.card
+  }
+  vi.stubGlobal('Element', Element)
+  const only = row('/one', ['/a', '/b', '/c'])
+  const { mountSlideRows, heard } = await read([only])
+  mountSlideRows()
+  const focus = (at: number, byKeyboard: boolean) =>
+    heard.focusin!({
+      target: new Element(only.children[at] ?? null, byKeyboard),
+    })
+  focus(0, true)
+  focus(1, false)
+  // Something that is in no row, and the window itself.
+  focus(7, true)
+  heard.focusin!({ target: null })
+  expect(only.scrollLeft).toBe(0)
+  focus(1, true)
+  expect(only.scrollLeft).toBe(332)
 })

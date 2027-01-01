@@ -814,7 +814,11 @@ test('F52-AC18, F44-AC60: Given a screen that is touched, When the top page is r
   expect(await shown()).toEqual([])
   late.resolve()
   await expect.poll(shown, POLL).toEqual([order[1]])
-  await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+  await page.evaluate(() => {
+    ;(document.activeElement as HTMLElement).blur()
+    // The focus had moved the row.
+    document.querySelector('.slide-row')!.scrollTo(0, 0)
+  })
   await expect.poll(shown, POLL).toEqual([order[0]])
 
   // Every cover is there, and nothing waits for one any more.
@@ -891,10 +895,27 @@ test('F44-AC49, F44-AC60, F53-AC22: Given a phone and a gathering of five, When 
       return undefined
     },
   })
+  const row = page.locator('.slide-row').first()
+  /** The covers of a row, as far as one of its slides. */
+  const covers = (gathering: number, slides: number) =>
+    page
+      .locator('.slide-row')
+      .nth(gathering)
+      .locator('.slide-face > img')
+      .evaluateAll(
+        (images, slides) =>
+          images
+            .slice(0, slides)
+            .map((image) => new URL((image as HTMLImageElement).src).pathname),
+        slides,
+      )
+  /** Those that were asked for, in the smaller size that an image names first. */
+  const read = () =>
+    [...asked].map((path) => path.replace('/small/960/', '/small/480/')).sort()
   // The one that is seen and the edge of the next, of each gathering.
   await page.locator('[data-looked]').waitFor()
-  await expect.poll(() => asked.size, POLL).toBe(4)
-  const row = page.locator('.slide-row').first()
+  const first = [...(await covers(0, 2)), ...(await covers(1, 2))]
+  await expect.poll(read, POLL).toEqual([...first].sort())
   const place = () => row.evaluate(({ scrollLeft }) => Math.round(scrollLeft))
   const at = (await row.locator('.slide').first().boundingBox())!
   const finger = await context.newCDPSession(page)
@@ -918,7 +939,9 @@ test('F44-AC49, F44-AC60, F53-AC22: Given a phone and a gathering of five, When 
   // One slide further: as wide as the screen but for 74px, and 16px to the next.
   const one = 390 - 74 + 16
   await expect.poll(place, POLL).toBe(one)
-  await expect.poll(() => asked.size, POLL).toBe(5)
+  await expect
+    .poll(read, POLL)
+    .toEqual([...new Set([...first, ...(await covers(0, 3))])].sort())
   expect(await page.evaluate(() => [scrollX, scrollY])).toEqual([0, 0])
   // The row is over the name under it, which is pressed through it.
   const name = page.locator('.poster-name > a').nth(1)
@@ -935,6 +958,25 @@ test('F44-AC49, F44-AC60, F53-AC22: Given a phone and a gathering of five, When 
   await page.goBack()
   await page.locator('.poster').first().waitFor()
   await expect.poll(place, POLL).toBe(one)
+
+  // The keyboard brings all of a slide, of which only the edge was seen.
+  const box = (slide: number) =>
+    row
+      .locator('.slide')
+      .nth(slide)
+      .evaluate((link) => {
+        const { left, right } = link.getBoundingClientRect()
+        return [left, right].map(Math.round)
+      })
+  await row.locator('.slide').nth(1).focus()
+  await page.keyboard.press('Tab')
+  await expect.poll(() => box(2), POLL).toEqual([18, 390 - 56])
+  // The last one ends where the heading does, also while its disc reaches on.
+  for (let n = 3; n < 5; n += 1) await page.keyboard.press('Tab')
+  await expect.poll(() => box(4), POLL).toEqual([56, 390 - 18])
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+  await row.locator('.slide[data-looked]').last().waitFor()
+  await expect.poll(() => box(4), POLL).toEqual([56, 390 - 18])
   await context.close()
 })
 

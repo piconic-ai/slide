@@ -502,5 +502,9 @@ export const posterStyle = html`<style>
       width: min(100% - ${SLIDE_ROW.next}px, ${SLIDE_ROW.most}px);
       scroll-snap-align: start;
     }
+    /* It ends where the names do, whether or not its disc reaches on. */
+    .slide-row > :last-child {
+      scroll-snap-align: end;
+    }
   }
 </style>`
