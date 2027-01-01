@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
+import { afterAll, beforeEach, expect, test } from 'vitest'
 import server from '../../src/app/routes'
 import { accessTeam, AUDIENCE, TEAM } from '../../src/operator/test-support'
 import { getPlatformProxy } from '../../src/test-platform'
@@ -7,6 +7,7 @@ import settings from '../cloudflare.config'
 import { buildSample } from '../sample/build'
 import { AUTHOR } from '../sample/people'
 import type { Sample } from '../sample/sample'
+import { SLIDES } from '../sample/slides'
 import { AS_AUTHOR, AS_READER, previewSite } from './site-routes'
 
 const ORIGIN = 'https://preview.slide.community'
@@ -23,13 +24,8 @@ const env = {
 const { DB, UPLOADS } = env
 const sample = buildSample(ORIGIN, Date.now())
 
-let pass = ''
-let keys: Awaited<ReturnType<typeof accessTeam>>['keys']
-beforeAll(async () => {
-  const team = await accessTeam()
-  keys = team.keys
-  pass = await team.sign()
-})
+const { keys, sign } = await accessTeam()
+const pass = await sign()
 afterAll(() => platform.dispose())
 
 const tables = async () =>
@@ -57,7 +53,6 @@ function visitor(of: Sample = sample, bound: Env = env) {
         redirect: 'manual',
         headers: {
           'Cf-Access-Jwt-Assertion': pass,
-          'Sec-Fetch-Mode': 'navigate',
           Accept: 'text/html',
           Cookie: [...jar]
             .map(([name, value]) => `${name}=${value}`)
@@ -80,6 +75,11 @@ function visitor(of: Sample = sample, bound: Env = env) {
 test.each([
   ['no pass', { 'Cf-Access-Jwt-Assertion': '' }, {}],
   ['a pass that nobody signed', { 'Cf-Access-Jwt-Assertion': 'a.b.c' }, {}],
+  [
+    'a pass for another application',
+    { 'Cf-Access-Jwt-Assertion': await sign({ aud: 'b'.repeat(64) }) },
+    {},
+  ],
   ['no application of Access in the settings', {}, { ACCESS_AUD: '' }],
 ])(
   'PRV-AC3: Given %s, When a page is opened, Then there is nothing, and nothing is made',
@@ -113,6 +113,10 @@ test('PRV-AC3: Given a person whom Access let through, When pages and slides are
   })
   expect(content.status).toBe(200)
   expect(content.headers.get('X-Robots-Tag')).toBe('noindex, nofollow')
+  // By this the deploy knows that the new build answers (preview-site/checks.mjs).
+  expect(content.headers.get('X-Preview-Site')).toBe(
+    new Date(sample.madeAt).toISOString(),
+  )
   expect(await content.text()).toContain('1 枚目を、声に出して読む')
 })
 
@@ -164,7 +168,7 @@ test.each([
 test('PRV-AC6: Given a place where people have worked, When a later version answers, Then it is as the sample is, and a version before leaves it so', async () => {
   const first = visitor()
   await first.open('/my/slides')
-  await UPLOADS.put('left/behind', 'x')
+  const left = await UPLOADS.put('left/behind', 'x')
   await DB.batch([
     DB.prepare('DELETE FROM sticky_notes'),
     DB.prepare('CREATE TABLE of_another_branch (id TEXT)'),
@@ -173,13 +177,17 @@ test('PRV-AC6: Given a place where people have worked, When a later version answ
     "SELECT value FROM preview_site WHERE name = 'secret'",
   ).first('value')
 
-  const later = visitor({ ...sample, madeAt: sample.madeAt + 1 })
+  const later = visitor({ ...sample, madeAt: left!.uploaded.getTime() + 1 })
   // A page that was open goes on with the cookies of the version before, whose session is
   // gone, and asks for the next page by itself.
   for (const [name, value] of first.jar) later.jar.set(name, value)
-  const response = await later.open('/my/activity', {
-    'Sec-Fetch-Mode': 'cors',
-  })
+  // The pictures on it ask before any page does, and are no visit.
+  const face = await later.open('/avatars/910002', { Accept: 'image/*' })
+  expect(face.status).toBe(200)
+  expect(
+    await DB.prepare('SELECT count(*) AS n FROM auth_session').first('n'),
+  ).toBe(0)
+  const response = await later.open('/my/activity')
   expect(response.status).toBe(200)
   expect(await response.text()).toContain('踏切の待ち時間を、測りつづけた話')
   expect(await tables()).not.toContain('of_another_branch')
@@ -196,4 +204,57 @@ test('PRV-AC6: Given a place where people have worked, When a later version answ
       "SELECT value FROM preview_site WHERE name = 'secret'",
     ).first('value'),
   ).toBe(secret)
+})
+
+test('PRV-AC6: Given an empty place, When many ask at once, Then each is answered from the one sample', async () => {
+  const responses = await Promise.all(
+    Array.from({ length: 4 }, () => visitor().open('/@yuzu')),
+  )
+  expect(responses.map(({ status }) => status)).toEqual([200, 200, 200, 200])
+  expect(await DB.prepare('SELECT count(*) AS n FROM decks').first('n')).toBe(
+    SLIDES.length,
+  )
+})
+
+test('PRV-AC6: Given a version that is slow to fill the place, When a later one gets there first, Then the later sample is the one that stays', async () => {
+  const [slow, late] = [
+    Promise.withResolvers<void>(),
+    Promise.withResolvers<void>(),
+  ]
+  const bucket = {
+    list: UPLOADS.list.bind(UPLOADS),
+    delete: UPLOADS.delete.bind(UPLOADS),
+    put: async (...file: Parameters<R2Bucket['put']>) => {
+      slow.resolve()
+      await late.promise
+      return UPLOADS.put(...file)
+    },
+  }
+  const first = visitor(sample, { ...env, UPLOADS: bucket } as unknown as Env)
+  const answered = first.open('/my/slides')
+  await slow.promise
+  const later = { ...sample, madeAt: sample.madeAt + 1 }
+  await visitor(later).open('/')
+  await DB.prepare('DELETE FROM sticky_notes').run()
+  late.resolve()
+
+  expect((await answered).status).toBe(200)
+  const notes = 'SELECT count(*) AS n FROM sticky_notes'
+  expect(await DB.prepare(notes).first('n')).toBe(0)
+  expect(
+    await DB.prepare(
+      "SELECT value FROM preview_site WHERE name = 'made_at'",
+    ).first('value'),
+  ).toBe(String(later.madeAt))
+})
+
+test('PRV-AC6: Given an empty place, When a host of the slides is asked for a version that is not there, Then it is missing and the sample is in place', async () => {
+  const response = await visitor().open(
+    'https://d-00000000-0000-4000-8000-000000000000-preview.slideusercontent.com/',
+    { 'Cf-Access-Jwt-Assertion': '' },
+  )
+  expect(response.status).toBe(404)
+  expect(await DB.prepare('SELECT count(*) AS n FROM decks').first('n')).toBe(
+    SLIDES.length,
+  )
 })

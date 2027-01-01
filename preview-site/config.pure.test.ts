@@ -1,48 +1,16 @@
 import { expect, test } from 'vitest'
-import { variablesOf, type ResolvedWorker } from '../src/worker-config'
+import type { ResolvedWorker } from '../src/worker-config'
 import service, { application } from '../cloudflare.config'
+// @ts-expect-error -- a plain ES module without type declarations
+import { notApart as readApart } from './apart.mjs'
 import settings from './cloudflare.config'
 
+const notApart: (a: ResolvedWorker, b: ResolvedWorker) => string[] = readApart
 const production = application.worker as unknown as ResolvedWorker
 const preview = settings.worker as unknown as ResolvedWorker
 
-/** Bindings that hold nothing and count nothing: two Workers may have the same. */
-const HOLDS_NOTHING = ['assets', 'browser', 'images', 'ai', 'version-metadata']
-
-/** What names a store or a counter, of a kind of binding; another kind has to be thought of first. */
-function identityOf(binding: ResolvedWorker['env'][string]) {
-  const fields = binding as Record<string, unknown>
-  switch (binding.type) {
-    case 'd1':
-      return [fields.name, fields.id]
-    case 'r2':
-      return [fields.name]
-    case 'rate-limit':
-      return [fields.namespace]
-    default:
-      return null
-  }
-}
-
-test('PRV-AC2: Given the settings of the preview site, When its stores and counters are read, Then not one is production’s', () => {
-  const productions = Object.values(production.env).flatMap(
-    (binding) => identityOf(binding) ?? [],
-  )
-  const kinds = new Set<string>()
-  for (const [name, binding] of Object.entries(preview.env)) {
-    if (['text', 'json', ...HOLDS_NOTHING].includes(binding.type)) continue
-    const identity = identityOf(binding)
-    expect(identity, `${name} is of a kind this test knows`).not.toBeNull()
-    for (const part of identity!) expect(productions).not.toContain(part)
-    kinds.add(binding.type)
-  }
-  expect([...kinds].toSorted()).toEqual(['d1', 'r2', 'rate-limit'])
-  // Counts of use go to one dataset of the account.
-  expect(preview.env).not.toHaveProperty('ANALYTICS')
-})
-
-test('PRV-AC2: Given the settings of the preview site, When its name, hosts and triggers are read, Then production’s are not among them and nothing runs by the clock', () => {
-  expect(preview.name).toBe('slide-preview')
+test('PRV-AC2: Given the settings of the preview site, When they are compared with production’s, Then nothing is shared', () => {
+  expect(notApart(production, preview)).toEqual([])
   expect(preview.domains).toEqual(['preview.slide.community'])
   expect(preview.triggers).toEqual([
     {
@@ -51,22 +19,59 @@ test('PRV-AC2: Given the settings of the preview site, When its name, hosts and 
       zone: 'slideusercontent.com',
     },
   ])
-  // Cloudflare Access stands before the one host only.
-  expect([preview.workersDev, preview.previewUrls]).toEqual([false, false])
-  const variables = variablesOf(preview)
-  expect(variables.ACCESS_AUD).not.toBe(variablesOf(production).ACCESS_AUD)
-  const words = JSON.stringify(variables)
-    .replaceAll('https://preview.slide.community', '')
-    .replaceAll('https://*-preview.slideusercontent.com', '')
-  expect(words).not.toMatch(/slide\.community|slideusercontent/)
 })
+
+const withEnv = (env: Record<string, unknown>) =>
+  ({ ...preview, env: { ...preview.env, ...env } }) as ResolvedWorker
+
+const spoiled: readonly (readonly [string, unknown])[] = [
+  ...['DB', 'UPLOADS', 'ANALYTICS', 'AUTH_RATE_LIMITER', 'ACCESS_AUD'].map(
+    (name) => [name, withEnv({ [name]: production.env[name] })] as const,
+  ),
+  ...['PUBLIC_ORIGIN', 'CONTENT_ORIGIN', 'TRANSLATION_AI_GATEWAY'].map(
+    (name) => [name, withEnv({ [name]: production.env[name] })] as const,
+  ),
+  [
+    'a store under production’s name',
+    withEnv({ DB: { type: 'd1', name: 'slide', id: 'another' } }),
+  ],
+  [
+    'a word that names a host of production',
+    withEnv({
+      NEW: { type: 'json', value: { to: 'https://slide.community' } },
+    }),
+  ],
+  [
+    'a kind of binding with no rule',
+    withEnv({ JOBS: { type: 'queue', name: 'slide-preview-jobs' } }),
+  ],
+  [
+    'no application of Access',
+    withEnv({ ACCESS_AUD: { type: 'text', value: '' } }),
+  ],
+  ['production’s name', { ...preview, name: 'slide' }],
+  ['production’s domain', { ...preview, domains: production.domains }],
+  ['production’s routes', { ...preview, triggers: production.triggers }],
+  [
+    'a clock',
+    { ...preview, triggers: [{ type: 'scheduled', schedule: '* * * * *' }] },
+  ],
+  ['a host of workers.dev', { ...preview, workersDev: true }],
+  ['hosts of its versions', { ...preview, previewUrls: undefined }],
+]
+
+test.each(spoiled)(
+  'PRV-AC2: Given the preview site had %s, When the settings are compared, Then that is told',
+  (_, worker) => {
+    expect(notApart(production, worker as ResolvedWorker)).not.toEqual([])
+  },
+)
 
 test('PRV-AC2: Given the settings of production, When each of its modes is read, Then none is the preview site', () => {
   for (const mode of ['production', 'service-assets', 'preview']) {
     const { worker } = (
       service as unknown as (context: unknown) => typeof application
     )({ mode })
-    expect(worker.name).not.toBe(preview.name)
     expect(JSON.stringify(worker)).not.toContain('slide-preview')
   }
 })

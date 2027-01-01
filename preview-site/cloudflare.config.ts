@@ -7,11 +7,11 @@ import { application } from '../cloudflare.config.ts'
 
 const HOST = 'preview.slide.community'
 
-// The ID of the database, written here once the database is made.
-const DATABASE_ID = '00000000-0000-0000-0000-000000000000'
-// The audience tag of the application of Cloudflare Access that guards HOST, which is
-// declared in the infrastructure repository. While it is empty, the site lets nobody in.
-const ACCESS_AUD = ''
+const DATABASE_ID = '3e9838a5-1aba-4368-911c-21586edcda8e'
+// The audience tag of the application of Cloudflare Access that guards HOST. Who may pass
+// is its policy, not anything here. Without a tag the site lets nobody in.
+const ACCESS_AUD =
+  '15c73b182d1b2d759540060fafd0faea33eb1fd68c491373ed17fe0c72160b99'
 
 const {
   // No counts of use, no copies of the files, no pages of the operator, and no spending

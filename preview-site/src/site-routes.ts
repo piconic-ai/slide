@@ -25,6 +25,8 @@ type App = {
 export const AS_READER = '/_as/reader'
 /** And as the author of the sample again. */
 export const AS_AUTHOR = '/_as/author'
+/** When the build that answers was made. Production's Worker sends no such header. */
+const BUILD_HEADER = 'X-Preview-Site'
 /** Who the place is shown to: the sample its author is signed in to, or `reader`. */
 const AS_COOKIE = '__Host-slide_preview_as'
 
@@ -95,7 +97,10 @@ export function previewSite(
   ): Promise<Response> {
     const url = new URL(request.url)
     const host = routeOfHost(contentBaseOf(bound), bound.PUBLIC_ORIGIN, url)
-    if (host.kind !== 'management') return app.fetch(request, bound, ctx)
+    if (host.kind !== 'management') {
+      secret ??= await standReady(bound, sample)
+      return app.fetch(request, bound, ctx)
+    }
     const now = Date.now()
     if (!(await passedAccess(request, bound, keysOf, now)))
       return new Response('Not found', { status: 404 })
@@ -111,14 +116,14 @@ export function previewSite(
       return turnTo([cookieOf(`${AS_COOKIE}=`, 0)])
 
     const as = parseCookies(request.headers.get('Cookie') ?? '')[AS_COOKIE]
-    const opensPage = request.headers.get('Sec-Fetch-Mode') === 'navigate'
-    const isSettled =
-      as === undefined
-        ? !opensPage
-        : as === 'reader' || as === String(sample.madeAt)
-    if (isSettled) return app.fetch(request, env, ctx)
-    // The first page of a visit, or whatever a page that was open asks for once a new
-    // sample is in place: the session it knows went with the sample before.
+    // A browser asks for a page so, and the router of a page that is open does too.
+    const asksForPage = (request.headers.get('Accept') ?? '').includes(
+      'text/html',
+    )
+    if (!asksForPage || as === 'reader' || as === String(sample.madeAt))
+      return app.fetch(request, env, ctx)
+    // The first page of a visit, or the next one of a visit to the sample before, whose
+    // session went with it.
     const visit = await signedIn(request, env, now)
     const response = await app.fetch(visit.request, env, ctx)
     const kept = new Response(response.body, response)
@@ -132,6 +137,7 @@ export function previewSite(
       const response = await answer(request, env, ctx)
       const unlisted = new Response(response.body, response)
       unlisted.headers.set('X-Robots-Tag', 'noindex, nofollow')
+      unlisted.headers.set(BUILD_HEADER, new Date(sample.madeAt).toISOString())
       return unlisted
     },
   }
