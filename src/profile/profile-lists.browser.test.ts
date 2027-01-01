@@ -54,7 +54,7 @@ test.each([
   [375, false],
   [1280, true],
 ] as const)(
-  'F24-AC22, F30-AC34, F31-AC9: Given a visitor at %ipx with JavaScript %s, when they follow profile tabs from citations to communities, then both lists work and show the correct author and administrator',
+  'F24-AC22, F30-AC34, F31-AC9, F03-AC302: Given a visitor at %ipx with JavaScript %s, when they follow profile tabs from citations to communities, then both lists work and show the correct author and administrator',
   async (width, javaScriptEnabled) => {
     const page = await browser.newPage({
       javaScriptEnabled,
@@ -89,12 +89,17 @@ test.each([
       expect(
         await citation.getByRole('link', { name: '@bob' }).getAttribute('href'),
       ).toBe('/@bob')
-      expect(
-        await citation
-          .getByRole('link', { name: 'Reply' })
-          .last()
-          .getAttribute('href'),
-      ).toBe('/@bob/reply')
+      // Its cover, and not the title under that once more.
+      const reply = citation.getByRole('link', { name: 'Reply' })
+      expect(await reply.count()).toBe(1)
+      expect(await reply.getAttribute('href')).toBe('/@bob/reply')
+      const [cover, face] = await Promise.all(
+        ['.deck-cover', '.cover-author'].map((part) =>
+          citation.locator(part).boundingBox(),
+        ),
+      )
+      expect(Math.abs(face!.x + face!.width / 2 - cover!.x)).toBeLessThan(1)
+      expect(Math.abs(face!.y + face!.height / 2 - cover!.y)).toBeLessThan(1)
       expect(await citation.locator('.citation-line').textContent()).toContain(
         'Cites this person’s “Keynote”',
       )

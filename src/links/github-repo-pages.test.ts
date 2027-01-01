@@ -95,7 +95,7 @@ test('F30-AC90: Given an issue on a held repository, When the viewer opens, Then
   expect((await open(linkPagePath(issue))).status).toBe(404)
 })
 
-test('F45-AC4: F44-AC37: Given a held repository on two slides of one author, When the top page opens, Then they are the poster of its page', async () => {
+test('F45-AC4: F44-AC62: Given a held repository on two slides of one author, When the top page opens, Then they are the poster of its page', async () => {
   await add()
   await seedPublic(db, 'again', 200, 'Again')
   await seedTalkLink(db, { deckId: 'again', url: repo, kind: 'other' })

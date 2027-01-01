@@ -47,9 +47,15 @@ export const FACE_SHOWN = {
 /** `sizes` for a face shown `shown` pixels wide. */
 export const faceSizes = (shown: number) => `${shown}px`
 
-/** What an image of a face is read from, where it is shown `shown` pixels wide. */
-export const faceSources = (path: string, shown: number) => ({
+/**
+ * What an image of a face is read from, where it is shown `shown` pixels wide, and
+ * `onPhones` where the screen is 760px wide or less.
+ */
+export const faceSources = (path: string, shown: number, onPhones = shown) => ({
   src: path,
   srcset: faceSrcset(path),
-  sizes: faceSizes(shown),
+  sizes:
+    onPhones === shown
+      ? faceSizes(shown)
+      : `(max-width: 760px) ${faceSizes(onPhones)}, ${faceSizes(shown)}`,
 })

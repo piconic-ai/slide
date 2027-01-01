@@ -89,7 +89,7 @@ function loaded(image: HTMLImageElement) {
 }
 
 /**
- * Whether a cover has not come to rest: its slide comes forward with it first
+ * Whether a cover is still on its way, or coming over the sheet that waited for it
  * (src/site/cover-wait.css). Nobody says so where that script is not there.
  */
 const isComing = ({ parentElement: holder }: HTMLImageElement) =>
@@ -173,7 +173,7 @@ export function watchTranslatedImages(
 
 /**
  * Lays the cover in the reader's language over each cover in a part of the page, once
- * it is there. It is asked for as a reader comes near, a few at a time (F50-AC255).
+ * it is there. It is asked for as a reader comes near, a few at a time (F50-AC322).
  */
 function layTranslatedImages(
   root: Element,
@@ -320,9 +320,12 @@ function layTranslatedImages(
     const state = states.get(original)
     if (state && !(state.kind === 'pending' && state.phase === 'waiting'))
       return
-    const { top, bottom } = original.getBoundingClientRect()
-    const gap = imageDistance(top, bottom, window.innerHeight)
-    if (gap === null) return
+    const { top, bottom, left, right } = original.getBoundingClientRect()
+    const down = imageDistance(top, bottom, window.innerHeight)
+    // In a row that moves sideways (F44-AC60).
+    const aside = imageDistance(left, right, window.innerWidth)
+    if (down === null || aside === null) return
+    const gap = Math.max(down, aside)
     if (state)
       return { kind: 'decode', slot: state, url: state.url, distance: gap }
     const src = original.getAttribute('src') ?? ''

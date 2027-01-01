@@ -117,11 +117,16 @@ test('F24-AC3: Given a public deck linking to two pages of a deck, When the deck
   expect(await citingTalk()).toEqual({
     decks: [
       {
+        deckId: 'reply',
         handle: 'reader',
+        authorName: null,
+        avatarUrl: expect.stringMatching(/^\/avatars\//),
         slug: 'reply',
         title: 'Reply',
         deploymentId: reply,
         coverPath: 'og.png',
+        firstEventId: null,
+        colours: null,
         at: 2,
       },
     ],
@@ -138,11 +143,16 @@ test('F24-AC3: Given a public deck linking to several pages of a deck and to the
     await readCites(db, { deckId: 'reply', deploymentId: reply }, null),
   ).toEqual([
     {
+      deckId: 'talk',
       handle: 'owner',
+      authorName: null,
+      avatarUrl: expect.stringMatching(/^\/avatars\//),
       slug: 'talk',
       title: 'Talk',
       deploymentId: talk,
       coverPath: null,
+      firstEventId: null,
+      colours: null,
       at: 1,
     },
   ])

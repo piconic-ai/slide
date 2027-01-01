@@ -189,7 +189,7 @@ test('F48-AC105 F48-AC137 F48-AC14 F48-AC15 F48-AC28 F48-AC93 Given a listed sou
     title: 'Author title',
     href: author,
     cover: null,
-    under: { name: 'writer', href: '/@writer' },
+    under: { name: '@writer', href: '/@writer' },
   }
   expect(await looks()).toMatchObject([{ kind: 'open', slide: claimed }])
   // As in every other list: the name and the colors that its author chose.

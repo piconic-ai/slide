@@ -279,16 +279,55 @@ function takeBack() {
   }
 }
 
+const AUTHOR_FACE = '.author-face'
+const AUTHOR_NAME = '.author-link > :last-child'
+
 /** Where the cover of a slide is in the list, for what stands on its page. */
 type AtCover = Readonly<{
   /** What puts the slide where its cover is. */
   slide: string
   /** How much of its discs looks out from behind the cover. */
   discs: number
+  /**
+   * What puts the face of the author, and their name, where the list has them; null
+   * where it has none.
+   */
+  face: string | null
+  name: string | null
 }>
 
+/** Where the first line of a text stands, whatever the room that it has. */
+function firstLine(text: Element | null | undefined) {
+  if (!text) return undefined
+  const letters = document.createRange()
+  letters.selectNodeContents(text)
+  return letters.getClientRects()[0]
+}
+
+/** Where the face on the cover is, and the name beside it, as large on both. */
+function atAuthor({ link, over }: Opening): Pick<AtCover, 'face' | 'name'> {
+  const face = link.querySelector('.cover-author')
+  const [from, to] = [face, over.querySelector(AUTHOR_FACE)].map((each) =>
+    each?.getBoundingClientRect(),
+  )
+  if (!from?.width || !to?.width) return { face: null, name: null }
+  const [listed, shown] = [
+    link.querySelector('.cover-name') ??
+      link.previousElementSibling?.querySelector('.slide-by'),
+    over.querySelector(AUTHOR_NAME),
+  ].map(firstLine)
+  return {
+    face: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})`,
+    name:
+      listed && shown
+        ? `translate(${listed.left - shown.left}px, ${listed.top - shown.top}px)`
+        : null,
+  }
+}
+
 /** Where the cover is now; null if it is gone. */
-function atCover({ link, face, stage, over }: Opening): AtCover | null {
+function atCover(opening: Opening): AtCover | null {
+  const { link, face, stage, over } = opening
   const cover = face.getBoundingClientRect()
   const slide = stage.getBoundingClientRect()
   if (cover.width === 0 || slide.width === 0) return null
@@ -298,6 +337,7 @@ function atCover({ link, face, stage, over }: Opening): AtCover | null {
   return {
     slide: `translate(${cover.left - slide.left}px, ${cover.top - slide.top}px) scale(${wide}, ${cover.height / slide.height})`,
     discs: (parseFloat(out.width) * parseFloat(out.scale)) / (disc * wide) || 0,
+    ...atAuthor(opening),
   }
 }
 
@@ -306,11 +346,25 @@ type Move = readonly [string, Keyframe[], KeyframeAnimationOptions]
 const PLAIN = '.opening-veil, .site-header'
 /** The slide, over all that stands around it, and its discs, under that. */
 const SLIDE = '.stage, .opening-discs'
-/** What stands around the slide. */
-const WORDS = '.viewer-author, .viewer-nav, .viewer-note, .slide-words'
+/** What stands around the slide, but for what comes with it. */
+const WORDS =
+  '.author-event, .viewer-actions, .viewer-nav, .viewer-note, .slide-words'
+
+/** From where the list has it, or else out of nothing. */
+const comes = (selector: string, from: string | null): Move =>
+  from === null
+    ? [selector, [{ opacity: 0 }, { opacity: 1 }], { duration: VEIL_MS }]
+    : [selector, [{ transform: from }, { transform: 'none' }], SET]
+const goes = (selector: string, to: string | null): Move =>
+  to === null
+    ? [selector, [{ opacity: 1 }, { opacity: 0 }], { duration: VEIL_MS }]
+    : [selector, [{ transform: 'none' }, { transform: to }], SET]
 
 const forth = (from: AtCover): Move[] => [
-  [SLIDE, [{ transform: from.slide }, { transform: 'none' }], SET],
+  comes(SLIDE, from.slide),
+  // The author goes along on the corner of the slide (F53-AC23).
+  comes(AUTHOR_FACE, from.face),
+  comes(AUTHOR_NAME, from.name),
   [
     '.opening-disc',
     POP.map((part) => ({
@@ -319,21 +373,19 @@ const forth = (from: AtCover): Move[] => [
     { duration: POP_MS },
   ],
   // All that is known of it is there with the slide (F53-AC21).
-  [
-    `${PLAIN}, ${WORDS}`,
-    [{ opacity: 0 }, { opacity: 1 }],
-    { duration: VEIL_MS },
-  ],
+  comes(`${PLAIN}, ${WORDS}`, null),
 ]
 
 const back = (to: AtCover): Move[] => [
-  [SLIDE, [{ transform: 'none' }, { transform: to.slide }], SET],
+  goes(SLIDE, to.slide),
+  goes(AUTHOR_FACE, to.face),
+  goes(AUTHOR_NAME, to.name),
   [
     '.opening-disc',
     [{ transform: 'none' }, { transform: `scale(${to.discs})` }],
     { duration: 180, easing: 'ease-out' },
   ],
-  [WORDS, [{ opacity: 1 }, { opacity: 0 }], { duration: VEIL_MS }],
+  goes(WORDS, null),
   // The list comes back while the cover still moves over it.
   [
     PLAIN,
@@ -362,6 +414,12 @@ function learnLetters(link: HTMLAnchorElement) {
   void document.fonts.load(`800 20px ${face}`, translated ?? link.textContent)
   void document.fonts.load(`700 20px ${face}`, speaker)
 }
+
+/** The link that a press goes by: the title under a cover leads on as that cover does. */
+const leading = (link: HTMLAnchorElement | null | undefined) =>
+  (link?.matches('.citation-title') &&
+    link.closest('li')?.querySelector<HTMLAnchorElement>('a.slide')) ||
+  link
 
 /** Whether a press asks for the page of the link here, and for nothing else. */
 const follows = (event: MouseEvent, link: HTMLAnchorElement) =>
@@ -455,7 +513,7 @@ export function mountOpenSlides() {
       if (performance.now() - opening.since > PATIENCE_MS) giveUp()
       return
     }
-    const link = target?.closest<HTMLAnchorElement>('a[href]')
+    const link = leading(target?.closest<HTMLAnchorElement>('a[href]'))
     if (!link || link === passing || !follows(event, link)) return
     // As Enter does when it is held down.
     const again = link === opening?.link && opening.way !== 'back'

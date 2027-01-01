@@ -24,9 +24,13 @@ function cardAt(top: number, index: number) {
     extra,
     connected: true,
     dataset: { translationHandle: 'alice', translationSlug: String(index) },
-    querySelector: (selector: string) => ({
-      childNodes: [extra, selector === '.deck-name' ? name : cover],
-    }),
+    querySelector: (selector: string) =>
+      // The link of its cover, whose label another test looks at.
+      selector === 'a.slide'
+        ? null
+        : {
+            childNodes: [extra, selector === '.citation-title' ? name : cover],
+          },
     getBoundingClientRect() {
       return { top: this.top, bottom: this.top + 100 }
     },

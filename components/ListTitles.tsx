@@ -25,12 +25,7 @@ export function ListTitles(props: {
       : next
     if (!page || !grid) return
     const timeline = grid.matches(LIST_PANEL)
-    if (
-      !timeline &&
-      !grid.matches('.deck-grid, .citation-list') &&
-      !grid.querySelector('.deck-card a.card-cover.compact-slide')
-    )
-      return
+    if (!timeline && !grid.matches('.citation-list')) return
     stop = watchListTitleTranslation(grid, {
       page,
       mode: timeline ? 'timeline' : 'list',

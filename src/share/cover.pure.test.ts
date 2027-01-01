@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { coverUrl, previewImageUrl, shownCoverUrl } from './cover'
+import { coverUrl, previewImageUrl } from './cover'
 
 const ID = '7ae11c67-633f-4f21-b2b1-80af84107428'
 const base = new URL('https://content.example')
@@ -44,15 +44,4 @@ test.each([
 
 test('F05-AC9: Given a deck that names its own cover, When the image for page 201 is chosen, Then it is that cover', () => {
   expect(previewImageUrl(base, ownCover, 201)).toBe(OWN_COVER_URL)
-})
-
-test("F50-AC317: Given a cover that is kept in English, one that is not and a picture of the author's own, When a reader in English is shown them, Then only the first is in English", () => {
-  const kept = { language: 'en', covers: new Set([ID]) } as const
-  expect(shownCoverUrl(base, ID, null, kept)).toBe(`/covers/en/${ID}.jpg`)
-  for (const [path, covers] of [
-    [null, { ...kept, covers: new Set<string>() }],
-    [null, undefined],
-    ['og.png', kept],
-  ] as const)
-    expect(shownCoverUrl(base, ID, path, covers)).toBe(coverUrl(base, ID, path))
 })

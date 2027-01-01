@@ -35,10 +35,6 @@ test('F44-AC52: Given the cover of a slide a community listed, When an image is 
       '/covers/small/480/external-talk/12 480w, /covers/small/960/external-talk/12 960w',
     sizes: '50vw',
   })
-  // Never shown wider than the small one is for: there is nothing to choose.
-  expect(smallCoverSources(cover, null)).toEqual({
-    src: '/covers/small/480/external-talk/12',
-  })
 })
 
 test.each([

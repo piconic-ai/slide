@@ -99,8 +99,9 @@ async function covers(path: string, lang: 'ja' | 'en') {
   return (faces ?? [])
     .map((face) => {
       const name = /class="deck-cover-name"[^>]*>([^<]*)</.exec(face)?.[1]
-      const whole = /\bsrc="\/covers\/(?:(\w+)\/)?[\da-f-]{36}\.jpg"/
-      const cover = whole.exec(face)
+      const small =
+        /\bsrc="\/covers\/small\/480\/(?:(\w+)\/)?[\da-f-]{36}\.webp"/
+      const cover = small.exec(face)
       expect(cover, face).not.toBeNull()
       return [name, cover![1]]
     })

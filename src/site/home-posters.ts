@@ -35,7 +35,7 @@ export type Gathering = GatheringAfter &
 export const byNewest = (a: GatheringAfter, b: GatheringAfter) =>
   b.at - a.at || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
 
-/** A poster is the name of a gathering and the covers of its slides (F44-AC37). */
+/** A poster is the name of a gathering and the covers of its slides (F44-AC62). */
 export type Poster = Readonly<{
   title: string
   /** What it is called itself, where its reader is shown another name (F50-AC308). */

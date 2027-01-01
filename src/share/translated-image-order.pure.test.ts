@@ -24,7 +24,7 @@ test.each([
   [[below, above], 2, []],
   [[below, above], 3, []],
 ] as const)(
-  'F50-AC255: Given candidates %j, When %i slots are busy, Then only the nearest distinct operations start in stable order',
+  'F50-AC322: Given candidates %j, When %i slots are busy, Then only the nearest distinct operations start in stable order',
   (items, active, expected) => {
     expect(nextImages(Object.freeze([...items]), active)).toEqual(expected)
   },

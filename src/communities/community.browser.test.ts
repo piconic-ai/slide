@@ -365,7 +365,7 @@ test.each([
   // In a list of the new look the face is white all the time (F45-AC53).
   ['/link/connpass.com/event/1', 4, 'rgb(255, 255, 255)', 'rgb(255, 255, 255)'],
 ] as const)(
-  'F46-AC49, F46-AC60, F03-AC292: Given external covers on %s, When their image is pending, fails or loads, Then the name shows only without an image, and the mark of the service only while it is awaited',
+  'F46-AC49, F46-AC60, F03-AC303: Given external covers on %s, When their image is pending, fails or loads, Then the name shows only without an image, and a pale sheet only while it is awaited',
   async (path, listed, waiting, rest) => {
     let asked = 0
     const picture = {
@@ -395,44 +395,42 @@ test.each([
     expect(await link(pending).locator('.deck-cover-name').isVisible()).toBe(
       false,
     )
-    // F46-AC60: the mark of the service beats there, not the black stage.
+    // F46-AC60: a pale sheet breathes there, not the black stage.
     const face = link(pending).locator('.deck-cover')
     await expect
       .poll(() =>
         face.evaluate((el) => {
-          const mark = getComputedStyle(el, '::before')
+          const sheet = getComputedStyle(el, '::before')
           return {
             background: getComputedStyle(el).backgroundColor,
-            mark: mark.opacity,
-            beats: mark.animationName.includes('cover-beats'),
+            isSeen: Number(sheet.opacity) > 0,
+            breathes: sheet.animationName,
+            isWhole: sheet.width === getComputedStyle(el).width,
           }
         }),
       )
-      .toEqual({ background: waiting, mark: '1', beats: true })
-    // F03-AC292: its cover comes, and the slide comes forward out of the mark.
+      .toEqual({
+        background: waiting,
+        isSeen: true,
+        breathes: 'cover-breathes',
+        isWhole: true,
+      })
+    // F03-AC303: its cover comes over the sheet, as large as it is in the end.
     const seen = pending.waitForFunction(() => {
-      const face = document.querySelector('.deck-cover[data-landing]')
+      const face = document.querySelector('.deck-cover[data-coming]')
       const image = face?.querySelector('img[data-cover]')
       if (!face || !image) return null
-      const slide = face.closest('.slide')!
+      const { width, height } = image.getBoundingClientRect()
+      const place = face.getBoundingClientRect()
       return {
-        moves: getComputedStyle(image).animationName,
-        mark: getComputedStyle(face, '::before').animationName,
-        coloured:
-          getComputedStyle(face, '::before').getPropertyValue(
-            '--mark-colour',
-          ) === getComputedStyle(slide).getPropertyValue('--slide-colour'),
-        small:
-          image.getBoundingClientRect().width <
-          face.getBoundingClientRect().width,
+        comes: getComputedStyle(image).animationName,
+        isWhole: width === place.width && height === place.height,
       }
     })
     await answer()
     expect(await (await seen).jsonValue()).toEqual({
-      moves: 'cover-lands',
-      mark: 'cover-lands',
-      coloured: true,
-      small: true,
+      comes: 'cover-comes',
+      isWhole: true,
     })
     await link(pending).locator('.deck-cover[data-loaded]').waitFor()
     await pending.close()

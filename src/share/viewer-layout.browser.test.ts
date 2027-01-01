@@ -252,7 +252,7 @@ const article = (page: Page) => page.locator('[data-viewer-article]')
 const cites = (page: Page) => page.locator('[data-reader-lists="cited-by"]')
 const approachLists = async (page: Page) => {
   await page.locator('.viewer-lists-anchor').scrollIntoViewIfNeeded()
-  await cites(page).locator('.card-title').first().waitFor()
+  await cites(page).locator('.citation-title').first().waitFor()
 }
 const pageRow = (page: Page) => page.locator('.viewer-nav')
 /** The "+" on the face of the author. */
@@ -775,7 +775,7 @@ test('F48-AC150, F48-AC151: Given screens of several sizes, When the viewer open
   await close(page)
 }, 30_000)
 
-test('F03-AC273, F03-AC239: Given slides with all that can stand under them, When the viewer is wide and when it is narrow, Then the words are one column from the left edge of the slides, in one order, and the lists come last', async () => {
+test('F03-AC273, F03-AC239, F03-AC302: Given slides with all that can stand under them, When the viewer is wide and when it is narrow, Then the words are one column from the left edge of the slides, in one order, and the lists come last, where each author stands on the corner of their slide', async () => {
   const page = await openViewer('/@owner/talk')
   await approachLists(page)
   for (const width of [1280, 700]) {
@@ -794,6 +794,19 @@ test('F03-AC273, F03-AC239: Given slides with all that can stand under them, Whe
     }
     for (const part of words(page).slice(0, -1))
       expect((await box(part)).width).toBeLessThan(721)
+
+    const card = cites(page).locator('.citation-row').first()
+    const [cover, face, name, title] = await Promise.all(
+      ['.deck-cover', '.cover-author', '.slide-by', '.citation-title'].map(
+        (part) => box(card.locator(part)),
+      ),
+    )
+    near(face!.x, left)
+    near(face!.x + face!.width / 2, cover!.x)
+    near(face!.y + face!.height / 2, cover!.y)
+    expect(name!.x).toBeGreaterThan(face!.x + face!.width)
+    near(name!.y + name!.height, cover!.y)
+    expect(title!.y).toBeGreaterThan(cover!.y + cover!.height)
   }
   await close(page)
 }, 30_000)
@@ -1204,7 +1217,7 @@ test('Given a restored document, lists hidden while away cannot return from its 
     )
   })
   expect((await rechecked).status()).toBe(404)
-  expect(await cites(page).locator('.card-title').count()).toBe(0)
+  expect(await cites(page).locator('.citation-title').count()).toBe(0)
   expect(await article(page).innerText()).toContain('Notes')
   await close(page)
 }, 30000)

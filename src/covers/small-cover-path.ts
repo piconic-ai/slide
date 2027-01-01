@@ -30,12 +30,11 @@ export function smallCoverPath(cover: CoverOf, width: SmallCoverWidth) {
 }
 
 /**
- * Where an `<img>` has a cover from: the small one, or with `sizes`, which says
- * how wide it is shown, the least of the two that will do.
+ * Where an `<img>` has a cover from: the least of the two that will do for how wide
+ * it is shown, as `sizes` says.
  */
-export function smallCoverSources(cover: CoverOf, sizes: string | null) {
+export function smallCoverSources(cover: CoverOf, sizes: string) {
   const src = smallCoverPath(cover, SMALL_COVER_WIDTHS[0])
-  if (sizes === null) return { src }
   const srcset = SMALL_COVER_WIDTHS.map(
     (width) => `${smallCoverPath(cover, width)} ${width}w`,
   )

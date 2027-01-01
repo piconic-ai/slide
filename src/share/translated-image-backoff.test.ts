@@ -21,7 +21,7 @@ function card(id = 1) {
       return name === 'src' ? this.src : null
     },
     getBoundingClientRect() {
-      return { top: this.top, bottom: this.top + 10 }
+      return { top: this.top, bottom: this.top + 10, left: 0, right: 10 }
     },
   }
 }
@@ -60,7 +60,7 @@ function setup(language: 'ja' | 'en' = 'en', cards = [card()]) {
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => fn(0))
   vi.stubGlobal(
     'window',
-    Object.assign(new EventTarget(), { innerHeight: 100 }),
+    Object.assign(new EventTarget(), { innerHeight: 100, innerWidth: 100 }),
   )
   vi.stubGlobal('document', { documentElement: html })
   const send = vi.fn<typeof fetch>(async () => busy())
@@ -123,7 +123,7 @@ test('F50-AC256: Given a paused retry, When a cover returns before or after expi
   expect(v.first.after).toHaveBeenCalledOnce()
 })
 
-test('F50-AC255 F50-AC256: Given two busy slots, When a retry becomes due, Then it waits for a free slot', async () => {
+test('F50-AC322 F50-AC256: Given two busy slots, When a retry becomes due, Then it waits for a free slot', async () => {
   const v = setup()
   v.start()
   await advance(0)

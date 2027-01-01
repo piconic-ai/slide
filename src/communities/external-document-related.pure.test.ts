@@ -5,9 +5,11 @@ import { handleSchema } from '../share/handle'
 
 test('given linked aliases and repeated external spellings, the source is excluded and only visible documents remain once', () => {
   const deck = (slug: string) => ({
+    deckId: slug,
     slug: deckSlugSchema.parse(slug),
     handle: handleSchema.parse('speaker'),
-    publishedAt: 1,
+    authorName: null,
+    colours: null,
     deploymentId: slug,
     title: slug,
     coverPath: null,

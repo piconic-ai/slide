@@ -1,6 +1,7 @@
 import { drizzle } from 'drizzle-orm/d1'
 import type { Browser, Locator, Page } from 'playwright'
 import { afterAll, beforeAll, expect, test } from 'vitest'
+import { saveCitations } from '../citations/store'
 import { addExternalTalk } from '../communities/external-talk-store'
 import { seedCommunity, seedTalkLink } from '../communities/test-communities'
 import { drawnCovers } from '../covers/test-drawn-covers'
@@ -69,7 +70,12 @@ beforeAll(async () => {
     })
   }
   // Presented at one event before the other.
-  await seedPublic(db, 'talk-again', 50, 'もう一度')
+  const again = await seedPublic(db, 'talk-again', 50, 'もう一度')
+  // It quotes slides of the reader, who finds it on their own page.
+  await seedPublic(db, 'quoted', 0, '元の話', 'reader')
+  await saveCitations(db, again, [
+    { handle: 'reader', slug: 'quoted', page: 0 },
+  ])
   for (const [event, title] of [
     [8, 'Meetup #0'],
     [7, 'Meetup, again'],
@@ -175,8 +181,8 @@ async function list(
   const { page } = await openPage(browser, service, path, {
     context,
     cookie,
-    hold: (_method, path) =>
-      /^\/(@[^/]+|view)\/.+$/.test(path) ? hold : undefined,
+    hold: (_method, asked) =>
+      asked !== path && /^\/(@[^/]+|view)\/.+$/.test(asked) ? hold : undefined,
   })
   await stylesApplied(page)
   await expect
@@ -195,7 +201,21 @@ async function list(
   // The letters of what its page begins with are asked for as one comes to a cover.
   await page.locator('a.slide').first().hover()
   await facesLoaded(page)
+  await page.addInitScript(noteHandedOver)
   return page
+}
+
+type Noted = { handedOver?: 'under the picture' | 'alone' }
+/** What the picture of an author that the list handed over left behind as it went. */
+function noteHandedOver() {
+  new MutationObserver((changes) => {
+    for (const { target, removedNodes } of changes)
+      if ([...removedNodes].some(({ nodeName }) => nodeName === 'CANVAS')) {
+        const own = (target as Element).querySelector('img')
+        const isThere = own?.complete && own.naturalWidth > 0
+        ;(window as Noted).handedOver = isThere ? 'under the picture' : 'alone'
+      }
+  }).observe(document, { childList: true, subtree: true })
 }
 
 /**
@@ -209,16 +229,39 @@ const pressed = (page: Page) =>
       const { left, top, width, height } = element.getBoundingClientRect()
       return { left, top, width, height }
     }
+    /** The first line of a name that is there to be read. */
+    const line = (name: Element | null | undefined) => {
+      if (!name?.getClientRects().length) return null
+      const letters = document.createRange()
+      letters.selectNodeContents(name)
+      const { left, top, width, height } = letters.getClientRects()[0]!
+      return { left, top, width, height }
+    }
     const link = document.querySelector<HTMLAnchorElement>('a.slide')!
     const cover = box(link.firstElementChild!)
+    const face = link.querySelector('.cover-author')
+    const author = face && {
+      face: box(face),
+      name: line(
+        link.querySelector('.cover-name') ??
+          link.previousElementSibling?.querySelector('.slide-by'),
+      ),
+    }
     const { width, scale } = getComputedStyle(link, '::before')
     const disc = Number.parseFloat(width) * Number.parseFloat(scale)
-    link.click()
+    // A title under the cover leads the same way.
+    const title =
+      link.parentElement!.querySelector<HTMLElement>('.citation-title')
+    ;(title ?? link).click()
     const over = document.querySelector<HTMLElement>('.opening')!
     const moves = over.getAnimations({ subtree: true })
     const stage = over.querySelector('.stage')!
     const start = {
       slide: box(stage),
+      author: author && {
+        face: box(over.querySelector('.author-face')!),
+        name: line(over.querySelector('.author-link > :last-child')),
+      },
       disc: box(over.querySelector('.opening-disc')!),
       longest: Math.max(
         ...moves.map((move) =>
@@ -241,6 +284,7 @@ const pressed = (page: Page) =>
     const discs = [...over.querySelectorAll('.opening-disc')]
     return {
       cover,
+      author,
       disc,
       faces: over.querySelectorAll('.author-face > canvas').length,
       start,
@@ -304,19 +348,31 @@ const near = (seen: Box, meant: Box, at: string) => {
 /** Everything that AROUND names, but for one of the two ways to look at the slides. */
 const ALL = AROUND.length - 1
 test.each([
-  ['/', { width: 1280, height: 800 }, 2, ALL],
-  ['/', { width: 390, height: 844 }, 2, ALL],
+  ['/', { width: 1280, height: 800 }, 2, ALL, 'face'],
+  ['/', { width: 390, height: 844 }, 2, ALL, 'face and name'],
   // Low for its width: what stands on the discs comes in with them.
-  ['/link/connpass.com/event/1', { width: 1100, height: 600 }, 2, ALL],
+  [
+    '/link/connpass.com/event/1',
+    { width: 1100, height: 600 },
+    2,
+    ALL,
+    'face and name',
+  ],
   // Its title alone, and nobody's name on its page, nor anyone to share it for. It
   // turns its own pages.
-  ['/link/connpass.com/event/2', { width: 390, height: 844 }, 0, 3],
-  ['/link/connpass.com/event/4', { width: 390, height: 844 }, 0, 5],
+  ['/link/connpass.com/event/2', { width: 390, height: 844 }, 0, 3, 'nobody'],
+  [
+    '/link/connpass.com/event/4',
+    { width: 390, height: 844 },
+    0,
+    5,
+    'face and name',
+  ],
   // It turns its own pages, and all the rest is there.
-  ['/@reader', { width: 1280, height: 800 }, 0, ALL - 3],
+  ['/@reader', { width: 1280, height: 800 }, 0, ALL - 3, 'nobody'],
 ])(
-  'F53-AC1, F53-AC3, F53-AC4, F53-AC21, F53-AC20: Given %s in a window of %o and a page of a slide that is late, When the slide is pressed, Then its cover sets out from its place at once and comes to rest within half a second where that page has the slide, between discs of its colours that grow out of those on the cover, and what stands around it there is there already',
-  async (path, size, covers, around) => {
+  'F53-AC1, F53-AC3, F53-AC4, F53-AC20, F53-AC21, F53-AC23: Given %s in a window of %o and a page of a slide that is late, When the slide is pressed, Then its cover sets out from its place at once, with the author on its corner, and comes to rest within half a second where that page has the slide, between discs of its colours that grow out of those on the cover, and what stands around it there is there already',
+  async (path, size, covers, around, listed) => {
     const late = Promise.withResolvers<void>()
     const page = await list(path, size, late.promise, covers)
     // Theirs is on the covers of gatherings, and not on their own page.
@@ -327,9 +383,17 @@ test.each([
           document.querySelector<HTMLImageElement>('.cover-author > img')
             ?.naturalWidth,
       )
-    const { cover, disc, faces, start, rest, shown } = await pressed(page)
+    const { cover, author, disc, faces, start, rest, shown } =
+      await pressed(page)
     expect(faces).toBe(pictured ? 1 : 0)
     near(start.slide, cover, 'at the start')
+    // The author sets out with it from its corner, where the list has them.
+    expect(!author ? 'nobody' : author.name ? 'face and name' : 'face').toBe(
+      listed,
+    )
+    if (author) near(start.author!.face, author.face, 'the face at the start')
+    if (author?.name)
+      near(start.author!.name!, author.name, 'the name at the start')
     // The mouse is on the cover, whose discs look out as far.
     expect(disc).toBeGreaterThan(0)
     expect(Math.abs(start.disc.width - disc)).toBeLessThan(1)
@@ -345,10 +409,11 @@ test.each([
     await stylesApplied(page)
     await facesLoaded(page)
     const there = await laid(page)
-    // It does not go back to a letter until the page has read its own.
-    expect(
-      await page.locator('main .slide-page .author-face > canvas').count(),
-    ).toBe(faces)
+    // It does not go back to a letter: the picture that the list had is there until
+    // the page can draw its own.
+    await expect
+      .poll(() => page.evaluate(() => (window as Noted).handedOver), POLL)
+      .toBe(pictured ? 'under the picture' : undefined)
     near(rest.slide, there.slide, 'the slide')
     near(rest.logo, there.logo, 'the logo')
     expect(rest.discs).toHaveLength(2)
@@ -362,29 +427,34 @@ test.each([
       if (seen && meant) near(seen.at, meant.at, name)
     }
     if (pictured) {
-      const handed = page.locator('main .author-face > canvas')
-      expect(await handed.isVisible()).toBe(true)
-      // The picture is gone by the time that the page asks for it.
-      await page
-        .locator('main .author-face > img')
-        .evaluate((picture) => ((picture as HTMLElement).hidden = true))
-      expect(await handed.isVisible()).toBe(false)
+      // Where its own is gone by the time that the page asks for it, that one goes too.
+      const seen = await page.locator('main .author-face').evaluate((face) => {
+        const handed = document.createElement('canvas')
+        face.insertBefore(handed, face.firstChild)
+        const before = getComputedStyle(handed).display
+        face.querySelector('img')!.hidden = true
+        return [before, getComputedStyle(handed).display]
+      })
+      expect(seen).toEqual(['block', 'none'])
     }
     await page.context().close()
   },
 )
 
 test.each([
-  [{ width: 390, height: 844 }, ALL - 1],
+  ['/link/connpass.com/event/7', { width: 390, height: 844 }, ALL - 1],
   // The marks are under the event here, and come with it.
-  [{ width: 1280, height: 800 }, ALL - 3],
+  ['/link/connpass.com/event/7', { width: 1280, height: 800 }, ALL - 3],
+  // Of no event, and it is the title of the slide that is pressed.
+  ['/@reader/cited', { width: 390, height: 844 }, ALL - 1],
 ])(
-  'F53-AC21: Given a list of another event than the first of a slide, in a window of %o, When the slide is pressed and its page comes late, Then the name of the first event comes with that page, and nothing moves for it',
-  async (size, around) => {
+  'F53-AC21, F03-AC302: Given %s, a list of something else than the first event of a slide, in a window of %o, When the slide is pressed and its page comes late, Then the name of the first event comes with that page, and nothing moves for it',
+  async (path, size, around) => {
     const late = Promise.withResolvers<void>()
-    const path = '/link/connpass.com/event/7'
     const page = await list(path, size, late.promise, 1)
-    const { rest } = await pressed(page)
+    const { author, start, rest } = await pressed(page)
+    near(start.author!.face, author!.face, 'the face at the start')
+    near(start.author!.name!, author!.name!, 'the name at the start')
     late.resolve()
     await page.locator('main .slide-page').waitFor()
     await stylesApplied(page)

@@ -362,21 +362,35 @@ function serve(observed: Observed, serving: Serving) {
       await serving.viewerScript
     const body = request.postDataBuffer()
     const headersIn = await readerHeaders(request, url, serving)
-    const response = await server.fetch(
-      new Request(url, {
-        method: request.method(),
-        headers: {
-          ...headersIn,
-          // On the network a body comes with its size; Playwright's list
-          // of headers leaves it out.
-          ...(body ? { 'content-length': String(body.length) } : {}),
-        },
-        body:
-          body && request.method() !== 'GET' ? new Uint8Array(body) : undefined,
-        redirect: 'manual',
-      }),
-      serving.environment ?? env,
-    )
+    const ask = async (target: URL) => {
+      const { cookie, ...others } = headersIn
+      return server.fetch(
+        new Request(target, {
+          method: request.method(),
+          headers: {
+            ...others,
+            // A cookie of one host is not sent to another.
+            ...(cookie && target.host === url.host ? { cookie } : {}),
+            // On the network a body comes with its size; Playwright's list
+            // of headers leaves it out.
+            ...(body ? { 'content-length': String(body.length) } : {}),
+          },
+          body:
+            body && request.method() !== 'GET'
+              ? new Uint8Array(body)
+              : undefined,
+          redirect: 'manual',
+        }),
+        serving.environment ?? env,
+      )
+    }
+    let response = await ask(url)
+    // A small cover that is not there leads to the cover itself. WebKit's
+    // interceptor cannot answer with a redirect, and none of them sees the
+    // request after it, so a picture is answered with what it leads to.
+    const next = response.headers.get('location')
+    if (next && request.resourceType() === 'image')
+      response = await ask(new URL(next, url))
     if (isConfirmationPost(request))
       observed.confirmationPosts.push({
         path: url.pathname,
@@ -1488,7 +1502,7 @@ const readerList = (page: Page, name: 'cites' | 'cited-by') =>
   page.locator(`[data-reader-lists="${name}"]`).evaluate((place) => ({
     visible: place.getClientRects().length > 0,
     heading: place.querySelector('h2')?.textContent?.trim() ?? null,
-    cards: Array.from(place.querySelectorAll('a.card-title'), (link) =>
+    cards: Array.from(place.querySelectorAll('a.citation-title'), (link) =>
       link.getAttribute('href'),
     ),
     more: place.querySelector('.citations-more')?.textContent?.trim() ?? null,
@@ -1499,7 +1513,7 @@ const readerList = (page: Page, name: 'cites' | 'cited-by') =>
     ).filter((image) => image.complete && !image.naturalWidth && !image.hidden)
       .length,
     hiddenCovers: Array.from(
-      place.querySelectorAll<HTMLImageElement>('img[data-cover]'),
+      place.querySelectorAll<HTMLImageElement>('.deck-cover > img[data-cover]'),
     )
       .filter((image) => image.hidden)
       .map((image) => image.closest('a')?.getAttribute('href')),

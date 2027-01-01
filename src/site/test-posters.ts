@@ -5,7 +5,7 @@ const hasClass = (name: string) => (el: { attribs: Record<string, string> }) =>
 const wordsOf = (node: Parameters<typeof DomUtils.textContent>[0]) =>
   DomUtils.textContent(node).replace(/\s+/gu, ' ').trim()
 
-/** The gatherings of a page as posters, in order (F44-AC37, F30-AC98, F31-AC20). */
+/** The gatherings of a page as posters, in order (F44-AC62, F30-AC98, F31-AC20). */
 export const postersOf = (html: string) =>
   DomUtils.findAll(hasClass('poster'), parseDocument(html).children).map(
     ({ children }) => {

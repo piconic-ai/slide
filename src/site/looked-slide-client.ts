@@ -1,6 +1,6 @@
 import { lookedAt } from './looked-slide'
 
-const COVERS = ':is(.slide-list, .poster-slides) .slide'
+const SLIDES = ':is(.slide-list, .poster-slides) .slide'
 
 /**
  * A finger hovers over nothing. Where there is no mouse, the one cover that the
@@ -14,18 +14,21 @@ export function mountLookedSlide() {
 
   function look() {
     waits = false
-    const covers = touched.matches ? [...document.querySelectorAll(COVERS)] : []
+    const slides = touched.matches ? [...document.querySelectorAll(SLIDES)] : []
     const height = innerHeight
     const above = scrollY
     const below = document.documentElement.scrollHeight - height - above
     const at = lookedAt(
-      covers.map((cover) => {
-        const { top, bottom, left } = cover.getBoundingClientRect()
-        return { top, bottom, left }
+      slides.map((slide) => {
+        // Its cover, and not the name over it.
+        const { top, bottom, left, right } =
+          slide.firstElementChild!.getBoundingClientRect()
+        return { top, bottom, left, right }
       }),
-      { height, above, below },
+      // That of the page: a phone may see more or less than it at the moment.
+      { width: document.documentElement.clientWidth, height, above, below },
     )
-    const next = at === null ? null : covers[at]!
+    const next = at === null ? null : slides[at]!
     if (next === looked) return
     looked?.removeAttribute('data-looked')
     next?.setAttribute('data-looked', '')
@@ -36,7 +39,8 @@ export function mountLookedSlide() {
     waits = true
     requestAnimationFrame(look)
   }
-  window.addEventListener('scroll', lookSoon, { passive: true })
+  // Also a row that is moved sideways.
+  window.addEventListener('scroll', lookSoon, { passive: true, capture: true })
   window.addEventListener('resize', lookSoon)
   touched.addEventListener('change', lookSoon)
   // A list that has grown.

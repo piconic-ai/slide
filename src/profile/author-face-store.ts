@@ -11,4 +11,5 @@ export const authorFaceFields = {
   uploadedAt: profilePictures.uploaded_at,
   useGravatar: profiles.use_gravatar,
   gravatarAt: profiles.gravatar_at,
+  gravatarFound: profiles.gravatar_found,
 }

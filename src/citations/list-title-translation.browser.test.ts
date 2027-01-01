@@ -75,9 +75,11 @@ for (const width of [390, 1280]) {
         posts.requests
           .filter((request) => request.url().endsWith('/titles'))
           .map((request) => request.postDataJSON())
-      const failed = page.locator('.citation-cover img[data-cover][hidden]')
+      const failed = page.locator(
+        '.slide > .deck-cover > img[data-cover][hidden]',
+      )
       const titles = page.locator(
-        '.citation-title, .citation-cover .deck-cover-name',
+        '.citation-row :is(.citation-title, .deck-cover-name)',
       )
       const opacity = () =>
         titles.evaluateAll((nodes) =>
@@ -85,7 +87,7 @@ for (const width of [390, 1280]) {
         )
       const labels = () =>
         page
-          .locator('a.citation-cover')
+          .locator('.citation-row > a.slide')
           .evaluateAll((links) =>
             links.map((link) => link.getAttribute('aria-label')),
           )

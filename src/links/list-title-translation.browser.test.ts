@@ -123,8 +123,7 @@ function checkOriginals(html: string) {
 
 function markedSlugs(html: string) {
   return DomUtils.findAll(
-    (el) =>
-      el.attribs.class === 'deck-card' && 'data-translation-slug' in el.attribs,
+    (el) => el.name === 'li' && 'data-translation-slug' in el.attribs,
     parseDocument(html).children,
   )
     .map((row) => row.attribs['data-translation-slug'])
@@ -215,7 +214,7 @@ for (const width of [390, 1280]) {
     }))
 }
 
-test('F50-AC148: Given related slides on an external document, When both covers fail, Then only the public slide is marked and requested', () =>
+test('F50-AC148, F03-AC302: Given related slides on an external document, When both covers fail, Then only the public slide is marked and requested, and each author stands on the corner', () =>
   withReader('start', async (page, model, posts) => {
     await page.setViewportSize({ width: 1280, height: 1600 })
     await page.route('**/covers/**', (route) => route.abort())
@@ -225,7 +224,7 @@ test('F50-AC148: Given related slides on an external document, When both covers 
     expect(markedSlugs(html)).toEqual(['sky'])
     const external = DomUtils.findOne(
       (el) =>
-        el.attribs.class === 'deck-card' &&
+        el.name === 'li' &&
         DomUtils.findOne(
           (link) => link.attribs.href === '/view/slides.example/flowers',
           el.children,
@@ -237,7 +236,14 @@ test('F50-AC148: Given related slides on an external document, When both covers 
         key.startsWith('data-translation-'),
       ),
     ).toEqual([])
-    const related = '.viewer-talks .deck-grid .deck-card'
+    const related = '.viewer-talks .slide-list > li'
+    const [cover, face] = await Promise.all(
+      ['.deck-cover', '.cover-author'].map((part) =>
+        page.locator(related).first().locator(part).boundingBox(),
+      ),
+    )
+    expect(Math.abs(face!.x + face!.width / 2 - cover!.x)).toBeLessThan(1)
+    expect(Math.abs(face!.y + face!.height / 2 - cover!.y)).toBeLessThan(1)
     await page
       .locator(related + '[data-translation-slug="sky"]')
       .locator(failedCover)

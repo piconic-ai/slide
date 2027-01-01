@@ -3,17 +3,13 @@ import { EmptyState } from '@/components/EmptyState'
 import { messages, type Lang } from '../site/i18n'
 import { SlideCard } from '@/components/SlideCard'
 import { ListTitles } from '@/components/ListTitles'
-import {
-  listTitleRequest,
-  type CommunityTitleTranslation,
-} from './list-title-translation'
+import { listTitleRequest } from './list-title-translation'
 import type { ReceiveCaps } from '../translations/receive-caps'
 import type { PresentedAt } from '../events/store'
 import { presentedDeck } from '../site/listed-slide'
 import { type KeptSlides, inLanguage } from '../site/shown-slide'
 import type { KeptWords } from '../translations/shown-words'
 import { type CitationList } from './path'
-import type { KeptCovers } from './cover'
 import type { Handle } from './handle'
 import {
   profileFollowForm,
@@ -22,8 +18,7 @@ import {
 } from '../follows/pages'
 import { profileBlockAction, type ProfileBlock } from '../blocks/pages'
 import { peopleListBody } from '../follows/people-pages'
-import { citationListBody } from '../citations/profile-pages'
-import type { PairRow } from '../citations/pair-store'
+import { citationListBody, type ListedPair } from '../citations/profile-pages'
 import type { PeopleReader } from '../follows/people'
 import { loginPrompt } from '../site/login-prompt'
 import type { Person } from '../follows/store'
@@ -75,11 +70,9 @@ export type ProfileView =
   | Readonly<{
       kind: 'citations'
       list: CitationList
-      rows: readonly PairRow[]
-      translation?: CommunityTitleTranslation
-      kept?: KeptCovers
+      pairs: readonly ListedPair[]
+      translationCaps?: ReceiveCaps
       page: number
-      contentBase: URL | null
     }>
   /** The communities the author follows (F31-AC8). */
   | (Readonly<{ kind: 'communities' }> &

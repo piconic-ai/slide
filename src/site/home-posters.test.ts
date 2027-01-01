@@ -144,7 +144,7 @@ test.each([
   ['an address', 'https://meet.example/tokyo', 'other'],
   ['an event', 'https://organizers.connpass.com/event/923/', 'event'],
 ] as const)(
-  'F44-AC37: Given %s with slides here, one also listed by a community, one registered by its author and one from another site, When its poster is read, Then it holds the very slides of its page, in their order, and leads there',
+  'F44-AC62: Given %s with slides here, one also listed by a community, one registered by its author and one from another site, When its poster is read, Then it holds the very slides of its page, in their order, and leads there',
   async (_name, meeting, kind) => {
     await talk('older', 110, meeting, BOB, kind)
     await talk('newer', 130, meeting, CAROL, kind)
@@ -388,7 +388,7 @@ test('F44-AC33, F44-AC50: Given an event of Luma and slides that carry its id as
   ).toEqual([['/link/luma.com/winter', ['another', 'third']]])
 })
 
-test('F44-AC33, F44-AC37: Given an event with two slides of other sites and one here, When the one here is withdrawn, Then the two are still its poster, and lead to its page', async () => {
+test('F44-AC33, F44-AC62: Given an event with two slides of other sites and one here, When the one here is withdrawn, Then the two are still its poster, and lead to its page', async () => {
   const meeting = 'https://meet.example/conf/'
   await talk('hosted', 110, meeting)
   for (const [n, now] of [

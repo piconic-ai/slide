@@ -21,7 +21,7 @@ import {
 
 export function ProfilePictureField(props: {
   initial: string
-  imageUrl: string
+  imageUrl: string | null
   uploaded: boolean
   useGravatar: boolean
   /** What is saved of it: a refused form comes back with what was chosen. */
@@ -97,7 +97,7 @@ export function ProfilePictureField(props: {
       <div className="picture-row">
         <span className="settings-face" aria-hidden="true">
           {props.initial}
-          <FaceImage src={props.imageUrl} />
+          {props.imageUrl && <FaceImage src={props.imageUrl} />}
         </span>
         <label className="button-secondary picture-pick">
           {props.pick}

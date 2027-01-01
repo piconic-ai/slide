@@ -106,11 +106,13 @@ const names = (cards: Locator) =>
 const more = (page: Page, of: Locator = page.locator('main')) =>
   of.getByRole('button', { name: /もっと見る|もう一度読み込む/ })
 
-/** The columns of a poster on a screen of a width (DESIGN.md, "ポスター"). */
+/**
+ * The columns of a poster on a screen of a width (DESIGN.md, "ポスター"), or how wide a
+ * slide is in the row that a phone has instead, and what is between it and the next.
+ */
 const columnsOf = (slides: number, first: boolean, width: number) => {
-  const { wide, middle, half, narrow } = POSTER_SIZES[posterSize(slides)]!
-  if (width < 380) return Math.min(narrow, 3)
-  if (width < 761) return narrow
+  const { wide, middle, half } = POSTER_SIZES[posterSize(slides)]!
+  if (width < 761) return { slide: width - 36 - 38, gap: 16 }
   return first ? (width < 1100 ? middle : wide) : half
 }
 
@@ -128,41 +130,78 @@ const measured = (page: Page) =>
         width:
           Math.max(...rects.map(({ right }) => right)) -
           Math.min(...rects.map(({ left }) => left)),
+        left: Math.min(...rects.map(({ left }) => left)),
+        bottom: Math.max(...rects.map(({ bottom }) => bottom)),
       }
+    }
+    /** How wide a slide is in a row that moves sideways, and what is between two. */
+    const rowOf = (list: Element) => {
+      if (getComputedStyle(list).display !== 'flex') return null
+      const [slide, next] = [...list.children].map(box)
+      return { slide: slide!.width, gap: next!.left - slide!.right }
     }
     return {
       overflow: document.documentElement.scrollWidth - window.innerWidth,
+      newSlides: rowOf(document.querySelector('.slide-list')!),
       posters: [...document.querySelectorAll('.poster')].map((poster) => {
         const name = poster.querySelector('h2 > a')!
         const list = poster.querySelector('ul')!
+        const style = getComputedStyle(list)
+        const [pad = 0, over = 0] = ['left', 'top'].map((side) =>
+          Number.parseFloat(style.getPropertyValue(`padding-${side}`)),
+        )
         return {
           size: Number.parseFloat(getComputedStyle(name).fontSize),
           name: lines(name.querySelector('span')!),
           link: box(name).width,
-          columns: getComputedStyle(list).gridTemplateColumns.split(' ').length,
-          left: box(list).left,
-          top: box(list).top,
-          width: box(list).width,
+          columns: rowOf(list) ?? style.gridTemplateColumns.split(' ').length,
+          // A row goes on to the edges of the screen.
+          left: box(list).left + pad,
+          top: box(list).top + over,
+          covers: box(list.querySelector('.slide-face')!).top,
+          width: box(list).width - 2 * pad,
         }
       }),
       slides: [...document.querySelectorAll('.slide-list > li')].filter(
         (item) => box(item).height > 0,
       ).length,
+      // Those of the covers that are all on the screen, from one side to the other.
       faces: [...document.querySelectorAll('.cover-author')]
-        .filter((face) => box(face).height > 0)
+        .filter((face) => {
+          const cover = box(face.parentElement!)
+          return (
+            box(face).height > 0 &&
+            cover.left >= 0 &&
+            cover.right <= window.innerWidth
+          )
+        })
         .map((face) => {
-          const [at, cover] = [box(face), box(face.parentElement!)]
+          const link = face.parentElement!
+          const [at, cover] = [box(face), box(link.firstElementChild!)]
+          const middle = at.left + at.width / 2
+          const name =
+            link.querySelector('.cover-name') ??
+            link.previousElementSibling?.querySelector('.slide-by')
           return {
             size: at.width,
-            beyond: [at.right - cover.right, at.bottom - cover.bottom],
-            inside: at.right <= window.innerWidth,
-            /** Where its lower edge leads; null for one that is not in sight. */
-            opens:
-              document
-                .elementFromPoint(at.left + at.width / 2, at.bottom - 2)
-                ?.closest('a')
-                ?.getAttribute('href') ?? null,
-            slide: face.parentElement!.getAttribute('href'),
+            /** How far its middle is from the corner of the cover. */
+            off: [middle - cover.left, at.top + at.height / 2 - cover.top],
+            /** How far it stands in from where the list begins; none for the first of a row. */
+            in: at.left - box(link.closest('li')!).left,
+            /** From the face to the name, and from the name to the cover. */
+            name: name?.getClientRects().length
+              ? [lines(name).left - at.right, cover.top - lines(name).bottom]
+              : null,
+            /** Where its two edges lead; null for what is not in sight. */
+            opens: [at.top + 2, at.bottom - 2].map(
+              (edge) =>
+                document
+                  .elementFromPoint(middle, edge)
+                  ?.closest('a')
+                  ?.getAttribute('href') ?? null,
+            ),
+            slide: link.getAttribute('href'),
+            poster: link.closest('.poster') !== null,
           }
         }),
       cut: [
@@ -177,24 +216,32 @@ const measured = (page: Page) =>
 
 type Seen = Awaited<ReturnType<typeof measured>>['posters']
 
-/** Looks at the faces on the covers: each on the lower right corner, a little past it. */
+/**
+ * Looks at the faces: the middle of each is the corner of its cover, it begins where
+ * the list does, and who it is stands beside it, but on the posters of a wide screen.
+ */
 function checkFaces(
   faces: Awaited<ReturnType<typeof measured>>['faces'],
+  named: boolean,
+  phone: boolean,
   at: string,
 ) {
   expect(faces.length, at).toBeGreaterThan(0)
-  for (const { size, beyond, inside, opens, slide } of faces) {
+  for (const { size, off, in: into, name, opens, slide } of faces) {
+    if (phone) expect(size, at).toBe(52)
     expect(size, at).toBeGreaterThanOrEqual(20)
     expect(size, at).toBeLessThanOrEqual(52)
-    for (const past of beyond) {
-      expect(past, at).toBeGreaterThan(2)
-      expect(past, at).toBeLessThan(size / 3)
+    for (const away of [...off, into])
+      expect(Math.abs(away), at).toBeLessThan(0.6)
+    expect(name !== null, at).toBe(named)
+    if (name) {
+      expect(name[0], at).toBeGreaterThanOrEqual(4)
+      expect(name[1], at).toBeGreaterThanOrEqual(0)
     }
-    expect(inside, at).toBe(true)
-    if (opens !== null) expect(opens, at).toBe(slide)
+    for (const leads of opens) if (leads !== null) expect(leads, at).toBe(slide)
   }
   expect(
-    faces.some(({ opens }) => opens !== null),
+    faces.some(({ opens }) => opens.every((leads) => leads !== null)),
     at,
   ).toBe(true)
 }
@@ -223,8 +270,9 @@ function checkPosters(
     Seen[number],
     Seen[number],
   ]
-  // The first is as wide as the page, and so is every one on a narrow screen.
-  expect(third.top === second.top, at).toBe(wide)
+  // The first is as wide as the page, and so is every one on a narrow screen. Two
+  // side by side have their covers at one height, however many stand in a row.
+  expect(Math.abs(third.covers - second.covers) < 0.5, at).toBe(wide)
   expect(second.width / first.width < 0.5, at).toBe(wide)
   expect(last.left, at).toBe(first.left)
   // Its name ends where its covers end.
@@ -276,13 +324,25 @@ test('F44-AC40, F44-AC41, F44-AC42, F44-AC51: Given gatherings of several sizes,
       expect(seen.cut, at).toEqual([])
       expect(seen.slides, at).toBe(slides)
       checkPosters(seen.posters, sizes, width, at)
-      // On the posters, and over the names that stand under the other covers.
+      // The new slides stand as those of a poster do on a phone.
+      expect(seen.newSlides, at).toEqual(
+        width < 761 ? columnsOf(2, false, width) : null,
+      )
+      // On the posters, and beside the names that stand over the other covers.
       for (const place of ['.poster-slides', '.slide-list']) {
         await page
           .locator(place)
           .first()
           .evaluate((list) => list.scrollIntoView({ block: 'center' }))
-        checkFaces((await measured(page)).faces, `${at}, ${place}`)
+        const phone = width < 761
+        const { faces } = await measured(page)
+        const isPoster = place === '.poster-slides'
+        checkFaces(
+          faces.filter(({ poster }) => poster === isPoster),
+          phone || !isPoster,
+          phone,
+          `${at}, ${place}`,
+        )
       }
       await page.evaluate(() => scrollTo(0, 0))
     }
@@ -755,7 +815,7 @@ test('F44-AC59, F52-AC17: Given a poster, When a cover is pointed at or reached 
   await page.context().close()
 })
 
-test('F52-AC18: Given a screen that is touched, When the top page is read, Then one slide after the other, and it alone, shows its two discs, from the first of the page to the last, or the one that has the focus, and none before its cover is there', async () => {
+test('F52-AC18, F44-AC60: Given a screen that is touched, When the top page is read and a row of it is moved sideways, Then one slide after the other, and it alone, shows its two discs, or the one that has the focus, and none before its cover is there', async () => {
   await gathering('会', 4, 100)
   // The last of them stays hidden until the reader asks for more.
   for (let n = 1; n <= 5; n += 1) await talk(90 - n, `Alone ${n}`)
@@ -795,7 +855,11 @@ test('F52-AC18: Given a screen that is touched, When the top page is read, Then 
   expect(await shown()).toEqual([])
   late.resolve()
   await expect.poll(shown, POLL).toEqual([order[1]])
-  await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+  await page.evaluate(() => {
+    ;(document.activeElement as HTMLElement).blur()
+    // The focus had moved the row.
+    document.querySelector('.slide-row')!.scrollTo(0, 0)
+  })
   await expect.poll(shown, POLL).toEqual([order[0]])
 
   // Every cover is there, and nothing waits for one any more.
@@ -806,29 +870,178 @@ test('F52-AC18: Given a screen that is touched, When the top page is read, Then 
       POLL,
     )
     .toBe(0)
-  const seen = await page.evaluate(async () => {
-    const frame = () => new Promise((done) => requestAnimationFrame(done))
-    const covers = [...document.querySelectorAll('.slide')].filter((cover) =>
-      cover.checkVisibility(),
-    )
-    const turns: string[] = []
-    const end = document.documentElement.scrollHeight - innerHeight
-    for (let at = 0; at <= end; at += 5) {
-      scrollTo(0, at)
-      await frame()
-      await frame()
-      const lit = covers.filter((cover) =>
-        ['::before', '::after'].every(
-          (disc) => getComputedStyle(cover, disc).scale === '1',
-        ),
-      )
-      const now = lit.map((cover) => cover.getAttribute('aria-label')).join()
-      if (now !== turns.at(-1)) turns.push(now)
-    }
-    return turns
+  const rows = page.locator('.slide-row')
+  for (const row of await rows.all())
+    await row.evaluate((list) => list.scrollTo(0, 0))
+  /** The slides that show their discs one after the other, while something is moved. */
+  const turnsOf = (what: Locator, way: 'down' | 'sideways') =>
+    what.evaluate(async (moved, way) => {
+      const frame = () => new Promise((done) => requestAnimationFrame(done))
+      const covers = [...document.querySelectorAll('.slide')]
+      const turns: string[] = []
+      const end =
+        way === 'down'
+          ? moved.scrollHeight - moved.clientHeight
+          : moved.scrollWidth - moved.clientWidth
+      // The row would go back to the nearest slide at each step.
+      if (way === 'sideways')
+        (moved as HTMLElement).style.scrollSnapType = 'none'
+      for (let at = 0; at <= end; at += 5) {
+        moved.scrollTo(way === 'down' ? { top: at } : { left: at })
+        await frame()
+        await frame()
+        const lit = covers.filter((cover) =>
+          ['::before', '::after'].every(
+            (disc) => getComputedStyle(cover, disc).scale === '1',
+          ),
+        )
+        const now = lit.map((cover) => cover.getAttribute('aria-label')).join()
+        if (now !== turns.at(-1)) turns.push(now)
+      }
+      return turns
+    }, way)
+  // Down the page it is the first of each row. The page goes on below its slides, where
+  // none is looked at.
+  const html = page.locator('html')
+  expect(await turnsOf(html, 'down')).toEqual([order[0], order[4], ''])
+  await html.evaluate((all) => all.scrollTo(0, 0))
+  expect(await turnsOf(rows.first(), 'sideways')).toEqual(order.slice(0, 4))
+
+  // What the reader asks for stands at the end of the row, which moves on to it.
+  await more(page).click()
+  const added = page.getByRole('link', { name: 'Alone 5' })
+  const isSeen = () =>
+    added.evaluate((slide) => {
+      const { left, right } = slide.getBoundingClientRect()
+      return right > left && left >= 0 && right <= innerWidth
+    })
+  await expect.poll(isSeen, POLL).toBe(true)
+  await context.close()
+})
+
+test('F44-AC49, F44-AC60, F53-AC22: Given a phone and a gathering of five, When a finger moves its slides sideways, Then they stop at the next one, whose neighbour is asked for only now, the page stays, and the row stands there again once the reader comes back from a slide, where the row under the slide does the same, and from another page', async () => {
+  await gathering('会', 5, 100)
+  await gathering('前の会', 3, 50)
+  const context = await browser.newContext({
+    locale: 'ja-JP',
+    viewport: { width: 390, height: 700 },
+    hasTouch: true,
+    isMobile: true,
   })
-  // The page goes on below its slides, where none is looked at.
-  expect(seen).toEqual([...order, ''])
+  const asked = new Set<string>()
+  const { page } = await openPage(browser, env, '/', {
+    context,
+    hold: (_method, path) => {
+      if (path.startsWith('/covers/')) asked.add(path)
+      return undefined
+    },
+  })
+  const row = page.locator('.slide-row').first()
+  /** The covers of a row, as far as one of its slides. */
+  const covers = (gathering: number, slides: number) =>
+    page
+      .locator('.slide-row')
+      .nth(gathering)
+      .locator('.slide-face > img')
+      .evaluateAll(
+        (images, slides) =>
+          images
+            .slice(0, slides)
+            .map((image) => new URL((image as HTMLImageElement).src).pathname),
+        slides,
+      )
+  /** Those that were asked for, in the smaller size that an image names first. */
+  const read = () =>
+    [...asked].map((path) => path.replace('/small/960/', '/small/480/')).sort()
+  // The one that is seen and the edge of the next, of each gathering.
+  await page.locator('[data-looked]').waitFor()
+  const first = [...(await covers(0, 2)), ...(await covers(1, 2))]
+  await expect.poll(read, POLL).toEqual([...first].sort())
+  const place = () => row.evaluate(({ scrollLeft }) => Math.round(scrollLeft))
+  const at = (await row.locator('.slide').first().boundingBox())!
+  const finger = await context.newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', moved = 0) =>
+    finger.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints:
+        type === 'touchEnd'
+          ? []
+          : [{ x: at.x + at.width * 0.9 - moved, y: at.y + at.height / 2 }],
+    })
+  await touch('touchStart')
+  // It comes to rest before it lets go, a frame after the other: nothing is flung.
+  for (const moved of [40, 80, 120, 160, 200, 240, 240, 240, 240, 240]) {
+    await touch('touchMove', moved)
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(resolve)),
+    )
+  }
+  await touch('touchEnd')
+  // One slide further: as wide as the screen but for 74px, and 16px to the next.
+  const one = 390 - 74 + 16
+  await expect.poll(place, POLL).toBe(one)
+  await expect
+    .poll(read, POLL)
+    .toEqual([...new Set([...first, ...(await covers(0, 3))])].sort())
+  expect(await page.evaluate(() => [scrollX, scrollY])).toEqual([0, 0])
+  // The row is over the name under it, which is pressed through it.
+  const name = page.locator('.poster-name > a').nth(1)
+  await name.click({ trial: true, position: { x: 200, y: 4 } })
+
+  // The browser keeps no page here: it reads this one again.
+  await row.locator('.slide').nth(1).click()
+  await page.locator('main .slide-page').waitFor()
+  // Under a slide the lists come once the reader is near them, as they do once more
+  // when the reader comes back.
+  const under = page.locator('[data-reader-lists="same-event"] .slide-row')
+  const goDown = async () => {
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+    await under.waitFor()
+  }
+  const placeUnder = () =>
+    under.evaluate(({ scrollLeft }) => Math.round(scrollLeft))
+  await goDown()
+  await under.evaluate((list, left) => list.scrollTo({ left }), 2 * one)
+  await expect.poll(placeUnder, POLL).toBe(2 * one)
+  const opened = page.url()
+  await under.locator('.slide').nth(2).click()
+  await page.waitForURL((url) => url.href !== opened)
+  await page.goBack()
+  await page.waitForURL(opened)
+  await goDown()
+  await expect.poll(placeUnder, POLL).toBe(2 * one)
+  await page.goBack()
+  await expect.poll(place, POLL).toBe(one)
+  // And so does the router, from the page of the gathering.
+  await page.locator('.poster-name > a').first().click()
+  await page.locator('.gathering').waitFor()
+  await page.goBack()
+  await page.locator('.poster').first().waitFor()
+  await expect.poll(place, POLL).toBe(one)
+
+  // The keyboard brings all of a slide of which only the edge was seen. Browsers do so
+  // by themselves where the next one is as wide as the screen, and not here.
+  await page.setViewportSize({ width: 700, height: 844 })
+  const box = (slide: number) =>
+    row
+      .locator('.slide')
+      .nth(slide)
+      .evaluate((link) => {
+        const { left, right } = link.getBoundingClientRect()
+        return [left, right].map(Math.round)
+      })
+  await row.locator('.slide').first().focus()
+  for (const slide of [1, 2, 3]) {
+    await page.keyboard.press('Tab')
+    await expect.poll(() => box(slide), POLL).toEqual([18 + 26, 18 + 420])
+  }
+  // The last one ends where the heading does, also while its disc reaches on.
+  await page.keyboard.press('Tab')
+  const last = [700 - 18 - 420 + 26, 700 - 18]
+  await expect.poll(() => box(4), POLL).toEqual(last)
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+  await row.locator('.slide[data-looked]').last().waitFor()
+  await expect.poll(() => box(4), POLL).toEqual(last)
   await context.close()
 })
 
@@ -961,7 +1174,7 @@ test('F03-AC10, F44-AC52, F44-AC54: Given covers on a poster and in the list, Wh
       .locator('a.slide > :first-child > img[data-cover]')
       .evaluateAll((all) =>
         (all as HTMLImageElement[]).map((image) => {
-          const face = image.closest('a')!.getBoundingClientRect()
+          const face = image.parentElement!.getBoundingClientRect()
           const box = image.getBoundingClientRect()
           return {
             width: Number(
@@ -974,10 +1187,10 @@ test('F03-AC10, F44-AC52, F44-AC54: Given covers on a poster and in the list, Wh
           }
         }),
       )
-  // The poster shows its two larger than 240px on a wide screen alone.
+  // Two on a poster as wide as the page are larger than 240px, and every one on a phone.
   for (const [screen, dense, widths] of [
     [1280, 1, [960, 960, 480]],
-    [390, 3, [480, 480, 480]],
+    [390, 3, [960, 960, 960]],
   ] as const) {
     const context = await browser.newContext({
       locale: 'ja-JP',

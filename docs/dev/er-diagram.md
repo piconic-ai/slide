@@ -820,6 +820,7 @@ erDiagram
         TEXT website "CHECK"
         INTEGER use_gravatar "CHECK"
         INTEGER gravatar_at
+        INTEGER gravatar_found "CHECK"
     }
 ```
 

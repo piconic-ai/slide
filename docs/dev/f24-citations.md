@@ -10,14 +10,14 @@
 | --- | --- | --- |
 | `citation.ts` | 純粋 | HTML の文字列から共有 URL へのリンクを読む。版ごとにまとめ、重複と自分自身へのリンクを除く |
 | `citing.ts` | 純粋 | 表示する件数(4 件)と、残りの件数の計算 |
-| `cards.tsx` | 純粋 | 保存した行を、カードに出す値(題名、リンク、作者、表紙の URL)へ変える。カードの格子の HTML |
+| `cards.tsx` | 純粋 | 保存した行を、ほかの一覧と同じカードの値(`listedDeck`)と、日付、引用された数へ変える。一覧の HTML |
 | `pair-store.ts` | store | プロフィールの引用の組。一覧、数、カードの数 |
 | `profile-pages.ts` | pages | プロフィールの引用の一覧のページ(行と、前後のページへの道) |
 | `cited-count.ts` | 純粋 | カードに添える「引用された N 件」の文 |
 | `store.ts` | store | `citations` の読み書き。公開の状態、非表示、停止、ミュートの条件は SQL に含める |
 | `citation-store.ts` | store | 版の HTML を R2 から読み、引用を保存する(`recordCitations`) |
 
-画面の枠は、viewer の `viewerCitations`(`src/share/viewer-citations.tsx`)だけで、`cards.tsx` の格子と、共通の表紙のカード(`components/DeckCard.tsx`)を使う。
+画面の枠は、viewer の `viewerCitations`(`src/share/viewer-citations.tsx`)だけで、`cards.tsx` の一覧を使う。カードは、ほかの一覧と同じ `components/SlideCard.tsx` で、表紙の下に出すもの(題名と、引用のつながり)を `note` で渡す(F03-AC302)。プロフィールの一覧も同じで、相手のスライドは、組を読んだあとに、`linkedDecks` でまとめて読む。
 
 ## 検出
 
@@ -97,7 +97,7 @@ viewer は、引用している側とされている側を、それぞれ 4 件�
 
 ### カードの数
 
-引用された数は、viewer の引用のカードの、日付の後ろに「引用された 3 件」(英語は “Cited by 3”)と添える。0 件のカードには何も出さない。ほかの一覧は、表紙と名前だけなので、出さない(F44-AC42、F21-AC71)。
+引用された数は、viewer の引用のカードの、日付の後ろに「引用された 3 件」(英語は “Cited by 3”)と添える。0 件のカードには何も出さない。ほかの一覧は、表紙と名前だけなので、出さない(F44-AC42、F21-AC74)。
 
 ### 確かめ方
 
@@ -118,7 +118,7 @@ viewer は、引用している側とされている側を、それぞれ 4 件�
 - **イベント**: B の `listDeckEvents` が、関連リンクに足した順のイベントと、それぞれのコミュニティ(C の `listEventCommunities` で引く)を読む。`src/share/viewer-event.ts` の `eventAndLinks` が、最初のイベントを関連リンクから取り分け、名前と行き先を決める。行き先は、リンクのページで、まだ出ていなければ、作者が入れた元の URL である。`src/share/viewer-author.tsx` の `viewerEvent` が、話した人の名前の下に描く。2 つ目からのイベントは、関連リンクの行に残る。
 - **節の材料**: `src/share/viewer-talks-store.ts` が、最初に足したイベント(D-57)のほかの発表と、そのコミュニティのほかのイベントの発表を、新しい順に 16 本ずつ読む。条件は一覧と同じで、一般公開中の版、非表示・停止・削除でないこと、見る人のミュートとブロック(`notMutedBy`、`notBlockedBy`)、見ているスライドでないこと。ほかのイベントの側からは、同じイベントの発表を除く。
 - **出し分け**: `src/share/viewer-talks.ts` の `planTalkSections` が D-56 を決める純粋な関数である。同じイベントの本数は、引用の一覧との重なりを除く前に数える。引用の一覧(表示中のカード)に出ているスライドは、節から外す(F24-AC46)。各節は 8 本まで。16 本を読むのは、引用の一覧の 8 枚を外しても 8 本が残るようにするため。
-- **描き方**: `src/share/viewer-recommendations-frame.tsx`。2 つの節は、トップと同じポスター(`components/Poster.tsx`)で、名前と表紙だけを出す。引用は、表紙と名前の一覧である(`citationCardGrid`)。節の置き場所(`data-reader-lists="same-event"`、`"same-community"`)は中身が無くても残し、`ViewerLists` が欄への接近時に引用と一緒に取得し、ミュート後と履歴復元時に再確認する。
+- **描き方**: `src/share/viewer-recommendations-frame.tsx`。2 つの節は、トップと同じポスター(`components/Poster.tsx`)で、名前と表紙だけを出す。引用は、スライドの一覧である(`citationCards`)。節の置き場所(`data-reader-lists="same-event"`、`"same-community"`)は中身が無くても残し、`ViewerLists` が欄への接近時に引用と一緒に取得し、ミュート後と履歴復元時に再確認する。
 
 ## 取り除いたもの
 

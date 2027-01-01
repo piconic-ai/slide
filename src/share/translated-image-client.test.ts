@@ -33,7 +33,7 @@ function card(role = 'cover') {
       this[name] = value
     },
     getBoundingClientRect() {
-      return { top: this.top, bottom: this.top + 10 }
+      return { top: this.top, bottom: this.top + 10, left: 0, right: 10 }
     },
     contains(node: unknown) {
       return node === this
@@ -45,7 +45,10 @@ function setup() {
   vi.useFakeTimers()
   const send = vi.fn<typeof fetch>(async () => new Response())
   const decode = vi.fn(async () => {})
-  const screen = Object.assign(new EventTarget(), { innerHeight: 100 })
+  const screen = Object.assign(new EventTarget(), {
+    innerHeight: 100,
+    innerWidth: 100,
+  })
   const html = { lang: 'en' }
   const first = card()
   /** A part of the page, of which one is shown and one is not. */
@@ -344,7 +347,7 @@ test('F50-AC238, F44-AC52: Given a cover in two widths, When it is shown, Then t
   ])
 })
 
-test('F50-AC252, F03-AC292: Given an original that is still coming forward, When its translation is ready, Then it is covered as soon as it is at rest', async () => {
+test('F50-AC252, F03-AC303: Given an original that is still coming, When its translation is ready, Then it is covered as soon as it is at rest', async () => {
   const v = setup()
   Object.assign(v.html, { dataset: { covers: '' } })
   const { parentElement: holder } = v.first

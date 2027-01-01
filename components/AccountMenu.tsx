@@ -18,6 +18,7 @@ import type { SessionView } from '../src/site/session-view'
 import { accountText } from '../src/site/account-text'
 import {
   accountLoginPath,
+  forgetFace,
   knownAccount,
   mountAccountMenu,
   readSession,
@@ -115,6 +116,7 @@ export function AccountMenu(props: {
               referrerpolicy="no-referrer"
               onError={(event: Event) => {
                 const picture = event.currentTarget as HTMLImageElement
+                forgetFace(picture.getAttribute('src'))
                 picture.removeAttribute('srcset')
                 picture.removeAttribute('src')
               }}

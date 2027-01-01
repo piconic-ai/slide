@@ -57,6 +57,20 @@ export const openSlideStyle = html`<style>
     aspect-ratio: 16 / 9;
     transform-origin: 0 0;
   }
+  /* The author comes along on the corner of the slide, over it (F53-AC23). What else
+     stands in their row goes under it. */
+  .opening .viewer-author {
+    z-index: auto;
+  }
+  .opening .viewer-author > :not(.author-link) {
+    z-index: 6;
+  }
+  .opening .author-link > * {
+    z-index: 8;
+  }
+  .opening .author-face {
+    transform-origin: 0 0;
+  }
   /* Of an event that a list has no name for, nobody can say how many lines it takes
      beside the slide, and so not where the marks under it stand. */
   .opening .author-event:has(> :empty) ~ .viewer-actions {

@@ -221,8 +221,8 @@ export async function withKeptSlides<
 }
 
 /**
- * Which of these slides have their cover kept in the language of a reader, for lists that
- * show it whole (F50-AC317), and for the page of the slides themselves.
+ * Which of these slides have their cover kept in the language of a reader, for the page of
+ * the slides themselves (F50-AC301).
  */
 export async function readKeptCovers(
   env: Env,

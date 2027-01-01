@@ -90,7 +90,7 @@ test.each([
   },
 )
 
-test('F44-AC53: Given 58 slides, every fourth with words over a photograph, When their covers are made small, Then they are at most 1 MB together', async () => {
+test('F44-AC61: Given 58 slides, every fourth with words over a photograph, When their covers are made small, Then they are at most 1 MB together', async () => {
   const id = await seedPublic(db, 'talk', 100, 'Talk')
   const bytesOf = async (cover: Uint8Array<ArrayBuffer>) => {
     const { env } = envWith(() => new Response(cover))

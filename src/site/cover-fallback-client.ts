@@ -1,9 +1,9 @@
 import { nameOwnWords } from '../share/own-words-client'
 
-/** Whether the mark of a slide that waits for its cover is there to be seen. */
+/** Whether the sheet of a slide that waits for its cover is there to be seen. */
 function waitsInSight(holder: Element) {
   if (!holder.hasAttribute('data-hold-name')) return false
-  if (getComputedStyle(holder, '::before').opacity !== '1') return false
+  if (getComputedStyle(holder, '::before').opacity === '0') return false
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false
   const { top, bottom, left, right } = holder.getBoundingClientRect()
   return bottom > 0 && right > 0 && top < innerHeight && left < innerWidth
@@ -24,20 +24,20 @@ export function showCoversThere(part: Document | Element) {
 }
 
 /**
- * Shows a cover that has come. Where a reader saw the mark waiting for it, it
- * comes forward out of that mark (src/site/cover-wait.css, F03-AC292).
+ * Shows a cover that has come. Where a reader saw the sheet that waits for it, it
+ * comes over that sheet (src/site/cover-wait.css, F03-AC303).
  */
-async function land(image: HTMLImageElement) {
+async function show(image: HTMLImageElement) {
   const holder = image.parentElement
-  if (!holder || holder.hasAttribute('data-landing')) return
+  if (!holder || holder.hasAttribute('data-coming')) return
   // It has come before, and another picture has taken its place (F50-AC303).
   if (holder.hasAttribute('data-loaded')) return
   if (!waitsInSight(holder)) return markLoaded(image)
   // The picture is ready to be drawn from the first moment on.
   await image.decode().catch(() => undefined)
-  holder.setAttribute('data-landing', '')
+  holder.setAttribute('data-coming', '')
   await Promise.allSettled(image.getAnimations().map((each) => each.finished))
-  holder.removeAttribute('data-landing')
+  holder.removeAttribute('data-coming')
   markLoaded(image)
 }
 
@@ -70,7 +70,7 @@ export function mountCoverFallbacks(doc: Document) {
     const image = event.target
     if (!(image instanceof HTMLImageElement) || !image.naturalWidth) return
     if (failed.delete(image)) image.hidden = false
-    if (image.hasAttribute('data-cover')) void land(image)
+    if (image.hasAttribute('data-cover')) void show(image)
   }
   const listeners = new AbortController()
   const options = { capture: true, signal: listeners.signal }
