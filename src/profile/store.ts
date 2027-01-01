@@ -2,7 +2,8 @@ import { asc, eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { authUser } from '../db/auth-schema'
 import { accounts, profileLinks, profilePictures, profiles } from '../db/schema'
-import { facePath, faceSourceOf, type FaceFacts } from './face'
+import { personAvatarUrl, type FaceFacts } from './face'
+import type { KeptGravatar } from './gravatar'
 import type { ProfileInput } from './profile-input'
 import { bioOf, linkOf } from './profile-lines'
 
@@ -46,13 +47,15 @@ export async function readProfile(
   const { row, uploadedAt } = found
   return {
     name: row.name,
-    avatarUrl: facePath(
-      userId,
-      faceSourceOf({
+    avatarUrl: personAvatarUrl(
+      {
+        authorUserId: userId,
         uploadedAt,
-        useGravatar: row.use_gravatar === 1,
+        useGravatar: row.use_gravatar,
         gravatarAt: row.gravatar_at,
-      }),
+        gravatarFound: row.gravatar_found,
+      },
+      Math.floor(Date.now() / 1000),
     ),
     location: row.location,
     // Stored values become links: check them again.
@@ -82,7 +85,7 @@ export async function saveProfile(
     location: profile.location,
     website: profile.website,
     use_gravatar: profile.useGravatar ? 1 : 0,
-    ...(profile.useGravatar ? {} : { gravatar_at: null }),
+    ...(profile.useGravatar ? {} : { gravatar_at: null, gravatar_found: null }),
   }
   await db.batch([
     db
@@ -141,14 +144,14 @@ export async function readFaceFacts(
   }
 }
 
-/** Notes when Gravatar was asked for the person's picture, in seconds. */
+/** Notes what Gravatar said of the person's picture, and when it was asked, in seconds. */
 export async function markGravatarAsked(
   database: D1Database,
   userId: string,
-  at: number,
+  { kind, at }: KeptGravatar,
 ): Promise<void> {
   await drizzle(database)
     .update(profiles)
-    .set({ gravatar_at: at })
+    .set({ gravatar_at: at, gravatar_found: kind === 'image' ? 1 : 0 })
     .where(eq(profiles.user_id, userId))
 }

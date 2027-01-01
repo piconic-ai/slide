@@ -30,8 +30,13 @@ beforeAll(async () => {
   await applyMigrations(db)
   owner = await signIn(env)
   await signIn(env, 'mio', { id: 'mio' })
+  await signIn(env, 'sora', { id: 'sora' })
   const orm = drizzle(db)
-  await orm.insert(profiles).values({ user_id: 'mio', name: 'みお' })
+  await orm.insert(profiles).values([
+    { user_id: 'mio', name: 'みお' },
+    // Gravatar was asked for this one, and had nothing.
+    { user_id: 'sora', name: 'そら', gravatar_at: 1, gravatar_found: 0 },
+  ])
   await orm
     .insert(profilePictures)
     .values({ user_id: 'mio', uploaded_at: 5000 })
@@ -45,10 +50,12 @@ beforeAll(async () => {
     if (n === 0) version = id
   }
   await seedPublic(db, 'pictured', 90, 'pictured', 'mio')
+  await seedPublic(db, 'plain', 85, 'plain', 'sora')
   for (const [deckId, by] of [
     ['first', OWNER_ID],
     ['second', OWNER_ID],
     ['pictured', 'mio'],
+    ['plain', 'sora'],
   ] as const)
     await seedTalkLink(db, {
       deckId,
@@ -109,10 +116,12 @@ const facesOn = (html: string) =>
 /** By the handle, for one who chose no name; whether there is a picture is not known. */
 const OWNER = ['O', `/avatars/${OWNER_ID}?v=g`]
 const MIO = ['み', '/avatars/mio?v=u5000']
+const SORA = ['そ', null]
 const GATHERED = {
   first: OWNER,
   second: OWNER,
   pictured: MIO,
+  plain: SORA,
   elsewhere: ['N', null],
   nobody: null,
 }
@@ -125,17 +134,17 @@ test.each([
   [
     'the slides of a community',
     '/@meetup/slides',
-    { first: OWNER, second: OWNER, pictured: MIO },
+    { first: OWNER, second: OWNER, pictured: MIO, plain: SORA },
   ],
   [
     'the communities of a profile',
     '/@owner/communities',
-    { first: OWNER, second: OWNER, pictured: MIO },
+    { first: OWNER, second: OWNER, pictured: MIO, plain: SORA },
   ],
   [
     'what stands under slides',
     '/api/viewer-lists/owner/first?version=:version',
-    { second: OWNER, pictured: MIO },
+    { second: OWNER, pictured: MIO, plain: SORA },
   ],
   // All of them are theirs, as the page says already.
   ['a profile', '/@mio', { pictured: null, alone: null }],

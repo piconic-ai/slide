@@ -317,6 +317,8 @@ test('F44-AC46: Given the newest people and communities, when someone without a 
     "UPDATE accounts SET handle='renamed' WHERE user_id='20'",
     "INSERT INTO profiles(user_id,name) VALUES ('20','Someone')",
     "UPDATE profiles SET name='Someone else' WHERE user_id='20'",
+    "UPDATE profiles SET gravatar_at=7, gravatar_found=0 WHERE user_id='20'",
+    "UPDATE profiles SET gravatar_at=8, gravatar_found=1 WHERE user_id='20'",
     "INSERT INTO profile_pictures(user_id,uploaded_at) VALUES ('20',1)",
     "UPDATE profile_pictures SET uploaded_at=2 WHERE user_id='20'",
     "DELETE FROM profile_pictures WHERE user_id='20'",

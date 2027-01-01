@@ -1,7 +1,7 @@
 import { routeOf } from '@/zero/shared'
 import { z } from 'zod'
 import type { FaceSize } from './face-size'
-import { GRAVATAR_KEEP_SECONDS } from './gravatar'
+import { GRAVATAR_KEEP_SECONDS, isFresh } from './gravatar'
 
 /** The user-id shape the service issues; anything else names nobody. */
 const USER_ID = /^[A-Za-z0-9_-]{1,64}$/
@@ -152,22 +152,43 @@ export const authorFaceColumns = z.object({
   uploadedAt: z.number().int().nullable(),
   useGravatar: z.number().int().nullable(),
   gravatarAt: z.number().int().nullable(),
+  gravatarFound: z.number().int().nullable(),
 })
 export type AuthorFaceColumns = z.infer<typeof authorFaceColumns>
 
 /**
- * Where an author's picture is served from, for a card. A person with no
- * profile row yet has Gravatar on, as everyone starts.
+ * Where a person's picture is served from, or null where they have none: a browser
+ * would ask for it every time, and Safari shows the mark of a broken image until it
+ * hears the answer (F28-AC130). `isStillSo` tells whether what Gravatar said at a time
+ * is to be believed. A person with no profile row yet has Gravatar on, as everyone
+ * starts.
  */
-export const authorAvatarUrl = (columns: AuthorFaceColumns): string =>
-  facePath(
-    columns.authorUserId,
-    faceSourceOf({
-      uploadedAt: columns.uploadedAt,
-      useGravatar: columns.useGravatar !== 0,
-      gravatarAt: columns.gravatarAt,
-    }),
-  )
+function addressOf(
+  columns: AuthorFaceColumns,
+  isStillSo: (at: number) => boolean,
+): string | null {
+  const source = faceSourceOf({
+    uploadedAt: columns.uploadedAt,
+    useGravatar: columns.useGravatar !== 0,
+    gravatarAt: columns.gravatarAt,
+  })
+  if (source.kind === 'none') return null
+  const hadNone = source.kind === 'gravatar' && columns.gravatarFound === 0
+  return hadNone && isStillSo(source.at ?? 0)
+    ? null
+    : facePath(columns.authorUserId, source)
+}
+
+/**
+ * The address for a list. It names many people, and leaves it to what shows one of
+ * them to ask Gravatar again.
+ */
+export const authorAvatarUrl = (columns: AuthorFaceColumns) =>
+  addressOf(columns, () => true)
+
+/** The address where one person is shown, at a time in seconds. */
+export const personAvatarUrl = (columns: AuthorFaceColumns, now: number) =>
+  addressOf(columns, (at) => isFresh({ kind: 'none', at }, now))
 
 /** The same address, for a row that has the columns beside its others. */
 export const authorAvatar = authorFaceColumns.transform((columns) => ({

@@ -12,7 +12,7 @@ import type { Lang } from './i18n'
 export type CoverAuthor = Readonly<{
   /** The first letter of their name, under their picture. */
   initial: string
-  /** Null for somebody without an account here. */
+  /** Null for somebody who has none, or no account here. */
   avatarUrl: string | null
 }>
 
@@ -77,7 +77,7 @@ export type ShownDeck = Readonly<{
   /** The name its author chose; null before they chose one. */
   authorName: string | null
   /** Where their picture is; left out by a list that does not show their face. */
-  avatarUrl?: string
+  avatarUrl?: string | null
   slug: DeckSlug
   title: string | null
   /** What its author chose, if anything. */

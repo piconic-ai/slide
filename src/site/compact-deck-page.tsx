@@ -10,7 +10,7 @@ export type CompactDeck = Readonly<{
   slug: DeckSlug
   title: string | null
   publishedAt: number
-  avatarUrl: string
+  avatarUrl: string | null
 }> &
   ListedSource
 

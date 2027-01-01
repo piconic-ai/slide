@@ -38,8 +38,9 @@ async function before() {
   // schema the column the Worker needs.
   const orm = drizzle(database)
   await orm.run(sql`ALTER TABLE related_links ADD COLUMN repo_url TEXT`)
-  // Its lists read decks.colours (migration 0097).
+  // Its lists read decks.colours (migration 0097) and profiles.gravatar_found (0103).
   await orm.run(sql`ALTER TABLE decks ADD COLUMN colours TEXT`)
+  await orm.run(sql`ALTER TABLE profiles ADD COLUMN gravatar_found INTEGER`)
   // Saving a community through the current Worker also reads and writes
   // community_repo_links (migration 0089), so the older schema gets the
   // columns the Worker uses.

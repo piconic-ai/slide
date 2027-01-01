@@ -12,6 +12,7 @@ const base = {
     uploadedAt: null,
     useGravatar: null,
     gravatarAt: null,
+    gravatarFound: null,
   },
   deckSlug: 'talk',
   deckTitle: 'Talk',
