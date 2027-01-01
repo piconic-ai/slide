@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, expect, test } from 'vitest'
+import { afterAll, beforeEach, expect, test, vi } from 'vitest'
 import server from '../../src/app/routes'
 import { accessTeam, AUDIENCE, TEAM } from '../../src/operator/test-support'
 import { pictureKey, smallPictureKey } from '../../src/profile/picture-store'
@@ -9,6 +9,7 @@ import { buildSample } from '../sample/build'
 import { AUTHOR } from '../sample/people'
 import type { Sample } from '../sample/sample'
 import { SLIDES } from '../sample/slides'
+import { SLOW_COVERS } from './late-covers'
 import { AS_AUTHOR, AS_READER, previewSite } from './site-routes'
 
 const ORIGIN = 'https://preview.slide.community'
@@ -307,12 +308,19 @@ test('PRV-AC6: Given a request that fills the place for over a minute, When anot
 
 test('PRV-AC6: Given files of before that cannot be taken away, When the next request comes, Then it starts over, and none is left', async () => {
   await UPLOADS.put('left/behind', 'x')
+  const told = vi.spyOn(console, 'error').mockImplementation(() => {})
   const broken = withBucket({
     list: () => Promise.reject(new Error('no list today')),
   })
-  await expect(visitor(sample, broken).open('/')).rejects.toThrow(
-    'no list today',
+  const refused = await visitor(sample, broken).open('/')
+  expect(refused.status).toBe(500)
+  // The deploy tells by this that it is the new build that fails (preview-site/checks.mjs).
+  expect(refused.headers.get('X-Preview-Site')).toBe(
+    new Date(sample.madeAt).toISOString(),
   )
+  expect(told).toHaveBeenCalledWith(new Error('no list today'))
+  told.mockRestore()
+
   expect((await visitor().open('/')).status).toBe(200)
   expect((await UPLOADS.list()).objects).toHaveLength(sample.files.length)
 })
@@ -326,4 +334,21 @@ test('PRV-AC6: Given an empty place, When a host of the slides is asked for a ve
   expect(await DB.prepare('SELECT count(*) AS n FROM decks').first('n')).toBe(
     SLIDES.length,
   )
+})
+
+test('PRV-AC9: Given the address that makes covers slow, When it is opened twice, Then a cover is late and then is not, and the page is the author’s all the while', async () => {
+  const { open } = visitor()
+  const cover = '/covers/small/480/none.webp'
+  const taken = async () => {
+    const before = performance.now()
+    await open(cover, { Accept: 'image/*' })
+    return performance.now() - before
+  }
+  await open('/')
+  expect(await taken()).toBeLessThan(1000)
+  expect((await open(SLOW_COVERS)).headers.get('Location')).toBe('/')
+  expect(await taken()).toBeGreaterThanOrEqual(1000)
+  expect((await open('/my/slides')).status).toBe(200)
+  await open(SLOW_COVERS)
+  expect(await taken()).toBeLessThan(1000)
 })

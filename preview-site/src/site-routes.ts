@@ -10,6 +10,7 @@ import { contentBaseOf } from '../../src/preview/config'
 import { routeOfHost } from '../../src/preview/origin'
 import { AUTHOR } from '../sample/people'
 import { standReady } from './fill-store'
+import { heldBack, SLOW_COVERS, SLOW_SECONDS } from './late-covers'
 import type { Sample } from '../sample/sample'
 import { signIn } from './session-store'
 
@@ -29,6 +30,7 @@ export const AS_AUTHOR = '/_as/author'
 const BUILD_HEADER = 'X-Preview-Site'
 /** Who the place is shown to: the sample its author is signed in to, or `reader`. */
 const AS_COOKIE = '__Host-slide_preview_as'
+const SLOW_COOKIE = '__Host-slide_preview_slow'
 
 const cookieOf = (pair: string, seconds: number) =>
   `${pair}; Max-Age=${seconds}; Path=/; Secure; HttpOnly; SameSite=Lax`
@@ -122,7 +124,15 @@ export function previewSite(
     if (url.pathname === AS_AUTHOR)
       return turnTo([cookieOf(`${AS_COOKIE}=`, 0)])
 
-    const as = parseCookies(request.headers.get('Cookie') ?? '')[AS_COOKIE]
+    const cookies = parseCookies(request.headers.get('Cookie') ?? '')
+    const isSlow = cookies[SLOW_COOKIE] !== undefined
+    if (url.pathname === SLOW_COVERS)
+      return turnTo([cookieOf(`${SLOW_COOKIE}=on`, isSlow ? 0 : SLOW_SECONDS)])
+    if (isSlow)
+      await new Promise((done) =>
+        setTimeout(done, heldBack(url.pathname, Math.random())),
+      )
+    const as = cookies[AS_COOKIE]
     // A browser asks for a page so, and the router of a page that is open does too.
     const asksForPage = (request.headers.get('Accept') ?? '').includes(
       'text/html',
@@ -141,7 +151,11 @@ export function previewSite(
 
   return {
     async fetch(request, env, ctx) {
-      const response = await answer(request, env, ctx)
+      const response = await answer(request, env, ctx).catch((error) => {
+        // Without an answer of this build, the deploy would take it for another Worker's.
+        console.error(error)
+        return new Response('The sample is not in place', { status: 500 })
+      })
       const unlisted = new Response(response.body, response)
       unlisted.headers.set('X-Robots-Tag', 'noindex, nofollow')
       unlisted.headers.set(BUILD_HEADER, new Date(sample.madeAt).toISOString())

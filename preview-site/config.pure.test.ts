@@ -8,6 +8,10 @@ import settings from './cloudflare.config'
 const notApart: (a: ResolvedWorker, b: ResolvedWorker) => string[] = readApart
 const production = application.worker as unknown as ResolvedWorker
 const preview = settings.worker as unknown as ResolvedWorker
+const workerOf = (mode: string) =>
+  (service as unknown as (context: unknown) => { worker: ResolvedWorker })({
+    mode,
+  }).worker
 
 test('PRV-AC2: Given the settings of the preview site, When they are compared with production’s, Then nothing is shared', () => {
   expect(notApart(production, preview)).toEqual([])
@@ -34,6 +38,10 @@ const spoiled: readonly (readonly [string, unknown])[] = [
   [
     'a store under production’s name',
     withEnv({ DB: { type: 'd1', name: 'slide', id: 'another' } }),
+  ],
+  [
+    'the store of another Worker of production',
+    withEnv({ UPLOADS: workerOf('service-assets').env.ARCHIVE }),
   ],
   [
     'a word that names a host of production',
@@ -68,10 +76,6 @@ test.each(spoiled)(
 )
 
 test('PRV-AC2: Given the settings of production, When each of its modes is read, Then none is the preview site', () => {
-  for (const mode of ['production', 'service-assets', 'preview']) {
-    const { worker } = (
-      service as unknown as (context: unknown) => typeof application
-    )({ mode })
-    expect(JSON.stringify(worker)).not.toContain('slide-preview')
-  }
+  for (const mode of ['production', 'service-assets', 'preview'])
+    expect(JSON.stringify(workerOf(mode))).not.toContain('slide-preview')
 })

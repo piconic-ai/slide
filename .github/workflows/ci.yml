@@ -100,6 +100,8 @@ jobs:
         run: pnpm check:worker-build
       - if: env.CODE == 'true' && matrix.shard == 1
         run: pnpm check:watcher-build
+      - if: env.CODE == 'true' && matrix.shard == 1
+        run: pnpm check:preview-site-build
       - if: env.CODE == 'true' && matrix.shard != 'pure'
         run: |
           scripts/prefer-fast-mirror.sh chromium
