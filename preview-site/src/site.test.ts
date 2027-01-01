@@ -147,7 +147,7 @@ test.each([
   ['/@yuzu', 'ゆず'],
   ['/@yuzu/first-talk', 'うちも同じ'],
   ['/@shimokita-lt', 'しもきた LT ナイト'],
-  ['/link/sample-lt-night.connpass.com/event/90000012/', 'カレーの水分を'],
+  ['/link/shimokita-lt.example/night/12', 'カレーの水分を'],
   ['/@yonayona-make', '猫の首輪に、加速度センサー'],
   // What the author put notes on.
   ['/my/activity', '踏切の待ち時間を、測りつづけた話'],
