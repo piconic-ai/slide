@@ -362,12 +362,15 @@ function serve(observed: Observed, serving: Serving) {
       await serving.viewerScript
     const body = request.postDataBuffer()
     const headersIn = await readerHeaders(request, url, serving)
-    const ask = async (target: URL) =>
-      server.fetch(
+    const ask = async (target: URL) => {
+      const { cookie, ...others } = headersIn
+      return server.fetch(
         new Request(target, {
           method: request.method(),
           headers: {
-            ...headersIn,
+            ...others,
+            // A cookie of one host is not sent to another.
+            ...(cookie && target.host === url.host ? { cookie } : {}),
             // On the network a body comes with its size; Playwright's list
             // of headers leaves it out.
             ...(body ? { 'content-length': String(body.length) } : {}),
@@ -380,6 +383,7 @@ function serve(observed: Observed, serving: Serving) {
         }),
         serving.environment ?? env,
       )
+    }
     let response = await ask(url)
     // A small cover that is not there leads to the cover itself. WebKit's
     // interceptor cannot answer with a redirect, and none of them sees the
