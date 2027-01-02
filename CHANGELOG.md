@@ -1,5 +1,197 @@
 # Changelog
 
+## [v0.4.52](https://github.com/piconic-ai/slide/compare/v0.4.51...v0.4.52) - 2027-01-02
+
+- feat(scripts): ページの生の要素と専用クラスを数える道具 scripts/classes.mjs by @kfly8 in https://github.com/piconic-ai/slide/pull/1564
+- ci: Pullfrog のレビューを GPT Astra に変える by @kfly8 in https://github.com/piconic-ai/slide/pull/1566
+- docs: 2026-12-25 に決めた新しい見た目を、仕様と設計に書き、画面のモックを足す by @kfly8 in https://github.com/piconic-ai/slide/pull/1567
+- docs: 画面のモックを、リポジトリから PR Artifact に移す by @kfly8 in https://github.com/piconic-ai/slide/pull/1581
+- feat: 新しい書体を、自分のサーバーから配る by @kfly8 in https://github.com/piconic-ai/slide/pull/1582
+- 新しい見た目の書体・色・大きさを、全部の画面に入れる by @kfly8 in https://github.com/piconic-ai/slide/pull/1583
+- どの画面も、ロゴの左端にそろえて始める by @kfly8 in https://github.com/piconic-ai/slide/pull/1584
+- 名前に使う漢字の書体を、よく使う順に分け直す by @kfly8 in https://github.com/piconic-ai/slide/pull/1585
+- ボタンを、registry から取り込んだ部品にそろえる(サーバーで書く画面) by @kfly8 in https://github.com/piconic-ai/slide/pull/1586
+- ボタンを、registry から取り込んだ部品にそろえる(操作のある部品) by @kfly8 in https://github.com/piconic-ai/slide/pull/1587
+- 入力欄を、registry から取り込んだ部品にそろえる by @kfly8 in https://github.com/piconic-ai/slide/pull/1588
+- 入力欄を、項目の名前・誤り・補足と一緒に置く部品にそろえる by @kfly8 in https://github.com/piconic-ai/slide/pull/1589
+- トップのポスターの表紙を、容量を減らして出すと決める by @kfly8 in https://github.com/piconic-ai/slide/pull/1593
+- 設定の「入・切」をスイッチにし、えらぶ部品の見た目をそろえる by @kfly8 in https://github.com/piconic-ai/slide/pull/1590
+- アップロードの画面 /upload を作る(新しい見た目 2 回目の 1) by @kfly8 in https://github.com/piconic-ai/slide/pull/1595
+- ヘッダーに「アップロード」を足す(新しい見た目 2 回目の 2) by @kfly8 in https://github.com/piconic-ai/slide/pull/1597
+- トップの画面のどこにでもファイルを置けるようにし、いつも見える枠を外す(新しい見た目 2 回目の 3) by @kfly8 in https://github.com/piconic-ai/slide/pull/1598
+- 一覧の表紙を、縮めた画像で返す経路を作る(新しい見た目 2 回目) by @kfly8 in https://github.com/piconic-ai/slide/pull/1599
+- 外部のスライドの表紙も、縮めた画像で返す(新しい見た目 2 回目) by @kfly8 in https://github.com/piconic-ai/slide/pull/1600
+- トップのポスターに出す集まりと、全員のスライドを読み出す(新しい見た目 2 回目) by @kfly8 in https://github.com/piconic-ai/slide/pull/1601
+- 集まり・人・コミュニティが変わったら、使い回しているトップの HTML を作り直す(新しい見た目 2 回目) by @kfly8 in https://github.com/piconic-ai/slide/pull/1603
+- スライドに色の組を付け、集まりのポスターを描く部品を作る by @kfly8 in https://github.com/piconic-ai/slide/pull/1604
+- トップの「あたらしいスライド」「あたらしい顔ぶれ」「コミュニティ」の部品を作る(新しい見た目 2 回目) by @kfly8 in https://github.com/piconic-ai/slide/pull/1605
+- トップを、集まりのポスターから始める(新しい見た目 2 回目) by @kfly8 in https://github.com/piconic-ai/slide/pull/1606
+- ログイン中の人のトップにも、公開中のスライドを cache から出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1607
+- 古いトップのタブ・タイムライン・カルーセルと、その API を消す by @kfly8 in https://github.com/piconic-ai/slide/pull/1608
+- 埋め込みの、下端の行のない形(t=compact)をやめる by @kfly8 in https://github.com/piconic-ai/slide/pull/1610
+- 読者に送る JavaScript から、サーバー用のライブラリを外す(トップ 128 → 87 KB) by @kfly8 in https://github.com/piconic-ai/slide/pull/1609
+- 作者が選んだスライドの色を持ち、トップ、管理の一覧、書き出しに出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1611
+- 閉じたページへの答えの途中のエラーで、CI を落とさない by @kfly8 in https://github.com/piconic-ai/slide/pull/1614
+- ヘルプ、規約、記事の箇条書きに、番号と点を出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1616
+- 混んだ CI で落ちる 2 つのテストを直す(速い縦読み、データベースの写し) by @kfly8 in https://github.com/piconic-ai/slide/pull/1619
+- プロフィールの開いているタブを、書体が届いたあとも見える所に置く by @kfly8 in https://github.com/piconic-ai/slide/pull/1618
+- 同じ秒に受け取った版を、置いた順に読む by @kfly8 in https://github.com/piconic-ai/slide/pull/1617
+- スライドのページの残りの置き場所と、色の選び方を、仕様に書く by @kfly8 in https://github.com/piconic-ai/slide/pull/1613
+- 新しいロゴを、ヘッダー、タブ、ホーム画面のアイコン、共有画像に入れる by @kfly8 in https://github.com/piconic-ai/slide/pull/1621
+- 作者が、スライドの色を、自分の表紙で見比べて選べるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1620
+- Safari で、付箋の「⋯」から色を選べるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1630
+- スライドのページを、話した人と読む人の丸の間に置く by @kfly8 in https://github.com/piconic-ai/slide/pull/1622
+- ほかのサイトのスライドのページも、2 つの丸の間に置く by @kfly8 in https://github.com/piconic-ai/slide/pull/1627
+- 一覧とスライドの行き来の作り方を、試作で決める by @kfly8 in https://github.com/piconic-ai/slide/pull/1632
+- 同じイベントとコミュニティのほかの発表を、ポスターにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1628
+- 集まりのページの、残りの置き場所を決める by @kfly8 in https://github.com/piconic-ai/slide/pull/1631
+- 新しい見た目の一覧を、トップの外でも使えるように分ける by @kfly8 in https://github.com/piconic-ai/slide/pull/1633
+- 集まりのページを、新しい形にする by @kfly8 in https://github.com/piconic-ai/slide/pull/1634
+- スライドの右端に出る、1px の黒い線をなくす by @kfly8 in https://github.com/piconic-ai/slide/pull/1637
+- 一覧のスライドを、表紙が大きくなって開く動きにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1635
+- スライドが届くまで、枠の上に一覧の表紙を置く by @kfly8 in https://github.com/piconic-ai/slide/pull/1636
+- スライドから 2 回戻っても、画面が替わるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1640
+- 一覧を、離れたときのままブラウザーに覚えさせる by @kfly8 in https://github.com/piconic-ai/slide/pull/1638
+- トップの「もっと見る」で足した一覧を、戻ったときにも出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1639
+- 集まりから戻ると、トップが離れたときの位置に出るようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1642
+- 記事の中のページを押すと、上のスライドの場所へ動くようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1641
+- 集まりの見出しが、トップと集まりのページの間を動くようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1643
+- CI でときどき落ちるテストを 3 つ直す(外部の表紙、同時のアップロード、縦読みの翻訳) by @kfly8 in https://github.com/piconic-ai/slide/pull/1644
+- 使われなくなった CSS を消す(新しい見た目 1 回目の残り) by @kfly8 in https://github.com/piconic-ai/slide/pull/1645
+- フッターのしるしと、会社の名前の折り返しを直す by @kfly8 in https://github.com/piconic-ai/slide/pull/1646
+- 画面が替わったら、すぐに履歴に書く(「戻る」で 2 つ前に戻らないように) by @kfly8 in https://github.com/piconic-ai/slide/pull/1647
+- 集まりのページの最初の表紙を、先に読む by @kfly8 in https://github.com/piconic-ai/slide/pull/1648
+- 言語の切り替えを、ヘッダーの地球のしるしに移す by @kfly8 in https://github.com/piconic-ai/slide/pull/1649
+- ログインしている人でも、iPhone で一覧の元の場所に戻る by @kfly8 in https://github.com/piconic-ai/slide/pull/1650
+- feat: プロフィールを、大きな名前と表紙で見せる by @kfly8 in https://github.com/piconic-ai/slide/pull/1652
+- feat: コミュニティを、名前と集まりのポスターで見せる by @kfly8 in https://github.com/piconic-ai/slide/pull/1653
+- feat: 付箋の一覧を、たくさんの付箋を見渡せる並びにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1654
+- feat: お知らせを、顔と 1 文と表紙で見せる by @kfly8 in https://github.com/piconic-ai/slide/pull/1655
+- feat: コミュニティの色と、四角の模様をなくす by @kfly8 in https://github.com/piconic-ai/slide/pull/1657
+- fix: 付箋を書き終えても、まわりの付箋を動かさない by @kfly8 in https://github.com/piconic-ai/slide/pull/1658
+- feat: スライドの管理の表紙を大きくし、編集するをボタンにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1659
+- 設定を、1 項目 1 ページに分ける by @kfly8 in https://github.com/piconic-ai/slide/pull/1660
+- 表紙を待つ間はロゴが脈打ち、届いたスライドが手前に来る by @kfly8 in https://github.com/piconic-ai/slide/pull/1663
+- スマホのスライドのページで、題名が言葉の途中で折れないようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1665
+- 見つからないページを、ロゴのポスターにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1664
+- スライドの編集を、読む人に見えるところと、1 項目 1 行の並びにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1662
+- 付箋の一覧をやめ、付箋をスライドの右に並べ、アクティビティのページを足す(仕様) by @kfly8 in https://github.com/piconic-ai/slide/pull/1666
+- 付箋の保存を、1 ページ 1 枚の索引に頼らない形にする(準備) by @kfly8 in https://github.com/piconic-ai/slide/pull/1672
+- 「共有」と「⋯」を作者の丸へ移し、フォローを「+」にする by @kfly8 in https://github.com/piconic-ai/slide/pull/1673
+- 付箋にマーカーの有無を保存し、書き出しと MCP で扱えるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1674
+- 「付箋」を、画面の右下の丸いボタンにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1675
+- 記事をはじめて公開した日を記録する by @kfly8 in https://github.com/piconic-ai/slide/pull/1676
+- 自分がしたことを、日ごとにまとめる by @kfly8 in https://github.com/piconic-ai/slide/pull/1677
+- 自分がしたことを、日ごとに見るページを作る by @kfly8 in https://github.com/piconic-ai/slide/pull/1678
+- 読めなくなったスライドの付箋を、アクティビティからコピー、削除できるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1679
+- メニューの「付箋」を「アクティビティ」に替え、付箋の一覧をなくす by @kfly8 in https://github.com/piconic-ai/slide/pull/1680
+- アクティビティ: 最後の付箋を消したときに、このページの説明を出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1681
+- 貼った付箋を、スライドの右に並べる by @kfly8 in https://github.com/piconic-ai/slide/pull/1682
+- ログアウトが分かったら、付箋のあるスライドの記録を消す by @kfly8 in https://github.com/piconic-ai/slide/pull/1684
+- 付箋の ⋯ から、編集、マーカー、コピー、削除をする by @kfly8 in https://github.com/piconic-ai/slide/pull/1683
+- 付箋を、スライドを見ながら書けるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1685
+- 読了カードの付箋を白い紙にし、色を選ぶところをなくす by @kfly8 in https://github.com/piconic-ai/slide/pull/1686
+- 書きかけの付箋を、読み直しても残す by @kfly8 in https://github.com/piconic-ai/slide/pull/1687
+- スライドの右の付箋を、しまえるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1688
+- 付箋の場所が開くとき、スライドと丸を動かす by @kfly8 in https://github.com/piconic-ai/slide/pull/1690
+- ほかのタブや端末で書いた付箋のメモを、上書きしない by @kfly8 in https://github.com/piconic-ai/slide/pull/1691
+- 読了カードに書いたメモを、保存できないまま閉じても、なくさない by @kfly8 in https://github.com/piconic-ai/slide/pull/1693
+- 読了カードをなくし、最後のページに何も重ねない by @kfly8 in https://github.com/piconic-ai/slide/pull/1696
+- 付箋の知らせを画面の下に出し、並んだ付箋の角を平らにし、「マーカー」の絞り込みをなくす by @kfly8 in https://github.com/piconic-ai/slide/pull/1700
+- 翻訳を待つ行のテストが、遅い実行機で落ちないようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1702
+- M キーで、付箋の紙を出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1701
+- 付箋のボタンをしるしだけにし、ふれたときに言葉と M のキーを出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1705
+- スライドのまわりの情報の並べ方と、スマホでの付箋の読み方を、仕様に書く by @kfly8 in https://github.com/piconic-ai/slide/pull/1706
+- Chrome で、遅れて届いたスライドも、キーボードの矢印でめくれるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1712
+- 関連リンクを、どれも同じ形の行にする by @kfly8 in https://github.com/piconic-ai/slide/pull/1710
+- イベントを、話した人の名前の下に 1 回だけ出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1713
+- chore: oxlint を入れて、CI で検査する by @kfly8 in https://github.com/piconic-ai/slide/pull/1714
+- シークバーから、付箋の札をなくす by @kfly8 in https://github.com/piconic-ai/slide/pull/1709
+- feat: スマホで、題名の下の「概要」と「付箋」を切り替える by @kfly8 in https://github.com/piconic-ai/slide/pull/1715
+- fix: スマホで付箋を並べるとき、丸を広げない by @kfly8 in https://github.com/piconic-ai/slide/pull/1717
+- fix: 幅 390px の iPhone で、スライドの下に黒い線を出さない by @kfly8 in https://github.com/piconic-ai/slide/pull/1720
+- feat: スマホの付箋を、枠に入れずに続けて並べ、スライドを上に残す by @kfly8 in https://github.com/piconic-ai/slide/pull/1718
+- feat: スマホのヘッダーを、しるしだけにして、間をそろえる by @kfly8 in https://github.com/piconic-ai/slide/pull/1721
+- fix: iPhone で、時計のうしろまで、スライドの色を続ける by @kfly8 in https://github.com/piconic-ai/slide/pull/1723
+- feat: ヘッダーのベルとアカウントを、最初の描画で出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1724
+- feat: ログインしている人の言語の切り替えを、アカウントのメニューに移す by @kfly8 in https://github.com/piconic-ai/slide/pull/1725
+- test: 記事のページを押すテストで、部品が動き出すのを待つ by @kfly8 in https://github.com/piconic-ai/slide/pull/1726
+- 公開や公開停止のあとに戻ると、古い一覧が見えるのを直す by @kfly8 in https://github.com/piconic-ai/slide/pull/1728
+- スマホで、スライドを画面のまんなかに置く by @kfly8 in https://github.com/piconic-ai/slide/pull/1727
+- 作者の「編集する」を、「⋯」の先頭に移す by @kfly8 in https://github.com/piconic-ai/slide/pull/1729
+- 自動翻訳の案内を、ページの行のしるし 1 つにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1731
+- タブの矢印キーのテストが落ちたとき、キーの届いた先を出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1733
+- スライドの下のページ番号をなくし、しるしの太さをそろえる by @kfly8 in https://github.com/piconic-ai/slide/pull/1732
+- スマホで開いた直後は、スライドの題名より下を見せない by @kfly8 in https://github.com/piconic-ai/slide/pull/1735
+- ボタンや付箋に移ったあとのキーが、スライドに奪われないようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1737
+- スマホの Safari で、時計の後ろにスライドの色が残らないようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1738
+- reveal.js のページを確かめるテストが、記事の中のスライドの知らせを拾わないようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1739
+- はじめて訳を読むときに、「英語から自動翻訳」を 3 秒出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1740
+- スライドの枠の地を、黒から白に変える by @kfly8 in https://github.com/piconic-ai/slide/pull/1741
+- スライドが届くまで、その場所に 1 ページ目の画像を出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1742
+- テスト用のサーバーを、答え終わってから閉じる by @kfly8 in https://github.com/piconic-ai/slide/pull/1743
+- スライドの色を、1 枚に 1 色にする by @kfly8 in https://github.com/piconic-ai/slide/pull/1744
+- 一覧からスライドを開くとき、題名と話した人も、表紙と一緒に出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1745
+- 読み込み済みの書体を描き直さず、スライドのページも一度に出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1746
+- 保存済みの訳がある題名と説明を、ページの最初から訳で出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1748
+- CI: テストを 12 組に分け、viewer に関わらない PR では Firefox と WebKit を省く by @kfly8 in https://github.com/piconic-ai/slide/pull/1749
+- 揺れるテストを直す: 付箋のあるスライドを一覧から開く by @kfly8 in https://github.com/piconic-ai/slide/pull/1753
+- 実物のツールのテストを操作ごとに分け、ブラウザーが要らない確認を下の層へ移す by @kfly8 in https://github.com/piconic-ai/slide/pull/1752
+- CI: 遅い配布元を後回しにして、ブラウザーのインストールが詰まらないようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1754
+- CI: 配布元が途中から遅くなっても、ブラウザーのインストールが詰まらないようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1756
+- スライドの中身の保存済みの訳を、ページと一緒に渡す by @kfly8 in https://github.com/piconic-ai/slide/pull/1750
+- 揺れるテストを直す: 埋め込んだスライドで、フォーカスが移る前にキーを押していた by @kfly8 in https://github.com/piconic-ai/slide/pull/1757
+- 一覧からスライドを開くとき、保存済みの訳の題名も、押した瞬間に出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1755
+- 訳がまだないときは、題名と説明を、原文のまま先に見せる by @kfly8 in https://github.com/piconic-ai/slide/pull/1759
+- 訳がまだないときは、記事の本文も、原文のまま先に見せる by @kfly8 in https://github.com/piconic-ai/slide/pull/1760
+- 訳がまだないときは、一覧の題名も、原文のまま先に見せる by @kfly8 in https://github.com/piconic-ai/slide/pull/1761
+- 公開した記事を作者が開いたときも、貼ったページを読者と同じ枠で見せる(F26-AC128) by @kfly8 in https://github.com/piconic-ai/slide/pull/1765
+- スライドの並ぶ一覧で、表紙を読者の言語で見せる(F50-AC295) by @kfly8 in https://github.com/piconic-ai/slide/pull/1763
+- 記事に貼った、別のスライドのページも、読者の言語で見せる(F50-AC296) by @kfly8 in https://github.com/piconic-ai/slide/pull/1766
+- 訳した表紙とページの画像を、しまっておく(F50-AC298、F50-AC299) by @kfly8 in https://github.com/piconic-ai/slide/pull/1768
+- しまってある表紙を、一覧のはじめから読者の言語で見せる(F50-AC300) by @kfly8 in https://github.com/piconic-ai/slide/pull/1769
+- 一覧のページでも、しるしで原文と訳を切り替える(F50-AC302、F50-AC303) by @kfly8 in https://github.com/piconic-ai/slide/pull/1771
+- CI: Firefox と WebKit は main とリリース PR で動かし、テストを所要時間で均等に分ける by @kfly8 in https://github.com/piconic-ai/slide/pull/1773
+- 英語の画面で、集まりの名前を、声に出して読める書き方で見せる(F50-AC306〜AC312) by @kfly8 in https://github.com/piconic-ai/slide/pull/1772
+- スライドのページでも、集まりの名前を、声に出して読める書き方で見せる(F50-AC313〜AC315) by @kfly8 in https://github.com/piconic-ai/slide/pull/1774
+- 書き出しの混雑の画面のテストで、画面が出るまで待つ(F35-AC29) by @kfly8 in https://github.com/piconic-ai/slide/pull/1775
+- スライドを開いた直後の 1 枚も、読者の言語で出す(F50-AC301) by @kfly8 in https://github.com/piconic-ai/slide/pull/1776
+- 記事に貼ったページと、「引用した」「引用された」の表紙も、はじめから読者の言語で出す(F50-AC316、AC317) by @kfly8 in https://github.com/piconic-ai/slide/pull/1777
+- プロフィールで選んでいるタブを、書体がどう届いても見える位置に出す(F21-AC66) by @kfly8 in https://github.com/piconic-ai/slide/pull/1778
+- スライドに触れるテストで、触れたことが届くのを確かめてから始める(F03-AC202〜AC205) by @kfly8 in https://github.com/piconic-ai/slide/pull/1779
+- 「外部への送信」に、イベントの題名と、コミュニティの名前と紹介文を書き足す(F50-AC318) by @kfly8 in https://github.com/piconic-ai/slide/pull/1780
+- 記事に貼ったページの下の題名も、読者の言語で出す(F50-AC319、AC320) by @kfly8 in https://github.com/piconic-ai/slide/pull/1781
+- 取り消せない操作を、どの画面でも赤で伝える(F03-AC297) by @kfly8 in https://github.com/piconic-ai/slide/pull/1782
+- プロフィールの設定を、1 行ずつ開く形にする(F28-AC129) by @kfly8 in https://github.com/piconic-ai/slide/pull/1783
+- 古いブラウザーで、選んだ画像が Firefox だけ 2 回送られるのを直す(F28-AC87) by @kfly8 in https://github.com/piconic-ai/slide/pull/1784
+- 紐づけ用リンクを、ページを読み込み直さずに足し外しする(F30-AC104) by @kfly8 in https://github.com/piconic-ai/slide/pull/1785
+- コミュニティの編集を、1 行ずつ、その場で開く形にする(F30-AC105) by @kfly8 in https://github.com/piconic-ai/slide/pull/1786
+- スマホの一覧で、いま見ている 1 枚に、スライドの色を出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1788
+- スライドの一覧で、表紙の角に作者の顔を出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1789
+- 画像がないと分かっている人の顔は、はじめから頭文字で出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1790
+- 画面を移ったとき、見出しに青い枠を出さない by @kfly8 in https://github.com/piconic-ai/slide/pull/1791
+- スマホで、集まりのスライドを横に送って見る by @kfly8 in https://github.com/piconic-ai/slide/pull/1792
+- 話した人の顔を、スライドの左上の角に置く by @kfly8 in https://github.com/piconic-ai/slide/pull/1793
+- スライドの中身のホストに、終わりの語を付けられるようにする(プレビューの置き場所 1/4) by @kfly8 in https://github.com/piconic-ai/slide/pull/1800
+- 作者の顔を、引用の一覧と関連スライドでも左上にそろえる by @kfly8 in https://github.com/piconic-ai/slide/pull/1797
+- 表紙を待つ間の印を、静かな灰色の面にする by @kfly8 in https://github.com/piconic-ai/slide/pull/1806
+- 表紙の転送を、WebKit のテストでもたどれるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1807
+- プレビュー用に、架空の作者の見本を作る(プレビューの置き場所 2/4) by @kfly8 in https://github.com/piconic-ai/slide/pull/1801
+- プレビュー専用の Worker を作る(プレビューの置き場所 3/4) by @kfly8 in https://github.com/piconic-ai/slide/pull/1802
+- プレビューを置いて、外から確かめる命令を作る(プレビューの置き場所 4/4) by @kfly8 in https://github.com/piconic-ai/slide/pull/1803
+- 遅い runner で時間切れになるテストを 2 つ、軽くする by @kfly8 in https://github.com/piconic-ai/slide/pull/1798
+- 翻訳のテストが、読み込み中の段落を「見えない」と数えないようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1805
+- プレビューに、ログインのページから入れるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1808
+- プレビューの見本のスライドを、縦の全画面でも崩れないようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1809
+- スマホで押したあとに、押していないボタンが選ばれて見えないようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1811
+- iPhone の全画面で、上下の白い帯を黒にする by @kfly8 in https://github.com/piconic-ai/slide/pull/1812
+- スマホで、ボタンを速く続けて押しても拡大されないようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1815
+- 縦読みの全画面のボタンを、いつも右端に置く by @kfly8 in https://github.com/piconic-ai/slide/pull/1814
+- スマホで、下書きの「まだ公開していません」を 1 行で出す by @kfly8 in https://github.com/piconic-ai/slide/pull/1816
+- 記事の翻訳のテストで、届ききっていないページを数えない by @kfly8 in https://github.com/piconic-ai/slide/pull/1817
+- 払って戻るとき、スライドが一覧の元の場所へ縮んで収まるようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1819
+- 付箋のボタンと紙の上に、一覧の題名や名前が重ならないようにする by @kfly8 in https://github.com/piconic-ai/slide/pull/1820
+
 ## [v0.4.51](https://github.com/piconic-ai/slide/compare/v0.4.50...v0.4.51) - 2026-12-21
 
 - ブラウザーテストの宣言の数を、ファイルごとに記録する by @kfly8 in https://github.com/piconic-ai/slide/pull/1522
