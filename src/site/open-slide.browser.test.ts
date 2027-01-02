@@ -700,6 +700,41 @@ test.each([
   },
 )
 
+test('F53-AC24: Given a slide that was opened from a list, When the reader swipes back and the browser draws nothing of the list for a while, Then the slide waits in its place, and sets out for its cover with the second frame, slowly enough for a late one to find it on its way', async () => {
+  const page = await list('/', { width: 390, height: 800 })
+  await stay(page)
+  await page.locator('a.slide').first().press('Enter')
+  const { states, early } = await page.evaluate(async () => {
+    const draw = window.requestAnimationFrame.bind(window)
+    const held: FrameRequestCallback[] = []
+    window.requestAnimationFrame = (callback) => held.push(callback)
+    window.dispatchEvent(
+      new PageTransitionEvent('pageshow', { persisted: true }),
+    )
+    const slide = document.querySelector('.opening .stage')!
+    const states = []
+    for (let frames = 0; frames < 3; frames += 1) {
+      const { playState, currentTime } = slide.getAnimations()[0]!
+      states.push(playState === 'paused' ? currentTime : playState)
+      for (const callback of held.splice(0)) callback(performance.now())
+      await new Promise(draw)
+    }
+    window.requestAnimationFrame = draw
+    const move = slide.getAnimations()[0]!
+    const end = move.effect!.getComputedTiming().endTime!
+    const [whole, late, small] = [0, 40, end].map((time) => {
+      move.currentTime = time
+      return slide.getBoundingClientRect().width
+    }) as [number, number, number]
+    return { states, early: (whole - late) / (whole - small) }
+  })
+  expect(states).toEqual([0, 0, 'running'])
+  expect(early).toBeGreaterThan(0.05)
+  expect(early).toBeLessThan(0.3)
+  await expect.poll(() => away(page), POLL).toEqual(nothing)
+  await page.context().close()
+})
+
 test('F53-AC8: Given a slide being opened, When a press falls on it, Enter is held down, another slide is opened by the keyboard, or the list gives way to another page, Then it goes on as it began, one slide at a time is over the list, and nothing of them stays', async () => {
   const page = await list('/', { width: 1280, height: 800 })
   await stay(page)
