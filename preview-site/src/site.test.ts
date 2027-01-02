@@ -61,9 +61,14 @@ beforeEach(async () => {
 function visitor(of: Sample = sample, bound: Env = env) {
   const site = previewSite(server, of, () => keys)
   const jar = new Map<string, string>()
-  const open = async (path: string, headers: Record<string, string> = {}) => {
+  const ask = async (
+    path: string,
+    headers: Record<string, string>,
+    init: RequestInit = {},
+  ) => {
     const response = await site.fetch(
       new Request(new URL(path, ORIGIN), {
+        ...init,
         redirect: 'manual',
         headers: {
           'Cf-Access-Jwt-Assertion': pass,
@@ -83,7 +88,18 @@ function visitor(of: Sample = sample, bound: Env = env) {
     }
     return response
   }
-  return { open, jar }
+  return {
+    open: (path: string, headers: Record<string, string> = {}) =>
+      ask(path, headers),
+    /** Sends a form of a page. */
+    send: (path: string, fields: Record<string, string> = {}) =>
+      ask(
+        path,
+        { Origin: ORIGIN },
+        { method: 'POST', body: new URLSearchParams(fields) },
+      ),
+    jar,
+  }
 }
 
 test.each([
@@ -155,6 +171,35 @@ test('PRV-AC4: Given the address for readers, When it is opened, Then pages are 
   expect((await open(AS_AUTHOR)).headers.get('Location')).toBe('/')
   expect((await open('/my/slides')).status).toBe(200)
 })
+
+test.each<[string, (visit: ReturnType<typeof visitor>) => Promise<Response>]>([
+  ['the address for readers was opened', ({ open }) => open(AS_READER)],
+  ['the author signed out', ({ send }) => send('/auth/logout')],
+])(
+  'PRV-AC10: Given %s, When a code is asked for on the login page, Then the author of the sample is signed in, on the page that a sign-in leads to',
+  async (_, leave) => {
+    const visit = visitor()
+    await visit.open('/')
+    await leave(visit)
+    expect((await visit.open('/my/slides')).status).not.toBe(200)
+
+    const to = '/@yuzu/first-talk'
+    const login = await visit.open(`/login?to=${to}`)
+    expect(await login.text()).toContain('コードを送る')
+    const answer = await visit.send('/login', {
+      email: 'mio@slide.example',
+      to,
+    })
+    expect(answer.status).toBe(303)
+    expect(answer.headers.get('Location')).toBe(to)
+    expect((await visit.open(to)).status).toBe(200)
+    const session = await visit.open('/api/session', { Accept: '*/*' })
+    expect(await session.json()).toMatchObject({
+      signedIn: true,
+      handle: 'yuzu',
+    })
+  },
+)
 
 test.each([
   ['/', 'はじめての登壇で、話したこと'],

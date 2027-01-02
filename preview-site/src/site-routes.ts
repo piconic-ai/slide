@@ -1,6 +1,10 @@
+import { parseBody } from 'hono/utils/body'
 import { parse as parseCookies } from 'hono/utils/cookie'
 import type { JWTVerifyGetKey } from 'jose'
+import { routeOf } from '@/zero/shared'
 import { OWNER_COOKIE, OWNER_SESSION_SECONDS } from '../../src/auth/config'
+import { landingOf } from '../../src/auth/landing'
+import { carryOf } from '../../src/auth/login-shared-routes'
 import {
   ACCESS_TOKEN_HEADER,
   verifyAccessToken,
@@ -26,6 +30,8 @@ type App = {
 export const AS_READER = '/_as/reader'
 /** And as the author of the sample again. */
 export const AS_AUTHOR = '/_as/author'
+/** What the button of the login page sends. */
+const LOGIN = `POST ${routeOf('POST /login')}`
 /** When the build that answers was made. Production's Worker sends no such header. */
 const BUILD_HEADER = 'X-Preview-Site'
 /** Who the place is shown to: the sample its author is signed in to, or `reader`. */
@@ -35,11 +41,21 @@ const SLOW_COOKIE = '__Host-slide_preview_slow'
 const cookieOf = (pair: string, seconds: number) =>
   `${pair}; Max-Age=${seconds}; Path=/; Secure; HttpOnly; SameSite=Lax`
 
-/** To the top page, with these cookies. */
-function turnTo(cookies: readonly string[]) {
-  const headers = new Headers({ Location: '/', 'Cache-Control': 'no-store' })
+/** To a page, with these cookies. */
+function turnTo(cookies: readonly string[], page = '/') {
+  const headers = new Headers({ Location: page, 'Cache-Control': 'no-store' })
   for (const cookie of cookies) headers.append('Set-Cookie', cookie)
-  return new Response(null, { status: 302, headers })
+  return new Response(null, { status: 303, headers })
+}
+
+/** To a page that finds nobody signed in yet, and so signs the author of the sample in. */
+const turnToAuthor = (page?: string) =>
+  turnTo([cookieOf(`${AS_COOKIE}=`, 0)], page)
+
+/** Where the form of the login page leads once its sender is signed in. */
+async function landingAfter(request: Request) {
+  const { to, drop } = carryOf(await parseBody(request))
+  return landingOf(to, drop)
 }
 
 /** Whether Cloudflare Access let this person through. Without its settings, nobody passes. */
@@ -121,8 +137,10 @@ export function previewSite(
         cookieOf(`${AS_COOKIE}=reader`, OWNER_SESSION_SECONDS),
         cookieOf(`${OWNER_COOKIE}=`, 0),
       ])
-    if (url.pathname === AS_AUTHOR)
-      return turnTo([cookieOf(`${AS_COOKIE}=`, 0)])
+    if (url.pathname === AS_AUTHOR) return turnToAuthor()
+    // No letter goes out from here, so to ask for a code is enough.
+    if (`${request.method} ${url.pathname}` === LOGIN)
+      return turnToAuthor(await landingAfter(request))
 
     const cookies = parseCookies(request.headers.get('Cookie') ?? '')
     const isSlow = cookies[SLOW_COOKIE] !== undefined
