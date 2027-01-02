@@ -13,7 +13,7 @@ afterEach(() => vi.unstubAllGlobals())
 const draftOf = (login: string) => ({
   of: login,
   at: Date.now() + 60_000,
-  sheet: { kind: 'new', page: 3 },
+  sheet: { kind: 'new', page: 3, id: 'sheet' },
   text: 'A draft',
 })
 const member = {

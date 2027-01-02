@@ -28,7 +28,7 @@ const EDGE = 12
 /**
  * How far the notes are scrolled for those from `top` to `bottom` to be seen, which is
  * no further than that takes (F48-AC160). Where there is no room for all of them, it is
- * from the first on.
+ * from the first on (F48-AC145).
  */
 export function scrolledTo(
   { top, bottom }: Readonly<{ top: number; bottom: number }>,

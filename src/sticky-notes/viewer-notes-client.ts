@@ -32,7 +32,8 @@ export function watchViewerNotes({
   externalKey?: string | undefined
   first: readonly ViewerNote[]
   deletes: Pick<NoteDeletes, 'subscribe' | 'isRemoved'>
-  show: (notes: ViewerNote[]) => void
+  /** With the ID of the one that was stuck just now, if that is what is new. */
+  show: (notes: ViewerNote[], stuck?: string) => void
   fetchNotes?: typeof fetch
 }) {
   let notes = first
@@ -47,40 +48,43 @@ export function watchViewerNotes({
       ...note,
       marked: marks.get(note.id)?.marked ?? note.marked,
     }))
-  function publish() {
+  function publish(stuck?: string) {
     const left = current().filter((note) => !deletes.isRemoved(note.id))
     viewer.dispatchEvent(
       new CustomEvent('viewer-notes-changed', { detail: left.length }),
     )
     // For the list that led here, and that its reader goes back to (F53-AC11).
     rememberNoted(location.href, left.length > 0)
-    show(left)
+    show(left, stuck)
   }
   /** The service has other notes by now, as far as is known here. */
-  function become(next: readonly ViewerNote[]) {
+  function become(next: readonly ViewerNote[], stuck?: string) {
     // An answer that is on its way may not know of it, but of others: it is asked anew.
     const isAsking = answered < version
     version++
     answered = version
     notes = next
-    publish()
+    publish(stuck)
     if (isAsking) void refresh()
   }
   /** Shows what was kept just now, or was found to be there. */
   function saved(event: Event) {
-    const { note: kept, isKept } = (event as CustomEvent<NoteTold>).detail
+    const { note: kept, isStuck } = (event as CustomEvent<NoteTold>).detail
     // Its memo was written, and not its marker, which may be on its way too.
     const known = current().find(({ id }) => id === kept.id)
     const { marked } = known ?? kept
-    const others = notes.filter(({ id }) => id !== kept.id)
-    become([...others, { ...kept, marked }].sort(byPage))
+    const told = { ...kept, marked }
     // One that is stuck is to be seen, beside the slides or on its tab (F48-AC157,
     // F48-AC155).
-    if (!isKept || known) return
-    putAway(false)
-    viewer.dispatchEvent(
-      new CustomEvent<string>('viewer-note-stuck', { detail: kept.id }),
+    if (isStuck) putAway(false)
+    // One that is changed stays where it is, also among others of the same second.
+    become(
+      known
+        ? notes.map((note) => (note.id === kept.id ? told : note))
+        : [...notes, told].sort(byPage),
+      isStuck ? kept.id : undefined,
     )
+    if (isStuck) viewer.dispatchEvent(new Event('viewer-note-stuck'))
   }
   /** One was deleted on another device: saving it has told. */
   function lost(event: Event) {
@@ -119,7 +123,7 @@ export function watchViewerNotes({
   const seen = () => {
     if (document.visibilityState === 'visible') void refresh()
   }
-  const unsubscribe = deletes.subscribe(publish)
+  const unsubscribe = deletes.subscribe(() => publish())
   viewer.addEventListener('sticky-note-saved', saved)
   viewer.addEventListener('sticky-note-gone', lost)
   window.addEventListener('pageshow', back)
@@ -127,9 +131,6 @@ export function watchViewerNotes({
   publish()
   return {
     find: (id: string) => current().find((note) => note.id === id),
-    /** The one that is stuck on a page. */
-    on: (page: number | null) =>
-      notes.find((note) => note.page === page && !deletes.isRemoved(note.id)),
     /** Shows a note with its marker, or without: the reader changed it here. */
     mark(id: string, marked: boolean) {
       marks.set(id, { marked, asked: Infinity })

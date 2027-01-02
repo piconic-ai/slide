@@ -2,20 +2,25 @@ import { createRoot } from '@barefootjs/client'
 import { isValidElement, type JSXNode } from 'hono/jsx'
 import { beforeEach, expect, test, vi } from 'vitest'
 import {
-  bringIntoView,
   connectNotes,
   showPlace,
 } from '../src/sticky-notes/notes-beside-client'
 import { areAway, watchAway } from '../src/sticky-notes/notes-away-client'
+import { keepInSight } from '../src/sticky-notes/notes-sight-client'
 import { pendingDeletes } from '../src/sticky-notes/undo-store'
 import type { ViewerNote as Note } from '../src/sticky-notes/viewer-list'
 import { ViewerNote } from './ViewerNote'
 import { ViewerNotes } from './ViewerNotes'
 
 vi.mock('../src/sticky-notes/notes-beside-client')
+vi.mock('../src/sticky-notes/notes-sight-client')
 vi.mock('../src/sticky-notes/undo-store')
 vi.mock('../src/sticky-notes/notes-away-client')
-beforeEach(() => vi.resetAllMocks())
+const sight = { settle: vi.fn(), show: vi.fn(), dispose: vi.fn() }
+beforeEach(() => {
+  vi.resetAllMocks()
+  vi.mocked(keepInSight).mockReturnValue(sight)
+})
 
 const noteOn = (page: number | null, given: Partial<Note> = {}): Note => ({
   id: String(page),
@@ -113,53 +118,13 @@ test('F48-AC112, F48-AC160: Given the place for the notes, When the page starts,
       notes: expect.any(Function),
       view: expect.any(Function),
       writing: expect.any(Function),
-      stuck: expect.any(Function),
     },
   )
   await Promise.resolve()
   expect(showPlace).toHaveBeenCalledExactlyOnceWith(list, true)
   // As it opens, the place itself sees to where its notes are.
-  expect(bringIntoView).not.toHaveBeenCalled()
-})
-
-test('F48-AC155: Given notes beside the slides, When the page hears that one was stuck, Then the list is brought to it once it is drawn', async () => {
-  const list = {} as HTMLElement
-  draw([noteOn(2), noteOn(3)]).props.ref(list)
-  await Promise.resolve()
-  const show = vi.mocked(connectNotes).mock.lastCall![3]
-  expect(bringIntoView).not.toHaveBeenCalled()
-  show.stuck('2')
-  expect(bringIntoView).not.toHaveBeenCalled()
-  await Promise.resolve()
-  expect(bringIntoView).toHaveBeenCalledExactlyOnceWith(list, 'stuck')
-  expect(one({ isNew: true }).html).toMatch(/<li[^>]*data-new/)
-  expect(one().html).not.toContain('data-new')
-})
-
-test('F48-AC158, F48-AC160, F48-AC162: Given notes on slides of unknown length, When their length is told, the page turns, a note comes from elsewhere, and one is stuck, Then only a page that turns or is the last by then, and the note that is stuck, count as such, and that once', async () => {
-  const list = {} as HTMLElement
-  draw([noteOn(3)]).props.ref(list)
-  await Promise.resolve()
-  const show = vi.mocked(connectNotes).mock.lastCall![3]
-  for (const change of [
-    () => show.view({ page: 3, total: 5 }),
-    () => show.view({ page: 4, total: 5 }),
-    () => show.notes([noteOn(3), noteOn(4)]),
-    () => show.stuck('4'),
-    () => show.view({ page: 4, total: 6 }),
-    () => show.view({ page: 4, total: 4 }),
-  ]) {
-    change()
-    await Promise.resolve()
-  }
-  expect(vi.mocked(bringIntoView).mock.calls.map(([, what]) => what)).toEqual([
-    'other',
-    'turned',
-    'other',
-    'stuck',
-    'other',
-    'turned',
-  ])
+  expect(keepInSight).toHaveBeenCalledExactlyOnceWith(list)
+  expect(sight.settle).not.toHaveBeenCalled()
 })
 
 test('F48-AC157: Given notes that are put away on this device, When the slides open, Then there is no room for them, unless the page has no menu to bring them out with', async () => {
@@ -194,6 +159,34 @@ test('F48-AC157, F48-AC137: Given notes, When they are put away or brought out i
   }
 })
 
+test('F48-AC160, F48-AC145, F48-AC155: Given notes beside the slides, When the page turns, one is stuck and one is changed, Then only the page that turned brings its first ones back, and the new one is shown, also where the page was turned as it was written', async () => {
+  const list = { children: ['two', 'three', 'new'] }
+  const place = draw([noteOn(2), noteOn(3)])
+  place.props.ref(list)
+  await Promise.resolve()
+  const show = vi.mocked(connectNotes).mock.lastCall![3]
+  const next = [noteOn(2), noteOn(3), noteOn(3, { id: 'new' })]
+  for (const [act, isTurned] of [
+    [() => show.view({ page: 2, total: 5 }), true],
+    [() => show.view({ page: 2, total: 6 }), false],
+    [() => show.notes([...next]), false],
+  ] as const) {
+    act()
+    await Promise.resolve()
+    expect(sight.settle).toHaveBeenLastCalledWith(isTurned)
+  }
+  expect(sight.settle).toHaveBeenCalledTimes(3)
+  expect(sight.show).not.toHaveBeenCalled()
+  show.writing(false)
+  show.notes([...next], 'new')
+  await Promise.resolve()
+  expect(sight.show).toHaveBeenCalledExactlyOnceWith('new')
+  expect(sight.settle).toHaveBeenCalledTimes(3)
+  show.view({ page: 3, total: 6 })
+  await Promise.resolve()
+  expect(sight.settle).toHaveBeenLastCalledWith(true)
+})
+
 /** One note by itself, and what a press on it or on its menu asks for. */
 function one(given: Partial<Parameters<typeof ViewerNote>[0]> = {}) {
   const onGo = vi.fn()
@@ -205,7 +198,6 @@ function one(given: Partial<Parameters<typeof ViewerNote>[0]> = {}) {
       text: 'Memo',
       marked: false,
       isHere: false,
-      isNew: false,
       page: 4,
       href: '/@owner/talk/4',
       onGo,

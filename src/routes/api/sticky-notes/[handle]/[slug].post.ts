@@ -11,7 +11,7 @@ import {
   publicDeck,
   notFound,
   now,
-  statusOf,
+  answerStuck,
 } from '../../../../sticky-notes/shared-routes'
 
 // Trial of defineHandler (#1372): the request body and the response are
@@ -25,14 +25,12 @@ export default defineHandler({
 })(requireOwner, ownOrigin, jsonOnly, async (c, { param, json }) => {
   const deck = await publicDeck(c.env.DB, param)
   if (!deck) throw new HTTPException(404, { res: c.json(notFound, 404) })
-  const id = crypto.randomUUID()
-  const note = await createStickyNote(c.env.DB, {
-    id,
+  const stuck = await createStickyNote(c.env.DB, {
+    id: json.id ?? crypto.randomUUID(),
     userId: c.get('owner').userId,
     deck,
     input: json,
     now: now(),
   })
-  c.status(note.id === id ? 201 : statusOf(note, json.note))
-  return { note }
+  return answerStuck(c, stuck, json.note)
 })

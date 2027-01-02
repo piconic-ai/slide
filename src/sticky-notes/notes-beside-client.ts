@@ -2,10 +2,9 @@ import { framePageNavigation } from '../share/frame-page-navigation-client'
 import { moveSlides } from '../share/slide-room-client'
 import type { Lang } from '../site/i18n'
 import { buildCopyText } from './copy-text'
-import { heldSlides, movePage, type Change } from './held-slides-client'
 import { createNoteActions } from './note-actions-client'
 import { say } from './note-said-client'
-import { pageOfNote, scrolledTo, type InView } from './notes-in-view'
+import { pageOfNote, type InView } from './notes-in-view'
 import type { ViewerNote } from './viewer-list'
 import {
   watchPageInView,
@@ -26,11 +25,8 @@ export type NotesOf = Readonly<{
   externalKey?: string | undefined
 }>
 
-/**
- * What the sheet asks the notes beside the slides: the one that is on a page. There is
- * one at most until the storage takes more (#1670).
- */
-export type NoteAsked = { page: number | null; note?: ViewerNote | undefined }
+/** What the sheet asks the notes beside the slides: one of them as it is by now. */
+export type NoteAsked = { id: string; note?: ViewerNote | undefined }
 
 /**
  * Keeps the notes beside the slides in step with what the reader does on the page:
@@ -41,24 +37,15 @@ export function connectNotes(
   { lang, title, slide, page, ...notes }: NotesOf,
   deletes: NoteDeletes,
   show: {
-    notes: (notes: ViewerNote[]) => void
+    /** With the ID of the one that was stuck just now, if that is what is new. */
+    notes: (notes: ViewerNote[], stuck?: string) => void
     view: (view: InView) => void
-    /** Which one was stuck just now. */
-    stuck: (id: string) => void
     /** Whether one writes on the sheet. */
     writing: (isWriting: boolean) => void
   },
 ) {
   const viewer = list.closest<HTMLElement>('.viewer')
   if (!viewer) return null
-  // Also when it opens, and when the window gets another size.
-  let isShown = false
-  const observer = new ResizeObserver(() => {
-    const wasShown = isShown
-    isShown = list.clientHeight > 0
-    if (isShown) bringIntoView(list, wasShown ? 'resized' : 'opened')
-  })
-  observer.observe(list)
   const watched = watchViewerNotes({
     ...notes,
     viewer,
@@ -67,15 +54,11 @@ export function connectNotes(
   })
   const edit = (note: ViewerNote) =>
     viewer.dispatchEvent(new CustomEvent('sticky-note-edit', { detail: note }))
-  // The sheet asks whether a page has a note already (NoteAsked).
   const answer = (event: Event) => {
     const { detail } = event as CustomEvent<NoteAsked>
-    detail.note = watched.on(detail.page)
+    detail.note = watched.find(detail.id)
   }
   viewer.addEventListener('sticky-note-ask', answer)
-  const readStuck = (event: Event) =>
-    show.stuck((event as CustomEvent<string>).detail)
-  viewer.addEventListener('viewer-note-stuck', readStuck)
   const readWriting = () =>
     show.writing(
       list.closest('.slide-page')?.hasAttribute('data-writing') ?? false,
@@ -103,8 +86,6 @@ export function connectNotes(
   })
   window.addEventListener('pagehide', leave)
   const stops = [
-    () => observer.disconnect(),
-    () => viewer.removeEventListener('viewer-note-stuck', readStuck),
     () => viewer.removeEventListener('sticky-note-ask', answer),
     () => viewer.removeEventListener('viewer-writing-changed', readWriting),
     () => window.removeEventListener('pagehide', leave),
@@ -140,33 +121,4 @@ export function showPlace(list: HTMLElement, isOut: boolean) {
       () => page.toggleAttribute('data-notes', isOut),
       isOut ? list : null,
     )
-}
-
-/**
- * Brings the newly stuck note into sight, even if the reader turned the page while
- * writing (F48-AC155), or else those of the page in view, starting with the first if they
- * do not all fit (F48-AC160). Beside the slides only the list is scrolled, and under them
- * the page (F48-AC162).
- */
-export function bringIntoView(list: HTMLElement, change: Change) {
-  const stuck = list.querySelectorAll<HTMLElement>('[data-new]')
-  const target = stuck.length
-    ? stuck
-    : list.querySelectorAll<HTMLElement>('[data-here="page"]')
-  const [first, last] = [target[0], target[target.length - 1]]
-  const page = list.closest('.slide-page')
-  if (page && heldSlides(page)) {
-    movePage(page, list, [first, last], change)
-    return
-  }
-  if (!first || !last || list.scrollHeight <= list.clientHeight) return
-  const top = scrolledTo(
-    { top: first.offsetTop, bottom: last.offsetTop + last.offsetHeight },
-    { scrolled: list.scrollTop, height: list.clientHeight },
-  )
-  const isStill =
-    change === 'opened' ||
-    change === 'resized' ||
-    matchMedia('(prefers-reduced-motion: reduce)').matches
-  list.scrollTo({ top, behavior: isStill ? 'auto' : 'smooth' })
 }

@@ -1,7 +1,6 @@
 import { routeOf } from '@/zero/shared'
 import type { OpenSheet, SheetResult } from './note-sheet-controller'
 import type { NoteAsked } from './notes-beside-client'
-import type { pendingDeletes } from './undo-store'
 import { readViewerNotes, type ViewerNote } from './viewer-list'
 
 /**
@@ -26,12 +25,9 @@ const PATIENCE_MS = 15_000
 type Target = Readonly<{ endpoint: string; externalKey?: string | undefined }>
 type Viewer = EventTarget | null | undefined
 
-/**
- * The note that a page has already, while it holds no more than one (#1670). The notes
- * beside the slides know.
- */
-export function noteThere(viewer: Viewer, page: number | null) {
-  const detail: NoteAsked = { page }
+/** A note as the notes beside the slides have it, if they do. */
+export function noteBeside(viewer: Viewer, id: string) {
+  const detail: NoteAsked = { id }
   viewer?.dispatchEvent(new CustomEvent('sticky-note-ask', { detail }))
   return detail.note
 }
@@ -39,13 +35,13 @@ export function noteThere(viewer: Viewer, page: number | null) {
 /** What the notes beside the slides are told of one of them, or of one more. */
 export type NoteTold = Readonly<{
   note: ViewerNote
-  /** It was kept here just now, and is not one that turned out to be there. */
-  isKept: boolean
+  /** It was stuck here just now, and is to be seen. */
+  isStuck: boolean
 }>
-export const tellNote = (viewer: Viewer, note: ViewerNote, isKept: boolean) =>
+export const tellNote = (viewer: Viewer, note: ViewerNote, isStuck: boolean) =>
   viewer?.dispatchEvent(
     new CustomEvent<NoteTold>('sticky-note-saved', {
-      detail: { note, isKept },
+      detail: { note, isStuck },
     }),
   )
 
@@ -53,27 +49,16 @@ export const tellNote = (viewer: Viewer, note: ViewerNote, isKept: boolean) =>
 export const tellGone = (viewer: Viewer, id: string) =>
   viewer?.dispatchEvent(new CustomEvent('sticky-note-gone', { detail: { id } }))
 
-/**
- * What was sent and got no answer, by the note that it was for or by the sheet that is
- * to become one. The service may have kept it all the same.
- */
-const unanswered = new Map<string | OpenSheet, Set<string>>()
+/** What was sent for a note and got no answer. The service may have kept it all the same. */
+const unanswered = new Map<string, Set<string>>()
 
 /** Keeps what was written, unless the service has a memo that nobody saw here. */
 export async function keepNote(
   target: Target,
-  deletes: Pick<
-    ReturnType<typeof pendingDeletes>,
-    'pendingOnPage' | 'commitNow'
-  >,
   sheet: OpenSheet,
   text: string,
 ): Promise<SheetResult> {
-  // What is being deleted on the page is there until it is gone.
-  const going = sheet.kind === 'new' && deletes.pendingOnPage(sheet.page)
-  if (going) await deletes.commitNow(going.id)
-  const draft = sheet.kind === 'edit' ? sheet.id : sheet
-  const sent = unanswered.get(draft) ?? new Set()
+  const sent = unanswered.get(sheet.id) ?? new Set()
   let result = await saveSheet(target, sheet, text)
   if (result.kind === 'there' && sent.has(result.note.note)) {
     // That one is from here, and only the answer to it was lost.
@@ -84,8 +69,8 @@ export async function keepNote(
       text,
     )
   }
-  if (result.kind === 'failed') unanswered.set(draft, sent.add(text))
-  if (result.kind === 'saved') unanswered.delete(draft)
+  if (result.kind === 'failed') unanswered.set(sheet.id, sent.add(text))
+  if (result.kind === 'saved') unanswered.delete(sheet.id)
   return result
 }
 
@@ -102,9 +87,8 @@ export function saveSheet(
     })
     return send('PATCH', url, { note, was: sheet.was }, isExternal)
   }
-  const body = isExternal
-    ? { note, key: externalKey }
-    : { note, page: sheet.page }
+  const { id, page } = sheet
+  const body = isExternal ? { id, note, key: externalKey } : { id, note, page }
   return send('POST', endpoint, body, isExternal)
 }
 
@@ -128,6 +112,7 @@ async function send(
     if (status === 401) return { kind: 'login' }
     if (status === 403) return { kind: 'forbidden' }
     if (status === 404 && method === 'PATCH') return { kind: 'gone' }
+    if (status === 422) return { kind: 'full' }
     if (ok || status === 409) {
       const kept: { note?: unknown } = await response.json()
       const [there] = readViewerNotes({ notes: [kept.note] }, isExternal)

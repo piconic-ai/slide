@@ -12,6 +12,8 @@ export const STICKY_COLORS = [
 export type StickyColor = (typeof STICKY_COLORS)[number]
 export const DEFAULT_STICKY_COLOR = 'yellow' satisfies StickyColor
 export const NOTE_MAX_CODE_POINTS = 300
+/** How many notes one reader may have on some slides (F48-AC101). */
+export const NOTES_PER_SLIDES = 200
 /** The count appears once the memo passes 90% of the limit. */
 export const NOTE_COUNT_FROM = NOTE_MAX_CODE_POINTS * 0.9
 export const PAGE_MIN = 1

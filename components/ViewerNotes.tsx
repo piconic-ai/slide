@@ -5,7 +5,6 @@ import type { Lang } from '../src/site/i18n'
 import { deleteStickyNote } from '../src/sticky-notes/delete-client'
 import { areAway, watchAway } from '../src/sticky-notes/notes-away-client'
 import {
-  bringIntoView,
   connectNotes,
   showPlace,
 } from '../src/sticky-notes/notes-beside-client'
@@ -14,20 +13,11 @@ import {
   pageOfNote,
   type InView,
 } from '../src/sticky-notes/notes-in-view'
+import { keepInSight } from '../src/sticky-notes/notes-sight-client'
 import { pendingDeletes } from '../src/sticky-notes/undo-store'
 import type { ViewerNote as Note } from '../src/sticky-notes/viewer-list'
 import { stickyText } from '../src/sticky-notes/viewer-text'
 import { ViewerNote } from './ViewerNote'
-
-/** What is in view and the note that was stuck just now, as the notes are drawn. */
-type Drawn = InView & Readonly<{ stuck: string | null }>
-
-const changeFrom = (last: Drawn, now: Drawn) => {
-  if (now.stuck !== null && now.stuck !== last.stuck) return 'stuck'
-  // The last page has those of pages that are gone, once it is known to be the last.
-  const isLast = now.page === now.total && now.total !== last.total
-  return isLast || now.page !== last.page ? 'turned' : 'other'
-}
 
 /**
  * What a reader noted on the slides, in the order of the pages: on their disc beside the
@@ -48,8 +38,6 @@ export function ViewerNotes(props: {
 }) {
   const t = stickyText[props.lang]
   const [notes, setNotes] = createSignal<Note[]>(props.first)
-  /** The one that was stuck just now, until anything else changes. */
-  const [stuck, setStuck] = createSignal<string | null>(null)
   const [view, setView] = createSignal<InView>({
     page: props.page,
     total: null,
@@ -60,10 +48,15 @@ export function ViewerNotes(props: {
     props.slide === null || page === null ? null : props.slide + '/' + page
   let list: HTMLElement | undefined
   let connection: ReturnType<typeof connectNotes> | undefined
+  let sight: ReturnType<typeof keepInSight> | undefined
   let unwatch: (() => void) | undefined
-  let drawn: Drawn | undefined
+  let isDrawn = false
+  /** What was in view when the notes were scrolled last. */
+  let shown: InView = { page: props.page, total: null }
+  let stuck: string | undefined
   const mount = (element: HTMLElement) => {
     list = element
+    sight = keepInSight(element)
     connection = connectNotes(
       element,
       {
@@ -77,15 +70,11 @@ export function ViewerNotes(props: {
       },
       pendingDeletes(deleteStickyNote),
       {
-        notes: (next) => {
-          setStuck(null)
+        notes(next, id) {
+          stuck = id
           setNotes(next)
         },
-        view: (next) => {
-          if (next.page !== view().page) setStuck(null)
-          setView(next)
-        },
-        stuck: setStuck,
+        view: setView,
         writing: setWriting,
       },
     )
@@ -94,19 +83,33 @@ export function ViewerNotes(props: {
   const go = (page: number) => connection?.go(page)
   /** Room for the notes, unless they are put away, and for the sheet (F48-AC137). */
   const isOut = () => (notes().length > 0 && !isAway()) || isWriting()
+  let isDue = false
+  const settle = () => {
+    isDue = false
+    if (!list) return
+    showPlace(list, isOut())
+    const now = view()
+    // The last page has those of pages that are gone, once it is known to be the last.
+    const isLast = now.page === now.total && now.total !== shown.total
+    const isTurned = isLast || now.page !== shown.page
+    const at = notes().findIndex((note) => note.id === stuck)
+    shown = now
+    stuck = undefined
+    if (at >= 0) sight?.show(list.children[at] as HTMLElement)
+    else if (isDrawn) sight?.settle(isTurned)
+    isDrawn = true
+  }
   createEffect(() => {
-    const out = isOut()
+    isOut()
     notes()
-    const now = { ...view(), stuck: stuck() }
-    // Once the notes are drawn.
-    queueMicrotask(() => {
-      if (!list) return
-      showPlace(list, out)
-      if (drawn) bringIntoView(list, changeFrom(drawn, now))
-      drawn = now
-    })
+    view()
+    // Once the notes are drawn, and once for all that changes at a time.
+    if (isDue) return
+    isDue = true
+    queueMicrotask(settle)
   })
   onCleanup(() => {
+    sight?.dispose()
     connection?.dispose()
     unwatch?.()
   })
@@ -127,7 +130,6 @@ export function ViewerNotes(props: {
           text={note.note}
           marked={note.marked}
           isHere={isInView(note, view())}
-          isNew={note.id === stuck()}
           page={pageOfNote(note, view().total)}
           href={hrefOf(pageOfNote(note, view().total))}
           onGo={go}

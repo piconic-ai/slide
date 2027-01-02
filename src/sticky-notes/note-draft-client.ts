@@ -14,12 +14,11 @@ type Draft = Written & Readonly<{ of: string; at: number }>
 
 const isPage = (page: unknown) => page === null || isStickyPage(page)
 function isSheet(value: Partial<OpenSheet> | undefined): value is OpenSheet {
-  if (value?.kind === 'new') return isPage(value.page)
   return (
-    value?.kind === 'edit' &&
-    isPage(value.page) &&
-    typeof value.id === 'string' &&
-    typeof value.was === 'string'
+    isPage(value?.page) &&
+    typeof value?.id === 'string' &&
+    (value.kind === 'new' ||
+      (value.kind === 'edit' && typeof value.was === 'string'))
   )
 }
 

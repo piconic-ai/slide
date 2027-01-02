@@ -22,6 +22,7 @@ const scope3 = readdirSync('migrations')
 const REBUILDS = {
   '0060_community_notifications.sql': ['DROP TABLE'],
   '0088_sticky_notes_one_per_page.sql': ['DELETE FROM', 'DROP INDEX'],
+  '0104_sticky_notes_many_per_page.sql': ['DROP INDEX', 'DROP INDEX'],
 } as const
 
 // What would take away or rebuild a table or a column, comments left out.

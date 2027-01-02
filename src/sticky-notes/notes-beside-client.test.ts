@@ -1,20 +1,13 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { framePageNavigation } from '../share/frame-page-navigation-client'
 import { moveSlides } from '../share/slide-room-client'
-import {
-  bringIntoView,
-  connectNotes,
-  showPlace,
-  type NoteAsked,
-} from './notes-beside-client'
-import { heldSlides, movePage } from './held-slides-client'
+import { connectNotes, showPlace, type NoteAsked } from './notes-beside-client'
 import { say } from './note-said-client'
 import type { ViewerNote } from './viewer-list'
 import { watchPageInView, watchViewerNotes } from './viewer-notes-client'
 
 vi.mock('../share/frame-page-navigation-client')
 vi.mock('../share/slide-room-client')
-vi.mock('./held-slides-client')
 vi.mock('./note-said-client')
 vi.mock('./viewer-notes-client')
 afterEach(() => {
@@ -22,73 +15,6 @@ afterEach(() => {
   vi.resetAllMocks()
   vi.unstubAllGlobals()
 })
-
-/** Notes of 60px, 10px apart, in a place of 200px. */
-function listOf(notes: number, here: number[], scrollTop = 0, stuck?: number) {
-  vi.stubGlobal(
-    'matchMedia',
-    vi.fn(() => ({ matches: false })),
-  )
-  const all = Array.from({ length: notes }, (_, n) => ({
-    offsetTop: n * 70,
-    offsetHeight: 60,
-  }))
-  const scrollTo = vi.fn()
-  const list = {
-    closest: () => null,
-    querySelectorAll: (selector: string) => {
-      if (selector === '[data-new]' && stuck !== undefined) return [all[stuck]]
-      return selector === '[data-here="page"]' ? here.map((n) => all[n]) : []
-    },
-    scrollTop,
-    clientHeight: 200,
-    scrollHeight: notes * 70 - 10,
-    scrollTo,
-  }
-  bringIntoView(
-    list as unknown as HTMLElement,
-    stuck === undefined ? 'turned' : 'stuck',
-  )
-  return scrollTo.mock.calls[0]?.[0].top
-}
-
-test('F48-AC155: Given a note written before turning the page, When it is stuck, Then the list scrolls to it instead of the visible page’s note', () => {
-  expect(listOf(10, [1], 0, 5)).toBe(222)
-})
-
-test.each([
-  ['they are seen already', 10, [1], 0, 0],
-  ['they are further down', 10, [4, 5], 0, 222],
-  ['they are further up', 10, [1], 400, 58],
-  ['they do not fit, so from the first on', 10, [2, 3, 4, 5], 0, 128],
-  ['none is on the page in view', 10, [], 0, undefined],
-  ['all of them fit in their place', 2, [1], 0, undefined],
-])(
-  'F48-AC160: Given notes of the page in view, When %s, Then the place is scrolled as far as that needs',
-  (_, notes, here, from, top) => {
-    expect(listOf(notes, here, from)).toBe(top)
-  },
-)
-
-test.each([
-  ['opened', false, 'auto'],
-  ['resized', false, 'auto'],
-  ['turned', false, 'smooth'],
-  ['stuck', false, 'smooth'],
-  ['other', false, 'smooth'],
-  ['turned', true, 'auto'],
-] as const)(
-  'F48-AC160: Given a %s change and reduced motion set to %s, When a note is out of view, Then the list uses %s scrolling',
-  (change, matches, behavior) => {
-    const { list } = connect('/@owner/talk')
-    vi.stubGlobal('matchMedia', () => ({ matches }))
-    bringIntoView(list as unknown as HTMLElement, change)
-    expect(list.scrollTo).toHaveBeenCalledExactlyOnceWith({
-      top: 172,
-      behavior,
-    })
-  },
-)
 
 test('F48-AC112, F48-AC137: Given the first note or the last, When it comes or goes, Then the page makes room or takes it back, and nothing moves where all is as it was', () => {
   let isOut = false
@@ -127,7 +53,6 @@ function connect(
   const stop = vi.fn()
   vi.mocked(watchViewerNotes).mockReturnValue({
     find: (id: string) => (id === note.id ? note : undefined),
-    on: (page) => (page === note.page ? note : undefined),
     mark: vi.fn(),
     settleMark: vi.fn(),
     dispose: () => stop('notes'),
@@ -147,34 +72,14 @@ function connect(
     notes: vi.fn(),
     view: vi.fn(),
     writing: vi.fn(),
-    stuck: vi.fn(),
   }
   const deletes = { subscribe: vi.fn(), isRemoved: vi.fn(), remove: vi.fn() }
   let isWriting = false
-  const target = { offsetTop: 300, offsetHeight: 60 }
   const slidePage = { hasAttribute: () => isWriting }
   const list = {
     closest: (selector: string) =>
       selector === '.viewer' ? viewer : slidePage,
-    querySelectorAll: (selector: string) =>
-      selector === '[data-here="page"]' ? [target] : [],
-    scrollTop: 0,
-    clientHeight: 200,
-    scrollHeight: 900,
-    scrollTo: vi.fn(),
   }
-  let resized = () => {}
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe = vi.fn()
-      disconnect = () => stop('size')
-      constructor(callback: () => void) {
-        resized = callback
-      }
-    },
-  )
-  vi.stubGlobal('matchMedia', () => ({ matches: false }))
   vi.stubGlobal('location', { origin: 'https://slide.example' })
   vi.stubGlobal(
     'window',
@@ -207,13 +112,6 @@ function connect(
     show,
     open,
     stop,
-    list,
-    slidePage,
-    target,
-    resize: (height: number) => {
-      list.clientHeight = height
-      resized()
-    },
   }
 }
 
@@ -235,7 +133,7 @@ test('F48-AC112, F48-AC160: Given slides that turn their pages here, When their 
   connection.go(5)
   expect(open).toHaveBeenCalledExactlyOnceWith(5, true)
   connection.dispose()
-  expect(stop.mock.calls.flat()).toEqual(['size', 'notes', 'page', 'frame'])
+  expect(stop.mock.calls.flat()).toEqual(['notes', 'page', 'frame'])
 })
 
 test.each([
@@ -248,18 +146,9 @@ test.each([
     expect(watchPageInView).not.toHaveBeenCalled()
     expect(connection.go(5)).toBeUndefined()
     connection.dispose()
-    expect(stop.mock.calls.flat()).toEqual(['size', 'notes'])
+    expect(stop.mock.calls.flat()).toEqual(['notes'])
   },
 )
-
-test('F48-AC155: Given a connected list, When a note is stuck, Then its id reaches the list only until disposal', () => {
-  const { viewer, connection, show } = connect('/@owner/talk')
-  viewer.dispatchEvent(new CustomEvent('viewer-note-stuck', { detail: 'a' }))
-  expect(show.stuck).toHaveBeenCalledExactlyOnceWith('a')
-  connection.dispose()
-  viewer.dispatchEvent(new CustomEvent('viewer-note-stuck', { detail: 'b' }))
-  expect(show.stuck).toHaveBeenCalledTimes(1)
-})
 
 test('Given notes that stand on no page of slides, When they are connected, Then nothing is watched', () => {
   const list = { closest: () => null } as unknown as HTMLElement
@@ -267,7 +156,6 @@ test('Given notes that stand on no page of slides, When they are connected, Then
     notes: vi.fn(),
     view: vi.fn(),
     writing: vi.fn(),
-    stuck: vi.fn(),
   }
   const deletes = { subscribe: vi.fn(), isRemoved: vi.fn(), remove: vi.fn() }
   const notes = {
@@ -282,35 +170,6 @@ test('Given notes that stand on no page of slides, When they are connected, Then
   expect(watchViewerNotes).not.toHaveBeenCalled()
 })
 
-test('F48-AC160: Given a hidden list, When it opens and then grows, Then it scrolls immediately only at visible sizes', () => {
-  const { list, resize } = connect('/@owner/talk')
-  resize(0)
-  expect(list.scrollTo).not.toHaveBeenCalled()
-  resize(200)
-  resize(250)
-  expect(list.scrollTo.mock.calls).toEqual([
-    [{ top: 172, behavior: 'auto' }],
-    [{ top: 122, behavior: 'auto' }],
-  ])
-})
-
-test('F48-AC162: Given held slides, When notes open, resize and reopen, Then the page follows the current note and the list never scrolls', () => {
-  vi.mocked(heldSlides).mockReturnValue({ top: -50, under: 240 })
-  const { list, slidePage, target, resize } = connect('/@owner/talk')
-  resize(0)
-  expect(movePage).not.toHaveBeenCalled()
-  resize(200)
-  resize(250)
-  resize(0)
-  resize(200)
-  expect(vi.mocked(movePage).mock.calls).toEqual([
-    [slidePage, list, [target, target], 'opened'],
-    [slidePage, list, [target, target], 'resized'],
-    [slidePage, list, [target, target], 'opened'],
-  ])
-  expect(list.scrollTo).not.toHaveBeenCalled()
-})
-
 test('F48-AC137: Given the sheet, When it comes out and goes away, Then the notes hear of it, until the page ends', () => {
   const { connection, show, write } = connect('/@owner/talk')
   write(true)
@@ -320,17 +179,17 @@ test('F48-AC137: Given the sheet, When it comes out and goes away, Then the note
   expect(show.writing.mock.calls).toEqual([[true], [false]])
 })
 
-test('Given a page that has a note, When the sheet asks for it, Then it gets that one, and none for another page or once the page has ended', () => {
+test('F48-AC111: Given a page that has a note, When the sheet asks for it, Then it gets that one, and none that is not there or once the page has ended', () => {
   const { connection, viewer } = connect('/@owner/talk')
-  const ask = (page: number | null) => {
-    const detail: NoteAsked = { page }
+  const ask = (id: string) => {
+    const detail: NoteAsked = { id }
     viewer.dispatchEvent(new CustomEvent('sticky-note-ask', { detail }))
     return detail.note
   }
-  expect(ask(9)).toBe(note)
-  expect(ask(8)).toBeUndefined()
+  expect(ask(note.id)).toBe(note)
+  expect(ask('other')).toBeUndefined()
   connection.dispose()
-  expect(ask(9)).toBeUndefined()
+  expect(ask(note.id)).toBeUndefined()
 })
 
 const shown = 'https://slide.example/@owner/talk'
