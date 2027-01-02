@@ -350,6 +350,12 @@ const SLIDE = '.stage, .opening-discs'
 const WORDS =
   '.author-event, .viewer-actions, .viewer-nav, .viewer-note, .slide-words'
 
+/**
+ * The first frame of a list that is shown again is a late one. SET would be as good as
+ * over in it, so the way back starts slower.
+ */
+const BACK = { ...SET, easing: 'cubic-bezier(0.35, 0, 0.2, 1)' }
+
 /** From where the list has it, or else out of nothing. */
 const comes = (selector: string, from: string | null): Move =>
   from === null
@@ -358,7 +364,7 @@ const comes = (selector: string, from: string | null): Move =>
 const goes = (selector: string, to: string | null): Move =>
   to === null
     ? [selector, [{ opacity: 1 }, { opacity: 0 }], { duration: VEIL_MS }]
-    : [selector, [{ transform: 'none' }, { transform: to }], SET]
+    : [selector, [{ transform: 'none' }, { transform: to }], BACK]
 
 const forth = (from: AtCover): Move[] => [
   comes(SLIDE, from.slide),
@@ -383,24 +389,21 @@ const back = (to: AtCover): Move[] => [
   [
     '.opening-disc',
     [{ transform: 'none' }, { transform: `scale(${to.discs})` }],
-    { duration: 180, easing: 'ease-out' },
+    BACK,
   ],
   goes(WORDS, null),
   // The list comes back while the cover still moves over it.
   [
     PLAIN,
     [{ opacity: 1 }, { opacity: 0 }],
-    { duration: VEIL_MS, delay: SET.duration - 1.25 * VEIL_MS },
+    { duration: VEIL_MS, delay: BACK.duration - 1.25 * VEIL_MS },
   ],
 ]
 
-/** Moves all of it to its end, or until it is taken away. */
 const play = ({ over }: Opening, moves: Move[]) =>
-  Promise.allSettled(
-    moves.flatMap(([selector, frames, timing]) =>
-      [...over.querySelectorAll(selector)].map(
-        (part) => part.animate(frames, { fill: 'both', ...timing }).finished,
-      ),
+  moves.flatMap(([selector, frames, timing]) =>
+    [...over.querySelectorAll(selector)].map((part) =>
+      part.animate(frames, { fill: 'both', ...timing }),
     ),
   )
 
@@ -464,7 +467,17 @@ export function mountOpenSlides() {
     // Where it moves to, also when it had not come to rest yet.
     for (const move of mine.over.getAnimations({ subtree: true })) move.cancel()
     const to = calm.matches ? null : atCover(mine)
-    if (to !== null) await play(mine, back(to))
+    if (to !== null) {
+      const moves = play(mine, back(to))
+      // After a swipe Safari goes on to show its picture of the page as it was left, with
+      // this over it, and draws nothing here for 0.4 seconds. The picture is gone by the
+      // second frame: what moved before that would be over, and nobody would see it.
+      for (const move of moves) move.pause()
+      await nextFrame()
+      await nextFrame()
+      for (const move of moves) move.play()
+      await Promise.allSettled(moves.map(({ finished }) => finished))
+    }
     if (opening === mine) drop()
   }
 
@@ -495,7 +508,7 @@ export function mountOpenSlides() {
     const from = atCover(mine)
     if (from !== null) {
       link.setAttribute('data-away', '')
-      void play(mine, forth(from))
+      play(mine, forth(from))
       // Safari draws no more once it leaves: let it begin before.
       await nextFrame()
       await nextFrame()
