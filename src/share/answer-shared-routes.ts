@@ -13,6 +13,7 @@ import {
   showAuthorDocument,
   showOwnUnpublishedDocument,
 } from '../external-slides/viewer-routes'
+import { afterAnswer, type Later } from '../app/after-answer'
 import type { Context } from 'hono'
 import { getCookie } from 'hono/cookie'
 import {
@@ -28,14 +29,21 @@ import { deploymentOrigin } from '../preview/origin'
 import { articleFor } from '../articles/viewer-article-routes'
 import { countPairs, listPairs, PAIRS_PER_PAGE } from '../citations/pair-store'
 import { readViewerParts } from './viewer-parts-store'
+import { viewerNames } from './viewer-event'
 import { chooseOwnerView } from '../preview/owner-view'
 import { readOwnerDeck, readVersionCard } from '../preview/owner-view-store'
 import { issueLaunch } from '../preview/store'
+import { readKeptTranslations } from '../translations/kept-store'
+import { TRANSLATION_VERSION } from '../translations/prompt'
 import { listTranslationCaps } from '../translations/list-translation-caps'
+import { areAmong, keptPagesOf } from './kept-slides'
+import { keptText, keptTextHash } from './kept-text'
 import { parseTranslationLimits } from '../translations/limits'
 import { parseStreamFlag, streamEnabledFor } from '../translations/stream-flag'
 import { readTranslationAllowed } from '../translations/author-setting-store'
+import { readShownWords } from '../translations/words-shared-routes'
 import { previewImageUrl } from './cover'
+import { firstPicture } from './first-picture'
 import type { Handle } from './handle'
 import {
   parseSharePath,
@@ -59,6 +67,7 @@ import { currentOwner, readerLogin } from '../auth/owner-middleware'
 import { OWNER_COOKIE, randomToken } from '../auth/owner-session'
 import { homePagePolicy } from '../decks/pages'
 import { servicePage } from '../site/service-page'
+import { takesTranslatedCovers } from '../site/translated-covers-shared-routes'
 import { PROFILE_DECKS_SHOWN } from './list-pages'
 import {
   profileBody,
@@ -89,11 +98,22 @@ import {
   listRecentCommunityTalks,
 } from '../profile/communities-store'
 import { readSuspension } from '../publication/suspension-store'
-import { alternateLinks, LANG_PARAM, langOfTag } from '../site/i18n'
+import {
+  alternateLinks,
+  LANG_COOKIE,
+  LANG_PARAM,
+  type Lang,
+  langOfTag,
+} from '../site/i18n'
 import { CONTENT_ORIGIN_HEADER } from '../offline/limits'
 import { z } from 'zod'
 import { recordFrom } from '../metrics/record-routes'
 import { langOf } from '../site/lang'
+import { firstEventOf, listedDeck } from '../site/listed-slide'
+import { inLanguage, shownDeck } from '../site/shown-slide'
+import type { CommunitiesList } from '../profile/community-frames'
+import { readKeptCovers, readKeptSlides } from './kept-list-store'
+import { linkedDecks } from '../communities/linked-decks-store'
 
 export type ShareEnv = {
   Bindings: Env
@@ -264,6 +284,52 @@ async function profileTranslationCaps(env: Env, author: string) {
   return (await readTranslationAllowed(env.DB, author)) ? caps : undefined
 }
 
+/** What the slides of a profile know of their titles and covers in the language of the page. */
+async function profileTitles(
+  env: Env,
+  later: Later,
+  author: string,
+  { decks, presentedAt }: Pick<ProfileSlides, 'decks' | 'presentedAt'>,
+  lang: Lang,
+) {
+  // An author's slides that are not public have gatherings too.
+  const name = decks.flatMap(
+    ({ deckId }) => presentedAt.get(deckId)?.name ?? [],
+  )
+  const [translationCaps, kept, words] = await Promise.all([
+    profileTranslationCaps(env, author),
+    readKeptSlides(
+      env,
+      decks.map((deck) => ({
+        ...shownDeck({ ...deck, authorName: null }),
+        event: firstEventOf(presentedAt.get(deck.deckId)),
+      })),
+      lang,
+    ),
+    readShownWords(env, later, { name }, lang),
+  ])
+  return { translationCaps, kept, words }
+}
+
+/** The same for the communities that they follow or run, and their slides. */
+async function communitiesKept(
+  env: Env,
+  later: Later,
+  { communities, talks }: Pick<CommunitiesList, 'communities' | 'talks'>,
+  lang: Lang,
+) {
+  const name = communities.map((community) => community.name)
+  const [kept, words] = await Promise.all([
+    readKeptSlides(
+      env,
+      [...talks.values()].flat().map((deck) => shownDeck(deck)),
+      lang,
+    ),
+    readShownWords(env, later, { name }, lang),
+  ])
+  return { kept, words }
+}
+
 /**
  * An author's profile, open at their slides or at one of their lists of
  * people. The lists are public; a signed-in reader's mutes shape the lists
@@ -317,10 +383,31 @@ async function showProfile<E extends { Bindings: Env }>(
       }),
     ])
   const lang = langOf(c)
-  const citationPairs = async () => ({
-    rows: cited.rows,
-    translation: await communityTitleTranslation(c.env, cited.rows, lang),
-  })
+  const later = afterAnswer(c)
+  const citationPairs = async () => {
+    const { rows } = cited
+    const ids = rows.map((row) => row.deckId)
+    const covers = rows.map(({ title, slug, deploymentId: id }) => ({
+      title: title ?? slug,
+      cover: { kind: 'deployment', id } as const,
+    }))
+    const [listed, translation, kept] = await Promise.all([
+      linkedDecks(database, ids, viewer),
+      communityTitleTranslation(c.env, rows, lang),
+      readKeptSlides(c.env, covers, lang),
+    ])
+    const pairs = rows.flatMap((row) => {
+      const deck = listed.get(row.deckId)
+      if (!deck) return []
+      const slide = inLanguage(listedDeck(deck), kept)
+      return {
+        row,
+        slide,
+        translation: translation?.titles.get(row.deploymentId),
+      }
+    })
+    return { pairs, translationCaps: translation?.caps }
+  }
   const view: ProfileView =
     path.kind === 'people'
       ? {
@@ -336,19 +423,19 @@ async function showProfile<E extends { Bindings: Env }>(
             list: path.list,
             ...(await citationPairs()),
             page,
-            contentBase: base,
           }
         : followed !== null
           ? {
               kind: 'communities',
               ...followed,
+              ...(await communitiesKept(c.env, later, followed, lang)),
               page,
               reader: peopleReaderOf(viewer, active),
             }
           : {
               kind: 'slides',
               ...shown,
-              translationCaps: await profileTranslationCaps(c.env, userId),
+              ...(await profileTitles(c.env, later, userId, shown, lang)),
             }
   c.header('Link', alternateLinks(c.env.PUBLIC_ORIGIN, url))
   // The browser may take its reader back to it as they left it (F53-AC12).
@@ -380,6 +467,9 @@ async function showProfile<E extends { Bindings: Env }>(
         lang,
       ),
       'wide',
+      {
+        translatedCovers: takesTranslatedCovers(c.env, view.kind !== 'people'),
+      },
     ),
   )
 }
@@ -548,6 +638,10 @@ async function versionShown<E extends { Bindings: Env }>(
       : firstRead
   return { preview: owned, shared }
 }
+
+/** As whom somebody has the article; see `articleFor`. */
+const articleSeenBy = (isAuthor: boolean, isPreview: boolean) =>
+  isPreview ? 'preview' : isAuthor ? 'author' : 'reader'
 
 /**
  * The page whose image a viewer offers: none for an author-only version,
@@ -744,6 +838,112 @@ async function routeOwnUnpublished<E extends { Bindings: Env }>(
 }
 
 /**
+ * Whether the reader told their language, or chose it here. A search engine tells
+ * none, and is given the words of the author (F50-AC286).
+ */
+const tellsLanguage = (c: Context<ShareEnv>, url: URL) =>
+  c.req.header('Accept-Language') !== undefined ||
+  [url.searchParams.get(LANG_PARAM), getCookie(c, LANG_COOKIE)].some(
+    (tag) => langOfTag(tag ?? undefined) !== undefined,
+  )
+
+/**
+ * The language that pages of other slides in an article are shown in from the start, or
+ * null for their own: also where its author lets nobody translate it (F50-AC316).
+ */
+const pagesLanguage = (
+  c: Context<ShareEnv>,
+  url: URL,
+  lang: Lang,
+  settings: ReturnType<typeof translationOf>,
+) =>
+  settings && takesTranslatedCovers(c.env) && tellsLanguage(c, url)
+    ? lang
+    : null
+
+/**
+ * How the page is translated, with what is kept of its title and description
+ * (F50-AC285). Where that cannot be read, the browser asks as for one not kept.
+ */
+async function viewerTranslation(
+  c: Context<ShareEnv>,
+  url: URL,
+  target: Lang,
+  shared: Readonly<{
+    id: string
+    deckId: string
+    title: string | null
+    description: string | null
+    coverPath: string | null
+  }>,
+  /** The page that is opened; null for the first. */
+  page: number | null,
+  translation: ReturnType<typeof translationOf>,
+) {
+  if (!translation) return null
+  const asked = { target, caps: translation.caps }
+  const opened = page ?? 1
+  const words = [shared.title, shared.description]
+  const hashes = await Promise.all(
+    words.map((text) => keptTextHash(text, asked)),
+  )
+  const isTold = tellsLanguage(c, url)
+  const [{ texts, slides, opened: said }, pictures] = await Promise.all([
+    readKeptTranslations(c.env.DB, {
+      deckId: shared.deckId,
+      deploymentId: shared.id,
+      hashes: hashes.filter((hash) => hash !== null),
+      // The viewer reads two pages ahead of the one on the screen (F50-AC198).
+      pages: [opened, opened + 2],
+      target,
+      version: TRANSLATION_VERSION,
+    }).catch((): Awaited<ReturnType<typeof readKeptTranslations>> => ({
+      texts: new Map(),
+      slides: new Map(),
+      opened: [],
+    })),
+    isTold && opened === 1 && shared.coverPath === null
+      ? readKeptCovers(
+          c.env,
+          [{ title: shared.title, deploymentId: shared.id }],
+          target,
+        )
+      : null,
+  ])
+  const keptPages = isTold ? keptPagesOf(slides) : {}
+  // Its words may be too many to come with the page.
+  const opensTranslated = areAmong(keptPages, said, slides)
+  const [title, description] = await Promise.all(
+    words.map(async (text) => {
+      const found = await keptText(text, { ...asked, kept: texts })
+      return isTold || found?.kind !== 'translated' ? found : null
+    }),
+  )
+  return {
+    ...translation,
+    keptPages,
+    opensTranslated,
+    // The slides are in it from the first that is seen of them (F50-AC301).
+    pictured: opensTranslated && pictures?.covers.size ? target : undefined,
+    kept: { title: title ?? null, description: description ?? null },
+  }
+}
+
+/** What stands around the slides, with the names that are kept for their reader. */
+async function viewerParts(
+  c: Context<ShareEnv>,
+  deck: Parameters<typeof readViewerParts>[1],
+  lang: Lang,
+  /** An author who looks at slides ahead sees all of the page in its own words. */
+  isPreview: boolean,
+) {
+  const parts = await readViewerParts(c.env.DB, deck)
+  const name = isPreview ? [] : viewerNames(parts.links, parts.events)
+  const words = await readShownWords(c.env, afterAnswer(c), { name }, lang)
+  return { ...parts, words }
+}
+
+/**
  * Every path under `/@`, however spelled, is answered here: the viewer, a
  * redirect to the canonical spelling, or the one unavailable page.
  */
@@ -794,11 +994,18 @@ export async function answerShare(c: Context<ShareEnv>) {
   if (!shared) return unavailable()
   const contentOrigin = deploymentOrigin(base, shared.id)
   const page = path.kind === 'page' ? path.page : null
-  const [relation, parts, article, notes] = await Promise.all([
+  const settings = translationOf(
+    shared.translationAllowed,
+    preview,
+    c.env.TRANSLATION_LIMITS,
+    path,
+    c.env.TRANSLATION_STREAM,
+  )
+  const [relation, parts, article, notes, translation] = await Promise.all([
     deckControls(c.env.DB, viewer, shared.ownerUserId),
     // Whoever may open this page may read the links: it is public, or it is
     // the author's own preview.
-    readViewerParts(c.env.DB, shared),
+    viewerParts(c, shared, lang, preview !== null),
     articleFor(
       c,
       {
@@ -806,17 +1013,18 @@ export async function answerShare(c: Context<ShareEnv>) {
         handle: path.handle,
         slug: path.slug,
         version: shared,
-        seenByAuthor: viewer === shared.ownerUserId,
+        seenBy: articleSeenBy(viewer === shared.ownerUserId, preview !== null),
       },
       base,
+      pagesLanguage(c, url, lang, settings),
     ),
     // An unpublished version has none: a note is stuck on what readers see.
     preview ? [] : notesOf(c.env.DB, viewer, shared.deckId),
+    viewerTranslation(c, url, lang, shared, page, settings),
   ])
-  const { author, links, events } = parts
+  const { author, links, events, words } = parts
   setViewerHeaders(c, { contentOrigin, base, preview, links, notes, url })
   recordReaderOpen(c, shared, viewer, preview !== null)
-  const flag: string = c.env.TRANSLATION_STREAM
   return c.html(
     viewerPage(
       c,
@@ -837,6 +1045,12 @@ export async function answerShare(c: Context<ShareEnv>) {
         // Decks that page by number read it from the fragment.
         contentUrl:
           page === null ? `${contentOrigin}/` : `${contentOrigin}/#${page}`,
+        firstPicture: firstPicture(shared, {
+          page,
+          isPreview: preview !== null,
+          isLedHere: c.req.header('Sec-Fetch-Site') === 'same-origin',
+          language: translation?.pictured,
+        }),
         launch: preview?.launch ?? null,
         preview: preview?.notice ?? null,
         ...relation,
@@ -848,17 +1062,13 @@ export async function answerShare(c: Context<ShareEnv>) {
         author: viewerAuthorOf(path.handle, author),
         listsVersion: shared.id,
         listCaps: listTranslationCaps(c.env.TRANSLATION_LIMITS),
+        translatedCovers: takesTranslatedCovers(c.env),
         links,
         events,
+        words,
         article,
         articlePreview: null,
-        translation: translationOf(
-          shared.translationAllowed,
-          preview,
-          c.env.TRANSLATION_LIMITS,
-          path,
-          flag,
-        ),
+        translation,
         coverFace: null,
         offline: offlineOf(preview, base),
         reader: await readerLogin(c),

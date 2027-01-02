@@ -7,14 +7,20 @@ import {
 } from './kept-page-client'
 
 class Form {
-  action: string
+  action: unknown
   constructor(
-    path: string,
+    readonly path: string,
     readonly method = 'post',
   ) {
     this.action = `https://slide.example${path}`
   }
+  getAttribute(name: 'action') {
+    return { action: this.path }[name]
+  }
 }
+/** With a field that is called "action", which takes the place of its address. */
+const withActionField = (path: string) =>
+  Object.assign(new Form(path), { action: { name: 'action' } })
 beforeEach(() => vi.stubGlobal('HTMLFormElement', Form))
 afterEach(() => vi.unstubAllGlobals())
 
@@ -25,6 +31,7 @@ const full = new WeakSet<Map<string, string>>()
 function open(stored = new Map<string, string>(), pathname = '/') {
   const style = { visibility: '' }
   const document = Object.assign(new EventTarget(), {
+    baseURI: `https://slide.example${pathname}`,
     documentElement: { style },
   })
   const host = Object.assign(new EventTarget(), {
@@ -73,13 +80,19 @@ test('F53-AC12: Given a list that the browser kept, When its reader comes back a
   expect(list.readAnew).not.toHaveBeenCalled()
 })
 
-test.each(['/mutes', '/blocks', '/my/slides/talk/delete', '/follows'])(
-  'F53-AC14: Given a list that the browser kept, When its reader comes back after a form sent to %s from another page, Then nothing of it is shown and it is read anew, and the next one is not',
-  (path) => {
+test.each([
+  new Form('/mutes'),
+  new Form('/blocks'),
+  new Form('/my/slides/talk/delete'),
+  new Form('/follows'),
+  withActionField('/my/slides/talk/publication'),
+])(
+  'F53-AC14: Given a list that the browser kept, When its reader comes back after a form sent to $path from another page, Then nothing of it is shown and it is read anew, and the next one is not',
+  (form) => {
     const list = open()
     const other = open(list.stored)
     list.leave()
-    other.send(new Form(path))
+    other.send(form)
     list.comeBack(false)
     expect(list.readAnew).not.toHaveBeenCalled()
     list.comeBack()
@@ -94,7 +107,7 @@ test.each(['/mutes', '/blocks', '/my/slides/talk/delete', '/follows'])(
 )
 
 test.each([new Form('/auth/logout'), new Form('/help', 'get')])(
-  'F53-AC14: Given a list that the browser kept, When its reader comes back after $action was asked by $method, which changes no list, Then it is shown as it was left',
+  'F53-AC14: Given a list that the browser kept, When its reader comes back after $path was asked by $method, which changes no list, Then it is shown as it was left',
   (form) => {
     const list = open()
     list.leave()

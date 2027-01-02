@@ -8,6 +8,7 @@ import type { Handle } from '../share/handle'
 import { peoplePath } from '../share/path'
 import { messages, type Lang } from '../site/i18n'
 import { loginPrompt } from '../site/login-prompt'
+import type { ShownWords } from '../translations/shown-words'
 
 const text = messages({
   ja: {
@@ -36,19 +37,24 @@ export const communityFollowState = (
  */
 export function communityFollowForm(
   state: FollowState,
-  community: Readonly<{ handle: Handle; name: string }>,
+  community: Readonly<{ handle: Handle; name: ShownWords }>,
   back: string,
   lang: Lang,
 ) {
   const fields = { handle: community.handle, back }
+  const namesOf = (name: string) => ({
+    followName: text[lang].followOf(name),
+    releaseName: text[lang].releaseOf(name),
+  })
+  const { text: shown, original } = community.name
   return followButton(
     state,
     {
       signIn: routeOf('GET /login', { query: { to: back } }),
       follow: { action: routeOf('POST /communities/follows'), fields },
       release: { action: routeOf('POST /communities/follows/release'), fields },
-      followName: text[lang].followOf(community.name),
-      releaseName: text[lang].releaseOf(community.name),
+      ...namesOf(shown),
+      own: original === undefined ? undefined : namesOf(original),
       prompt: 'follow-community',
     },
     lang,
@@ -63,7 +69,7 @@ export const communityFollowFrame = (
   input: Readonly<{
     state: FollowState
     handle: Handle
-    name: string
+    name: ShownWords
     /** The page the button sits on. */
     back: string
   }>,

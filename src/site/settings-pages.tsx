@@ -187,7 +187,7 @@ export const accountSettings = (
   <>
     {settingsAccountFrame(account, lang)}
     <section class="panel" id="leave">
-      <h2>{text[lang].leave}</h2>
+      <h2 class="danger-title">{text[lang].leave}</h2>
       <FrameHelpLink place="settings-leave" lang={lang} />{' '}
       {accountDeletion(account.login, lang, {
         exportHref: SETTINGS_PATHS.export,

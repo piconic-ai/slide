@@ -1,30 +1,39 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { OPEN_PANEL } from './list-title-translation'
-import { watchTranslatedImages } from './translated-image-client'
-import { TRANSLATION_ORIGINAL_EVENT } from './viewer-translation-events'
+import { COVER, watchTranslatedImages } from './translated-image-client'
+import type { TranslationChoice } from './translation-choice'
+import {
+  READING_TRANSLATION_STATE_EVENT,
+  READING_TRANSLATION_SYNC_EVENT,
+  TRANSLATED_AROUND_EVENT,
+  TRANSLATION_ORIGINAL_EVENT,
+} from './viewer-translation-events'
 
 const cover = '/covers/12345678-1234-4123-8123-123456789abc.jpg'
 const english = cover.replace('/covers/', '/covers/en/')
-const selector =
-  '.timeline-card-body a.card-cover.compact-slide .deck-cover > img[data-cover]'
 const flush = () => vi.advanceTimersByTimeAsync(0)
 
 function card(role = 'cover') {
   return {
     src: cover,
+    srcset: '',
     hidden: false,
     complete: true,
     naturalWidth: 100,
     top: 0,
     parentElement: { dataset: { loaded: '' } },
+    /** The page of a slide that it stands on. */
+    viewer: null as EventTarget | null,
     after: vi.fn(),
-    matches: (query: string) => role === 'cover' && query === selector,
-    closest: () => null,
+    matches: (query: string) => role === 'cover' && query === COVER,
+    closest: (_query: string): unknown => null,
     getAttribute(name: string) {
-      return name === 'src' ? this.src : null
+      return name === 'src' ? this.src : name === 'srcset' ? this.srcset : null
+    },
+    setAttribute(name: 'src' | 'srcset', value: string) {
+      this[name] = value
     },
     getBoundingClientRect() {
-      return { top: this.top, bottom: this.top + 10 }
+      return { top: this.top, bottom: this.top + 10, left: 0, right: 10 }
     },
     contains(node: unknown) {
       return node === this
@@ -36,28 +45,41 @@ function setup() {
   vi.useFakeTimers()
   const send = vi.fn<typeof fetch>(async () => new Response())
   const decode = vi.fn(async () => {})
-  const screen = Object.assign(new EventTarget(), { innerHeight: 100 })
+  const screen = Object.assign(new EventTarget(), {
+    innerHeight: 100,
+    innerWidth: 100,
+  })
   const html = { lang: 'en' }
   const first = card()
+  /** A part of the page, of which one is shown and one is not. */
+  const part = (hidden: boolean, cards: ReturnType<typeof card>[]) => ({
+    hidden,
+    cards,
+    contains: (node: unknown) => cards.some((item) => item === node),
+  })
+  const all = part(false, [first])
+  const following = part(true, [card()])
+  const parts = [all, following]
   const root = Object.assign(new EventTarget(), {
     isConnected: true,
-    querySelector(query: string): unknown {
-      if (query === OPEN_PANEL) return panels.find((panel) => !panel.hidden)
-    },
+    querySelector: () => null,
+    contains: (node: unknown) => parts.some((part) => part.contains(node)),
+    querySelectorAll: (query: string) =>
+      parts.flatMap((part) =>
+        part.cards
+          .filter((item) => item.matches(query))
+          .map((item) =>
+            Object.assign(item, {
+              closest: (query: string) =>
+                query === '[hidden]'
+                  ? part.hidden
+                    ? part
+                    : null
+                  : item.viewer,
+            }),
+          ),
+      ),
   })
-  function panel(hidden: boolean, cards: ReturnType<typeof card>[]) {
-    return {
-      hidden,
-      cards,
-      parentElement: root,
-      contains: (node: unknown) => cards.some((item) => item === node),
-      querySelectorAll: (query: string) =>
-        cards.filter((c) => c.matches(query)),
-    }
-  }
-  const all = panel(false, [first])
-  const following = panel(true, [card()])
-  const panels = [all, following]
   const records: object[] = []
   const frames: FrameRequestCallback[] = []
   const pictures: Picture[] = []
@@ -82,10 +104,7 @@ function setup() {
   vi.stubGlobal('MutationObserver', Observer)
   vi.stubGlobal('Image', Picture)
   vi.stubGlobal('window', screen)
-  vi.stubGlobal('document', {
-    documentElement: html,
-    querySelector: () => root,
-  })
+  vi.stubGlobal('document', { documentElement: html })
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) =>
     frames.push(fn),
   )
@@ -93,9 +112,9 @@ function setup() {
     records.push({ type: 'attributes', target, attributeName })
   }
   function toggle() {
-    for (const panel of panels) {
-      panel.hidden = !panel.hidden
-      attribute(panel, 'hidden')
+    for (const part of parts) {
+      part.hidden = !part.hidden
+      attribute(part, 'hidden')
     }
   }
   return {
@@ -109,18 +128,18 @@ function setup() {
     pictures,
     attribute,
     toggle,
-    start: (enabled = true) =>
-      watchTranslatedImages(
-        document.querySelector('.home-tabs')!,
-        enabled,
-        'en',
-        send,
-      ),
+    start: (language: 'ja' | 'en' = 'en') =>
+      watchTranslatedImages(root as unknown as Element, language, send),
     refresh: () => refresh(),
     removed: (...removedNodes: object[]) =>
       records.push({ type: 'childList', removedNodes }),
     frame: () => frames.splice(0).forEach((fn) => fn(0)),
     original: () => root.dispatchEvent(new Event(TRANSLATION_ORIGINAL_EVENT)),
+    /** What the viewer tells the page of its slides. */
+    choose: (kind: TranslationChoice['kind']) =>
+      root.dispatchEvent(
+        new CustomEvent(READING_TRANSLATION_STATE_EVENT, { detail: { kind } }),
+      ),
   }
 }
 
@@ -129,7 +148,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-test('F50-AC237: Given both panels and previews, When originals load or cards arrive, Then only eligible open covers are requested', async () => {
+test('F50-AC295: Given a part that is not shown and previews, When originals load or cards arrive, Then only eligible covers that are shown are requested', async () => {
   const v = setup()
   const first = Promise.withResolvers<Response>()
   v.send.mockReturnValueOnce(first.promise).mockImplementation(
@@ -144,12 +163,11 @@ test('F50-AC237: Given both panels and previews, When originals load or cards ar
   v.all.cards.push(
     far,
     card('preview'),
-    card('other list'),
+    card('in an article'),
     Object.assign(card(), { hidden: true }),
     Object.assign(card(), { naturalWidth: 0 }),
     Object.assign(card(), { src: 'https://other.test' + cover }),
   )
-  expect(v.start(false)).toBeUndefined()
   v.start()
   expect(v.send).not.toHaveBeenCalled()
   v.first.complete = true
@@ -178,6 +196,134 @@ test('F50-AC237: Given both panels and previews, When originals load or cards ar
   expect(v.send.mock.calls[3][0]).toBe(english)
 })
 
+test.each([
+  ['ja', ['YAPC::Tokyo', '2026', '']],
+  ['en', ['星空の観察', 'YAPC::Tokyo', '2026', '']],
+] as const)(
+  'F50-AC295: Given slides with titles in Japanese, in Latin letters, in neither and with none, When a reader in %s sees their covers, Then those that may be in another language are asked for: %j',
+  async (language, expected) => {
+    const v = setup()
+    v.html.lang = language
+    const titles = ['星空の観察', 'YAPC::Tokyo', '2026', '']
+    const url = (n: number) => cover.replace('1234', `000${n}`)
+    v.all.cards.splice(
+      0,
+      1,
+      ...titles.map((alt, n) => Object.assign(card(), { alt, src: url(n) })),
+    )
+    v.send.mockResolvedValue(new Response(null, { status: 204 }))
+    v.start(language)
+    await flush()
+    expect(v.send.mock.calls.map(([asked]) => asked)).toEqual(
+      expected.map((title) =>
+        url(titles.indexOf(title)).replace('/covers/', `/covers/${language}/`),
+      ),
+    )
+  },
+)
+
+test('F50-AC295, F50-AC320: Given covers with the title beside them, When a title is translated in its place before its cover is there, or came translated with its own words along, Then each is asked for by the title of its slides', async () => {
+  const v = setup()
+  v.html.lang = 'ja'
+  const beside = (textContent: string, n: number, own: string | null = null) =>
+    Object.assign(card(), {
+      complete: false,
+      src: cover.replace('1234', `000${n}`),
+      previousElementSibling: { textContent, getAttribute: () => own },
+    })
+  const japanese = beside('星空の観察', 1)
+  const other = beside('Color spaces', 2)
+  const translated = beside('回路', 3, 'Circuits')
+  v.all.cards.splice(0, 1, japanese, other, translated)
+  v.send.mockResolvedValue(new Response(null, { status: 204 }))
+  v.start('ja')
+  other.previousElementSibling.textContent = '色空間'
+  japanese.complete = other.complete = translated.complete = true
+  v.root.dispatchEvent(new Event('load'))
+  await flush()
+  expect(v.send.mock.calls.map(([asked]) => asked)).toEqual(
+    [other, translated].map(({ src }) =>
+      src.replace('/covers/', '/covers/ja/'),
+    ),
+  )
+})
+
+test.each(['asked for', 'read'])(
+  'F50-AC295: Given one cover translated and one being %s, When the reader opens a slide and comes back to the page as it was, Then the first is still there and the other comes',
+  async (phase) => {
+    const v = setup()
+    const later = Object.assign(card(), { src: cover.replace('1234', '5678') })
+    const url = later.src.replace('/covers/', '/covers/en/')
+    v.start()
+    await flush()
+    v.frame()
+    v.frame()
+    // A browser that keeps the page for the way back may never end either.
+    if (phase === 'read')
+      v.decode.mockImplementationOnce(() => new Promise(() => {}))
+    else v.send.mockImplementationOnce(() => new Promise(() => {}))
+    v.all.cards.push(later)
+    v.refresh()
+    await flush()
+    window.dispatchEvent(new Event('pagehide'))
+    v.refresh()
+    await flush()
+    expect(v.send.mock.calls.map(([asked]) => asked)).toEqual([english, url])
+    window.dispatchEvent(new Event('pageshow'))
+    await flush()
+    v.frame()
+    v.frame()
+    expect(v.send.mock.calls.slice(2).map(([asked]) => asked)).toEqual([url])
+    expect(later.after).toHaveBeenCalledOnce()
+    expect(v.pictures[0].remove).not.toHaveBeenCalled()
+  },
+)
+
+test('F50-AC319, F50-AC314: Given a cover in a list under slides and a page of other slides in their article, When both are translated, Then each tells the page of the slides, whose mark leads back', async () => {
+  const v = setup()
+  const viewer = new EventTarget()
+  const around = vi.fn()
+  viewer.addEventListener(TRANSLATED_AROUND_EVENT, around)
+  v.first.viewer = viewer
+  const page = Object.assign(card(), {
+    viewer,
+    src: cover.replace('1234', '5678').replace('.jpg', '/3.jpg'),
+  })
+  v.all.cards.push(page)
+  v.start()
+  await flush()
+  expect(v.send.mock.calls.map(([asked]) => asked)).toEqual([
+    english,
+    page.src.replace('/covers/', '/covers/en/'),
+  ])
+  expect(around).not.toHaveBeenCalled()
+  v.frame()
+  v.frame()
+  expect(v.first.after).toHaveBeenCalledOnce()
+  expect(page.after).toHaveBeenCalledOnce()
+  expect(around).toHaveBeenCalledTimes(2)
+})
+
+test('F50-AC303: Given lists under the slides, When the reader turns the slides to their own words and back, Then the covers follow', async () => {
+  const v = setup()
+  const shown = async () => {
+    v.refresh()
+    await flush()
+    v.frame()
+    v.frame()
+    return v.pictures.filter(({ remove }) => !remove.mock.calls.length).length
+  }
+  v.start()
+  expect(await shown()).toBe(1)
+  v.choose('auto-seen')
+  expect(await shown()).toBe(1)
+  v.choose('original')
+  expect(await shown()).toBe(0)
+  v.choose('auto-seen')
+  expect(await shown()).toBe(1)
+  expect(v.first.after).toHaveBeenCalledTimes(2)
+})
+
 test('F50-AC238, F44-AC52: Given a cover in two widths, When it is shown, Then the translated one is as wide, and a picture of the author’s own is left alone', async () => {
   const v = setup()
   const small = cover
@@ -201,7 +347,7 @@ test('F50-AC238, F44-AC52: Given a cover in two widths, When it is shown, Then t
   ])
 })
 
-test('F50-AC252, F03-AC260: Given an original that is still coming forward, When its translation is ready, Then it is covered as soon as it is at rest', async () => {
+test('F50-AC252, F03-AC303: Given an original that is still coming, When its translation is ready, Then it is covered as soon as it is at rest', async () => {
   const v = setup()
   Object.assign(v.html, { dataset: { covers: '' } })
   const { parentElement: holder } = v.first
@@ -311,7 +457,7 @@ const changes: Record<string, (v: View) => void> = {
     v.first.parentElement = { dataset: { loaded: '' } }
   },
   reinsertion: (v) => v.removed(v.first),
-  'tab round trip': (v) => {
+  'hidden round trip': (v) => {
     v.toggle()
     v.toggle()
   },
@@ -387,7 +533,7 @@ test.each(['success', 'failure'])(
 )
 
 test.each([true, false])(
-  'F50-AC254: Given translated covers, When the original event arrives with Following open=%s, Then both panels and later cards stay original',
+  'F50-AC303: Given translated covers, When the original event arrives while another part is shown (%s), Then every part and later cards stay original',
   async (following) => {
     const v = setup()
     v.start()
@@ -409,3 +555,67 @@ test.each([true, false])(
     expect(v.send).toHaveBeenCalledTimes(2)
   },
 )
+
+test('F50-AC300, F50-AC303: Given covers that came in the language of the reader, When the original is chosen, Then those there, one added later and one named anew are all in their own words, until the translation is chosen again and they are as they came', async () => {
+  const v = setup()
+  const sources =
+    '/covers/small/480/en/a.webp 480w, /covers/small/960/en/a.webp 960w'
+  const own = '/covers/small/480/a.webp 480w, /covers/small/960/a.webp 960w'
+  v.first.src = english
+  v.first.srcset = sources
+  const stop = v.start()
+  v.choose('original')
+  expect(v.first.src).toBe(cover)
+  expect(v.first.srcset).toBe(own)
+  const added = card()
+  const replaced = card()
+  added.src = replaced.src = english
+  v.all.cards.push(added, replaced)
+  v.refresh()
+  expect([added.src, replaced.src]).toEqual([cover, cover])
+  added.src = english
+  added.srcset = sources
+  v.attribute(added, 'src')
+  v.refresh()
+  expect(added.src).toBe(cover)
+  expect(added.srcset).toBe(own)
+  // The first has no cover of its own, and another version comes to the third.
+  v.first.hidden = true
+  const other = '/covers/22345678-1234-4123-8123-123456789abc.jpg'
+  replaced.src = other
+  v.send.mockClear()
+  v.choose('auto-seen')
+  for (const image of [v.first, added])
+    expect([image.src, image.srcset, image.hidden]).toEqual([
+      english,
+      sources,
+      false,
+    ])
+  expect(replaced.src).toBe(other)
+  await flush()
+  // The browser has those that came with the page.
+  expect(v.send.mock.calls.map(([url]) => url)).toEqual([
+    other.replace('/covers/', '/covers/en/'),
+  ])
+  stop()
+})
+
+test('F50-AC303: Given a reader who chose the original before the covers of the page were at work, When they are, Then those that came in the language of the reader are in their own words and none is asked for, until the translation is chosen', async () => {
+  const v = setup()
+  const came = card()
+  came.src = english.replace('1234', '5678')
+  v.all.cards.push(came)
+  v.root.addEventListener(READING_TRANSLATION_SYNC_EVENT, () =>
+    v.choose('original'),
+  )
+  const stop = v.start()
+  v.refresh()
+  await flush()
+  expect(came.src).toBe(cover.replace('1234', '5678'))
+  expect(v.send).not.toHaveBeenCalled()
+  v.choose('auto-seen')
+  await flush()
+  expect(came.src).toBe(english.replace('1234', '5678'))
+  expect(v.send.mock.calls.map(([asked]) => asked)).toEqual([english])
+  stop()
+})

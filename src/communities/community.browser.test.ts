@@ -139,6 +139,130 @@ test('Given a reader without JavaScript, when navigating from the community list
   }
 })
 
+test('F30-AC104: Given two links refused for different reasons, When the first is taken away and others are added and written, Then the page stays, the reason goes with its own link, a new field is ready to be written in, and what is in sight is what is sent', async () => {
+  const page = await open('/communities/new', 375)
+  try {
+    const field = (n: number) =>
+      page.getByRole('textbox', { name: `紐づけ用リンク ${n}`, exact: true })
+    const links = page.locator('input[name="link"]:visible')
+    const add = page.getByRole('button', { name: 'リンクを足す' })
+    const away = (n: number) =>
+      page.getByRole('button', { name: `紐づけ用リンク ${n} を外す` })
+    const posted = async () => {
+      const request = page.waitForRequest((sent) => sent.method() === 'POST')
+      await page.getByRole('textbox', { name: '名前' }).press('Enter')
+      return new URLSearchParams((await request).postData() ?? '')
+    }
+    await page.getByRole('textbox', { name: 'ハンドル' }).fill('third')
+    await page.getByRole('textbox', { name: '名前' }).fill('Third')
+    await field(1).fill('https://first.connpass.com/event/1/')
+    await add.click()
+    await page.keyboard.type('https://github.com/second')
+    await posted()
+    await page.locator('#community-link-1-error').waitFor()
+
+    await page.evaluate(() => (document.documentElement.dataset.stays = ''))
+    await away(1).click()
+    expect(await field(1).inputValue()).toBe('https://github.com/second')
+    expect(
+      await page.locator('.community-links .field-error').innerText(),
+    ).toMatch(/^GitHub は、リポジトリの URL/)
+    await field(1).fill('https://second.connpass.com/')
+    await add.click()
+    await page.keyboard.type('https://third.connpass.com/')
+    // As many as there may be, and one less again.
+    while (await add.isVisible()) await add.click()
+    expect(await links.count()).toBe(10)
+    await away(10).click()
+    expect([await links.count(), await add.isVisible()]).toEqual([9, true])
+    expect(
+      await page.evaluate(() => 'stays' in document.documentElement.dataset),
+    ).toBe(true)
+    expect((await posted()).getAll('link')).toEqual([
+      'https://second.connpass.com/',
+      'https://third.connpass.com/',
+      ...Array.from({ length: 7 }, () => ''),
+    ])
+  } finally {
+    await page.close()
+  }
+})
+
+test('F30-AC105: Given the editing page, When an admin writes in one line, takes a link away in another and goes on to a third, Then both say that they are not saved, no admin is added before that, giving up brings the links back as they were, and a moderator is appointed without loading the page', async () => {
+  await signIn(env, 'haru', { id: '20', name: '春' })
+  const page = await open('/@kanagawapm/edit', 375)
+  try {
+    const line = (id: string) => page.locator('#' + id)
+    const says = (id: string) =>
+      line(id).locator(':scope > summary .edit-item-value').innerText()
+    const opened = (id: string) => line(id).locator(':scope > summary').click()
+    const sent: string[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'POST')
+        sent.push(new URL(request.url()).pathname)
+    })
+    const gathers = 'kanagawapm.connpass.com、a-very-long-host-name'
+    await line('name').locator('[data-give-up]:not([hidden])').waitFor({
+      state: 'attached',
+    })
+    await opened('name')
+    await page.keyboard.press('End')
+    await page.keyboard.type('!')
+    await opened('gathering')
+    expect(await line('name').getAttribute('open')).toBeNull()
+    await page.getByRole('button', { name: '紐づけ用リンク 2 を外す' }).click()
+    await opened('admins')
+    expect([await says('name'), await says('gathering')]).toEqual([
+      '保存していません',
+      '保存していません',
+    ])
+    await page.getByLabel('管理者を足す(ハンドル)').fill('haru')
+    await page.getByRole('button', { name: '足す', exact: true }).click()
+    const told = page.locator('[data-not-saved]:visible')
+    expect(await told.innerText()).toBe(
+      'まだ保存していません。先に、保存するか、やめてください。',
+    )
+    expect(sent).toEqual([])
+
+    await opened('gathering')
+    const add = page.getByRole('button', { name: 'リンクを足す' })
+    await add.click()
+    await add.click()
+    await page.getByRole('button', { name: 'やめる' }).click()
+    expect(await says('gathering')).toContain(gathers)
+    await opened('gathering')
+    expect(
+      await page
+        .locator('input[name="link"]:visible')
+        .evaluateAll((all) =>
+          all.map((one) => (one as HTMLInputElement).value),
+        ),
+    ).toEqual([
+      'https://kanagawapm.connpass.com/',
+      'https://a-very-long-host-name-for-the-community.example/',
+    ])
+
+    // This loads no page, so what is typed elsewhere stays, and holds nothing up.
+    await page.evaluate(() => (document.documentElement.dataset.stays = ''))
+    await opened('moderators')
+    await page.getByRole('combobox').fill('haru')
+    await page.getByRole('option').click()
+    await page.getByRole('button', { name: '任命する' }).click()
+    await line('moderators').getByText('モデレーターに任命しました。').waitFor()
+    await opened('moderators')
+    expect([await says('moderators'), await says('name')]).toEqual([
+      '春',
+      '保存していません',
+    ])
+    expect(sent).toEqual(['/communities/3/moderators'])
+    expect(
+      await page.evaluate(() => 'stays' in document.documentElement.dataset),
+    ).toBe(true)
+  } finally {
+    await page.close()
+  }
+})
+
 const overflow = (): number =>
   document.documentElement.scrollWidth - document.documentElement.clientWidth
 
@@ -241,7 +365,7 @@ test.each([
   // In a list of the new look the face is white all the time (F45-AC53).
   ['/link/connpass.com/event/1', 4, 'rgb(255, 255, 255)', 'rgb(255, 255, 255)'],
 ] as const)(
-  'F46-AC49, F46-AC60, F03-AC260: Given external covers on %s, When their image is pending, fails or loads, Then the name shows only without an image, and the mark of the service only while it is awaited',
+  'F46-AC49, F46-AC60, F03-AC303: Given external covers on %s, When their image is pending, fails or loads, Then the name shows only without an image, and a pale sheet only while it is awaited',
   async (path, listed, waiting, rest) => {
     let asked = 0
     const picture = {
@@ -271,44 +395,42 @@ test.each([
     expect(await link(pending).locator('.deck-cover-name').isVisible()).toBe(
       false,
     )
-    // F46-AC60: the mark of the service beats there, not the black stage.
+    // F46-AC60: a pale sheet breathes there, not the black stage.
     const face = link(pending).locator('.deck-cover')
     await expect
       .poll(() =>
         face.evaluate((el) => {
-          const mark = getComputedStyle(el, '::before')
+          const sheet = getComputedStyle(el, '::before')
           return {
             background: getComputedStyle(el).backgroundColor,
-            mark: mark.opacity,
-            beats: mark.animationName.includes('cover-beats'),
+            isSeen: Number(sheet.opacity) > 0,
+            breathes: sheet.animationName,
+            isWhole: sheet.width === getComputedStyle(el).width,
           }
         }),
       )
-      .toEqual({ background: waiting, mark: '1', beats: true })
-    // F03-AC260: its cover comes, and the slide comes forward out of the mark.
+      .toEqual({
+        background: waiting,
+        isSeen: true,
+        breathes: 'cover-breathes',
+        isWhole: true,
+      })
+    // F03-AC303: its cover comes over the sheet, as large as it is in the end.
     const seen = pending.waitForFunction(() => {
-      const face = document.querySelector('.deck-cover[data-landing]')
+      const face = document.querySelector('.deck-cover[data-coming]')
       const image = face?.querySelector('img[data-cover]')
       if (!face || !image) return null
-      const slide = face.closest('.slide')!
+      const { width, height } = image.getBoundingClientRect()
+      const place = face.getBoundingClientRect()
       return {
-        moves: getComputedStyle(image).animationName,
-        mark: getComputedStyle(face, '::before').animationName,
-        coloured:
-          getComputedStyle(face, '::before').getPropertyValue(
-            '--mark-author',
-          ) === getComputedStyle(slide).getPropertyValue('--slide-author'),
-        small:
-          image.getBoundingClientRect().width <
-          face.getBoundingClientRect().width,
+        comes: getComputedStyle(image).animationName,
+        isWhole: width === place.width && height === place.height,
       }
     })
     await answer()
     expect(await (await seen).jsonValue()).toEqual({
-      moves: 'cover-lands',
-      mark: 'cover-lands',
-      coloured: true,
-      small: true,
+      comes: 'cover-comes',
+      isWhole: true,
     })
     await link(pending).locator('.deck-cover[data-loaded]').waitFor()
     await pending.close()

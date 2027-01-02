@@ -1,11 +1,11 @@
 /** @jsxImportSource hono/jsx */
 import type { Child } from 'hono/jsx'
 import { NOTES_STAY } from '../sticky-notes/notes-away'
-import { CURVE_STEPS } from './slide-page-style'
+import { CURVE_STEPS } from './slide-curve'
 
 /**
  * The page of a slide, wherever the slide lives: the slide between two discs
- * (F03-AC265 to F03-AC274), its author on the one at the upper left with what is
+ * (F03-AC293, F03-AC269 to F03-AC274), its author on the one at the upper left with what is
  * done with it, and the reader's notes on the one at the lower right. Under it stand the words in
  * one column, and last come other slides. The markup has the order in which they
  * are read; src/share/slide-page-style.ts lays them out for a wide screen and for
@@ -56,5 +56,7 @@ export const slidePageFrame = (
       </div>
     </div>
     <div class="slide-lists">{parts.lists}</div>
+    {/* For a moment at the upper edge (behind-the-clock-client.ts). */}
+    <span class="notes-ground" aria-hidden="true" hidden></span>
   </div>
 )

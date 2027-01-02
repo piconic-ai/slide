@@ -1,5 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import { FaceImage } from '@/components/FaceImage'
+import { initialOf } from '../communities/logo'
 import { FACE_SHOWN } from '../profile/face-size'
 import type { Child } from 'hono/jsx'
 import { messages, type Lang } from '../site/i18n'
@@ -38,6 +39,7 @@ export const viewerEvent = (event: ShownEvent | null, lang: Lang) =>
       class="author-event"
       href={event.href}
       title={event.name}
+      data-own-label={event.original}
       {...(event.to === 'site' && {
         rel: 'noopener nofollow ugc',
         'data-link-check': '',
@@ -45,7 +47,7 @@ export const viewerEvent = (event: ShownEvent | null, lang: Lang) =>
       })}
     >
       <span class="visually-hidden">{text[lang].event} </span>
-      <span>{event.name}</span>
+      <span data-own-words={event.original}>{event.name}</span>
     </a>
   )
 
@@ -67,12 +69,12 @@ export const viewerAuthor = (
   <div class="viewer-author">
     <a class="author-link" href={`/@${view.handle}`}>
       <span class="author-face" aria-hidden="true">
-        {view.handle.slice(0, 1)}
+        {initialOf(view.name ?? view.handle)}
         {view.avatarUrl && (
           <FaceImage src={view.avatarUrl} shown={FACE_SHOWN.viewerAuthor} />
         )}
       </span>
-      <span>{view.name ?? `@${view.handle}`}</span>
+      <span>{view.name || `@${view.handle}`}</span>
     </a>
     {parts.event}
     {parts.follow}
@@ -88,7 +90,7 @@ export const viewerPresenter = (name: string, event: Child) =>
       {name && (
         <span class="author-link">
           <span class="author-face" aria-hidden="true">
-            {[...name][0]}
+            {initialOf(name)}
           </span>
           <span>{name}</span>
         </span>

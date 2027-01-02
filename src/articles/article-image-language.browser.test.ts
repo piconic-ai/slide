@@ -1,9 +1,9 @@
 import { drizzle } from 'drizzle-orm/d1'
-import type { Page } from 'playwright'
 import { beforeAll, expect, test } from 'vitest'
 import server from '../app/routes'
 import { seedPublic, TEST_ORIGIN } from '../publication/test-support'
 import { readingTranslationTests } from '../share/test-reading-translation'
+import { translationMark } from '../share/test-viewer-stream'
 import { stylesApplied } from '../test-page-ready'
 import { modelLines, readModelInput } from '../translations/test-model'
 import { keepArticle } from './store'
@@ -22,7 +22,7 @@ const { db, seedSlides, withReader } = await readingTranslationTests(
 
 const cases = [
   {
-    ids: 'F50-AC227 F50-AC257',
+    ids: 'F50-AC227 F50-AC319',
     language: 'ja',
     source: 'en',
     slug: 'sky',
@@ -32,7 +32,7 @@ const cases = [
     article: '空を見よう',
   },
   {
-    ids: 'F50-AC235',
+    ids: 'F50-AC319',
     language: 'en',
     source: 'ja',
     slug: 'sea',
@@ -77,30 +77,26 @@ function slides(source: string, body: string) {
     </body></html>`
 }
 
-async function checkMonitor(page: Page, requests: string[]) {
-  const probe = `/covers/ja/${other}.jpg`
-  await page.route(TEST_ORIGIN + probe, (route) =>
-    route.fulfill({ status: 404, body: '' }),
-  )
-  await page.evaluate(async (path) => {
-    const image = new Image()
-    image.src = path
-    await image.decode().catch(() => {})
-  }, probe)
-  expect(requests).toEqual([probe])
-}
-
 for (const item of cases) {
   const { ids, language, source, slug, body, translated, article } = item
-  test(`${ids}: Given a published article in the ${language} viewer, When its own frame translates in place, Then the other deck keeps its original image without translated image requests`, async () => {
+  test(`${ids}: Given a published article in the ${language} viewer, When its own frame and the page of other slides are translated, Then both change in place, and go back with the mark of the translation`, async () => {
     await withReader('start', async (page, model, posts) => {
-      const requests: string[] = []
       const original = `/covers/${other}/2.jpg`
+      const pictured = `/covers/${language}/${other}/2.jpg`
       const covers: string[] = []
+      const requests: string[] = []
       page.on('request', (request) => {
         const path = new URL(request.url()).pathname
         if (path === original) covers.push(path)
         if (/^\/covers\/(ja|en)\//.test(path)) requests.push(path)
+      })
+      const taken = Promise.withResolvers<void>()
+      await page.route(TEST_ORIGIN + pictured, async (route) => {
+        await taken.promise
+        await route.fulfill({
+          contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"/>',
+        })
       })
       await page.route('https://*.content.example/**', (route) => {
         if (route.request().resourceType() !== 'document')
@@ -113,8 +109,11 @@ for (const item of cases) {
       model.open()
       model.run.mockImplementation(async (_, { messages }) => {
         const { pages } = readModelInput(messages)
-        const content = modelLines(pages, source, (text) =>
-          text === body ? translated : article,
+        const said = { [body]: translated, Other: 'べつの話' }
+        const content = modelLines(
+          pages,
+          source,
+          (text) => said[text as keyof typeof said] ?? article,
         )
         return { choices: [{ message: { content } }] }
       })
@@ -159,12 +158,48 @@ for (const item of cases) {
         await posts.waitForIdle()
         expect(await frame.evaluate((el) => el.isConnected)).toBe(true)
         expect(await position()).toEqual(before)
+        // The page of the other slides stays as it is until its picture is there.
         expect(await loaded()).toBe(TEST_ORIGIN + original)
         expect(await image.isVisible()).toBe(true)
-        expect(requests).toEqual([])
-        await checkMonitor(page, requests)
+        const layer = page.locator(`img[data-cover] + img[src="${pictured}"]`)
+        expect(await layer.count()).toBe(0)
+        const link = page.locator(
+          '.article-embed-link:not([data-article-jump])',
+        )
+        const caption = page.locator('.article-embed-caption').last()
+        const named = async () => [
+          await caption.textContent(),
+          await link.getAttribute('aria-label'),
+        ]
+        // Their title is in English: only a reader in Japanese gets another for it.
+        const names = (title: string) =>
+          language === 'ja'
+            ? [
+                `@ownerさんの『${title}』2 ページ`,
+                `@ownerさんの『${title}』2 ページを開く`,
+              ]
+            : [
+                `“${title}” by @owner, page 2`,
+                `Open page 2 of “${title}” by @owner`,
+              ]
+        const theirs = names(language === 'ja' ? 'べつの話' : 'Other')
+        await expect.poll(named).toEqual(theirs)
+        taken.resolve()
+        await layer.waitFor()
+        expect(new Set(requests)).toEqual(new Set([pictured]))
+        expect(await layer.boundingBox()).toEqual(await image.boundingBox())
+        expect(await link.getAttribute('href')).toBe('/@owner/other/2')
+        await translationMark(page).button.click()
+        await layer.waitFor({ state: 'detached' })
+        expect(await loaded()).toBe(TEST_ORIGIN + original)
+        expect(await named()).toEqual(names('Other'))
+        await expect.poll(() => heading.allTextContents()).toEqual([body])
+        await translationMark(page).button.click()
+        await layer.waitFor()
+        expect(await named()).toEqual(theirs)
       } finally {
         gate.resolve()
+        taken.resolve()
       }
     })
   }, 30_000)

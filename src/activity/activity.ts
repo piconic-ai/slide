@@ -1,4 +1,4 @@
-import type { PresentedAt } from '../events/store'
+import type { Place } from '../events/store'
 import { dayKey } from '../share/dates'
 import type { Handle } from '../share/handle'
 import type { ListedSlide } from '../site/listed-slide'
@@ -135,15 +135,15 @@ export function takeDays(days: readonly Day[], most: number, after?: string) {
  */
 export function gatheringsByDay(
   notes: readonly ListNote[],
-  presentedAt: ReadonlyMap<string, PresentedAt>,
-): ReadonlyMap<string, PresentedAt> {
+  presentedAt: ReadonlyMap<string, Place>,
+): ReadonlyMap<string, Place> {
   const placed = notedSlides(notes)
     .toSorted(byTime)
     .flatMap((slide) => {
       const [{ look }] = slide.notes
       const deckId = look.kind === 'open' ? look.deckId : null
       const place = deckId === null ? undefined : presentedAt.get(deckId)
-      return place ? [{ at: slide.at, place }] : []
+      return place?.name ? [{ at: slide.at, place }] : []
     })
   return new Map(
     Array.from(Map.groupBy(placed, dayOf), ([day, slides]) => {

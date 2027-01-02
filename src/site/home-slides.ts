@@ -5,6 +5,7 @@
  */
 import type { CoverOf } from '../covers/small-cover-path'
 import type { SlideColours } from '../decks/slide-colours'
+import type { CoverAuthor } from './shown-slide'
 import {
   deckAfterOf,
   deckMoreQuery,
@@ -25,6 +26,10 @@ export const HOME_SLIDES_STEP = HOME_MORE_STEP - HOME_SLIDES_FIRST
 export type HomeSlide = Readonly<{
   name: string
   href: string
+  /** What its page begins with, as in `ShownSlide`. */
+  speaker: string | null
+  event: string | null
+  author: CoverAuthor
   authorName: string
   authorHref: string
   /** With the time it was published, the keys the list is sorted on. */
@@ -38,6 +43,8 @@ export type HomeSlide = Readonly<{
   ownCover: boolean
   colours: SlideColours
   previewPages: readonly string[]
+  /** As in `ShownSlide`. */
+  translated?: string
   /** Whether its author lets readers have it translated; left out if unasked. */
   translationAllowed?: boolean
 }>

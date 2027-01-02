@@ -37,6 +37,9 @@ const ONE_OF_EACH: HomeContent = {
     {
       name: '-',
       href: '/',
+      speaker: null,
+      event: null,
+      author: { initial: '-', avatarUrl: null },
       authorName: '-',
       authorHref: '/',
       handle: '-',
@@ -68,7 +71,7 @@ const ONE_OF_EACH: HomeContent = {
 }
 
 /**
- * The top page is the gatherings and their slides (F44-AC37); it says nothing of
+ * The top page is the gatherings and their slides (F44-AC62); it says nothing of
  * itself. A file can be dropped anywhere on it (F22-AC60).
  */
 const homePage = (lang: Lang) => (
@@ -85,12 +88,12 @@ const homePage = (lang: Lang) => (
     />
     <meta name="twitter:card" content="summary_large_image" />
     <SiteIcons />
-    <NameFaces />
     {knownAccountScript()}
+    <NameFaces />
     <link rel="stylesheet" href={stylesheet} data-service-stylesheet="" />
     <PageScripts />
     <body>
-      {serviceHeader(lang, topUrl)}
+      {serviceHeader(lang, topUrl, { translates: true })}
       <main bf-region="page">
         {loginPrompt('follow', 'top', lang)}
         {loginPrompt('follow-community', 'top', lang)}

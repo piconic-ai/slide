@@ -1,3 +1,4 @@
+import { expectMark, translationMark } from '../share/test-viewer-stream'
 import { drizzle } from 'drizzle-orm/d1'
 import { beforeAll, expect, test } from 'vitest'
 import server from '../app/routes'
@@ -42,13 +43,14 @@ const slides = `<!doctype html><html lang="ja"><meta charset="utf-8">
     <script src="/_preview/pages.js"></script>
   </body></html>`
 
-function observeRow() {
+function observeMark() {
   if (window !== top) return
   function measure() {
-    const row = document.querySelector<HTMLElement>('[data-viewer-translation]')
-    if (row) {
-      const height = row.getBoundingClientRect().height
-      row.dataset.firstHeight ??= String(height)
+    const mark = document.querySelector<HTMLElement>('[data-translation-mark]')
+    // The page comes in parts, and a frame may be drawn with the mark still empty.
+    if (mark && document.querySelector('.viewer-title')) {
+      const height = mark.getBoundingClientRect().height
+      mark.dataset.firstHeight ??= String(height)
     } else requestAnimationFrame(measure)
   }
   requestAnimationFrame(measure)
@@ -64,9 +66,9 @@ function observeRow() {
   })
 }
 
-test('F50-AC225 F50-AC226 F50-AC213: Given a textless first slide, When only the article frame translates, Then the reserved row shows the notice without moving the title and Show original restores the frame and collapses the row', async () => {
+test('F50-AC279 F50-AC226 F50-AC213: Given a textless first slide, When only the article frame translates, Then the mark appears in place and stays visible after restoring the original', async () => {
   await withReader('start', async (page, model) => {
-    // Only the embedded page should be able to show the notice.
+    // Only the embedded page should be able to activate the mark.
     await page.route('**/api/public/translations/**', (route) => {
       const { texts } = route.request().postDataJSON()
       if (texts?.length === 1 && texts[0] === '空')
@@ -77,40 +79,63 @@ test('F50-AC225 F50-AC226 F50-AC213: Given a textless first slide, When only the
       if (route.request().resourceType() !== 'document') return route.fallback()
       return route.fulfill({ contentType: 'text/html', body: slides })
     })
-    await page.addInitScript(observeRow)
+    await page.addInitScript(observeMark)
     await page.goto(viewer + '?lang=en')
     await stylesApplied(page)
     await page.locator('#deck[data-empty-reply]').waitFor({ state: 'attached' })
-    const row = page.locator('[data-viewer-translation]')
-    const height = () => row.evaluate((el) => el.getBoundingClientRect().height)
+    const mark = translationMark(page)
     const title = page.locator('.viewer-title h1')
-    await page
-      .locator('.viewer-title h1:not([data-translation-hold])')
-      .waitFor()
-    const position = () => title.evaluate((el) => el.getBoundingClientRect().y)
+    const position = () =>
+      page.evaluate(() =>
+        [
+          '[data-translation-mark]',
+          '.viewer-page-controls',
+          '.viewer-title',
+          '.stage',
+          '.viewer-title h1',
+        ].map((selector) => {
+          const { x, y, width, height } = document
+            .querySelector(selector)!
+            .getBoundingClientRect()
+          return [x, y + scrollY, width, height]
+        }),
+      )
     const heading = page
       .frameLocator('div[data-article-frame] iframe')
       .locator('svg.current h1:visible')
     await expect.poll(() => heading.allTextContents()).toEqual([japanese])
-    await expect.poll(() => row.getAttribute('data-first-height')).toBe('64')
-    expect(await height()).toBe(64)
-    expect(await row.locator('.viewer-notice').isVisible()).toBe(false)
+    await expect
+      .poll(() => mark.root.getAttribute('data-first-height'))
+      .toBe('44')
+    expect(await mark.root.getAttribute('data-idle')).toBe('')
+    expect(await mark.button.getAttribute('hidden')).toBeNull()
+    expect(await mark.button.isVisible()).toBe(false)
+    expect(await mark.button.isDisabled()).toBe(true)
+    expect(await mark.status.textContent()).toBe('')
     const before = await position()
     model.open()
     await expect.poll(() => heading.allTextContents()).toEqual([english(2)])
-    await row
-      .getByText('Auto-translated from Japanese', { exact: true })
-      .waitFor()
-    const button = row.getByRole('button', {
-      name: 'Show original',
-      exact: true,
-    })
-    await button.waitFor()
+    await expectMark(page, 'on')
     expect(await title.textContent()).toBe('空')
-    expect(await height()).toBe(64)
-    expect(await position()).toBe(before)
-    await button.click()
+    const box = await mark.button.boundingBox()
+    expect(box).toMatchObject({ width: 44, height: 44 })
+    const control =
+      page.viewportSize()!.width > 760
+        ? page.getByRole('button', { name: /full\s?screen/i })
+        : page.locator('.viewer-vertical-trigger')
+    const next = await control.boundingBox()
+    if (!box || !next) throw new Error('Missing page controls')
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.x + 44).toBeLessThanOrEqual(page.viewportSize()!.width)
+    expect(box.y + 44).toBeLessThanOrEqual(page.viewportSize()!.height)
+    expect(next.x - box.x).toBeGreaterThanOrEqual(44)
+    expect(next.x - box.x).toBeLessThan(88)
+    expect(next.y + next.height / 2).toBeCloseTo(box.y + 22, 0)
+    expect(await position()).toEqual(before)
+    await mark.button.click()
     await expect.poll(() => heading.allTextContents()).toEqual([japanese])
-    await expect.poll(height).toBe(0)
+    await expectMark(page, 'off')
+    expect(await position()).toEqual(before)
   })
 }, 30_000)

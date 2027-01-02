@@ -1,3 +1,4 @@
+import { expectMark, translationMark } from './test-viewer-stream'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import type { Page } from 'playwright'
@@ -7,6 +8,9 @@ import { deployments } from '../db/schema'
 import { OWNER_ID, TEST_ORIGIN } from '../publication/test-support'
 import { stylesApplied } from '../test-page-ready'
 import { setTranslationAllowed } from '../translations/author-setting-store'
+import { saveLinkedTranslation } from '../translations/deck-link-store'
+import { pageKeyOf } from '../translations/page-key'
+import { TRANSLATION_VERSION } from '../translations/prompt'
 import {
   english,
   openReading,
@@ -38,22 +42,28 @@ beforeAll(async () => {
   await seedSlides('stars', title, 4)
   await seedSlides('fallback', '月', 1)
   await seedSlides('reuse', '空', 1)
+  await seedSlides('kept', '海の観察', 1)
+  await seedSlides('unread', '雲の観察', 1)
   await rename('fallback', null)
   await rename('reuse', original('空', 1))
   await drizzle(db)
     .update(deployments)
     .set({ description })
     .where(eq(deployments.deck_id, 'stars'))
+  await drizzle(db)
+    .update(deployments)
+    .set({ description: '夏の雲を見上げる' })
+    .where(eq(deployments.deck_id, 'unread'))
 })
 
 function sample() {
   const h = document.querySelector('.viewer-title h1')
-  if (!h) return
+  // A clock of a test also ticks while the browser has not drawn the page yet.
+  if (!h || !document.body.checkVisibility()) return
   const css = getComputedStyle(h)
   const { opacity, color } = css
-  const visible =
-    h.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) &&
-    !/^rgba\(.*, 0\)$/.test(color)
+  const seen = { checkOpacity: true, checkVisibilityCSS: true }
+  const visible = h.checkVisibility(seen) && !/^rgba\(.*, 0\)$/.test(color)
   let black = false
   for (let el: Element | null = h; el; el = el.parentElement) {
     const style = getComputedStyle(el)
@@ -62,10 +72,13 @@ function sample() {
   }
   return {
     text: h.textContent,
-    held: h.hasAttribute('data-translation-hold'),
     opacity,
     color,
     visible,
+    /** Undefined while the page has not come that far. */
+    description: document
+      .querySelector('.viewer-description')
+      ?.checkVisibility(seen),
     black,
   }
 }
@@ -143,8 +156,8 @@ async function painted(page: Page, text: string) {
   return paints(page)
 }
 
-test.each([0, 2000])(
-  'F50-AC94 F50-AC95 F50-AC96 F50-AC104 F50-AC111: Given a Japanese title, When English arrives after %i ms, Then both titles change without a flash or black surface and the HTML stays original',
+test.each([0, 5000])(
+  'F50-AC95 F50-AC96 F50-AC104 F50-AC289: Given a Japanese title that nobody has translated, When English arrives after %i ms, Then every frame shows the title, in its own words until then and translated from then on, and the HTML stays original',
   (delay) =>
     reader(async (page) => {
       await page.clock.install()
@@ -154,18 +167,19 @@ test.each([0, 2000])(
       if (!response) throw new Error('Missing viewer response')
       await gate.asked
       if (delay) {
+        await painted(page, title)
         await page.clock.runFor(delay)
-        expect(await page.evaluate(sample)).toMatchObject({
-          held: true,
-          visible: false,
-        })
         expect(await page.title()).toBe(title + suffix)
         gate.open()
       }
       const frames = await painted(page, translation)
-      expect(
-        frames.filter((f) => f.black || (f.visible && f.text === title)),
-      ).toEqual([])
+      expect(frames.filter((f) => f.black || !f.visible)).toEqual([])
+      const words = frames.map((f) => f.text)
+      const turn = words.indexOf(translation)
+      expect(new Set(words.slice(0, turn))).toEqual(
+        new Set(turn ? [title] : []),
+      )
+      expect(new Set(words.slice(turn))).toEqual(new Set([translation]))
       const html = await response.text()
       const metadata = await page.evaluate((html) => {
         const doc = new DOMParser().parseFromString(html, 'text/html')
@@ -182,71 +196,24 @@ test.each([0, 2000])(
     }),
 )
 
-test('F50-AC112 F50-AC113: Given a held title, When the answer arrives after four seconds, Then the original appears first and never hides again', () =>
-  reader(async (page) => {
-    await page.clock.install()
-    const gate = await gateTitle(page)
-    await page.goto(url('stars'))
-    await gate.asked
-    expect(await page.evaluate(sample)).toMatchObject({
-      held: true,
-      visible: false,
-    })
-    await page.clock.fastForward(4001)
-    const before = await painted(page, title)
-    gate.open()
-    const after = await painted(page, translation)
-    const released = after.slice(before.length - 1)
-    expect(released.filter((f) => !f.visible || f.held)).toEqual([])
-  }))
-
-test.each(['failure', 'count mismatch'])(
-  'F50-AC114: Given a pending title, When the request ends in %s, Then the original returns before the deadline',
-  (kind) =>
-    reader(async (page) => {
-      await page.clock.install({ time: 0 })
-      await page.clock.pauseAt(new Date(60_000))
-      const gate = await gateTitle(page, kind === 'failure' ? [] : ['A', 'B'])
-      await page.goto(url('stars'))
-      await gate.asked
-      expect((await page.evaluate(sample))?.held).toBe(true)
-      gate.open()
-      await expect
-        .poll(() => page.evaluate(sample))
-        .toMatchObject({
-          held: false,
-          visible: true,
-        })
-      await titles(page, title)
-    }),
-)
-
-test('F50-AC112: Given blocked application scripts, When the four-second CSS hold ends, Then the original is readable without client cleanup', () =>
+test('F50-AC289: Given blocked application scripts, When slides that nobody has translated are opened, Then their title and description are there to read from the first frame', () =>
   reader(async (page) => {
     await page.route('**/*', (route) =>
       route.request().resourceType() === 'script'
         ? route.abort()
         : route.fallback(),
     )
-    await page.goto(url('stars'))
+    await page.goto(url('unread'))
     await stylesApplied(page)
-    expect(await page.evaluate(sample)).toMatchObject({
-      held: true,
-      visible: false,
-    })
-    const end = await page.locator(heading).evaluate((h) => {
-      const hold = h
-        .getAnimations()
-        .find(
-          (a) =>
-            a instanceof CSSAnimation &&
-            a.animationName === 'translation-hold-release',
-        )
-      return hold?.effect?.getComputedTiming().endTime
-    })
-    expect(end).toBe(4000)
-    await painted(page, title)
-    expect((await page.evaluate(sample))?.held).toBe(true)
+    const about = page.locator('.viewer-description')
+    expect(await about.textContent()).toBe('夏の雲を見上げる')
+    const frames = await painted(page, '雲の観察')
+    expect(frames.at(-1)?.description).toBe(true)
+    expect(
+      frames.filter(
+        (f) => !f.visible || f.text !== '雲の観察' || f.description === false,
+      ),
+    ).toEqual([])
   }))
 
 test('F50-AC116 F50-AC117 F50-AC118: Given translated titles, When choosing original, switching back in vertical reading and reloading from original, Then the slide and both titles follow the shared choice and reload in automatic mode', () =>
@@ -260,20 +227,23 @@ test('F50-AC116 F50-AC117 F50-AC118: Given translated titles, When choosing orig
         .poll(() => main(page).textContent())
         .toBe(translated ? english(1) : original(title, 1))
     }
-    const button = page
-      .locator('[data-viewer-translation]')
-      .getByRole('button', { name: 'Show original' })
+    const mark = translationMark(page)
     await check(true)
-    await button.click()
+    await expectMark(page, 'on')
+    await mark.button.click()
     await check(false)
     await openReading(page, 4)
     await titles(page, title)
-    await page.getByRole('button', { name: 'Automatic translation' }).click()
+    await page
+      .locator('.reading-screen')
+      .getByRole('button', { name: 'Automatic translation' })
+      .click()
     await titles(page, translation)
     await page.locator('.reading-back').click()
     await page.locator('.reading-screen').waitFor({ state: 'hidden' })
     await check(true)
-    await button.click()
+    await expectMark(page, 'on')
+    await mark.button.click()
     await check(false)
     await page.reload()
     await check(true)
@@ -295,12 +265,10 @@ test.each(['fallback', 'Japanese reader', 'disabled'])(
         const html = await response!.text()
         const tag = html.match(/<h1\b[^>]*>/)?.[0]
         expect(tag).toBeDefined()
-        expect(tag).not.toContain('data-translation-hold')
+        expect(tag).not.toContain('data-translatable')
         await main(page).waitFor()
         const frames = await painted(page, name)
-        expect(
-          frames.filter((f) => !f.visible || f.held || f.text !== name),
-        ).toEqual([])
+        expect(frames.filter((f) => !f.visible || f.text !== name)).toEqual([])
         expect(requests.flat()).not.toContain(name)
       })
     } finally {
@@ -313,8 +281,11 @@ function watchLayout() {
   const selectors = [
     '#deck',
     '.viewer-page-controls',
-    '[data-viewer-translation] .viewer-notice',
+    '[data-translation-mark]',
     '.viewer-title h1',
+    '.viewer-page-controls',
+    '.viewer-title',
+    '.stage',
     '.viewer-actions',
     '.viewer-author',
     '.viewer-description',
@@ -343,7 +314,7 @@ function watchLayout() {
     const last = bounds()
     return {
       heightChange: last[3][3] - first[3][3],
-      maximum: max.slice(0, 4),
+      maximum: max.slice(0, 7),
       movement: Object.fromEntries(
         selectors.map((s, i) => [s, last[i][1] - first[i][1]]),
       ),
@@ -364,9 +335,7 @@ for (const width of [390, 1280]) {
         await page.goto(url('stars'))
         await gate.asked
         await stylesApplied(page)
-        await page
-          .getByRole('button', { name: 'Show original', exact: true })
-          .waitFor()
+        await expectMark(page, 'on')
         await page.evaluate(async () => {
           await document.fonts.ready
         })
@@ -374,7 +343,8 @@ for (const width of [390, 1280]) {
         gate.open()
         await painted(page, text)
         const result = await stop.evaluate((finish) => finish())
-        if (kind === 'one line') expect(result.maximum).toEqual([0, 0, 0, 0])
+        if (kind === 'one line')
+          expect(result.maximum).toEqual([0, 0, 0, 0, 0, 0, 0])
         else {
           console.log('F50-AC119', { width, ...result })
           expect(result.heightChange).toBeGreaterThan(0)
@@ -395,4 +365,40 @@ test('F50-AC99: Given a title identical to the first slide, When opening and the
     await page.reload()
     await painted(page, english(2))
     expect(requests.filter((texts) => texts.includes(next))).toEqual([[next]])
+  }))
+
+test('F50-AC285, F50-AC288: Given a title and a slide whose translations are kept, When the page is opened, Then every frame with the title has it translated, the slide is translated too, nothing is asked for, and the mark leads to the original and back', () =>
+  reader(async (page, requests) => {
+    const [own, kept] = ['海の観察', 'Watching the sea']
+    const [{ seenIn }] = await drizzle(db)
+      .select({ seenIn: deployments.id })
+      .from(deployments)
+      .where(eq(deployments.deck_id, 'kept'))
+    for (const [sentence, text] of [
+      [own, kept],
+      [original(own, 1), english(1)],
+    ]) {
+      const key = await pageKeyOf({
+        sentences: [sentence],
+        target: 'en',
+        version: TRANSLATION_VERSION,
+      })
+      const translation = { kind: 'translated', texts: [text] } as const
+      const seen = { deploymentId: seenIn, pages: [1] }
+      const link = { deckId: 'kept', seen, key, translation, now: 1 }
+      await saveLinkedTranslation(db, link)
+    }
+    await page.goto(url('kept'))
+    const frames = await painted(page, kept)
+    expect(frames.filter((f) => !f.visible || f.text !== kept)).toEqual([])
+    await expect.poll(() => main(page).textContent()).toBe(english(1))
+    for (const [title, slide] of [
+      [own, original(own, 1)],
+      [kept, english(1)],
+    ]) {
+      await translationMark(page).button.click()
+      await titles(page, title)
+      await expect.poll(() => main(page).textContent()).toBe(slide)
+    }
+    expect(requests).toEqual([])
   }))

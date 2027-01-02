@@ -1,14 +1,17 @@
 import { newestFirst } from '../links/gather'
 import { servicePage } from '../site/service-page'
+import { takesTranslatedCovers } from '../site/translated-covers-shared-routes'
 import type { Context } from 'hono'
-import type { CommunityLink } from './community'
+import type { Community, CommunityLink } from './community'
+import { afterAnswer } from '../app/after-answer'
 import { currentOwner } from '../auth/owner-middleware'
 import { homePagePolicy } from '../decks/pages'
 import { linkedDecks } from './linked-decks-store'
 import { eventPagePath } from '../links/link-address'
-import { headingOf } from '../links/link-heading'
-import { posterOf } from '../site/home-posters'
-import type { ShownDeck } from '../site/shown-slide'
+import { eventNameOf, headingOf } from '../links/link-heading'
+import { type Poster, posterInLanguage, posterOf } from '../site/home-posters'
+import { shownDeck, type ShownDeck } from '../site/shown-slide'
+import { readKeptSlides, withKeptSlides } from '../share/kept-list-store'
 import { contentBaseOf } from '../preview/config'
 import type { SharePath } from '../share/path'
 import { alternateLinks, type Lang } from '../site/i18n'
@@ -18,7 +21,9 @@ import {
   type CommunityTitleTranslation,
 } from '../share/list-title-translation'
 import { listTranslationCaps } from '../translations/list-translation-caps'
+import { shownWords } from '../translations/shown-words'
 import { readTitleEligibility } from '../translations/title-eligibility-store'
+import { readShownWords } from '../translations/words-shared-routes'
 import { langOf } from '../site/lang'
 import {
   communityPageBody,
@@ -88,6 +93,24 @@ export async function communityTitleTranslation(
   return allowedCommunityTitles(candidates, eligibility, caps)
 }
 
+/** What a list of slides knows of their titles and covers in the language of the page. */
+export async function titlesOf(
+  env: Env,
+  decks: readonly (ShownDeck &
+    Parameters<typeof communityTitleCandidates>[0][number])[],
+  lang: Lang,
+) {
+  const [translation, kept] = await Promise.all([
+    communityTitleTranslation(env, decks, lang),
+    readKeptSlides(
+      env,
+      decks.map((deck) => shownDeck(deck)),
+      lang,
+    ),
+  ])
+  return { translation, kept }
+}
+
 type DatedDeck = ShownDeck & Readonly<{ publishedAt: number }>
 
 /**
@@ -107,11 +130,22 @@ function gatheringPoster(
   }
   return posterOf({
     title: headingOf(link),
+    event: { id: link.eventId, name: eventNameOf(link) },
     href: eventPagePath(link.url),
     decks: [...decks.values()].sort(newestFirst),
     talks: link.externalTalks.filter(({ linkedDeckId }) => !linkedDeckId),
   })
 }
+
+/** The names on a tab of the page of a community, and what it says of itself. */
+const wordsOf = (
+  { name, description }: Community,
+  tab: CommunityTab,
+  posters: readonly Pick<Poster, 'title'>[],
+) => ({
+  name: [name, ...(tab === 'links' ? posters : []).map(({ title }) => title)],
+  text: description ? [description] : [],
+})
 
 /**
  * What the page may load. The cover of a slide elsewhere that has no small copy
@@ -181,23 +215,28 @@ export async function showCommunity<E extends { Bindings: Env }>(
           viewer,
         )
       : new Map<string, never>()
+  const posters = talks.links
+    .map((link) => gatheringPoster(link, linked))
+    .filter(({ slides }) => slides.length > 0)
+  const words = await readShownWords(
+    c.env,
+    afterAnswer(c),
+    wordsOf(community, at.tab, posters),
+    lang,
+  )
   const view: CommunityTabView =
     at.tab === 'links'
       ? {
           kind: 'links',
-          posters: talks.links
-            .map((link) => gatheringPoster(link, linked))
-            .filter(({ slides }) => slides.length > 0),
+          posters: (await withKeptSlides(c.env, posters, lang)).map((poster) =>
+            posterInLanguage(poster, words),
+          ),
         }
       : at.tab === 'slides'
         ? {
             kind: 'slides',
             slides: talks.slides,
-            translation: await communityTitleTranslation(
-              c.env,
-              talks.slides,
-              lang,
-            ),
+            ...(await titlesOf(c.env, talks.slides, lang)),
           }
         : {
             kind: 'followers',
@@ -233,7 +272,7 @@ export async function showCommunity<E extends { Bindings: Env }>(
               {
                 state: communityFollowState(viewer, following),
                 handle: community.handle,
-                name: community.name,
+                name: shownWords(community.name, words),
                 back: communityTabPath(community.handle, at.tab),
               },
               lang,
@@ -246,10 +285,13 @@ export async function showCommunity<E extends { Bindings: Env }>(
             followers,
           },
           view,
+          words,
         },
         lang,
       ),
       'wide',
+      // Its name is on every tab, also on that without slides (F50-AC312).
+      { translatedCovers: takesTranslatedCovers(c.env) },
     ),
   )
 }

@@ -1,7 +1,6 @@
 /**
- * The pairs of colours a slide can have, by the names DESIGN.md gives them:
- * the first is the disc of its author, the second that of its reader. The
- * values are in src/site/design-tokens.ts.
+ * The colours a slide can have, by the names DESIGN.md gives them.
+ * Both discs use the same colour from src/site/design-tokens.ts.
  */
 export const SLIDE_COLOURS = [
   'lemon-soda',
@@ -20,9 +19,9 @@ export const SLIDE_COLOURS = [
 export type SlideColours = (typeof SLIDE_COLOURS)[number]
 
 /**
- * The pair of a slide whose author chose none (F52-AC3, F52-AC4). `key` names
+ * The colour of a slide whose author chose none (F52-AC3, F52-AC4). `key` names
  * the slide itself, whoever shows it: the ID of its deck, or the address by
- * which slides on other sites are told apart. A slide keeps its colours for
+ * which slides on other sites are told apart. A slide keeps its colour for
  * good, so neither the order above nor this sum (FNV-1a) may change.
  */
 export function coloursOf(key: string): SlideColours {

@@ -1,5 +1,5 @@
 /*
- * The page of one of the author's slides (F03-AC256 to F03-AC259): what readers
+ * The page of one of the author's slides (F03-AC257 to F03-AC259, F03-AC291): what readers
  * see, and beside it a line for each thing that can be changed.
  */
 .deck-page > h1 {
@@ -67,12 +67,12 @@
 .edit-look-stage::before {
   left: -38%;
   top: -83%;
-  background: var(--slide-author);
+  background: var(--slide-colour);
 }
 .edit-look-stage::after {
   right: -43%;
   bottom: -114%;
-  background: var(--slide-reader);
+  background: var(--slide-colour);
 }
 .edit-look-stage > .slide-face {
   position: absolute;
@@ -130,7 +130,7 @@
   display: none;
 }
 /* The way into a line: two sides of a turned square. */
-.edit-item > summary::after {
+:is(.edit-item, .community-link-fold) > summary::after {
   content: '';
   width: 9px;
   height: 9px;
@@ -139,7 +139,7 @@
   border-width: 0 2.6px 2.6px 0;
   transform: rotate(45deg);
 }
-.edit-item[open] > summary::after {
+:is(.edit-item, .community-link-fold)[open] > summary::after {
   margin: 6px 4px 0 5px;
   transform: rotate(225deg);
 }
@@ -171,17 +171,21 @@
   font-weight: 700;
 }
 /* The field says it while the line is open. */
-.edit-item:is(#title, #description, #url)[open] .edit-item-value {
+.edit-item:is(#title, #description, #url)[open] .edit-item-value,
+:is(.profile-form, .community-edit) .edit-item[open] .edit-item-value {
   visibility: hidden;
 }
 .edit-item-body {
   padding: 4px 0 26px calc(var(--name) + 20px);
 }
+.edit-items > form,
 .edit-item-body > :first-child,
 .edit-item-body form {
   margin-top: 0;
 }
+.edit-items > form,
 .edit-item-body form,
+.edit-item-body form > .field:last-child,
 .edit-item-body > :last-child {
   margin-bottom: 0;
 }
@@ -196,6 +200,12 @@
 }
 .edit-item-buttons > button {
   margin: 0;
+}
+/* It is there from the start, and does nothing without its script. */
+@media (scripting: none) {
+  .edit-item-buttons > [data-give-up] {
+    display: none;
+  }
 }
 .deck-meta-source {
   overflow-wrap: anywhere;
@@ -349,9 +359,14 @@
   .edit-row .drop-zone-low .drop-title {
     flex-basis: 92px;
   }
-  /* The state on one line, and of which version it is under it. */
+  /* The state on one line, and of which version it is under it. Without room for the
+     button at their side, that goes below, in the column of the other buttons. */
   .version-line .edit-row-text {
-    min-width: min-content;
+    flex: 1 0 auto;
+    max-width: 100%;
+  }
+  .version-line > form {
+    margin-left: auto;
   }
   .version-line .status-chip {
     display: table;

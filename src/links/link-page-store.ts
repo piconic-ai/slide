@@ -39,6 +39,7 @@ import {
 } from '../communities/event-communities-store'
 import {
   accounts,
+  profilePictures,
   profiles,
   communityLinks,
   decks,
@@ -50,8 +51,11 @@ import {
   relatedLinkEvents,
   relatedLinks,
 } from '../db/schema'
+import { firstEventId } from '../events/first-event-store'
 import { chosenColoursSchema } from '../decks/chosen-colours'
 import { deckSlugSchema } from '../decks/deck-id'
+import { authorFaceFields } from '../profile/author-face-store'
+import { authorAvatarUrl, authorFaceColumns } from '../profile/face'
 import { notHiddenOf } from '../publication/takedown-store'
 import { handleSchema } from '../share/handle'
 import {
@@ -156,6 +160,8 @@ const talkSchema = z
     slug: deckSlugSchema,
     title: z.string().nullable(),
     authorName: z.string().nullable(),
+    avatarUrl: authorFaceColumns.transform(authorAvatarUrl),
+    firstEventId: z.number().int().nullable(),
     publishedAt: z.number().int(),
     colours: chosenColoursSchema,
   })
@@ -193,6 +199,8 @@ const publicTalks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,
       authorName: profiles.name,
+      avatarUrl: authorFaceFields,
+      firstEventId,
       colours: decks.colours,
       linkHost: relatedLinkEvents.host,
       linkTitle: relatedLinks.title,
@@ -205,6 +213,7 @@ const publicTalks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
     .leftJoin(externalSlides, publishedExternalSource)
     .innerJoin(accounts, listedAuthor)
     .leftJoin(profiles, eq(profiles.user_id, accounts.user_id))
+    .leftJoin(profilePictures, eq(profilePictures.user_id, accounts.user_id))
 
 /** What the page of the links to one address is made of. */
 export type LinkPage = Readonly<{
@@ -377,6 +386,8 @@ const gatheredLinks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
       deploymentId: deployments.id,
       coverPath: deployments.cover_path,
       authorName: profiles.name,
+      avatarUrl: authorFaceFields,
+      firstEventId,
       colours: decks.colours,
       linkTitle: relatedLinks.title,
       href: relatedLinks.sanitized_url,
@@ -390,6 +401,7 @@ const gatheredLinks = (db: ReturnType<typeof drizzle>, viewer: string | null) =>
     .leftJoin(externalSlides, publishedExternalSource)
     .innerJoin(accounts, listedAuthor)
     .leftJoin(profiles, eq(profiles.user_id, accounts.user_id))
+    .leftJoin(profilePictures, eq(profilePictures.user_id, accounts.user_id))
 
 const gatheredBy = (keys: readonly string[]) =>
   and(

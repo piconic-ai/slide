@@ -55,97 +55,126 @@ async function view(path: string, environment = env, cookie = '') {
 
 function translationPart(page: string) {
   const part = DomUtils.findOne(
-    (element) => 'data-viewer-translation' in element.attribs,
+    (element) => 'data-translation-mark' in element.attribs,
     parseDocument(page).children,
   )
-  if (!part) throw new Error('Missing translation part')
+  if (!part) throw new Error('Missing translation mark')
   return part
 }
 
-test("F50-AC276: Given public slides and translation switched on, When a reader opens them in English, Then the page holds the translation part with the endpoint of the slides, the reader's language and the caps, and its texts are in English", async () => {
+test("F50-AC277: Given public slides and translation switched on, When a reader opens them in English, Then the page holds the translation mark with the endpoint of the slides, the reader's language and the caps, and its texts are in English", async () => {
   const page = await view('/@owner/talk?lang=en')
   const part = translationPart(page)
   expect(JSON.parse(part.attribs['bf-p'])).toMatchObject({
     endpoint: '/api/public/translations/owner/talk',
     target: 'en',
+    notice: 'Auto-translated from Japanese',
+    label: 'Automatic translation',
     ...caps,
   })
-  const text = DomUtils.textContent(part)
-  expect(text).toContain('Auto-translated from Japanese')
-  expect(text).toContain('Show original')
-  expect(japaneseOutside(page).join(' ')).not.toMatch(
-    /英語から自動翻訳|原文を表示/,
-  )
+  const button = DomUtils.findOne((el) => el.name === 'button', part.children)
+  expect(button?.attribs['aria-label']).toBe('Automatic translation')
+  expect(japaneseOutside(page).join(' ')).not.toMatch(/自動翻訳|原文を表示/)
 })
 
-test('F50-AC276: Given the same slides, When a reader opens them in Japanese, Then the texts are 英語から自動翻訳 and 原文を表示', async () => {
+test('F50-AC277: Given the same slides, When a reader opens them in Japanese, Then the mark has a Japanese name and status message', async () => {
   const part = translationPart(await view('/@owner/talk?lang=ja'))
-  expect(JSON.parse(part.attribs['bf-p'])).toMatchObject({ target: 'ja' })
-  const text = DomUtils.textContent(part)
-  expect(text).toContain('英語から自動翻訳')
-  expect(text).toContain('原文を表示')
+  expect(JSON.parse(part.attribs['bf-p'])).toMatchObject({
+    target: 'ja',
+    notice: '英語から自動翻訳',
+    label: '自動翻訳',
+    pending: '翻訳しています…',
+  })
+  const button = DomUtils.findOne((el) => el.name === 'button', part.children)
+  expect(button?.attribs['aria-label']).toBe('自動翻訳')
 })
 
-test('Given no TRANSLATION_LIMITS, When a reader opens public slides, Then the page holds no translation part', async () => {
+test('F03-AC290: Given Japanese slides, When they are opened, Then the picture of their first page is there meanwhile, unless they are held back until they are in English', async () => {
+  const has = async (lang: string, environment = env) =>
+    (await view(`/@owner/nihongo?lang=${lang}`, environment)).includes(
+      'first-picture',
+    )
+  expect(await has('ja')).toBe(true)
+  expect(await has('en')).toBe(false)
+  // Translated piece by piece they are seen in their own words first.
+  const streaming = { ...env, TRANSLATION_STREAM: 'on' } as unknown as Env
+  expect(await has('en', streaming)).toBe(true)
+})
+
+test('Given no TRANSLATION_LIMITS, When a reader opens public slides, Then the page holds no translation mark', async () => {
   const page = await view('/@owner/talk', {
     ...env,
     TRANSLATION_LIMITS: undefined,
   })
-  expect(page).not.toContain('data-viewer-translation')
+  expect(page).not.toContain('data-translation-mark')
 })
 
-test('Given the author opens their own slides that are not public, When the viewer is shown, Then the page holds no translation part', async () => {
+test('Given the author opens their own slides that are not public, When the viewer is shown, Then the page holds no translation mark', async () => {
   const page = await view('/@owner/draft', env, owner)
   expect(page).toContain('data-owner-launch')
-  expect(page).not.toContain('data-viewer-translation')
+  expect(page).not.toContain('data-translation-mark')
 })
 
-test('F50-AC72: Given public slides and translation switched on, When their embed page is opened, Then it holds no translation part', async () => {
+test('F50-AC72: Given public slides and translation switched on, When their embed page is opened, Then it holds no translation mark', async () => {
   expect(await view('/embed/@owner/talk')).not.toContain(
-    'data-viewer-translation',
+    'data-translation-mark',
   )
 })
 
-test('F50-AC276: Given the translation part, When the page is read, Then it stands under the row of pages, after the frame of the slides and before the title', async () => {
+test('F50-AC277: Given the translation mark, When the page is read, Then the mark comes first in the screen controls inside navigation, after the deck and before the title', async () => {
   const page = await view('/@owner/talk')
-  const nav = page.indexOf('data-viewer-page-nav')
-  const part = page.indexOf('data-viewer-translation')
-  expect(nav).toBeGreaterThanOrEqual(0)
-  expect(part).toBeGreaterThan(nav)
+  const nav = DomUtils.findOne(
+    (el) => el.attribs.class?.split(/\s+/).includes('viewer-nav') ?? false,
+    parseDocument(page).children,
+  )
+  if (!nav) throw new Error('Missing viewer navigation')
+  const screens = DomUtils.findOne(
+    (el) => el.attribs.class?.split(/\s+/).includes('viewer-screens') ?? false,
+    nav.children,
+  )
+  if (!screens) throw new Error('Missing screen controls')
+  expect(
+    DomUtils.getInnerHTML(screens).replace(/<!--[\s\S]*?-->/g, ''),
+  ).toMatch(/^\s*<div\b[^>]*data-translation-mark\b/)
+  const part = page.indexOf('data-translation-mark')
   expect(part).toBeGreaterThan(page.indexOf('id="deck"'))
   expect(part).toBeLessThan(page.indexOf('<h1'))
-  expect(page.slice(nav, part)).toContain('ViewerPageNav_viewer')
+  expect(page.slice(page.indexOf('data-viewer-page-nav'), part)).toContain(
+    'ViewerPageNav_viewer',
+  )
 })
 
-const partMarkup = (page: string) =>
-  page.match(/<div\b[^>]*data-viewer-translation=""[^>]*>/)?.[0] ?? ''
-const noticeMarkup = (page: string) =>
-  page
-    .slice(page.indexOf('data-viewer-translation'))
-    .match(/<div\b[^>]*class="viewer-notice"[^>]*>/)?.[0] ?? ''
+function translationSwitch(page: string) {
+  const button = DomUtils.findOne(
+    (el) => el.name === 'button',
+    translationPart(page).children,
+  )
+  if (!button) throw new Error('Missing translation switch')
+  return button
+}
 
-test('F50-AC39: Given Japanese slides and an English reader, When the page is served, Then the line is kept blank from the first render, so that nothing moves when it speaks', async () => {
+test('F50-AC279: Given Japanese slides and an English reader, When the page is served, Then the idle mark reserves its place from the first render', async () => {
   const page = await view('/@owner/nihongo?lang=en')
-  expect(partMarkup(page)).not.toMatch(/\bhidden\b/)
-  expect(noticeMarkup(page)).toMatch(/\bdata-idle=""/)
-  expect(noticeMarkup(page)).toMatch(/\baria-hidden="true"/)
+  expect(translationPart(page).attribs).toHaveProperty('data-idle')
+  expect(translationSwitch(page).attribs).not.toHaveProperty('hidden')
+  expect(translationSwitch(page).attribs).toHaveProperty('disabled')
 })
 
-test('F50-AC39: Given slides with an English title and an English reader, When the page is served, Then no translation is expected and the line is collapsed', async () => {
+test('F50-AC279: Given slides with an English title and an English reader, When the page is served, Then no translation is expected and the switch is hidden', async () => {
   const page = await view('/@owner/talk?lang=en')
-  expect(partMarkup(page)).toMatch(/\bhidden=""/)
+  expect(translationSwitch(page).attribs).toHaveProperty('hidden')
 })
 
-test('F50-AC39: Given Japanese slides and a reader in Japanese, When the page is served, Then the line is collapsed', async () => {
+test('F50-AC279: Given Japanese slides and a reader in Japanese, When the page is served, Then the switch is hidden', async () => {
   const page = await view('/@owner/nihongo?lang=ja')
-  expect(partMarkup(page)).toMatch(/\bhidden=""/)
+  expect(translationSwitch(page).attribs).toHaveProperty('hidden')
 })
 
-test('F50-AC29: Given an author who opted out, When a reader opens a public slide, Then the viewer has no translation part', async () => {
+test('F50-AC29: Given an author who opted out, When a reader opens a public slide, Then the viewer has no translation mark', async () => {
   await setTranslationAllowed(db, OWNER_ID, false, 1)
   try {
     expect(await view('/@owner/talk?lang=en')).not.toContain(
-      'data-viewer-translation',
+      'data-translation-mark',
     )
   } finally {
     await setTranslationAllowed(db, OWNER_ID, true, 2)

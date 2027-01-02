@@ -160,7 +160,7 @@ test('F46-AC14: Given a Speaker Deck listing without a player, When opened, Then
   }
 })
 
-test('F47-AC65, F50-AC3, F50-AC4, F52-AC4: Given an external talk and translation switched on, When its viewer is opened in Japanese and in English, Then the page has the colours of its address, the presenter’s name without a link, the meeting under it and no marks but the note, no translation notice and no way back to an original language', async () => {
+test('F47-AC65, F50-AC3, F50-AC315, F52-AC4, F53-AC17: Given an external talk and translation switched on, When its viewer is opened in Japanese and in English, Then the page has the colours of its address, the presenter’s name without a link, the meeting under it and no marks but the note, no translation mark and no way back to an original language', async () => {
   const bindings = {
     ...env,
     TRANSLATION_LIMITS: {
@@ -197,14 +197,19 @@ test('F47-AC65, F50-AC3, F50-AC4, F52-AC4: Given an external talk and translatio
     expect(change.headers.get('Location')).toBe(path)
     const cookie = change.headers.get('Set-Cookie')?.split(';')[0]
     if (!cookie) throw new Error('Missing language cookie')
+    // From a list, whose page stays until this one has its title (F53-AC17).
+    const headers = { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin' }
     const response = await server.fetch(
-      new Request(TEST_ORIGIN + path, { headers: { Cookie: cookie } }),
+      new Request(TEST_ORIGIN + path, { headers }),
       bindings,
     )
     expect(response.status).toBe(200)
     const html = await response.text()
     expect(html).toContain(`<html lang="${lang}"`)
-    expect(html).toContain('External keynote')
+    expect(html.split('<body')[0]).toContain(
+      '<link rel="expect" href="#slide-title" blocking="render"/>',
+    )
+    expect(html).toContain('id="slide-title"><h1>External keynote</h1>')
     const its = coloursOf('https://talks.openwebconf.org/external-keynote')
     expect(html).toContain(`<body data-colours="${its}">`)
     const presenter = viewerAuthorIn(html)
@@ -216,14 +221,17 @@ test('F47-AC65, F50-AC3, F50-AC4, F52-AC4: Given an external talk and translatio
     expect(html).toContain('sticky-trigger')
     expect(html).not.toContain('share-menu')
     expect(html).not.toContain('class="action-menu more-menu"')
+    // The switch in the header is for the covers under the slides (F50-AC302).
+    const [, main] = html.split('<main')
     for (const marker of [
-      'data-viewer-translation',
-      '英語から自動翻訳',
+      'data-translation-mark',
+      '自動翻訳',
       '原文を表示',
       'Auto-translated from Japanese',
+      'Automatic translation',
       'Show original',
     ]) {
-      expect(html).not.toContain(marker)
+      expect(main).not.toContain(marker)
     }
   }
 })

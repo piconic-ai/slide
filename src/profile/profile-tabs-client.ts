@@ -8,35 +8,58 @@ export function revealProfileTab(row: HTMLElement) {
     openBox.left - rowBox.left - (rowBox.width - openBox.width) / 2
 }
 
+/** Whether a move goes along the strip, not up or down the page with the strip under it. */
+const isSideways = (x: number, y: number) => Math.abs(x) > Math.abs(y)
+
 /**
- * Bring the active link into view, and once more when the faces of the service
- * have come: the links change width with them. A reader who has moved the strip
- * in the meantime is left where they are.
+ * Keep the active link in view while the links change width, as they do when the faces
+ * of the service come, one after another. A reader who moves the strip is left where
+ * they are, and one who reaches a link with the keyboard. That is told by what they do,
+ * not by where the strip stands: the browser moves it, too, where the links have grown
+ * narrow (F21-AC66).
  */
-export async function keepProfileTabInView(
-  row: HTMLElement,
-  faces: () => Promise<unknown>,
-) {
+export function keepProfileTabInView(row: HTMLElement) {
   revealProfileTab(row)
-  const left = row.scrollLeft
-  let before = left
-  let moved = false
-  const waiting = new AbortController()
+  const watching = new AbortController()
+  const widths = new ResizeObserver(() => revealProfileTab(row))
+  for (const link of row.children) widths.observe(link)
+  const leave = () => {
+    widths.disconnect()
+    watching.abort()
+  }
+  const told = { passive: true, signal: watching.signal }
   row.addEventListener(
-    'scroll',
-    () => {
-      // Where the links have grown narrow and the strip stood past its new end,
-      // the browser has moved it back there by itself.
-      const end = row.scrollWidth - row.clientWidth
-      const cut = before > end && row.scrollLeft >= end - 1
-      before = row.scrollLeft
-      if (!cut && row.scrollLeft !== left) moved = true
+    'wheel',
+    ({ deltaX, deltaY, shiftKey }) => {
+      if (shiftKey || isSideways(deltaX, deltaY)) leave()
     },
-    { passive: true, signal: waiting.signal },
+    told,
   )
-  await faces()
-  waiting.abort()
-  if (!moved) revealProfileTab(row)
+  let start: Touch | undefined
+  row.addEventListener(
+    'touchstart',
+    ({ touches }) => (start = touches[0]),
+    told,
+  )
+  row.addEventListener(
+    'touchmove',
+    ({ touches: [now] }) => {
+      if (!start || !now) return
+      if (isSideways(now.clientX - start.clientX, now.clientY - start.clientY))
+        leave()
+    },
+    told,
+  )
+  // Its scroll bar is none of its links.
+  row.addEventListener(
+    'pointerdown',
+    ({ pointerType, target }) => {
+      if (pointerType === 'mouse' && target === row) leave()
+    },
+    told,
+  )
+  row.addEventListener('focusin', leave, told)
+  return leave
 }
 
 /**

@@ -3,7 +3,7 @@ import { html } from 'hono/html'
 /**
  * A list of slides (DESIGN.md, "一覧"): components/SlideCard.tsx draws what these
  * name, and components/HomeSlideCard.tsx on the top page. A slide itself is in
- * poster-style.ts.
+ * poster-style.ts, and so is the face on its corner.
  */
 export const slideListStyle = html`<style>
   /*
@@ -11,21 +11,26 @@ export const slideListStyle = html`<style>
    * 760px or less, an upright one and a low one are not wide.
    */
   .slide-list {
-    --disc: clamp(38px, 3.4vw, 54px);
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Names of several lines go upwards: the covers of a row stand side by side. */
+    align-items: end;
     gap: clamp(48px, 4.4vw, 70px) clamp(40px, 3.9vw, 60px);
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  .slide-list .slide {
-    --disc: inherit;
-  }
   /* The discs of the last cover of a row reach past the screen, which does not
      begin to scroll sideways for them. */
-  main:has(.slide-list) {
+  main:has(.slide-list, .poster-slides) {
     overflow-x: clip;
+  }
+  /* The faces stand in the room between the covers. The row of a phone has its own. */
+  .slide-list:where(:has(.cover-author)) {
+    column-gap: clamp(20px, 2vw, 34px);
+  }
+  .slide-list .cover-author {
+    --ring: 3.5px;
   }
   .slide > .deck-cover {
     /* What stands behind a cover: white here also once its image has failed. */
@@ -43,17 +48,6 @@ export const slideListStyle = html`<style>
     font: 800 10cqi / 1.3 var(--font-head);
     text-align: left;
     word-break: auto-phrase;
-  }
-  .slide-by {
-    position: relative;
-    display: block;
-    min-height: 44px;
-    box-sizing: border-box;
-    padding: 11px 0;
-    color: inherit;
-    font: 700 var(--text-label) / 1.3 var(--font-head);
-    overflow-wrap: anywhere;
-    text-decoration: none;
   }
   @media (min-width: 761px) and (min-height: 481px) and (orientation: landscape) {
     .slide-list {
@@ -73,33 +67,94 @@ export const slideListStyle = html`<style>
   @media (max-width: 600px) {
     .slide-list {
       grid-template-columns: minmax(0, 1fr);
-      gap: 40px;
+      /* The disc under a cover ends before the next one. */
+      gap: calc(16vw - 30px);
     }
   }
 
-  /* The line over a list that says its titles are translated: the disc of the
-     first cover reaches up to it, and goes behind its words. */
-  [data-viewer-translation]:has(+ [data-list-panel] > .slide-list) {
-    position: relative;
-    z-index: 2;
-  }
-  [data-viewer-translation]:has(+ [data-list-panel] > .slide-list) p {
-    background: var(--background);
-  }
-
-  /* Under a cover: who spoke, and at the right end what else can be done. It
-     stands over the disc that looks out from the corner above it. On a phone the
-     menu hangs from this line and is no wider (.action-menu). */
+  /* Over a cover, as on the page of the slide: beside the face who spoke, and at the
+     right end what else can be done. It stands over the discs that look out from the
+     corners of the covers. On a phone the menu hangs from this line and is no wider
+     (.action-menu). */
   .slide-line {
     position: relative;
     z-index: 2;
     display: flex;
-    align-items: start;
+    align-items: end;
     min-height: 44px;
+    pointer-events: none;
+  }
+  .slide-line > * {
+    pointer-events: auto;
   }
   .slide-line > .slide-by {
-    flex: 1 1 auto;
-    min-width: 0;
+    display: grid;
+    align-content: end;
+    /* No wider than the name: a press beside it, over the cover, is not meant for it. */
+    flex: 0 1 auto;
+    box-sizing: border-box;
+    min-width: 44px;
+    min-height: 44px;
+    padding-bottom: 5px;
+    color: inherit;
+    font: 700 var(--text-label) / 1.3 var(--font-head);
+    overflow-wrap: anywhere;
+    text-decoration: none;
+  }
+  /* Beside the half of the face that stands over the cover. */
+  .slide-line:has(+ .slide > .cover-author) > .slide-by {
+    margin-left: calc(clamp(10px, 6px + 5%, 26px) + 9px);
+  }
+  @media (max-width: 760px) {
+    .slide-line:has(+ .slide > .cover-author) > .slide-by {
+      margin-left: 35px;
+    }
+  }
+  /*
+   * Slides that quote others, or are quoted: what joins them stands under each cover.
+   * It may be of any length, so these covers hang from one line, and a name that is
+   * longer than its cover is cut short.
+   */
+  .slide-list.citation-list {
+    align-items: start;
+  }
+  .citation-list > li > .slide-line > .slide-by {
+    display: block;
+    overflow: hidden;
+    padding-top: calc(39px - 1.3em);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* Over the disc that looks out from the corner of the cover. */
+  .citation-note {
+    position: relative;
+    z-index: 2;
+    margin-top: 12px;
+  }
+  .citation-title {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    color: inherit;
+    font: 700 var(--text-body) / 1.5 var(--font-head);
+    overflow-wrap: anywhere;
+    text-decoration: none;
+  }
+  /* As high in any language: nothing moves as it is translated. */
+  .citation-row[data-translation-slug] .citation-title {
+    height: 3em;
+  }
+  .citation-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 14px;
+    margin: 4px 0 0;
+    color: var(--muted-foreground);
+    font-size: var(--text-note);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
   }
   /* Three dots alone, that end near the edge of the cover. */
   .slide-line > .more-menu {

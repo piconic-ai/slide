@@ -1,14 +1,9 @@
 /** @jsxImportSource hono/jsx */
-import { PageFieldError } from '@/components/ui/field/server'
-import { fieldState } from '../site/field'
-import { PageInput } from '@/components/ui/input/server'
-import { PageButton } from '@/components/ui/button/server'
-import type { HtmlEscapedString } from 'hono/utils/html'
-import { profilePath } from '../share/path'
+import { CommunityLinkRows } from '@/components/CommunityLinkRows'
 import type { Handle } from '../share/handle'
 import { messages, type Lang } from '../site/i18n'
-import { SERVICE_NAME } from '../site/service'
 import { MAX_COMMUNITY_LINKS, type LinkRefusal } from './link-rules'
+import { linkRowId } from './link-rows'
 
 /** What is wrong with one link field: its form, or another community holds it. */
 export type LinkProblem =
@@ -37,32 +32,6 @@ const text = messages({
     githubForm: 'https://github.com/<owner>/<repo>',
     own: '自前のサイト',
     ownForm: 'https://ホスト名/',
-    field: (n: number) => `紐づけ用リンク ${n}`,
-    remove: '外す',
-    removeLabel: (n: number) => `紐づけ用リンク ${n} を外す`,
-    add: 'リンクを足す',
-    refused: {
-      invalid: 'https:// で始まる URL を入れてください。',
-      not_top:
-        'グループやサイトのトップの URL(https://ホスト名/)を入れてください。',
-      public_host:
-        'だれでも使うサイトのリンクは入れられません。グループのページか、自前のサイトのトップを入れてください。',
-      luma_calendar:
-        'Luma は、カレンダーの「iCal で購読」の URL を入れてください。',
-      github_not_repo:
-        'GitHub は、リポジトリの URL(https://github.com/<owner>/<repo>)を入れてください。',
-      github_reserved:
-        'GitHub のサービスのページの URL は、リポジトリではないので入れられません。',
-      github_name:
-        'GitHub のリポジトリの名前として使えない形です(<owner> は 39 文字まで、<repo> は 100 文字まで、末尾に .git を付けない)。',
-    } satisfies Record<LinkRefusal, string>,
-    taken: (link: HtmlEscapedString | Promise<HtmlEscapedString>) => (
-      <>このリンクは {link} がすでに使っています。</>
-    ),
-    list: {
-      none: '紐づけ用リンクを 1 つ以上入れてください。',
-      too_many: `紐づけ用リンクは ${MAX_COMMUNITY_LINKS} 個までです。`,
-    } satisfies Record<LinkListProblem, string>,
   },
   en: {
     label: 'Links that gather slides',
@@ -76,139 +45,103 @@ const text = messages({
     githubForm: 'https://github.com/<owner>/<repo>',
     own: 'Your own site',
     ownForm: 'https://host-name/',
-    field: (n: number) => `Link ${n}`,
-    remove: 'Remove',
-    removeLabel: (n: number) => `Remove link ${n}`,
-    add: 'Add a link',
-    refused: {
-      invalid: 'Enter an address starting with https://.',
-      not_top:
-        'Enter the top page of the group or the site (https://host-name/).',
-      public_host:
-        'A site everyone uses cannot be a link. Enter your group’s page or the top of your own site.',
-      luma_calendar:
-        'For Luma, enter the calendar’s “Subscribe with iCal” address.',
-      github_not_repo:
-        'For GitHub, enter a repository’s address (https://github.com/<owner>/<repo>).',
-      github_reserved:
-        'A page of GitHub’s own is not a repository and cannot be a link.',
-      github_name:
-        'This is not a name a GitHub repository can have (an owner of up to 39 characters, a repository of up to 100, with no .git at the end).',
-    } satisfies Record<LinkRefusal, string>,
-    taken: (link: HtmlEscapedString | Promise<HtmlEscapedString>) => (
-      <>{link} already uses this link.</>
-    ),
-    list: {
-      none: 'Enter at least one link.',
-      too_many: `A community can have ${MAX_COMMUNITY_LINKS} links at most.`,
-    } satisfies Record<LinkListProblem, string>,
   },
 })
 
-const problemText = (problem: LinkProblem, lang: Lang) => {
-  const t = text[lang]
-  if (problem.kind === 'refused') return t.refused[problem.reason]
-  return t.taken(
-    <a href={profilePath(problem.handle)}>
-      {SERVICE_NAME}/@{problem.handle}
-    </a>,
+/** Every row that a community may have: those with a link, then those without. */
+const rowsOf = (fields: readonly LinkFieldView[]): readonly LinkFieldView[] =>
+  Array.from(
+    { length: Math.max(MAX_COMMUNITY_LINKS, fields.length) },
+    (_, index) => fields[index] ?? { value: '', problem: null },
   )
-}
 
-function linkRow(field: LinkFieldView, index: number, lang: Lang) {
-  const t = text[lang]
-  const id = `community-link-${index}`
-  return (
-    <div class="community-link-row" key={id}>
-      <div class="community-link-line">
-        <PageInput
-          {...fieldState(id, { error: field.problem })}
-          name="link"
-          type="url"
-          inputmode="url"
-          autocomplete="off"
-          spellcheck={false}
-          maxlength={2000}
-          value={field.value}
-          aria-label={t.field(index + 1)}
-        />
-        <PageButton
-          variant="outline"
-          type="submit"
-          name="remove"
-          value={String(index)}
-          formnovalidate
-          aria-label={t.removeLabel(index + 1)}
-        >
-          {t.remove}
-        </PageButton>
-      </div>
-      {field.problem && (
-        <PageFieldError id={id + '-error'}>
-          {problemText(field.problem, lang)}
-        </PageFieldError>
-      )}
-    </div>
-  )
-}
+/** The ids of the fields that `linkRows` draws. */
+export const linkRowIds = (fields: readonly LinkFieldView[]) =>
+  rowsOf(fields).map((_, index) => linkRowId(index))
 
 /**
- * The fields of a community's links (F30-AC39): one row a link, its address
- * and a button that takes it away, and a button that adds a row, up to
- * MAX_COMMUNITY_LINKS. Both send the form back to be drawn again, so they
- * work without scripts and keep what was typed. Only a field with a problem
- * is marked, with one sentence under it.
+ * The rows of a community's links, as many as it may have, with those that are typed in
+ * sight. `saved` is what is saved of them, on a form that changes a community.
+ */
+export const linkRows = (
+  fields: readonly LinkFieldView[],
+  listProblem: LinkListProblem | null,
+  lang: Lang,
+  saved?: readonly string[],
+) => {
+  const rows = rowsOf(fields).map((field, index) =>
+    saved ? { ...field, saved: saved[index] ?? '' } : field,
+  )
+  return (
+    <CommunityLinkRows
+      rows={rows}
+      shown={Math.max(1, fields.length)}
+      most={MAX_COMMUNITY_LINKS}
+      problem={listProblem}
+      lang={lang}
+    />
+  )
+}
+
+/** What the links are for. */
+export const linkIntro = (lang: Lang) => (
+  <div class="edit-item-note">
+    <p class="field-note">{text[lang].intro}</p>
+  </div>
+)
+
+/** The address for each service (F30-AC106). */
+function linkForms(lang: Lang) {
+  const t = text[lang]
+  return (
+    <dl class="community-link-forms" aria-label={t.forms}>
+      <dt>connpass</dt>
+      <dd>
+        <code>{t.connpass}</code>
+      </dd>
+      <dt>Luma</dt>
+      <dd>
+        <code>{t.luma}</code>
+      </dd>
+      <dt>Doorkeeper</dt>
+      <dd>
+        <code>{t.doorkeeper}</code>
+      </dd>
+      <dt>{t.github}</dt>
+      <dd>
+        <code>{t.githubForm}</code>
+      </dd>
+      <dt>{t.own}</dt>
+      <dd>
+        <code>{t.ownForm}</code>
+      </dd>
+    </dl>
+  )
+}
+
+/** The same, to be opened: a community that is edited has a link already. */
+export const foldedLinkForms = (lang: Lang) => (
+  <details class="community-link-fold">
+    <summary>{text[lang].forms}</summary>
+    {linkForms(lang)}
+  </details>
+)
+
+/**
+ * The fields of a community's links on the form that makes one: what they do, the
+ * address for each service, and the rows.
  */
 export function linkFields(
   fields: readonly LinkFieldView[],
   listProblem: LinkListProblem | null,
   lang: Lang,
 ) {
-  const t = text[lang]
-  const rows = fields.length === 0 ? [{ value: '', problem: null }] : fields
   return (
     <fieldset class="community-links">
-      <legend class="field-label">{t.label}</legend>
-      <p class="field-note">{t.intro}</p>
-      <dl class="community-link-forms" aria-label={t.forms}>
-        <dt>connpass</dt>
-        <dd>
-          <code>{t.connpass}</code>
-        </dd>
-        <dt>Luma</dt>
-        <dd>
-          <code>{t.luma}</code>
-        </dd>
-        <dt>Doorkeeper</dt>
-        <dd>
-          <code>{t.doorkeeper}</code>
-        </dd>
-        <dt>{t.github}</dt>
-        <dd>
-          <code>{t.githubForm}</code>
-        </dd>
-        <dt>{t.own}</dt>
-        <dd>
-          <code>{t.ownForm}</code>
-        </dd>
-      </dl>
-      {rows.map((field, index) => linkRow(field, index, lang))}
-      {listProblem && (
-        <PageFieldError id="community-links-error">
-          {t.list[listProblem]}
-        </PageFieldError>
-      )}
-      {rows.length < MAX_COMMUNITY_LINKS && (
-        <PageButton
-          variant="outline"
-          type="submit"
-          name="add"
-          value="link"
-          formnovalidate
-        >
-          {t.add}
-        </PageButton>
-      )}
+      <legend class="field-label">{text[lang].label}</legend>
+      <p class="field-note">{text[lang].intro}</p>
+      {linkForms(lang)}
+      {linkRows(fields, listProblem, lang)}
     </fieldset>
   )
 }

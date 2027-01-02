@@ -1,7 +1,10 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { watchViewerDeck } from './viewer-deck-frame-client'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 function viewer(
   started = true,
@@ -116,6 +119,27 @@ test('F03-AC275: Given slides that come after the viewer gave their frame the fo
   elsewhere.message(slides)
   elsewhere.place('deck')
   expect(elsewhere.keys).not.toHaveBeenCalled()
+})
+
+test('F03-AC275: Given slides that have the keys, When the browser hands them back to the page, Then the slides get them anew, unless that was on the way to something else', () => {
+  vi.useFakeTimers()
+  const v = viewer()
+  v.place('deck')
+  expect(v.keys).toHaveBeenCalledOnce()
+  const handBack = () => v.window.dispatchEvent(new Event('focus'))
+  handBack()
+  vi.runAllTimers()
+  expect(v.keys).toHaveBeenCalledTimes(2)
+  // The page is told the same before a press has moved the focus.
+  handBack()
+  v.goTo({})
+  vi.runAllTimers()
+  expect(v.keys).toHaveBeenCalledTimes(2)
+  v.goTo(v.frame)
+  handBack()
+  v.stop()
+  vi.runAllTimers()
+  expect(v.keys).toHaveBeenCalledTimes(2)
 })
 
 test('Given the iframe loads after mount, leaving or disposing the viewer prevents the old frame from navigating it', () => {

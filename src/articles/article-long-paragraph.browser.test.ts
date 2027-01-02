@@ -1,3 +1,4 @@
+import { expectMark, translationMark } from '../share/test-viewer-stream'
 import { drizzle } from 'drizzle-orm/d1'
 import { beforeAll, expect, test } from 'vitest'
 import server from '../app/routes'
@@ -47,9 +48,8 @@ test('F50-AC110 F50-AC116: Given one Japanese paragraph over 1000 characters, Wh
     await expect
       .poll(() => paragraph.innerText())
       .toBe('Stars shone. '.repeat(5) + 'Morning came.')
-    await page
-      .locator('[data-viewer-translation]')
-      .getByRole('button', { name: 'Show original' })
-      .click()
+    const mark = translationMark(page)
+    await expectMark(page, 'on')
+    await mark.button.click()
     await expect.poll(() => paragraph.textContent()).toBe(body)
   }))

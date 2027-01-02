@@ -22,6 +22,7 @@ import {
   TEST_ORIGIN,
   testEnv,
 } from '../publication/test-support'
+import { readOn } from './test-slides-first'
 
 /** The engine, chosen with BROWSER as in viewer.browser.test.ts. */
 const engineName = process.env.BROWSER ?? 'chromium'
@@ -247,6 +248,7 @@ test(
   'F27-AC57: Given a link of a long address on a 375 px screen, When it is checked, Then the check fits the screen and the address wraps, shown whole',
   async () => {
     const { page } = await open({ viewport: { width: 375, height: 700 } })
+    await readOn(page)
     await relatedLink(page, 1).click()
     const dialog = page.locator(DIALOG)
     await expect.poll(() => dialog.count(), SETTLE).toBe(1)
@@ -318,6 +320,7 @@ test.each([
   'F27-AC53: Given a %s px screen, When a related link is pressed twice quickly, Then the check stays open and nothing is followed',
   async (_name, viewport) => {
     const { page, away } = await open({ viewport, hasTouch: true })
+    await readOn(page)
     await relatedLink(page).scrollIntoViewIfNeeded()
     await relatedLink(page).dblclick()
     await page.waitForTimeout(600)

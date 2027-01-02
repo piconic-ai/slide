@@ -191,7 +191,7 @@ const PAGES: readonly [name: string, path: string, signedIn: boolean][] = [
 ]
 
 test.each(PAGES)(
-  'F03-AC11: Given %s with long, unbroken titles on a 375px screen, When it settles, Then nothing runs past the screen',
+  'F03-AC11 F03-AC305: Given %s with long, unbroken titles on a 375px screen, When it settles, Then nothing runs past the screen, and two quick presses on a button or a link do not enlarge it',
   async (_name, path, signedIn) => {
     const page = await settled(path, 375, signedIn)
     const measured = await page.evaluate(() => {
@@ -213,12 +213,15 @@ test.each(PAGES)(
         wide: [...document.querySelectorAll('body *')]
           // A closed menu's items keep a box but are not drawn, and a row
           // that slides sideways by itself (a profile's tabs, the top page's
-          // newest people) holds what it hides inside its own box.
+          // newest people, the slides of a gathering) holds what it hides inside
+          // its own box.
           .filter(
             (element) =>
               element.checkVisibility() &&
               element.getBoundingClientRect().right > 375.5 &&
-              !element.parentElement?.closest('.profile-tabs, .newcomers') &&
+              !element.parentElement?.closest(
+                '.profile-tabs, .newcomers, .slide-row',
+              ) &&
               // The line of a large name runs on unseen, so that it never breaks.
               !element.matches('.poster-name > * > span') &&
               !clippedTitle(element),
@@ -230,9 +233,25 @@ test.each(PAGES)(
             ),
           )
           .slice(0, 5),
+        // Two presses do not enlarge, two fingers do. No engine here does either as
+        // the Safari of a phone does, so read what tells it so, also of what is not
+        // shown yet.
+        touchedOtherwise: [
+          ...document.querySelectorAll('a, button, summary, label'),
+        ]
+          .filter(
+            (element) =>
+              getComputedStyle(element).touchAction !== 'manipulation',
+          )
+          .map((element) => element.outerHTML.slice(0, 60))
+          .slice(0, 5),
       }
     })
-    expect(measured).toEqual({ scrollWidth: 375, wide: [] })
+    expect(measured).toEqual({
+      scrollWidth: 375,
+      wide: [],
+      touchedOtherwise: [],
+    })
     await page.close()
   },
   20000,
@@ -479,7 +498,7 @@ test.each([
   20000,
 )
 
-test('F03-AC259, F22-AC45, F52-AC14: Given a draft, When editing at desktop and phone widths, Then the reader view is beside or above the items, the delete label is close to its field and all twelve colour names fit in three columns at 320px', async () => {
+test('F03-AC259, F22-AC45, F52-AC16: Given a draft, When editing at desktop and phone widths, Then the reader view is beside or above the items, the delete label is close to its field and all twelve colour names fit in three columns at 320px', async () => {
   const page = await open('/my/slides/draft?item=delete', 1280, true)
   await atBothWidths(page, async (width) => {
     const look = await boxOf(page, '[data-deck-frame="look"]')
@@ -536,18 +555,18 @@ test('F03-AC259, F22-AC45, F52-AC14: Given a draft, When editing at desktop and 
         .locator('details.edit-item[open]')
         .evaluateAll((items) => items.map((item) => item.id)),
     ).toEqual(['colours'])
-    const pairs = await page.locator('.colour-pair').evaluateAll((all) =>
-      all.map((pair) => {
+    const options = await page.locator('.colour-option').evaluateAll((all) =>
+      all.map((option) => {
         const name = document.createRange()
-        name.selectNodeContents(pair.querySelector('.colour-name')!)
+        name.selectNodeContents(option.querySelector('.colour-name')!)
         return {
-          left: Math.round(pair.getBoundingClientRect().left),
+          left: Math.round(option.getBoundingClientRect().left),
           lines: name.getClientRects().length,
         }
       }),
     )
-    expect(new Set(pairs.map(({ left }) => left)).size).toBe(3)
-    expect(pairs.map(({ lines }) => lines)).toEqual(Array(12).fill(1))
+    expect(new Set(options.map(({ left }) => left)).size).toBe(3)
+    expect(options.map(({ lines }) => lines)).toEqual(Array(12).fill(1))
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(320)
@@ -583,7 +602,7 @@ const chooseItem = async (full: Locator, name: string) => {
   await full.getByRole('menuitem', { name, exact: true }).click()
 }
 
-test('F49-AC5 F49-AC52 F49-AC53 F49-AC54 F49-AC58 F49-AC28 F49-AC30: Given a phone viewer, When rotating, switching modes through the fullscreen ellipsis menu and going back, Then fullscreen fills the viewport and both exits restore the viewer', async () => {
+test('F49-AC5 F49-AC52 F49-AC53 F49-AC54 F49-AC58 F49-AC28 F49-AC30 F49-AC70: Given a phone viewer, When rotating, switching modes through the fullscreen ellipsis menu and going back, Then fullscreen fills the viewport and both exits restore the viewer', async () => {
   const page = await open('/@owner/talk', 390, false)
   try {
     const portrait = { width: 390, height: 844 }
@@ -611,6 +630,8 @@ test('F49-AC5 F49-AC52 F49-AC53 F49-AC54 F49-AC58 F49-AC28 F49-AC30: Given a pho
       page
         .locator('html')
         .evaluate((el) => el.classList.contains('reading-fullscreen'))
+    const edges = page.locator('.window-edges')
+    const atEdges = () => edges.getAttribute('data-ground')
     const targetSize = async (button: typeof enter) => {
       const box = await button.boundingBox()
       expect(box?.width).toBeGreaterThanOrEqual(44)
@@ -624,6 +645,8 @@ test('F49-AC5 F49-AC52 F49-AC53 F49-AC54 F49-AC58 F49-AC28 F49-AC30: Given a pho
     await full.waitFor()
     expect(await vertical.isHidden()).toBe(true)
     expect(await fullscreenClass()).toBe(true)
+    expect(await atEdges()).toBe('stage')
+    await expect.poll(() => edges.getAttribute('hidden')).not.toBeNull()
     expect(await length()).toBe(entries)
     await openMenu(full)
     await targetSize(leave)
@@ -632,7 +655,6 @@ test('F49-AC5 F49-AC52 F49-AC53 F49-AC54 F49-AC58 F49-AC28 F49-AC30: Given a pho
     await page.keyboard.press('Escape')
     await full.locator('.fullscreen-menu').waitFor({ state: 'hidden' })
     expect(await page.locator('.reading-page-number').isHidden()).toBe(true)
-    expect(await page.locator('.viewer-page-label').isHidden()).toBe(true)
     for (const size of [portrait, { width: 844, height: 390 }, portrait]) {
       await page.setViewportSize(size)
       await expect
@@ -647,6 +669,7 @@ test('F49-AC5 F49-AC52 F49-AC53 F49-AC54 F49-AC58 F49-AC28 F49-AC30: Given a pho
     }
     await chooseItem(full, '縦読み表示に切り替える')
     await vertical.waitFor()
+    expect(await atEdges()).toBe('page')
     expect(await full.isHidden()).toBe(true)
     expect(await length()).toBe(entries)
     for (const exit of ['button', 'device']) {
@@ -657,6 +680,7 @@ test('F49-AC5 F49-AC52 F49-AC53 F49-AC54 F49-AC58 F49-AC28 F49-AC30: Given a pho
       await full.waitFor({ state: 'hidden' })
       expect(await vertical.isHidden()).toBe(true)
       expect(await fullscreenClass()).toBe(false)
+      expect(await atEdges()).toBe('page')
       expect(page.url()).toBe(url)
       await expect.poll(() => deck.boundingBox()).toEqual(original)
       if (exit === 'button') await trigger.click()
@@ -1009,11 +1033,11 @@ const gapUnder = (page: Page, label: string, field: string) =>
 test.each([1280, 375])(
   'F27-AC38: Given the add form of related links on a %ipx screen, When it settles, Then each label is as near its field as in the settings, and nothing runs past the screen',
   async (width) => {
-    const settings = await open('/settings/profile', width, true)
+    const settings = await open('/settings/account', width, true)
     const wanted = await gapUnder(
       settings,
-      'label[for="profile-name"]',
-      '#profile-name',
+      'label[for="leave-confirm"]',
+      '#leave-confirm',
     )
     await settings.close()
     const page = await open('/my/slides/talk', width, true)
@@ -1057,6 +1081,10 @@ test('F02-AC74 and F02-AC79: Given a draft, When editing on desktop and phone, T
       /\d+月\d+日の版/,
     )
     expect(await row.getByRole('button').allInnerTexts()).toEqual(['公開する'])
+    // The tag is one line high, or it is no longer a tag.
+    expect(
+      (await row.locator('.status-chip').boundingBox())!.height,
+    ).toBeLessThan(32)
     const bounds = (await row.boundingBox())!
     for (const selector of ['.status-chip', 'time', 'button']) {
       const part = (await row.locator(selector).boundingBox())!
@@ -1391,6 +1419,16 @@ test('F03-AC254: Given an author at 1280px and at 375px, When they open the sett
       await page.waitForURL(`${TEST_ORIGIN}/settings`)
       await list.waitFor()
       expect(await notices.count()).toBe(0)
+      if (!wide) continue
+      // What is not saved stays in sight when the window gets narrow (F28-AC129).
+      await page
+        .locator('#bio [data-give-up]:not([hidden])')
+        .waitFor({ state: 'attached' })
+      await page.locator('#bio > summary').click()
+      await page.keyboard.type('Not saved')
+      await page.setViewportSize({ width: 375, height: 800 })
+      expect(await page.locator('#profile-bio').isVisible()).toBe(true)
+      expect(await list.isVisible()).toBe(true)
     } finally {
       await page.close()
     }
@@ -1554,7 +1592,7 @@ test('F03-AC171, F30-AC99: Given the list of communities at 1280px and 375px, Wh
   })
 }, 20000)
 
-test('F49-AC3 F49-AC4 F49-AC13 F49-AC60 F49-AC18: Given a narrow viewer, When reading opens and scrolls, Then the header stays fixed and either back action returns to the same URL', async () => {
+test('F49-AC3 F49-AC4 F49-AC13 F49-AC18 F49-AC71: Given a narrow viewer, When reading opens and scrolls, Then the header stays fixed and either back action returns to the same URL', async () => {
   const page = await open('/@owner/talk', 375, false)
   try {
     await pageReady(page)

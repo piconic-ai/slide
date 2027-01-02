@@ -1,4 +1,5 @@
 import { messages, type Lang } from '../site/i18n'
+import { everyVersion } from '../preview/content-hosts'
 import { loginContent, missingDeckContent } from './access-content'
 
 // Owner pages render only service markup and the service's own scripts;
@@ -16,9 +17,7 @@ export const PAGE_POLICY = `default-src 'none'; script-src 'self'; style-src 'un
  * is the signed-in author's picture, as on every page.
  */
 export const homePagePolicy = (contentBase: URL | null) =>
-  contentBase
-    ? `${PAGE_POLICY} ${contentBase.protocol}//*.${contentBase.host}`
-    : PAGE_POLICY
+  contentBase ? `${PAGE_POLICY} ${everyVersion(contentBase)}` : PAGE_POLICY
 
 /**
  * The top page's own policy: the one of the articles, communities and slides

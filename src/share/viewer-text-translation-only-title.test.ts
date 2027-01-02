@@ -21,7 +21,7 @@ test('F50-AC95 F50-AC96 F50-AC116: Given only a title translation, When the tab 
     textContent: '星空',
     style: { minHeight: '' },
     getBoundingClientRect: () => ({ height: 40 }),
-    removeAttribute() {},
+    dataset: {},
   }
   const viewer = {
     isConnected: true,
@@ -33,7 +33,11 @@ test('F50-AC95 F50-AC96 F50-AC116: Given only a title translation, When the tab 
   const reply = Promise.withResolvers<string[]>()
   watchViewerText(viewer, {
     choice,
-    source: { answered: () => undefined, get: () => reply.promise },
+    source: {
+      answered: () => undefined,
+      get: () => reply.promise,
+      keep() {},
+    },
     caps: { maxSentences: 1, maxSentenceChars: 200, maxTotalChars: 200 },
     target: 'en',
   })

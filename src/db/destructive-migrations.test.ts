@@ -27,7 +27,7 @@ const DESTRUCTIVE = {
     'DROP INDEX sticky_notes_external',
   ],
   // They kept one note a page. No row goes.
-  '0100_sticky_notes_many_per_page.sql': [
+  '0104_sticky_notes_many_per_page.sql': [
     'DROP INDEX sticky_notes_one_per_deck_page',
     'DROP INDEX sticky_notes_one_per_external',
   ],

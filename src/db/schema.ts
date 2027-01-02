@@ -63,7 +63,7 @@ export const decks = sqliteTable(
     hidden_at: integer(),
     hidden_reason: text(),
     hidden_by: text(),
-    // The pair its author chose; read with chosenColoursSchema.
+    // The colour its author chose; read with chosenColoursSchema.
     colours: text(),
   },
   (table) => [
@@ -609,6 +609,8 @@ export const profiles = sqliteTable('profiles', {
   use_gravatar: integer().notNull().default(1),
   /** When Gravatar was last asked for the picture, in seconds; see 0048. */
   gravatar_at: integer(),
+  /** Whether it had a picture then: 1 or 0, or null while that is not known. */
+  gravatar_found: integer(),
 })
 
 /** Up to three links an author wrote, in their order; see migrations/0042. */
@@ -1399,4 +1401,98 @@ export const deckTranslations = sqliteTable(
       table.deck_id,
     ),
   ],
+)
+
+/**
+ * The pages of public slides that each kept translation was asked for as (F50-AC288).
+ * A row is of the version that is public. It is never changed, and goes when that
+ * version is public no more.
+ */
+export const slideTranslations = sqliteTable(
+  'slide_translations',
+  {
+    deployment_id: text().notNull(),
+    page: integer().notNull(),
+    page_hash: text().notNull(),
+    source_lang: text().notNull(),
+    target_lang: text().notNull(),
+    version: text().notNull(),
+    deck_id: text().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [
+        table.deployment_id,
+        table.page,
+        table.page_hash,
+        table.source_lang,
+        table.target_lang,
+        table.version,
+      ],
+    }),
+    index('slide_translations_deck').on(table.deck_id),
+  ],
+)
+
+/**
+ * Names of gatherings and communities, and what communities say of themselves, as
+ * readers of another language are shown them (F50-AC306, F50-AC309), by the words.
+ */
+export const translatedWords = sqliteTable(
+  'translated_words',
+  {
+    words: text().notNull(),
+    /** "name" or "text". */
+    kind: text().notNull(),
+    target_lang: text().notNull(),
+    /** Null until there is an answer. */
+    translated: text(),
+    version: text().notNull(),
+    asked_at: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.words, table.kind, table.target_lang] }),
+  ],
+)
+
+/**
+ * Pictures of public slides, taken with their words translated, whose bytes lie in the
+ * private bucket (F50-AC298). Page 0 is the cover. A row is of the version that is
+ * public, and goes with it. What its object was called goes to the leftovers then, by a
+ * trigger.
+ */
+export const translatedShots = sqliteTable(
+  'translated_shots',
+  {
+    deployment_id: text().notNull(),
+    page: integer().notNull(),
+    language: text().notNull(),
+    /** Which words, and how it was taken. */
+    tag: text().notNull(),
+    /** "shot", or why it needs no translation. */
+    outcome: text().notNull(),
+    object_key: text(),
+    deck_id: text().notNull(),
+    kept_at: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.deployment_id, table.page, table.language] }),
+    index('translated_shots_deck').on(table.deck_id),
+    index('translated_shots_object_key').on(table.object_key),
+    check('translated_shots_page', sql`${table.page} >= 0`),
+    check(
+      'translated_shots_object',
+      sql`(${table.outcome} = 'shot') = (${table.object_key} IS NOT NULL)`,
+    ),
+  ],
+)
+
+/** Objects of translated pictures that no row names, which a sweep deletes (F50-AC299). */
+export const translatedShotLeftovers = sqliteTable(
+  'translated_shot_leftovers',
+  {
+    object_key: text().primaryKey(),
+    since: integer().notNull(),
+  },
+  (table) => [index('translated_shot_leftovers_since').on(table.since)],
 )

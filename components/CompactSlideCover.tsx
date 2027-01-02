@@ -3,6 +3,8 @@
 import { createMemo, createSignal, onCleanup } from '@barefootjs/client'
 import { smallCoverSources, type CoverOf } from '../src/covers/small-cover-path'
 import type { SlideColours } from '../src/decks/slide-colours'
+import { FACE_SHOWN, faceSources } from '../src/profile/face-size'
+import type { CoverAuthor } from '../src/site/shown-slide'
 
 interface CompactSlideCoverProps {
   href: string
@@ -10,6 +12,13 @@ interface CompactSlideCoverProps {
   coverUrl: string | null
   /** In a list of the new look: a small cover, and the colours of the slide. */
   small?: Readonly<{
+    /** What the page of the slide begins with, for the way there (F53-AC21). */
+    speaker: string | null
+    event: string | null
+    /** Whose face stands on it; left out where the list says elsewhere whose it is. */
+    author?: CoverAuthor
+    /** Its title in the reader's language, where one is kept (F53-AC18). */
+    translated?: string
     cover: CoverOf | null
     /** Whether it is a picture of the author's own, and not of the slide. */
     own: boolean
@@ -80,6 +89,9 @@ export function CompactSlideCover(props: CompactSlideCoverProps) {
           : 'card-cover compact-slide'
       }
       data-colours={props.small?.colours}
+      data-speaker={props.small?.speaker ?? undefined}
+      data-event={props.small?.event ?? undefined}
+      data-translated={props.small?.translated}
       href={props.href}
       aria-label={props.name}
       onPointerMove={moved}
@@ -114,6 +126,23 @@ export function CompactSlideCover(props: CompactSlideCoverProps) {
           alt=""
         />
       </span>
+      {props.small?.author && (
+        <span
+          className="cover-author"
+          data-initial={props.small.author.initial}
+          aria-hidden="true"
+        >
+          {props.small.author.avatarUrl && (
+            <img
+              data-cover=""
+              {...faceSources(props.small.author.avatarUrl, FACE_SHOWN.cover)}
+              alt=""
+              loading="lazy"
+              referrerpolicy="no-referrer"
+            />
+          )}
+        </span>
+      )}
     </a>
   )
 }

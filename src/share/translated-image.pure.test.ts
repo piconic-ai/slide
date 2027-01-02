@@ -1,26 +1,14 @@
 import { expect, test } from 'vitest'
 import {
   translatedImagePath,
-  translatedImagesEnabled,
   imageAction,
   imageDistance,
+  inOwnWords,
 } from './translated-image'
 
 const id = '12345678-1234-4123-8123-123456789abc'
 const cover = `/covers/${id}.jpg`
 const english = `/covers/en/${id}.jpg`
-
-test.each([
-  ['on', true],
-  ['', false],
-  ['ON', false],
-  ['on ', false],
-] as const)(
-  'F50-AC237: Given flag %j, When eligibility is checked, Then only on enables covers',
-  (flag, expected) => {
-    expect(translatedImagesEnabled(flag)).toBe(expected)
-  },
-)
 
 test.each([
   [cover, english],
@@ -30,7 +18,11 @@ test.each([
   [cover.replace('8123', '0123'), null],
   [`https://other.test${cover}`, null],
   [`https://author.test${cover}`, null],
-  [`/covers/${id}/1.jpg`, null],
+  // A page of slides, which an article shows (F50-AC319).
+  [`/covers/${id}/3.jpg`, `/covers/en/${id}/3.jpg`],
+  [`/covers/${id}/0.jpg`, null],
+  [`/covers/${id}/201.jpg`, null],
+  [`/covers/en/${id}/3.jpg`, null],
   [english, null],
   [cover + '?lang=en', null],
   [cover + '#1', null],
@@ -41,12 +33,40 @@ test.each([
   ['/covers/small/480/external-talk/7', null],
   [`/covers/small/480/${id}.jpg`, null],
 ] as const)(
-  'F50-AC238: Given source %j, When a cover is parsed, Then only a generated cover yields distinct translated paths',
+  'F50-AC238: Given source %j, When it is parsed, Then only a generated cover or page yields distinct translated paths',
   (src, expected) => {
     expect(translatedImagePath(src, 'en')).toBe(expected)
     expect(translatedImagePath(src, 'ja')).toBe(
       expected?.replace('/en/', '/ja/') ?? null,
     )
+  },
+)
+
+test.each(['en', 'ja'] as const)(
+  'F50-AC300: Given pictures of slides in %s, alone or in a choice of two, When their own words are wanted, Then each is the picture that the other was made for',
+  (language) => {
+    const both = [480, 960].map((width) => `/covers/small/${width}/${id}.webp`)
+    const translated = (src: string) => translatedImagePath(src, language)!
+    for (const src of [cover, `/covers/${id}/3.jpg`, ...both])
+      expect(inOwnWords(translated(src))).toBe(src)
+    const choice = (from: (src: string) => string) =>
+      both.map((src, n) => `${from(src)} ${n + 1}x`).join(', ')
+    expect(inOwnWords(choice(translated))).toBe(choice((src) => src))
+  },
+)
+
+test.each([
+  '',
+  cover,
+  `/covers/small/480/${id}.webp`,
+  '/covers/small/480/external-talk/7',
+  `https://other.test${english}`,
+  `/covers/fr/${id}.jpg`,
+  '/content/covers/en/one.jpg',
+])(
+  'F50-AC300: Given %j, which is no picture in the language of a reader, When its own words are wanted, Then it stays',
+  (src) => {
+    expect(inOwnWords(src)).toBe(src)
   },
 )
 
@@ -60,7 +80,7 @@ test.each([
   [1, 0, 100, null],
   [0, 1, 0, null],
 ] as const)(
-  'F50-AC255: Given bounds %i to %i, When measured against %i px, Then both one-screen boundaries are inclusive',
+  'F50-AC322: Given bounds %i to %i, When measured against %i px, Then both one-screen boundaries are inclusive',
   (top, bottom, height, expected) => {
     expect(imageDistance(top, bottom, height)).toBe(expected)
   },

@@ -1,6 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import type { Child } from 'hono/jsx'
-import type { OpeningItem } from './edit-items'
+import { ONE_OPEN } from './one-open'
 
 /**
  * A line of a slide's page: the name of what can be changed, and what it is
@@ -10,7 +10,7 @@ import type { OpeningItem } from './edit-items'
  */
 export const editItem = (
   item: Readonly<{
-    id: OpeningItem
+    id: string
     name: string
     value?: Child
     open: boolean
@@ -19,7 +19,7 @@ export const editItem = (
 ) => (
   <details
     class="edit-item"
-    name="edit-item"
+    {...ONE_OPEN}
     id={item.id}
     data-deck-frame={item.id}
     open={item.open}

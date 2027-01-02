@@ -18,7 +18,7 @@ Worker が、他人の選んだ宛先へ通信すると、Worker からしか届
 - 自分で `function fetch` を宣言したファイル(Worker の入口の `src/app/routes.tsx`)では、素の `fetch(...)` はその関数を呼ぶので、数えない。そこでグローバルの `fetch` を使うには `globalThis.fetch` と書くことになり、それは数える。
 - binding を通した通信は数えない。ほとんどは Worker の中で閉じるが、Browser Rendering(`env.BROWSER`)と Workers AI(`env.AI`)は別である(下)。
 
-トップでは、ブラウザーの `src/share/translated-image-client.ts` が、原文の表紙のパスから検証した版 ID だけを使い、同じ origin の `/covers/<ja|en>/<版 ID>.jpg` を GET する。200 のときだけ同じ URL を画像として読み込む。作者指定の URL や外部の URL には送らない（F50-AC237）。
+スライドの並ぶページと、公開した記事のあるスライドのページでは、ブラウザーの `src/share/translated-image-client.ts` が、原文の画像のパスから検証した版 ID(記事に貼った別のスライドでは、ページの番号も)だけを使い、同じ origin の `/covers/small/<幅>/<ja|en>/<版 ID>.webp`(縮めていない表紙では `/covers/<ja|en>/<版 ID>.jpg`、ページでは `/covers/<ja|en>/<版 ID>/<番号>.jpg`)を GET する。200 のときだけ同じ URL を画像として読み込む。作者指定の URL や外部の URL には送らない（F50-AC295、F50-AC319）。
 
 ### Browser Rendering
 
@@ -40,9 +40,9 @@ Worker が、他人の選んだ宛先へ通信すると、Worker からしか届
 
 ページをまとめて訳すときは、`src/share/viewer-translation-stream-client.ts` がブラウザーから同じ origin の `/api/public/translations/:handle/:slug/stream` に POST する。本文に訳す言語 `target` と各ページの番号・原文 `pages` を入れ、URL に原文を入れない。応答は SSE で届いたページから読む。
 
-プロフィールの一覧では、`src/share/list-title-translation-client.ts` がブラウザから同じ origin の `/api/public/translations/titles` に、訳す言語と画面に近いカードの handle、slug、原題をまとめて POST する。
+スライドの一覧と、記事に貼った別のスライドのページでは、`src/share/list-title-translation-client.ts` がブラウザから同じ origin の `/api/public/translations/titles` に、訳す言語と画面に近いスライドの handle、slug、原題をまとめて POST する。
 
-[スライドを、読者の言語で読む](../features/f50-auto-translation.md)(F50)は、公開スライドの各ページの文字、題名、説明、公開した記事の本文を Workers AI（`env.AI`）に送って訳す。呼ぶのは `src/translations/workers-ai-client.ts` だけで、binding は引数で受ける。
+[スライドを、読者の言語で読む](../features/f50-auto-translation.md)(F50)は、公開スライドの各ページの文字、題名、説明、公開した記事の本文を Workers AI（`env.AI`）に送って訳す。呼ぶのは `src/translations/workers-ai-client.ts` だけで、binding は引数で受ける。集まりの名前(イベントの題名とコミュニティの名前)と、コミュニティの紹介文も、同じ口で送る(`src/translations/words-shared-routes.ts`)。だれでも読めるページに出ている言葉だけを、ページを返したあとに Worker が送る。だれが開いたかは送らない。
 
 - 送るものは、表示中・先読み・縦読みのページ、題名、説明、画面に近づいた公開記事の本文から取り出した文の列と、訳す言語である。作者や読者の識別情報は別の項目として送らない。文自体に名前などが含まれることはある。
 - 送り先: Cloudflare のアカウントの Workers AI。運用の設定 `TRANSLATION_AI_GATEWAY` が決まっているときだけ、同じアカウントの AI Gateway を通す(通すときも、ゲートウェイのキャッシュとログは使わない設定で送る。[F50 の実装設計](f50-auto-translation.md#ゲートウェイ))。ほかの翻訳の事業者には送らない。

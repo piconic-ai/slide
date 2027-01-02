@@ -10,6 +10,8 @@ export type OpenedSlide = Readonly<{
   title: string
   /** Its letters; null where only the title is known. */
   picture: string | null
+  /** Those of the picture of its author, where the list shows one (F53-AC21). */
+  face?: string | null
 }>
 
 /**
@@ -20,3 +22,5 @@ export type OpenedSlide = Readonly<{
  */
 export const PICTURE_WIDTH = 480
 export const PICTURE_HEIGHT = 270
+/** So many pixels is a face wide and high, as its small copy is. */
+export const FACE_SIDE = 96

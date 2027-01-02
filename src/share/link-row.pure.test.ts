@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import type { EventCommunityView } from '../communities/community'
+import { NO_WORDS } from '../translations/shown-words'
 import { linkRowOf } from './link-row'
 
 const community = { name: 'Readers' } as EventCommunityView
@@ -56,4 +57,41 @@ test('F03-AC210, F45-AC61: Given a post on X, When it is shown, Then the post st
   const pagePath = '/link/x.com/speaker/status/20'
   expect(linkRowOf({ ...post, pagePath })).toMatchObject({ post: '20' })
   expect(linkRowOf({ ...post, pagePath, community })).not.toHaveProperty('post')
+})
+
+const words = {
+  ...NO_WORDS,
+  name: new Map([
+    ['しもきた LT ナイト', 'Shimokita LT Night'],
+    ['しもきた', 'Shimokita'],
+  ]),
+}
+
+test('F50-AC313: Given links to an event and to a page of a community, When they are shown to a reader of English, Then both names are ones that they can say, each with its own beside it', () => {
+  const shimokita = { name: 'しもきた' } as EventCommunityView
+  const pagePath = '/link/connpass.com/event/1'
+  const event = {
+    ...link,
+    kind: 'event',
+    eventId: 1,
+    title: 'しもきた LT ナイト',
+  } as const
+  expect(linkRowOf(event, words)).toMatchObject({
+    title: 'Shimokita LT Night',
+    original: 'しもきた LT ナイト',
+    under: 'notes.example',
+  })
+  expect(
+    linkRowOf({ ...event, pagePath, community: shimokita }, words),
+  ).toMatchObject({
+    title: 'Shimokita LT Night',
+    under: 'Shimokita',
+    underOriginal: 'しもきた',
+  })
+})
+
+test('F50-AC313: Given an article elsewhere whose title is also the name of an event, When its link is shown to a reader of English, Then it is the title that the article has', () => {
+  const row = linkRowOf({ ...link, title: 'しもきた LT ナイト' }, words)
+  expect(row.title).toBe('しもきた LT ナイト')
+  expect(row.original).toBeUndefined()
 })

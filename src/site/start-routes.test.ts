@@ -112,7 +112,7 @@ test('Given a signed-in author, When the settings are opened, Then the profile c
   expect(form).toContain('<h1>プロフィール</h1>')
   const page = await (await get('/settings/account', { Cookie: cookie })).text()
   const account = page.indexOf('<h1>アカウント</h1>')
-  const leave = page.indexOf('<h2>退会</h2>')
+  const leave = page.indexOf('<h2 class="danger-title">退会</h2>')
   expect(profile).toBeGreaterThan(-1)
   expect(account).toBeGreaterThan(-1)
   expect(leave).toBeGreaterThan(account)

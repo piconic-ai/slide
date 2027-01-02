@@ -73,6 +73,9 @@ const cite = (from: string, handle: string, slug: string, page = 0) =>
     target_page: page,
   })
 
+const hasClass = (name: string) => (el: { attribs: Record<string, string> }) =>
+  (el.attribs.class ?? '').split(' ').includes(name)
+
 /** The decks a page's rows lead to, in order. */
 const rows = (page: string) =>
   [...page.matchAll(/<a class="citation-title" href="([^"]+)"/g)].map(
@@ -103,9 +106,14 @@ async function translatedList(path: string, queries: number, enabled = true) {
     )
     expect(response.status).toBe(200)
     const html = await response.text()
-    expect(
-      counted.log.filter(({ sql }) => sql.includes('translation_opt_outs')),
-    ).toHaveLength(queries)
+    expect(html).not.toContain('data-translation-hold')
+    // What is kept of the titles already is read apart from that.
+    const permissions = counted.log.filter(
+      ({ sql }) =>
+        sql.includes('translation_opt_outs') &&
+        !sql.includes('deck_translations'),
+    )
+    expect(permissions).toHaveLength(queries)
     return html
   } finally {
     counted.restore()
@@ -116,20 +124,18 @@ test.each([
   ['alice/cited', 'bob', 'reply', 'Bob’s reply', 'Alice’s keynote'],
   ['bob/citing', 'alice', 'keynote', 'Alice’s keynote', 'Bob’s reply'],
 ])(
-  'F50-AC154: Given a public pair, When @%s opens in Japanese, Then only the counterpart is marked and both titles and the cover label stay original',
+  'F50-AC304 F50-AC292: Given a public pair, When @%s opens in Japanese, Then only the counterpart is marked and both titles and the cover label stay original',
   async (path, handle, slug, title, own) => {
     await cite('reply', 'alice', 'keynote')
     const html = await translatedList('/@' + path + '?lang=ja', 1)
     const page = parseDocument(html).children
-    const byClass = (name: string) =>
-      DomUtils.findAll((el) => el.attribs.class === name, page)[0]
-    expect(html.match(/data-viewer-translation/g)).toHaveLength(1)
+    const byClass = (name: string) => DomUtils.findAll(hasClass(name), page)[0]
+    expect(html).not.toContain('data-viewer-translation')
     expect(byClass('citation-row').attribs).toMatchObject({
       'data-translation-handle': handle,
       'data-translation-slug': slug,
-      'data-translation-hold': '',
     })
-    expect(byClass('citation-cover').attribs['aria-label']).toBe(title)
+    expect(byClass('slide').attribs['aria-label']).toBe(title)
     expect(DomUtils.textContent(byClass('deck-cover-name'))).toBe(title)
     expect(DomUtils.textContent(byClass('citation-title'))).toBe(title)
     const line = byClass('citation-line')
@@ -138,7 +144,7 @@ test.each([
   },
 )
 
-test('F50-AC154: Given an opted-out counterpart, When the cited list opens, Then its row has no marks or notice', async () => {
+test('F50-AC304: Given an opted-out counterpart, When the cited list opens, Then its row has no marks or notice', async () => {
   await cite('reply', 'alice', 'keynote')
   await setTranslationAllowed(database, INVITED_ID, false, 1)
   const html = await translatedList('/@alice/cited?lang=ja', 1)
@@ -147,7 +153,7 @@ test('F50-AC154: Given an opted-out counterpart, When the cited list opens, Then
   expect(html).not.toContain('data-viewer-translation')
 })
 
-test('F50-AC154: Given two authors with different permissions, When the cited list opens, Then only the allowed row is marked', async () => {
+test('F50-AC304: Given two authors with different permissions, When the cited list opens, Then only the allowed row is marked', async () => {
   version.notes = await seedPublic(
     database,
     'notes',
@@ -161,18 +167,17 @@ test('F50-AC154: Given two authors with different permissions, When the cited li
   const html = await translatedList('/@alice/cited?lang=ja', 1)
   expect(rows(html)).toEqual(['/@bob/reply', '/@carol/notes'])
   const [denied, allowed] = DomUtils.findAll(
-    (el) => el.attribs.class === 'citation-row',
+    hasClass('citation-row'),
     parseDocument(html).children,
   )
   expect(DomUtils.getOuterHTML(denied)).not.toContain('data-translation-')
   expect(allowed.attribs).toMatchObject({
     'data-translation-handle': 'carol',
     'data-translation-slug': 'notes',
-    'data-translation-hold': '',
   })
 })
 
-test('F50-AC154: Given one deck citing two of Alice’s decks, When her cited list opens, Then one permission query marks both rows for the same version', async () => {
+test('F50-AC304: Given one deck citing two of Alice’s decks, When her cited list opens, Then one permission query marks both rows for the same version', async () => {
   await seedPublic(database, 'second', 2, 'Second')
   await cite('reply', 'alice', 'keynote')
   await cite('reply', 'alice', 'second')
@@ -181,7 +186,7 @@ test('F50-AC154: Given one deck citing two of Alice’s decks, When her cited li
   expect(html).toContain('『Alice’s keynote』')
   expect(html).toContain('『Second』')
   const pairs = DomUtils.findAll(
-    (el) => el.attribs.class === 'citation-row',
+    hasClass('citation-row'),
     parseDocument(html).children,
   )
   expect(pairs).toHaveLength(2)
@@ -189,12 +194,11 @@ test('F50-AC154: Given one deck citing two of Alice’s decks, When her cited li
     expect(row.attribs).toMatchObject({
       'data-translation-handle': 'bob',
       'data-translation-slug': 'reply',
-      'data-translation-hold': '',
     })
   }
 })
 
-test('F50-AC154: Given no translation limits, When the cited list opens in another language, Then there is no permission query, mark or notice', async () => {
+test('F50-AC304: Given no translation limits, When the cited list opens in another language, Then there is no permission query, mark or notice', async () => {
   await cite('reply', 'alice', 'keynote')
   const html = await translatedList('/@alice/cited?lang=ja', 0, false)
   expect(rows(html)).toEqual(['/@bob/reply'])
@@ -202,7 +206,7 @@ test('F50-AC154: Given no translation limits, When the cited list opens in anoth
   expect(html).not.toContain('data-viewer-translation')
 })
 
-test('F50-AC154: Given a same-language deck and an external target, When the citing list opens, Then only the same-language deck appears with no permission query, marks or notice', async () => {
+test('F50-AC304: Given a same-language deck and an external target, When the citing list opens, Then only the same-language deck appears with no permission query, marks or notice', async () => {
   await seedDeck(database, 'external')
   await db.insert(externalSlides).values({
     deck_id: 'external',
@@ -232,7 +236,12 @@ test('F24-AC22, F24-AC31: Given Bob’s deck cites Alice’s, When a visitor who
   const page = await response.text()
   expect(rows(page)).toEqual(['/@bob/reply'])
   expect(page).toContain('<title>引用された - @alice - slide.community</title>')
-  expect(page).toContain('<strong>Bob Builderさん</strong>')
+  const [by, face] = ['slide-by', 'cover-author'].map(
+    (name) => DomUtils.findAll(hasClass(name), parseDocument(page).children)[0],
+  )
+  expect(DomUtils.textContent(by)).toBe('Bob Builder')
+  expect(by.attribs.href).toBe('/@bob')
+  expect(face.attribs['data-initial']).toBe('B')
   expect(page).toContain('この人の『Alice’s keynote』を引用')
   expect(page).toContain('<time datetime="2025-11-19T00:00:00.000Z"')
   expect(page).toContain('2025年11月19日')
@@ -449,7 +458,11 @@ test('F24-AC22: Given the reader chose English, When a citation list is opened, 
 
   expect(page).toContain('<title>Cited - @alice - slide.community</title>')
   expect(page).toContain('Cites this person’s “Alice’s keynote”')
-  expect(page).toContain('<strong>Bob Builder</strong>')
+  const [by] = DomUtils.findAll(
+    hasClass('slide-by'),
+    parseDocument(page).children,
+  )
+  expect(DomUtils.textContent(by)).toBe('Bob Builder')
   expect(await (await get('/@carol/cited?lang=en')).text()).toContain(
     'No slides have been cited yet.',
   )
@@ -473,7 +486,7 @@ test('F24-AC22: Given the cited deck has no title, When the cited list is opened
   expect(cited).toContain('この人の『keynote』を引用')
   expect(cited).not.toContain('『』')
   expect(citing).toContain(
-    '<a class="citation-title" href="/@alice/keynote">keynote</a>',
+    '<a class="citation-title" href="/@alice/keynote" tabindex="-1" aria-hidden="true">keynote</a>',
   )
   await db
     .update(deployments)
@@ -484,7 +497,7 @@ test('F24-AC22: Given the cited deck has no title, When the cited list is opened
   )
 })
 
-test('F21-AC71: Given Bob’s deck cites Alice’s, When her profile is opened, Then only the tab says how many, and no cover does', async () => {
+test('F21-AC74: Given Bob’s deck cites Alice’s, When her profile is opened, Then only the tab says how many, and no cover does', async () => {
   await cite('reply', 'alice', 'keynote')
   const page = await (await get('/@alice')).text()
   expect(page).toContain('href="/@alice/keynote"')

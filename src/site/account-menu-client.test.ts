@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import {
   accountLoginPath,
   accountView,
+  forgetFace,
   mountAccountMenu,
   readSession,
   SESSION_HINT_KEY,
@@ -109,6 +110,28 @@ function header(hint?: string) {
   const answer = (view: unknown) => later.splice(0, 1, view)
   return { stored, read, answer, end, host, show, dispose, submit, event }
 }
+test.each([
+  ['the picture that is kept', '/avatars/1', null],
+  ['another one', '/avatars/2', '/avatars/1'],
+  ['no picture', null, '/avatars/1'],
+])(
+  'F28-AC130: Given who is signed in and their picture, When %s does not come, Then only what did not come is not asked for by the next page',
+  (_, failed, kept) => {
+    const h = header(JSON.stringify(member))
+    forgetFace(failed, h.host as unknown as Window)
+    expect(JSON.parse(h.stored.get(SESSION_HINT_KEY)!)).toEqual({
+      ...member,
+      avatarUrl: kept,
+    })
+    h.dispose()
+  },
+)
+test('F28-AC130: Given nobody who is known to be signed in, When a picture does not come, Then nobody is noted', () => {
+  const h = header()
+  forgetFace('/avatars/1', h.host as unknown as Window)
+  expect(h.stored.has(SESSION_HINT_KEY)).toBe(false)
+  h.dispose()
+})
 test('draws a stored hint immediately, shares the current session with uploads and keeps an unchanged open menu', async () => {
   const h = header(JSON.stringify(member))
   expect(h.show).toHaveBeenCalledExactlyOnceWith(member)

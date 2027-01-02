@@ -3,11 +3,12 @@ import { StatusChip } from '@/components/StatusChip'
 import { raw } from 'hono/html'
 import { ArticlePageFrames } from '@/components/ArticlePageFrames'
 import { ArticlePageNavigation } from '@/components/ArticlePageNavigation'
+import { EmbedTitles } from '@/components/EmbedTitles'
 import { messages, type Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/receive-caps'
 import type { ArticleStatus } from './article'
 import { markedArticleHtml } from './article-translation'
-import { hasArticleFrames } from './markdown'
+import { asksForTitles, hasArticleFrames } from './markdown'
 
 const text = messages({
   ja: { label: '記事', draft: '下書き' },
@@ -37,30 +38,38 @@ export const viewerArticleSection = (
 ) => {
   if (article === null || article.html.trim() === '') return ''
   const marked = markedArticleHtml(article, lang, caps)
-  const mark = marked === null ? undefined : ''
+  const isPublished = article.status === 'published'
   return (
     <section
       class="viewer-article"
       data-viewer-article=""
+      // The pages of other slides may be in the reader's language (F50-AC319).
+      data-translates-pages={isPublished && caps ? '' : undefined}
       aria-label={text[lang].label}
     >
-      {article.status === 'draft' && (
+      {!isPublished && (
         <div class="viewer-article-head">
           <StatusChip state="draft">{text[lang].draft}</StatusChip>
         </div>
       )}
       <div
         class="article-text"
-        data-article-translation={mark}
-        data-translation-hold={mark}
+        data-article-translation={marked === null ? undefined : ''}
       >
         {raw(marked ?? article.html)}
       </div>
       {article.html.includes(' data-article-jump="') && (
         <ArticlePageNavigation __instanceId="ArticlePageNavigation_article" />
       )}
-      {article.status === 'published' && hasArticleFrames(article.html) && (
+      {isPublished && hasArticleFrames(article.html) && (
         <ArticlePageFrames __instanceId="ArticlePageFrames_article" />
+      )}
+      {isPublished && caps && asksForTitles(article.html) && (
+        <EmbedTitles
+          __instanceId="EmbedTitles_article"
+          target={lang}
+          {...caps}
+        />
       )}
     </section>
   )

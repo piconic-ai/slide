@@ -49,17 +49,14 @@ function get(lang: string, flag = 'on', tag = '', path = '/') {
 }
 
 test.each(['ja', 'en'])(
-  'F50-AC237 F50-AC238: Given a %s home, When HTML and more cards arrive, Then only original URLs appear and the watcher targets the selected language',
+  'F50-AC295 F50-AC300: Given a %s home with no cover kept, When HTML and more cards arrive, Then only original URLs appear and the watcher targets the selected language',
   async (language) => {
     const html = await (await get(language)).text()
     const marker = DomUtils.findOne(
       (node) => node.attribs['bf-s']?.startsWith('TranslatedImages_') === true,
       parseDocument(html).children,
     )
-    expect(JSON.parse(marker!.attribs['bf-p'])).toMatchObject({
-      enabled: true,
-      language,
-    })
+    expect(JSON.parse(marker!.attribs['bf-p'])).toMatchObject({ language })
     for (const width of [480, 960] as const)
       expect(html).toContain(
         smallCoverPath({ kind: 'deployment', id: sky }, width),

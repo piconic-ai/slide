@@ -88,7 +88,7 @@ test('F54-AC5: Given notes of two readers on the same slides, When one of them i
         cover: { kind: 'deployment', id },
         colours: coloursOf('talk'),
         ownCover: false,
-        under: { name: 'live-author', href: '/@live-author' },
+        under: { name: '@live-author', href: '/@live-author' },
       },
     },
   })

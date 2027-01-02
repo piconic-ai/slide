@@ -1,3 +1,4 @@
+import { expectMark } from './test-viewer-stream'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import type { Page } from 'playwright'
@@ -49,7 +50,9 @@ beforeAll(async () => {
 })
 
 const button = (page: Page) =>
-  page.getByRole('button', { name: 'Automatic translation', exact: true })
+  page
+    .locator('.reading-screen')
+    .getByRole('button', { name: 'Automatic translation', exact: true })
 
 async function checkSwitch(page: Page, pressed: boolean) {
   const control = button(page)
@@ -130,6 +133,17 @@ function watchLayout() {
   return () => ({ maxDelta, paints })
 }
 
+// What is left beside fullscreen. The place that waits for the button of the
+// translation must not be there, or the end of the header looks empty.
+const spaceAtTheEnd = (page: Page) =>
+  page.locator('.reading-header').evaluate((header) => {
+    const fullscreen = header.querySelector('.reading-switch')!
+    return (
+      header.getBoundingClientRect().right -
+      fullscreen.getBoundingClientRect().right
+    )
+  })
+
 async function checkWaiting(page: Page) {
   const header = page.locator('.reading-header')
   const slot = header.locator('.reading-translation-slot')
@@ -137,13 +151,14 @@ async function checkWaiting(page: Page) {
   expect(await slot.locator('button').getAttribute('hidden')).not.toBeNull()
   expect(await slot.boundingBox()).toMatchObject({ width: 44, height: 44 })
   expect(await header.boundingBox()).toMatchObject({ y: 0, height: 56 })
+  expect(await spaceAtTheEnd(page)).toBe(4)
   expect(
     await header.evaluate((el) => Array.from(el.children, (c) => c.className)),
   ).toEqual([
     'reading-back',
     'reading-title',
-    'reading-switch',
     'reading-translation-slot',
+    'reading-switch',
   ])
   const line = page.locator(
     '.reading-pages > .reading-translation-notice:first-child',
@@ -207,7 +222,7 @@ async function resumeAtEnd(page: Page, requests: string[]) {
   }
 }
 
-test('F49-AC60 F49-AC61 F49-AC62 F49-AC63 F49-AC64 F49-AC66 F50-AC84 F50-AC87: Given Japanese slides awaiting translation When switching to original and back after scrolling Then the controls and frames stay in place and only nearby pages resume without flashing originals', async () => {
+test('F49-AC61 F49-AC62 F49-AC63 F49-AC64 F49-AC66 F49-AC71 F50-AC84 F50-AC87: Given Japanese slides awaiting translation When switching to original and back after scrolling Then the controls and frames stay in place and only nearby pages resume without flashing originals', async () => {
   await withReader(
     'switching',
     async (page, model) => {
@@ -336,14 +351,12 @@ async function backToViewer(page: Page) {
   await page.locator('.reading-screen').waitFor({ state: 'hidden' })
 }
 
-test('F50-AC84 F50-AC85 F50-AC87 F50-AC88 F49-AC64: Given original was selected in reading When returning to the viewer before and after reselecting auto Then the main page follows the choice and its notice returns only with the translation', async () => {
+test('F50-AC84 F50-AC282 F50-AC87 F50-AC88 F49-AC64: Given original was selected in reading When returning to the viewer before and after reselecting auto Then the main page follows the choice and its translation mark stays visible and follows the choice', async () => {
   await withReader('returning', async (page, model) => {
     model.open()
     const heading = page.frameLocator('iframe#deck').locator('svg.current h1')
-    const row = page.locator('[data-viewer-translation]')
-    const showOriginal = row.getByRole('button', { name: 'Show original' })
     await expect.poll(() => heading.textContent()).toBe(english(1))
-    await showOriginal.waitFor()
+    await expectMark(page, 'on')
     await openReading(page, 4)
     await checkPages(page, firstScreen, english)
     await checkSwitch(page, true)
@@ -353,8 +366,7 @@ test('F50-AC84 F50-AC85 F50-AC87 F50-AC88 F49-AC64: Given original was selected 
     await checkPages(page, firstScreen, (n) => original(returning, n))
     await backToViewer(page)
     await expect.poll(() => heading.textContent()).toBe(original(returning, 1))
-    expect(await row.isVisible()).toBe(false)
-    expect(await showOriginal.count()).toBe(0)
+    await expectMark(page, 'off')
     await page.locator('.viewer-vertical-trigger').click()
     await checkPages(page, firstScreen, (n) => original(returning, n))
     await checkSwitch(page, false)
@@ -365,8 +377,7 @@ test('F50-AC84 F50-AC85 F50-AC87 F50-AC88 F49-AC64: Given original was selected 
     await checkSwitch(page, true)
     await backToViewer(page)
     await expect.poll(() => heading.textContent()).toBe(english(1))
-    await showOriginal.waitFor()
-    expect(await row.locator('.viewer-notice span').textContent()).toBe(notice)
+    await expectMark(page, 'on')
   })
 })
 
@@ -405,13 +416,11 @@ test('F50-AC84 F50-AC89: Given original was selected with a translation pending 
     await pageReady(page)
     await stylesApplied(page)
     await expect.poll(() => heading.textContent()).toBe(english(1))
-    await page
-      .getByRole('button', { name: 'Show original', exact: true })
-      .waitFor()
+    await expectMark(page, 'on')
   })
 })
 
-test('F49-AC65: Given the author disabled translation When vertical reading opens Then there is no switch, reserved space, notice or translation request', async () => {
+test('F49-AC65 F49-AC71: Given the author disabled translation When vertical reading opens Then fullscreen is at the same place, and there is no switch, reserved space, notice or translation request', async () => {
   await setTranslationAllowed(db, OWNER_ID, false, 1)
   try {
     await withReader(
@@ -429,6 +438,7 @@ test('F49-AC65: Given the author disabled translation When vertical reading open
           '.reading-translation-notice',
         ])
           expect(await page.locator(selector).count()).toBe(0)
+        expect(await spaceAtTheEnd(page)).toBe(4)
         expect(requests).toEqual([])
         expect(model.run).not.toHaveBeenCalled()
       },

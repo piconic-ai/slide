@@ -20,7 +20,7 @@ export const embedCss = `
     width: 100%;
     min-height: 0;
     border: 0;
-    background: var(--stage);
+    background: var(--background);
   }
   /* As tall as the embed code makes room for, so the slides keep 16:9. */
   .embed-line {

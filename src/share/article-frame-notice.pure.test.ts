@@ -91,3 +91,20 @@ test.each([
     expect(noticeCandidates({ ...view, title }, lang, true)).toEqual(expected)
   },
 )
+
+test.each([
+  ['en', '星空', true, ['article-page']],
+  ['en', 'Stars', true, []],
+  ['ja', 'Stars', true, ['article-page']],
+  ['ja', '星空', true, []],
+  ['en', '星空', false, []],
+] as const)(
+  'F50-AC279 F50-AC319: Given a reader in %s, and a page of other slides named %j in an article, When pictures are taken in other languages (%s), Then the place of the mark is kept only where one may come',
+  (lang, title, translatedCovers, expected) => {
+    const imageUrl = '/covers/12345678-1234-4123-8123-123456789abc/3.jpg'
+    const html = embedded({ kind: 'other', imageUrl, title, author: null })
+    const article = { status: 'published', html } as const
+    const asked = { ...view, title: null, article, translatedCovers }
+    expect(noticeCandidates(asked, lang, true)).toEqual(expected)
+  },
+)

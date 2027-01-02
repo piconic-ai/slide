@@ -33,14 +33,27 @@ export function watchViewerDeck(frame: HTMLIFrameElement) {
     isGiven = false
     frame.contentWindow?.location.replace(frame.src)
   }
+  /** Unless the reader has gone to something else. */
+  const give = () => {
+    if (document.activeElement === frame) frame.contentWindow?.focus()
+  }
   // Chromium leaves the keys with the page for slides that come to a frame which has
-  // the focus already. They get them unless the reader has gone to something else, and
-  // only once: one may write in a page that stands in the slides, which is not told here.
+  // the focus already. They get them once: one may write in a page that stands in the
+  // slides, which is not told here.
   const giveKeys = () => {
     if (isGiven) return
     isGiven = true
-    if (document.activeElement === frame) frame.contentWindow?.focus()
+    give()
   }
+  // While the process of the slides starts, Chromium hands the keys back to the page. If
+  // that comes only after they were given, the page takes itself for the one that has
+  // them, and never asks for them again: wherever the reader goes on it, the slides get
+  // what they type (#1722). The page is told of it, and gives them anew. It is told the
+  // same as somebody goes to a button, so it first waits for where that leads.
+  const handedBack = () =>
+    setTimeout(() => {
+      if (!listeners.signal.aborted) give()
+    })
   const loaded = () => {
     replacing = false
     if (frameLocation(frame) !== 'deck') return
@@ -90,6 +103,7 @@ export function watchViewerDeck(frame: HTMLIFrameElement) {
   frame.addEventListener('touchstart', () => {}, { ...options, passive: true })
   window.addEventListener('message', forwarded, options)
   window.addEventListener('message', heard, options)
+  window.addEventListener('focus', handedBack, options)
   window.addEventListener('pageshow', resume, options)
   window.addEventListener('pagehide', leave, options)
   // The frame may already have loaded by the time this component mounts.

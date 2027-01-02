@@ -6,6 +6,8 @@ import { readSharedDeployment } from '../share/store'
 import { isOwnOrigin } from '../uploads/start-request'
 import { reservationOf, type TranslationLimitsOn } from './limits'
 import { findLinkedTranslation, saveLinkedTranslation } from './deck-link-store'
+import type { PageKey } from './page-key'
+import type { StoredTranslation } from './store'
 import type { TranslationPorts } from './translate-page'
 import type { BatchPorts } from './translate-batch'
 import { reserveTranslation } from './usage-store'
@@ -49,12 +51,36 @@ export function storagePorts(
   limits: TranslationLimitsOn,
   ownerUserId: string,
   deckId: DeckId,
-): Pick<TranslationPorts, 'find' | 'reserve' | 'save'> {
+  /** The version on the reader's screen, where that is the public one. */
+  seenIn?: string,
+): Readonly<{
+  find: (
+    key: PageKey,
+    pages?: readonly number[],
+  ) => Promise<StoredTranslation | null>
+  save: (
+    key: PageKey,
+    translation: StoredTranslation,
+    pages?: readonly number[],
+  ) => Promise<void>
+  reserve: TranslationPorts['reserve']
+}> {
   const now = Math.floor(Date.now() / 1000)
+  const seenAs = (pages: readonly number[] | undefined) =>
+    seenIn === undefined || pages === undefined
+      ? undefined
+      : { deploymentId: seenIn, pages }
   return {
-    find: (key) => findLinkedTranslation(env.DB, deckId, key),
-    save: (key, translation) =>
-      saveLinkedTranslation(env.DB, { deckId, key, translation, now }),
+    find: (key, pages) =>
+      findLinkedTranslation(env.DB, deckId, key, seenAs(pages)),
+    save: (key, translation, pages) =>
+      saveLinkedTranslation(env.DB, {
+        deckId,
+        key,
+        translation,
+        now,
+        seen: seenAs(pages),
+      }),
     reserve: (sentences) =>
       reserveTranslation(
         env.DB,
@@ -68,9 +94,10 @@ export function batchPorts(
   limits: TranslationLimitsOn,
   ownerUserId: string,
   deckId: DeckId,
+  seenIn?: string,
 ): BatchPorts {
   return {
-    ...storagePorts(env, limits, ownerUserId, deckId),
+    ...storagePorts(env, limits, ownerUserId, deckId, seenIn),
     askStream: env.AI
       ? askWorkersAiStream(env.AI, parseGateway(env.TRANSLATION_AI_GATEWAY))
       : // oxlint-disable-next-line require-yield -- it fails where its answer is read, as the model does
@@ -85,9 +112,10 @@ export function translationPorts(
   limits: TranslationLimitsOn,
   ownerUserId: string,
   deckId: DeckId,
-): TranslationPorts {
+  seenIn?: string,
+): TranslationPorts & ReturnType<typeof storagePorts> {
   return {
-    ...storagePorts(env, limits, ownerUserId, deckId),
+    ...storagePorts(env, limits, ownerUserId, deckId, seenIn),
     ask: env.AI
       ? askWorkersAi(env.AI, parseGateway(env.TRANSLATION_AI_GATEWAY))
       : () => Promise.reject(new Error('Workers AI unavailable')),

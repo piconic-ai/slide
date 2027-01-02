@@ -135,6 +135,7 @@ const measured = (page: Page) =>
       ),
       cards: [...document.querySelectorAll('.slide-list > li')].map((card) => ({
         cover: box(card.querySelector('.deck-cover'))!,
+        face: box(card.querySelector('.cover-author')),
         by: box(card.querySelector('.slide-by')),
         menu: box(card.querySelector('summary')),
       })),
@@ -181,28 +182,32 @@ function checkName({ page, name, cards }: Seen, height: number, at: string) {
   if (name.size > least) expect(name.lines, at).toBe(1)
   if (name.size > least && name.size < most - 1)
     expect(name.right, at).toBeGreaterThan(page.left + 0.95 * room)
-  expect(cards[0]!.cover.left, at).toBe(page.left)
+  // The cover stands in from the face, which begins where the name does.
+  expect(cards[0]!.face!.left, at).toBeCloseTo(page.left, 0)
 }
 
 function checkCards({ cards }: Seen, columns: number, at: string) {
-  const top = cards[0]!.cover.top
-  expect(cards.filter(({ cover }) => cover.top === top).length, at).toBe(
-    Math.min(columns, cards.length),
-  )
-  for (const { cover, by, menu } of cards) {
-    if (by) {
-      expect(by.top, at).toBeGreaterThanOrEqual(cover.bottom)
+  const { top } = cards[0]!.cover
+  expect(
+    cards.filter(({ cover }) => Math.abs(cover.top - top) < 0.5).length,
+    at,
+  ).toBe(Math.min(columns, cards.length))
+  for (const { cover, face, by, menu } of cards) {
+    expect(face === null, at).toBe(by === null)
+    if (by && face) {
+      expect(by.bottom, at).toBeLessThanOrEqual(cover.top)
+      expect(by.left, at).toBeGreaterThan(face.right)
       expect(by.right, at).toBeLessThanOrEqual((menu?.left ?? cover.right) + 1)
     }
     // It ends where the cover does, however little is said beside it.
     if (menu) {
-      expect(menu.top, at).toBeGreaterThanOrEqual(cover.bottom)
+      expect(menu.bottom, at).toBeLessThanOrEqual(cover.top)
       expect(Math.abs(menu.right - cover.right), at).toBeLessThan(12)
     }
   }
 }
 
-test('F45-AC52, F45-AC53, F45-AC55, F45-AC56, F45-AC57, F45-AC58: Given a gathering of a community, one of a group that has none and one of no group, When a manager opens them on screens from 320px to 1920px wide in either language, Then the name is as wide as the page under one line, who spoke and the actions stand under each cover, and nothing runs out or over another', async () => {
+test('F45-AC52, F45-AC53, F45-AC55, F45-AC56, F45-AC57, F45-AC66: Given a gathering of a community, one of a group that has none and one of no group, When a manager opens them on screens from 320px to 1920px wide in either language, Then the name is as wide as the page under one line, who spoke and the actions stand over each cover, and nothing runs out or over another', async () => {
   for (const lang of ['ja-JP', 'en-US'])
     for (const [url, menus] of [
       [MEETUP, 4],
@@ -259,7 +264,7 @@ test('F45-AC52, F45-AC53, F45-AC55, F45-AC56, F45-AC57, F45-AC58: Given a gather
 }, 60_000)
 
 test.each([1280, 390])(
-  'F45-AC54, F45-AC58: Given the page of a gathering at %ipx, When a cover is touched and then the actions of a slide are opened, Then only the discs of that slide show, nothing moves, and the actions stand over the slides below',
+  'F45-AC54, F45-AC66: Given the page of a gathering at %ipx, When a cover is touched and then the actions of a slide are opened, Then only the discs of that slide show, nothing moves, and the actions stand over the slides below',
   async (width) => {
     const { page } = await openPage(browser, env, linkPagePath(MEETUP), {
       cookie: manager,

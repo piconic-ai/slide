@@ -178,6 +178,7 @@ const sourceNote = (
         form={REVERT_FORM}
         name="revert"
         value={field}
+        data-replaces={'deck-' + field}
       >
         {t.revert}
       </PageButton>
@@ -212,7 +213,7 @@ export const metadataItem = (
       name: t.names[field],
       value: (
         <DeckTextValue
-          field={id}
+          fields={[id]}
           saved={saved}
           none={t.none}
           unsaved={t.unsaved}

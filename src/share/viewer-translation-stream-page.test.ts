@@ -77,12 +77,12 @@ test.each([
   { flag: 'private/other', enabled: false },
   { flag: '@owner/talk', enabled: false },
 ])(
-  'F50-AC94: Given flag "$flag", When the English viewer opens, Then its HTML keeps the original texts and only legacy decks are held',
+  'F50-AC289: Given flag "$flag", When the English viewer opens, Then its HTML keeps the original texts, there to read, and only legacy decks are held',
   async ({ flag, enabled }) => {
     const html = await view(flag)
     const nodes = parseDocument(html).children
     const part = DomUtils.findOne(
-      (node) => 'data-viewer-translation' in node.attribs,
+      (node) => 'data-translation-mark' in node.attribs,
       nodes,
     )
     if (!part) throw new Error('Missing translation part')
@@ -100,16 +100,19 @@ test.each([
       nodes,
     )
     if (!heading || !summary) throw new Error('Missing title or description')
-    expect(heading.attribs['data-translation-hold']).toBe('')
-    expect(summary.attribs['data-translation-hold']).toBe('')
+    for (const { attribs } of [heading, summary]) {
+      expect(attribs['data-translatable']).toBe('')
+      expect(attribs).not.toHaveProperty('data-translation-hold')
+    }
     expect(DomUtils.textContent(heading)).toBe(title)
     expect(DomUtils.textContent(summary)).toBe(description)
   },
 )
 
 function expectDisabled(html: string) {
-  expect(html).not.toContain('data-viewer-translation')
-  expect(html).not.toMatch(/<(?:iframe|h1|p)\b[^>]*data-translation-hold/)
+  expect(html).not.toContain('data-translation-mark')
+  expect(html).not.toMatch(/<iframe\b[^>]*data-translation-hold/)
+  expect(html).not.toContain('data-translatable')
 }
 
 test('F50-AC102: Given streaming is on, When the owner previews a draft, Then translation stays disabled', async () => {

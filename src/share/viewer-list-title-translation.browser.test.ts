@@ -1,7 +1,9 @@
+import { readOn, wordsAtOnce } from './test-slides-first'
+import { translationMark } from './test-viewer-stream'
 // Only the model is simulated. The viewer, fragments and title API use the app.
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
-import type { Page } from 'playwright'
+import type { Locator, Page } from 'playwright'
 import { beforeAll, expect, test } from 'vitest'
 import server from '../app/routes'
 import { saveCitations } from '../citations/store'
@@ -23,7 +25,7 @@ const { db, seedSlides, withReader } = await readingTranslationTests(
   process.env.BROWSER,
 )
 const orm = drizzle(db)
-const cards = '[data-reader-lists] .deck-card'
+const cards = '[data-reader-lists] .citation-row'
 const notice = '[data-reader-lists] [data-viewer-translation]'
 const reply = { handle: 'owner', slug: 'reply', page: 0 }
 const titles = ['Reply', 'Reply', 'Stopped', 'Sky', 'Sea']
@@ -55,7 +57,7 @@ const pairs = (page: Page) =>
     .locator(cards)
     .evaluateAll((rows) =>
       rows.map((row) => [
-        row.querySelector('.deck-name')?.textContent,
+        row.querySelector('.citation-title')?.textContent,
         row.querySelector('.deck-cover-name')?.textContent,
       ]),
     )
@@ -78,22 +80,19 @@ const batch = (names: string[]) => ({
     .map((title) => ({ title, handle: 'owner', slug: title.toLowerCase() })),
 })
 
-async function pauseHolds(page: Page) {
+/** Stops the clock, for what the page does next to be looked at in its own time. */
+async function stopClock(page: Page) {
   await page.clock.install({ time: 0 })
   await page.clock.pauseAt(new Date(60_000))
-  // CSS animations have their own clock. Pause them as the fragment arrives.
-  await page.addInitScript(() => {
-    if (window !== top) return
-    new MutationObserver(() => {
-      for (const title of document.querySelectorAll<HTMLElement>(
-        '[data-reader-lists] :is(.deck-name, .deck-cover-name)',
-      ))
-        title.style.animationPlayState = 'paused'
-    }).observe(document, { childList: true, subtree: true })
-  })
 }
 
-test('F50-AC270: Given a delayed notice module, When the cards appear before hydration, Then the same reserved row shows the notice without moving the cards', async () => {
+/** How much the words of some titles are seen, each by itself. */
+const opacities = (titles: Locator) =>
+  titles.evaluateAll((nodes) =>
+    nodes.map((node) => getComputedStyle(node).opacity),
+  )
+
+test('F50-AC294: Given a delayed notice module, When the cards appear before hydration, Then the same reserved row shows the notice without moving the cards', async () => {
   await seedSlides('delayed', '日本語の資料', 1)
   const id = await seedPublic(db, 'stars', 70, original('星図', 7))
   await saveCitations(db, id, [{ handle: 'owner', slug: 'delayed', page: 0 }])
@@ -138,7 +137,7 @@ test('F50-AC270: Given a delayed notice module, When the cards appear before hyd
 })
 
 for (const width of [390, 1280]) {
-  test(`F50-AC269 F50-AC160 F50-AC270 F50-AC162: Given Japanese slides with citations on both sides at ${width}px, When the lists load, refresh and return to original, Then each read uses one POST and one stable notice without enabling reading translation`, () =>
+  test(`F50-AC269 F50-AC160 F50-AC294 F50-AC162 F50-AC292: Given Japanese slides with citations on both sides at ${width}px, When the lists load, refresh and return to original, Then the titles are there to read meanwhile, and each read uses one POST and one stable notice without enabling reading translation`, () =>
     withReader('start', async (page, model, posts) => {
       await saveCitations(db, version, [reply])
       // Keep all four groups in range so the batch never depends on scrolling.
@@ -166,12 +165,15 @@ for (const width of [390, 1280]) {
       const response = page.waitForResponse((r) =>
         r.url().includes('/api/viewer-lists/owner/talk'),
       )
-      await pauseHolds(page)
+      await stopClock(page)
+      await page.addInitScript(wordsAtOnce)
       await page.goto(TEST_ORIGIN + '/@owner/talk?lang=ja')
       await stylesApplied(page)
       const { html } = await (await response).json()
-      expect(html.match(/data-translation-hold/g)).toHaveLength(4)
-      expect(html).not.toContain('訳 ')
+      expect(html.match(/data-translation-slug/g)).toHaveLength(4)
+      // Only for the way to its page it may say how a slide is called there.
+      expect(html.replace(/<[^>]*>/g, '')).not.toContain('訳 ')
+      expect(html).not.toContain('aria-label="訳 ')
       expect(html).toContain('Reply')
       await page.locator(notice).waitFor({ state: 'attached' })
       await page.clock.runFor(1)
@@ -185,23 +187,26 @@ for (const width of [390, 1280]) {
       const button = row.getByRole('button', { name: '原文を表示' })
       expect(await button.count()).toBe(0)
       const names = page.locator(
-        cards + '[data-translation-slug] :is(.deck-name, .deck-cover-name)',
+        cards +
+          '[data-translation-slug] :is(.citation-title, .deck-cover-name)',
       )
-      expect(
-        await names.evaluateAll((nodes) =>
-          nodes.map((node) => getComputedStyle(node).opacity),
-        ),
-      ).toEqual(Array(8).fill('0'))
+      expect(await opacities(names)).toEqual(Array(8).fill('1'))
       await page.clock.resume()
       const before = await positions(page)
       gates[0].resolve()
       await button.waitFor()
       expect(await pairs(page)).toEqual(expected(translated))
       expect(await positions(page)).toEqual(before)
+      // A phone asks for the covers alone that its rows show.
       await expect
-        .poll(() => page.locator(cards + ' img[data-cover][hidden]').count())
-        .toBe(titles.length)
-      const main = page.locator('.slide-words > [data-viewer-translation]')
+        .poll(() =>
+          page
+            .locator(cards + ' .deck-cover > img[data-cover][hidden]')
+            .count(),
+        )
+        .toBe(width > 760 ? titles.length : 3)
+      const { root: main } = translationMark(page)
+      expect(await main.count()).toBe(1)
       expect(await main.isVisible()).toBe(false)
 
       await orm.delete(citations).where(eq(citations.deployment_id, version))
@@ -241,7 +246,7 @@ for (const width of [390, 1280]) {
     }))
 }
 
-test('F50-AC136 F50-AC138 F50-AC270: Given eight citations in a short window, When the page scrolls to the last card, Then both titles are held before the request and translated together', async () => {
+test('F50-AC136 F50-AC292: Given eight citations in a short window, When the page scrolls to the last card, Then both of its titles are there to read until they are translated together', async () => {
   await seedSlides('eight', '123', 1)
   const [deck] = await orm
     .select({ id: deployments.id })
@@ -258,15 +263,16 @@ test('F50-AC136 F50-AC138 F50-AC270: Given eight citations in a short window, Wh
   await saveCitations(db, deck.id, cites)
 
   await withReader('start', async (page, model, posts) => {
-    await page.setViewportSize({ width: 390, height: 300 })
-    await pauseHolds(page)
+    // A phone has each list in one row, which is near as a whole.
+    await page.setViewportSize({ width: 800, height: 300 })
+    await stopClock(page)
     await page.goto(TEST_ORIGIN + '/@owner/eight?lang=en')
     await stylesApplied(page)
     // The clock stands still, so nothing that waits for a frame would end.
     await page
       .locator('.viewer-lists-anchor')
       .evaluate((anchor) => anchor.scrollIntoView())
-    const rows = page.locator('.slide-lists .deck-card')
+    const rows = page.locator('.slide-lists .citation-row')
     await expect.poll(() => rows.count()).toBe(8)
     await page.clock.runFor(1)
     const last = rows.last()
@@ -275,7 +281,6 @@ test('F50-AC136 F50-AC138 F50-AC270: Given eight citations in a short window, Wh
         (el) => el.getBoundingClientRect().top > 2 * innerHeight,
       ),
     ).toBe(true)
-    expect(await last.getAttribute('data-translation-hold')).toBeNull()
     const slug = await last.getAttribute('data-translation-slug')
     expect(slug).toMatch(/^card-[5-8]$/)
     const requested = () =>
@@ -286,39 +291,26 @@ test('F50-AC136 F50-AC138 F50-AC270: Given eight citations in a short window, Wh
     await expect.poll(() => requested().length).toBeGreaterThan(0)
     expect(requested()).not.toContain(slug)
 
-    const firstVisible = await last.evaluate((card) => {
-      return new Promise<string[]>((resolve) => {
-        const observer = new IntersectionObserver(([entry]) => {
-          if (!entry.isIntersecting) return
-          observer.disconnect()
-          resolve(
-            Array.from(
-              card.querySelectorAll('.deck-name, .deck-cover-name'),
-              (el) => getComputedStyle(el).opacity,
-            ),
-          )
-        })
-        observer.observe(card)
-        window.scrollTo(0, document.documentElement.scrollHeight)
-      })
-    })
-    expect(firstVisible).toEqual(['0', '0'])
-    const opacity = () =>
-      last
-        .locator('.deck-name, .deck-cover-name')
-        .evaluateAll((titles) =>
-          titles.map((title) => getComputedStyle(title).opacity),
-        )
+    const own = (await pairs(page)).at(-1)
+    await page.evaluate(() =>
+      window.scrollTo(0, document.documentElement.scrollHeight),
+    )
     expect(requested()).not.toContain(slug)
-    await page.clock.runFor(1)
-    await expect.poll(requested).toContain(slug)
-    expect(await opacity()).toEqual(['0', '0'])
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(1)
+        return requested()
+      })
+      .toContain(slug)
+    const names = last.locator('.citation-title, .deck-cover-name')
+    expect((await pairs(page)).at(-1)).toEqual(own)
+    expect(await opacities(names)).toEqual(['1', '1'])
     model.open()
     const title = english(Number(slug!.slice(5)))
     await expect
       .poll(async () => (await pairs(page)).at(-1))
       .toEqual([title, title])
-    expect(await opacity()).toEqual(['1', '1'])
+    expect(await opacities(names)).toEqual(['1', '1'])
   })
 })
 
@@ -334,6 +326,7 @@ test('F50-AC162: Given a translated slide and citation, When the list selects or
   await saveCitations(db, sync.id, [{ handle: 'owner', slug: 'moon', page: 0 }])
   await withReader('sync', async (page, model, posts) => {
     model.open()
+    await readOn(page)
     await page.locator('.viewer-lists-anchor').scrollIntoViewIfNeeded()
     const heading = page.frameLocator('iframe#deck').locator('svg.current h1')
     await expect.poll(() => heading.textContent()).toBe(english(1))
@@ -345,7 +338,9 @@ test('F50-AC162: Given a translated slide and citation, When the list selects or
     await expect.poll(() => heading.textContent()).toBe(original(name, 1))
     expect(await pairs(page)).toEqual(expected([moon]))
     await openReading(page, 1)
-    const toggle = page.getByRole('button', { name: 'Automatic translation' })
+    const toggle = page
+      .locator('.reading-screen')
+      .getByRole('button', { name: 'Automatic translation' })
     expect(await toggle.getAttribute('aria-pressed')).toBe('false')
     await toggle.click()
     await expect.poll(() => pairs(page)).toEqual(expected([english(2)]))

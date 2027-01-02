@@ -1,3 +1,4 @@
+import { READING_TRANSLATION_STATE_EVENT } from '../share/viewer-translation-events'
 import { drizzle } from 'drizzle-orm/d1'
 import { DomUtils, parseDocument } from 'htmlparser2'
 import type { Page, Request } from 'playwright'
@@ -114,7 +115,6 @@ function checkOriginals(html: string) {
         ? {
             'data-translation-handle': 'owner',
             'data-translation-slug': [failed.slug, 'sea'][i],
-            'data-translation-hold': '',
           }
         : {},
     )
@@ -123,8 +123,7 @@ function checkOriginals(html: string) {
 
 function markedSlugs(html: string) {
   return DomUtils.findAll(
-    (el) =>
-      el.attribs.class === 'deck-card' && 'data-translation-hold' in el.attribs,
+    (el) => el.name === 'li' && 'data-translation-slug' in el.attribs,
     parseDocument(html).children,
   )
     .map((row) => row.attribs['data-translation-slug'])
@@ -155,7 +154,7 @@ const labels = (page: Page, selector = cards) =>
     )
 
 for (const width of [390, 1280]) {
-  test(`F50-AC147 F50-AC148 F50-AC274 F50-AC275: Given mixed covers at ${width}px, When a cover fails and the reader chooses originals, Then one POST translates only its fallback and one notice restores both names without moving cards`, () =>
+  test(`F50-AC147 F50-AC148 F50-AC274 F50-AC303 F50-AC292: Given mixed covers at ${width}px, When a cover fails and the reader chooses originals, Then its title is there to read, one POST translates only that and the page restores both names without moving cards`, () =>
     withReader('start', async (page, model, posts) => {
       await page.setViewportSize({ width, height: 844 })
       await page.route('**/covers/**', (route) =>
@@ -168,27 +167,6 @@ for (const width of [390, 1280]) {
       await page.route('**/api/public/translations/titles', async (route) => {
         await gate.promise
         await route.fallback()
-      })
-      // Sample at failure, after the client's mutation callback and before paint.
-      await page.addInitScript(() => {
-        const observer = new MutationObserver(() => {
-          const cover = document.querySelector(
-            '.gathering li:first-child .deck-cover:has(> img[data-cover][hidden])',
-          )
-          if (!cover) return
-          observer.disconnect()
-          queueMicrotask(() => {
-            const name = cover.querySelector('.deck-cover-name')!
-            name.setAttribute(
-              'data-initial-opacity',
-              getComputedStyle(name).opacity,
-            )
-          })
-        })
-        observer.observe(document, {
-          subtree: true,
-          attributeFilter: ['hidden'],
-        })
       })
       const response = await page.goto(url)
       await stylesApplied(page)
@@ -208,25 +186,12 @@ for (const width of [390, 1280]) {
           .map((request) => request.postDataJSON())
       await expect.poll(batches).toEqual([{ target: 'en', items: [failed] }])
       const before = await positions(page)
-      // The line of the notice stands in the space under the name.
-      expect(
-        await page.evaluate(() => {
-          const [name, list] = ['h1', '.slide-list'].map((part) =>
-            document.querySelector(part)!.getBoundingClientRect(),
-          )
-          return list!.top - name!.bottom
-        }),
-      ).toBeCloseTo(width === 390 ? 46 : 0.038 * width, 0)
-      const button = page.getByRole('button', { name: 'Show original' })
-      expect(await button.count()).toBe(0)
       const opacity = () =>
         fallback.evaluate((el) => getComputedStyle(el).opacity)
-      expect(await fallback.getAttribute('data-initial-opacity')).toBe('0')
+      expect(await fallback.textContent()).toBe(failed.title)
+      expect(await fallback.isVisible()).toBe(true)
+      expect(await opacity()).toBe('1')
       gate.resolve()
-      await button.waitFor()
-      const notice = page.locator('.gathering [data-viewer-translation]')
-      expect(await notice.count()).toBe(1)
-      expect(await notice.innerText()).toContain('Auto-translated')
       const pairs = (first: string) =>
         [first, loaded, registered, curated].map((title) => [title, title])
       await expect.poll(() => labels(page)).toEqual(pairs(english(1)))
@@ -234,34 +199,22 @@ for (const width of [390, 1280]) {
       expect(await opacity()).toBe('1')
       expect(await image.isVisible()).toBe(true)
       expect(await positions(page)).toEqual(before)
-      // The disc of the first cover looks out behind these words, not over them.
-      await rows.first().locator('a.slide').focus()
-      expect(
-        await notice.evaluate((line) => {
-          const words = line.querySelector('p')!
-          const { left, top, height } = words.getBoundingClientRect()
-          return [
-            Number(getComputedStyle(line).zIndex) >
-              Number(getComputedStyle(document.activeElement!).zIndex),
-            getComputedStyle(words).backgroundColor,
-            words.contains(
-              document.elementFromPoint(left + 4, top + height / 2),
+      await page
+        .locator('main > .page')
+        .evaluate(
+          (page, type) =>
+            page.dispatchEvent(
+              new CustomEvent(type, { detail: { kind: 'original' } }),
             ),
-          ]
-        }),
-      ).toEqual([true, 'rgb(255, 255, 255)', true])
-      await button.click()
+          READING_TRANSLATION_STATE_EVENT,
+        )
       await expect.poll(() => labels(page)).toEqual(pairs(failed.title))
-      expect(await button.count()).toBe(0)
-      expect(
-        await page.locator(cards + '[data-translation-hold]').count(),
-      ).toBe(0)
       expect(await positions(page)).toEqual(before)
       expect(batches()).toEqual([{ target: 'en', items: [failed] }])
     }))
 }
 
-test('F50-AC148: Given related slides on an external document, When both covers fail, Then only the public slide is marked and requested', () =>
+test('F50-AC148, F03-AC302: Given related slides on an external document, When both covers fail, Then only the public slide is marked and requested, and each author stands on the corner', () =>
   withReader('start', async (page, model, posts) => {
     await page.setViewportSize({ width: 1280, height: 1600 })
     await page.route('**/covers/**', (route) => route.abort())
@@ -271,7 +224,7 @@ test('F50-AC148: Given related slides on an external document, When both covers 
     expect(markedSlugs(html)).toEqual(['sky'])
     const external = DomUtils.findOne(
       (el) =>
-        el.attribs.class === 'deck-card' &&
+        el.name === 'li' &&
         DomUtils.findOne(
           (link) => link.attribs.href === '/view/slides.example/flowers',
           el.children,
@@ -283,7 +236,14 @@ test('F50-AC148: Given related slides on an external document, When both covers 
         key.startsWith('data-translation-'),
       ),
     ).toEqual([])
-    const related = '.viewer-talks .deck-grid .deck-card'
+    const related = '.viewer-talks .slide-list > li'
+    const [cover, face] = await Promise.all(
+      ['.deck-cover', '.cover-author'].map((part) =>
+        page.locator(related).first().locator(part).boundingBox(),
+      ),
+    )
+    expect(Math.abs(face!.x + face!.width / 2 - cover!.x)).toBeLessThan(1)
+    expect(Math.abs(face!.y + face!.height / 2 - cover!.y)).toBeLessThan(1)
     await page
       .locator(related + '[data-translation-slug="sky"]')
       .locator(failedCover)

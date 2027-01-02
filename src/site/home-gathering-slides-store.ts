@@ -2,10 +2,19 @@ import { and, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { z } from 'zod'
 import { notBlockedBy } from '../blocks/store'
-import { accounts, decks, deployments, externalSlides } from '../db/schema'
+import {
+  accounts,
+  decks,
+  deployments,
+  externalSlides,
+  profilePictures,
+  profiles,
+} from '../db/schema'
 import { chosenColoursSchema } from '../decks/chosen-colours'
 import { deckSlugSchema } from '../decks/deck-id'
+import { firstEventId } from '../events/first-event-store'
 import { notMutedBy } from '../mutes/store'
+import { authorAvatar } from '../profile/face'
 import { notHidden } from '../publication/takedown-store'
 import { handleSchema } from '../share/handle'
 import { listedSourceSchema } from '../share/listed-source'
@@ -40,12 +49,15 @@ const gathered = z
     key: z.string(),
     deckId: z.string(),
     handle: handleSchema,
+    authorName: z.string().nullable(),
+    firstEventId: z.number().int().nullable(),
     slug: deckSlugSchema,
     title: z.string().nullable(),
     publishedAt: z.number(),
     colours: chosenColoursSchema,
   })
   .and(listedSourceSchema)
+  .and(authorAvatar)
 export type GatheredDeck = z.infer<typeof gathered>
 
 /** Read the slides linked to each requested page, the newest first. Event pages
@@ -75,8 +87,13 @@ export async function gatheringSlides(
     SELECT DISTINCT m.key, ${decks.id} AS deckId, ${accounts.handle} AS handle, ${decks.slug} AS slug,
       ${listedTitle} AS title, ${listedSince} AS publishedAt, ${deployments.id} AS deploymentId,
       ${deployments.cover_path} AS coverPath, ${externalSlides.normalized_url} AS externalUrl,
-      ${decks.colours} AS colours
+      ${profiles.name} AS authorName, ${firstEventId} AS firstEventId, ${decks.colours} AS colours,
+      ${accounts.user_id} AS authorUserId, ${profilePictures.uploaded_at} AS uploadedAt,
+      ${profiles.use_gravatar} AS useGravatar, ${profiles.gravatar_at} AS gravatarAt,
+      ${profiles.gravatar_found} AS gravatarFound
     FROM members m JOIN related_links l ON l.id = m.id ${linkedDeck}
+    LEFT JOIN ${profiles} ON ${profiles.user_id} = ${accounts.user_id}
+    LEFT JOIN ${profilePictures} ON ${profilePictures.user_id} = ${accounts.user_id}
     WHERE ${and(isListed, notMutedBy(viewer), notBlockedBy(viewer))}
     ORDER BY publishedAt DESC, slug, deckId`)
   return Map.groupBy(gathered.array().parse(rows), ({ key }) => key)

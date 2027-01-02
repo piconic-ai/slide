@@ -2,14 +2,13 @@
 import { EmptyState } from '@/components/EmptyState'
 import { messages, type Lang } from '../site/i18n'
 import { SlideCard } from '@/components/SlideCard'
-import { ListTitleTranslation } from '@/components/ListTitleTranslation'
-import {
-  listTitleRequest,
-  type CommunityTitleTranslation,
-} from './list-title-translation'
+import { ListTitles } from '@/components/ListTitles'
+import { listTitleRequest } from './list-title-translation'
 import type { ReceiveCaps } from '../translations/receive-caps'
 import type { PresentedAt } from '../events/store'
 import { presentedDeck } from '../site/listed-slide'
+import { type KeptSlides, inLanguage } from '../site/shown-slide'
+import type { KeptWords } from '../translations/shown-words'
 import { type CitationList } from './path'
 import type { Handle } from './handle'
 import {
@@ -19,8 +18,7 @@ import {
 } from '../follows/pages'
 import { profileBlockAction, type ProfileBlock } from '../blocks/pages'
 import { peopleListBody } from '../follows/people-pages'
-import { citationListBody } from '../citations/profile-pages'
-import type { PairRow } from '../citations/pair-store'
+import { citationListBody, type ListedPair } from '../citations/profile-pages'
 import type { PeopleReader } from '../follows/people'
 import { loginPrompt } from '../site/login-prompt'
 import type { Person } from '../follows/store'
@@ -55,6 +53,9 @@ export type ProfileView =
       kind: 'slides'
       decks: readonly ProfileDeck[]
       translationCaps?: ReceiveCaps
+      kept?: KeptSlides
+      /** What is kept of the names of the gatherings under them. */
+      words?: KeptWords
       /** Where each was presented, by its ID; one that is left out, nowhere. */
       presentedAt: ReadonlyMap<string, PresentedAt>
     }>
@@ -69,10 +70,9 @@ export type ProfileView =
   | Readonly<{
       kind: 'citations'
       list: CitationList
-      rows: readonly PairRow[]
-      translation?: CommunityTitleTranslation
+      pairs: readonly ListedPair[]
+      translationCaps?: ReceiveCaps
       page: number
-      contentBase: URL | null
     }>
   /** The communities the author follows (F31-AC8). */
   | (Readonly<{ kind: 'communities' }> &
@@ -98,6 +98,7 @@ const openTab = (view: ProfileView): ProfileTab => {
 
 function profileSlides(
   view: Extract<ProfileView, { kind: 'slides' }>,
+  authorName: string | null,
   lang: Lang,
 ) {
   if (!view.decks.length)
@@ -108,14 +109,21 @@ function profileSlides(
     )
   const caps = view.translationCaps
   const cards = view.decks.map((deck) => ({
-    slide: presentedDeck(deck, view.presentedAt.get(deck.deckId)),
+    slide: inLanguage(
+      presentedDeck(
+        { ...deck, authorName },
+        view.presentedAt.get(deck.deckId),
+        view.words,
+      ),
+      view.kept,
+    ),
     translation: listTitleRequest(deck, lang, caps ?? null) ?? undefined,
   }))
   const firstCover = cards.findIndex(({ slide }) => slide.cover !== null)
   return (
     <>
       {caps && cards.some((card) => card.translation) && (
-        <ListTitleTranslation target={lang} {...caps} />
+        <ListTitles target={lang} {...caps} />
       )}
       <div data-list-panel="">
         <ul class="slide-list" aria-label={profileTabName('slides', lang)}>
@@ -136,6 +144,7 @@ function profileSlides(
 function openPart(
   handle: Handle,
   counts: ProfileCounts,
+  authorName: string | null,
   view: ProfileView,
   lang: Lang,
 ) {
@@ -161,7 +170,11 @@ function openPart(
         </section>
       )
     case 'slides':
-      return <section class="published">{profileSlides(view, lang)}</section>
+      return (
+        <section class="published">
+          {profileSlides(view, authorName, lang)}
+        </section>
+      )
   }
 }
 
@@ -250,7 +263,13 @@ export function profileBody(
         )}
       </section>
       {profileTabs(handle, author.counts, openTab(view), lang)}
-      {openPart(handle, author.counts, view, lang)}
+      {openPart(
+        handle,
+        author.counts,
+        author.profile?.name ?? null,
+        view,
+        lang,
+      )}
     </>
   )
 }

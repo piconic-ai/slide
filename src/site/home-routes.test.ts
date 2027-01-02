@@ -31,7 +31,7 @@ test('Given the built top page, When it is requested, Then the initial HTML is s
   expect(response.headers.get('Referrer-Policy')).toBe('no-referrer')
   expect(response.headers.get('X-Frame-Options')).toBe('DENY')
   const page = (await response.text()).replace(/<!--[^>]*-->/g, '')
-  // No explanation: the page is the gatherings and their slides (F44-AC37).
+  // No explanation: the page is the gatherings and their slides (F44-AC62).
   // Its one h1 is the service's name, which is only read out.
   expect(page.match(/<h1[\s>]/g)).toHaveLength(1)
   expect(page).toContain('<h1 class="visually-hidden">slide.community</h1>')
@@ -81,13 +81,16 @@ test('F03-AC242: Given the top page, When its address is shared, Then it is name
 
 test('F44-AC48: Given a top page with nothing on it yet, When it is opened, Then nothing stands in for what will be there, and it loads the script of every part that can', async () => {
   const page = await (await get()).text()
-  expect(page).not.toMatch(/<section|class="[^"]*(slide|poster|newcomer|words)/)
+  const [, content] = page.split('<main')
+  expect(content).not.toMatch(
+    /<section|class="[^"]*(slide|poster|newcomer|words)/,
+  )
   for (const part of [
     'HomeDrop',
     'MorePosters',
     'HomeSlides',
     'CompactSlideCover',
-    'ListTitleTranslation',
+    'ListTitles',
     'TranslatedImages',
     'FollowPlus',
   ])

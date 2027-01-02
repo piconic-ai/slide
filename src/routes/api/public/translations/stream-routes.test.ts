@@ -1,17 +1,22 @@
 // The model is a stand-in. These tests exercise HTTP and local D1.
+import { eq } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/d1'
 import { Hono } from 'hono'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import server from '../../../../app/routes'
+import { decks } from '../../../../db/schema'
 import { applyMigrations } from '../../../../db/test-migrations'
 import {
   OWNER_ID,
   linkedDeckIds,
   seedDeck,
+  seedDeployment,
   seedPublic,
   signIn,
   TEST_ORIGIN,
   testEnv,
 } from '../../../../publication/test-support'
+import { openKept, parseKeptPages } from '../../../../share/kept-slides'
 import { getPlatformProxy } from '../../../../test-platform'
 import {
   ASSETS_DIRECTORY,
@@ -24,6 +29,7 @@ import {
   modelStream,
   readModelInput,
 } from '../../../../translations/test-model'
+import { pageHashOf } from '../../../../translations/page-key'
 import { maxBodyBytes } from '../../../../translations/receive-caps'
 import {
   EMPTY_EVENTS,
@@ -100,6 +106,7 @@ beforeAll(async () => {
 })
 beforeEach(async () => {
   await env.DB.prepare('DELETE FROM deck_translations').run()
+  await env.DB.prepare('DELETE FROM slide_translations').run()
   await env.DB.prepare('DELETE FROM page_translations').run()
   await env.DB.prepare('DELETE FROM translation_usage').run()
   await setTranslationAllowed(env.DB, OWNER_ID, true, 2)
@@ -446,4 +453,46 @@ test('F50-AC18: Given a source that throws after one page, When streamed, Then a
   expect(await response.text()).toBe(
     'event: page\ndata: {"page":3,"status":"skipped"}\n\nevent: error\ndata: {}\n\n',
   )
+})
+
+test('F50-AC288: Given pages of slides that readers asked for, and an author who then replaces the slides, When others open them, Then only what was asked for with the version now public goes along, a tab that still shows the one before brings none of it back, and no translation can be read in the page without the words it translates', async () => {
+  run.mockImplementation(translate)
+  const deck = eq(decks.id, 'talk')
+  const orm = drizzle(env.DB)
+  const [{ before }] = await orm
+    .select({ before: decks.public_deployment_id })
+    .from(decks)
+    .where(deck)
+  const ask = async (version: string | null | undefined, pages: unknown) => {
+    const body = JSON.stringify({ target: 'en', version, pages })
+    await (await post({ body })).text()
+  }
+  /** What a reader of the first page finds in it for the words of each. */
+  const along = async () => {
+    const request = new Request(`${TEST_ORIGIN}/@alice/talk?lang=en`)
+    const html = await (await server.fetch(request, env)).text()
+    expect(html).not.toContain('EN: ')
+    const block = /data-kept-translations="">(.*?)<\/script>/s.exec(html)?.[1]
+    const kept = parseKeptPages(block)
+    const all = [first, second].map(async ({ texts }) =>
+      openKept(kept, await pageHashOf(texts)),
+    )
+    return (await Promise.all(all)).flatMap((texts) => texts ?? [])
+  }
+  // The first page is asked for with one that says the same.
+  await ask(before, [{ ...second, page: 4 }, first, second])
+  expect(await along()).toEqual(['EN: 最初', 'EN: 次'])
+
+  const now = await seedDeployment(env.DB, 'talk')
+  await orm.update(decks).set({ public_deployment_id: now }).where(deck)
+  expect(await along()).toEqual([])
+  await ask(before, [first])
+  await ask(undefined, [first])
+  expect(await along()).toEqual([])
+  // What stayed the same is answered from what is kept, and goes along from then on.
+  const calls = run.mock.calls.length
+  await ask(now, [second])
+  expect(run).toHaveBeenCalledTimes(calls)
+  expect(await along()).toEqual(['EN: 次'])
+  await orm.update(decks).set({ public_deployment_id: before }).where(deck)
 })

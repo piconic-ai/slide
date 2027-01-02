@@ -75,13 +75,13 @@ test.each([
       (n) => n.attribs.class === 'viewer-reading',
       nodes,
     )
-    const row = DomUtils.findOne(
-      (n) => 'data-viewer-translation' in n.attribs,
+    const mark = DomUtils.findOne(
+      (n) => 'data-translation-mark' in n.attribs,
       nodes,
     )
-    if (!reading || !row) throw new Error('Missing viewer controls')
+    if (!reading || !mark) throw new Error('Missing viewer controls')
     expect(JSON.parse(reading.attribs['bf-p']).translationExpected).toBe(hold)
-    const props = JSON.parse(row.attribs['bf-p'])
+    const props = JSON.parse(mark.attribs['bf-p'])
     expect(props.expected).toBe(true)
 
     const { boxes, column, controls } = reader()

@@ -10,7 +10,10 @@ import {
   decks,
   deployments,
   handles,
+  profilePictures,
+  profiles,
 } from '../db/schema'
+import { firstEventId } from '../events/first-event-store'
 import { notBlockedBy } from '../blocks/store'
 import type { CommunityTalk } from '../communities/community'
 import { countPeopleQuery } from '../follows/store'
@@ -20,6 +23,7 @@ import { deckSlugSchema } from '../decks/deck-id'
 import { notMutedBy } from '../mutes/store'
 import { notHidden } from '../publication/takedown-store'
 import { handleSchema, type Handle } from '../share/handle'
+import { authorAvatar } from './face'
 
 /** Whose communities are read, and who reads them. */
 export type ProfileCommunitiesQuery = Readonly<{
@@ -170,22 +174,21 @@ export async function listProfileCommunities(
     }))
 }
 
-export type ProfileCommunityTalk = Omit<
-  CommunityTalk,
-  'avatarUrl' | 'authorName'
->
-
-const talkRow = z.object({
-  communityId: z.number().int(),
-  deckId: z.string(),
-  handle: handleSchema,
-  slug: deckSlugSchema,
-  title: z.string().nullable(),
-  publishedAt: z.number().int(),
-  deploymentId: z.string(),
-  coverPath: z.string().nullable(),
-  colours: chosenColoursSchema,
-})
+const talkRow = z
+  .object({
+    communityId: z.number().int(),
+    deckId: z.string(),
+    handle: handleSchema,
+    authorName: z.string().nullable(),
+    firstEventId: z.number().int().nullable(),
+    slug: deckSlugSchema,
+    title: z.string().nullable(),
+    publishedAt: z.number().int(),
+    deploymentId: z.string(),
+    coverPath: z.string().nullable(),
+    colours: chosenColoursSchema,
+  })
+  .and(authorAvatar)
 
 // When a deck was first published; a deck published before the column was
 // added has the time its public version became ready.
@@ -203,8 +206,8 @@ export async function listRecentCommunityTalks(
     viewer: string | null
     each: number
   }>,
-): Promise<ReadonlyMap<number, readonly ProfileCommunityTalk[]>> {
-  const talks = new Map<number, ProfileCommunityTalk[]>()
+): Promise<ReadonlyMap<number, readonly CommunityTalk[]>> {
+  const talks = new Map<number, CommunityTalk[]>()
   if (query.communityIds.length === 0) return talks
   const shown = and(
     inArray(communities.id, [...query.communityIds]),
@@ -213,20 +216,26 @@ export async function listRecentCommunityTalks(
     notBlockedBy(query.viewer),
   )
   const rows = await drizzle(database).all(sql`
-    SELECT communityId, deckId, handle, slug, title, publishedAt,
-      deploymentId, coverPath, colours
+    SELECT communityId, deckId, handle, authorName, firstEventId, slug, title, publishedAt,
+      deploymentId, coverPath, colours, authorUserId, uploadedAt, useGravatar, gravatarAt,
+      gravatarFound
     FROM (
       SELECT *, ROW_NUMBER() OVER (PARTITION BY communityId
         ORDER BY publishedAt DESC, handle, slug) AS rank
       FROM (
         SELECT DISTINCT ${communities.id} AS communityId,
           ${decks.id} AS deckId, ${accounts.handle} AS handle,
-          ${decks.slug} AS slug, ${deployments.title} AS title,
+          ${profiles.name} AS authorName, ${firstEventId} AS firstEventId, ${decks.slug} AS slug, ${deployments.title} AS title,
           ${publishedAt} AS publishedAt, ${deployments.id} AS deploymentId,
-          ${deployments.cover_path} AS coverPath, ${decks.colours} AS colours
+          ${deployments.cover_path} AS coverPath, ${decks.colours} AS colours,
+          ${accounts.user_id} AS authorUserId, ${profilePictures.uploaded_at} AS uploadedAt,
+          ${profiles.use_gravatar} AS useGravatar, ${profiles.gravatar_at} AS gravatarAt,
+          ${profiles.gravatar_found} AS gravatarFound
         FROM ${communities}
         JOIN ${decks} ON ${deckInCommunity(communities.id)}
         JOIN ${accounts} ON ${accounts.user_id} = ${decks.owner_user_id}
+        LEFT JOIN ${profiles} ON ${profiles.user_id} = ${accounts.user_id}
+        LEFT JOIN ${profilePictures} ON ${profilePictures.user_id} = ${accounts.user_id}
         JOIN ${deployments} ON ${deployments.id} = ${decks.public_deployment_id}
           AND ${deployments.deck_id} = ${decks.id}
           AND ${deployments.state} = 'ready'

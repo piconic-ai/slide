@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { daysOf, type Deeds } from './activity'
+import { daysOf, type Deeds, gatheringsByDay } from './activity'
 import { dayView, dayViewSchema } from './day-view'
 import { parseActivityQuery } from './query'
 import {
@@ -21,6 +21,7 @@ const view = (
   const [day] = daysOf(all, parseActivityQuery({}))
   const shown = dayView(day!, {
     place: null,
+    presentedAt: new Map(),
     memos: false,
     lang: 'ja',
     now,
@@ -36,13 +37,23 @@ test.each([
   [[null, 12], 12],
   [[null], undefined],
 ])(
-  'F54-AC5: Given notes on the pages %j of a slide, When the day is shown, Then its cover leads to page %s and says how many there are',
+  'F54-AC5, F53-AC21: Given notes on the pages %j of a slide, When the day is shown, Then its cover leads to page %s and says how many there are, who spoke and where',
   (pages, first) => {
-    const { slides } = view({
-      notes: pages.map((page, n) =>
-        noteOn('talk', `2026-12-27 10:0${n}`, { page }),
-      ),
-    })
+    const { slides } = view(
+      {
+        notes: pages.map((page, n) =>
+          noteOn('talk', `2026-12-27 10:0${n}`, { page }),
+        ),
+      },
+      {
+        presentedAt: new Map([
+          [
+            'talk',
+            { url: 'https://event.example/', name: 'Meetup #1', isFirst: true },
+          ],
+        ]),
+      },
+    )
     expect(slides).toEqual([
       {
         key: 'noted:talk 2026-12-27 10:00',
@@ -52,6 +63,8 @@ test.each([
           // It opens with the notes in sight, in any tab of the browser.
           href: pathOf('talk', first) + '#notes',
           title: 'Title of talk',
+          speaker: '@speaker',
+          event: 'Meetup #1',
           cover: { kind: 'deployment', id: 'version-of-talk' },
           ownCover: false,
           previewPages: expect.any(Array),
@@ -64,6 +77,31 @@ test.each([
     ])
   },
 )
+
+test('F53-AC21, F54-AC4: Given notes on slides whose event has no name, on some that were presented nowhere, and on some that a community listed from another site, When the day is shown, Then each cover says as much of the event as is known, and no such event names the day', () => {
+  const listed = noteOn('listed', '2026-12-27 12:00')
+  const notes = [
+    noteOn('nameless', '2026-12-27 10:00'),
+    noteOn('nowhere', '2026-12-27 11:00'),
+    { ...listed, look: { ...listed.look, deckId: null } },
+  ] as Deeds['notes']
+  const presentedAt = new Map([
+    ['nameless', { url: 'https://event.example/', name: '', isFirst: true }],
+  ])
+  const { slides } = view({ notes }, { presentedAt })
+  expect(
+    slides.map(
+      ({ slide }) => slide.kind === 'open' && [slide.title, slide.event],
+    ),
+  ).toEqual(
+    expect.arrayContaining([
+      ['Title of nameless', ''],
+      ['Title of nowhere', null],
+      ['Title of listed', ''],
+    ]),
+  )
+  expect(gatheringsByDay(notes, presentedAt).size).toBe(0)
+})
 
 test('F54-AC21: Given notes with and without a memo, When they are to be read, Then each is there as it was stuck, with its marker', () => {
   const { slides } = view(

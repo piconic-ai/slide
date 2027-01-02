@@ -375,7 +375,7 @@ test('F45-AC55: F45-AC56: Given an event of no community, When its page opens, T
     whose: '',
     ways: [{ text: 'リンク先を見る ↗' }],
   })
-  expect(gatheringWords(body)).toBe('リンク先を見る ↗Hono Night #5Talkowner')
+  expect(gatheringWords(body)).toBe('リンク先を見る ↗Hono Night #5@ownerTalk')
   expect(body).toContain('<title>Hono Night #5')
 })
 
@@ -1037,7 +1037,7 @@ test('F47-AC19: Given hosted and external talks, When readers open the author an
       body.indexOf('href="/@owner/hosted"'),
     )
   }
-  // On the top page it stands on the poster of its gathering (F44-AC37).
+  // On the top page it stands on the poster of its gathering (F44-AC62).
   expect(await flat('/')).toContain(canonical)
   await orm
     .insert(mutes)

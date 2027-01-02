@@ -1,6 +1,5 @@
 import { z } from 'zod'
 import { weakEtag } from '../preview/etag'
-import { MAX_PAGE } from '../share/path'
 import { isLang, LANGS, type Lang } from '../site/i18n'
 import { TRANSLATION_VERSION } from '../translations/prompt'
 import { hexDigest } from '../uploads/stored-objects'
@@ -45,55 +44,48 @@ export async function translatedImageShotKey(
   return {
     language,
     url: `${origin}/${tag}`,
-    totalUrl: `${origin}/${language}/total/${deploymentId}/${rev}/`,
     tag,
     etag: weakEtag(tag),
     deploymentId,
   }
 }
 
-export function translatedCoverShotBudgetKey(
-  deploymentId: string,
-  language: Lang,
-): string {
-  return `translated-cover-shots:${deploymentId.toLowerCase()}:${language}`
-}
+/** Covers and pages are counted apart, and each language of a deployment too. */
+export const translatedShotBudgetKey = (target: ShotTarget, language: Lang) =>
+  `translated-${target.kind}-shots:${target.deploymentId.toLowerCase()}:${language}`
 
-type Cover = Extract<ShotTarget, { kind: 'cover' }>
 type Key = Awaited<ReturnType<typeof translatedImageShotKey>>
 
 export async function parseTranslatedCoverUrl(
   url: string,
-): Promise<{ target: Cover; key: Key } | null> {
-  const [, language, id] = /\/([^/]+)\/cover\/[^/]+\/([^/]+)\//.exec(url) ?? []
-  if (!isLang(language) || !id) return null
-  const parsed = parseCoverFile(`${id}.jpg`)
-  if (parsed?.kind !== 'cover') return null
+): Promise<{ target: ShotTarget; key: Key } | null> {
+  const [, language, kind, id = '', page] =
+    /\/([^/]+)\/(cover|page)\/[^/]+\/([^/]+)\/([^/]+)\//.exec(url) ?? []
+  if (!isLang(language)) return null
+  const parsed =
+    kind === 'page'
+      ? parsePageFile(id, `${page}.jpg`)
+      : parseCoverFile(`${id}.jpg`)
+  if (!parsed) return null
   const target = { ...parsed, deploymentId: parsed.deploymentId.toLowerCase() }
   const key = await translatedImageShotKey(target, language)
   return key.url === url ? { target, key } : null
 }
 
-const reason = z.enum([
-  'same-language',
-  'other-language',
-  'no-text',
-  'too-many',
-  'out-of-range',
-])
+/** Why slides need no translation, for as long as their words are the same. */
+export const NEEDLESS = ['same-language', 'other-language'] as const
+export type Needless = (typeof NEEDLESS)[number]
+
+const reason = z.enum([...NEEDLESS, 'no-text', 'too-many', 'out-of-range'])
 const memo = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('not-needed'), reason }),
   z.strictObject({
     kind: z.literal('unavailable'),
     reason: z.literal('failed'),
   }),
-  z.strictObject({
-    kind: z.literal('total'),
-    total: z.int().min(1).max(MAX_PAGE),
-  }),
 ])
 type Memo = z.infer<typeof memo>
-const lifetime = { 'not-needed': 86400, unavailable: 60, total: 31536000 }
+const lifetime = { 'not-needed': 86400, unavailable: 60 }
 
 export function translatedImageShotMemo(
   value: Memo,
@@ -130,9 +122,7 @@ const retry = (seconds: number) => ({
   headers: { ...noStore, 'Retry-After': String(seconds) },
 })
 
-type Remembered = Exclude<Memo, { kind: 'total' }>
-
-function rememberedReader(value: Remembered, left: number) {
+function rememberedReader(value: Memo, left: number) {
   if (value.kind === 'unavailable') return retry(left)
   return value.reason === 'out-of-range'
     ? ({ status: 404, headers: noCache } as const)
@@ -159,9 +149,7 @@ export function readTranslatedImageShotMemo(
     const age = Math.floor((nowMs - savedMs) / 1000)
     const left = lifetime[value.kind] - age
     if (age < 0 || left <= 0) return null
-    return value.kind === 'total'
-      ? value
-      : { ...value, reader: rememberedReader(value, left) }
+    return { ...value, reader: rememberedReader(value, left) }
   } catch {
     return null
   }
@@ -169,10 +157,9 @@ export function readTranslatedImageShotMemo(
 
 type Shot = Extract<TranslatedShotResult, { kind: 'shot' }>
 
-// The page total is stored separately from the decision for this image.
 export function translatedImageShotResult(
   result: TranslatedShotResult,
-): Shot | Remembered | { kind: 'budget-limit' } {
+): Shot | Memo | { kind: 'budget-limit' } {
   switch (result.kind) {
     case 'shot':
       return result
@@ -185,13 +172,30 @@ export function translatedImageShotResult(
   }
 }
 
+/**
+ * What stays true for as long as this version of the slides is there: the picture, or
+ * that its words need no translation. Words that could not be read, or were too many
+ * for the limits of today, may be another day.
+ */
+export function lastingResult(
+  result: ReturnType<typeof translatedImageShotResult>,
+) {
+  if (result.kind === 'shot')
+    return { kind: 'shot', bytes: result.bytes } as const
+  const reason =
+    result.kind === 'not-needed'
+      ? NEEDLESS.find((lasting) => lasting === result.reason)
+      : undefined
+  return reason === undefined ? null : ({ kind: 'not-needed', reason } as const)
+}
+
 // The caller must supply the confirmed reason before caching a non-image.
 type Outcome =
   | { eligibility: 'not-found' | 'denied' }
   | {
       eligibility: 'eligible'
       key: Key
-      result: Shot | Remembered | { kind: 'rate-limit' | 'budget-limit' }
+      result: Shot | Memo | { kind: 'rate-limit' | 'budget-limit' }
     }
 
 type Image = {

@@ -6,7 +6,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-test('F50-AC224 F50-AC255: Given two Japanese covers sharing a request, When the language changes during decode, Then neither late layer is inserted', async () => {
+test('F50-AC224 F50-AC322: Given two Japanese covers sharing a request, When the language changes during decode, Then neither late layer is inserted', async () => {
   vi.useFakeTimers()
   const html = { lang: 'ja' }
   const src = '/covers/12345678-1234-4123-8123-123456789abc.jpg'
@@ -19,18 +19,15 @@ test('F50-AC224 F50-AC255: Given two Japanese covers sharing a request, When the
     matches: () => true,
     closest: () => null,
     getAttribute: (name: string) => (name === 'src' ? src : null),
-    getBoundingClientRect: () => ({ top: 0, bottom: 10 }),
+    getBoundingClientRect: () => ({ top: 0, bottom: 10, left: 0, right: 10 }),
   })
   const cards = [card(), card()]
   const root = Object.assign(new EventTarget(), {
     isConnected: true,
-    querySelector: (): unknown => panel,
-  })
-  const panel = {
-    parentElement: root,
+    querySelector: () => null,
     contains: () => true,
     querySelectorAll: () => cards,
-  }
+  })
   const decoded = Promise.withResolvers<void>()
   const decode = vi.fn(() => decoded.promise)
   class Picture {
@@ -44,14 +41,15 @@ test('F50-AC224 F50-AC255: Given two Japanese covers sharing a request, When the
   }
   vi.stubGlobal('MutationObserver', Observer)
   vi.stubGlobal('Image', Picture)
-  const screen = Object.assign(new EventTarget(), { innerHeight: 100 })
-  const doc = { documentElement: html, querySelector: () => root }
-  vi.stubGlobal('document', doc)
+  const screen = Object.assign(new EventTarget(), {
+    innerHeight: 100,
+    innerWidth: 100,
+  })
+  vi.stubGlobal('document', { documentElement: html })
   vi.stubGlobal('window', screen)
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => fn(0))
   const send = vi.fn<typeof fetch>(async () => new Response())
-  const tabs = document.querySelector('.home-tabs')!
-  const stop = watchTranslatedImages(tabs, true, 'ja', send)
+  const stop = watchTranslatedImages(root as unknown as Element, 'ja', send)
   await vi.advanceTimersByTimeAsync(0)
   expect(send).toHaveBeenCalledOnce()
   expect(send.mock.calls[0][0]).toBe(src.replace('/covers/', '/covers/ja/'))

@@ -56,6 +56,17 @@ async function talk(slug: string, at: number, owner = BOB, meeting?: string) {
 const words = (node: Parameters<typeof DomUtils.textContent>[0]) =>
   DomUtils.textContent(node).replace(/\s+/g, ' ').trim()
 
+/** Who spoke and where, as the cover of each slide on the page says it. */
+const told = (main: Parameters<typeof DomUtils.textContent>[0]) =>
+  Object.fromEntries(
+    DomUtils.getElementsByTagName('a', main)
+      .filter(({ attribs }) => attribs.class?.split(' ').includes('slide'))
+      .map(({ attribs }) => [
+        attribs.href,
+        [attribs['data-speaker'], attribs['data-event']],
+      ]),
+  )
+
 /** What the first HTML of the top page holds: each part by its heading. */
 async function open(cookie = '', path = '/') {
   const response = await server.fetch(
@@ -91,7 +102,7 @@ async function open(cookie = '', path = '/') {
   }
 }
 
-test('F44-AC37, F44-AC42, F44-AC43, F44-AC46, F44-AC48: Given gatherings, slides of none, people and communities, When a visitor opens the top page, Then its first HTML holds them all in that order, and no slide of a poster again', async () => {
+test('F44-AC62, F44-AC42, F44-AC43, F44-AC46, F44-AC48: Given gatherings, slides of none, people and communities, When a visitor opens the top page, Then its first HTML holds them all in that order, and no slide of a poster again', async () => {
   await addPeople()
   await seedCommunity(db, {
     id: 1,
@@ -115,7 +126,7 @@ test('F44-AC37, F44-AC42, F44-AC43, F44-AC46, F44-AC48: Given gatherings, slides
     ['a', ['/link/meet.example/a', '/@carol/a2', '/@bob/a1']],
     [
       'あたらしいスライド',
-      ['/@carol/only-one', '/@carol', '/@bob/alone', '/@bob'],
+      ['/@carol', '/@carol/only-one', '/@bob', '/@bob/alone'],
     ],
     ['あたらしい顔ぶれ', expect.arrayContaining(['/@carol', '/@bob'])],
     ['コミュニティ', expect.arrayContaining(['/@meetup'])],
@@ -220,21 +231,37 @@ test('F53-AC11, F44-AC50: Given a reader who muted an author, When the page is r
   expect(slides).toEqual([5, 4, 3, 2, 1, 0].map((n) => `/@carol/g${n}-c`))
 })
 
-test('F44-AC38, F44-AC43, F44-AC44: Given a public slide in no gathering of two, When it is published and then joined by another at its gathering, Then it leads the new slides, and moves to the poster', async () => {
+test('F44-AC38, F44-AC43, F44-AC44, F53-AC21: Given a public slide in no gathering of two, When it is published and then joined by another at its gathering, Then it leads the new slides, and moves to the poster, and its cover says each time who spoke and where', async () => {
   await addPeople()
   await talk('earlier', 100)
   await talk('first', 200, BOB, 'meeting')
   const before = await open()
   expect(before.posters).toEqual([])
   expect(before.slides).toEqual(['/@bob/first', '/@bob/earlier'])
+  expect(told(before.main)).toEqual({
+    '/@bob/first': ['@bob', 'meeting'],
+    '/@bob/earlier': ['@bob', undefined],
+  })
 
-  await talk('second', 300, CAROL, 'meeting')
+  // Its own page names the event that it was presented at first.
+  await talk('second', 300, CAROL, 'other')
+  await seedTalkLink(db, {
+    deckId: 'second',
+    owner: CAROL,
+    url: 'https://meet.example/meeting',
+    title: 'meeting',
+  })
 
   const after = await open()
   expect(after.posters.map(({ links }) => links)).toEqual([
     ['/link/meet.example/meeting', '/@carol/second', '/@bob/first'],
   ])
   expect(after.slides).toEqual(['/@bob/earlier'])
+  expect(told(after.main)).toEqual({
+    '/@carol/second': ['@carol', ''],
+    '/@bob/first': ['@bob', 'meeting'],
+    '/@bob/earlier': ['@bob', undefined],
+  })
 })
 
 test('F44-AC42, F44-AC44: Given a slide that was put up long ago, When it is published for the first time, Then it leads the new slides, and a new version of an older one does not bring that back', async () => {

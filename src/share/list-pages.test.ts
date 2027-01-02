@@ -92,7 +92,7 @@ test('F44-AC42: Given an author who wrote their name and one who did not, When t
   const { decks: listed } = await recentDecks()
   expect(listed.map(({ href, authorName }) => [href, authorName])).toEqual([
     ['/@other/theirs', 'Other One'],
-    ['/@owner/mine', 'owner'],
+    ['/@owner/mine', '@owner'],
   ])
 })
 
@@ -120,9 +120,12 @@ test('Given public, draft, paused and deleted decks of two authors, When the rec
       // An untitled deck is named by its ID.
       name: 'new',
       href: '/@owner/new',
+      speaker: '@owner',
+      event: null,
+      author: { initial: 'O', avatarUrl: `/avatars/${OWNER_ID}?v=g` },
       handle: 'owner',
       slug: 'new',
-      authorName: 'owner',
+      authorName: '@owner',
       authorHref: '/@owner',
       publishedAt: '1970-01-01T00:03:20.000Z',
       cover: { kind: 'deployment', id: expect.any(String) },
@@ -156,7 +159,7 @@ test('Given no public decks, When the recent decks are requested, Then the list 
   expect((await recentDecks()).decks).toEqual([])
 })
 
-test('F21-AC71: Given slides of two authors, When the profile of one is opened, Then theirs that are public stand there as covers, the one last made public first', async () => {
+test('F21-AC74: Given slides of two authors, When the profile of one is opened, Then theirs that are public stand there as covers, the one last made public first', async () => {
   // It was mended after the newer one was published, and keeps its place.
   await seedPublic(db, 'old', 300, 'Old talk')
   await orm
@@ -186,7 +189,7 @@ test('F21-AC71: Given slides of two authors, When the profile of one is opened, 
   ])
 })
 
-test('F21-AC71: Given slides linked to gatherings, When the profile is opened, Then under each stands the first one that has a name, which leads to its page, and nothing else', async () => {
+test('F21-AC74: Given slides linked to gatherings, When the profile is opened, Then over each stands the first one that has a name, which leads to its page, and nothing else', async () => {
   const connpass = (n: number) => `https://shimokita.connpass.com/event/${n}/`
   const article = 'https://example.com/article'
   for (const [slug, at] of [
@@ -226,6 +229,9 @@ test('F21-AC71: Given slides linked to gatherings, When the profile is opened, T
     name: `しもきた LT ナイト #${n}`,
     href: `/link/connpass.com/event/${n}`,
   })
+  const [, card = ''] = page.split('class="timeline-card-body"')
+  expect(card.indexOf('slide-by')).toBeGreaterThan(0)
+  expect(card.indexOf('slide-by')).toBeLessThan(card.indexOf('card-cover'))
   expect(gatheringSlides(page).map(({ name, by }) => [name, by])).toEqual([
     ['two', at(12)],
     ['later', at(11)],
@@ -262,10 +268,12 @@ async function japaneseProfile(setting: unknown) {
     { ...env, TRANSLATION_LIMITS: setting } as Env,
   )
   expect(response.status).toBe(200)
-  return parseDocument(await response.text()).children
+  const html = await response.text()
+  expect(html).not.toContain('data-translation-hold')
+  return parseDocument(html).children
 }
 
-test('F50-AC134 F50-AC135: Given mixed sources and titles, When the profile is served in Japanese, Then both copies stay original and only eligible cards carry all three marks', async () => {
+test('F50-AC134 F50-AC135 F50-AC292: Given mixed sources and titles, When the profile is served in Japanese, Then both copies stay original and only eligible cards carry both marks', async () => {
   const names = ['talk', 'Sky & sea', null, '   ', '星空', 'Ж', 'x'.repeat(13)]
   const slugs = ['talk', 'sky', 'fallback', 'blank', 'stars', 'other', 'long']
   for (const [i, name] of names.entries())
@@ -296,19 +304,10 @@ test('F50-AC134 F50-AC135: Given mixed sources and titles, When the profile is s
         ? {
             'data-translation-handle': 'owner',
             'data-translation-slug': slugs[i],
-            'data-translation-hold': '',
           }
         : {},
     )
   }
-  const notices = DomUtils.findAll(
-    (el) => 'data-viewer-translation' in el.attribs,
-    page,
-  )
-  expect(notices).toHaveLength(1)
-  expect(DomUtils.nextElementSibling(notices[0])?.attribs).toHaveProperty(
-    'data-list-panel',
-  )
 })
 
 test.each(['missing', 'invalid', 'stopped', 'same language'])(
@@ -339,7 +338,7 @@ test.each(['missing', 'invalid', 'stopped', 'same language'])(
   },
 )
 
-test('F21-AC71: Given a slide that names a cover of its own, When the profile is opened, Then its small copy is shown, and said to be a picture and not a page', async () => {
+test('F21-AC74: Given a slide that names a cover of its own, When the profile is opened, Then its small copy is shown, and said to be a picture and not a page', async () => {
   const id = await seedPublic(db, 'talk', 100, 'Talk')
   await orm
     .update(deployments)

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { CoverOf } from '../covers/small-cover-path'
 import { SLIDE_COLOURS } from '../decks/slide-colours'
 import type { HomeLists } from './home-content'
+import { LANGS } from './i18n'
 import type { NoticeVariables } from '../maintenance/notice-middleware'
 
 export type HomeEnv = { Bindings: Env; Variables: NoticeVariables }
@@ -18,25 +19,42 @@ export const sharedPartSchema = z.object({
   generation: z.string(),
 })
 
+const coverAuthorSchema = z.strictObject({
+  initial: z.string(),
+  avatarUrl: z.string().nullable(),
+})
+
 export const homeSlideSchema = z.strictObject({
   name: z.string(),
   href: z.string(),
+  speaker: z.string().nullable(),
+  author: coverAuthorSchema,
+  event: z.string().nullable(),
   authorName: z.string(),
   authorHref: z.string(),
   handle: z.string(),
   slug: z.string(),
   publishedAt: z.string(),
   cover: z
-    .strictObject({ kind: z.literal('deployment'), id: z.string() })
+    .strictObject({
+      kind: z.literal('deployment'),
+      id: z.string(),
+      language: z.enum(LANGS).optional(),
+    })
     .nullable(),
   ownCover: z.boolean(),
   colours: z.enum(SLIDE_COLOURS),
   previewPages: z.array(z.string()).readonly(),
+  translated: z.string().optional(),
   translationAllowed: z.boolean().optional(),
 })
 
 const coverSchema: z.ZodType<CoverOf> = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('deployment'), id: z.string() }),
+  z.strictObject({
+    kind: z.literal('deployment'),
+    id: z.string(),
+    language: z.enum(LANGS).optional(),
+  }),
   z.strictObject({ kind: z.literal('external-talk'), id: z.number() }),
 ])
 
@@ -45,14 +63,19 @@ export const homeListsSchema: z.ZodType<HomeLists> = z.strictObject({
   posters: z.array(
     z.strictObject({
       title: z.string(),
-      width: z.number(),
+      original: z.string().optional(),
       href: z.string(),
       slides: z.array(
         z.strictObject({
           title: z.string(),
           href: z.string(),
+          speaker: z.string().nullable(),
+          author: coverAuthorSchema.optional(),
+          event: z.string().nullable(),
           cover: coverSchema.nullable(),
+          ownCover: z.boolean(),
           colours: z.enum(SLIDE_COLOURS),
+          translated: z.string().optional(),
         }),
       ),
     }),

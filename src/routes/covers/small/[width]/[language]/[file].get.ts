@@ -36,7 +36,10 @@ export default defineHandler({
     return notFound(c)
   return answerTranslatedCover(
     c,
-    { deploymentId: asked.deploymentId, language: param.language },
+    {
+      target: { kind: 'cover', deploymentId: asked.deploymentId },
+      language: param.language,
+    },
     async (source) => {
       const small = smallCover(c, await smallCoverName(source, asked.width))
       return {

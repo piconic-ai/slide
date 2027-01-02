@@ -1,7 +1,7 @@
 # reveal.js fixture
 
 Real outputs of [reveal.js](https://revealjs.com), used by
-`src/preview/real-tools.browser.test.ts` (#694, #709). The tests check that a
+`src/preview/real-tools*.browser.test.ts` (#694, #709). The tests check that a
 page number in the address opens that page and follows the reader as pages
 turn (F03-AC187 to F03-AC190).
 

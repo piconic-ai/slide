@@ -1,3 +1,4 @@
+import { DomUtils, parseDocument } from 'htmlparser2'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { getPlatformProxy } from '../test-platform'
@@ -95,7 +96,9 @@ test('Given short handles and longer matches, when an admin searches, then short
 test('Given a selected account, when an admin appoints it and later revokes it, then the roster tracks the grant and retries preserve it', async () => {
   const first = await appoint()
   expect(first.status).toBe(303)
-  expect(first.headers.get('Location')).toContain('moderator-added')
+  expect(first.headers.get('Location')).toBe(
+    '/@yapc/edit?notice=moderator-added#moderators',
+  )
   expect((await appoint()).headers.get('Location')).toContain(
     'moderator-already',
   )
@@ -108,6 +111,30 @@ test('Given a selected account, when an admin appoints it and later revokes it, 
     /src="\/components\/assets\/components\/AccountPicker\.tsx-[^"]+\.js"/u,
   )
   expect(page).toContain('id="moderator-account"')
+  // F30-AC105: the line names them, and is open to tell what was just done in it.
+  const line = async (query: string) => {
+    const html = await (await request('/@yapc/edit' + query, admin)).text()
+    const item = DomUtils.getElementById(
+      'moderators',
+      parseDocument(html).children,
+    )!
+    const [summary] = DomUtils.getElementsByTagName('summary', item)
+    return {
+      open: 'open' in item.attribs,
+      says: DomUtils.textContent(summary!),
+      told: DomUtils.textContent(item).includes('モデレーターに任命しました。'),
+    }
+  }
+  expect(await line('')).toEqual({
+    open: false,
+    says: 'モデレーター春',
+    told: false,
+  })
+  expect(await line('?notice=moderator-added')).toEqual({
+    open: true,
+    says: 'モデレーター春',
+    told: true,
+  })
   expect(page).toContain(path + '/20/remove')
   await db
     .insert(communityModerators)

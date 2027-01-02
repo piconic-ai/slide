@@ -6,6 +6,7 @@ import server from '../app/routes'
 import { communities, communityLinks, communityRepoLinks } from '../db/schema'
 import { applyMigrations } from '../db/test-migrations'
 import { signIn, TEST_ORIGIN, testEnv } from '../publication/test-support'
+import { withoutBfMarks } from '../site/test-bf-marks'
 import { resetCommunities, seedCommunity } from './test-communities'
 
 const platform = await getPlatformProxy<Env>({ persist: false })
@@ -126,10 +127,10 @@ test('F30-AC91: F30-AC13: Given a repository another community holds, When it is
     await edit([otherSpelling]),
   ]) {
     expect(response.status).toBe(409)
-    const body = (await response.text()).replace(/\s+/g, ' ')
+    const body = withoutBfMarks(await response.text()).replace(/\s+/g, ' ')
     expect(body).toContain('aria-describedby="community-link-0-error"')
     expect(body).toContain(
-      'このリンクは <a href="/@hono">slide.community/@hono</a> がすでに使っています。',
+      'このリンクは <a href="/@hono" target="_blank" rel="noopener">slide.community/@hono</a> がすでに使っています。',
     )
   }
   expect(await orm.select().from(communities)).toHaveLength(2)

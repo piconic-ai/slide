@@ -1,5 +1,5 @@
 import { DomUtils, parseDocument } from 'htmlparser2'
-import { counting } from '../cost/test-counting'
+import { counting, permissionLookups } from '../cost/test-counting'
 import { setTranslationAllowed } from '../translations/author-setting-store'
 import { withoutBfMarks } from '../site/test-bf-marks'
 import { gatheringSlides } from '../links/test-gathering-page'
@@ -220,9 +220,9 @@ describe('making a community', () => {
       'https://hono.connpass.com/',
     ])
     expect(response.status).toBe(409)
-    const body = await flat(response)
+    const body = withoutBfMarks(await flat(response))
     expect(body).toMatch(
-      /このリンクは <a href="\/@hono">slide.community\/@hono<\/a> がすでに使っています。/,
+      /このリンクは <a href="\/@hono" target="_blank" rel="noopener">slide.community\/@hono<\/a> がすでに使っています。/,
     )
     expect(body).toContain('aria-describedby="community-link-1-error"')
     expect(
@@ -242,10 +242,15 @@ describe('making a community', () => {
   })
 
   test('F30-AC39: Given the form, When "add a link" and "remove" are pressed, Then rows are added and removed up to ten, what was typed kept, nothing made', async () => {
+    /** The rows in sight: one that waits to be added is not sent. */
+    const rows = (body: string) =>
+      (body.match(/<input[^>]*name="link"[^>]*>/g) ?? []).filter(
+        (field) => !/\sdisabled/.test(field),
+      )
     const added = await flat(
       await make('kanagawapm', ['https://a.connpass.com/'], [['add', 'link']]),
     )
-    expect(added.match(/name="link"/g)).toHaveLength(2)
+    expect(rows(added)).toHaveLength(2)
     expect(added).toContain('value="https://a.connpass.com/"')
     const removed = await flat(
       await make(
@@ -254,14 +259,14 @@ describe('making a community', () => {
         [['remove', '0']],
       ),
     )
-    expect(removed.match(/name="link"/g)).toHaveLength(1)
+    expect(rows(removed)).toHaveLength(1)
     expect(removed).toContain('value="https://b.connpass.com/"')
     const ten = Array.from(
       { length: 10 },
       (_, i) => `https://g${i}.connpass.com/`,
     )
     const full = await flat(await make('kanagawapm', ten, [['add', 'link']]))
-    expect(full.match(/name="link"/g)).toHaveLength(10)
+    expect(rows(full)).toHaveLength(10)
     expect(full).not.toContain('name="add"')
     expect(await orm.select().from(communities)).toEqual([])
   })
@@ -518,16 +523,14 @@ describe("a community's page", () => {
       const page = await response.text()
       expect(postersOf(page)).toHaveLength(2)
       expect(page).not.toMatch(/data-translation-|data-viewer-translation/)
-      expect(
-        counted.log.filter(({ sql }) => sql.includes('translation_opt_outs')),
-      ).toEqual([])
+      expect(permissionLookups(counted.log)).toEqual([])
     } finally {
       counted.restore()
     }
   })
 
   test.each(['/link/connpass.com/event/2', '/view/slides.example/notes'])(
-    'F50-AC274 F50-AC275: Given English covers, When %s opens in Japanese, Then one notice precedes all marked previews with original names and labels',
+    'F50-AC274 F50-AC303 F50-AC292: Given English covers, When %s opens in Japanese, Then marked previews keep their original names and labels',
     async (path) => {
       await seedEvents()
       if (path.startsWith('/view/')) {
@@ -553,9 +556,7 @@ describe("a community's page", () => {
           }),
           counted.env,
         )
-        const lookups = counted.log.filter(({ sql }) =>
-          sql.includes('translation_opt_outs'),
-        )
+        const lookups = permissionLookups(counted.log)
         expect(lookups).toHaveLength(1)
         const ids = lookups[0].params.find(
           (value) => typeof value === 'string' && value.startsWith('['),
@@ -565,16 +566,14 @@ describe("a community's page", () => {
         counted.restore()
       }
       expect(response.status).toBe(200)
-      const page = parseDocument(await response.text()).children
-      const notices = DomUtils.findAll(
-        (el) => 'data-viewer-translation' in el.attribs,
-        page,
-      )
-      expect(notices).toHaveLength(1)
-      const list = DomUtils.nextElementSibling(notices[0])!
+      const html = await response.text()
+      expect(html).not.toContain('data-translation-hold')
+      const page = parseDocument(html).children
       const cards = DomUtils.findAll(
-        (el) => 'data-translation-slug' in el.attribs,
-        list.children,
+        (el) =>
+          'data-translation-handle' in el.attribs ||
+          'data-translation-slug' in el.attribs,
+        page,
       )
       expect(cards).toHaveLength(expected.length)
       for (const [i, card] of cards.entries()) {
@@ -582,7 +581,6 @@ describe("a community's page", () => {
         expect(card.attribs).toMatchObject({
           'data-translation-handle': handle,
           'data-translation-slug': slug,
-          'data-translation-hold': '',
         })
         const link = DomUtils.findOne(
           (el) => /^card-cover compact-slide\b/.test(el.attribs.class ?? ''),
@@ -607,16 +605,16 @@ describe("a community's page", () => {
         counted.env,
       )
       expect(response.status).toBe(200)
-      expect(gatheringSlides(await response.text())).toHaveLength(9)
-      expect(
-        counted.log.filter(({ sql }) => sql.includes('translation_opt_outs')),
-      ).toHaveLength(0)
+      const html = await response.text()
+      expect(gatheringSlides(html)).toHaveLength(9)
+      expect(html).not.toMatch(/data-translation-(handle|slug|hold)/)
+      expect(permissionLookups(counted.log)).toHaveLength(0)
     } finally {
       counted.restore()
     }
   })
 
-  test('F50-AC142 F50-AC273 F50-AC144: Given talks by two authors with different permissions, When the slides tab opens in Japanese, Then both titles stay original and only eligible cards are marked after one lookup', async () => {
+  test('F50-AC142 F50-AC273 F50-AC144 F50-AC292: Given talks by two authors with different permissions, When the slides tab opens in Japanese, Then both titles stay original and only eligible cards are marked after one lookup', async () => {
     await seedEvents()
     await setTranslationAllowed(db, OWNER_ID, false, 1)
     const counted = countTranslations()
@@ -626,14 +624,14 @@ describe("a community's page", () => {
         new Request(TEST_ORIGIN + '/@kanagawapm/slides?lang=ja'),
         counted.env,
       )
-      expect(
-        counted.log.filter(({ sql }) => sql.includes('translation_opt_outs')),
-      ).toHaveLength(1)
+      expect(permissionLookups(counted.log)).toHaveLength(1)
     } finally {
       counted.restore()
     }
     expect(response.status).toBe(200)
-    const page = parseDocument(await response.text()).children
+    const html = await response.text()
+    expect(html).not.toContain('data-translation-hold')
+    const page = parseDocument(html).children
     const cards = DomUtils.findAll(
       (el) => el.attribs.class === 'timeline-card-body',
       page,
@@ -641,7 +639,9 @@ describe("a community's page", () => {
     expect(cards).toHaveLength(9)
     for (const [i, card] of cards.entries()) {
       const title = i === 0 ? 'Two' : `One ${8 - i}`
-      const link = DomUtils.getElementsByTagName('a', card)[0]!
+      const link = DomUtils.getElementsByTagName('a', card).find(
+        ({ attribs }) => attribs.class?.split(' ').includes('slide'),
+      )!
       expect([DomUtils.textContent(link), link.attribs['aria-label']]).toEqual([
         title,
         title,
@@ -654,19 +654,10 @@ describe("a community's page", () => {
           ? {
               'data-translation-handle': 'bob',
               'data-translation-slug': 'two',
-              'data-translation-hold': '',
             }
           : {},
       )
     }
-    const notices = DomUtils.findAll(
-      (el) => 'data-viewer-translation' in el.attribs,
-      page,
-    )
-    expect(notices).toHaveLength(1)
-    expect(DomUtils.nextElementSibling(notices[0])?.attribs).toHaveProperty(
-      'data-list-panel',
-    )
   })
 
   test('F30-AC21 F30-AC98: Given talks, When the slides tab opens, Then every public talk comes once, newest first, each a cover with who spoke', async () => {

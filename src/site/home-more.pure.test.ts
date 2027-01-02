@@ -5,7 +5,7 @@ import {
   HOME_MORE_STEP,
   takeShown,
 } from './home-more'
-import { HOME_MORE_LIMIT, parseDeckPage } from './home-more-query'
+import { HOME_MORE_LIMIT, parseDeckPage, titlesLang } from './home-more-query'
 
 const query = (search: string) =>
   Object.fromEntries(new URLSearchParams(search))
@@ -100,3 +100,18 @@ describe('the sort keys of a card', () => {
     ).toEqual({ at: 1700000000, handle: 'alice', slug: 'talk' })
   })
 })
+
+test.each([
+  [{ titles: 'en' }, 'en'],
+  [{ titles: 'ja', lang: 'en' }, 'ja'],
+  [{ lang: 'en' }, null],
+  [{ titles: '' }, null],
+  [{ titles: 'EN' }, null],
+  [{ titles: 'fr' }, null],
+  [{ titles: 'en,ja' }, null],
+])(
+  'F53-AC18: Given the query %o, When more slides are asked for, Then the language of their titles is %s, and nothing else in it is taken for one',
+  (query, lang) => {
+    expect(titlesLang(query)).toBe(lang)
+  },
+)

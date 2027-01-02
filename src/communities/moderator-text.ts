@@ -9,6 +9,10 @@ const MODERATOR_NOTICES = [
 ] as const
 export type ModeratorNotice = (typeof MODERATOR_NOTICES)[number]
 
+/** Whether a notice tells of something that was done. */
+export const isDone = (notice: ModeratorNotice | undefined) =>
+  notice === 'moderator-added' || notice === 'moderator-removed'
+
 /** What became of an appointment, as an address or an answer names it. */
 export const moderatorNoticeOf = (value: unknown) =>
   MODERATOR_NOTICES.find((notice) => notice === value)
@@ -29,8 +33,7 @@ export const moderatorText = messages({
       'モデレーターは、このコミュニティの回で外部スライドの追加・編集・取り外しができます。',
     handle: '任命するアカウントのハンドル',
     appoint: '任命する',
-    roster: '任命中のモデレーター',
-    empty: 'まだ任命されていません。',
+    none: 'まだいません',
     remove: '解除する',
     confirm: '任命を解除する',
     removeNote: (handle: string) =>
@@ -51,8 +54,7 @@ export const moderatorText = messages({
       'Moderators can add, edit, and remove external slides for this community’s gatherings.',
     handle: 'Account handle',
     appoint: 'Appoint moderator',
-    roster: 'Current moderators',
-    empty: 'No moderators yet.',
+    none: 'None yet',
     remove: 'Remove',
     confirm: 'Remove moderator',
     removeNote: (handle: string) =>

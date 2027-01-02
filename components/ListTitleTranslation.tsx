@@ -2,13 +2,12 @@
 
 import { Button } from './ui/button'
 import { createSignal, onCleanup, onMount } from '@barefootjs/client'
-import { LIST_PANEL, OPEN_PANEL } from '../src/share/list-title-translation'
 import { watchListTitleTranslation } from '../src/share/list-title-translation-client'
 import { createTranslationChoice } from '../src/share/translation-choice-client'
 import { TRANSLATION_ORIGINAL_EVENT } from '../src/share/viewer-translation-events'
 
+/** The same for the lists under the slides, with a line over them (F50-AC305). */
 export function ListTitleTranslation(props: {
-  viewer?: boolean
   target: 'ja' | 'en'
   maxSentences: number
   maxSentenceChars: number
@@ -19,34 +18,14 @@ export function ListTitleTranslation(props: {
   let choice: ReturnType<typeof createTranslationChoice> | undefined
   let stop: (() => void) | undefined
 
-  function currentList() {
-    if (props.viewer) return root?.closest('.viewer')
-    const next = root?.nextElementSibling
-    return next?.matches(LIST_PANEL)
-      ? root?.parentElement?.querySelector(OPEN_PANEL)
-      : next
-  }
-
   onMount(() => {
-    const grid = currentList()
-    if (!grid) return
-    const timeline = grid.matches(LIST_PANEL)
-    if (
-      !props.viewer &&
-      !timeline &&
-      !grid.matches('.deck-grid, .citation-list') &&
-      !grid.querySelector('.deck-card a.card-cover.compact-slide')
-    )
-      return
-    const notice = props.viewer ? root?.firstElementChild : null
-    if (props.viewer && !notice) return
+    const page = root?.closest('.viewer')
+    const notice = root?.firstElementChild
+    if (!page || !notice) return
     choice = createTranslationChoice()
-    stop = watchListTitleTranslation(grid, {
-      mode: notice
-        ? { kind: 'viewer', notice }
-        : timeline
-          ? 'timeline'
-          : 'list',
+    stop = watchListTitleTranslation(page, {
+      page,
+      mode: { kind: 'viewer', notice },
       choice,
       onShown: setShown,
       target: props.target,
@@ -65,8 +44,7 @@ export function ListTitleTranslation(props: {
     <div
       role="status"
       aria-live="polite"
-      hidden={props.viewer}
-      data-viewer-translation={props.viewer ? undefined : ''}
+      hidden
       ref={(element: HTMLElement) => {
         root = element
       }}
@@ -94,13 +72,13 @@ export function ListTitleTranslation(props: {
           variant="outline"
           disabled={!shown()}
           onClick={() => {
-            const list = currentList()
-            const selector = props.viewer
-              ? '[data-reader-lists] .deck-card a.card-title'
-              : '.deck-card a.card-title, .deck-card a.card-cover.compact-slide, .timeline-card-body a.card-cover, .citation-row a.citation-title'
-            list?.querySelector<HTMLAnchorElement>(selector)?.focus()
-            if (props.viewer)
-              list?.dispatchEvent(new Event(TRANSLATION_ORIGINAL_EVENT))
+            const page = root?.closest('.viewer')
+            page
+              ?.querySelector<HTMLAnchorElement>(
+                '[data-reader-lists] .citation-row a.slide',
+              )
+              ?.focus()
+            page?.dispatchEvent(new Event(TRANSLATION_ORIGINAL_EVENT))
             choice?.dispatch({ kind: 'original' })
           }}
         >

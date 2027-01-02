@@ -47,18 +47,13 @@ export const homeContent = (lang: Lang, content: HomeContent) => (
     )}
     {content.next && <MorePosters lang={lang} next={content.next} />}
     {content.slides.length > 0 && (
-      <>
-        <HomeSlides
-          lang={lang}
-          first={content.slides}
-          more={content.moreSlides}
-          kept={content.kept ?? undefined}
-          translationCaps={content.translationCaps}
-        />
-        {content.translatedImages && (
-          <TranslatedImages enabled language={lang} />
-        )}
-      </>
+      <HomeSlides
+        lang={lang}
+        first={content.slides}
+        more={content.moreSlides}
+        kept={content.kept ?? undefined}
+        translationCaps={content.translationCaps}
+      />
     )}
     {content.people.length > 0 && (
       <HomePeople
@@ -74,5 +69,6 @@ export const homeContent = (lang: Lang, content: HomeContent) => (
         signedIn={content.signedIn}
       />
     )}
+    {content.translatedImages && <TranslatedImages language={lang} />}
   </>
 )

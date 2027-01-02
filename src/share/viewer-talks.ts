@@ -1,6 +1,7 @@
 import type { DeckSlug } from '../decks/deck-id'
 import { coloursOf, type SlideColours } from '../decks/slide-colours'
-import type { ShownSlide } from '../site/shown-slide'
+import { eventNameOf } from '../links/link-heading'
+import { coverAuthorOf, type ShownSlide, speakerOf } from '../site/shown-slide'
 import type { Handle } from './handle'
 import { sharePath } from './path'
 import type { ViewerCitations } from './viewer-citations'
@@ -16,9 +17,15 @@ export const EVENT_SECTION_FROM = 4
 export type Talk = Readonly<{
   deckId: string
   handle: Handle
+  authorName: string | null
+  avatarUrl: string | null
   slug: DeckSlug
   title: string | null
   deploymentId: string
+  /** A picture of the author's own for its cover; null for its first page. */
+  coverPath: string | null
+  /** The event that its page names: every talk has one. */
+  firstEventId: number | null
   /** What its author chose, if anything. */
   colours: SlideColours | null
 }>
@@ -96,14 +103,21 @@ export function toViewerTalks(
 ): ViewerTalks {
   const shown = new Set(
     [...citations.cites.shown, ...citations.citedBy.shown].map(
-      (card) => card.href,
+      (card) => card.slide.href,
     ),
   )
   const sections = planTalkSections(read, shown)
   const slide = (talk: Talk): ShownSlide => ({
     title: talk.title ?? talk.slug,
+    speaker: speakerOf(talk),
+    author: coverAuthorOf(talk.authorName || talk.handle, talk.avatarUrl),
+    event:
+      read && read.event.id === talk.firstEventId
+        ? eventNameOf(read.event)
+        : '',
     href: sharePath(talk.handle, talk.slug),
     cover: { kind: 'deployment', id: talk.deploymentId },
+    ownCover: talk.coverPath !== null,
     colours: talk.colours ?? coloursOf(talk.deckId),
   })
   return {

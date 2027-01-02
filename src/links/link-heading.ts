@@ -50,11 +50,16 @@ const SERVICE_NAMES: Readonly<Record<Exclude<EventService, 'web'>, string>> = {
 export const siteNameOf = (link: Pick<NamedEvent, 'service' | 'host'>) =>
   link.service === 'web' ? link.host : SERVICE_NAMES[link.service]
 
+/** What the page of a slide calls an event, under the name of who spoke (F24-AC57). */
+export const eventNameOf = (
+  event: Pick<NamedEvent, 'service' | 'host' | 'name' | 'firstTitle'>,
+): string => event.name ?? event.firstTitle ?? siteNameOf(event)
+
 /**
  * The heading of the page of links of an address: the name kept for it, or
  * the first title saved on a public slide, or the site and the address
- * ("connpass https://connpass.com/event/410635/"). The same in every
- * language.
+ * ("connpass https://connpass.com/event/410635/"). A reader of another
+ * language may be shown it written otherwise (F50-AC306).
  */
 export const headingOf = (
   link: Pick<NamedEvent, 'service' | 'host' | 'url' | 'name' | 'firstTitle'>,

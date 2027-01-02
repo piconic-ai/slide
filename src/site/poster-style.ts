@@ -1,27 +1,16 @@
 import { html, raw } from 'hono/html'
 import { SLIDE_COLOURS } from '../decks/slide-colours'
-import { inkOn, slideColours, stageColors } from './design-tokens'
+import { slideColours } from './design-tokens'
 import { NAME_SPACING } from './name-width'
-import { POSTER_SIZES } from './poster-shape'
+import { POSTER_SIZES, SLIDE_ROW } from './poster-shape'
 
-/**
- * One of the discs, what is written on it, and the ground for black words that
- * begin on it and go on beside it: none, unless the disc is dark.
- */
-const disc = (whose: 'author' | 'reader', colour: string) => {
-  const ink = inkOn(colour)
-  const ground = ink === stageColors.stage ? 'transparent' : 'var(--background)'
-  return `--slide-${whose}:${colour};--slide-${whose}-ink:${ink};--slide-${whose}-ground:${ground}`
-}
-
-const colours = SLIDE_COLOURS.map((name) => {
-  const [author, reader] = slideColours[name]
-  return `[data-colours='${name}']{${disc('author', author)};${disc('reader', reader)}}`
-}).join('')
+const colours = SLIDE_COLOURS.map(
+  (name) => `[data-colours='${name}']{--slide-colour:${slideColours[name]}}`,
+).join('')
 
 const sizes = POSTER_SIZES.map(
-  ({ wide, middle, half, narrow }, n) =>
-    `[data-size='${n}']{--wide:${wide};--middle:${middle};--half:${half};--narrow:${narrow}}`,
+  ({ wide, middle, half }, n) =>
+    `[data-size='${n}']{--wide:${wide};--middle:${middle};--half:${half}}`,
 ).join('')
 
 const digits = ['tens', 'ones', 'tenths', 'hundredths']
@@ -41,10 +30,9 @@ export const posterStyle = html`<style>
   ${raw(colours + sizes + digits)}
   /*
    * A slide has right angles and a thin edge laid inside it. Two discs look out
-   * from behind its corners while it is touched; it never grows or moves.
+   * from behind its corners while it is looked at; it never grows or moves.
    */
   .slide {
-    --disc: clamp(7px, 0.9vw, 14px);
     position: relative;
     display: block;
     isolation: isolate;
@@ -56,30 +44,51 @@ export const posterStyle = html`<style>
     content: '';
     position: absolute;
     z-index: -1;
-    width: calc(2 * var(--disc));
-    height: calc(2 * var(--disc));
+    /* As large beside every cover: its radius is 16% of the width. */
+    width: 32%;
+    aspect-ratio: 1;
     border-radius: 50%;
+    background: var(--slide-colour);
     scale: 0;
     /* They reach over the covers beside it, which are pressed through them. */
     pointer-events: none;
   }
   .slide::before {
-    left: calc(-1 * var(--disc));
-    top: calc(-1 * var(--disc));
-    background: var(--slide-author);
+    left: 0;
+    top: 0;
+    translate: -50% -50%;
   }
   .slide::after {
-    right: calc(-1 * var(--disc));
-    bottom: calc(-1 * var(--disc));
-    background: var(--slide-reader);
+    right: 0;
+    bottom: 0;
+    translate: 50% 50%;
   }
-  /* Above the covers after it as well as those before it. */
-  .slide:focus-visible {
+  /* Above the covers after it as well as those before it. Where nothing hovers, it is
+     the one that is looked at (src/site/looked-slide-client.ts). */
+  .slide:is(:focus-visible, [data-looked]) {
     z-index: 1;
   }
-  .slide:focus-visible::before,
-  .slide:focus-visible::after {
+  .slide:is(:focus-visible, [data-looked])::before,
+  .slide:is(:focus-visible, [data-looked])::after {
     scale: 1;
+  }
+  /* With a keyboard it is the one that has the focus, and no other. */
+  :root:has(.slide:focus-visible)
+    .slide[data-looked]:not(:focus-visible)::before,
+  :root:has(.slide:focus-visible)
+    .slide[data-looked]:not(:focus-visible)::after {
+    scale: 0;
+  }
+  /* Until the cover is there, the sheet that waits for it stands alone (F03-AC303). */
+  :root[data-covers]
+    .slide:has(
+      > [data-hold-name]:not([data-loaded]) > img[data-cover]:not([hidden])
+    )::before,
+  :root[data-covers]
+    .slide:has(
+      > [data-hold-name]:not([data-loaded]) > img[data-cover]:not([hidden])
+    )::after {
+    scale: 0;
   }
   @media (hover: hover) {
     .slide:hover {
@@ -95,10 +104,18 @@ export const posterStyle = html`<style>
     .slide::after {
       transition: scale 90ms ease-in;
     }
-    .slide:is(:hover, :focus-visible)::before,
-    .slide:is(:hover, :focus-visible)::after {
+    .slide:is(:hover, :focus-visible, [data-looked])::before,
+    .slide:is(:hover, :focus-visible, [data-looked])::after {
       transition: scale var(--pop-time) var(--pop);
     }
+  }
+  /* On its way to its own page (src/site/open-slide-client.ts), which begins as it
+     stands here. The link stays, and with it the focus. */
+  .slide[data-away] > *,
+  .slide[data-away]::before,
+  .slide[data-away]::after,
+  .slide-line:has(+ .slide[data-away] > .cover-author) > .slide-by {
+    visibility: hidden;
   }
   /* The two discs as the mark of a slide, before the words that say who can open
      it (components/SlideState.tsx). */
@@ -119,12 +136,12 @@ export const posterStyle = html`<style>
   .slide-state::before {
     left: 0;
     top: 0.125em;
-    background: var(--slide-author, var(--dash));
+    background: var(--slide-colour, var(--dash));
   }
   .slide-state::after {
     left: 0.7em;
     top: 0.475em;
-    background: var(--slide-reader, var(--dash));
+    background: var(--slide-colour, var(--dash));
   }
   .slide-face {
     position: relative;
@@ -158,6 +175,47 @@ export const posterStyle = html`<style>
   .slide-face > img[hidden] {
     display: none;
   }
+  /*
+   * Whose slide it is: their face, whose middle is the upper left corner of the cover,
+   * as the corners of the slide in the logo are the middles of its discs (F03-AC301).
+   * In a list with faces a cover stands in by half of one, so that the faces begin
+   * where the names over the list do.
+   */
+  .cover-author {
+    --ring: 2.5px;
+    position: absolute;
+    left: 0;
+    top: 0;
+    translate: -50% -50%;
+    box-sizing: border-box;
+    width: clamp(20px, 12px + 10%, 52px);
+    aspect-ratio: 1;
+    container-type: inline-size;
+    border-radius: 50%;
+    outline: var(--ring) solid var(--background);
+    background: var(--secondary);
+    color: var(--foreground);
+  }
+  /* Drawn, not written: the words of the link are the title alone. */
+  .cover-author::before {
+    content: attr(data-initial);
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font: 800 46cqi / 1 var(--font-head);
+  }
+  .cover-author > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+  .cover-author > img[hidden] {
+    display: none;
+  }
   /* Colours to choose from (components/SlideColourChoice.tsx): the page of the
      slide made small, with the discs on two corners of the slide and its height
      as their radius. */
@@ -174,13 +232,13 @@ export const posterStyle = html`<style>
     padding: 0;
     border: 0;
   }
-  .colour-pair {
+  .colour-option {
     position: relative;
     margin: 0;
     cursor: pointer;
   }
   /* The mark itself lies unseen over the whole of its choice. */
-  .colour-pair > input {
+  .colour-option > input {
     position: absolute;
     z-index: 2;
     inset: 0;
@@ -188,7 +246,7 @@ export const posterStyle = html`<style>
     height: 100%;
     opacity: 0;
   }
-  .colour-pair > span {
+  .colour-option > span {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
@@ -221,15 +279,15 @@ export const posterStyle = html`<style>
   .colour-page::before {
     left: -15.88%;
     top: -26.09%;
-    background: var(--slide-author);
+    background: var(--slide-colour);
   }
   .colour-page::after {
     left: 46.13%;
     top: 24.64%;
-    background: var(--slide-reader);
+    background: var(--slide-colour);
   }
   /* The edge of the small page, over its discs. */
-  .colour-pair > span::before {
+  .colour-option > span::before {
     content: '';
     position: absolute;
     z-index: 1;
@@ -249,19 +307,19 @@ export const posterStyle = html`<style>
     overflow-wrap: normal;
   }
   @media (hover: hover) {
-    .colour-pair:hover .colour-name {
+    .colour-option:hover .colour-name {
       background: var(--secondary);
     }
   }
-  .colour-pair > :checked + span > .colour-name {
+  .colour-option > :checked + span > .colour-name {
     background: var(--foreground);
     color: var(--background);
   }
-  .colour-pair > :checked + span > .colour-page {
+  .colour-option > :checked + span > .colour-page {
     outline: 3.5px solid var(--foreground);
     outline-offset: 3px;
   }
-  .colour-pair > :focus-visible + span > .colour-page {
+  .colour-option > :focus-visible + span > .colour-page {
     outline: 4px solid var(--ring);
     outline-offset: 3px;
   }
@@ -352,6 +410,11 @@ export const posterStyle = html`<style>
     margin: 0;
     container-type: inline-size;
   }
+  /* Over the disc of the first cover under it. */
+  :is(.poster, .gathering) > .poster-name {
+    position: relative;
+    z-index: 2;
+  }
   /*
    * The name of a poster leads to its page, whose heading is the same name.
    * As wide as the covers under it, by the width of the name in ems. Set the
@@ -393,6 +456,40 @@ export const posterStyle = html`<style>
       --most: 110px;
     }
   }
+  /* Half a face, by the width of the cover and of the face beside it. */
+  :is(.poster-slides, .slide-list):has(.cover-author) > li {
+    --face-out: clamp(10px, (6px + 5%) / 1.05, 26px);
+    padding-left: var(--face-out);
+  }
+  .poster-slides:has(.cover-author) > li {
+    padding-top: var(--face-out);
+  }
+  /*
+   * The covers of two posters side by side begin at one height (F44-AC40), though
+   * covers of different sizes have different faces over them. The room over the first
+   * ones and half a face make 22px, which no face in half of the page needs more than:
+   * here it is worked out from the width of all the covers of a row.
+   */
+  @media (min-width: 761px) {
+    :is(.poster:not(:first-child), .posters-even > .poster) > .poster-slides {
+      padding-top: 22px;
+    }
+    :is(.poster:not(:first-child), .posters-even > .poster)
+      > .poster-slides:has(.cover-author) {
+      padding-top: calc(
+        22px -
+          clamp(
+            10px,
+            (6px + (5% - 0.3px * (var(--half) - 1)) / var(--half)) / 1.05,
+            22px
+          )
+      );
+    }
+  }
+  /* Who spoke is written beside the face in the row of a phone alone. */
+  .cover-name {
+    display: none;
+  }
   .poster-slides {
     display: grid;
     grid-template-columns: repeat(var(--half), minmax(0, 1fr));
@@ -418,13 +515,73 @@ export const posterStyle = html`<style>
       grid-row: auto;
       grid-template-rows: none;
     }
-    .posters > .poster > .poster-slides {
-      grid-template-columns: repeat(var(--narrow), minmax(0, 1fr));
+    /*
+     * The slides of a list stand in one row, which alone moves sideways, a slide at a
+     * time (F44-AC60). It reaches from one edge of the screen to the other, and as
+     * far over and under the covers as their discs do: what can be pressed there has
+     * to lie over it. Without touches of its own it would let them through, and
+     * Safari on a phone would not move it.
+     */
+    ul.slide-row {
+      --beside: 18px;
+      --discs: 70px;
+      /* Over the names too, which take a part of that room. */
+      --over: calc(var(--discs) - 26px);
+      display: flex;
+      /* A name of several lines goes upwards here too. */
+      align-items: end;
+      gap: 16px;
+      margin: calc(-1 * var(--over)) calc(-1 * var(--beside))
+        calc(-1 * var(--discs));
+      padding: var(--over) var(--beside) var(--discs);
+      overflow: auto hidden;
+      overscroll-behavior-x: contain;
+      scroll-padding-inline: var(--beside);
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
     }
-  }
-  @media (max-width: 379px) {
-    .posters > .poster > .poster-slides:not([data-size='0'], [data-size='1']) {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+    .slide-row > li {
+      flex: none;
+      box-sizing: border-box;
+      width: min(100% - ${SLIDE_ROW.next}px, ${SLIDE_ROW.most}px);
+      scroll-snap-align: start;
+    }
+    /* It ends where the names do, whether or not its disc reaches on. */
+    .slide-row > :last-child {
+      scroll-snap-align: end;
+    }
+    ul.slide-row:not(:has(.cover-author)) {
+      --over: var(--discs);
+    }
+    /* The face is as large as on the page of the slide. */
+    .cover-author {
+      --ring: 3.5px;
+      width: 52px;
+    }
+    :is(.poster-slides, .slide-list):has(.cover-author) > li {
+      --face-out: 26px;
+    }
+    .poster-slides:has(.cover-author) > li {
+      padding-top: 0;
+    }
+    /* The name has a row of its own over the cover, and is pressed as the cover is. */
+    .poster-slides .slide {
+      display: grid;
+      grid-template: auto auto / minmax(0, 1fr);
+    }
+    .poster-slides .slide > .cover-name {
+      display: block;
+      grid-row: 1;
+      box-sizing: border-box;
+      min-height: 26px;
+      padding: 0 0 4px 35px;
+      font: 700 var(--text-label) / 1.3 var(--font-head);
+      overflow-wrap: anywhere;
+    }
+    .poster-slides .slide > :not(.cover-name),
+    .poster-slides .slide::before,
+    .poster-slides .slide::after {
+      grid-row: 2;
     }
   }
 </style>`

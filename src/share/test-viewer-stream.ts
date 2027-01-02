@@ -1,5 +1,8 @@
+import { eq } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/d1'
 import type { BrowserContext, Page } from 'playwright'
 import { expect, test } from 'vitest'
+import { decks, deployments } from '../db/schema'
 import { TEST_ORIGIN } from '../publication/test-support'
 import { getPlatformProxy } from '../test-platform'
 import {
@@ -7,6 +10,42 @@ import {
   modelStream,
   readModelInput,
 } from '../translations/test-model'
+
+/** What translates the slides, in the row of their pages. */
+export const translationMark = (page: Page) => {
+  const root = page.locator('[data-translation-mark]')
+  return {
+    root,
+    button: root.locator('button'),
+    status: root.locator('[role="status"]'),
+  }
+}
+
+const NOTICES = {
+  'Automatic translation': 'Auto-translated from Japanese',
+  自動翻訳: '英語から自動翻訳',
+}
+
+/** The mark is there, on while the slides are translated, off while they are in their own words. */
+export async function expectMark(
+  page: Page,
+  state: 'on' | 'off',
+  name: keyof typeof NOTICES = 'Automatic translation',
+) {
+  const { button, status } = translationMark(page)
+  await expect
+    .poll(async () => [
+      await button.isVisible(),
+      await button.getAttribute('aria-label'),
+      await button.getAttribute('aria-pressed'),
+      await status.textContent(),
+    ])
+    .toEqual(
+      state === 'on'
+        ? [true, name, 'true', NOTICES[name]]
+        : [true, name, 'false', ''],
+    )
+}
 
 const title = '海辺の散歩'
 const first = ['朝の浜辺', '白い貝殻']
@@ -103,23 +142,30 @@ function watchFrames() {
   }
   function parentFrame() {
     const deck = document.querySelector('iframe#deck')
-    const nav = document.querySelector('.viewer-nav')
-    const row = document.querySelector(
-      '[data-viewer-translation] .viewer-notice',
+    // Whole once the script has found that this browser has a full screen.
+    const nav = document.querySelector(
+      '.viewer-nav:not(:has(.viewer-fullscreen-trigger[hidden]))',
     )
+    const mark = document.querySelector('[data-translation-mark]')
+    const title = document.querySelector('.viewer-title')
+    const stage = document.querySelector('.stage')
     if (deck) record(deck)
-    if (!deck || !nav || !row || getComputedStyle(row).display !== 'flex') {
+    if (
+      !deck ||
+      !nav ||
+      !mark ||
+      !title ||
+      !stage ||
+      !mark.getClientRects().length
+    ) {
       if (layouts.length) defects.push('Missing viewer layout')
       return
     }
-    const button = row.querySelector('button')
+    const button = mark.querySelector('button')
     layouts.push({
-      boxes: [deck, nav, row].map(box),
+      boxes: [deck, nav, mark, title, stage].map(box),
       path: location.pathname,
-      label:
-        getComputedStyle(row).visibility === 'visible'
-          ? (row.querySelector('span')?.textContent ?? '')
-          : '',
+      label: mark.querySelector('[role="status"]')?.textContent ?? '',
       button:
         !!button?.getClientRects().length &&
         getComputedStyle(button).visibility === 'visible',
@@ -168,15 +214,18 @@ function checkFrames({ defects, paint }: Samples) {
 
 type Watch = (body: Element, original: string) => void
 
-async function readPages(page: Page, watchOriginal: Watch) {
+async function readPages(
+  page: Page,
+  watchOriginal: Watch,
+  version: string | undefined,
+) {
   const gates = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
   const streams: unknown[] = []
   const legacy: unknown[] = []
   const path = '/@owner/stream-turn'
   const frame = page.frameLocator('iframe#deck')
   const body = frame.locator('body')
-  const row = page.locator('[data-viewer-translation] .viewer-notice')
-  const button = row.getByRole('button', { name: 'Show original', exact: true })
+  const { root, button, status } = translationMark(page)
   const sequence: string[][] = []
   const observed = () =>
     body.evaluate(() =>
@@ -188,12 +237,16 @@ async function readPages(page: Page, watchOriginal: Watch) {
     sequence.push(pair)
     await expect.poll(observed).toEqual(sequence)
   }
-  async function line(at: string, label: string) {
-    await row.getByText(label, { exact: true }).waitFor()
-    await button.waitFor({ state: label === waiting ? 'hidden' : 'visible' })
+  async function checkMark(at: string, label: string) {
+    await button.waitFor()
+    await expect.poll(() => status.textContent()).toBe(label)
+    expect(await button.getAttribute('aria-pressed')).toBe('true')
+    expect(await root.getAttribute('data-waiting')).toBe(
+      label === waiting ? '' : null,
+    )
     await expect
       .poll(() => page.evaluate(() => window.streamSamples.layouts.at(-1)))
-      .toMatchObject({ path: at, label, button: label !== waiting })
+      .toMatchObject({ path: at, label, button: true })
   }
 
   await page.addInitScript(watchFrames)
@@ -221,13 +274,13 @@ async function readPages(page: Page, watchOriginal: Watch) {
       .toBeGreaterThan(0)
     gates[0].resolve()
     await observe(first.map(translated))
-    await line(path, notice)
+    await checkMark(path, notice)
 
     await body.evaluate(watchOriginal, second.join(''))
     await frame.locator('section[id="1"] span').first().click()
     await observe(second)
     await expect.poll(() => streams.length).toBe(2)
-    await line(path + '/2', waiting)
+    await checkMark(path + '/2', waiting)
     const count = () => body.evaluate(() => window.streamSamples.pairs.length)
     const before = await count()
     await expect.poll(count).toBeGreaterThan(before)
@@ -237,11 +290,11 @@ async function readPages(page: Page, watchOriginal: Watch) {
     ).toContain(second.join(''))
     gates[1].resolve()
     await observe(second.map(translated))
-    await line(path + '/2', notice)
+    await checkMark(path + '/2', notice)
 
     await frame.locator('section[id="2"] span').first().click()
     await observe(first.map(translated))
-    await line(path, notice)
+    await checkMark(path, notice)
     expect(await observed()).toEqual(sequence)
     const parent = await page.evaluate(() => window.streamSamples)
     checkFrames(parent)
@@ -252,12 +305,13 @@ async function readPages(page: Page, watchOriginal: Watch) {
     const baseline = parent.layouts[0].boxes
     for (const { boxes, label, button } of parent.layouts) {
       expect(boxes).toEqual(baseline)
-      if (label === waiting) expect(button).toBe(false)
+      if (label === waiting || label === notice) expect(button).toBe(true)
     }
     expect(legacy).toEqual([{ target: 'en', texts: [title] }])
     expect(streams).toEqual(
       [first, second].map((texts, index) => ({
         target: 'en',
+        version,
         pages: [{ page: index + 1, texts }],
       })),
     )
@@ -279,7 +333,7 @@ export function testViewerStream(
     use: (context: BrowserContext) => Promise<void>,
   ) => Promise<void>,
 ) {
-  test('F50-AC191 F50-AC192 F50-AC193 F50-AC201 F50-AC202: Given a streaming viewer, When opening, turning and returning, Then readable originals change atomically to translations without moving the frame, navigation or notice', async () => {
+  test('F50-AC191 F50-AC192 F50-AC193 F50-AC280 F50-AC281: Given a streaming viewer, When opening, turning and returning, Then readable originals change atomically to translations without moving the frame, navigation or translation mark', async () => {
     const { environment } = await reader(
       'stream-turn',
       title,
@@ -289,9 +343,15 @@ export function testViewerStream(
         '</h1><style>section[id="2"]:not(:target) h1 {display:none}</style>' +
         '<h1 hidden>',
     )
+    const slides = await drizzle(environment.DB)
+      .select({ version: deployments.id })
+      .from(deployments)
+      .innerJoin(decks, eq(decks.id, deployments.deck_id))
+      .where(eq(decks.slug, 'stream-turn'))
+      .get()
     await visit(await streaming(environment), async (context) => {
       await context.clearCookies()
-      await readPages(await context.newPage(), watchOriginal)
+      await readPages(await context.newPage(), watchOriginal, slides?.version)
     })
   }, 30000)
 }

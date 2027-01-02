@@ -4,6 +4,8 @@ import { LinkIcon } from '@/components/LinkIcon'
 import { XPostFrame } from '@/components/XPostFrame'
 import { withoutBfMarks } from '../site/test-bf-marks'
 import { xPostId } from '../share/x-post'
+import { NO_WORDS } from '../translations/shown-words'
+import { linkPageBody } from './link-page'
 
 test.each([
   [
@@ -53,3 +55,48 @@ test.each([
     ).toBe(expected)
   },
 )
+
+test('F50-AC312: Given a reader of English who may add slides for one community, and then for two, When the buttons are drawn, Then only the second time they name the communities, by names that the page can turn to their own', () => {
+  const words = { ...NO_WORDS, name: new Map([['しもきた', 'Shimokita']]) }
+  const community = (id: number, name: string) => ({
+    id,
+    name,
+    meetingUrl: 'https://meetup.example/1',
+    fromGathered: false,
+  })
+  const buttons = (...addTo: ReturnType<typeof community>[]) => {
+    const page = linkPageBody(
+      {
+        words,
+        path: '/link/meetup.example/1',
+        event: {
+          id: null,
+          service: 'web',
+          ref: 'https://meetup.example/1',
+          host: 'meetup.example',
+          url: 'https://meetup.example/1',
+          name: 'Meetup',
+          firstTitle: null,
+        },
+        source: 'https://meetup.example/1',
+        externalTalks: [],
+        talks: [],
+        linkHosts: new Set(),
+        community: null,
+        addTo,
+      },
+      'en',
+    )
+    return [
+      ...String(page).matchAll(
+        /<span(?: data-own-words="([^"]*)")?>(Add[^<]*)</g,
+      ),
+    ].map(([, own, label]) => [label?.trim(), own])
+  }
+  const shimokita = community(1, 'しもきた')
+  expect(buttons(shimokita)).toEqual([['Add a slide', undefined]])
+  expect(buttons(shimokita, community(2, 'Kobe'))).toEqual([
+    ['Add a slide (Shimokita)', 'Add a slide (しもきた)'],
+    ['Add a slide (Kobe)', undefined],
+  ])
+})

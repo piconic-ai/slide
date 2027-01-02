@@ -11,8 +11,8 @@ interface SlideColourChoiceProps {
   /** Where the choice is saved, by a script or by the form itself. */
   action: string
   legend: string
-  /** Every pair, by its name in the language of the page. */
-  pairs: readonly Readonly<{ colours: SlideColours; name: string }>[]
+  /** Every colour, by its name in the language of the page. */
+  choices: readonly Readonly<{ colours: SlideColours; name: string }>[]
   chosen: SlideColours
   /** What the slide shows between its discs: its cover, or else its title. */
   title: string
@@ -39,7 +39,7 @@ async function send(action: string, colours: SlideColours) {
 
 /**
  * The colours of a slide to choose from, each shown as the page of this very
- * slide made small (F52-AC13). A choice holds at once, and goes back
+ * slide made small (F52-AC16). A choice holds at once, and goes back
  * when it could not be saved. Without this script the form has a button.
  */
 export function SlideColourChoice(props: SlideColourChoiceProps) {
@@ -67,8 +67,8 @@ export function SlideColourChoice(props: SlideColourChoiceProps) {
     setReady(true)
     // What was pressed while this script was still on its way.
     const pressed = fieldset?.querySelector<HTMLInputElement>(':checked')?.value
-    const pair = props.pairs.find(({ colours }) => colours === pressed)
-    if (pair && pair.colours !== props.chosen) choose(pair.colours)
+    const choice = props.choices.find(({ colours }) => colours === pressed)
+    if (choice && choice.colours !== props.chosen) choose(choice.colours)
   })
   onCleanup(() => window.removeEventListener('pagehide', saving.leave))
   return (
@@ -86,18 +86,18 @@ export function SlideColourChoice(props: SlideColourChoiceProps) {
         }}
       >
         <legend className="visually-hidden">{props.legend}</legend>
-        {props.pairs.map((pair) => (
+        {props.choices.map((choice) => (
           <RadioGroupItem
-            key={pair.colours}
-            className="colour-pair"
+            key={choice.colours}
+            className="colour-option"
             name="colours"
-            value={pair.colours}
-            checked={chosen() === pair.colours}
-            onChange={() => choose(pair.colours)}
+            value={choice.colours}
+            checked={chosen() === choice.colours}
+            onChange={() => choose(choice.colours)}
           >
             <span
               className="colour-page"
-              data-colours={pair.colours}
+              data-colours={choice.colours}
               aria-hidden="true"
             >
               <span className="slide-face">
@@ -113,7 +113,7 @@ export function SlideColourChoice(props: SlideColourChoiceProps) {
                 )}
               </span>
             </span>
-            <span className="colour-name">{pair.name}</span>
+            <span className="colour-name">{choice.name}</span>
           </RadioGroupItem>
         ))}
       </fieldset>

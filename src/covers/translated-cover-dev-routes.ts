@@ -19,7 +19,7 @@ async function localHit(
   if (type !== 'application/json') return null
   const body = await hit.text()
   const memo = readTranslatedImageShotMemo(body, Date.now(), language)
-  if (!memo || memo.kind === 'total') return null
+  if (!memo) return null
   const status = memo.kind === 'unavailable' ? 503 : 200
   return new Response(body, { status, headers: hit.headers })
 }

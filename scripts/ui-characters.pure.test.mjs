@@ -95,6 +95,8 @@ test.each([
   ['src/operator/pages.ts', false],
   ['src/mcp/tools.ts', false],
   ['src/mcp/oauth-consent-pages.tsx', true],
+  ['src/translations/name-prompt.ts', false],
+  ['src/translations/preference-page.tsx', true],
   ['src/articles/editor.css', false],
 ])(
   'Given %s, When asked whether it holds words of a screen, Then %s',

@@ -1,67 +1,73 @@
-import { withoutBfMarks } from '../site/test-bf-marks'
+import { DomUtils, parseDocument } from 'htmlparser2'
 import { expect, test } from 'vitest'
 import { deckSlugSchema } from '../decks/deck-id'
 import { handleSchema } from '../share/handle'
-import { citationCardGrid, toCitationCard } from './cards'
+import { withoutBfMarks } from '../site/test-bf-marks'
+import { citationCards, toCitationCard } from './cards'
 import type { CitedDeck } from './store'
 
 const deck: CitedDeck = {
+  deckId: 'reply',
   handle: handleSchema.parse('reader'),
+  authorName: 'みお',
+  avatarUrl: '/avatars/2?v=g',
   slug: deckSlugSchema.parse('reply'),
   title: 'Reply',
   deploymentId: '11111111-1111-4111-8111-111111111111',
   coverPath: null,
+  firstEventId: null,
+  colours: 'matcha',
   at: 1_800_000_000,
 }
-const base = new URL('https://content.example')
 
-test('Given a deck that names no cover, When its card is made, Then the cover is the one the service takes and the links lead to the deck and its author', () => {
-  expect(toCitationCard(deck, base)).toEqual({
-    name: 'Reply',
-    href: '/@reader/reply',
-    handle: 'reader',
-    authorHref: '/@reader',
+test('F03-AC302, F24-AC56: Given a deck that two others cite, When its card is made, Then it is the slide that any other list has, with the day and the number', () => {
+  const card = toCitationCard(deck, new Map([['reader/reply', 2]]))
+  expect(card).toMatchObject({
+    slide: {
+      title: 'Reply',
+      href: '/@reader/reply',
+      author: { initial: 'み', avatarUrl: '/avatars/2?v=g' },
+      under: { name: 'みお', href: '/@reader' },
+      cover: { kind: 'deployment', id: deck.deploymentId },
+      colours: 'matcha',
+    },
     publishedAt: 1_800_000_000,
-    coverUrl: '/covers/11111111-1111-4111-8111-111111111111.jpg',
-    citedBy: 0,
+    citedBy: 2,
   })
 })
 
-test('Given a deck that names a cover with spaces, When its card is made, Then the cover is that file on the version’s origin', () => {
-  expect(
-    toCitationCard({ ...deck, coverPath: 'img/og 1.png' }, base).coverUrl,
-  ).toBe(
-    'https://d-11111111-1111-4111-8111-111111111111.content.example/img/og%201.png',
-  )
+test('Given no title and no name, When the card is made, Then it goes by its URL name and its author by their handle', () => {
+  const { slide } = toCitationCard({ ...deck, title: null, authorName: null })
+  expect(slide.title).toBe('reply')
+  expect(slide.under?.name).toBe('@reader')
+  expect(toCitationCard(deck).citedBy).toBe(0)
 })
 
-test('Given no title and no content origin, When the card is made, Then it is named by the URL name and shows no image', () => {
-  const card = toCitationCard({ ...deck, title: null }, null)
-
-  expect(card.name).toBe('reply')
-  expect(card.coverUrl).toBeNull()
+test('Given no cards, When the list is drawn, Then it is an empty list', async () => {
+  expect(String(await citationCards([], 'ja', 'x'))).not.toContain('<li')
 })
 
-test('Given no cards, When the grid is drawn, Then it is an empty list', async () => {
-  expect(String(await citationCardGrid([], 'ja', 'x'))).not.toContain('<li')
-})
+test('F03-AC302, F24-AC34: Given cards, When the list is drawn in each language, Then the author stands over each cover, and its title and the day in that language under it', async () => {
+  const cards = [toCitationCard(deck)]
+  const ja = withoutBfMarks(String(await citationCards(cards, 'ja', 'cites')))
+  const en = withoutBfMarks(String(await citationCards(cards, 'en', 'cites')))
 
-test('Given cards, When the grid is drawn in each language, Then every card links to its deck, names its author and writes the day in that language', async () => {
-  const cards = [toCitationCard(deck, base)]
-
-  const ja = String(await citationCardGrid(cards, 'ja', 'cites'))
-  const en = String(await citationCardGrid(cards, 'en', 'cites'))
-
+  const { children } = parseDocument(ja)
+  const [card] = DomUtils.findAll(({ name }) => name === 'li', children)
+  const links = DomUtils.findAll(({ name }) => name === 'a', card!.children)
+  expect(links.map(({ attribs }) => [attribs.class, attribs.href])).toEqual([
+    ['slide-by', '/@reader'],
+    ['card-cover compact-slide slide', '/@reader/reply'],
+    ['citation-title', '/@reader/reply'],
+  ])
+  expect(links.map((link) => DomUtils.textContent(link))).toEqual([
+    'みお',
+    'Reply',
+    'Reply',
+  ])
   expect(ja).toContain('aria-labelledby="cites"')
-  expect(ja).toContain('class="deck-grid"')
-  expect(String(await citationCardGrid(cards, 'ja', 'cites', 4))).toContain(
-    'class="deck-grid deck-grid-4"',
-  )
-  expect(withoutBfMarks(ja)).toContain(
-    '<a class="card-title" href="/@reader/reply">',
-  )
-  expect(ja).toContain('<a href="/@reader">@reader</a>')
   expect(ja).toContain('datetime="2027-01-15T08:00:00.000Z"')
   expect(ja).toContain('2027年1月15日')
+  expect(ja).not.toContain('card-cited')
   expect(en).toContain('Jan 15, 2027')
 })

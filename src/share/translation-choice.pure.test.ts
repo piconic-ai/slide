@@ -14,20 +14,26 @@ it('F50-AC86: Given a new viewer When reading the initial choice Then no transla
 
 type Kind = TranslationChoice['kind']
 
-it.each<[Kind, TranslationChoiceEvent['kind'], Kind]>([
-  ['auto-unseen', 'shown', 'auto-seen'],
-  ['auto-unseen', 'original', 'original'],
-  ['auto-seen', 'shown', 'auto-seen'],
-  ['auto-seen', 'original', 'original'],
-  ['original', 'shown', 'original'],
-  ['original', 'original', 'original'],
-])(
-  'F50-AC86: Given %s When receiving %s Then the choice is %s',
-  (kind, event, expected) => {
-    const choice = { kind }
+const unseen = { kind: 'auto-unseen' } as const
+const seen = { kind: 'auto-seen' } as const
+const original = (wasSeen: boolean) => ({ kind: 'original', wasSeen }) as const
+
+it.each<[TranslationChoice, TranslationChoiceEvent['kind'], TranslationChoice]>(
+  [
+    [unseen, 'shown', seen],
+    [unseen, 'original', original(false)],
+    [seen, 'shown', seen],
+    [seen, 'original', original(true)],
+    [original(true), 'shown', original(true)],
+    [original(true), 'original', original(true)],
+    [original(false), 'original', original(false)],
+  ],
+)(
+  'F50-AC86: Given %j When receiving %s Then the choice is %j',
+  (choice, event, expected) => {
     const next = nextTranslationChoice(choice, { kind: event })
-    expect(next).toEqual({ kind: expected })
-    if (expected === kind) expect(next).toBe(choice)
+    expect(next).toEqual(expected)
+    if (expected.kind === choice.kind) expect(next).toBe(choice)
   },
 )
 

@@ -8,6 +8,7 @@ import {
   viewerSameCommunityFrame,
   viewerSameEventFrame,
 } from './viewer-recommendations-frame'
+import { listedDeck } from '../site/listed-slide'
 import {
   NO_TALKS,
   planTalkSections,
@@ -18,10 +19,15 @@ import {
 
 const talk = (slug: string, handle = 'owner'): Talk => ({
   deckId: slug,
+  authorName: null,
+  avatarUrl: `/avatars/${handle}`,
   handle: handleSchema.parse(handle),
   slug: deckSlugSchema.parse(slug),
   title: slug,
   deploymentId: `d-${slug}`,
+  coverPath: null,
+  // The event of these tests.
+  firstEventId: 5,
   colours: null,
 })
 const talks = (prefix: string, count: number) =>
@@ -218,21 +224,19 @@ describe('the sections', () => {
     expect(drawn).not.toContain('<b>')
   })
 
-  test('F24-AC46, F52-AC3: Given cards on the citations, When the sections are made, Then those slides are not among them, and the others have their covers and colours', () => {
+  test('F24-AC46, F52-AC3, F50-AC249: Given cards on the citations, When the sections are made, Then those slides are not among them, and the others have their covers and colours', () => {
     const view = toViewerTalks(
-      read([talk('e0'), { ...talk('e1'), colours: 'matcha' }], talks('o', 1)),
+      read(
+        [
+          talk('e0'),
+          { ...talk('e1'), colours: 'matcha', coverPath: 'cover.png' },
+        ],
+        talks('o', 1),
+      ),
       {
         cites: {
           shown: [
-            {
-              name: 'o0',
-              href: '/@owner/o0',
-              handle: 'owner',
-              authorHref: '/@owner',
-              publishedAt: 1,
-              coverUrl: null,
-              citedBy: 0,
-            },
+            { slide: listedDeck(talk('o0')), publishedAt: 1, citedBy: 0 },
           ],
           more: 0,
         },
@@ -241,15 +245,23 @@ describe('the sections', () => {
     )
     expect(view.sameCommunity).toEqual([
       {
+        speaker: '@owner',
+        event: 'Kanagawa.pm #3',
+        author: { initial: 'O', avatarUrl: '/avatars/owner' },
         title: 'e0',
         href: '/@owner/e0',
         cover: { kind: 'deployment', id: 'd-e0' },
+        ownCover: false,
         colours: coloursOf('e0'),
       },
       {
+        speaker: '@owner',
+        event: 'Kanagawa.pm #3',
+        author: { initial: 'O', avatarUrl: '/avatars/owner' },
         title: 'e1',
         href: '/@owner/e1',
         cover: { kind: 'deployment', id: 'd-e1' },
+        ownCover: true,
         colours: 'matcha',
       },
     ])

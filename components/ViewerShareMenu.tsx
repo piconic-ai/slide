@@ -3,6 +3,7 @@
 import { createSignal, onMount, onCleanup } from '@barefootjs/client'
 import { watchSharePage } from '../src/share/viewer-share-page-client'
 import { postPrefixes, postUrl } from '../src/share/share-links'
+import { SHARE_MARK } from '../src/share/slide-marks'
 import {
   viewerClipboard,
   type ShareField,
@@ -64,7 +65,7 @@ export function ViewerShareMenu(props: ViewerShareMenuProps) {
     >
       <summary className="button-primary share-trigger">
         <svg className="share-mark" viewBox="0 0 28 28" aria-hidden="true">
-          <path d="M14 17V4M9 8.7l5-5 5 5M8.5 12.5H5v11.5h18v-11.5h-3.5" />
+          <path d={SHARE_MARK} />
         </svg>
         <span>{t.share}</span>
       </summary>

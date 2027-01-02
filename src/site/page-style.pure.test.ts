@@ -65,3 +65,12 @@ test('F46-AC49: Given an external cover, When its image is pending or has failed
     body: expect.stringContaining('visibility: visible;'),
   })
 })
+
+test('F03-AC304: Given a menu that opens where a finger is, When its items are styled, Then the colour of the one that is hovered is for a mouse alone', () => {
+  const hovered = (css: string) =>
+    flatRulesOf(css).filter(({ selectors }) => /menu\b.*:hover/.test(selectors))
+  const css = String(pageStyle).replace(/\/\*[\s\S]*?\*\//g, '')
+  const withMouse = /@media \(hover: hover\) \{(?:[^{}]*\{[^{}]*\})*\s*\}/g
+  expect(hovered(css)).not.toEqual([])
+  expect(hovered(css.replace(withMouse, ''))).toEqual([])
+})

@@ -91,23 +91,25 @@ export const profilePage = (
         readProfile(c.env.DB, owner.userId),
         readPictureTime(c.env.DB, owner.userId),
       ])
+      const stored = savedFields(profile)
       return settingsProfileFrame(
         {
-          fields: outcome.fields ?? savedFields(profile),
+          fields: outcome.fields ?? stored,
+          stored,
           problems: outcome.problems ?? [],
           saved: outcome.saved ?? false,
           picture: {
             // The same address as every other place that shows the face.
-            src:
-              profile?.avatarUrl ??
-              facePath(
-                owner.userId,
-                faceSourceOf({
-                  uploadedAt: pictureTime,
-                  useGravatar: true,
-                  gravatarAt: null,
-                }),
-              ),
+            src: profile
+              ? profile.avatarUrl
+              : facePath(
+                  owner.userId,
+                  faceSourceOf({
+                    uploadedAt: pictureTime,
+                    useGravatar: true,
+                    gravatarAt: null,
+                  }),
+                ),
             uploaded: pictureTime !== null,
             result: outcome.picture ?? { kind: 'none' },
           },

@@ -4,6 +4,9 @@ import {
   EDGE_TO_EDGE,
   SLIDE_BY_HEIGHT,
 } from '../site/poster-shape'
+import { SET } from '../site/springs'
+import { CURVE_STEPS } from './slide-curve'
+import { FADE_MS, FIRST_PICTURE, GOING, SLIDES_FIRST } from './slides-first'
 
 /** Not a wide screen (DESIGN.md, "並べ方"). */
 export const NARROW = ['(max-width: 760px)', ...EDGE_TO_EDGE].join(', ')
@@ -32,9 +35,6 @@ const FULL_OF_SLIDES = [
 /** The others, on which there is room to read under the slides. */
 export const ROOM_UNDER_SLIDES = `not (${FULL_OF_SLIDES.map((screens) => `(${screens})`).join(' or ')})`
 
-/** How many floats stand for the reader's disc beside the words. */
-export const CURVE_STEPS = 12
-
 /** How deep each begins, and how wide the disc is there, in parts of its radius. */
 const curveSteps = () =>
   Array.from({ length: CURVE_STEPS }, (_, step) => {
@@ -44,8 +44,8 @@ const curveSteps = () =>
   }).join('\n  ')
 
 /**
- * The page of a slide (F03-AC229 to F03-AC239, F03-AC265 to F03-AC274): src/share/pages.tsx has its
- * parts in the order they are read, and here they are laid out.
+ * The page of a slide (F03-AC229 to F03-AC239, F03-AC269 to F03-AC274, F03-AC281 to F03-AC285, F03-AC293 to F03-AC295):
+ * src/share/pages.tsx has its parts in the order they are read, and here they are laid out.
  *
  * Nothing on the way to the frames of the slides, the last-page card and full
  * screen may make a stacking context or hold what is fixed: those cover the whole
@@ -73,16 +73,19 @@ export const slidePageStyle = html`<style>
   :is(body:has(> main .slide-page), .opening) {
     --page-edge: max(var(--pad), calc(50vw - 2.04 * (100svh - 196px) + 200px));
   }
+  /* On a disc, a blue outline of the focus is not seen: its contrast with the twelve
+     colours is 2.2 at most. That of a black one is 5 and more (F03-AC294). What does
+     not stand on one keeps the blue: the black band over the slides, and what is said
+     after a note was put away, would hide a black one. */
+  body:has(> main .slide-page) > .site-header,
+  .slide-page
+    :is(.viewer-author, .viewer-nav, .sticky-trigger, .note-sheet, .papers) {
+    --ring: var(--foreground);
+  }
   /* The author's disc goes on under the header. */
   :is(body:has(> main .slide-page), .opening) > .site-header {
     padding-inline: var(--page-edge);
     background: none;
-    color: var(--slide-author-ink);
-  }
-  :is(body:has(> main .slide-page), .opening)
-    > .site-header
-    > :is(.account, .language) {
-    color: var(--foreground);
   }
 
   /* The slide is as wide as leaves 140px or more at each side, and room for the
@@ -106,7 +109,7 @@ export const slidePageStyle = html`<style>
   .slide-page > .stage {
     grid-area: slide;
     position: relative;
-    /* The slides end at a whole pixel. In a frame that does not, its black would
+    /* The slides end at a whole pixel. In a frame that does not, its white would
        show at the right edge. */
     width: round(up, 100%, 1px);
   }
@@ -128,13 +131,15 @@ export const slidePageStyle = html`<style>
   .slide-page > .stage > :is(iframe, .deck-cover) {
     max-height: none;
   }
-  /* The slides may end between two pixels, and are drawn up to the one before. So is the
-     black of their frame, or it would be a line under them, as on an iPhone 390px wide. */
+  /* The ground of the slides is white, as in a window of their own: those that say nothing
+     of it have black words, and at first none of them is there yet (F03-AC289). Only full
+     screen has a black one. They may end between two pixels, and are drawn up to the one
+     before. So is that white, or it would be a line under them, as on an iPhone 390px wide. */
   html:not(.reading-fullscreen)
     .slide-page
     > .stage
     > iframe:not(:fullscreen, [data-pseudo-fullscreen]) {
-    background: linear-gradient(var(--stage) 0 0) no-repeat 0 0 / 100%
+    background: linear-gradient(var(--background) 0 0) no-repeat 0 0 / 100%
       round(down, 100%, 1px);
   }
   /* The cover a list was left by, until the slides are there. */
@@ -142,6 +147,30 @@ export const slidePageStyle = html`<style>
     position: absolute;
     inset: 0;
     aspect-ratio: auto;
+  }
+  /* The first page of the slides, until they are there. */
+  .first-picture {
+    display: none;
+  }
+  @media screen {
+    [${FIRST_PICTURE}] .first-picture {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    [${FIRST_PICTURE}='${GOING}'] .first-picture,
+    .opened-cover.${GOING} {
+      opacity: 0;
+      pointer-events: none;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      [${FIRST_PICTURE}='${GOING}'] .first-picture,
+      .opened-cover.${GOING} {
+        transition: opacity ${FADE_MS}ms ease-out;
+      }
+    }
   }
   /* Where a slide is that cannot be shown here: as large as a slide. */
   .slide-page > .stage > .source-fallback {
@@ -175,21 +204,19 @@ export const slidePageStyle = html`<style>
   .opening-disc:nth-child(1) {
     left: -56.25%;
     top: -100%;
-    background: var(--slide-author);
+    background: var(--slide-colour);
   }
   .slide-discs::after,
   .opening-disc:nth-child(2) {
     left: 43.75%;
     top: 0;
-    background: var(--slide-reader);
+    background: var(--slide-colour);
   }
 
   /* The author, on their disc, and what is done with the slides, whose menus
      lie over them. In a low window a name of many lines goes on below the disc:
-     that does not make the row of the slides higher, and the words take the colour
-     of the disc with them. */
+     that does not make the row of the slides higher. */
   .slide-page > .viewer-author {
-    --behind-words: var(--slide-author);
     --face: 64px;
     --down: 50px;
     --event-lines: 3;
@@ -202,7 +229,6 @@ export const slidePageStyle = html`<style>
     align-content: start;
     justify-items: start;
     gap: 12px;
-    color: var(--slide-author-ink);
   }
   .slide-page > .viewer-author .author-link {
     display: grid;
@@ -212,9 +238,6 @@ export const slidePageStyle = html`<style>
     font: 700 var(--text-label) / 1.4 var(--font-head);
     text-decoration: none;
     overflow-wrap: anywhere;
-  }
-  .slide-page > .viewer-author .author-link > span:last-child {
-    background: var(--behind-words);
   }
   /* Where they spoke, right under their name. What can be pressed is 44px high with
      the room before the marks. */
@@ -236,7 +259,6 @@ export const slidePageStyle = html`<style>
   .slide-page > .viewer-author > .author-event > span:last-child {
     display: -webkit-box;
     overflow: hidden;
-    background: var(--behind-words);
     -webkit-box-orient: vertical;
     -webkit-line-clamp: var(--event-lines);
     line-clamp: var(--event-lines);
@@ -265,16 +287,14 @@ export const slidePageStyle = html`<style>
     width: 30px;
     height: 30px;
     padding: 7px;
-    outline: 3px solid var(--behind-words);
+    outline: 3px solid var(--slide-colour);
   }
-  /* The event and the way to the editing page put the marks, and so their menus, lower. */
+  /* The event puts the marks, and so their menus, lower. */
   .slide-page > .viewer-author:has(> .author-event) {
     --event: 71px;
   }
-  .slide-page > .viewer-author:has(> .viewer-edit) {
-    --edit: 56px;
-  }
-  .slide-page > .viewer-author a.viewer-edit {
+  /* Beside slides that are not public yet, which have no menu to put it in (F03-AC282). */
+  .slide-page > .viewer-author > a.viewer-edit {
     display: inline-flex;
     align-items: center;
     box-sizing: border-box;
@@ -282,14 +302,13 @@ export const slidePageStyle = html`<style>
     padding: 0 14px;
     border: var(--line) solid currentColor;
     border-radius: var(--radius-full);
-    background: var(--behind-words);
     color: inherit;
     font: 700 var(--text-note) / 1.2 var(--font-head);
     text-decoration: none;
     white-space: nowrap;
   }
   @media (hover: hover) {
-    .slide-page > .viewer-author a.viewer-edit:hover {
+    .slide-page > .viewer-author > a.viewer-edit:hover {
       background: var(--foreground);
       color: var(--background);
     }
@@ -300,8 +319,6 @@ export const slidePageStyle = html`<style>
     position: relative;
     display: flex;
     margin-left: -8px;
-    border-radius: var(--radius-sm);
-    background: var(--behind-words);
   }
   .slide-page .viewer-actions summary {
     display: grid;
@@ -351,10 +368,7 @@ export const slidePageStyle = html`<style>
     box-sizing: border-box;
     width: max-content;
     max-width: none;
-    max-height: max(
-      140px,
-      calc(100svh - 300px - var(--event, 0px) - var(--edit, 0px))
-    );
+    max-height: max(140px, calc(100svh - 300px - var(--event, 0px)));
     overflow-y: auto;
     overscroll-behavior: contain;
     color: var(--foreground);
@@ -455,15 +469,13 @@ export const slidePageStyle = html`<style>
     background: var(--on);
   }
 
-  /* The row of pages, as wide as the slide. It goes on over the reader's disc, so
-     on a dark one it brings its own ground. */
+  /* The row of pages, as wide as the slide. */
   .slide-page > .viewer-nav {
+    position: relative;
     grid-area: pages;
     display: flex;
     align-items: center;
     margin-top: 4px;
-    border-radius: var(--radius-full);
-    background: var(--slide-reader-ground);
   }
   .slide-page > .viewer-nav > .viewer-page-controls {
     flex: 1;
@@ -582,25 +594,6 @@ export const slidePageStyle = html`<style>
   .slide-words .article-embed > .article-embed-caption {
     max-width: 40cqi;
   }
-  /*
-   * The line of the translation stands over the disc where the disc is that
-   * wide. For the floats it has no width: they would push it down.
-   */
-  .slide-head > [data-viewer-translation] {
-    width: 0;
-    margin: -14px 0 14px;
-  }
-  .slide-words [data-viewer-translation] .viewer-notice {
-    box-sizing: border-box;
-    width: 100cqi;
-  }
-  /* On a dark disc its words bring their own ground. */
-  .slide-words [data-viewer-translation] .viewer-notice p {
-    padding-right: 8px;
-    border-radius: var(--radius-full);
-    background: var(--slide-reader-ground);
-    color: var(--foreground);
-  }
   .slide-words .article-text {
     max-width: none;
   }
@@ -649,16 +642,43 @@ export const slidePageStyle = html`<style>
       width: auto;
       margin-inline: calc(-1 * var(--pad));
     }
-    /* On a dark disc the header and the author's row bring their own ground: what
-       is written there goes on past the disc. */
-    :is(body:has(> main .slide-page), .opening) > .site-header {
-      background: var(--slide-author-ground);
-      color: var(--foreground);
+    /*
+     * The slides stand in the middle of what is seen, away from the header and with
+     * their author (F03-AC281). The author's disc reaches the upper edge all the same:
+     * there is no more over the slides than they are high. So the page has the shape
+     * of the logo. In a window too low for that they follow the header (148px).
+     *
+     * That room is a row of its own, and what only the author is told stands in it. It
+     * ends at a whole pixel, as the slides are drawn from one.
+     */
+    :is(main, .opening-room):has(.slide-page) {
+      /* The name beside the logo stands on the disc too. */
+      --highest: 45vw;
+      --over-author: max(
+        0px,
+        round(down, min(var(--highest), 50svh - 28.125vw) - 148px, 1px)
+      );
+    }
+    /* Where the logo is its mark alone. */
+    @media (max-width: 760px) {
+      :is(main, .opening-room):has(.slide-page) {
+        --highest: 56.25vw;
+      }
     }
     .page.viewer:has(> .slide-page) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-content: start;
       padding-top: 8px;
     }
+    .page.viewer:has(> .slide-page)::before {
+      content: '';
+      grid-area: 1 / 1;
+      height: var(--over-author);
+    }
     .page.viewer:has(> .slide-page) > .viewer-notice:not(.viewer-notice-quiet) {
+      grid-area: 1 / 1;
+      align-self: start;
       position: static;
       translate: none;
       justify-content: space-between;
@@ -668,7 +688,6 @@ export const slidePageStyle = html`<style>
       border-radius: 30px;
     }
     .slide-page > .viewer-author {
-      --behind-words: none;
       --face: 52px;
       --beside-face: 12px;
       position: relative;
@@ -681,9 +700,6 @@ export const slidePageStyle = html`<style>
       align-items: center;
       justify-items: stretch;
       margin: 0 0 20px;
-      border-radius: var(--radius-full);
-      background: var(--slide-author-ground);
-      color: var(--foreground);
     }
     .slide-page > .viewer-author .author-link {
       grid-area: 1 / 1;
@@ -706,7 +722,6 @@ export const slidePageStyle = html`<style>
     .slide-page > .viewer-author > .author-event > span:last-child {
       -webkit-line-clamp: 1;
       line-clamp: 1;
-      background: none;
       word-break: break-all;
     }
     .slide-page > .viewer-author .author-face {
@@ -731,19 +746,12 @@ export const slidePageStyle = html`<style>
       line-clamp: 1;
       word-break: break-all;
     }
-    .slide-page > .viewer-author .plus > svg {
-      outline-color: var(--slide-author);
-    }
     /* A short name keeps to one line, so that the slides stand where their cover
        from a list has come to (F53-AC4). */
     @media (max-width: 374px) {
       .slide-page > .viewer-author {
         --beside-face: 8px;
         gap: 6px;
-      }
-      .slide-page > .viewer-author a.viewer-edit {
-        padding: 0 8px;
-        font-size: 13px;
       }
     }
     /* At the end of the author's row. Their words are read out alone. */
@@ -795,6 +803,10 @@ export const slidePageStyle = html`<style>
         justify-self: end;
         margin-top: 8px;
       }
+      /* Beside it, not under it. */
+      .slide-page .translation-words {
+        right: 76px;
+      }
     }
     .slide-words {
       --slide: calc(100cqi + 2 * var(--pad));
@@ -818,24 +830,31 @@ export const slidePageStyle = html`<style>
     .slide-words .article-embed > .article-embed-caption {
       max-width: none;
     }
-    /* The button stands under the words. It keeps its place while it is not
-       there, so nothing below it moves. */
-    .slide-words [data-viewer-translation] .viewer-notice {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 0;
-      min-height: 64px;
-    }
-    .slide-words [data-viewer-translation] .viewer-notice p {
-      box-sizing: border-box;
-      max-width: 100%;
-      min-height: 24px;
-      font-size: 13px;
-    }
-    /* On the narrowest phones, so that its longest words are not cut. */
-    @container (max-width: 300px) {
-      .slide-words [data-viewer-translation] .viewer-notice p {
-        font-size: 12px;
+    /*
+     * The slides have the window to themselves until one reads on (F03-AC285): what is
+     * under the title comes then, a little from below. The footer does not move, or the
+     * page would be longer for it.
+     */
+    @media screen {
+      /* However little there is on it, one can read on: the page goes a little past the
+         window, also past one without the bars of its browser. */
+      body:has(.slide-page) {
+        min-height: calc(100lvh + 16px);
+      }
+      [${SLIDES_FIRST}]
+        :is(.notes-tabs, .slide-about, .slide-lists, .site-footer) {
+        opacity: 0;
+        /* A finger or a mouse goes past them. Who hears the page still presses them. */
+        pointer-events: none;
+      }
+      [${SLIDES_FIRST}] :is(.notes-tabs, .slide-about, .slide-lists) {
+        translate: 0 14px;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        :is(.notes-tabs, .slide-about, .slide-lists, .site-footer) {
+          transition: ${SET.duration}ms ${raw(SET.easing)};
+          transition-property: opacity, translate;
+        }
       }
     }
   }

@@ -1,3 +1,5 @@
+import { holdAtEdges } from './window-edges-client'
+
 /** Only the current viewer may focus a frame or release its own scroll lock. */
 export function viewerFullscreen(button: HTMLButtonElement) {
   const layout = button.closest('.viewer-layout')
@@ -15,6 +17,7 @@ export function viewerFullscreen(button: HTMLButtonElement) {
     if (previousOverflow === undefined) return
     frame.removeAttribute('data-pseudo-fullscreen')
     exit.hidden = true
+    holdAtEdges('page')
     document.documentElement.style.overflow = previousOverflow
     previousOverflow = undefined
     if (focus && button.isConnected) button.focus()
@@ -43,6 +46,7 @@ export function viewerFullscreen(button: HTMLButtonElement) {
     frame.setAttribute('data-pseudo-fullscreen', '')
     document.documentElement.style.overflow = 'hidden'
     exit.hidden = false
+    holdAtEdges('stage')
     exit.focus()
   }
   const leave = () => restore(false)

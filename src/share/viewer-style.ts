@@ -174,15 +174,115 @@ export const viewerStyle = html`<style>
     }
   }
   /*
-   * The translation notice is one quiet line under the seek bar, so that it
-   * covers nothing. The line is kept from the start while a translation is
-   * expected, and shows blank until it has something to say, so that it moves
-   * nothing when it speaks. Full screen has no such line: the slides carry
-   * their own label there.
+   * What translates the slides is one mark in the row of their pages, so that it
+   * takes nothing from them. Its place is kept from the start while a translation is
+   * expected, so that nothing in the row moves when it comes. A page whose words are
+   * long in coming has it pulse. Full screen has no mark: the slides carry their own
+   * label there.
    */
-  [data-viewer-translation][hidden] {
-    display: none;
+  .translation-mark {
+    flex: none;
   }
+  /* The vertical reading over it has a switch and a notice of its own. */
+  .translation-mark[data-idle] > .translation-switch,
+  html:is(.reading-open, .reading-fullscreen) .translation-mark {
+    visibility: hidden;
+  }
+  .translation-switch:not([hidden]) {
+    display: grid;
+  }
+  .translation-switch {
+    position: relative;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-full);
+    background: none;
+    color: inherit;
+  }
+  .translation-switch svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  /* What it stands for, in words, the first time that one reads a translation
+     (F50-AC284). They are under the end of the row, clear of the title, and go with
+     their animation. Nothing moves for them. */
+  .translation-words {
+    position: absolute;
+    z-index: 1;
+    top: calc(100% - 6px);
+    right: 0;
+    padding: 4px 10px;
+    border-radius: var(--radius-full);
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font: 700 12px / 1 var(--font-head);
+    white-space: nowrap;
+    pointer-events: none;
+    animation: translation-words 3.4s;
+  }
+  @keyframes translation-words {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    6%,
+    94% {
+      opacity: 1;
+    }
+  }
+  .translation-mark[data-waiting] svg {
+    animation: translation-wait 1.4s ease-in-out infinite;
+  }
+  @keyframes translation-wait {
+    50% {
+      opacity: 0.25;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    /* Pale (F50-AC280), and yet with a contrast of 3 on a disc of any colour. */
+    .translation-mark[data-waiting] svg {
+      animation: none;
+      opacity: 0.6;
+    }
+    /* The button of the first translation cannot be pressed yet, which is no reason
+       to make it paler a second time. */
+    .translation-mark[data-waiting] > .translation-switch:disabled {
+      opacity: 1;
+    }
+  }
+  /* Crossed out while the slides are in their own words, also where they are read one
+     page under another. The line runs between the two letters, or it would hide them. */
+  :is(.translation-switch, .reading-translation-button)[aria-pressed='false']
+    svg {
+    mask: linear-gradient(
+      to bottom right,
+      currentColor calc(50% - 2.8px),
+      transparent 0 calc(50% + 2.8px),
+      currentColor 0
+    );
+  }
+  :is(
+      .translation-switch,
+      .reading-translation-button
+    )[aria-pressed='false']::after {
+    content: '';
+    position: absolute;
+    top: calc(50% - 1.2px);
+    left: calc(50% - 15px);
+    width: 30px;
+    height: 2.4px;
+    border-radius: 2px;
+    background: currentColor;
+    rotate: -45deg;
+  }
+  /* The line over a list whose titles are translated. Its place is kept in the same way. */
   [data-viewer-translation] .viewer-notice {
     display: flex;
     flex-wrap: nowrap;
@@ -309,12 +409,16 @@ export const viewerStyle = html`<style>
     background: var(--background);
     font-weight: 800;
   }
-  .viewer-author .author-face img {
+  .viewer-author .author-face > :is(img, canvas) {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+  /* What was handed over goes with the picture of the page: it may be gone by now. */
+  main .author-face:not(:has(> img:not([hidden]))) > canvas {
+    display: none;
   }
   .viewer-description {
     margin: 12px 0 0;
@@ -335,15 +439,23 @@ export const viewerStyle = html`<style>
     background: none;
     color: var(--foreground);
   }
-  .viewer-vertical-trigger::before,
-  .viewer-fullscreen-trigger::before {
-    content: '';
-    width: 20px;
-    height: 20px;
-    background: currentColor;
+  .screen-mark {
+    width: 28px;
+    height: 28px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
-  .viewer-fullscreen-trigger::before {
-    mask: url('/fullscreen.svg') center / contain no-repeat;
+  /* Colours that the reader chose take that of a background away. */
+  @media (forced-colors: active) {
+    :is(
+        .translation-switch,
+        .reading-translation-button
+      )[aria-pressed='false']::after {
+      background: ButtonText;
+    }
   }
   /* The actions wrap onto a row of their own on a narrow screen. */
   .viewer-reading {
@@ -351,9 +463,6 @@ export const viewerStyle = html`<style>
   }
   .viewer-vertical-trigger {
     display: none;
-  }
-  .viewer-vertical-trigger::before {
-    mask: url('/vertical-reading.svg') center / contain no-repeat;
   }
   html.reading-fullscreen .stage > iframe#deck {
     position: fixed;
@@ -364,14 +473,44 @@ export const viewerStyle = html`<style>
     aspect-ratio: auto;
     z-index: 1003;
   }
-  html.reading-fullscreen .viewer-page-label {
-    visibility: hidden;
-  }
   .fullscreen-screen {
     position: fixed;
     inset: 0;
     z-index: 1004;
     pointer-events: none;
+  }
+  .window-edges {
+    display: none;
+  }
+  /* For a moment, and on an iPhone alone (window-edges-client.ts). As low and as faint as
+     something may be for Safari to see it, over all that fills the window. */
+  @supports (-webkit-touch-callout: none) {
+    .window-edges:not([hidden]) {
+      display: contents;
+    }
+    .window-edges > i {
+      position: fixed;
+      z-index: 1005;
+      inset: 0 0 auto;
+      min-width: 12px;
+      min-height: 12px;
+      background-color: var(--background);
+      opacity: 0.1;
+      pointer-events: none;
+    }
+    .window-edges > :nth-child(2) {
+      inset: auto 0 0;
+    }
+    /* A phone that is held sideways has room beside the window as well. */
+    .window-edges > :nth-child(3) {
+      inset: 0 auto 0 0;
+    }
+    .window-edges > :nth-child(4) {
+      inset: 0 0 0 auto;
+    }
+    .window-edges[data-ground='stage'] > i {
+      background-color: var(--stage);
+    }
   }
   .fullscreen-backdrop {
     position: absolute;
@@ -448,12 +587,7 @@ export const viewerStyle = html`<style>
     color: var(--primary-foreground);
   }
   .fullscreen-turn svg,
-  .fullscreen-menu-button svg {
-    display: block;
-  }
-  .reading-switch svg {
-    width: 20px;
-    height: 20px;
+  :is(.fullscreen-menu-button, .reading-switch) svg {
     display: block;
   }
   html.reading-fullscreen,
@@ -526,13 +660,6 @@ export const viewerStyle = html`<style>
     border-radius: var(--radius-full);
     cursor: pointer;
   }
-  .reading-translation-button[aria-pressed='true']::after {
-    content: '';
-    position: absolute;
-    inset: 4px;
-    border: var(--line) solid currentColor;
-    border-radius: inherit;
-  }
   .reading-translation-notice {
     height: 24px;
     line-height: 24px;
@@ -569,18 +696,10 @@ export const viewerStyle = html`<style>
     border: 0;
   }
   @media screen {
-    .viewer-title h1[data-translation-hold],
-    .viewer-description[data-translation-hold],
-    [data-article-translation][data-translation-hold] [data-article-piece],
-    [data-article-translation] [data-article-piece][data-translation-hold],
     .reading-frame[data-translation-hold] {
       opacity: 0;
       transition: none;
     }
-    .viewer-title h1[data-translation-hold],
-    .viewer-description[data-translation-hold],
-    [data-article-translation][data-translation-hold] [data-article-piece],
-    [data-article-translation] [data-article-piece][data-translation-hold],
     .reading-frame[data-translation-hold][data-reading-hold-started] {
       animation: ${raw(HOLD_ANIMATION)} 0s ${READING_TRANSLATION_HOLD_MS}ms
         forwards;
@@ -762,21 +881,12 @@ export const viewerStyle = html`<style>
     border-radius: 50%;
     background: var(--foreground);
   }
-  .viewer-page-label {
-    min-width: calc(var(--label-chars, 0) * 1ch);
-    text-align: right;
-    font: 700 var(--text-note) / 1 var(--font-head);
-    font-variant-numeric: tabular-nums;
-  }
   @media (max-width: 760px) {
     .viewer-screens .viewer-vertical-trigger:not([hidden]) {
       display: inline-grid;
     }
     .viewer-screens .viewer-fullscreen-trigger {
       display: none;
-    }
-    .viewer-page-label {
-      font-size: 13px;
     }
   }
   @media (max-width: 599px) {

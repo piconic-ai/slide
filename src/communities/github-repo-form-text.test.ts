@@ -33,7 +33,7 @@ test.each([
   ['/@kanagawapm/edit', 'ja', 'GitHub のリポジトリ'],
   ['/@kanagawapm/edit', 'en', 'GitHub repository'],
 ])(
-  'F30-AC95: Given %s in %s, When it is read, Then the field’s note shows GitHub’s form https://github.com/<owner>/<repo>',
+  'F30-AC106: Given %s in %s, When it is read, Then what is said of the links shows GitHub’s form https://github.com/<owner>/<repo>',
   async (path, lang, label) => {
     const response = await server.fetch(
       new Request(`${TEST_ORIGIN}${path}?lang=${lang}`, {

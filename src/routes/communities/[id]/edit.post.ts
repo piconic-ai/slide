@@ -32,7 +32,13 @@ export default defineHandler({ param: communityPathSchema })(
       (await c.req.parseBody({ all: true })) as FormBody,
     )
     if (read.kind === 'edited')
-      return editPage(c, { community, viewer, form: read.form, notice: null })
+      return editPage(c, {
+        community,
+        viewer,
+        form: read.form,
+        notice: null,
+        open: 'gathering',
+      })
     if (read.kind === 'refused')
       return editPage(
         c,

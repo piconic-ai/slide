@@ -16,12 +16,12 @@ function card(id = 1) {
     parentElement: { dataset: {} },
     after: vi.fn(),
     matches: () => true,
-    closest: () => null,
+    closest: (): unknown => null,
     getAttribute(name: string) {
       return name === 'src' ? this.src : null
     },
     getBoundingClientRect() {
-      return { top: this.top, bottom: this.top + 10 }
+      return { top: this.top, bottom: this.top + 10, left: 0, right: 10 }
     },
   }
 }
@@ -29,16 +29,17 @@ function card(id = 1) {
 function setup(language: 'ja' | 'en' = 'en', cards = [card()]) {
   vi.useFakeTimers()
   const html = { lang: language }
+  /** What the covers are in, which may not be shown. */
+  const panel = { hidden: false, contains: () => true }
   const root = Object.assign(new EventTarget(), {
     isConnected: true,
-    querySelector: (): unknown => (panel.hidden ? null : panel),
-  })
-  const panel = {
-    hidden: false,
-    parentElement: root,
+    querySelector: () => null,
     contains: (node: unknown) => cards.some((item) => item === node),
-    querySelectorAll: () => cards,
-  }
+    querySelectorAll: () =>
+      cards.map((item) =>
+        Object.assign(item, { closest: () => (panel.hidden ? panel : null) }),
+      ),
+  })
   const records: object[] = []
   class Observer {
     observe() {}
@@ -59,20 +60,12 @@ function setup(language: 'ja' | 'en' = 'en', cards = [card()]) {
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => fn(0))
   vi.stubGlobal(
     'window',
-    Object.assign(new EventTarget(), { innerHeight: 100 }),
+    Object.assign(new EventTarget(), { innerHeight: 100, innerWidth: 100 }),
   )
-  vi.stubGlobal('document', {
-    documentElement: html,
-    querySelector: () => root,
-  })
+  vi.stubGlobal('document', { documentElement: html })
   const send = vi.fn<typeof fetch>(async () => busy())
   const start = () =>
-    watchTranslatedImages(
-      document.querySelector('.home-tabs')!,
-      true,
-      language,
-      send,
-    )
+    watchTranslatedImages(root as unknown as Element, language, send)
   return { cards, first: cards[0], html, panel, root, send, start, toggle }
 }
 
@@ -130,7 +123,7 @@ test('F50-AC256: Given a paused retry, When a cover returns before or after expi
   expect(v.first.after).toHaveBeenCalledOnce()
 })
 
-test('F50-AC255 F50-AC256: Given two busy slots, When a retry becomes due, Then it waits for a free slot', async () => {
+test('F50-AC322 F50-AC256: Given two busy slots, When a retry becomes due, Then it waits for a free slot', async () => {
   const v = setup()
   v.start()
   await advance(0)
@@ -214,7 +207,7 @@ test('F50-AC256: Given an in-flight retry, When a cover leaves range and receive
   expect(v.first.after).toHaveBeenCalledOnce()
 })
 
-test('F50-AC254 F50-AC256: Given an in-flight retry, When the reader selects original, Then the request is aborted and a late 503 cannot schedule another retry', async () => {
+test('F50-AC256 F50-AC303: Given an in-flight retry, When the reader selects original, Then the request is aborted and a late 503 cannot schedule another retry', async () => {
   const v = setup()
   const reply = Promise.withResolvers<Response>()
   v.start()
@@ -255,7 +248,7 @@ test('F50-AC256: Given a cover displayed after its third retry, When another car
 })
 
 test.each(['original', 'stop'])(
-  'F50-AC254 F50-AC256: Given a scheduled retry, When %s is selected, Then no timer or further request remains',
+  'F50-AC256 F50-AC303: Given a scheduled retry, When %s is selected, Then no timer or further request remains',
   async (choice) => {
     const v = setup()
     const stop = v.start()

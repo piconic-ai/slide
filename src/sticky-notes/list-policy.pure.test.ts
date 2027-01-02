@@ -9,6 +9,8 @@ const on = (cover: CoverOf | null) => ({
     deckId: null,
     slide: {
       title: 'Talk',
+      speaker: null,
+      event: null,
       href: '/talk',
       cover,
       colours: 'mikan',

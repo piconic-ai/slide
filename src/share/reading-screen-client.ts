@@ -8,6 +8,7 @@ export function createReadingScreenEffects(ports: {
   setOpenClass(open: boolean): void
   observeFullscreen(): (() => void) | undefined
   setFullscreenClass(on: boolean): void
+  holdAtEdges(ground: 'stage' | 'page'): void
   focus(target: 'back' | 'trigger' | 'fullscreen-menu'): void
 }) {
   let unsubscribe: (() => void) | undefined
@@ -23,6 +24,8 @@ export function createReadingScreenEffects(ports: {
         unsubscribe = ports.observe()
         ports.resetScroll()
         ports.setOpenClass(true)
+        // Not the grey that its pages lie on, which Safari finds at the lower edge.
+        ports.holdAtEdges('page')
         ports.focus('back')
         return
       }
@@ -31,15 +34,18 @@ export function createReadingScreenEffects(ports: {
       if (screen.kind === 'fullscreen') {
         unsubscribe = ports.observeFullscreen()
         ports.setFullscreenClass(true)
+        ports.holdAtEdges('stage')
         ports.focus('fullscreen-menu')
       } else {
         ports.setFullscreenClass(false)
+        if (previous === 'fullscreen') ports.holdAtEdges('page')
         ports.focus('trigger')
       }
     },
     dispose() {
       unsubscribe?.()
       unsubscribe = undefined
+      if (current === 'fullscreen') ports.holdAtEdges('page')
       current = 'viewer'
       ports.setOpenClass(false)
       ports.setFullscreenClass(false)

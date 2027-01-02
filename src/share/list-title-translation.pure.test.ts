@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { deckSlugSchema } from '../decks/deck-id'
 import { maxBodyBytes } from '../translations/receive-caps'
+import { listedDeck } from '../site/listed-slide'
 import { handleSchema } from './handle'
 import {
   allowedCommunityTitles,
@@ -16,6 +17,20 @@ import {
 const caps = { maxSentences: 2, maxSentenceChars: 4, maxTotalChars: 6 }
 const item = { handle: 'alice', slug: 'intro', title: '入門' }
 const deck = { ...item, deploymentId: 'live' }
+/** What is read of a slide on one side of a citation. */
+const sourceOf = (slug: string, title: string, deploymentId: string) => ({
+  deckId: slug,
+  handle: handleSchema.parse('alice'),
+  authorName: null,
+  avatarUrl: '/avatars/1?v=g',
+  slug: deckSlugSchema.parse(slug),
+  title,
+  deploymentId,
+  coverPath: null,
+  firstEventId: null,
+  colours: null,
+  at: 1,
+})
 
 test('F50-AC267: Given a repeated deployment ID and a null title, When collecting candidates, Then the ID appears once and the null title is skipped', () => {
   const cards = Array.from({ length: 22 }, (_, i) => ({
@@ -33,27 +48,17 @@ test('F50-AC267: Given a repeated deployment ID and a null title, When collectin
 })
 
 test.each([true, false])(
-  'F50-AC267, F50-AC157, F50-AC270: Given hold=%s and distinct cards on both sides, When marking allowed titles, Then each card stays on its side without its source',
-  (hold) => {
+  'F50-AC267, F50-AC157, F50-AC294: Given isTranslating=%s and distinct cards on both sides, When marking allowed titles, Then each card stays on its side without its source',
+  (isTranslating) => {
+    const source = (slug: string) => sourceOf(slug, slug, 'id-' + slug)
     const card = (slug: string) => ({
-      name: slug,
-      href: '/@alice/' + slug,
-      handle: 'alice',
-      authorHref: '/@alice',
+      slide: listedDeck(source(slug)),
       publishedAt: 1,
-      coverUrl: null,
       citedBy: 0,
     })
     const sourced = (slug: string) => ({
       ...card(slug),
-      source: {
-        handle: handleSchema.parse('alice'),
-        slug: deckSlugSchema.parse(slug),
-        title: slug,
-        deploymentId: 'id-' + slug,
-        coverPath: null,
-        at: 1,
-      },
+      source: source(slug),
     })
     const cards = {
       cites: { shown: [sourced('out')], more: 2 },
@@ -70,17 +75,20 @@ test.each([true, false])(
       ['id-out', out],
       ['id-near', near],
     ])
-    expect(markViewerCards(cards, { caps, titles }, hold)).toStrictEqual({
-      notice: hold ? 'cites' : null,
+    const marked = markViewerCards(cards, { caps, titles }, isTranslating)
+    expect(marked).toStrictEqual({
+      notice: isTranslating ? 'cites' : null,
       citations: {
         cites: {
-          shown: [{ ...card('out'), translation: { ...out, hold } }],
+          shown: [
+            { ...card('out'), translation: isTranslating ? out : undefined },
+          ],
           more: 2,
         },
         citedBy: {
           shown: [
             { ...card('in'), translation: undefined },
-            { ...card('near'), translation: { ...near, hold } },
+            { ...card('near'), translation: isTranslating ? near : undefined },
           ],
           more: 1,
         },
@@ -90,23 +98,14 @@ test.each([true, false])(
 )
 
 test.each(['cites', 'cited-by'])(
-  'F50-AC270: Given %s is the first nonempty side and only the last card is allowed, When held, Then the first side reserves the notice',
+  'F50-AC294: Given %s is the first nonempty side and only the last card is allowed, When translation is enabled, Then the first side reserves the notice',
   (first) => {
+    const source = sourceOf('intro', '入門', 'live')
     const card = {
-      name: '入門',
-      href: '/@alice/intro',
-      handle: 'alice',
-      authorHref: '/@alice',
+      slide: listedDeck(source),
       publishedAt: 1,
-      coverUrl: null,
       citedBy: 0,
-      source: {
-        ...deck,
-        handle: handleSchema.parse('alice'),
-        slug: deckSlugSchema.parse('intro'),
-        coverPath: null,
-        at: 1,
-      },
+      source,
     }
     const other = { ...card, source: { ...card.source, deploymentId: 'other' } }
     const cards = {
@@ -119,7 +118,7 @@ test.each(['cites', 'cited-by'])(
   },
 )
 
-test('F50-AC154: Given repeated citation pairs and ineligible counterparts, When selecting for English, Then only the permitted counterpart title is used', () => {
+test('F50-AC304: Given repeated citation pairs and ineligible counterparts, When selecting for English, Then only the permitted counterpart title is used', () => {
   const pair = { ...deck, ownTitle: '本人', ownSlug: 'mine' }
   const candidates = communityTitleCandidates(
     [
@@ -200,7 +199,7 @@ test('F50-AC135: Given a missing title, When selecting for Japanese, Then the En
   expect(listTitleRequest({ ...deck, title: null }, 'ja', caps)).toBeNull()
 })
 
-test('F50-AC135: Given disabled translation or Japanese text, When selecting for Japanese, Then neither is held', () => {
+test('F50-AC135: Given disabled translation or Japanese text, When selecting for Japanese, Then neither is requested', () => {
   expect(listTitleRequest(deck, 'en', null)).toBeNull()
   expect(listTitleRequest(deck, 'ja', caps)).toBeNull()
 })
@@ -282,7 +281,7 @@ test('F50-AC142: Given denied and missing versions, When applying permissions, T
   expect(allowedCommunityTitles(candidates, new Map(), caps)).toBeUndefined()
 })
 
-test('F50-AC146: Given nearby titles by different authors, When batching, Then authors share the same request up to the limit', () => {
+test('F50-AC293: Given nearby titles by different authors, When batching, Then authors share the same request up to the limit', () => {
   const bob = { ...item, handle: 'bob' }
   const carol = { ...item, handle: 'carol' }
   const nearby = [carol, bob, item].map((item, i) => ({
@@ -360,7 +359,7 @@ test.each([
   { results: [success] },
   { results: [success, success, success] },
 ])(
-  'F50-AC139: Given two titles, When %j arrives, Then both stay original',
+  'F50-AC292: Given two titles, When %j arrives, Then both stay original',
   (body) => {
     expect(listTitleResponse([item, next], body)).toEqual(['入門', '次'])
   },
@@ -376,7 +375,7 @@ test.each([
   { translated: true, texts: [' \n'] },
   { translated: true, texts: ['A', 'B'] },
 ])(
-  'F50-AC137 F50-AC139: Given duplicate titles, When the middle result is %j, Then only that position stays original',
+  'F50-AC137 F50-AC292: Given duplicate titles, When the middle result is %j, Then only that position stays original',
   (middle) => {
     const results = [success, middle, { translated: true, texts: ['<Next>'] }]
     expect(listTitleResponse([item, item, next], { results })).toEqual([

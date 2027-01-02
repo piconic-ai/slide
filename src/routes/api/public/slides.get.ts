@@ -2,7 +2,7 @@ import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 import { listTranslationCaps } from '../../../translations/list-translation-caps'
 import { currentOwner } from '../../../auth/owner-middleware'
-import { parseDeckPage } from '../../../site/home-more-query'
+import { parseDeckPage, titlesLang } from '../../../site/home-more-query'
 import { newSlideCards } from '../../../site/home-render-routes'
 import {
   defineHandler,
@@ -25,5 +25,11 @@ export default defineHandler({ response: z.array(homeSlideSchema) })(async (
   c.header('Vary', 'Cookie', { append: true })
   const caps = listTranslationCaps(c.env.TRANSLATION_LIMITS)
   const viewer = owner?.userId ?? null
-  return newSlideCards(c.env, { ...page, viewer }, caps, 'json')
+  return newSlideCards(
+    c.env,
+    { ...page, viewer },
+    caps,
+    'json',
+    titlesLang(c.req.query()),
+  )
 })

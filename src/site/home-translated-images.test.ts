@@ -50,19 +50,18 @@ function checkObserver(html: string, enabled: boolean, language = 'en') {
   )
   expect(markers).toHaveLength(enabled ? 1 : 0)
   if (enabled)
-    expect(JSON.parse(markers[0].attribs['bf-p'])).toMatchObject({
-      enabled,
-      language,
-    })
+    expect(JSON.parse(markers[0].attribs['bf-p'])).toMatchObject({ language })
 }
 
 test.each([
   ['on', 'en', true, true],
   ['', 'en', true, false],
+  ['ON', 'en', true, false],
+  ['on ', 'en', true, false],
   ['on', 'ja', true, true],
   ['on', 'en', false, false],
 ] as const)(
-  'F50-AC237: Given flag %j, lang %s and limits %s, When home renders, Then observer presence is %s',
+  'F50-AC295: Given flag %j, lang %s and limits %s, When home renders, Then observer presence is %s',
   async (flag, lang, valid, enabled) => {
     const response = await get(flag, '/?lang=' + lang, '', valid)
     expect(response.status).toBe(200)
@@ -76,8 +75,8 @@ test.each([
   },
 )
 
-test('F50-AC238: Given a published cover, When home and additional cards load, Then both send only original cover URLs', async () => {
-  for (const path of ['/?lang=en', '/api/public/slides']) {
+test('F50-AC300: Given a cover that is not kept in any other language, When the top page and more slides are read, Then only its own is named, and nothing says that there may be another', async () => {
+  for (const path of ['/?lang=en', '/api/public/slides?titles=en']) {
     const response = await get('on', path)
     expect(response.status).toBe(200)
     const body = await response.text()
@@ -89,7 +88,7 @@ test('F50-AC238: Given a published cover, When home and additional cards load, T
 })
 
 test.each(['', 'on'])(
-  'F50-AC237: Given an anonymous English home with flag %j, When the flag changes, Then the old tag returns 200 and the new tag returns 304',
+  'F50-AC295: Given an anonymous English home with flag %j, When the flag changes, Then the old tag returns 200 and the new tag returns 304',
   async (flag) => {
     const before = await get(flag)
     const old = before.headers.get('ETag') ?? ''

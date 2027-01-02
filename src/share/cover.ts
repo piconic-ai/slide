@@ -1,5 +1,6 @@
 import { coverShotPath, MAX_SHOT_PAGE, pageShotPath } from '../covers/shot'
 import { deploymentOrigin } from '../preview/origin'
+import type { Lang } from '../site/i18n'
 
 /**
  * The path, or for a file of the deck the URL, of a deployment's cover: the
@@ -16,6 +17,12 @@ export const coverUrl = (
         .split('/')
         .map(encodeURIComponent)
         .join('/')}`
+
+/** Which covers are kept in the language of a reader, by the version of their slides. */
+export type KeptCovers = Readonly<{
+  language: Lang
+  covers: ReadonlySet<string>
+}>
 
 /**
  * The path or URL of the image a share URL offers to services that preview

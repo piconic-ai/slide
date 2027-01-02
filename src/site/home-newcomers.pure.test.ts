@@ -1,3 +1,4 @@
+import { NO_WORDS } from '../translations/shown-words'
 import { describe, expect, test } from 'vitest'
 import { handleSchema } from '../share/handle'
 import { peopleToShow, toHomeCommunity, toHomePerson } from './home-newcomers'
@@ -92,15 +93,22 @@ describe('peopleToShow', () => {
   })
 })
 
-test('F44-AC46: Given a community, When it is drawn, Then its name leads to its page', () => {
-  expect(
-    toHomeCommunity({
-      handle: handleSchema.parse('kanagawapm'),
-      name: 'Kanagawa.pm 🐪',
-    }),
-  ).toEqual({
-    handle: 'kanagawapm',
-    name: 'Kanagawa.pm 🐪',
-    href: '/@kanagawapm',
-  })
+test('F44-AC46, F50-AC308: Given a community, When it is drawn, Then its name leads to its page, as its reader is shown it', () => {
+  const community = {
+    handle: handleSchema.parse('kanagawapm'),
+    name: '神奈川.pm 🐪',
+  }
+  const kept = new Map([[community.name, 'Kanagawa.pm 🐪']])
+  const href = '/@kanagawapm'
+  expect([
+    toHomeCommunity(community),
+    toHomeCommunity(community, { ...NO_WORDS, name: kept }),
+  ]).toEqual([
+    { handle: 'kanagawapm', name: { text: '神奈川.pm 🐪' }, href },
+    {
+      handle: 'kanagawapm',
+      name: { text: 'Kanagawa.pm 🐪', original: '神奈川.pm 🐪' },
+      href,
+    },
+  ])
 })

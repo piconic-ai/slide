@@ -172,8 +172,9 @@ test('F50-AC169 F50-AC243 Given one ID, When answers repeat, Then only the first
     expect(done).toEqual({ kind: 'texts', id: text.id, texts })
     expect(nextFrameState(done, cover, reply(text), 'a', caps, 'en')).toBe(done)
   }
-  for (const texts of [[], ['Hello']])
-    expect(finish(texts)).toEqual({ kind: 'not-needed', reason: 'no-text' })
+  const needless = (reason: string) => ({ kind: 'not-needed', reason })
+  expect(finish([])).toEqual(needless('no-text'))
+  expect(finish(['Hello'])).toEqual(needless('same-language'))
   for (const texts of [
     null,
     [' '],
@@ -184,7 +185,7 @@ test('F50-AC169 F50-AC243 Given one ID, When answers repeat, Then only the first
     expect(finish(texts)).toEqual({ kind: 'unavailable', reason: 'failed' })
 })
 
-test('F50-AC250 Given too many sentences, When reading the page, Then the exclusion is final', () => {
+test('F50-AC297 Given too many sentences, When reading the page, Then the exclusion is final', () => {
   for (const texts of [Array(201).fill('文'), 'too-many']) {
     const event = reply({ ...text, texts })
     expect(nextFrameState(pending, cover, event, 'a', caps, 'en')).toEqual({
@@ -194,7 +195,7 @@ test('F50-AC250 Given too many sentences, When reading the page, Then the exclus
   }
 })
 
-test('F50-AC250 Given a page report, When reading the total, Then only a valid count from the deck is accepted even on a page mismatch', () => {
+test('F50-AC297 Given a page report, When reading the total, Then only a valid count from the deck is accepted even on a page mismatch', () => {
   for (const total of [1, 201, 9999])
     expect(frameTotal(cover, reply({ ...notice, total }))).toBe(total)
   expect(frameTotal(cover, reply({ ...notice, page: 2, total: 2 }))).toBe(2)

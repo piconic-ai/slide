@@ -1,6 +1,9 @@
 import { afterEach, expect, test, vi } from 'vitest'
+import { ROWS_CAME, ROWS_LEAVE } from '../site/slide-rows'
 import { observeViewerLists } from './viewer-lists-client'
 import { viewerListVisibility } from './viewer-list-visibility'
+import { TRANSLATED_AROUND_EVENT } from './viewer-translation-events'
+import { IN_READERS_LANGUAGE } from './words-switch'
 
 afterEach(() => vi.unstubAllGlobals())
 function section() {
@@ -12,6 +15,10 @@ function section() {
     get childNodes() {
       return children
     },
+    querySelector: (selector: string) =>
+      selector === IN_READERS_LANGUAGE
+        ? (children.find((child) => child.startsWith('translated')) ?? null)
+        : null,
     replaceChildren(...nodes: string[]) {
       children = nodes
     },
@@ -49,24 +56,24 @@ function setup(missing?: 'page' | 'slot') {
       }
     },
   )
-  vi.stubGlobal('document', {
-    createElement: () => {
-      let values: string[]
-      return {
-        set innerHTML(value: string) {
-          values = value.split('|')
+  const createElement = () => {
+    let values: string[]
+    return {
+      set innerHTML(value: string) {
+        values = value.split('|')
+      },
+      content: {
+        querySelector: (selector: string) => {
+          const value = values[index(selector)]
+          return value === undefined
+            ? null
+            : { childNodes: value ? [value] : [] }
         },
-        content: {
-          querySelector: (selector: string) => {
-            const value = values[index(selector)]
-            return value === undefined
-              ? null
-              : { childNodes: value ? [value] : [] }
-          },
-        },
-      }
-    },
-  })
+      },
+    }
+  }
+  const document = Object.assign(new EventTarget(), { createElement })
+  vi.stubGlobal('document', document)
   const load = vi.fn<() => Promise<{ html: string }>>()
   const stop = observeViewerLists(
     anchor as unknown as HTMLElement,
@@ -75,6 +82,7 @@ function setup(missing?: 'page' | 'slot') {
   )
   return {
     anchor,
+    document,
     page,
     slots,
     load,
@@ -115,6 +123,34 @@ test('Given the reader approaches the four placeholders, then one response fills
     'later',
     'other',
   ])
+  v.stop?.()
+})
+
+test('F53-AC22: Given lists with rows, When they come, are read again and go with their page, Then it is said while they are there', async () => {
+  const v = setup()
+  const said: unknown[] = []
+  for (const name of [ROWS_LEAVE, ROWS_CAME])
+    v.document.addEventListener(name, () =>
+      said.push([name, v.slots[0]!.firstElementChild]),
+    )
+  v.load
+    .mockResolvedValueOnce({ html: 'source|||' })
+    .mockResolvedValueOnce({ html: 'later|||' })
+  v.approach(true)
+  await Promise.resolve()
+  expect(said.splice(0)).toEqual([
+    [ROWS_LEAVE, undefined],
+    [ROWS_CAME, 'source'],
+  ])
+  v.changed()
+  await Promise.resolve()
+  expect(said.splice(0)).toEqual([
+    [ROWS_LEAVE, 'source'],
+    [ROWS_LEAVE, undefined],
+    [ROWS_CAME, 'later'],
+  ])
+  v.hide()
+  expect(said).toEqual([[ROWS_LEAVE, 'later']])
   v.stop?.()
 })
 
@@ -168,4 +204,22 @@ test('Given incomplete fragments or a detached anchor, when the response settles
   await Promise.resolve()
   expect(v.slots.every((s) => !s.firstElementChild)).toBe(true)
   v.stop?.()
+})
+
+test('F50-AC314: Given lists of which none, and then one, has something in the language of the reader, When they are put in, Then the viewer is told only of the second, once they are there', async () => {
+  const v = setup()
+  const told: unknown[] = []
+  v.page.addEventListener(TRANSLATED_AROUND_EVENT, () =>
+    told.push(v.slots[3]!.firstElementChild),
+  )
+  v.load
+    .mockResolvedValueOnce({ html: 'source||talk|group' })
+    .mockResolvedValueOnce({ html: 'source||talk|translated group' })
+  v.approach(true)
+  await Promise.resolve()
+  expect(v.slots[3]!.firstElementChild).toBe('group')
+  expect(told).toEqual([])
+  v.changed()
+  await Promise.resolve()
+  expect(told).toEqual(['translated group'])
 })

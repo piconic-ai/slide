@@ -12,6 +12,11 @@ import { ViewerTranslation } from './ViewerTranslation'
 
 // Assign the component ref before running its mount callback, as hydration does.
 const mount = vi.hoisted(() => vi.fn<(callback: () => void) => void>())
+vi.mock('../src/share/translation-told-client', () => ({
+  isNewsAt: () => false,
+  keepTold() {},
+}))
+
 vi.mock('@barefootjs/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@barefootjs/client')>()),
   onMount: mount,
@@ -73,25 +78,17 @@ function renderViewer() {
       maxTotalChars: 1000,
       notice: 'Translated',
       pending: 'Translating',
-      original: 'Show original',
+      label: 'Automatic translation',
       expected: true,
     }),
     dispose,
   }))
-  if (!isValidElement(tree)) throw new Error('Missing translation row')
+  if (!isValidElement(tree)) throw new Error('Missing translation mark')
   tree.props.ref({ closest: () => viewer })
   mount.mock.lastCall![0]()
-  const row = tree.children[0]
-  if (!isValidElement(row)) throw new Error('Missing notice')
-  // Hono represents button tags as functions in the JSX tree.
-  const button = row.children.find(
-    (child) =>
-      isValidElement(child) &&
-      child.props.type === 'button' &&
-      child.props.variant === 'outline' &&
-      child.props.children === 'Show original',
-  )
-  if (!isValidElement(button)) throw new Error('Missing original button')
+  const button = tree.children[0]
+  if (!isValidElement(button)) throw new Error('Missing translation switch')
+  expect(button.props['aria-label']).toBe('Automatic translation')
   const report = (data: unknown) =>
     window.dispatchEvent(
       Object.assign(new Event('message'), {
@@ -217,9 +214,30 @@ test.each(['viewer button', 'phone fullscreen menu'])(
       { type: 'slide:original' },
       'https://slides.example',
     )
-    expect(v.frame.focus).toHaveBeenCalledTimes(
-      route === 'viewer button' ? 1 : 0,
-    )
+    // The mark stays there, and with it the focus of who pressed it (F50-AC278).
+    expect(v.frame.focus).not.toHaveBeenCalled()
     v.dispose()
   },
 )
+
+test('F50-AC278: Given a translated page in the regular viewer, When the mark is pressed twice, Then the viewer restores the original and asks for the page again in automatic mode', () => {
+  const v = renderViewer()
+  try {
+    v.show()
+    v.click()
+    expect(v.states.at(-1)).toEqual({ kind: 'original', readingShown: false })
+    expect(v.postMessage).toHaveBeenCalledWith(
+      { type: 'slide:original' },
+      'https://slides.example',
+    )
+    v.postMessage.mockClear()
+    v.click()
+    expect(v.states.at(-1)).toEqual({ kind: 'auto-seen', readingShown: false })
+    expect(v.postMessage).toHaveBeenCalledWith(
+      { type: 'slide:page-request' },
+      'https://slides.example',
+    )
+  } finally {
+    v.dispose()
+  }
+})

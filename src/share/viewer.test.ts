@@ -97,7 +97,7 @@ test('F03-AC6: Given a missing profile or one of its lists, When opened in Engli
   }
 })
 
-test('F53-AC1, F53-AC4: Given a public deck, When its page is reached from a page of the service and from elsewhere, Then only the first waits for what shows the cover, ahead of the stylesheet', async () => {
+test('F53-AC1, F53-AC4, F53-AC17: Given a public deck, When its page is reached from a page of the service and from elsewhere, Then only the first waits for what shows the cover, ahead of the stylesheet, and is drawn no earlier than its title is read', async () => {
   await act({
     action: 'publish',
     deploymentId: await seedDeployment(db, 'talk'),
@@ -113,14 +113,27 @@ test('F53-AC1, F53-AC4: Given a public deck, When its page is reached from a pag
     const page = await response.text()
     const scripts = page.match(/<script [^>]*opened-slide-[^>]*>/g)!
     expect(scripts).toHaveLength(1)
+    // Of the title alone, which the page has but once.
+    expect(page.match(/id="slide-title"><h1>/g)).toHaveLength(1)
     return {
+      whole: /<link rel="expect" href="#slide-title" blocking="render"/.test(
+        page.split('<body')[0]!,
+      ),
       waits: !/ (defer|async|type="module")/.test(scripts[0]!),
       first: page.indexOf(scripts[0]!) < page.indexOf('rel="stylesheet"'),
     }
   }
-  expect(await read('same-origin')).toEqual({ waits: true, first: true })
+  expect(await read('same-origin')).toEqual({
+    whole: true,
+    waits: true,
+    first: true,
+  })
   for (const from of ['none', 'cross-site'])
-    expect(await read(from)).toEqual({ waits: false, first: false })
+    expect(await read(from)).toEqual({
+      whole: false,
+      waits: false,
+      first: false,
+    })
 })
 
 test('Given a public deck, When its share URL is opened, Then the viewer frames that deployment in a sandbox', async () => {
@@ -143,6 +156,26 @@ test('Given a public deck, When its share URL is opened, Then the viewer frames 
   expect(response.headers.get('Content-Security-Policy')).toBe(
     `default-src 'none'; frame-src ${origin} 'self'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https://*.content.example; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
   )
+})
+
+test('PRV-AC5: Given a Worker that shares the domain of the slides with another, When a share URL is opened, Then the slides come from the host that is its own, and the policy lets them', async () => {
+  const id = await seedDeployment(db, 'talk')
+  await act({ action: 'publish', deploymentId: id })
+  const shared = {
+    ...env,
+    CONTENT_ORIGIN: 'https://*-preview.content.example',
+  } as unknown as Env
+  const response = await view('/@owner/talk', shared)
+  const origin = `https://d-${id}-preview.content.example`
+  expect(frameSource(await response.text())).toBe(`${origin}/`)
+  const policy = response.headers.get('Content-Security-Policy')
+  expect(policy).toContain(`frame-src ${origin} 'self';`)
+  expect(policy).toContain("img-src 'self' https://*.content.example;")
+  const theirs = await server.fetch(
+    new Request(`https://d-${id}.content.example/`),
+    shared,
+  )
+  expect(theirs.status).toBe(404)
 })
 
 test('Given a public deck is replaced, When the share URL is opened, Then it frames the new deployment', async () => {
@@ -342,7 +375,7 @@ test.each([
   'owner launch',
   'disabled list translation',
 ])(
-  'F50-AC268 F50-AC270: Given %s, When rendering the viewer, Then the lists have neither a translation island nor a hold request',
+  'F50-AC268 F50-AC294: Given %s, When rendering the viewer, Then the lists have neither a translation island nor a hold request',
   async (scenario) => {
     const path = '/@owner/talk'
     const page = await viewerPage(
@@ -356,6 +389,7 @@ test.each([
         imageUrl: TEST_ORIGIN + '/cover',
         shareUrl: TEST_ORIGIN + path,
         contentUrl: 'https://content.example/',
+        firstPicture: null,
         launch:
           scenario === 'owner launch'
             ? { action: 'https://content.example/launch', token: 'token' }
@@ -403,7 +437,7 @@ test.each([
     )
     expect(anchor).toBeTruthy()
     const url = new URL(anchor!.attribs['data-viewer-lists-url'], TEST_ORIGIN)
-    expect(url.searchParams.has('hold')).toBe(false)
+    expect(url.searchParams.has('translate')).toBe(false)
   },
 )
 
@@ -472,6 +506,48 @@ test('F03-AC271, F03-AC272, F03-AC273, F03-AC231: Given a public deck, When its 
   expect(page).not.toContain('class="langs"')
 })
 
+test('F03-AC290: Given public slides, When they are opened, Then the page has the picture of their first page if that is the one, and none for another page, or for slides with a cover of their own', async () => {
+  const id = await seedDeployment(db, 'talk')
+  await act({ action: 'publish', deploymentId: id })
+  const picture = async (path: string, site = 'none') => {
+    const request = new Request(TEST_ORIGIN + path, {
+      headers: { 'Sec-Fetch-Site': site },
+    })
+    const page = await (await server.fetch(request, env)).text()
+    const tag = /<img\b[^>]*class="first-picture"[^>]*>/.exec(page)?.[0]
+    return (
+      tag &&
+      Object.fromEntries(
+        [...tag.matchAll(/ ([a-z]+)="([^"]*)"/g)].map(([, key, value]) => [
+          key,
+          value,
+        ]),
+      )
+    )
+  }
+  const seen = {
+    class: 'first-picture',
+    src: `/covers/small/960/${id}.webp`,
+    alt: '',
+  }
+  expect(await picture('/@owner/talk')).toEqual({
+    ...seen,
+    loading: 'eager',
+    fetchpriority: 'high',
+  })
+  // Who comes from a page of ours may bring the cover of a list instead.
+  expect(await picture('/@owner/talk', 'same-origin')).toEqual({
+    ...seen,
+    loading: 'lazy',
+  })
+  expect(await picture('/@owner/talk/2')).toBeUndefined()
+  await db
+    .prepare("UPDATE deployments SET cover_path = 'og.png' WHERE id = ?")
+    .bind(id)
+    .run()
+  expect(await picture('/@owner/talk')).toBeUndefined()
+})
+
 test('F03-AC271: Given a reader signed in as someone else, When the viewer is opened, Then the “more” menu leads to reporting and to muting the author', async () => {
   const id = await seedDeployment(db, 'talk')
   await act({ action: 'publish', deploymentId: id })
@@ -520,15 +596,15 @@ const viewerAs = async (
   return response.text()
 }
 
-test('F03-AC265, F03-AC30: Given the author opens the viewer of their own public slides, When it is drawn, Then “edit” stands with their name, where a reader follows, and opens the slides’ editing page', async () => {
+test('F03-AC282, F03-AC30: Given the author opens the viewer of their own public slides, When it is drawn, Then “edit” opens the slides’ editing page from the menu alone, and a reader’s “+” is not there', async () => {
   await act({
     action: 'publish',
     deploymentId: await seedDeployment(db, 'talk'),
   })
   const page = await viewerAs(owner)
   const author = viewerAuthorIn(page)
-  expect(author).toMatch(
-    /<a class="viewer-edit" href="\/my\/slides\/talk"\s*>編集する<\/a/,
+  expect(author.split('more-menu')[1]).toMatch(
+    /<div class="menu-items"[^>]*>(?:<!--[^>]*-->)*<a class="viewer-edit" href="\/my\/slides\/talk"\s*>編集する<\/a/,
   )
   expect(author).not.toContain('フォロー')
   expect(page.match(/編集する/gu)).toHaveLength(1)

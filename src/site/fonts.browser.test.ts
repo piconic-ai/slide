@@ -26,11 +26,16 @@ afterAll(async () => {
 })
 
 /**
- * Opens a page of the service. Its font files, and the sheet with the faces of
- * names, wait for `arrive`, which says whether they come at all; the page has
- * been drawn before.
+ * Opens a page of the service. Its font files wait for `arrive`, which says whether
+ * they come at all, and the script it does not wait for comes with `script`; the page
+ * has been drawn before.
  */
-async function open(path: string, width: number, arrive: Promise<boolean>) {
+async function open(
+  path: string,
+  width: number,
+  arrive: Promise<boolean>,
+  script?: Promise<void>,
+) {
   const page = await browser.newPage({ viewport: { width, height: 900 } })
   const files = new Map<string, number>()
   const elsewhere: string[] = []
@@ -55,8 +60,8 @@ async function open(path: string, width: number, arrive: Promise<boolean>) {
     const body = Buffer.from(await response.arrayBuffer())
     const font = url.pathname.startsWith('/fonts/')
     if (font) files.set(url.pathname, body.length)
-    if ((font || url.pathname.includes('/assets/names.')) && !(await arrive))
-      return route.fulfill({ status: 404 })
+    if (font && !(await arrive)) return route.fulfill({ status: 404 })
+    if (url.pathname === '/share.js') await script
     return route.fulfill({
       status: response.status,
       headers: Object.fromEntries(response.headers),
@@ -99,35 +104,36 @@ async function facesOf(page: Page, selector: string) {
   return fonts.map((font) => [font.familyName, font.isCustomFont] as const)
 }
 
-test('F03-AC222: Given a Japanese and an English page, When they are opened, Then headings and buttons are in the faces of the service, from its own origin, at no more than 180 KB, and English needs the Latin face alone', async () => {
+test('F03-AC222, F03-AC296: Given a Japanese and an English page, When they are opened, Then headings and buttons are in the faces of the service, from its own origin, at no more than 180 KB, before the script of the page runs, and English needs the Latin face alone', async () => {
   const now = Promise.resolve(true)
-  const japanese = await open('/help', 1280, now)
-  await facesSettled(japanese.page)
+  const script = Promise.withResolvers<void>()
+  const japanese = await open('/help', 1280, now, script.promise)
+  const seed = [[expect.stringMatching(/^LINE Seed JP/), true]]
   for (const words of ['main h1', 'main button'])
-    expect(await facesOf(japanese.page, words)).toEqual([
-      [expect.stringMatching(/^LINE Seed JP/), true],
-    ])
+    await expect.poll(() => facesOf(japanese.page, words)).toEqual(seed)
   // What is read stays in the face of the device, and so does what is written.
   for (const words of ['main .help-aim-summary', 'main .help-links a'])
     for (const [, custom] of await facesOf(japanese.page, words))
       expect(custom).toBe(false)
-  // The service's own words are all in the two main files of Japanese.
-  expect([...japanese.files.keys()].sort()).toEqual([
-    expect.stringMatching(/^\/fonts\/outfit\./),
-    expect.stringMatching(/^\/fonts\/seed-700\./),
-    expect.stringMatching(/^\/fonts\/seed-800\./),
-  ])
-  const total = [...japanese.files.values()].reduce((a, b) => a + b, 0)
-  expect(total).toBeLessThanOrEqual(180 * 1024)
   // A kanji that only a name has comes from a small file.
   await japanese.page
     .locator('main h1')
     .evaluate((heading) => (heading.textContent = '髙'))
-  await expect.poll(() => japanese.files.size).toBe(4)
-  expect([...japanese.files.keys()].at(-1)).toMatch(/\/800-common-\d+\.woff2$/)
-  await expect
-    .poll(() => facesOf(japanese.page, 'main h1'))
-    .toEqual([[expect.stringMatching(/^LINE Seed JP/), true]])
+  await expect.poll(() => facesOf(japanese.page, 'main h1')).toEqual(seed)
+  script.resolve()
+  await facesSettled(japanese.page)
+  // The service's own words are all in the two main files of Japanese.
+  const own = [...japanese.files].filter(([path]) => !path.includes('-common-'))
+  expect(own.map(([path]) => path).sort()).toEqual([
+    expect.stringMatching(/^\/fonts\/outfit\./),
+    expect.stringMatching(/^\/fonts\/seed-700\./),
+    expect.stringMatching(/^\/fonts\/seed-800\./),
+  ])
+  const total = own.reduce((sum, [, size]) => sum + size, 0)
+  expect(total).toBeLessThanOrEqual(180 * 1024)
+  expect(
+    [...japanese.files.keys()].filter((path) => path.includes('-common-')),
+  ).toEqual([expect.stringMatching(/\/800-common-\d+\.woff2$/)])
 
   const english = await open('/help?lang=en', 1280, now)
   await facesSettled(english.page)

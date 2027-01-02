@@ -7,7 +7,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('F50-AC110 F50-AC112 F50-AC113: Given a stalled request, When fifteen seconds pass, Then the next batch starts and a late reply cannot release it', async () => {
+test('F50-AC110 F50-AC113: Given a stalled request, When fifteen seconds pass, Then the next batch starts and a late reply starts no other', async () => {
   vi.useFakeTimers()
   vi.stubGlobal(
     'window',
@@ -28,15 +28,11 @@ test('F50-AC110 F50-AC112 F50-AC113: Given a stalled request, When fifteen secon
   const spans = nodes.map((firstChild) => ({
     firstChild,
     childNodes: [firstChild],
-    hasAttribute: () => false,
-    setAttribute() {},
-    removeAttribute: vi.fn(),
     getBoundingClientRect: () => ({ top: 100, bottom: 200 }),
   }))
   const article = {
     style: { minHeight: '' },
     contains: () => true,
-    hasAttribute: () => false,
     querySelectorAll: () => spans,
     getBoundingClientRect: () => ({ height: 300 }),
   }
@@ -54,10 +50,8 @@ test('F50-AC110 F50-AC112 F50-AC113: Given a stalled request, When fifteen secon
     target: 'en',
     caps: { maxSentences: 1, maxSentenceChars: 2000, maxTotalChars: 10000 },
   })
-  vi.advanceTimersByTime(4000)
-  expect(spans[0].removeAttribute).toHaveBeenCalled()
+  vi.advanceTimersByTime(14_999)
   expect(nodes[0].data).toBe('星')
-  vi.advanceTimersByTime(10999)
   expect(get).toHaveBeenCalledTimes(1)
   vi.advanceTimersByTime(1)
   expect(get).toHaveBeenNthCalledWith(2, ['月'])

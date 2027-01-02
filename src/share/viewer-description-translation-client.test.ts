@@ -17,12 +17,11 @@ const success = (text: string) =>
 function node(textContent: string) {
   return {
     textContent,
-    held: true,
+    /** Whether the page says that a translation of it is worth asking for. */
+    asks: true,
+    dataset: {},
     style: { minHeight: '' },
     getBoundingClientRect: () => ({ height: 48 }),
-    removeAttribute() {
-      this.held = false
-    },
   }
 }
 
@@ -43,7 +42,7 @@ function setup(title = '星', description = original) {
     contains: (el: unknown) => el === heading || el === paragraph,
     querySelector(selector: string) {
       const el = selector.includes('viewer-description') ? paragraph : heading
-      return el.held ? el : null
+      return el.asks ? el : null
     },
   } as unknown as Element
   const choice = createTranslationChoice()
@@ -62,19 +61,18 @@ function setup(title = '星', description = original) {
   return { start, heading, paragraph, titleReply, finish, choice, source, send }
 }
 
-test('F50-AC100 F50-AC111 F50-AC115 F50-AC116 F50-AC117 F50-AC119: Given two pending requests, When the description arrives first, Then it switches independently and both follow the shared choice', async () => {
+test('F50-AC100 F50-AC115 F50-AC116 F50-AC117 F50-AC119 F50-AC289: Given two pending requests, When the description arrives first, Then it switches independently and both follow the shared choice', async () => {
   const { start, heading, paragraph, titleReply, finish, choice, send } =
     setup()
   start()
-  vi.advanceTimersByTime(2000)
-  expect(paragraph.held).toBe(true)
+  vi.advanceTimersByTime(5000)
+  expect(paragraph.textContent).toBe(original)
   await finish(success(translated))
   expect(paragraph).toMatchObject({
     textContent: translated,
-    held: false,
     style: { minHeight: '48px' },
   })
-  expect(heading.held).toBe(true)
+  expect(heading.textContent).toBe('星')
   expect(document.title).toBe('星' + suffix)
   expect(choice.read().kind).toBe('auto-seen')
   titleReply.resolve(success('Star'))
@@ -90,17 +88,6 @@ test('F50-AC100 F50-AC111 F50-AC115 F50-AC116 F50-AC117 F50-AC119: Given two pen
   expect(send).toHaveBeenCalledTimes(2)
 })
 
-test('F50-AC112 F50-AC113: Given a slow description, When four seconds pass, Then the original appears and a late answer replaces it without another hold', async () => {
-  const { start, paragraph, finish } = setup()
-  start()
-  vi.advanceTimersByTime(3999)
-  expect(paragraph.held).toBe(true)
-  vi.advanceTimersByTime(1)
-  expect(paragraph).toMatchObject({ held: false, textContent: original })
-  await finish(success(translated))
-  expect(paragraph).toMatchObject({ held: false, textContent: translated })
-})
-
 test.each(['original', 'disposed', 'changed'])(
   'F50-AC113 F50-AC116: Given a pending description, When the viewer becomes %s, Then the late answer cannot overwrite the text',
   async (event) => {
@@ -110,7 +97,6 @@ test.each(['original', 'disposed', 'changed'])(
     if (event === 'disposed') stop()
     if (event === 'changed') paragraph.textContent = '月'
     await finish(success(translated))
-    expect(paragraph.held).toBe(false)
     expect(paragraph.textContent).toBe(event === 'changed' ? '月' : original)
   },
 )
@@ -122,19 +108,18 @@ test.each([
   () => success('  '),
   () => Response.json({ translated: true, texts: ['A', 'B'] }),
 ])(
-  'F50-AC114: Given an unsuccessful reply #%#, When it arrives, Then only the description is released immediately',
+  'F50-AC114 F50-AC289: Given an unsuccessful reply #%#, When it arrives, Then the description stays in its own words',
   async (response) => {
-    const { start, heading, paragraph, finish } = setup()
+    const { start, paragraph, finish } = setup()
     start()
     await finish(response())
-    expect(paragraph).toMatchObject({ held: false, textContent: original })
-    expect(heading.held).toBe(true)
+    expect(paragraph.textContent).toBe(original)
   },
 )
 
 test('F50-AC100 F50-AC101: Given no eligible heading, When the description arrives, Then it is translated alone without touching the tab', async () => {
   const { start, heading, paragraph, finish, send } = setup('Stars')
-  heading.held = false
+  heading.asks = false
   start()
   await finish(success(translated))
   expect(send).toHaveBeenCalledTimes(1)
@@ -155,7 +140,7 @@ test('F50-AC118: Given the original choice, When reopening and then reloading, T
   const { start, choice, send, paragraph } = setup()
   choice.dispatch({ kind: 'original' })
   start()()
-  expect(paragraph.held).toBe(false)
+  expect(paragraph.textContent).toBe(original)
   expect(send).not.toHaveBeenCalled()
   const fresh = setup()
   fresh.start()()
@@ -168,8 +153,8 @@ test('F50-AC102: Given unmarked elements and a cached description, When the view
   await finish(success(translated))
   await pending
   send.mockClear()
-  paragraph.held = false
-  heading.held = false
+  paragraph.asks = false
+  heading.asks = false
   start()
   expect(send).not.toHaveBeenCalled()
   expect(heading.textContent).toBe('星')

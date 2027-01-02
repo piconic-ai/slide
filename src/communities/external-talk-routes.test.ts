@@ -248,8 +248,9 @@ test('F46-AC9 F46-AC6 F46-AC18: Given a slide added by another administrator, Wh
   for (const path of ['/@team', '/link/connpass.com/event/123']) {
     const html = await (await get(path, '')).text()
     expect(html).toContain('&lt;&amp;&gt;')
-    // Who spoke is told on the page of the gathering.
-    expect(html.includes('&lt;Speaker&gt;'), path).toBe(path !== '/@team')
+    // Who spoke is told on both, and handed on (F53-AC21).
+    expect(html).toContain('data-speaker="&lt;Speaker&gt;"')
+    expect(html, path).toContain('>&lt;Speaker&gt;<')
     expect(html).toContain('href="/view/other.example/"')
     expect(html).not.toContain(fields.url)
     expect(html).not.toContain(edit)
@@ -533,7 +534,7 @@ test('F46-AC3 F46-AC18: Given a matching gathering with no slides, When its admi
   }
 })
 
-test('F46-AC1 F45-AC58: Given a gathering in two communities, When their administrator opens the gathering, Then both add forms are named and linked, left of the way to the source', async () => {
+test('F46-AC1 F45-AC66: Given a gathering in two communities, When their administrator opens the gathering, Then both add forms are named and linked, left of the way to the source', async () => {
   await seedCommunity(database, {
     id: 2,
     handle: 'other',
@@ -620,7 +621,7 @@ test('F46-AC7 F46-AC8: Given a duplicate URL or a full gathering, When submitted
   ).toContain('100 本')
 })
 
-test('F46-AC10 F46-AC11 F46-AC18 F45-AC53 F45-AC58: Given hosted and external slides, When a reader opens the page, Then one list shows hosted then external covers in saved order with who spoke, the external ones alone with more actions, without fetching', async () => {
+test('F46-AC10 F46-AC11 F46-AC18 F45-AC53 F45-AC66: Given hosted and external slides, When a reader opens the page, Then one list shows hosted then external covers in saved order with who spoke, the external ones alone with more actions, without fetching', async () => {
   await seedPublic(database, 'hosted', 100, 'Hosted slide')
   await seedTalkLink(database, { deckId: 'hosted', url: meetingUrl })
   expect(
@@ -658,7 +659,7 @@ test('F46-AC10 F46-AC11 F46-AC18 F45-AC53 F45-AC58: Given hosted and external sl
           name: 'Hosted slide',
           href: '/@owner/hosted',
           cover: expect.stringMatching(/^\/covers\/small\/480\/[^/]+\.webp$/u),
-          by: { name: 'owner', href: '/@owner' },
+          by: { name: '@owner', href: '/@owner' },
           menu: null,
         },
         external('Earlier'),
@@ -949,7 +950,7 @@ test('F30-AC98: Given mixed and external-only meetings, When their community ope
   expect(await posters()).toEqual([[first, [hosted, external(1)]]])
 })
 
-test('F30-AC98 F44-AC37 F44-AC38 F46-AC54 F46-AC18 F46-AC20: Given mixed and external-only meetings, When the links tab opens, Then it orders meetings by their earliest material, and external slides stand only on the posters of their meetings', async () => {
+test('F30-AC98 F44-AC62 F44-AC38 F46-AC54 F46-AC18 F46-AC20: Given mixed and external-only meetings, When the links tab opens, Then it orders meetings by their earliest material, and external slides stand only on the posters of their meetings', async () => {
   expect(
     await followCommunity(database, { userId: '2', communityId: 1, now: 50 }),
   ).toBe(true)

@@ -1,12 +1,15 @@
 import type { Context } from 'hono'
+import { afterAnswer, type Later } from '../app/after-answer'
 import { hidesSomeone } from '../blocks/store'
 import { listNewCommunities } from '../communities/list-store'
 import { topPagePolicy } from '../decks/pages'
 import { contentBaseOf } from '../preview/config'
+import { readKeptSlides, withKeptSlides } from '../share/kept-list-store'
+import { deckName } from '../share/list-pages'
 import { timelineCandidateIds } from '../share/list-title-translation'
-import { translatedImagesEnabled } from '../share/translated-image'
 import { listTranslationCaps } from '../translations/list-translation-caps'
 import type { ReceiveCaps } from '../translations/receive-caps'
+import { readShownWords } from '../translations/words-shared-routes'
 import { href as stylesheet } from '../../dist/service-css.json'
 import { HOME_ASSET_PATHS } from './home-assets'
 import { sharedHomeLists } from './home-cache-routes'
@@ -24,6 +27,8 @@ import {
 import {
   HOME_POSTERS_FIRST,
   HOME_POSTERS_STEP,
+  posterInLanguage,
+  type Poster,
   type Posters,
 } from './home-posters'
 import { pressesOf, type HomePress } from './home-presses'
@@ -40,6 +45,8 @@ import { timelineEligibility } from './home-title-store'
 import { alternateLinks, type Lang } from './i18n'
 import { listFollowedPeople, listNewPeople } from './new-people-store'
 import { toHomeSlide } from './new-slide'
+import { inLanguage } from './shown-slide'
+import { takesTranslatedCovers } from './translated-covers-shared-routes'
 
 type Asked = Readonly<{
   viewer: string | null
@@ -48,26 +55,53 @@ type Asked = Readonly<{
   except?: readonly string[]
 }>
 
-/** The new slides as their cards show them, for a page in `target` or for JSON. */
+/**
+ * The new slides as their cards show them, for a page in `target` or for JSON, and for
+ * a reader of `lang` if the request tells one.
+ */
 export async function newSlideCards(
   env: Env,
   asked: Asked,
   caps: ReceiveCaps | undefined,
   target: Lang | 'json',
+  lang: Lang | null = target === 'json' ? null : target,
 ): Promise<HomeSlide[]> {
   const slides = await listNewSlides(env.DB, asked)
-  const eligibility = await timelineEligibility(
-    env.DB,
-    timelineCandidateIds(slides, caps, target),
-  )
   // Without the origin of the slides nothing takes their covers.
   const covered = contentBaseOf(env) !== null
-  return slides.map((slide) => toHomeSlide(slide, covered, eligibility))
+  const named = slides.map((slide) => ({
+    title: deckName(slide),
+    event: slide.event,
+    cover: { kind: 'deployment', id: slide.deploymentId } as const,
+  }))
+  const [eligibility, kept] = await Promise.all([
+    timelineEligibility(env.DB, timelineCandidateIds(slides, caps, target)),
+    lang ? readKeptSlides(env, named, lang) : undefined,
+  ])
+  return slides.map((slide) =>
+    inLanguage(toHomeSlide(slide, covered, eligibility), kept),
+  )
+}
+
+/** Posters with what is kept for their reader: of their names, and of their slides. */
+export async function postersInLanguage<P extends Poster>(
+  env: Env,
+  later: Later,
+  posters: readonly P[],
+  lang: Lang,
+) {
+  const name = posters.map(({ title }) => title)
+  const [shown, words] = await Promise.all([
+    withKeptSlides(env, posters, lang),
+    readShownWords(env, later, { name }, lang),
+  ])
+  return shown.map((poster) => posterInLanguage(poster, words))
 }
 
 /** The slides of the page: its first posters, and the first on none of them. */
 export async function readLists(
   env: Env,
+  later: Later,
   lang: Lang,
   viewer: string | null,
 ): Promise<HomeLists> {
@@ -75,14 +109,17 @@ export async function readLists(
     limit: HOME_POSTERS_FIRST,
     after: null,
   })
-  const slides = await newSlideCards(
-    env,
-    { viewer, limit: HOME_SLIDES_FIRST + 1, after: null, except: decks },
-    listTranslationCaps(env.TRANSLATION_LIMITS),
-    lang,
-  )
+  const [inTheirLanguage, slides] = await Promise.all([
+    postersInLanguage(env, later, posters, lang),
+    newSlideCards(
+      env,
+      { viewer, limit: HOME_SLIDES_FIRST + 1, after: null, except: decks },
+      listTranslationCaps(env.TRANSLATION_LIMITS),
+      lang,
+    ),
+  ])
   return {
-    posters,
+    posters: inTheirLanguage,
     next,
     slides: slides.slice(0, HOME_SLIDES_FIRST),
     moreSlides: slides.length > HOME_SLIDES_FIRST,
@@ -130,7 +167,7 @@ async function listsFor(c: Context, lang: Lang, viewer: string | null) {
     lang,
     async () => viewer === null || !(await hidesSomeone(env.DB, viewer)),
   )
-  return shared ?? readLists(env, lang, viewer)
+  return shared ?? readLists(env, afterAnswer(c), lang, viewer)
 }
 
 /**
@@ -139,6 +176,7 @@ async function listsFor(c: Context, lang: Lang, viewer: string | null) {
  */
 async function pressed(
   env: Env,
+  later: Later,
   lang: Lang,
   viewer: string | null,
   first: HomeLists,
@@ -152,7 +190,8 @@ async function pressed(
       if (!next) continue
       const limit = HOME_POSTERS_STEP
       const came = await listPosters(env.DB, viewer, { limit, after: next })
-      posters = [...posters, ...came.posters]
+      const shown = await postersInLanguage(env, later, came.posters, lang)
+      posters = [...posters, ...shown]
       next = came.next
       continue
     }
@@ -172,8 +211,8 @@ async function readContent(
   presses: readonly HomePress[],
 ): Promise<HomeContent> {
   const env = c.env as Env
+  const later = afterAnswer(c)
   const caps = listTranslationCaps(env.TRANSLATION_LIMITS)
-  const flag: string = env.TRANSLATED_COVER_SHOTS
   const [lists, others, followed, communities] = await Promise.all([
     listsFor(c, lang, viewer),
     listNewPeople(env.DB, { viewer, limit: HOME_NEWCOMERS_SHOWN }),
@@ -186,16 +225,21 @@ async function readContent(
       notFollowedBy: viewer,
     }),
   ])
+  const name = communities.map((community) => community.name)
+  const [added, words] = await Promise.all([
+    pressed(env, later, lang, viewer, lists, presses),
+    readShownWords(env, later, { name }, lang),
+  ])
   return {
     ...lists,
-    ...(await pressed(env, lang, viewer, lists, presses)),
+    ...added,
     people: peopleToShow(others, followed, HOME_NEWCOMERS_SHOWN).map(
       toHomePerson,
     ),
-    communities: communities.map(toHomeCommunity),
+    communities: communities.map((one) => toHomeCommunity(one, words)),
     signedIn: viewer !== null,
     translationCaps: caps,
-    translatedImages: !!caps && translatedImagesEnabled(flag),
+    translatedImages: takesTranslatedCovers(env),
   }
 }
 

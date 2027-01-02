@@ -1,9 +1,13 @@
 /** @jsxImportSource hono/jsx */
+import type { Child } from 'hono/jsx'
 import { PageInputGroup } from '@/components/ui/input-group/server'
 import { PageInput } from '@/components/ui/input/server'
 import { PageButton } from '@/components/ui/button/server'
+import { PageField } from '@/components/ui/field/server'
 import { routeOf } from '@/zero/shared'
 import { CommunityDeleteForm } from '@/components/CommunityDeleteForm'
+import { editItem } from '../decks/edit-item'
+import { inOneLine } from '../decks/text-item'
 import { profilePath } from '../share/path'
 import { messages, type Lang } from '../site/i18n'
 import type { AdminNotice } from './admin-notice'
@@ -14,7 +18,7 @@ const text = messages({
   ja: {
     admins: '管理者',
     adminsNote:
-      'このコミュニティを編集できる人。最初は作った人です。管理者はだれでも、ほかの管理者を足したり外したりできます。',
+      'このコミュニティを編集できる人。管理者はだれでも、ほかの管理者を足したり外したりできます。スライドやフォロワーを外す権限はありません。もめたときは、お問い合わせを受けてサービスの運営が直します。',
     leave: '管理者から外れる',
     lastAdmin:
       '最後の管理者は外れられません。ほかの管理者を足してから外れてください。',
@@ -22,13 +26,13 @@ const text = messages({
     removeLabel: (handle: string) => `@${handle} を管理者から外す`,
     add: '管理者を足す(ハンドル)',
     addButton: '足す',
-    scope:
-      'ここで変えられるのは見た目と説明、紐づけ用リンク、管理者、モデレーター、コミュニティの削除です。スライドやフォロワーを外す権限はありません。もめたときは、お問い合わせを受けてサービスの運営が直します。',
-    delete: 'コミュニティを削除',
+    delete: '削除',
     deleteNote:
       'コミュニティのページとハンドルがなくなります。スライドとイベントのページは残ります。元に戻せません。',
-    deleteConfirm: (handle: string) =>
-      `確認のため、このコミュニティのハンドル ${handle} を入力してください`,
+    deleteConfirm: {
+      before: '確認のため、このコミュニティのハンドル(',
+      after: ')を入力してください',
+    },
     deleteButton: '削除する',
     notices: {
       'admin-added': '管理者を足しました。',
@@ -44,20 +48,20 @@ const text = messages({
   en: {
     admins: 'Admins',
     adminsNote:
-      'The people who can edit this community; first, the one who made it. Any admin can add or remove other admins.',
+      'The people who can edit this community. Any admin can add or remove other admins. Admins cannot remove slides or followers. When there is trouble, the service fixes it on request.',
     leave: 'Stop being an admin',
     lastAdmin: 'The last admin cannot leave. Add another admin before leaving.',
     remove: 'Remove',
     removeLabel: (handle: string) => `Remove @${handle} as an admin`,
     add: 'Add an admin (handle)',
     addButton: 'Add',
-    scope:
-      'Here you can change how it looks, its description, its links, its admins and moderators, and delete it. Admins cannot remove slides or followers. When there is trouble, the service fixes it on request.',
-    delete: 'Delete community',
+    delete: 'Delete',
     deleteNote:
       'The community’s page and handle go away. Slides and event pages stay. This cannot be undone.',
-    deleteConfirm: (handle: string) =>
-      `To confirm, type this community’s handle, ${handle}`,
+    deleteConfirm: {
+      before: 'To confirm, type this community’s handle (',
+      after: ')',
+    },
     deleteButton: 'Delete',
     notices: {
       'admin-added': 'The admin was added.',
@@ -123,41 +127,50 @@ function adminRow(
   )
 }
 
+/** A line of the editing page: whether it is open, and what was just done in it. */
+type Line = Readonly<{ open: boolean; told: Child }>
+
 /**
- * The admins of a community on its editing page (F30-AC27): each in a row,
- * and a field that adds one by handle.
+ * The line of a community's editing page for its admins (F30-AC27): it names them, and
+ * opens into a row for each, and a field that adds one by handle.
  */
-export function adminsPanel(
+export function adminsItem(
   input: Readonly<{
     community: Community
     admins: readonly CommunityAdmin[]
     viewer: string
   }>,
+  { open, told }: Line,
   lang: Lang,
 ) {
   const t = text[lang]
   const last = input.admins.length === 1
-  return (
+  return editItem(
+    {
+      id: 'admins',
+      name: t.admins,
+      value: inOneLine(
+        input.admins.map((admin) => admin.name ?? '@' + admin.handle),
+        lang,
+      ),
+      open,
+    },
     <>
-      <section
-        class="panel community-admins"
-        aria-labelledby="community-admins"
-      >
-        <h2 id="community-admins">{t.admins}</h2>
+      {told}
+      <div class="edit-item-note">
         <p class="field-note">{t.adminsNote}</p>
-        <ul class="people-list">
-          {input.admins.map((admin) =>
-            adminRow(admin, { ...input, last }, lang),
-          )}
-        </ul>
-        <form
-          class="community-admin-add"
-          method="post"
-          action={routeOf('POST /communities/:id/admins', {
-            params: { id: String(input.community.id) },
-          })}
-        >
-          <label for="community-admin-handle">{t.add}</label>
+      </div>
+      <ul class="people-list">
+        {input.admins.map((admin) => adminRow(admin, { ...input, last }, lang))}
+      </ul>
+      <form
+        class="community-admin-add"
+        method="post"
+        action={routeOf('POST /communities/:id/admins', {
+          params: { id: String(input.community.id) },
+        })}
+      >
+        <PageField id="community-admin-handle" label={t.add}>
           <div class="community-link-line">
             <PageInputGroup prefix="@">
               <PageInput
@@ -175,32 +188,36 @@ export function adminsPanel(
               {t.addButton}
             </PageButton>
           </div>
-        </form>
-      </section>
-      <p class="field-note community-scope">{t.scope}</p>
-    </>
+        </PageField>
+      </form>
+    </>,
   )
 }
 
 /**
- * The deletion at the bottom of the editing page (F30-AC32): what goes and
+ * The last line of the editing page, for deletion (F30-AC32): what goes and
  * what stays, a field for the handle, and "delete", which the page's script
  * enables only once the handle matches. The service checks it again.
  */
-export function deletePanel(community: Community, lang: Lang) {
+export function deletionItem(
+  community: Community,
+  { open, told }: Line,
+  lang: Lang,
+) {
   const t = text[lang]
-  return (
-    <section class="panel community-delete" aria-labelledby="community-delete">
-      <h2 id="community-delete">{t.delete}</h2>
-      <p class="field-note">{t.deleteNote}</p>
+  return editItem(
+    { id: 'delete', name: t.delete, open },
+    <>
+      {told}
+      <p>{t.deleteNote}</p>
       <CommunityDeleteForm
         action={routeOf('POST /communities/:id/delete', {
           params: { id: String(community.id) },
         })}
         handle={community.handle}
-        label={t.deleteConfirm(community.handle)}
+        label={t.deleteConfirm}
         submit={t.deleteButton}
       />
-    </section>
+    </>,
   )
 }

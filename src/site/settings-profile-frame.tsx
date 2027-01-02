@@ -1,9 +1,18 @@
 /** @jsxImportSource hono/jsx */
-import { PageField, PageFieldError } from '@/components/ui/field/server'
+import type { Child } from 'hono/jsx'
+import { FaceImage } from '@/components/FaceImage'
+import { editItem } from '../decks/edit-item'
+import {
+  besideSaved,
+  inOneLine,
+  textItem,
+  textItemEnd,
+  textItemValue,
+} from '../decks/text-item'
+import { PageFieldError } from '@/components/ui/field/server'
 import { fieldState } from './field'
 import { PageInput } from '@/components/ui/input/server'
 import { PageTextarea } from '@/components/ui/textarea/server'
-import { PageButton } from '@/components/ui/button/server'
 import { routeOf } from '@/zero/shared'
 import { Notice } from '@/components/Notice'
 import type { ProfileFields, ProfileProblem } from '../profile/profile-input'
@@ -41,7 +50,9 @@ const text = messages({
     bio: '自己紹介',
     location: '場所',
     website: 'Web サイト',
-    links: `SNS のリンク(X、Bluesky、GitHub など。${LINKS_MAX} つまで)`,
+    links: 'SNS のリンク',
+    lines: { picture: '画像', links: 'SNS' },
+    linksNote: `X、Bluesky、GitHub など。${LINKS_MAX} つまで。`,
     link: (n: number) => `SNS のリンク ${n}`,
     picture: 'プロフィール画像',
     pickPicture: '画像を選ぶ',
@@ -66,7 +77,6 @@ const text = messages({
       noScript:
         'スクリプトが動かないため、プロフィール画像を変えられません。画像は、このページがブラウザの中で 256×256 に縮めてから送ります。スクリプトを有効にして、開き直してください。',
     },
-    save: '保存する',
     saved: 'プロフィールを保存しました。',
     failed: '保存できませんでした。次の項目を直してください。',
     nameEmpty: '表示名を入力してください。',
@@ -80,7 +90,9 @@ const text = messages({
     bio: 'Bio',
     location: 'Location',
     website: 'Website',
-    links: `Social links (X, Bluesky, GitHub and so on; up to ${LINKS_MAX})`,
+    links: 'Social links',
+    lines: { picture: 'Picture', links: 'Social links' },
+    linksNote: `X, Bluesky, GitHub and so on; up to ${LINKS_MAX}.`,
     link: (n: number) => `Social link ${n}`,
     picture: 'Profile picture',
     pickPicture: 'Choose an image',
@@ -104,7 +116,6 @@ const text = messages({
       noScript:
         'Your profile picture cannot be changed with scripts turned off: this page shrinks the image to 256 × 256 in your browser before sending it. Turn scripts on and open the page again.',
     },
-    save: 'Save',
     saved: 'Your profile was saved.',
     failed: 'It was not saved. Please fix the fields below.',
     nameEmpty: 'Enter a display name.',
@@ -117,6 +128,8 @@ const text = messages({
 /** What the profile frame shows: the typed fields, and what was wrong. */
 export type ProfileFormView = Readonly<{
   fields: ProfileFields
+  /** What is saved: a refused form comes back with what was typed. */
+  stored: ProfileFields
   problems: readonly ProfileProblem[]
   /** The profile was just saved. */
   saved: boolean
@@ -125,8 +138,8 @@ export type ProfileFormView = Readonly<{
 
 /** The picture part of the frame: what shows now, and what just happened. */
 export type PictureView = Readonly<{
-  /** Where the picture is served from, with the time it was put up. */
-  src: string
+  /** Where the picture is served from, with the time it was put up; null for none. */
+  src: string | null
   /** Whether an uploaded picture exists, and so can be removed. */
   uploaded: boolean
   result:
@@ -154,36 +167,75 @@ export function problemMessage(problem: ProfileProblem, t: Text): string {
   }
 }
 
+const TEXT_LINES = ['name', 'bio', 'location', 'website', 'links'] as const
+type TextLine = (typeof TEXT_LINES)[number]
+
+/** The address of a page without what every address has: a site is its name alone. */
+const shortUrl = (url: string) =>
+  url.replace(/^https:\/\//i, '').replace(/^([^/?#]+)\/$/, '$1')
+
+/** What a line says of what is saved. */
+function savedLine(line: TextLine, stored: ProfileFields, lang: Lang) {
+  if (line === 'website') return shortUrl(stored.website)
+  if (line !== 'links') return stored[line]
+  return inOneLine(stored.links.map(shortUrl), lang)
+}
+
+const pictureNotice = (result: PictureView['result'], t: Text) => {
+  if (result.kind === 'none') return null
+  if (result.kind === 'refused')
+    return { kind: 'error' as const, message: t.pictureRefusal[result.reason] }
+  const message = result.kind === 'changed' ? t.pictureSaved : t.pictureRemoved
+  return { kind: 'success' as const, message }
+}
+
 /**
- * Where settings let the author write their profile: display name, bio,
- * location, website and social links. Nothing is saved until "Save"; a
- * refused form comes back with what was typed and what to fix.
+ * Where settings let the author write their profile: a line for each thing, which says
+ * what it is now and opens into its field (F28-AC129). One form holds all of them:
+ * whichever line is saved, nothing that was typed in another is lost. A refused form
+ * comes back with what was typed, and with the first line to mend open.
  */
 export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
   const t = text[lang]
-  const { fields, problems } = view
+  const { fields, stored, problems, picture } = view
   const messageFor = (match: (problem: ProfileProblem) => boolean) => {
     const found = problems.find(match)
     return found ? problemMessage(found, t) : undefined
   }
   const wrong = (field: ProfileProblem['field']) =>
     messageFor((p) => p.field === field)
-  const { picture } = view
-  const result = picture.result
-  const notice =
-    result.kind === 'refused'
-      ? { kind: 'error' as const, message: t.pictureRefusal[result.reason] }
-      : result.kind === 'none'
-        ? null
-        : {
-            kind: 'success' as const,
-            message:
-              result.kind === 'changed' ? t.pictureSaved : t.pictureRemoved,
-          }
-  const links = Array.from(
-    { length: LINKS_MAX },
-    (_, i) => fields.links[i] ?? '',
-  )
+  const notice = pictureNotice(picture.result, t)
+  const slots = Array.from({ length: LINKS_MAX }, (_, i) => i)
+  const linkId = (index: number) => `profile-link-${index}`
+  const open = notice
+    ? 'picture'
+    : TEXT_LINES.find(
+        (line) => wrong(line) || (line === 'links' && wrong('link')),
+      )
+  const words = (line: Exclude<TextLine, 'links'>) => ({
+    ...fieldState('profile-' + line, { error: wrong(line) }),
+    ...besideSaved(fields[line], stored[line]),
+    name: line,
+    'aria-label': t[line],
+  })
+  const lineItem = (line: TextLine, body: Child) => {
+    const id = 'profile-' + line
+    const error = wrong(line)
+    return textItem(
+      {
+        id: line,
+        name: line === 'links' ? t.lines.links : t[line],
+        fields: line === 'links' ? slots.map(linkId) : [id],
+        saved: savedLine(line, stored, lang),
+        open: open === line,
+      },
+      lang,
+      <>
+        {body}
+        {error && <PageFieldError id={id + '-error'}>{error}</PageFieldError>}
+      </>,
+    )
+  }
   return (
     <section class="panel" id="profile">
       <p class="field-note">{t.intro}</p>
@@ -196,7 +248,7 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
         ''
       )}{' '}
       {problems.length > 0 ? (
-        <Notice tone="danger" role="alert">
+        <Notice tone="danger" role="alert" id="refused">
           {t.failed}
         </Notice>
       ) : (
@@ -207,97 +259,111 @@ export const settingsProfileFrame = (view: ProfileFormView, lang: Lang) => {
         action={routeOf('POST /settings/profile')}
         class="profile-form"
       >
-        <PageField id="profile-name" label={t.name} error={wrong('name')}>
-          <PageInput
-            {...fieldState('profile-name', { error: wrong('name') })}
-            name="name"
-            autocomplete="nickname"
-            required
-            value={fields.name}
-          />
-        </PageField>
-        <PageField id="profile-bio" label={t.bio} error={wrong('bio')}>
-          <PageTextarea
-            {...fieldState('profile-bio', { error: wrong('bio') })}
-            name="bio"
-            rows={3}
-          >
-            {'\n'}
-            {fields.bio}
-          </PageTextarea>
-        </PageField>
-        <PageField
-          id="profile-location"
-          label={t.location}
-          error={wrong('location')}
-        >
-          <PageInput
-            {...fieldState('profile-location', { error: wrong('location') })}
-            name="location"
-            autocomplete="off"
-            value={fields.location}
-          />
-        </PageField>
-        <PageField
-          id="profile-website"
-          label={t.website}
-          error={wrong('website')}
-        >
-          <PageInput
-            {...fieldState('profile-website', { error: wrong('website') })}
-            name="website"
-            inputmode="url"
-            autocomplete="url"
-            placeholder="https://"
-            value={fields.website}
-          />
-        </PageField>
-        <div class="field" role="group" aria-labelledby="profile-links-label">
-          <span class="field-label" id="profile-links-label">
-            {t.links}
-          </span>
-          {links.map((link, index) => {
-            const id = `profile-link-${index}`
-            const error = messageFor(
-              (p) => p.field === 'link' && p.index === index,
-            )
-            return (
-              <>
-                {' '}
-                <PageInput
-                  {...fieldState(id, { error })}
-                  name="link"
-                  inputmode="url"
-                  placeholder="https://"
-                  aria-label={t.link(index + 1)}
-                  value={link}
-                />
-                {error && (
-                  <PageFieldError id={id + '-error'}>{error}</PageFieldError>
-                )}
-              </>
-            )
-          })}{' '}
-          {wrong('links') && (
-            <PageFieldError id="profile-links-error">
-              {wrong('links')}
-            </PageFieldError>
+        <div class="edit-items">
+          {editItem(
+            {
+              id: 'picture',
+              name: t.lines.picture,
+              open: open === 'picture',
+              value: (
+                <>
+                  <span class="settings-face" aria-hidden="true">
+                    {initialOf(stored.name)}
+                    {picture.src && <FaceImage src={picture.src} />}
+                  </span>
+                  {textItemValue(
+                    { fields: ['profile-gravatar'], saved: '', none: '' },
+                    lang,
+                  )}
+                </>
+              ),
+            },
+            <>
+              <ProfilePictureField
+                initial={initialOf(fields.name)}
+                imageUrl={picture.src}
+                uploaded={picture.uploaded}
+                useGravatar={fields.useGravatar}
+                savedGravatar={stored.useGravatar}
+                heading={t.picture}
+                pick={t.pickPicture}
+                remove={t.removePicture}
+                gravatar={t.useGravatar}
+                note={t.pictureNote}
+                choice={t.pictureChoice}
+                notice={notice}
+              />
+              {textItemEnd(lang)}
+            </>,
+          )}
+          {/* An empty name is refused by the service, which opens its line: a browser
+              cannot point at a field in a line that is closed. */}
+          {lineItem(
+            'name',
+            <PageInput
+              {...words('name')}
+              autocomplete="nickname"
+              aria-required="true"
+              value={fields.name}
+            />,
+          )}
+          {lineItem(
+            'bio',
+            <PageTextarea {...words('bio')} rows={3}>
+              {'\n'}
+              {fields.bio}
+            </PageTextarea>,
+          )}
+          {lineItem(
+            'location',
+            <PageInput
+              {...words('location')}
+              autocomplete="off"
+              value={fields.location}
+            />,
+          )}
+          {lineItem(
+            'website',
+            <PageInput
+              {...words('website')}
+              inputmode="url"
+              autocomplete="url"
+              placeholder="https://"
+              value={fields.website}
+            />,
+          )}
+          {lineItem(
+            'links',
+            <div class="field" role="group" aria-label={t.links}>
+              {slots.map((index) => {
+                const typed = fields.links[index] ?? ''
+                const error = messageFor(
+                  (p) => p.field === 'link' && p.index === index,
+                )
+                return (
+                  <>
+                    {' '}
+                    <PageInput
+                      {...fieldState(linkId(index), { error })}
+                      {...besideSaved(typed, stored.links[index] ?? '')}
+                      name="link"
+                      inputmode="url"
+                      placeholder="https://"
+                      aria-label={t.link(index + 1)}
+                      value={typed}
+                    />
+                    {error && (
+                      <PageFieldError id={linkId(index) + '-error'}>
+                        {error}
+                      </PageFieldError>
+                    )}
+                  </>
+                )
+              })}{' '}
+              <p class="field-note">{t.linksNote}</p>
+            </div>,
           )}
         </div>
-        <ProfilePictureField
-          initial={initialOf(fields.name)}
-          imageUrl={picture.src}
-          uploaded={picture.uploaded}
-          useGravatar={fields.useGravatar}
-          heading={t.picture}
-          pick={t.pickPicture}
-          remove={t.removePicture}
-          gravatar={t.useGravatar}
-          note={t.pictureNote}
-          choice={t.pictureChoice}
-          notice={notice}
-        />
-        <PageButton type="submit">{t.save}</PageButton>
       </form>
       <form
         id="picture-upload"

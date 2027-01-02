@@ -240,7 +240,7 @@ test('F50-AC206: Given an unchanged frame, When the observer scans twice, Then t
 test('F50-AC213: Given the original is selected, When the frame reports its page, Then the parent sends nothing', () => {
   const a = embed()
   const { select, stop } = setup(a)
-  select({ kind: 'original' })
+  select({ kind: 'original', wasSeen: true })
   expect(a.postMessage).toHaveBeenLastCalledWith(
     { type: 'slide:original' },
     origin,

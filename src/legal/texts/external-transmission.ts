@@ -2,9 +2,9 @@ import { isEffectiveDate, type TransmissionText } from '../document'
 
 export const translationRevision = {
   // If the release date changes, update this date before publication.
-  date: '2026年12月15日',
+  date: '2026年12月31日',
   summary:
-    '自動翻訳のために送る情報に、公開スライドの題名、説明、公開した記事の本文を追記',
+    '自動翻訳のために送る情報に、イベントの題名、コミュニティの名前と紹介文を追記',
 } as const
 
 /**
@@ -27,7 +27,7 @@ export const externalTransmission = {
       destination: 'Cloudflare, Inc.(米国)',
       information: '本サービスで扱うすべての情報',
       purpose:
-        '本サービスの配信と保存、ログインのコードとお知らせのメールの送信、不正な利用を防ぐための確認、公開スライドの各ページの文字、題名、説明、公開した記事の本文を読者の言語に自動で翻訳するための AI(Cloudflare Workers AI)への送信。翻訳のために送った内容は、AI の学習には使われません。',
+        '本サービスの配信と保存、ログインのコードとお知らせのメールの送信、不正な利用を防ぐための確認、公開スライドの各ページの文字、題名、説明、公開した記事の本文、イベントの題名、コミュニティの名前と紹介文を読者の言語に自動で翻訳するための AI(Cloudflare Workers AI)への送信。翻訳のために送った内容は、AI の学習には使われません。',
       policy: {
         label: 'プライバシーポリシー',
         url: 'https://www.cloudflare.com/privacypolicy/',
@@ -66,6 +66,11 @@ export const externalTransmission = {
       date: '2026年12月15日',
       summary:
         '外部スライドを表示するときの送信の説明を、画面を挙げない書き方に改め、リファラーと付箋についての記述を削除',
+    },
+    {
+      date: '2026年12月15日',
+      summary:
+        '自動翻訳のために送る情報に、公開スライドの題名、説明、公開した記事の本文を追記',
     },
     ...(isEffectiveDate(translationRevision.date) ? [translationRevision] : []),
   ],

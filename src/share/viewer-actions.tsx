@@ -137,11 +137,17 @@ function blockMenuItem(view: ViewerActionsView, lang: Lang) {
 }
 
 /**
- * What a reader rarely needs: putting their notes away, reporting the slides, muting
- * or blocking their author.
+ * The author's way to the editing page, and what a reader rarely needs: putting their
+ * notes away, reporting the slides, muting or blocking their author.
  */
-const viewerMoreMenu = (view: ViewerActionsView, lang: Lang, mute: Child) => (
+const viewerMoreMenu = (
+  view: ViewerActionsView,
+  lang: Lang,
+  mute: Child,
+  edit: Child,
+) => (
   <MoreMenu lang={lang}>
+    {edit}
     {view.stickySlug && view.controls !== 'signed-out' && (
       <NotesAway
         __instanceId="NotesAway_viewer"
@@ -162,7 +168,10 @@ const viewerMoreMenu = (view: ViewerActionsView, lang: Lang, mute: Child) => (
   </MoreMenu>
 )
 
-/** The way to the editing page, for the author alone (F03-AC265). */
+/**
+ * The way to the editing page, for the author alone: the first line of the menu, or a
+ * button where slides are not public yet and there is no menu (F03-AC282).
+ */
 export const viewerEditLink = (editPath: string | null, lang: Lang) =>
   editPath && (
     <a class="viewer-edit" href={editPath}>
@@ -171,14 +180,20 @@ export const viewerEditLink = (editPath: string | null, lang: Lang) =>
   )
 
 /**
- * How else to look at the slides, at the end of the row of pages: full screen,
- * or on a phone one page under another. The one that shows is chosen in CSS, and
- * full screen stays hidden where the browser cannot do it.
+ * How else to look at the slides, at the end of the row of pages: in their own words
+ * where they are translated, and full screen, or on a phone one page under another. Which
+ * of these two shows is chosen in CSS, and full screen stays hidden where the browser
+ * cannot do it.
  */
-export const viewerScreens = (view: ViewerActionsView, lang: Lang) => {
+export const viewerScreens = (
+  view: ViewerActionsView,
+  lang: Lang,
+  mark?: Child,
+) => {
   const t = text[lang]
   return (
     <div class="viewer-screens">
+      {mark}
       <ViewerFullscreen
         __instanceId="ViewerFullscreen_viewer"
         label={t.fullscreen}
@@ -202,6 +217,13 @@ export const viewerScreens = (view: ViewerActionsView, lang: Lang) => {
         backLabel={t.readingBack}
         title={view.title}
       />
+      {/* For a moment at the edges of the window (window-edges-client.ts). */}
+      <span class="window-edges" aria-hidden="true" hidden>
+        <i></i>
+        <i></i>
+        <i></i>
+        <i></i>
+      </span>
     </div>
   )
 }
@@ -214,6 +236,7 @@ export const viewerActions = (
   view: ViewerActionsView,
   lang: Lang,
   mute: Child,
+  edit: Child = null,
 ) =>
   !view.preview && (
     <div class="viewer-actions" role="group" aria-label={text[lang].actions}>
@@ -224,7 +247,7 @@ export const viewerActions = (
         embedCode={view.embedCode}
         lang={lang}
       />
-      {viewerMoreMenu(view, lang, mute)}
+      {viewerMoreMenu(view, lang, mute, edit)}
     </div>
   )
 

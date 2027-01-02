@@ -1,4 +1,9 @@
-import { html } from 'hono/html'
+import { html, raw } from 'hono/html'
+import { noWaySeen } from '../share/words-switch'
+
+/** Not in a slide that is folded away, which are this one of the list and the next (F50-AC302). */
+const seenOf = (first: number) =>
+  `:not(.home-slides:not([data-open]) .slide-list > :nth-child(n + ${first}) *)`
 
 /**
  * The top page under its posters: the new slides, the newest people and
@@ -10,6 +15,8 @@ export const homeStyle = html`<style>
     margin-top: clamp(84px, 9vw, 136px);
   }
   .home-band > h2 {
+    position: relative;
+    z-index: 2;
     margin: 0 0 clamp(26px, 2.9vw, 42px);
     font-size: var(--text-large);
     line-height: 1.2;
@@ -18,7 +25,10 @@ export const homeStyle = html`<style>
     margin-bottom: 0;
     font: 700 var(--text-label) / 1.4 var(--font-head);
   }
+  /* Over the discs of the slides above it, and the row that they stand in. */
   .home-more {
+    position: relative;
+    z-index: 2;
     margin-top: clamp(34px, 3.2vw, 48px);
   }
   .home-more[hidden] {
@@ -48,12 +58,18 @@ export const homeStyle = html`<style>
     .home-slides:not([data-open]) .slide-list > :nth-child(5) {
       display: none;
     }
+    ${raw(noWaySeen(seenOf(5)))} {
+      display: none;
+    }
     .home-slides:not([data-open])[data-count='5'] > .home-more {
       display: block;
     }
   }
   @media (min-width: 761px) and (max-width: 1099px) and (min-height: 481px) and (orientation: landscape) {
     .home-slides:not([data-open]) .slide-list > :nth-child(4) {
+      display: none;
+    }
+    ${raw(noWaySeen(seenOf(4)))} {
       display: none;
     }
     .home-slides:not([data-open])[data-count='4'] > .home-more {
@@ -69,14 +85,6 @@ export const homeStyle = html`<style>
     .home-slides:not([data-open])[data-count] > .home-more,
     button.plus {
       display: none;
-    }
-  }
-  /* Two in a row on a phone too, unlike the other lists. */
-  @media (max-width: 600px) {
-    .home-slides .slide-list {
-      --disc: 14px;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 22px 14px;
     }
   }
 

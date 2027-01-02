@@ -1,6 +1,5 @@
 import type { Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/receive-caps'
-import { READING_TRANSLATION_HOLD_MS } from './reading-translation'
 import { choiceAllowsTranslation } from './translation-choice'
 import type { createTranslationChoice } from './translation-choice-client'
 import {
@@ -8,9 +7,9 @@ import {
   singleTranslation,
   viewerTextRequest,
 } from './viewer-text-translation'
-import { HOLD_ANIMATION, HOLD_ATTRIBUTE } from './viewer-translation-hold'
 import type { createTranslationSource } from './viewer-translation-source-client'
 
+/** Has the header of the vertical view say what the title of the page says. */
 export function watchReadingTitle(
   title: HTMLElement,
   setTitle: (text: string) => void,
@@ -19,45 +18,19 @@ export function watchReadingTitle(
     .closest('.viewer')
     ?.querySelector<HTMLElement>('.viewer-title h1')
   if (!heading) return
-
-  // The heading's CSS deadline can precede hydration or the JS timer.
-  const reveal = () => {
-    title.style.visibility = ''
-  }
-  const sync = () => {
-    setTitle(heading.textContent ?? '')
-    if (!heading.hasAttribute(HOLD_ATTRIBUTE)) reveal()
-  }
-  const onEnd = (event: AnimationEvent) => {
-    if (event.animationName === HOLD_ANIMATION) reveal()
-  }
-  if (heading.hasAttribute(HOLD_ATTRIBUTE)) {
-    const expired = heading
-      .getAnimations()
-      .some(
-        (animation) =>
-          'animationName' in animation &&
-          animation.animationName === HOLD_ANIMATION &&
-          animation.playState === 'finished',
-      )
-    if (!expired) title.style.visibility = 'hidden'
-    heading.addEventListener('animationend', onEnd)
-  }
+  const sync = () => setTitle(heading.textContent ?? '')
   sync()
   const observer = new MutationObserver(sync)
-  observer.observe(heading, {
-    childList: true,
-    attributeFilter: [HOLD_ATTRIBUTE],
-  })
-  return () => {
-    observer.disconnect()
-    heading.removeEventListener('animationend', onEnd)
-  }
+  observer.observe(heading, { childList: true })
+  return () => observer.disconnect()
 }
 
 type TextOptions = {
   onUntranslated?: (target: 'title' | 'description') => void
-  source: Pick<ReturnType<typeof createTranslationSource>, 'answered' | 'get'>
+  source: Pick<
+    ReturnType<typeof createTranslationSource>,
+    'answered' | 'get' | 'keep'
+  >
   choice: ReturnType<typeof createTranslationChoice>
   caps: ReceiveCaps
   target: Lang
@@ -111,6 +84,10 @@ export function watchViewerText(viewer: Element, options: TextOptions) {
   }
 }
 
+/**
+ * Replaces a text by its translation once that is there. Until then, and where none
+ * comes, it stays in the words of the author (F50-AC289).
+ */
 function watchText(
   viewer: Element,
   options: TextOptions,
@@ -119,28 +96,19 @@ function watchText(
   adapt: (element: HTMLElement, original: string) => TextAdapter,
 ) {
   const element = viewer.querySelector<HTMLElement>(
-    `${selector}[${HOLD_ATTRIBUTE}]`,
+    `${selector}:is([data-translatable], [data-original])`,
   )
-  if (!element) {
-    options.onUntranslated?.(target)
-    return
-  }
-  const original = element.textContent ?? ''
-  const { read, write } = adapt(element, original)
+  let current = element?.textContent ?? ''
+  // One that came translated has the words of the author beside it (F50-AC285).
+  const original = element?.dataset.original ?? current
   const texts = viewerTextRequest(original, options.target, options.caps)
-  const { choice, source } = options
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const release = () => {
-    clearTimeout(timer)
-    element.removeAttribute(HOLD_ATTRIBUTE)
-  }
-  if (!texts) {
-    release()
+  if (!element || !texts) {
     options.onUntranslated?.(target)
     return
   }
-
-  let current = original
+  const { read, write } = adapt(element, original)
+  const { choice, source } = options
+  if (current !== original) source.keep(texts, [current])
   let generation = 0
   let automatic = choiceAllowsTranslation(choice.read())
   const matches = () =>
@@ -150,6 +118,7 @@ function watchText(
     element.style.minHeight = ''
   }
   const put = (text: string) => {
+    if (current === text) return
     current = text
     const height =
       current === original ? 0 : element.getBoundingClientRect().height
@@ -158,7 +127,6 @@ function watchText(
     element.textContent = current
   }
   const show = (answer: readonly string[] | null) => {
-    release()
     if (!matches()) return options.onUntranslated?.(target)
     write(answer, put)
     if (current !== original) choice.dispatch({ kind: 'shown' })
@@ -183,14 +151,11 @@ function watchText(
   const view = document.defaultView
   view?.addEventListener('resize', clearHeight)
   view?.addEventListener('orientationchange', clearHeight)
-  // Only the server sets the hold. Resuming translation must not restart it.
-  timer = setTimeout(release, READING_TRANSLATION_HOLD_MS)
   update()
   return () => {
     generation++
     unsubscribe()
     view?.removeEventListener('resize', clearHeight)
     view?.removeEventListener('orientationchange', clearHeight)
-    release()
   }
 }

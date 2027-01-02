@@ -112,12 +112,10 @@ import r98 from '../routes/communities/[id]/[image]/remove.post'
 import { constraints as c98 } from '../routes/communities/[id]/[image]/remove.post'
 import r99 from '../routes/contact.get'
 import { early as e99 } from '../routes/contact.get'
-import r100 from '../routes/covers/en/[rest].get'
-import { constraints as c100 } from '../routes/covers/en/[rest].get'
+import r100 from '../routes/covers/en/[...rest].get'
 import r101 from '../routes/covers/external-talk/[id].get'
 import { constraints as c101 } from '../routes/covers/external-talk/[id].get'
-import r102 from '../routes/covers/ja/[rest].get'
-import { constraints as c102 } from '../routes/covers/ja/[rest].get'
+import r102 from '../routes/covers/ja/[...rest].get'
 import r103 from '../routes/covers/small/[width]/external-talk/[id].get'
 import { constraints as c103 } from '../routes/covers/small/[width]/external-talk/[id].get'
 import r104 from '../routes/covers/small/[width]/[file].get'
@@ -299,9 +297,9 @@ export type RouteKey =
   | 'POST /communities/:id/:image'
   | 'POST /communities/:id/:image/remove'
   | 'GET /contact'
-  | 'GET /covers/en/:rest'
+  | 'GET /covers/en/*'
   | 'GET /covers/external-talk/:id'
-  | 'GET /covers/ja/:rest'
+  | 'GET /covers/ja/*'
   | 'GET /covers/small/:width/external-talk/:id'
   | 'GET /covers/small/:width/:file'
   | 'GET /covers/small/:width/:language/:file'
@@ -1309,9 +1307,9 @@ export const fileRoutes = [
   {
     app: 'main',
     method: 'GET',
-    path: '/covers/en/:rest',
+    path: '/covers/en/*',
     handler: r100,
-    constraints: c100,
+    constraints: null,
     early: false,
     onError: null,
   },
@@ -1327,9 +1325,9 @@ export const fileRoutes = [
   {
     app: 'main',
     method: 'GET',
-    path: '/covers/ja/:rest',
+    path: '/covers/ja/*',
     handler: r102,
-    constraints: c102,
+    constraints: null,
     early: false,
     onError: null,
   },

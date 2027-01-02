@@ -1,11 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { OPEN_PANEL } from './list-title-translation'
-import { watchTranslatedImages } from './translated-image-client'
+import { COVER, watchTranslatedImages } from './translated-image-client'
 
 const cover = '/covers/12345678-1234-4123-8123-123456789abc.jpg'
 const english = cover.replace('/covers/', '/covers/en/')
-const selector =
-  '.timeline-card-body a.card-cover.compact-slide .deck-cover > img[data-cover]'
 
 function setup(lang: string) {
   vi.useFakeTimers()
@@ -17,25 +14,20 @@ function setup(lang: string) {
     naturalWidth: 100,
     parentElement: { dataset: {} },
     after: vi.fn(),
-    matches: (query: string) => query === selector,
+    matches: (query: string) => query === COVER,
     closest: (query: string) =>
       query === '[hidden]' && ancestor.hidden ? ancestor : null,
     getAttribute: (name: string) => (name === 'src' ? cover : null),
-    getBoundingClientRect: () => ({ top: 0, bottom: 10 }),
+    getBoundingClientRect: () => ({ top: 0, bottom: 10, left: 0, right: 10 }),
   }
   const root = Object.assign(new EventTarget(), {
     isConnected: true,
+    querySelector: () => null,
     parentElement: ancestor,
-    querySelector(query: string): unknown {
-      if (query === OPEN_PANEL) return panel
-    },
-  })
-  const panel = {
-    parentElement: root,
     contains: (node: unknown) => node === original,
     querySelectorAll: (query: string) =>
       original.matches(query) ? [original] : [],
-  }
+  })
   class Observer {
     observe() {}
     disconnect() {}
@@ -50,12 +42,9 @@ function setup(lang: string) {
   vi.stubGlobal('Image', Picture)
   vi.stubGlobal(
     'window',
-    Object.assign(new EventTarget(), { innerHeight: 100 }),
+    Object.assign(new EventTarget(), { innerHeight: 100, innerWidth: 100 }),
   )
-  vi.stubGlobal('document', {
-    documentElement: html,
-    querySelector: () => root,
-  })
+  vi.stubGlobal('document', { documentElement: html })
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) =>
     frames.push(fn),
   )
@@ -64,13 +53,7 @@ function setup(lang: string) {
     ancestor,
     original,
     send,
-    start: () =>
-      watchTranslatedImages(
-        document.querySelector('.home-tabs')!,
-        true,
-        'en',
-        send,
-      ),
+    start: () => watchTranslatedImages(root as unknown as Element, 'en', send),
     frame: () => frames.splice(0).forEach((fn) => fn(0)),
   }
 }
@@ -86,7 +69,7 @@ test('F50-AC224: Given a pending English image, When a non-observed ancestor is 
   v.send.mockReturnValueOnce(reply.promise)
   v.start()
   expect(v.send).toHaveBeenCalledOnce()
-  // Above the tab root, hidden changes produce no observer records.
+  // Above the root, hidden changes produce no observer records.
   v.ancestor.hidden = true
   reply.resolve(new Response())
   await vi.advanceTimersByTimeAsync(0)

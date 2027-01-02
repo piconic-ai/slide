@@ -134,15 +134,6 @@ export const communityStyle = html`<style>
     grid-template-rows: subgrid;
     row-gap: clamp(8px, 1vw, 15px);
   }
-  /* The newest slides of each are one row, also on the smallest phone. */
-  .posters-even > .poster > .poster-slides {
-    --narrow: 4;
-  }
-  @media (max-width: 379px) {
-    .posters.posters-even > .poster > .poster-slides[data-size] {
-      grid-template-columns: repeat(var(--narrow), minmax(0, 1fr));
-    }
-  }
   .posters-even > .poster:first-child > .poster-slides {
     grid-template-columns: repeat(var(--half), minmax(0, 1fr));
   }
@@ -155,6 +146,8 @@ export const communityStyle = html`<style>
     grid-column: 1 / -1;
   }
   .poster-ways {
+    position: relative;
+    z-index: 2;
     display: flex;
     align-items: center;
     align-self: end;
@@ -228,10 +221,7 @@ export const communityStyle = html`<style>
   .community-link-line > button {
     flex: none;
   }
-  .community-logo-preview {
-    display: contents;
-  }
-  .community-appearance,
+  .community-logo-preview,
   .community-picture-field {
     display: contents;
   }
@@ -241,14 +231,51 @@ export const communityStyle = html`<style>
     align-items: center;
     gap: 12px;
   }
-  .community-cover-preview > .cover-image {
-    margin: 0 0 12px;
-  }
-  .community-form-page .panel {
-    margin-top: 40px;
-  }
-  .community-form-page [role='status'] {
+  .community-form-page > [role='status'] {
     margin: 0 0 24px;
+  }
+  /* What its editing page has of its own beside the lines (F30-AC105). */
+  .community-edit > :is(.notice-success, .notice-danger, .edit-items) {
+    margin: 16px 0 0;
+  }
+  .community-edit
+    .edit-item-body
+    :is(.notice-success, .notice-danger, .cover-image) {
+    margin: 0 0 16px;
+  }
+  .community-cover-mark {
+    display: block;
+    height: 32px;
+    aspect-ratio: 4 / 1;
+    border-radius: 6px;
+    object-fit: cover;
+  }
+  .community-edit .edit-row-text {
+    padding: 12px 0 8px;
+  }
+  /* "モデレーター" is the longest of the names. */
+  @media (max-width: 760px) {
+    .community-edit .edit-items:lang(ja) {
+      --name: 108px;
+    }
+  }
+  .community-link-fold {
+    margin-top: 6px;
+  }
+  .community-link-fold > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    font: 700 var(--text-note) / 1.4 var(--font-head);
+    list-style: none;
+    cursor: pointer;
+  }
+  .community-link-fold > summary::-webkit-details-marker {
+    display: none;
+  }
+  .community-link-fold > dl {
+    margin-top: 4px;
   }
   .community-admin {
     padding: 8px 0;
@@ -279,7 +306,6 @@ export const communityStyle = html`<style>
   }
   .community-admin-add {
     padding-top: 16px;
-    border-top: 1px solid var(--border);
   }
   .community-admin-add .prefixed-field {
     flex: 1;
@@ -289,14 +315,6 @@ export const communityStyle = html`<style>
   .community-admin-add .prefixed-field input {
     border: 0;
     max-width: none;
-  }
-  .community-scope {
-    margin: 24px 0 0;
-    max-width: 40em;
-  }
-  .community-delete input {
-    max-width: none;
-    margin-bottom: 16px;
   }
   .field-error[hidden] {
     display: none;

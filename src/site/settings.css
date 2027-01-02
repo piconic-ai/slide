@@ -27,6 +27,16 @@
   font: 700 var(--text-label) / 1.4 var(--font-head);
   text-decoration: none;
 }
+.profile-form .edit-item-value:has(> .settings-face) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.profile-form .edit-item-value .settings-face {
+  width: 32px;
+  height: 32px;
+  font-size: 16px;
+}
 /* The first part stands right under the heading; a line is between two of them. */
 .settings-part > .panel:first-of-type {
   padding-top: 0;
@@ -83,6 +93,11 @@
   .settings-shown,
   .settings:not(.settings-top) > .settings-list {
     display: none;
+  }
+  /* What is not saved stays in sight when the screen becomes narrow: it holds up
+     whatever leaves the page. By itself, as an old browser drops a whole rule. */
+  .settings-top > .settings-part:has([data-unsaved]) {
+    display: block;
   }
   .settings-list {
     border-top: var(--line) solid var(--foreground);

@@ -1,9 +1,10 @@
 import { articleTranslation } from '../articles/article-translation'
-import { hasArticleFrames } from '../articles/markdown'
+import { hasArticleFrames, otherTitles } from '../articles/markdown'
 import type { ViewerArticle } from '../articles/viewer-article'
 import type { Lang } from '../site/i18n'
 import type { ReceiveCaps } from '../translations/receive-caps'
-import { descriptionHoldMark, holdsTitle } from './viewer-text-translation'
+import { worthAsking } from '../translations/source-language'
+import { asksForDescription, asksForTitle } from './viewer-text-translation'
 import type { NoticeText } from './viewer-translation-notice'
 
 export function noticeCandidates(
@@ -13,20 +14,24 @@ export function noticeCandidates(
     article: ViewerArticle | null
     coverFace: Readonly<{ imageUrl: string | null }> | null
     translation: Readonly<{ caps: ReceiveCaps }> | null
+    translatedCovers?: boolean
   }>,
   lang: Lang,
   publicDeck: boolean,
 ): NoticeText[] {
   if (view.coverFace || !view.translation) return []
   const candidates: NoticeText[] = []
-  const holdTitle = holdsTitle(view, lang)
-  if (holdTitle) candidates.push('title')
-  if (descriptionHoldMark(view, lang) === '') candidates.push('description')
+  const asksTitle = asksForTitle(view, lang)
+  if (asksTitle) candidates.push('title')
+  if (asksForDescription(view, lang)) candidates.push('description')
   if (publicDeck && view.article?.status === 'published') {
     if (articleTranslation(view.article, lang, view.translation.caps))
       candidates.push('article')
-    if (holdTitle && hasArticleFrames(view.article.html))
+    if (asksTitle && hasArticleFrames(view.article.html))
       candidates.push('article-frame')
+    const others = view.translatedCovers ? otherTitles(view.article.html) : []
+    if (others.some((title) => worthAsking([title], lang)))
+      candidates.push('article-page')
   }
   return candidates
 }

@@ -1,12 +1,13 @@
 import { routeOf } from '@/zero/shared'
-import { parseCoverFile } from '../covers/shot'
-import type { Lang } from '../site/i18n'
-
-export const translatedImagesEnabled = (flag: string) => flag === 'on'
+import { parseCoverFile, parsePageFile } from '../covers/shot'
+import { LANGS, type Lang } from '../site/i18n'
 
 const SMALL = /^\/covers\/small\/(\d+)\/([0-9a-f-]{36})\.webp$/i
 
-/** The path of a cover in another language, as wide as the one in `src`. */
+/**
+ * The path of a cover in another language, as wide as the one in `src`, or of one page
+ * of the slides, which an article shows.
+ */
 export function translatedImagePath(src: string, language: Lang) {
   const small = SMALL.exec(src)
   if (small)
@@ -17,13 +18,28 @@ export function translatedImagePath(src: string, language: Lang) {
         file: `${small[2]!.toLowerCase()}.webp`,
       },
     })
-  const match = /^\/covers\/([^/]+)$/.exec(src)
-  const target = match && parseCoverFile(match[1])
+  const [, first = '', second] =
+    /^\/covers\/([^/]+)(?:\/([^/]+))?$/.exec(src) ?? []
+  const target =
+    second === undefined ? parseCoverFile(first) : parsePageFile(first, second)
   if (!target) return null
-  return routeOf(`GET /covers/${language}/:rest`, {
-    params: { rest: `${target.deploymentId.toLowerCase()}.jpg` },
-  })
+  const id = target.deploymentId.toLowerCase()
+  const rest =
+    target.kind === 'cover' ? `${id}.jpg` : `${id}/${target.page}.jpg`
+  return routeOf(`GET /covers/${language}/*`, { params: { '*': rest } })
 }
+
+const IN_A_LANGUAGE = new RegExp(
+  String.raw`(^|[\s,])/covers/(small/\d+/)?(?:${LANGS.join('|')})/`,
+  'g',
+)
+
+/**
+ * The way back: a `src` or a `srcset` with the slides in their own words, wherever it
+ * names a picture of them in the language of a reader.
+ */
+export const inOwnWords = (sources: string) =>
+  sources.replace(IN_A_LANGUAGE, '$1/covers/$2')
 
 export function imageDistance(top: number, bottom: number, height: number) {
   const distance = Math.max(0, top - height, -bottom)

@@ -190,6 +190,7 @@ export async function showViewerPreview(
         shareUrl: new URL(sharePath(handle.data, slug), c.env.PUBLIC_ORIGIN)
           .href,
         contentUrl: `${contentOrigin}/`,
+        firstPicture: null,
         launch,
         preview: null,
         articlePreview: {

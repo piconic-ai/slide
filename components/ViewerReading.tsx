@@ -18,6 +18,7 @@ import {
 import { loadReadingFrame } from '../src/share/reading-frame-client'
 import { readingPageTitle } from '../src/share/reading-geometry'
 import { readingSwitchView } from '../src/share/reading-translation-switch'
+import { VERTICAL_MARK } from '../src/share/slide-marks'
 import { INITIAL_TRANSLATION_CHOICE } from '../src/share/translation-choice'
 import { watchReadingTitle } from '../src/share/viewer-text-translation-client'
 import {
@@ -37,6 +38,7 @@ import {
 import { observeReadingColumn } from '../src/share/reading-scroll-client'
 import { READING_WINDOW_AFTER } from '../src/share/reading-window'
 import { createReadingHistory } from '../src/share/reading-history'
+import { holdAtEdges } from '../src/share/window-edges-client'
 import {
   createReadingHistoryPort,
   createReadingScreenEffects,
@@ -175,6 +177,7 @@ export function ViewerReading(props: {
       setSources,
       setOpenClass: (open) =>
         document.documentElement.classList.toggle('reading-open', open),
+      holdAtEdges,
       focus: (target) =>
         queueMicrotask(() => {
           if (target === 'fullscreen-menu') menuButton?.focus()
@@ -231,7 +234,11 @@ export function ViewerReading(props: {
           trigger = element
         }}
         onClick={() => history?.open()}
-      />
+      >
+        <svg className="screen-mark" viewBox="0 0 28 28" aria-hidden="true">
+          <path d={VERTICAL_MARK} />
+        </svg>
+      </Button>
       <div className="reading-screen" hidden={screen().kind !== 'vertical'}>
         <header className="reading-header">
           <button
@@ -249,7 +256,7 @@ export function ViewerReading(props: {
               height="24"
               fill="none"
               stroke="currentColor"
-              stroke-width="2"
+              stroke-width="3"
               stroke-linecap="round"
               stroke-linejoin="round"
               aria-hidden="true"
@@ -265,25 +272,6 @@ export function ViewerReading(props: {
           >
             {title()}
           </span>
-          <button
-            type="button"
-            className="reading-switch"
-            aria-label={props.fullscreenLabel}
-            onClick={() => history?.switchTo('fullscreen')}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="20"
-              height="20"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6" />
-            </svg>
-          </button>
           {props.translation && (
             <div className="reading-translation-slot">
               <button
@@ -295,12 +283,12 @@ export function ViewerReading(props: {
                 onClick={toggleTranslation}
               >
                 <svg
-                  viewBox="0 0 24 24"
-                  width="20"
-                  height="20"
+                  viewBox="-1 -1 26 26"
+                  width="28"
+                  height="28"
                   fill="none"
                   stroke="currentColor"
-                  stroke-width="2"
+                  stroke-width="2.4"
                   stroke-linecap="round"
                   stroke-linejoin="round"
                   aria-hidden="true"
@@ -311,6 +299,26 @@ export function ViewerReading(props: {
               </button>
             </div>
           )}
+          <button
+            type="button"
+            className="reading-switch"
+            aria-label={props.fullscreenLabel}
+            onClick={() => history?.switchTo('fullscreen')}
+          >
+            <svg
+              viewBox="0 0 28 28"
+              width="28"
+              height="28"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4.5 10V4.5H10 M18 4.5h5.5V10 M23.5 18v5.5H18 M10 23.5H4.5V18" />
+            </svg>
+          </button>
         </header>
         <div
           className="reading-pages"
@@ -475,11 +483,11 @@ export function ViewerReading(props: {
           >
             <svg
               viewBox="0 0 24 24"
-              width="20"
-              height="20"
+              width="24"
+              height="24"
               fill="none"
               stroke="currentColor"
-              stroke-width="2"
+              stroke-width="2.6"
               stroke-linecap="round"
               stroke-linejoin="round"
               aria-hidden="true"
@@ -495,11 +503,11 @@ export function ViewerReading(props: {
           >
             <svg
               viewBox="0 0 24 24"
-              width="20"
-              height="20"
+              width="24"
+              height="24"
               fill="none"
               stroke="currentColor"
-              stroke-width="2"
+              stroke-width="2.6"
               stroke-linecap="round"
               stroke-linejoin="round"
               aria-hidden="true"

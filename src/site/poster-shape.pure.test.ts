@@ -14,13 +14,16 @@ test('F44-AC40: Given a number of slides, When the poster takes its size, Then t
 })
 
 const MATH = /min\(\(([\d.]+)vw - (\d+)px\) \/ (\d+), (\d+)px\)$/
+const ROW = /^min\(100vw - (\d+)px, (\d+)px\)$/
 
 /** The width a browser reads in `sizes` for a screen, as CSS works it out. */
 function toldAt(sizes: string, screen: number) {
-  const entry = sizes.split(/, (?=\(min-width|\d+px$|min\()/).find((part) => {
+  const entry = sizes.split(/, (?=\(min-width|min\()/).find((part) => {
     const from = /^\(min-width: (\d+)px\)/.exec(part)?.[1]
     return screen >= Number(from ?? 0)
   })!
+  const row = ROW.exec(entry)
+  if (row) return Math.min(screen - Number(row[1]), Number(row[2]))
   const [share, less, columns, most] = (MATH.exec(entry) ?? [])
     .slice(1)
     .map(Number)
@@ -31,10 +34,11 @@ function toldAt(sizes: string, screen: number) {
 
 /** How wide a cover stands on a screen, by the rules of poster-style.ts. */
 function widthAt(screen: number, slides: number, place: 'first' | 'half') {
-  const { wide, middle, half, narrow } = POSTER_SIZES[posterSize(slides)]!
+  const { wide, middle, half } = POSTER_SIZES[posterSize(slides)]!
   const each = (room: number, columns: number) =>
     (room - 6 * (columns - 1)) / columns
-  if (screen <= 760) return each(screen - 36, narrow)
+  // In a row that moves sideways, beside what shows of the next.
+  if (screen <= 760) return Math.min(screen - 36 - 38, 420)
   const page = Math.min(screen - 60, 1400)
   if (place === 'first') return each(page, screen < 1100 ? middle : wide)
   const between = Math.min(Math.max(32, screen * 0.044), 64)
@@ -53,25 +57,29 @@ test.each([
   [58, 'first'],
   [58, 'half'],
 ] as const)(
-  'F44-AC52: Given %i slides as %s, When a cover is wider than 240px on a screen, Then the browser is told how wide, and else to take the small one at any density',
+  'F44-AC52: Given %i slides as %s, When a cover is wider than 240px on a screen, or in the row of a phone, Then the browser is told how wide, and else to take the small one at any density',
   (slides, place) => {
-    const sizes = coverSizes(slides, place) ?? '120px'
+    const sizes = coverSizes(slides, place)
     for (let screen = 320; screen <= 2400; screen += 1) {
       const width = widthAt(screen, slides, place)
       const told = toldAt(sizes, screen)
-      expect(width > 240 ? Math.abs(told - width) < 1 : told === 120).toBe(true)
+      expect(
+        width > 240 || screen <= 760
+          ? Math.abs(told - width) < 1
+          : told === 120,
+        `${screen}px`,
+      ).toBe(true)
     }
   },
 )
 
-test('F44-AC53: Given a poster of more than eight slides, When it is drawn, Then no screen shows a cover wide enough to choose another image', () => {
+test('F44-AC61: Given a poster of more than eight slides, When it is drawn, Then only the row of a phone shows a cover wide enough to choose another image', () => {
+  const row = 'min(100vw - 74px, 420px)'
   for (const slides of [9, 15, 16, 30, 31, 58])
-    expect([coverSizes(slides, 'first'), coverSizes(slides, 'half')]).toEqual([
-      null,
-      null,
-    ])
+    for (const place of ['first', 'half'] as const)
+      expect(coverSizes(slides, place)).toBe(`(min-width: 761px) 120px, ${row}`)
   expect(coverSizes(3, 'first')).toBe(
-    '(min-width: 793px) min((100vw - 72px) / 3, 463px), (min-width: 761px) 120px, (min-width: 523px) min((100vw - 42px) / 2, 697px), 120px',
+    `(min-width: 793px) min((100vw - 72px) / 3, 463px), (min-width: 761px) 120px, ${row}`,
   )
 })
 
@@ -84,28 +92,20 @@ test.each([
   // From edge to edge: a phone held sideways, and a tablet held upright.
   [844, 390, 1, (784 - 6) / 2],
   [820, 1180, 8, (760 - 18) / 4],
-  [390, 844, 1, 120],
+  // In the row of a phone.
+  [390, 844, 1, 390 - 74],
+  [740, 360, 8, 420],
 ])(
   'F24-AC55: Given a window of %ix%i and %i slides under a slide, When a cover is drawn, Then the browser is told its width there',
   (width, height, slides, cover) => {
-    const told = toldIn(coverSizes(slides, 'slide')!, width, height)
+    const told = toldIn(coverSizes(slides, 'slide'), width, height)
     expect(told).toBeCloseTo(cover, 0)
-  },
-)
-
-test.each([
-  [1, ', (min-width: 523px) min((100vw - 42px) / 2, 697px), 120px'],
-  [8, ' / 4), 120px'],
-])(
-  'F24-AC55: Given %i slides under a slide, When a phone draws a cover, Then the browser is told the same as on the top page',
-  (slides, end) => {
-    expect(coverSizes(slides, 'slide')!.endsWith(end)).toBe(true)
   },
 )
 
 test('Given the sizes, When they are read in order, Then more slides never stand in fewer columns', () => {
   for (const [n, size] of POSTER_SIZES.slice(1).entries())
-    for (const place of ['wide', 'middle', 'half', 'narrow'] as const)
+    for (const place of ['wide', 'middle', 'half'] as const)
       expect(size[place]).toBeGreaterThanOrEqual(POSTER_SIZES[n]![place])
 })
 

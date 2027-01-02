@@ -3,7 +3,9 @@ import { isValidElement } from 'hono/jsx'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { watchArticleFrameTranslation } from '../src/articles/article-frame-translation-client'
 import type { watchViewerText } from '../src/share/viewer-text-translation-client'
+import { TRANSLATED_AROUND_EVENT } from '../src/share/viewer-translation-events'
 import type { NoticeText } from '../src/share/viewer-translation-notice'
+import { IN_READERS_LANGUAGE } from '../src/share/words-switch'
 import { ViewerTranslation } from './ViewerTranslation'
 
 const { mount, frames, text, signals } = vi.hoisted(() => ({
@@ -19,6 +21,11 @@ vi.mock('../src/articles/article-frame-translation-client', () => ({
 vi.mock('../src/share/viewer-text-translation-client', () => ({
   watchViewerText: text,
 }))
+vi.mock('../src/share/translation-told-client', () => ({
+  isNewsAt: () => false,
+  keepTold() {},
+}))
+
 vi.mock('@barefootjs/client', async (original) => {
   const client = await original<typeof import('@barefootjs/client')>()
   return {
@@ -48,17 +55,28 @@ function snapshot(candidates: NoticeText[] = ['article-frame']) {
     maxTotalChars: 1000,
     notice: 'Auto-translated from Japanese',
     pending: 'Translating…',
-    original: 'Show original',
+    label: 'Automatic translation',
     expected: false,
     candidates,
   })
-  if (!isValidElement(tree)) throw new Error('Missing translation row')
-  const row = tree.children[0]
-  if (!isValidElement(row)) throw new Error('Missing notice')
-  return { tree, hidden: tree.props.hidden, aria: row.props['aria-hidden'] }
+  if (!isValidElement(tree)) throw new Error('Missing translation mark')
+  const [button, status] = tree.children
+  if (!isValidElement(button)) throw new Error('Missing translation switch')
+  return {
+    tree,
+    hidden: button.props.hidden,
+    idle: tree.props['data-idle'],
+    pressed: button.props.pressed,
+    disabled: button.props.disabled,
+    status: String(status),
+  }
 }
 
-function mountViewer(candidates?: NoticeText[]) {
+function mountViewer(
+  candidates?: NoticeText[],
+  /** Whether something around the slides is translated before the mark is at work. */
+  isAround = false,
+) {
   const frame = Object.assign(new EventTarget(), {
     dataset: { origin: 'https://slides.example' },
     contentWindow: { postMessage: vi.fn() },
@@ -67,7 +85,10 @@ function mountViewer(candidates?: NoticeText[]) {
   })
   const viewer = Object.assign(new EventTarget(), {
     querySelector: (selector: string) =>
-      selector === 'iframe#deck[data-share]' ? frame : null,
+      selector === 'iframe#deck[data-share]' ||
+      (isAround && selector === IN_READERS_LANGUAGE)
+        ? frame
+        : null,
   })
   vi.stubGlobal('window', new EventTarget())
   vi.stubGlobal(
@@ -89,59 +110,133 @@ function mountViewer(candidates?: NoticeText[]) {
   }))
   tree.props.ref({ closest: () => viewer })
   mount.mock.lastCall![0]()
+  const [button] = tree.children
   return {
+    press: () => isValidElement(button) && button.props.onClick(),
+    translateAround: () =>
+      viewer.dispatchEvent(new Event(TRANSLATED_AROUND_EVENT)),
     notice: frames.mock.lastCall![1].onNotice!,
     showText: () => text.mock.lastCall![1].choice.dispatch({ kind: 'shown' }),
     dispose,
   }
 }
 
-test('F50-AC225 F50-AC226: Given only an article frame, When its notice changes, Then the row shows, reserves space and collapses', () => {
+test('F50-AC279 F50-AC226: Given only an article frame, When its notice changes, Then the mark stays on after the first translation', () => {
   const viewer = mountViewer()
   try {
-    viewer.notice('shown')
-    expect(snapshot()).toMatchObject({ hidden: false, aria: 'false' })
-    viewer.notice('reserved')
-    expect(snapshot()).toMatchObject({ hidden: false, aria: 'true' })
-    viewer.notice('hidden')
-    expect(snapshot().hidden).toBe(true)
-    viewer.notice('reserved')
-    expect(snapshot()).toMatchObject({ hidden: false, aria: 'true' })
+    for (const state of ['shown', 'reserved', 'hidden', 'reserved'] as const) {
+      viewer.notice(state)
+      expect(snapshot()).toMatchObject({
+        hidden: false,
+        idle: undefined,
+        pressed: true,
+        disabled: false,
+        status: expect.stringContaining('Auto-translated from Japanese'),
+      })
+    }
   } finally {
     viewer.dispose()
   }
 })
 
-test('F50-AC39 F50-AC225: Given no candidates, When a frame reports reserved then hidden, Then the row stays collapsed throughout', () => {
+test('F50-AC279: Given no candidates, When a frame reports reserved then hidden, Then the mark stays hidden throughout', () => {
   const viewer = mountViewer([])
   try {
-    expect(snapshot([])).toMatchObject({ hidden: true, aria: 'true' })
+    const absent = {
+      hidden: true,
+      idle: undefined,
+      status: expect.not.stringContaining('Auto-translated from Japanese'),
+    }
+    expect(snapshot([])).toMatchObject(absent)
     viewer.notice('reserved')
-    expect(snapshot([])).toMatchObject({ hidden: true, aria: 'true' })
+    expect(snapshot([])).toMatchObject(absent)
     viewer.notice('hidden')
-    expect(snapshot([])).toMatchObject({ hidden: true, aria: 'true' })
+    expect(snapshot([])).toMatchObject(absent)
   } finally {
     viewer.dispose()
   }
 })
 
-test('F50-AC226: Given no candidates, When a frame reports shown, Then the row opens and the notice is visible', () => {
+test('F50-AC226: Given no candidates, When a frame reports shown, Then the mark turns on', () => {
   const viewer = mountViewer([])
   try {
     viewer.notice('shown')
-    expect(snapshot([])).toMatchObject({ hidden: false, aria: 'false' })
+    expect(snapshot([])).toMatchObject({
+      hidden: false,
+      idle: undefined,
+      pressed: true,
+      disabled: false,
+      status: expect.stringContaining('Auto-translated from Japanese'),
+    })
   } finally {
     viewer.dispose()
   }
 })
 
-test('F50-AC225: Given translated text and a translated frame, When the frame hides, Then the text keeps the notice visible', () => {
+test('F50-AC279: Given translated text and a translated frame, When the frame hides, Then the mark stays on', () => {
   const viewer = mountViewer()
   try {
     viewer.notice('shown')
     viewer.showText()
     viewer.notice('hidden')
-    expect(snapshot()).toMatchObject({ hidden: false, aria: 'false' })
+    expect(snapshot()).toMatchObject({
+      hidden: false,
+      idle: undefined,
+      pressed: true,
+      disabled: false,
+      status: expect.stringContaining('Auto-translated from Japanese'),
+    })
+  } finally {
+    viewer.dispose()
+  }
+})
+
+test('F50-AC279 F50-AC319: Given a page of other slides that may be translated, When it is not yet and when it is, Then the place of the mark is kept from the start, and the mark comes into it', () => {
+  const candidates: NoticeText[] = ['article-page']
+  const viewer = mountViewer(candidates)
+  try {
+    const place = { hidden: false, idle: '', disabled: true }
+    expect(snapshot(candidates)).toMatchObject(place)
+    viewer.translateAround()
+    const mark = { hidden: false, idle: undefined, disabled: false }
+    expect(snapshot(candidates)).toMatchObject({ ...mark, pressed: true })
+  } finally {
+    viewer.dispose()
+  }
+})
+
+test('F50-AC314, F50-AC319: Given slides and words in the language of the reader, When a cover, a name or a page of other slides around them comes in it, Then the mark turns on without a word, and leads back to the original', () => {
+  const viewer = mountViewer([])
+  try {
+    expect(snapshot([]).hidden).toBe(true)
+    viewer.translateAround()
+    const shown = {
+      hidden: false,
+      idle: undefined,
+      disabled: false,
+      status: expect.not.stringContaining('Auto-translated from Japanese'),
+    }
+    expect(snapshot([])).toMatchObject({ ...shown, pressed: true })
+    viewer.press()
+    expect(snapshot([])).toMatchObject({ ...shown, pressed: false })
+    // A list that is read again does not choose for the reader.
+    viewer.translateAround()
+    expect(snapshot([])).toMatchObject({ ...shown, pressed: false })
+    viewer.press()
+    expect(snapshot([])).toMatchObject({ ...shown, pressed: true })
+  } finally {
+    viewer.dispose()
+  }
+})
+
+test('F50-AC314, F50-AC316: Given a name, a list or a page of other slides that came before the mark is at work, When it is, Then the mark is on without a word', () => {
+  const viewer = mountViewer([], true)
+  try {
+    expect(snapshot([])).toMatchObject({
+      hidden: false,
+      pressed: true,
+      status: expect.not.stringContaining('Auto-translated from Japanese'),
+    })
   } finally {
     viewer.dispose()
   }

@@ -263,7 +263,7 @@ test.each([
   ['sentence length', "['文'.repeat(100000)]"],
   ['total length', "['文'.repeat(20), '文'.repeat(11)]"],
 ])(
-  'F50-AC243 F50-AC250 Given excessive %s, When the deck replies, Then only excess count is conclusive and no text crosses the boundary',
+  'F50-AC243 F50-AC297 Given excessive %s, When the deck replies, Then only excess count is conclusive and no text crosses the boundary',
   async (mode, expression) => {
     const browser = await openTestBrowser()
     try {

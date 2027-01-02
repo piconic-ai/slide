@@ -57,7 +57,7 @@ export function suspensionPage(
         <a href={routeOf('GET /contact')}>{t.contact}</a>: {CONTACT_ADDRESS}
       </p>
       <FrameHelpLink place="suspended" lang={lang} /> {logoutForm(lang)}
-      <h2>{t.leave}</h2>
+      <h2 class="danger-title">{t.leave}</h2>
       {accountDeletion(login, lang)}
     </>,
     'narrow',

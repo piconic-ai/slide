@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { watchListTitleTranslation } from './list-title-translation-client'
 import { createTranslationChoice } from './translation-choice-client'
-import { HOLD_ANIMATION, HOLD_ATTRIBUTE } from './viewer-translation-hold'
+import { READING_TRANSLATION_STATE_EVENT } from './viewer-translation-events'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -9,12 +9,7 @@ afterEach(() => {
 })
 
 function makeCover(hasImage: boolean, slug: string, title: string) {
-  const animation = { animationName: HOLD_ANIMATION, currentTime: 0 }
-  const cover = {
-    nodeType: 3,
-    data: title,
-    parentElement: { getAnimations: () => [animation] },
-  }
+  const cover = { nodeType: 3, data: title }
   const link = {
     label: title,
     getAttribute(key: string) {
@@ -31,7 +26,6 @@ function makeCover(hasImage: boolean, slug: string, title: string) {
       selector === 'img[data-cover]' ||
       selector === '.deck-cover > img[data-cover]',
   }
-  const attributes = new Set([HOLD_ATTRIBUTE])
   const card = {
     dataset: { translationHandle: 'alice', translationSlug: slug },
     querySelector(selector: string) {
@@ -42,18 +36,13 @@ function makeCover(hasImage: boolean, slug: string, title: string) {
       return null
     },
     getBoundingClientRect: () => ({ top: 10, bottom: 110 }),
-    hasAttribute: (key: string) => attributes.has(key),
-    setAttribute: (key: string) => attributes.add(key),
-    removeAttribute: (key: string) => attributes.delete(key),
   }
   return {
     card,
-    animation,
     face,
     image,
     link,
     read: () => [cover.data, link.label],
-    held: () => attributes.has(HOLD_ATTRIBUTE),
   }
 }
 
@@ -99,24 +88,20 @@ function setup(hasImage: boolean, second?: ReturnType<typeof makeCover>) {
       observe() {}
       unobserve() {}
       disconnect() {}
-      takeRecords() {
-        return []
-      }
     },
   )
   let reply = Promise.withResolvers<Response>()
   const send = vi.fn((_url: string, _init: RequestInit) => reply.promise)
   vi.stubGlobal('fetch', send)
   const choice = createTranslationChoice()
-  const onShown = vi.fn()
+  const page = Object.assign(new EventTarget(), { querySelector: () => null })
   return {
     ...first,
     send,
-    onShown,
     start: () =>
       watchListTitleTranslation(grid as unknown as Element, {
         choice,
-        onShown,
+        page: page as unknown as Element,
         target: 'en',
         caps: {
           maxSentences: 40,
@@ -124,7 +109,10 @@ function setup(hasImage: boolean, second?: ReturnType<typeof makeCover>) {
           maxTotalChars: 10000,
         },
       }),
-    original: () => choice.dispatch({ kind: 'original' }),
+    state: (kind: string) =>
+      page.dispatchEvent(
+        new CustomEvent(READING_TRANSLATION_STATE_EVENT, { detail: { kind } }),
+      ),
     hover: () => notify({ matches: () => false }),
     hideImage(hidden: boolean, { image } = first) {
       image.hidden = hidden
@@ -140,21 +128,18 @@ function setup(hasImage: boolean, second?: ReturnType<typeof makeCover>) {
   }
 }
 
-test('F50-AC147 F50-AC275: Given a cover without an image, When translated and restored, Then the fallback and link label change together', async () => {
+test('F50-AC147 F50-AC303 F50-AC292: Given a cover without an image, When translated and restored, Then the fallback and link label change together', async () => {
   const view = setup(false)
-  view.animation.currentTime = 3000
   view.start()
-  vi.advanceTimersByTime(999)
-  expect(view.held()).toBe(true)
+  vi.advanceTimersByTime(0)
+  expect(view.read()).toEqual(['星', '星'])
   expect(JSON.parse(String(view.send.mock.calls[0][1].body))).toEqual({
     target: 'en',
     items: [{ handle: 'alice', slug: 'stars', title: '星' }],
   })
-  vi.advanceTimersByTime(1)
-  expect(view.held()).toBe(false)
   await view.finish()
   expect(view.read()).toEqual(['Stars', 'Stars'])
-  view.original()
+  view.state('original')
   expect(view.read()).toEqual(['星', '星'])
 })
 
@@ -175,31 +160,30 @@ test.each(['absent', 'hidden'])(
   },
 )
 
-test('F50-AC147: Given a pending cover, When the image fails after four seconds, Then only the exposed fallback starts a hold and a request', async () => {
+test('F50-AC147 F50-AC292: Given a pending cover, When the image fails, Then the original appears and its translation is requested once', async () => {
   const view = setup(true)
   view.start()
-  vi.advanceTimersByTime(4000)
+  vi.advanceTimersByTime(0)
   expect(view.send).not.toHaveBeenCalled()
   view.hideImage(true)
-  expect(view.held()).toBe(true)
+  expect(view.read()).toEqual(['星', '星'])
   vi.advanceTimersByTime(0)
   expect(view.send).toHaveBeenCalledOnce()
   await view.finish()
   expect(view.read()).toEqual(['Stars', 'Stars'])
   view.hideImage(false)
   expect(view.read()).toEqual(['星', '星'])
-  expect(view.onShown).toHaveBeenLastCalledWith(false)
+  expect(view.card.dataset).not.toHaveProperty('titleTranslated')
 })
 
-test('F50-AC147: Given two pending covers, When both fail before the scheduled request, Then each fallback is held immediately', () => {
+test('F50-AC147 F50-AC292: Given two pending covers, When both fail before the scheduled request, Then both originals appear and are requested together', () => {
   const second = makeCover(true, 'moon', '月')
   const view = setup(true, second)
   view.start()
   view.hideImage(true)
-  expect(view.held()).toBe(true)
-  expect(second.held()).toBe(false)
+  expect(view.read()).toEqual(['星', '星'])
   view.hideImage(true, second)
-  expect(second.held()).toBe(true)
+  expect(second.read()).toEqual(['月', '月'])
   expect(view.send).not.toHaveBeenCalled()
   vi.advanceTimersByTime(0)
   expect(view.send).toHaveBeenCalledOnce()
@@ -209,7 +193,7 @@ test('F50-AC147: Given two pending covers, When both fail before the scheduled r
   ])
 })
 
-test('F50-AC147 F50-AC275: Given a translated cover whose image then loads, When another fallback is translated, Then the notice reappears', async () => {
+test('F50-AC147 F50-AC303: Given a translated cover whose image then loads, When another fallback is translated, Then only the second card is marked as translated', async () => {
   const second = makeCover(true, 'moon', '月')
   const view = setup(true, second)
   view.start()
@@ -217,15 +201,15 @@ test('F50-AC147 F50-AC275: Given a translated cover whose image then loads, When
   vi.advanceTimersByTime(0)
   await view.finish()
   expect(view.read()).toEqual(['Stars', 'Stars'])
-  expect(view.onShown).toHaveBeenLastCalledWith(true)
+  expect(view.card.dataset).toHaveProperty('titleTranslated', '')
   view.hideImage(false)
   expect(view.read()).toEqual(['星', '星'])
-  expect(view.onShown).toHaveBeenLastCalledWith(false)
+  expect(view.card.dataset).not.toHaveProperty('titleTranslated')
   view.hideImage(true, second)
   vi.advanceTimersByTime(0)
   await view.finish('Moon')
   expect(second.read()).toEqual(['Moon', 'Moon'])
-  expect(view.onShown).toHaveBeenLastCalledWith(true)
+  expect(second.card.dataset).toHaveProperty('titleTranslated', '')
 })
 
 test('F50-AC147: Given a pending cover restored from the page cache, When its image fails, Then the resumed observer triggers one request', () => {
@@ -245,9 +229,8 @@ test('F50-AC147: Given a successful cover, When the preview changes and the list
   view.start()
   view.hover()
   window.dispatchEvent(new Event('scroll'))
-  vi.advanceTimersByTime(4000)
+  vi.advanceTimersByTime(0)
   expect(view.send).not.toHaveBeenCalled()
-  expect(view.held()).toBe(false)
   expect(view.read()).toEqual(['星', '星'])
 })
 
@@ -262,12 +245,27 @@ test('F50-AC147: Given a failed cover before mount, When it loads before the rep
   expect(view.read()).toEqual(['星', '星'])
 })
 
-test('F50-AC147: Given a different link label, When the card is registered, Then it is released without overwriting the label', () => {
+test('F50-AC147: Given a different link label, When the card is registered, Then no request is sent and the label stays unchanged', () => {
   const view = setup(false)
   view.link.label = 'Other'
   view.start()
   vi.advanceTimersByTime(0)
   expect(view.send).not.toHaveBeenCalled()
-  expect(view.held()).toBe(false)
   expect(view.read()).toEqual(['星', 'Other'])
+})
+
+test('F50-AC303: Given a translated fallback, When its cover loads while originals are selected, Then returning to translation keeps the original label and fallback', async () => {
+  const view = setup(true)
+  view.start()
+  view.hideImage(true)
+  vi.advanceTimersByTime(0)
+  await view.finish()
+  expect(view.read()).toEqual(['Stars', 'Stars'])
+  view.state('original')
+  view.hideImage(false)
+  view.state('auto-seen')
+  vi.advanceTimersByTime(0)
+  expect(view.read()).toEqual(['星', '星'])
+  expect(view.card.dataset).not.toHaveProperty('titleTranslated')
+  expect(view.send).toHaveBeenCalledOnce()
 })

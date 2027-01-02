@@ -39,7 +39,7 @@ test.each([
   ['none', 'Sky', false],
   ['prose', '星空', true],
 ] as const)(
-  'F50-AC225: Given the %s fixture, When the article is served in English, Then only a frame or translatable prose reserves the row',
+  'F50-AC279: Given the %s fixture, When the article is served in English, Then only a frame or translatable prose reserves a place for the mark',
   async (slug, body, reserved) => {
     await seedPublic(db, slug, 1, slug === 'frame' ? '空' : 'Sky')
     await keepArticle(db, {
@@ -58,18 +58,18 @@ test.each([
     expect(html).toContain('data-viewer-article')
     expect(html.includes('<div data-article-frame=')).toBe(slug === 'frame')
     expect(html.includes('data-article-translation=""')).toBe(slug === 'prose')
-    const part = html.match(/<div\b[^>]*data-viewer-translation=""[^>]*>/)?.[0]
+    const [, part, button] =
+      html.match(
+        /(<div\b[^>]*data-translation-mark=""[^>]*>)\s*(<button\b[^>]*>)/,
+      ) ?? []
     expect(part).toBeDefined()
-    expect(part?.includes(' hidden=""')).toBe(!reserved)
-    const row = html
-      .slice(html.indexOf('data-viewer-translation'))
-      .match(/<div\b[^>]*class="viewer-notice"[^>]*>/)?.[0]
-    expect(row).toContain('data-idle=""')
-    expect(row).toContain('aria-hidden="true"')
+    expect(button?.includes(' hidden=""')).toBe(!reserved)
+    expect(part?.includes(' data-idle=""')).toBe(reserved)
+    expect(part).not.toContain('data-waiting')
   },
 )
 
-test('F50-AC225 F50-AC226 F50-AC213: Given a distant box and a translated frame, When the frame is remounted, Then only the new acknowledgement restores the notice before a page mismatch hides it', () => {
+test('F50-AC279 F50-AC226 F50-AC213: Given a distant box and a translated frame, When the frame is remounted, Then only the new acknowledgement restores the notice before a page mismatch hides it', () => {
   const origin = 'https://d-public.example'
   const child = { postMessage: vi.fn() }
   const frame = Object.assign(new EventTarget(), {

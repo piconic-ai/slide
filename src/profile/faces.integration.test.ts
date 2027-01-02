@@ -33,7 +33,8 @@ test('F21-AC40: Given a saved picture, When the viewer shows the author, Then an
 test('F21-AC40: Given no picture, When the viewer shows the author, Then the initial shows and no image is drawn', () => {
   const page = String(viewerAuthor(view(null), {}))
   expect(page).not.toContain('<img')
-  expect(page).toContain('>k</span')
+  // Of the name that they go by, as on their profile.
+  expect(page).toContain('>K</span')
 })
 
 const person = (avatarUrl: string | null) => ({

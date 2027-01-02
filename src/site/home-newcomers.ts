@@ -2,6 +2,11 @@ import type { ListedCommunity } from '../communities/community'
 import { initialOf } from '../communities/logo'
 import type { Person } from '../follows/store'
 import { profilePath } from '../share/path'
+import {
+  type KeptWords,
+  type ShownWords,
+  shownWords,
+} from '../translations/shown-words'
 
 /** How many people the top page shows, and how many communities. */
 export const HOME_NEWCOMERS_SHOWN = 12
@@ -64,15 +69,15 @@ export const peopleToShow = <P extends Readonly<{ handle: string }>>(
 /** One of the new communities of the top page, by its name alone (F44-AC46). */
 export type HomeCommunity = Readonly<{
   handle: string
-  name: string
+  name: ShownWords
   href: string
 }>
 
-export const toHomeCommunity = ({
+export const toHomeCommunity = (
+  { handle, name }: Pick<ListedCommunity, 'handle' | 'name'>,
+  words?: KeptWords,
+): HomeCommunity => ({
   handle,
-  name,
-}: Pick<ListedCommunity, 'handle' | 'name'>): HomeCommunity => ({
-  handle,
-  name,
+  name: shownWords(name, words),
   href: profilePath(handle),
 })

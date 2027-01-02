@@ -12,7 +12,7 @@ import {
   testEnv,
 } from '../publication/test-support'
 import { openTestBrowser } from '../test-open-browser'
-import { stylesApplied } from '../test-page-ready'
+import { pageReady, stylesApplied } from '../test-page-ready'
 import { getPlatformProxy } from '../test-platform'
 import { keepArticle } from './store'
 
@@ -85,6 +85,8 @@ async function opened(
     hold: (_method, path) => (path === '/' ? hold : undefined),
   })
   await stylesApplied(page)
+  // Before that a press on a page of the article would leave for its address.
+  await pageReady(page)
   const three = page.locator('[data-article-frame-page="3"]')
   await three.scrollIntoViewIfNeeded()
   if (!hold)
@@ -102,7 +104,8 @@ const pressed = (page: Page, number = 3) =>
   page.evaluate((number) => {
     const box = (element: Element) => {
       const { left, top, width, height } = element.getBoundingClientRect()
-      return [left, top, width, height].map(Math.round)
+      // Never -0, which is not 0 to the test.
+      return [left, top, width, height].map((side) => Math.round(side) + 0)
     }
     const one = document.querySelector<HTMLElement>(
       `[data-article-frame-page="${number}"]`,

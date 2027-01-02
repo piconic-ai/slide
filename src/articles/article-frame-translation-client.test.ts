@@ -125,7 +125,7 @@ test('F50-AC213: Given original was selected, When a late answer and a new frame
   const b = embed(2)
   const { first, boxes, sync, select, unsubscribe, stop } = setup(a, b)
   a.extract()
-  select({ kind: 'original' })
+  select({ kind: 'original', wasSeen: true })
   const c = embed(1)
   boxes[0] = c.box
   sync()

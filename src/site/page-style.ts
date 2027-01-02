@@ -1,6 +1,5 @@
 import { html, raw } from 'hono/html'
-import { READING_TRANSLATION_HOLD_MS } from '../share/reading-translation'
-import { HOLD_ANIMATION } from '../share/viewer-translation-hold'
+import { noWaySeen } from '../share/words-switch'
 import { designTokensCssRaw } from './design-tokens'
 
 /** The styles every service page shares: the frame, type, controls and parts. */
@@ -113,9 +112,30 @@ export const pageStyle = html`<style>
     left: -4px;
     right: -4px;
   }
+  /* Two quick presses are two presses, as when pages are turned fast. Safari on a
+     phone also takes them for a wish to enlarge the page (F03-AC305). Two fingers
+     still enlarge it. */
+  a,
+  button,
+  summary,
+  label {
+    touch-action: manipulation;
+  }
   :focus-visible {
     outline: 4px solid var(--ring);
     outline-offset: 3px;
+  }
+  /* A script brought the focus there after a press, and no key goes on from it
+     (quiet-focus-client.ts, F03-AC304). */
+  [data-quiet]:is(a, button, summary):focus-visible {
+    outline: none;
+  }
+  /* What the router brings the focus to, for the page to be read out from there
+     (F03-AC53). Nobody can press it, which a ring would say: Safari draws one on a
+     phone too, after a link was pressed with a finger (F03-AC300). A heading further
+     down takes it within a page and keeps its ring: that says where to go on. */
+  :is(h1, main, main:not(:has(h1)) h2)[tabindex='-1']:focus-visible {
+    outline: none;
   }
   table {
     width: 100%;
@@ -411,13 +431,24 @@ export const pageStyle = html`<style>
   }
   .button-primary:disabled,
   .button-secondary:disabled,
-  .button-danger:disabled,
   .picture-pick:has(> input:disabled) {
     border-color: var(--secondary);
     background: var(--secondary);
     color: var(--disabled-foreground);
     opacity: 1;
     cursor: not-allowed;
+  }
+  /* What cannot be undone says so in red before it can be pressed, too (F03-AC297). */
+  .button-danger:disabled {
+    border-color: color-mix(in srgb, var(--destructive) 45%, var(--background));
+    background: var(--background);
+    color: color-mix(in srgb, var(--destructive) 72%, var(--background));
+    opacity: 1;
+    cursor: not-allowed;
+  }
+  /* The heading over it. */
+  .danger-title {
+    color: var(--destructive);
   }
   .site-header {
     display: flex;
@@ -457,6 +488,20 @@ export const pageStyle = html`<style>
     stroke: currentColor;
     stroke-linecap: round;
     stroke-linejoin: round;
+  }
+  /* The way back to the words that a page came from (F50-AC302). It is seen as soon as
+     any of the page is in the language of its reader, and stays once it was pressed.
+     What stands beside it does not move for it. */
+  .site-header .words {
+    flex: none;
+  }
+  ${raw(noWaySeen(''))} {
+    display: none;
+  }
+  @media (scripting: none) {
+    .site-header .words {
+      display: none;
+    }
   }
   .site-header .to-upload {
     flex: none;
@@ -512,6 +557,9 @@ export const pageStyle = html`<style>
     .site-header .brand {
       width: 44px;
       overflow: hidden;
+    }
+    .site-header .words {
+      margin-right: 1px;
     }
     .site-header .language summary {
       width: 44px;
@@ -802,13 +850,6 @@ export const pageStyle = html`<style>
     .site-footer nav {
       column-gap: 14px;
     }
-  }
-  .card-title {
-    font-weight: 700;
-    font-family: var(--font-head);
-    font-size: var(--text-body);
-    color: inherit;
-    overflow-wrap: anywhere;
   }
   .settings-rows {
     list-style: none;
@@ -1319,8 +1360,6 @@ export const pageStyle = html`<style>
     align-items: center;
     min-height: 44px;
   }
-  /* A profile's citations: the cover, then who and what, then the day. */
-
   .admin-badge {
     display: inline-flex;
     align-items: center;
@@ -1328,94 +1367,6 @@ export const pageStyle = html`<style>
     color: var(--muted-foreground);
   }
 
-  .citation-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .citation-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 16px;
-    padding: 16px 0;
-    border-bottom: 1px solid var(--border);
-  }
-  .citation-cover {
-    flex: none;
-    width: 160px;
-    max-width: 100%;
-  }
-  .citation-cover .deck-cover {
-    margin-bottom: 0;
-  }
-  .citation-body {
-    flex: 1 1 280px;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .citation-deck,
-  .citation-line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 8px;
-    margin: 0;
-  }
-  .citation-deck {
-    font-size: var(--text-note);
-  }
-  .citation-deck a {
-    color: var(--foreground);
-    text-decoration: none;
-  }
-  .citation-deck .citation-title {
-    font-weight: 700;
-    font-family: var(--font-head);
-  }
-  .citation-deck a:hover {
-    text-decoration: underline;
-  }
-  .citation-face {
-    display: grid;
-    place-items: center;
-    width: 20px;
-    height: 20px;
-    border-radius: var(--radius-full);
-    background: var(--secondary);
-    font-size: 11px;
-    font-weight: 700;
-    font-family: var(--font-head);
-  }
-  .citation-line {
-    margin-top: 8px;
-    color: var(--muted-foreground);
-    font-size: var(--text-note);
-  }
-  /* Cards wrap and never run sideways: 2 across on a phone, 3 or 4 wider. */
-  .deck-grid {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 24px 16px;
-  }
-  @media (min-width: 760px) {
-    .deck-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 24px;
-    }
-    .deck-grid-4 {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-  }
-  .deck-card {
-    min-width: 0;
-    background: none;
-    border: 0;
-    padding: 0;
-  }
   .compact-slide {
     display: block;
   }
@@ -1510,119 +1461,6 @@ export const pageStyle = html`<style>
   }
   .deck-cover img[hidden] {
     display: none;
-  }
-  .deck-card .card-title {
-    display: block;
-    min-height: 44px;
-    font-size: var(--text-body);
-    font-weight: 700;
-    font-family: var(--font-head);
-    line-height: 1.5;
-    text-decoration: none;
-  }
-  .citation-row[data-translation-slug] .citation-title {
-    flex-basis: 100%;
-    height: 3em;
-    line-height: 1.5;
-  }
-  .citation-row[data-translation-slug] .citation-title,
-  .deck-card .deck-name {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-  }
-  .deck-card[data-translation-slug] .deck-name {
-    height: 3em;
-  }
-  .citation-row[data-translation-hold] .citation-title,
-  .deck-card[data-translation-hold] .deck-name,
-  :is(.deck-card, .timeline-card-body, .citation-row)[data-translation-hold]
-    .deck-cover:is(:not([data-hold-name]), :has(> img[data-cover][hidden]))
-    > .deck-cover-name {
-    opacity: 0;
-    animation: ${raw(HOLD_ANIMATION)} 0s ${READING_TRANSLATION_HOLD_MS}ms
-      forwards;
-  }
-  :is(.deck-card, .timeline-card-body, .citation-row)[data-translation-hold]
-    .deck-cover:is(:not([data-hold-name]), :has(> img[data-cover][hidden])) {
-    background: var(--secondary);
-    animation: deck-cover-release 0s ${READING_TRANSLATION_HOLD_MS}ms forwards;
-  }
-  @keyframes deck-cover-release {
-    to {
-      background-color: var(--stage);
-    }
-  }
-  :is(
-      .published,
-      .community-page,
-      .followed-communities,
-      .home-slides,
-      .gathering,
-      .citations-list
-    )
-    [data-viewer-translation]
-    .viewer-notice {
-    flex-wrap: wrap;
-  }
-  :is(
-      .published,
-      .community-page,
-      .followed-communities,
-      .home-slides,
-      .gathering,
-      .citations-list
-    )
-    [data-viewer-translation]
-    .viewer-notice
-    p
-    span {
-    white-space: normal;
-  }
-  .deck-card .card-meta {
-    overflow-wrap: anywhere;
-    margin: 4px 0 0;
-    color: var(--muted-foreground);
-    font-size: var(--text-note);
-    font-weight: 400;
-    line-height: 1.6;
-  }
-  .card-author {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    font: 700 var(--text-note) / 1.6 var(--font-head);
-  }
-  .card-author-face {
-    position: relative;
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 20px;
-    height: 20px;
-    overflow: hidden;
-    border-radius: var(--radius-full);
-    background: var(--secondary);
-    font-size: 11px;
-    font-weight: 700;
-    font-family: var(--font-head);
-    line-height: 1;
-  }
-  .card-author-face img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-  .card-author-face img[hidden] {
-    display: none;
-  }
-  .deck-card .card-meta a {
-    color: inherit;
   }
   .visually-hidden {
     position: absolute;
@@ -1894,9 +1732,15 @@ export const pageStyle = html`<style>
     white-space: nowrap;
     cursor: pointer;
   }
-  .action-menu .menu-items a:hover,
-  .action-menu .menu-items a:focus-visible,
-  .action-menu .menu-items button:hover {
+  /* A finger hovers over nothing, but Safari has the item under it that comes to lie where
+     the button of the menu was pressed: as if that one were chosen (F03-AC304). */
+  @media (hover: hover) {
+    .action-menu .menu-items :is(a, button):hover,
+    .dropdown-menu > button:hover {
+      background: var(--secondary);
+    }
+  }
+  .action-menu .menu-items a:focus-visible {
     background: var(--secondary);
   }
   .action-menu .menu-items input {
@@ -1962,7 +1806,7 @@ export const pageStyle = html`<style>
     white-space: nowrap;
     cursor: pointer;
   }
-  .dropdown-menu > button:is(:hover, :focus-visible) {
+  .dropdown-menu > button:focus-visible:not([data-quiet]) {
     background: var(--secondary);
   }
   .dropdown-menu > [data-variant='destructive'] {
@@ -1979,7 +1823,7 @@ export const pageStyle = html`<style>
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  /* A marker drawn over the words, in the colour of the reader's disc (F48-AC161). */
+  /* A marker drawn over the words in the slide's colour (F48-AC161). */
   .marker {
     padding: 0.14em 0.32em 0.18em;
     margin-inline: -0.32em;
@@ -1988,8 +1832,8 @@ export const pageStyle = html`<style>
   }
   .marker[data-marked],
   [aria-pressed='true'] > .marker {
-    background: var(--slide-reader);
-    color: var(--slide-reader-ink);
+    background: var(--slide-colour);
+    color: var(--foreground);
   }
   /* What a button is for, and its key, to the left of it (components/ui/tooltip). Only
      where one can point at something without pressing it. */
@@ -2038,7 +1882,7 @@ export const pageStyle = html`<style>
       font: inherit;
       font-weight: 800;
     }
-    :is(:hover, :focus-visible) > .tooltip {
+    :is(:hover, :focus-visible:not([data-quiet])) > .tooltip {
       visibility: visible;
       opacity: 1;
       transform: none;
@@ -2418,13 +2262,6 @@ export const pageStyle = html`<style>
   .link-missing-address {
     overflow-wrap: anywhere;
   }
-  .deck-card > .more-menu {
-    width: fit-content;
-    margin-inline-start: auto;
-  }
-  .deck-card > .more-menu .menu-items {
-    min-width: min(14em, calc(50vw - 24px));
-  }
   /* One part of a page, under a black line. */
   .panel {
     box-sizing: border-box;
@@ -2585,7 +2422,7 @@ export const pageStyle = html`<style>
     width: 100%;
     aspect-ratio: 16 / 9;
     border: 0;
-    background: var(--stage);
+    background: var(--background);
     outline: 1.5px solid var(--border);
     outline-offset: -1.5px;
   }

@@ -123,3 +123,17 @@ test('Given a content origin apart from the management origin, When the operator
   ])
     expect(parseOperatorConfig({ ...settings, origin })).toBeNull()
 })
+
+test('PRV-AC5: Given a content origin with a star, When the operator host is one of the hosts under its domain, Then no operator host is configured', () => {
+  const shared = {
+    ...settings,
+    contentOrigin: 'https://*-preview.content.example',
+  }
+  expect(parseOperatorConfig(shared)).not.toBeNull()
+  for (const origin of [
+    'https://content.example',
+    'https://admin.content.example',
+    'https://d-0123-preview.content.example',
+  ])
+    expect(parseOperatorConfig({ ...shared, origin })).toBeNull()
+})

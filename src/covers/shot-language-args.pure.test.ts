@@ -8,7 +8,7 @@ const frame = shotFrame('https://viewer.example', 'https://deck.example', {
 })!
 const caps = { maxSentences: 2, maxSentenceChars: 4, maxTotalChars: 8 }
 const id = 'shot-a'
-const skip = { kind: 'not-needed', reason: 'no-text' }
+const skip = { kind: 'not-needed', reason: 'same-language' }
 
 test.each([
   ['ja', ['Body'], { kind: 'texts', id, texts: ['Body'] }],
@@ -21,7 +21,7 @@ test.each([
   ['en', ['Hi!'], skip],
   ['ja', ['안녕'], skip],
   ['ja', ['Мир'], skip],
-  ['ja', [], skip],
+  ['ja', [], { kind: 'not-needed', reason: 'no-text' }],
 ] as const)(
   'F50-AC240: Given target %s and frame texts %j, When the frame replies, Then the shot receives %j',
   (language, texts, expected) => {

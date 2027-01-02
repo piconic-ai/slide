@@ -103,7 +103,7 @@ export const offlineShell = (
             aspect-ratio: 16 / 9;
             max-height: calc(100dvh - 190px);
             border: 0;
-            background: var(--stage);
+            background: var(--background);
           }
         </style>
       </head>

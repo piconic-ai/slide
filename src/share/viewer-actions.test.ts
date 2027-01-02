@@ -190,15 +190,35 @@ test('the same public share controls render the same hydration ID on successive 
   expect(positioned(actionsOf())).toBe(positioned(first))
 })
 
-test('F03-AC265, F03-AC30: Given the author’s page for the slides, When “edit” is drawn, Then it is a link to that page, in either language, and nothing without one', () => {
-  expect(String(viewerEditLink('/my/slides/talk', 'ja'))).toMatch(
-    /^<a class="viewer-edit" href="\/my\/slides\/talk"\s*>編集する<\/a\s*>$/,
-  )
-  expect(String(viewerEditLink('/my/slides/talk', 'en'))).toMatch(
-    /href="\/my\/slides\/talk"\s*>Edit<\/a/,
-  )
-  expect(viewerEditLink(null, 'ja')).toBeNull()
-})
+test.each([
+  ['ja', '編集する', '通報する'],
+  ['en', 'Edit', 'Report'],
+] as const)(
+  'F03-AC282, F03-AC30: Given the author’s page for the slides, When the marks are drawn in %s, Then “edit” leads there from the first line of the menu, and nothing does without such a page',
+  (lang, edit, report) => {
+    const linesFor = (editPath: string | null) => {
+      const marks = viewerActions(
+        view({ controls: 'none' }),
+        lang,
+        null,
+        viewerEditLink(editPath, lang),
+      )
+      const menu = String(marks).split('more-menu')[1]!
+      return [...menu.matchAll(/<a\b([^>]*)>([^<]*)/g)].map(
+        ([, attributes, words]) => [
+          /href="([^"]*)"/.exec(attributes!)![1],
+          words!.trim(),
+        ],
+      )
+    }
+    const rest = linesFor(null)
+    expect(rest.map(([, words]) => words)).toEqual([report])
+    expect(linesFor('/my/slides/talk')).toEqual([
+      ['/my/slides/talk', edit],
+      ...rest,
+    ])
+  },
+)
 
 test.each(['none', 'can-follow', 'following', 'muted'] as const)(
   'F03-AC31, F03-AC32, F03-AC271: Given a viewer whose author is “%s” to the reader, When the actions are drawn, Then full screen stands with the pages, and the marks are share and the rest',
@@ -215,6 +235,10 @@ test.each(['none', 'can-follow', 'following', 'muted'] as const)(
   },
 )
 
+/** The rest of a button that has a drawn mark, which nobody hears, and no words. */
+const ICON_ONLY =
+  /^\s*<svg[^>]*aria-hidden="true"[^>]*>(?:\s*<path[^>]*>(?:<\/path>)?)+\s*<\/svg>\s*<\/button\s*>/
+
 test.each([
   ['ja', '全画面'],
   ['en', 'Full screen'],
@@ -224,15 +248,14 @@ test.each([
     const html = withoutBfMarks(actionsOf({}, lang))
     const button = tagWith(html, 'data-viewer-fullscreen="deck"')
     expect(valueOf(button, 'aria-label')).toBe(label)
-    expect(html.slice(html.indexOf(button) + button.length)).toMatch(
-      /^\s*<\/button\s*>/,
-    )
+    expect(html.slice(html.indexOf(button) + button.length)).toMatch(ICON_ONLY)
   },
 )
 
 test('F03-AC237, F49-AC9, F49-AC11: Given the viewer, When rendered, Then vertical reading is a named icon beside full screen, before the marks', () => {
   const html = withoutBfMarks(actionsOf())
-  expect(html).toMatch(/<button[^>]*aria-label="縦読み"[^>]*>\s*<\/button>/)
+  const button = tagWith(html, 'aria-label="縦読み"')
+  expect(html.slice(html.indexOf(button) + button.length)).toMatch(ICON_ONLY)
   const order = [
     'data-viewer-fullscreen',
     'viewer-vertical-trigger',

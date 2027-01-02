@@ -54,6 +54,7 @@ function renderReading(translation?: typeof english) {
     'document',
     Object.assign(new EventTarget(), {
       documentElement: { classList: { toggle: vi.fn() } },
+      querySelector: () => null,
     }),
   )
   const viewer = new EventTarget()
@@ -95,15 +96,15 @@ function renderReading(translation?: typeof english) {
 }
 
 test.each([english, { label: '自動翻訳', notice: '英語から自動翻訳' }])(
-  'F49-AC60 F49-AC61 F49-AC65: Given $label before translation When rendered Then its hidden button follows fullscreen and the blank notice precedes page one',
+  'F49-AC61 F49-AC65 F49-AC71: Given $label before translation When rendered Then its hidden button comes before fullscreen and the blank notice precedes page one',
   (copy) => {
     const v = renderReading(copy)
     const header = v.header.children.filter(isValidElement)
     expect(header.map((node) => node.props.className)).toEqual([
       'reading-back',
       'reading-title',
-      'reading-switch',
       'reading-translation-slot',
+      'reading-switch',
     ])
     expect(v.slot!.children).toContain(v.button)
     expect(v.button!.props).toMatchObject({

@@ -6,9 +6,9 @@ import { deckColours } from './chosen-colours'
 import type { SlideColours } from './slide-colours'
 
 /**
- * Keeps the pair an author chose for their own deck. The top page shows it, so
+ * Keeps the colour an author chose for their own deck. The top page shows it, so
  * what the cache has of that page is out of date with the same write
- * (docs/dev/home-generation.md), unless the deck had the pair already.
+ * (docs/dev/home-generation.md), unless the deck had it already.
  */
 export async function chooseColours(
   database: D1Database,
@@ -33,7 +33,7 @@ export async function chooseColours(
 
 type Choice = Readonly<{ deckId: string; owner: string; colours: SlideColours }>
 
-/** The pair a deck has now; null when there is no such deck. */
+/** The colour a deck has now; null when there is no such deck. */
 export async function readColours(database: D1Database, deckId: string) {
   const row = await drizzle(database)
     .select({ id: decks.id, colours: decks.colours })

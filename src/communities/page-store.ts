@@ -16,6 +16,7 @@ import {
   relatedLinkEvents,
   relatedLinks,
 } from '../db/schema'
+import { firstEventId } from '../events/first-event-store'
 import { chosenColoursSchema } from '../decks/chosen-colours'
 import { deckSlugSchema } from '../decks/deck-id'
 import { linkTargetOf } from '../links/link-address'
@@ -110,6 +111,7 @@ const slideColumns = {
   coverPath: z.string().nullable(),
   avatarUrl: authorFaceColumns.transform(authorAvatarUrl),
   authorName: z.string().nullable(),
+  firstEventId: z.number().int().nullable(),
   colours: chosenColoursSchema,
 }
 /**
@@ -161,6 +163,7 @@ async function listTalkRows(
       coverPath: deployments.cover_path,
       avatarUrl: authorFaceFields,
       authorName: profiles.name,
+      firstEventId,
       colours: decks.colours,
     })
     .from(decks)
@@ -207,6 +210,7 @@ const talkOf = (row: TalkRow): CommunityTalk => ({
   coverPath: row.coverPath,
   avatarUrl: row.avatarUrl,
   authorName: row.authorName,
+  firstEventId: row.firstEventId,
   colours: row.colours,
 })
 

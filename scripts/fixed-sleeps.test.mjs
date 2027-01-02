@@ -27,7 +27,6 @@ const KNOWN = {
   'src/pages/gesture.browser.test.ts': 9,
   'src/preview/cross-deck.browser.test.ts': 5,
   'src/preview/page-script.browser.test.ts': 2,
-  'src/preview/real-tools.browser.test.ts': 13,
   'src/share/link-check.browser.test.ts': 3,
   'src/share/viewer.browser.test.ts': 7,
   'src/site/rate-limit.test.ts': 1,
@@ -37,7 +36,7 @@ const KNOWN = {
 }
 
 it('Given the test tree, when fixed sleeps are counted, then only the recorded counts are found', () => {
-  const paths = ['src', 'components', 'scripts', 'watcher']
+  const paths = ['src', 'components', 'scripts', 'watcher', 'preview-site']
     .flatMap((dir) =>
       readdirSync(join(ROOT, dir), { recursive: true }).map(
         (file) => dir + '/' + file.replaceAll('\\', '/'),

@@ -32,8 +32,10 @@ export type CommunityTalk = Readonly<{
   /** When the slide was first published, in seconds. */
   publishedAt: number
   deploymentId: string
-  avatarUrl: string
+  avatarUrl: string | null
   authorName: string | null
+  /** The event that its page names, which may be another one. */
+  firstEventId: number | null
   coverPath: string | null
   /** What its author chose, if anything. */
   colours: SlideColours | null

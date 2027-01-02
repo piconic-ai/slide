@@ -1,6 +1,5 @@
 import { SETTINGS_PATHS } from '../site/settings-list'
-import { createServer } from 'node:http'
-import { once } from 'node:events'
+import { serveHttp, type TestServer } from '../test-http-server'
 import { openTestBrowser } from '../test-open-browser'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
@@ -131,10 +130,8 @@ test.each([
     expect(page).toContain('<header class="site-header"')
     expect(page).not.toContain('data-account')
     expect(page).not.toContain('href="/auth/github"')
-    // The one in the head only brings the faces of names.
-    expect(page.match(/<noscript>.*?<\/noscript>/gs)).toEqual([
-      expect.stringMatching(/^<noscript><link rel="stylesheet"/),
-    ])
+    // Nor is there one for a browser without scripts.
+    expect(page).not.toContain('<noscript>')
     for (const absent of [
       title,
       slug,
@@ -367,30 +364,20 @@ test('F17-AC32: Given another owner who is not suspended, When reading their man
 test.each(['ja', 'en'])(
   'F17-AC32, F28-AC77: Given a suspended owner without JavaScript in %s, When a mistyped handle is corrected, Then the first submission retains the account and the second reaches goodbye',
   async (lang) => {
-    const listener = createServer(async (incoming, outgoing) => {
-      const chunks: Buffer[] = []
-      for await (const chunk of incoming) chunks.push(chunk as Buffer)
-      const headers = new Headers()
-      for (const [name, value] of Object.entries(incoming.headers))
-        if (typeof value === 'string' && name !== 'host')
-          headers.set(name, value)
-      const method = incoming.method
-      const response = await send(incoming.url ?? '/', cookie, {
-        method,
-        headers,
-        body: method === 'POST' ? Buffer.concat(chunks) : undefined,
-      })
-      outgoing.writeHead(response.status, Object.fromEntries(response.headers))
-      outgoing.end(Buffer.from(await response.arrayBuffer()))
-    })
     const browser = await openTestBrowser()
+    let listener: TestServer | undefined
     try {
-      listener.listen(0, '127.0.0.1')
-      await once(listener, 'listening')
-      const address = listener.address()
-      if (!address || typeof address === 'string')
-        throw new Error('Missing TCP address')
-      const origin = 'http://127.0.0.1:' + address.port
+      listener = await serveHttp(async (request) => {
+        const { pathname, search } = new URL(request.url)
+        const { method, headers } = request
+        headers.delete('host')
+        return send(pathname + search, cookie, {
+          method,
+          headers,
+          body: method === 'POST' ? await request.arrayBuffer() : undefined,
+        })
+      })
+      const { origin } = listener
       const page = await browser.newPage({
         javaScriptEnabled: false,
         locale: lang,
@@ -427,8 +414,7 @@ test.each(['ja', 'en'])(
       expect(await db.$count(accounts, eq(accounts.user_id, OWNER_ID))).toBe(0)
     } finally {
       await browser.close()
-      listener.closeAllConnections()
-      await new Promise<void>((resolve) => listener.close(() => resolve()))
+      await listener?.close()
     }
   },
 )

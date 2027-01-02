@@ -110,8 +110,138 @@ const fullForm = (over: Record<string, string> = {}) =>
     ['site', ''],
     ['site', ''],
   ] as const
+/** The lines of the page that open in place: whether each is open, and what it says. */
+const linesOf = (html: string) =>
+  DomUtils.findAll(
+    (el) => el.name === 'details' && el.attribs.class === 'edit-item',
+    parseDocument(html).children,
+  ).map((line) => {
+    const [value] = DomUtils.getElementsByClassName('edit-item-value', line)
+    return [
+      line.attribs.id,
+      'open' in line.attribs,
+      DomUtils.textContent(value!).trim(),
+    ]
+  })
+const openLines = (html: string) =>
+  linesOf(html).flatMap(([id, open]) => (open ? [id] : []))
+const fieldOf = (html: string, id: string) =>
+  DomUtils.getElementById(id, parseDocument(html).children)!
 
 describe('the editing page', () => {
+  test('F30-AC105: Given a community, When its editing page opens, Then every thing has a line that says what it is now, all of them closed, and one opens at a time', async () => {
+    const fresh = await (await request('/@kanagawapm/edit')).text()
+    expect(linesOf(fresh)).toEqual([
+      ['logo', false, 'K'],
+      ['cover', false, 'まだありません'],
+      ['name', false, 'Kanagawa.pm'],
+      ['description', false, 'まだありません'],
+      ['links', false, 'まだありません'],
+      ['gathering', false, 'kanagawapm.connpass.com'],
+      ['admins', false, '@owner'],
+      ['moderators', false, 'まだいません'],
+      ['delete', false, ''],
+    ])
+    expect(fresh.match(/<details[^>]*name="edit-item"/g)).toHaveLength(9)
+    expect(fresh).toMatch(/@kanagawapm\s*<p[^>]*>あとから変えられません。/)
+    await save([
+      ['name', '<b>K</b>'],
+      ['description', 'Perl の勉強会'],
+      ['link', 'https://kanagawapm.connpass.com/'],
+      ['link', 'https://github.com/kfly8/slide'],
+      ['site', 'https://kanagawa.pm/'],
+      ['site', 'https://x.com/kanagawapm?ref=1'],
+    ])
+    await upload('cover', png(1600, 400))
+    const written = await (await request('/@kanagawapm/edit?lang=en')).text()
+    expect(linesOf(written).slice(0, 6)).toEqual([
+      ['logo', false, '<'],
+      ['cover', false, ''],
+      ['name', false, '<b>K</b>'],
+      ['description', false, 'Perl の勉強会'],
+      ['links', false, 'kanagawa.pm, x.com/kanagawapm'],
+      ['gathering', false, 'kanagawapm.connpass.com, github.com/kfly8/slide'],
+    ])
+    expect(written).toMatch(/<img[^>]*class="community-cover-mark"/)
+  })
+
+  test('F30-AC105: Given a form with two things to mend, When it is refused, Then the first line of them is open, what was typed stays, and every field that differs says what is saved', async () => {
+    const response = await save([
+      ['name', 'Kanagawa.pm 2'],
+      ['description', ''],
+      ['link', 'https://connpass.com/'],
+      ['site', 'nope'],
+    ])
+    expect(response.status).toBe(400)
+    const body = await response.text()
+    expect(openLines(body)).toEqual(['links'])
+    expect(body).toContain('保存できませんでした。次の項目を直してください。')
+    for (const [id, typed, saved] of [
+      ['community-name', 'Kanagawa.pm 2', 'Kanagawa.pm'],
+      ['community-site-0', 'nope', ''],
+      ['community-site-1', '', undefined],
+      [
+        'community-link-0',
+        'https://connpass.com/',
+        'https://kanagawapm.connpass.com/',
+      ],
+    ])
+      expect(fieldOf(body, id!).attribs).toMatchObject({
+        value: typed,
+        ...(saved === undefined ? {} : { 'data-saved': saved }),
+      })
+    expect(fieldOf(body, 'community-site-1').attribs).not.toHaveProperty(
+      'data-saved',
+    )
+    expect(fieldOf(body, 'community-description').attribs).not.toHaveProperty(
+      'data-saved',
+    )
+    expect((await orm.select().from(communities).get())?.name).toBe(
+      'Kanagawa.pm',
+    )
+  })
+
+  test('F30-AC39, F30-AC105: Given a browser without scripts, When a link is added, Then the page comes back with its line open, what was typed kept, and nothing saved', async () => {
+    const response = await save([...fullForm(), ['add', 'link']])
+    expect(response.status).toBe(200)
+    const body = await response.text()
+    expect(openLines(body)).toEqual(['gathering'])
+    expect(body).not.toContain('保存できませんでした。')
+    expect(fieldOf(body, 'community-link-1').attribs).not.toHaveProperty(
+      'disabled',
+    )
+    expect(fieldOf(body, 'community-link-2').attribs).toHaveProperty('disabled')
+    expect(fieldOf(body, 'community-name').attribs.value).toBe('Kanagawa.pm 2')
+    expect((await orm.select().from(communities).get())?.name).toBe(
+      'Kanagawa.pm',
+    )
+  })
+
+  test.each([
+    ['saved', null, '保存しました。'],
+    ['logo-removed', 'logo', 'ロゴを頭文字に戻しました。'],
+    ['admin-last', 'admins', '最後の管理者は外れられません。先に'],
+    ['delete-mismatch', 'delete', '入力したハンドルが一致しません。'],
+  ])(
+    'F30-AC105: Given what was just done (%s), When the page comes back, Then its line is open and tells of it, and only what is about the words stands over the lines',
+    async (notice, line, words) => {
+      const body = await (
+        await request(`/@kanagawapm/edit?notice=${notice}`)
+      ).text()
+      expect(openLines(body)).toEqual(line ? [line] : [])
+      const [told, ...more] = DomUtils.findAll(
+        (el) => (el.attribs.class ?? '').startsWith('notice-'),
+        parseDocument(body).children,
+      )
+      expect(more).toEqual([])
+      expect(DomUtils.textContent(told!)).toContain(words)
+      const around = told!.parent as typeof told
+      expect(around!.attribs.class).toBe(
+        line ? 'edit-item-body' : 'community-form-page community-edit',
+      )
+    },
+  )
+
   test('F30-AC102: Given an admin, When opening the form directly, Then the initial document links its stylesheet and loads the picker once', async () => {
     const response = await request('/@kanagawapm/edit?lang=en')
     const body = await response.text()
@@ -190,7 +320,7 @@ describe('the editing page', () => {
       fullForm({ link: 'https://hono.connpass.com/' }),
     )
     expect(response.status).toBe(409)
-    expect(await flat(response)).toContain(
+    expect(withoutBfMarks(await flat(response))).toContain(
       'slide.community/@hono</a> がすでに使っています。',
     )
     expect(
@@ -332,7 +462,9 @@ describe('the logo and the cover', () => {
     async (_name, image, bytes) => {
       const response = await upload(image, bytes())
       expect(response.status).toBe(400)
-      expect(await flat(response)).toContain('画像を受け取れませんでした。')
+      const body = await flat(response)
+      expect(body).toContain('画像を受け取れませんでした。')
+      expect(openLines(body)).toEqual([image])
       const row = await orm.select().from(communities).get()
       expect(row).toMatchObject({ logo_at: null, cover_at: null })
       expect(await bucket.get(imageKey(ID, image))).toBeNull()

@@ -25,7 +25,7 @@ beforeAll(async () => {
 })
 afterAll(() => platform.dispose())
 
-test('F50-AC122: Given the external transmission notice, When the Cloudflare purpose is compared with the Markdown source, Then the two match', () => {
+test('F50-AC318: Given the external transmission notice, When the Cloudflare purpose is compared with the Markdown source, Then the two match', () => {
   const markdown = readFileSync(
     new URL('../legal/handed-over/external-transmission.md', import.meta.url),
     'utf8',
@@ -40,7 +40,7 @@ test('F50-AC122: Given the external transmission notice, When the Cloudflare pur
   expect(row?.split('|')[3]?.trim()).toBe(purpose)
 })
 
-test('F50-AC122: Given the expanded translation scope, When a reader opens the Japanese external transmission page, Then the dated translation revision appears last in the history', async () => {
+test('F50-AC318: Given the expanded translation scope, When a reader opens the Japanese external transmission page, Then the dated translation revision appears last in the history', async () => {
   const response = await server.fetch(
     new Request(new URL('/privacy/external?lang=ja', TEST_ORIGIN)),
     env,

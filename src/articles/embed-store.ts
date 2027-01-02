@@ -1,7 +1,14 @@
 import { and, desc, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { drizzle } from 'drizzle-orm/d1'
-import { accounts, decks, deployments, profiles } from '../db/schema'
+import { translatedImageShotKey } from '../covers/translated-image-shot'
+import {
+  accounts,
+  decks,
+  deployments,
+  profiles,
+  translatedShots as shots,
+} from '../db/schema'
 import { personNamedBy } from '../handles/store'
 import { putInOrder } from '../publication/store'
 import { notHidden } from '../publication/takedown-store'
@@ -9,11 +16,13 @@ import { deckSlugSchema } from '../decks/deck-id'
 import { previewImageUrl } from '../share/cover'
 import { handleSchema } from '../share/handle'
 import { readyListedVersion } from '../share/listed-source-store'
+import { translatedImagePath } from '../share/translated-image'
+import type { Lang } from '../site/i18n'
+import { mayDiffer } from '../translations/source-language'
 import {
   decksOf,
   ownPage,
   pagesWithinLimit,
-  type DeckName,
   type OwnDeck,
   type OwnVersion,
 } from './embed-decks'
@@ -53,7 +62,29 @@ const namedRowSchema = z.object({
   title: z.string().nullable(),
   coverPath: z.string().nullable(),
   author: z.string().nullable(),
+  taken: z
+    .string()
+    .nullable()
+    .transform((tags) => z.array(z.string()).parse(JSON.parse(tags ?? '[]'))),
 })
+
+/**
+ * Which of the pages asked for of some slides are kept in a language, by what their
+ * picture is called. Anybody can have any page of slides taken, so it reads no others:
+ * CROSS JOIN has the pages come first, and each picture be found by its key.
+ */
+const takenIn = (language: Lang | null, lookup: readonly PageRef[]) => {
+  if (!language) return sql`NULL`
+  const pages = JSON.stringify(
+    lookup.map(({ handle, slug, page }) => [handle, slug, page]),
+  )
+  return sql`(SELECT json_group_array(${shots.tag})
+    FROM json_each(${pages}) AS page
+    CROSS JOIN ${shots} ON ${shots.deployment_id} = ${deployments.id}
+      AND ${shots.page} = page.value ->> 2 AND ${shots.language} = ${language}
+    WHERE page.value ->> 0 = named.asked AND page.value ->> 1 = ${decks.slug}
+      AND ${shots.object_key} IS NOT NULL)`
+}
 
 /**
  * The people the given handles name, and their public slides among the
@@ -64,8 +95,10 @@ const namedRowSchema = z.object({
  */
 async function readNamedDecks(
   database: D1Database,
-  names: readonly DeckName[],
+  lookup: readonly PageRef[],
+  language: Lang | null,
 ) {
+  const names = decksOf(lookup)
   if (names.length === 0) return []
   const asked = [...new Set(names.map(({ handle }) => handle))]
   // The slides go in as one JSON value: two bound values for each would pass
@@ -81,7 +114,8 @@ async function readNamedDecks(
       ${deployments.id} AS id,
       ${deployments.title} AS title,
       ${deployments.cover_path} AS coverPath,
-      ${profiles.name} AS author
+      ${profiles.name} AS author,
+      ${takenIn(language, lookup)} AS taken
     FROM ${personNamedBy(asked)} AS named
     JOIN ${accounts} ON ${accounts.user_id} = named.user_id
     LEFT JOIN ${decks} ON ${decks.owner_user_id} = named.user_id
@@ -89,6 +123,26 @@ async function readNamedDecks(
     LEFT JOIN ${deployments} ON ${readyListedVersion}
     LEFT JOIN ${profiles} ON ${profiles.user_id} = named.user_id`)
   return namedRowSchema.array().parse(rows)
+}
+
+/** The picture of a page, in a language where it is kept in it (F50-AC316). */
+async function pictureOf(
+  contentBase: URL,
+  deck: Readonly<{
+    id: string
+    title: string | null
+    coverPath: string | null
+    taken: string[]
+  }>,
+  page: number,
+  language: Lang | null,
+) {
+  const own = previewImageUrl(contentBase, deck, page)
+  if (!language || !mayDiffer(deck.title ?? '', language)) return own
+  const target = { kind: 'page', deploymentId: deck.id, page } as const
+  const { tag } = await translatedImageShotKey(target, language)
+  const translated = translatedImagePath(own, language)
+  return deck.taken.includes(tag) && translated ? translated : own
 }
 
 /**
@@ -102,7 +156,8 @@ async function readNamedDecks(
  * changed is looked up under the handle it moved to, so the article shows
  * the same before and after the change. All the slides are read by one query;
  * past `MAX_OTHER_DECKS` other slides, counted under the names they go by
- * now, their pages stay links.
+ * now, their pages stay links. With a `language`, a page of other slides that is kept
+ * in it is shown in it.
  */
 export async function resolveEmbeds(
   database: D1Database,
@@ -110,9 +165,10 @@ export async function resolveEmbeds(
     pages: readonly PageRef[]
     own: OwnDeck
     contentBase: URL | null
+    language?: Lang | null
   }>,
 ): Promise<Map<string, Embed>> {
-  const { pages, own, contentBase } = input
+  const { pages, own, contentBase, language = null } = input
   const found = new Map<string, Embed>()
   if (!contentBase) return found
   const lookup =
@@ -121,7 +177,7 @@ export async function resolveEmbeds(
       : pages.filter(
           (ref) => ref.handle !== own.handle || ref.slug !== own.slug,
         )
-  const named = await readNamedDecks(database, decksOf(lookup))
+  const named = await readNamedDecks(database, lookup, language)
   const pageOfOwn = ownPage(own, named, contentBase)
   const currentOf = (handle: string) =>
     named.find((row) => row.asked === handle)?.current ?? handle
@@ -142,15 +198,19 @@ export async function resolveEmbeds(
       (row) => row.asked === ref.handle && row.slug === ref.slug,
     )
     if (!deck?.id) continue
+    const version = { ...deck, id: deck.id }
     found.set(key, {
       kind: 'other',
-      imageUrl: previewImageUrl(
-        contentBase,
-        { id: deck.id, coverPath: deck.coverPath },
-        ref.page,
-      ),
+      imageUrl: await pictureOf(contentBase, version, ref.page, language),
       title: deck.title ?? ref.slug,
       author: deck.author,
+      ...(deck.title !== null && {
+        deck: {
+          deploymentId: deck.id,
+          handle: deck.current,
+          slug: ref.slug,
+        },
+      }),
     })
   }
   return found

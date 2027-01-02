@@ -19,7 +19,7 @@ interface SlidePreviewProps {
 /**
  * The top of a slide's page as its readers see it: its cover between its two
  * discs, its title and its description. It follows the fields beside it while
- * the author changes them, before anything is saved (F03-AC256).
+ * the author changes them, before anything is saved (F03-AC291).
  */
 export function SlidePreview(props: SlidePreviewProps) {
   const [title, setTitle] = createSignal(props.title)

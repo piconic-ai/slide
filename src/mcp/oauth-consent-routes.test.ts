@@ -1,5 +1,4 @@
-import { once } from 'node:events'
-import { createServer, type Server } from 'node:http'
+import { serveHttp, type TestServer } from '../test-http-server'
 import { openTestBrowser } from '../test-open-browser'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
@@ -411,48 +410,34 @@ test.each([
   },
 )
 
-async function listenOnLoopback(http: Server) {
-  http.listen(0, '127.0.0.1')
-  await once(http, 'listening')
-  const address = http.address()
-  if (!address || typeof address === 'string')
-    throw new Error('Missing TCP address')
-  return 'http://127.0.0.1:' + address.port
-}
-
 test.each([
   ['ja', 'deny'],
   ['en', 'allow'],
 ] as const)(
   'F47-AC31: Given the %s additional publication permission form without JavaScript, a native %s response reaches the registered callback',
   async (lang, decision) => {
-    const http = createServer(async (incoming, outgoing) => {
-      const chunks: Buffer[] = []
-      for await (const chunk of incoming) chunks.push(chunk as Buffer)
-      const headers = new Headers()
-      for (const [name, value] of Object.entries(incoming.headers))
-        if (typeof value === 'string' && name !== 'host')
-          headers.set(name, value)
-      headers.set('cookie', alice)
-      const response = await server.fetch(
-        new Request(new URL(incoming.url ?? '/', TEST_ORIGIN), {
-          method: incoming.method,
-          headers,
-          body: incoming.method === 'POST' ? Buffer.concat(chunks) : undefined,
-          redirect: 'manual',
-        }),
-        env,
-      )
-      outgoing.writeHead(response.status, Object.fromEntries(response.headers))
-      outgoing.end(Buffer.from(await response.arrayBuffer()))
-    })
-    const callback = createServer((_incoming, outgoing) =>
-      outgoing.end('Callback'),
-    )
     const browser = await openTestBrowser()
+    let http: TestServer | undefined
+    let callback: TestServer | undefined
     try {
-      const origin = await listenOnLoopback(http)
-      const callbackOrigin = await listenOnLoopback(callback)
+      http = await serveHttp(async (request) => {
+        const { pathname, search } = new URL(request.url)
+        const { method, headers } = request
+        headers.delete('host')
+        headers.set('cookie', alice)
+        return server.fetch(
+          new Request(TEST_ORIGIN + pathname + search, {
+            method,
+            headers,
+            body: method === 'POST' ? await request.arrayBuffer() : undefined,
+            redirect: 'manual',
+          }),
+          env,
+        )
+      })
+      callback = await serveHttp(() => new Response('Callback'))
+      const { origin } = http
+      const callbackOrigin = callback.origin
       const redirectUri = callbackOrigin + '/callback'
       const id = await registerClient(env, 'Local browser test agent', [
         redirectUri,
@@ -523,9 +508,10 @@ test.each([
       )
     } finally {
       await browser.close()
-      for (const listener of [callback, http]) {
-        listener.closeAllConnections()
-        await new Promise<void>((resolve) => listener.close(() => resolve()))
+      try {
+        await callback?.close()
+      } finally {
+        await http?.close()
       }
     }
   },

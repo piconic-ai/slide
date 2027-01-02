@@ -114,7 +114,7 @@ test('F21-AC8: Given a person with a profile and one without, When the list is r
   ])
 })
 
-test('F28-AC101: Given people whose faces come from an upload, from Gravatar asked at a time, from Gravatar not yet asked, and from nothing, When the list is read, Then each address carries the version of that face', async () => {
+test('F28-AC101: Given people whose faces come from an upload, from Gravatar asked at a time, from Gravatar not yet asked, and from nothing, When the list is read, Then each address carries the version of that face, and nobody without one has any', async () => {
   await followAt(alice, bob, 10)
   await followAt(alice, carol, 20)
   await followAt(alice, dave, 30)
@@ -137,7 +137,8 @@ test('F28-AC101: Given people whose faces come from an upload, from Gravatar ask
       })
     ).map((person) => [person.handle, person.avatarUrl])
   expect(await urls(alice, 'following')).toEqual([
-    ['dave', `/avatars/${dave}?v=n`],
+    // There is nothing to ask for (F28-AC130).
+    ['dave', null],
     ['carol', `/avatars/${carol}?v=g700`],
     ['bob', `/avatars/${bob}?v=u500`],
   ])

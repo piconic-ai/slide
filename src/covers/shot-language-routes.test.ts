@@ -59,7 +59,7 @@ test.each([
   ['Body', 'en', 'ja'],
   ['本文', 'ja', 'en'],
 ])(
-  'F50-AC244 F50-AC250: Given %s, When the %s exclusion and %s JPEG are requested twice, Then each is reused without another launch',
+  'F50-AC244 F50-AC297: Given %s, When the %s exclusion and %s JPEG are requested twice, Then each is reused without another launch',
   async (text, same, other) => {
     const { get, id, browser, run, limit, stored } = await fixture(text)
     for (let round = 0; round < 2; round++) {
@@ -96,18 +96,17 @@ test('F50-AC247: Given invalid or escaped translated paths, When requested, Then
   expect(run).not.toHaveBeenCalled()
 })
 
-test('Given numbered paths, When both translated versions are requested, Then only the original page is served', async () => {
-  const { id, get, browser, run, fetch, pageLimit } = await fixture()
-  for (const language of ['ja', 'en']) {
-    for (const page of [1, 200])
-      expect((await get(`${language}/${id}/${page}.jpg`)).status).toBe(404)
-  }
-  expect(fetch).not.toHaveBeenCalled()
-  expect(browser.opened).toBe(0)
-  expect(run).not.toHaveBeenCalled()
+test('F50-AC240, F50-AC319: Given a page in Japanese, When it is asked for in both languages and as it is, Then only English has a picture of its own', async () => {
+  const { id, get, pageLimit } = await fixture('本文')
+  expect((await get(`ja/${id}/1.jpg`)).status).toBe(204)
+  const english = await get(`en/${id}/1.jpg`)
   const original = await get(`${id}/1.jpg`)
-  expect(original.status).toBe(200)
-  expect(await original.text()).toBe(jpeg)
+  for (const image of [english, original]) {
+    expect(image.status).toBe(200)
+    expect(await image.text()).toBe(jpeg)
+  }
+  expect(english.headers.get('ETag')).not.toBe(original.headers.get('ETag'))
+  // The allowance for pages as they are is not used for another language.
   expect(pageLimit).toHaveBeenCalledOnce()
 })
 

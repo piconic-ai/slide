@@ -1,3 +1,5 @@
+import { SLIDES_FIRST } from '../share/slides-first'
+import { clearTheClock } from './behind-the-clock-client'
 import { areAtEdge, heldSlides, standAt } from './held-slides-client'
 import { AT_EDGE, NOTES_TAB } from './notes-tab'
 
@@ -22,7 +24,10 @@ export function connectNotesTab(
   const stuck = () => tell.choose(true)
   viewer?.addEventListener('viewer-notes-changed', counted)
   viewer?.addEventListener('viewer-note-stuck', stuck)
+  const ground = page?.querySelector<HTMLElement>('.notes-ground')
+  const leaveClock = page && ground ? clearTheClock(page, ground) : null
   return () => {
+    leaveClock?.()
     viewer?.removeEventListener('viewer-notes-changed', counted)
     viewer?.removeEventListener('viewer-note-stuck', stuck)
   }
@@ -30,6 +35,7 @@ export function connectNotesTab(
 
 /** Shows the notes in the place of the words under the slides, or the words again (F48-AC162). */
 export function showNotes(row: HTMLElement, isOut: boolean) {
+  if (isOut) row.closest('html')?.removeAttribute(SLIDES_FIRST)
   const page = pageOf(row)
   if (!page) return
   const held = heldSlides(page)

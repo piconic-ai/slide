@@ -1,39 +1,20 @@
 /** @jsxImportSource hono/jsx */
-import { coverUrl } from '../share/cover'
+import { SlideCard } from '@/components/SlideCard'
 import { dayFormats } from '../share/dates'
 import type { ListTitle } from '../share/list-title-translation'
-import { profilePath, sharePath } from '../share/path'
-import { DeckCard } from '@/components/DeckCard'
 import type { Lang } from '../site/i18n'
-import { citedCountText } from './cited-count'
+import { listedDeck, type ListedSlide } from '../site/listed-slide'
+import { NEW_SLIDE_SIZES } from '../site/slide-list-shape'
+import { citedCountText, citedKey } from './cited-count'
 import { shorten, type Shortened } from './citing'
-import { citedKey } from './cited-count'
 import type { CitedDeck } from './store'
-
-/** The card's note of how many decks cite it, with its dot; empty for none. */
-export const citedNote = (count: number, lang: Lang) => {
-  const note = citedCountText(count, lang)
-  return note === null ? (
-    ''
-  ) : (
-    <>
-      {' · '}
-      <span class="card-cited">{note}</span>
-    </>
-  )
-}
 
 /** A deck on one side of a citation, as its card shows it. */
 export type CitationCard = Readonly<{
-  translation?: ListTitle & { hold: boolean }
-  name: string
-  href: string
-  handle: string
-  authorHref: string
+  slide: ListedSlide
+  translation?: ListTitle
   /** When the version readers see became ready, in seconds. */
   publishedAt: number
-  /** The cover image; without one the card shows the name alone. */
-  coverUrl: string | null
   /** How many decks cite it, as the reader may see them; 0 shows nothing. */
   citedBy: number
 }>
@@ -46,57 +27,62 @@ export type SourcedCitations = Readonly<{
 }>
 
 /**
- * What the card of a deck shows, with links already made. Without a content
- * origin there is no cover to load, and the card shows the name alone.
+ * What the card of a deck shows, with links already made. No page of it is shown under the
+ * mouse: these lists come after their page, and nothing there would answer to it.
  */
 export const toCitationCard = (
   deck: CitedDeck,
-  contentBase: URL | null,
   citedBy: ReadonlyMap<string, number> = new Map(),
 ): CitationCard => ({
-  name: deck.title ?? deck.slug,
-  href: sharePath(deck.handle, deck.slug),
-  handle: deck.handle,
-  authorHref: profilePath(deck.handle),
+  slide: { ...listedDeck(deck), previewPages: [] },
   publishedAt: deck.at,
-  coverUrl: contentBase
-    ? coverUrl(contentBase, deck.deploymentId, deck.coverPath)
-    : null,
   citedBy: citedBy.get(citedKey(deck.handle, deck.slug)) ?? 0,
 })
 
 /**
- * The decks on one side of a citation as a grid of cover cards: each links
- * to its viewer, and under it stand its author and the day it was published.
- * No deck runs here. A narrow column, as on a deck's own page, takes three
- * across; the full width of the viewer takes four.
+ * The title of a slide, where a list also says what it has to do with another. It can be
+ * pressed as the cover over it, which is called the same: the keyboard and a screen
+ * reader come to that one alone.
  */
-export const citationCardGrid = (
+export const citedTitle = (slide: ListedSlide) => (
+  <a class="citation-title" href={slide.href} tabindex={-1} aria-hidden="true">
+    {slide.title}
+  </a>
+)
+
+/** Under a cover: its title, the day it was published, and how many decks cite it. */
+const noteOf = (card: CitationCard, lang: Lang) => {
+  const at = new Date(card.publishedAt * 1000)
+  const cited = citedCountText(card.citedBy, lang)
+  return (
+    <>
+      {citedTitle(card.slide)}
+      <p class="citation-line">
+        <time datetime={at.toISOString()}>{dayFormats[lang].format(at)}</time>
+        {cited !== null && <span class="card-cited">{cited}</span>}
+      </p>
+    </>
+  )
+}
+
+/**
+ * The decks on one side of a citation, which a phone has in a row as the posters that
+ * follow them. No deck runs here.
+ */
+export const citationCards = (
   cards: readonly CitationCard[],
   lang: Lang,
   labelledBy: string,
-  /** How many cards stand side by side on a wide screen. */
-  across: 3 | 4 = 3,
 ) => (
-  <ul
-    class={across === 4 ? 'deck-grid deck-grid-4' : 'deck-grid'}
-    aria-labelledby={labelledBy}
-  >
-    {cards.map((card) => {
-      const at = new Date(card.publishedAt * 1000)
-      return (
-        <DeckCard deck={card} translation={card.translation}>
-          <>
-            <a href={card.authorHref}>@{card.handle}</a>
-            {' · '}
-            <time datetime={at.toISOString()}>
-              {dayFormats[lang].format(at)}
-            </time>
-            {citedNote(card.citedBy, lang)}
-          </>
-        </DeckCard>
-      )
-    })}
+  <ul class="slide-list slide-row citation-list" aria-labelledby={labelledBy}>
+    {cards.map((card) => (
+      <SlideCard
+        slide={card.slide}
+        sizes={NEW_SLIDE_SIZES}
+        translation={card.translation}
+        note={noteOf(card, lang)}
+      />
+    ))}
   </ul>
 )
 
@@ -110,12 +96,11 @@ export const toViewerCitations = (
     cites: readonly CitedDeck[]
     citedBy: Readonly<{ decks: readonly CitedDeck[]; total: number }>
   }>,
-  contentBase: URL | null,
   /** How many decks cite each, by `handle/slug`; a deck left out has none. */
   counts: ReadonlyMap<string, number> = new Map(),
 ): SourcedCitations => {
   const card = (deck: CitedDeck) => ({
-    ...toCitationCard(deck, contentBase, counts),
+    ...toCitationCard(deck, counts),
     source: deck,
   })
   const cites = shorten(read.cites)
