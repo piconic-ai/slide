@@ -192,7 +192,12 @@ test.each<[string, (visit: ReturnType<typeof visitor>) => Promise<Response>]>([
     })
     expect(answer.status).toBe(303)
     expect(answer.headers.get('Location')).toBe(to)
-    expect((await visit.open('/my/slides')).status).toBe(200)
+    expect((await visit.open(to)).status).toBe(200)
+    const session = await visit.open('/api/session', { Accept: '*/*' })
+    expect(await session.json()).toMatchObject({
+      signedIn: true,
+      handle: 'yuzu',
+    })
   },
 )
 

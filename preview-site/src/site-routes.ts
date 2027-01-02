@@ -1,3 +1,4 @@
+import { parseBody } from 'hono/utils/body'
 import { parse as parseCookies } from 'hono/utils/cookie'
 import type { JWTVerifyGetKey } from 'jose'
 import { routeOf } from '@/zero/shared'
@@ -53,7 +54,7 @@ const turnToAuthor = (page?: string) =>
 
 /** Where the form of the login page leads once its sender is signed in. */
 async function landingAfter(request: Request) {
-  const { to, drop } = carryOf(Object.fromEntries(await request.formData()))
+  const { to, drop } = carryOf(await parseBody(request))
   return landingOf(to, drop)
 }
 
