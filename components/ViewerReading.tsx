@@ -38,6 +38,7 @@ import {
 import { observeReadingColumn } from '../src/share/reading-scroll-client'
 import { READING_WINDOW_AFTER } from '../src/share/reading-window'
 import { createReadingHistory } from '../src/share/reading-history'
+import { holdAtEdges } from '../src/share/window-edges-client'
 import {
   createReadingHistoryPort,
   createReadingScreenEffects,
@@ -168,14 +169,21 @@ export function ViewerReading(props: {
           ?.querySelector<HTMLIFrameElement>('iframe#deck')
         return deck ? observeReadingFullscreen(deck) : undefined
       },
-      setFullscreenClass: (on) =>
-        document.documentElement.classList.toggle('reading-fullscreen', on),
+      setFullscreenClass: (on) => {
+        const { classList } = document.documentElement
+        if (classList.contains('reading-fullscreen') === on) return
+        classList.toggle('reading-fullscreen', on)
+        holdAtEdges(on ? 'stage' : 'page')
+      },
       resetScroll: () => {
         pages.scrollTop = 0
       },
       setSources,
-      setOpenClass: (open) =>
-        document.documentElement.classList.toggle('reading-open', open),
+      setOpenClass: (open) => {
+        document.documentElement.classList.toggle('reading-open', open)
+        // Not the grey that its pages lie on, which Safari finds at the lower edge.
+        if (open) holdAtEdges('page')
+      },
       focus: (target) =>
         queueMicrotask(() => {
           if (target === 'fullscreen-menu') menuButton?.focus()

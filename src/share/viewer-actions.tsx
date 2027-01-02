@@ -217,6 +217,13 @@ export const viewerScreens = (
         backLabel={t.readingBack}
         title={view.title}
       />
+      {/* For a moment at the edges of the window (window-edges-client.ts). */}
+      <span class="window-edges" aria-hidden="true" hidden>
+        <i></i>
+        <i></i>
+        <i></i>
+        <i></i>
+      </span>
     </div>
   )
 }
