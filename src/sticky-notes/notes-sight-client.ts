@@ -12,6 +12,8 @@ const TOUCHES = ['pointerdown', 'wheel', 'touchmove', 'focusin']
  */
 export function keepInSight(list: HTMLElement) {
   let kept: 'page' | 'nothing' | HTMLElement = 'page'
+  /** They are on their way to those of a page, which may not be in view any more. */
+  let isMoving = false
   function bring(change: Change) {
     // It may be deleted by now.
     if (typeof kept === 'object' && !kept.isConnected) kept = 'page'
@@ -31,15 +33,19 @@ export function keepInSight(list: HTMLElement) {
       { top: first.offsetTop, bottom: last.offsetTop + last.offsetHeight },
       { scrolled: list.scrollTop, height: list.clientHeight },
     )
-    if (top === list.scrollTop) return
-    const isStill =
-      !(change === 'turned' || change === 'other') ||
-      matchMedia('(prefers-reduced-motion: reduce)').matches
-    list.scrollTo({ top, behavior: isStill ? 'auto' : 'smooth' })
+    if (top === list.scrollTop && !isMoving) return
+    isMoving =
+      (change === 'turned' || change === 'other') &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches
+    list.scrollTo({ top, behavior: isMoving ? 'smooth' : 'auto' })
   }
   const touched = () => {
     kept = 'nothing'
   }
+  const arrived = () => {
+    isMoving = false
+  }
+  list.addEventListener('scrollend', arrived)
   for (const touch of TOUCHES)
     list.addEventListener(touch, touched, { passive: true })
   const again = () => bring('resized')
@@ -71,6 +77,7 @@ export function keepInSight(list: HTMLElement) {
     dispose() {
       observer.disconnect()
       document.fonts.removeEventListener('loadingdone', again)
+      list.removeEventListener('scrollend', arrived)
       for (const touch of TOUCHES) list.removeEventListener(touch, touched)
     },
   }

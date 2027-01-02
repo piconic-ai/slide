@@ -48,6 +48,7 @@ function place(count: number, here: number[]) {
     scrollTo(move: ScrollToOptions) {
       moves.push(move)
       list.scrollTop = move.top!
+      list.dispatchEvent(new Event('scrollend'))
     },
   })
   const sight = keepInSight(list as unknown as HTMLElement)
@@ -78,6 +79,20 @@ test('F48-AC160: Given the notes of the page in view further down, When their pl
     { top: 222, behavior: 'auto' },
     { top: 432, behavior: 'smooth' },
     { top: 58, behavior: 'auto' },
+  ])
+})
+
+test('F48-AC160: Given notes on their way to those of another page, When the page turns back while its own are still seen, Then they stay where they are', () => {
+  const { moves, list, settle, turn } = place(10, [1])
+  const { scrollTo } = list
+  list.scrollTo = (move) => moves.push(move)
+  turn([8])
+  Object.assign(list, { scrollTo, scrollTop: 40 })
+  turn([1])
+  settle(false)
+  expect(moves).toEqual([
+    { top: 432, behavior: 'smooth' },
+    { top: 40, behavior: 'smooth' },
   ])
 })
 
