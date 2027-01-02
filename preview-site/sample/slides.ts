@@ -138,7 +138,7 @@ export const SLIDES: readonly SampleSlide[] = [
     look: {
       ground: '#efe2d0',
       ink: '#3a2b1f',
-      css: 'svg{height:42cqh}',
+      css: 'svg{height:36cqh}',
     },
     pages: [
       `<h1>自作<br>キーボード、<br>3 台目</h1><svg viewBox="-2 -2 116 66">${keycaps}</svg>`,
