@@ -732,8 +732,12 @@ test('F44-AC13: Given every slide of the page on the screen, When the reader ask
 
 test('F44-AC59, F52-AC17: Given a poster, When a cover is pointed at or reached by the keyboard, Then two discs in the colour of that slide alone look out from its corners, and nothing changes its size or place', async () => {
   await gathering('会', 4, 100)
-  const { page } = await openPage(browser, env, '/')
-  await page.emulateMedia({ reducedMotion: 'reduce' })
+  // From the start: a page that is there already hears of it a moment after the browser.
+  const context = await browser.newContext({
+    locale: 'ja-JP',
+    reducedMotion: 'reduce',
+  })
+  const { page } = await openPage(browser, env, '/', { context })
   const slides = page.locator('.poster .slide')
   const look = () =>
     slides.evaluateAll((all) =>
