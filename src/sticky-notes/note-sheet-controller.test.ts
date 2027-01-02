@@ -31,6 +31,7 @@ function sheetOn(page: number | null = 3) {
     saved: vi.fn(),
     found: vi.fn(),
     gone: vi.fn(),
+    restore: vi.fn(),
     login: vi.fn(),
   }
   const save = vi.fn(async (..._: unknown[]): Promise<SheetResult> => ({
@@ -59,6 +60,7 @@ function sheetOn(page: number | null = 3) {
     saved: seen.saved,
     found: seen.found,
     gone: seen.gone,
+    restore: seen.restore,
     login: seen.login,
     schedule: (run, delay) => setTimeout(run, delay),
     cancel: (timer) => clearTimeout(timer),
@@ -389,6 +391,27 @@ test('F48-AC108, F48-AC156: Given a new note whose answer was lost, which is amo
   s.undo()
   expect(s.sheet()).toEqual({ kind: 'new', page: 3, id: 'sheet 3' })
   expect(s.text()).toBe('A draft')
+})
+
+test('F48-AC108, F48-AC156: Given a note that is being sent, When it is deleted among the others meanwhile, Then a new one, whose first answer was lost, is had back at once, and one that is changed goes', async () => {
+  for (const isNew of [true, false]) {
+    const s = sheetOn()
+    if (isNew) s.press()
+    else s.edit(note)
+    s.write('Another memo')
+    s.save.mockResolvedValueOnce({ kind: 'failed' })
+    await s.press()
+    const answer = Promise.withResolvers<SheetResult>()
+    s.save.mockReturnValueOnce(answer.promise)
+    const sent = s.press()
+    const id = isNew ? 'sheet 1' : 'a'
+    s.drop((it) => it === id)
+    expect(s.seen.restore.mock.calls).toEqual(isNew ? [[id]] : [])
+    answer.resolve({ kind: 'saved', note })
+    await sent
+    expect(s.sheet().kind).toBe('away')
+    expect(s.save).toHaveBeenCalledTimes(2)
+  }
 })
 
 test('F48-AC108: Given slides that have not told their page, When they tell it, Then the sheet is for that one, and stays so as the page turns', async () => {

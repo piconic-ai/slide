@@ -64,6 +64,8 @@ export function createNoteSheet<Timer>(deps: {
   found(note: ViewerNote): void
   /** The service does not know the note any more. */
   gone(id: string): void
+  /** Has a note back that is about to be deleted. */
+  restore(id: string): void
   login(): void
   schedule(run: () => void, delay: number): Timer
   cancel(timer: Timer | undefined): void
@@ -205,15 +207,18 @@ export function createNoteSheet<Timer>(deps: {
     /**
      * With a note that is deleted goes what was being changed of it. A new one may be
      * among the notes while its sheet is still out, where the answer was lost: what is
-     * on the sheet is not deleted with it.
+     * on the sheet is not deleted with it. While that is sent again the note stays, as
+     * the service may hear of the two in any order.
      */
     drop(isRemoved: (id: string) => boolean) {
       if (given && isRemoved(given.sheet.id)) {
         if (given.sheet.kind === 'edit') withdraw()
         else given = { ...given, sheet: anew(given.sheet) }
       }
-      if (isSaving || sheet.kind === 'away' || !isRemoved(sheet.id)) return
-      if (sheet.kind === 'edit') putAway()
+      if (sheet.kind === 'away' || !isRemoved(sheet.id)) return
+      if (isSaving) {
+        if (sheet.kind === 'new') deps.restore(sheet.id)
+      } else if (sheet.kind === 'edit') putAway()
       else show(anew(sheet))
     },
     dispose: () => deps.cancel(offer),

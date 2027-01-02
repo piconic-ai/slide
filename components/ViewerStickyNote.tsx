@@ -154,6 +154,7 @@ export function ViewerStickyNote(props: {
     },
     found: (note) => void tellNote(viewer(), note, false),
     gone: (id) => void tellGone(viewer(), id),
+    restore: (id) => pendingDeletes(deleteStickyNote).undo(id),
     login: toLogin,
     schedule: (run, delay) => window.setTimeout(run, delay),
     cancel: (timer) => window.clearTimeout(timer),

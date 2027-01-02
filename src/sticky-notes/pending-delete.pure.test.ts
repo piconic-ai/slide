@@ -45,6 +45,20 @@ test('Given two notes, when both are removed, then subscribers see the latest un
   expect(c.isPending('b')).toBe(false)
 })
 
+test('F48-AC108: Given one who has a note back at once, when it is removed, then all who listen see it there in the end, and it is never deleted', () => {
+  const { controller: c, commit, advance } = setup()
+  const seen: [string[], string[]] = [[], []]
+  const see = (by: 0 | 1) => () =>
+    seen[by].push(c.isPending('a') ? 'removed' : 'there')
+  c.subscribe(see(0))
+  c.subscribe(() => c.undo('a'))
+  c.subscribe(see(1))
+  c.remove(note('a'))
+  expect(seen.map((states) => states.at(-1))).toEqual(['there', 'there'])
+  advance(5000)
+  expect(commit).not.toHaveBeenCalled()
+})
+
 test('Given a duplicate press, when undone and removed again, then the same id gets a fresh five seconds', async () => {
   const { controller: c, commit, advance } = setup()
   const a = note('a'),
