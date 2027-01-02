@@ -12,7 +12,7 @@ import {
   givesUp,
   keepNote,
   makeRoomForKeys,
-  noteThere,
+  noteBeside,
   sends,
   tellGone,
   tellNote,
@@ -141,24 +141,20 @@ export function ViewerStickyNote(props: {
       to.focus({ preventScroll: true })
     },
     page: pageNow,
-    isTaken(page) {
-      const there = noteThere(viewer(), page)
-      if (there) controller.edit(there)
-      return there !== undefined
-    },
+    newId: () => crypto.randomUUID(),
     save: (open, text) =>
       keepNote(
         { endpoint: props.endpoint, externalKey: props.externalKey },
-        pendingDeletes(deleteStickyNote),
         open,
         text,
       ),
-    saved(note) {
+    saved(note, isNew) {
       setSaid(t.savedShort)
-      tellNote(viewer(), note, true)
+      tellNote(viewer(), note, isNew)
     },
     found: (note) => void tellNote(viewer(), note, false),
     gone: (id) => void tellGone(viewer(), id),
+    restore: (id) => pendingDeletes(deleteStickyNote).undo(id),
     login: toLogin,
     schedule: (run, delay) => window.setTimeout(run, delay),
     cancel: (timer) => window.clearTimeout(timer),
@@ -230,7 +226,7 @@ export function ViewerStickyNote(props: {
         resume(left, text) {
           // It was kept after all, as the page was left.
           const isKept =
-            noteThere(viewer(), left.page)?.note.trim() === text.trim()
+            noteBeside(viewer(), left.id)?.note.trim() === text.trim()
           if (isKept) return draft?.write(null)
           controller.resume(left, text)
           // They may have told their page only after it was written.

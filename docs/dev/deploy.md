@@ -395,7 +395,7 @@ Worker だけを、前の版に戻す。Workers Builds の流れでも、戻し�
    node scripts/post-deploy-check.mjs
    ```
 
-- **migration は戻さない。** 前の版のコードが、新しいスキーマでも動くことを、PR の時点で確かめてある(列と表の追加は動く)。D1 を戻す必要があると考えたら、[D1 を戻す](#d1-を戻す) の手順に入る前に、依頼者が判断する。
+- **migration は戻さない。** 前の版のコードが、新しいスキーマでも動くことを、PR の時点で確かめてある(列と表の追加は動く)。例外は `0104` で、これを適用したあとに v0.4.51 へ戻すと、戻している間は付箋を貼れない([第二スコープの反映の記録](#第二スコープの反映の記録) の一覧)。D1 を戻す必要があると考えたら、[D1 を戻す](#d1-を戻す) の手順に入る前に、依頼者が判断する。
 - **`release` ブランチは戻さない。** Worker だけを戻しても、`release` は新しいコミットのままである。`release` を巻き戻そうとしても、ブランチの保護と `force=false` で止まる。
 - **戻した後に、次のリリースで何が起きるか。** `main` には、問題のあった変更が入ったままである。次のリリース PR を merge すると、その変更を含む版が、もう一度本番に出る。戻した後は、リリース PR を merge せずに、`main` に修正(または元に戻す PR)を merge する。tagpr がリリース PR を更新するので、中身を確かめてから merge する。Workers Builds の取り直しも、`release` のコミットを deploy し直すので、戻した版を新しい版が上書きする。
 - Cloudflare の Deployments の画面で、戻した後の「動いている版」を見ておく。次の build が、それを上書きする。
@@ -797,6 +797,7 @@ pnpm exec cf workers secrets delete MAINTENANCE --worker slide
 | `0049_auth_session_per_device.sql` | 表 `auth_session` を作り直す(1 人 1 つの制約 `UNIQUE(user_id) ON CONFLICT REPLACE` を外すため)。消える行はない | 全行を新しい表へ写してから、古い表を消す。いまのログインは、そのまま続く。前の version の Worker も、この表で動く(新しいログインが前のログインを置き換えなくなるだけ) |
 | `0060_community_notifications.sql` | 表 `notifications` の全行(種類 `community_published` と列 `community_id` を足すため、表を消して作り直す。依頼者の了承あり、2026-11-26) | なし(行は引き継がない)。お知らせは空になり、これからの出来事から届く。受信設定 `notification_opt_outs` は残る。前の version の Worker は、新しい列を使わないので、この表でも動く |
 | `0088_sticky_notes_one_per_page.sql` | 同じページに重なった付箋を、いちばん新しい 1 枚に寄せる。旧インデックス `sticky_notes_external` を置き換える | F48 は本番に出る前で、本番に該当する行はない |
+| `0104_sticky_notes_many_per_page.sql` | 1 ページに 1 枚と決めていたインデックス(`sticky_notes_one_per_deck_page`、`sticky_notes_one_per_external`)。消える行はない | 付箋は、すべて残る。v0.4.51 までの Worker は、付箋を貼るときに、このインデックスを名指しするので、貼れなくなる(読む、直す、消すは動く)。反映の途中の 1〜2 分と、v0.4.51 に戻している間が、これに当たる。利用者がまだいないので、依頼者が、それでよいと決めた(2027-01-03)。これを含む版からの Worker は、このインデックスがなくても動く([#1672](https://github.com/piconic-ai/slide/pull/1672)) |
 
 注意:
 

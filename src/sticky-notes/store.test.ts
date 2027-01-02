@@ -27,6 +27,11 @@ const owner = { userId: 'alice', id: 'first' }
 const input = { note: 'diagram', color: 'red', page: 3 } as const
 const creation = { ...owner, deck, input, now: 10 }
 const listing = { userId: owner.userId, deckId: deck.deckId }
+async function stick(given: Parameters<typeof createStickyNote>[1]) {
+  const stuck = await createStickyNote(database, given)
+  if (stuck.kind === 'full') throw new Error('There is no room for it')
+  return stuck.note
+}
 
 beforeAll(() => applyMigrations(database))
 beforeEach(async () => {
@@ -35,7 +40,7 @@ beforeEach(async () => {
 afterAll(() => platform.dispose())
 
 test('Given several readers and decks, when listing, then only matching notes appear in page order', async () => {
-  const first = await createStickyNote(database, creation)
+  const first = await stick(creation)
   expect(first).toStrictEqual({
     id: owner.id,
     kind: 'deck',
@@ -46,24 +51,24 @@ test('Given several readers and decks, when listing, then only matching notes ap
     createdAt: 10,
     updatedAt: 10,
   })
-  const later = await createStickyNote(database, {
+  const later = await stick({
     ...creation,
     id: 'a',
     input: { ...input, page: 4 },
     now: 11,
   })
-  const tied = await createStickyNote(database, {
+  const tied = await stick({
     ...creation,
     id: 'b',
     input: { ...input, page: 2 },
   })
-  const pageless = await createStickyNote(database, {
+  const pageless = await stick({
     ...creation,
     id: 'whole',
     input: { ...input, page: null },
     now: 12,
   })
-  const earlierPage = await createStickyNote(database, {
+  const earlierPage = await stick({
     ...creation,
     id: 'intro',
     input: { ...input, page: 1 },
@@ -90,7 +95,7 @@ test('Given several readers and decks, when listing, then only matching notes ap
 })
 
 test("Given Alice's note, when Bob updates or removes it, then both miss and Alice keeps it", async () => {
-  const original = await createStickyNote(database, creation)
+  const original = await stick(creation)
   const stranger = { ...owner, userId: 'bob' }
   expect(
     await updateStickyNote(database, {
@@ -106,7 +111,7 @@ test("Given Alice's note, when Bob updates or removes it, then both miss and Ali
 })
 
 test('Given a stored note, when its owner edits it, then only the patched fields and update time change', async () => {
-  const original = await createStickyNote(database, creation)
+  const original = await stick(creation)
   const [before] = await db.select().from(stickyNotes)
   const patch = { note: '', color: 'navy' } as const
   expect(
@@ -134,7 +139,7 @@ test('Given a stored note, when its owner edits it, then only the patched fields
 })
 
 test('F48-AC161: Given a note, when its owner marks it, edits it and takes the marker away, then only the edit makes it newer, and nobody else can mark it', async () => {
-  const original = await createStickyNote(database, creation)
+  const original = await stick(creation)
   const patch = (patch: UpdateStickyNote, now: number, userId = owner.userId) =>
     updateStickyNote(database, { ...owner, userId, patch, now })
   const marked = { ...original, marked: true }
@@ -173,7 +178,7 @@ test('Given a note on a deck, when the deck is deleted, then the note retains it
     slug: deck.slug,
     created_at: 1,
   })
-  const original = await createStickyNote(database, creation)
+  const original = await stick(creation)
   await db.delete(decks).where(eq(decks.id, deck.deckId))
   expect(await listStickyNotesOfDeck(database, listing)).toStrictEqual([
     original,
@@ -193,38 +198,8 @@ const document = {
   title: 'Elsewhere',
   author: 'Carol',
 }
-const again = { ...creation, id: 'second', input: { ...input, note: 'more' } }
-const saveTwice = async () => {
-  await createStickyNote(database, creation)
-  const second = await createStickyNote(database, { ...again, now: 20 })
-  for (const [id, note] of [
-    ['first', 'diagram'],
-    ['second', 'more'],
-  ] as const)
-    await createExternalNote(
-      database,
-      owner.userId,
-      id + '-elsewhere',
-      document,
-      { note, color: 'red' },
-      10,
-    )
-  return {
-    second,
-    onPage: await listStickyNotesOfDeck(database, listing),
-    elsewhere: await listExternalNotes(database, owner.userId, document.url),
-  }
-}
-
-test('F48-AC142: Given a note on a page and one on an external slide, when another is stuck there, then the first stays as it is, and comes back', async () => {
-  const { second, onPage, elsewhere } = await saveTwice()
-  expect(second).toMatchObject({ id: 'first', note: 'diagram', updatedAt: 10 })
-  expect(onPage).toEqual([second])
-  expect(elsewhere).toMatchObject([{ id: 'first-elsewhere', note: 'diagram' }])
-})
-
-test('F48-AC142: Given a memo that was written elsewhere since, when the one of before is changed, then the newer stays, and the same memo may come twice', async () => {
-  const original = await createStickyNote(database, creation)
+test('F48-AC144: Given a memo that was written elsewhere since, when the one of before is changed, then the newer stays, and the same memo may come twice', async () => {
+  const original = await stick(creation)
   const write = (note: string, was: string, now: number) =>
     updateStickyNote(database, { ...owner, patch: { note, was }, now })
   const newer = { ...original, note: 'newer', updatedAt: 20 }
@@ -236,34 +211,93 @@ test('F48-AC142: Given a memo that was written elsewhere since, when the one of 
   expect(await write('last', 'newer', 50)).toMatchObject({ note: 'last' })
 })
 
-test('F48-AC8: Given a note of Alice, when Bob saves one under its id, then hers is not changed', async () => {
-  const original = await createStickyNote(database, creation)
-  await expect(
-    createStickyNote(database, { ...again, id: owner.id, userId: 'bob' }),
-  ).rejects.toThrow('neither added nor found')
+test('F48-AC8: Given a note of Alice, when Bob saves one under its id, then hers is not changed, and he learns nothing of it', async () => {
+  const original = await stick(creation)
+  expect(
+    await createStickyNote(database, { ...creation, userId: 'bob' }),
+  ).toEqual({ kind: 'full' })
   expect(await listStickyNotesOfDeck(database, listing)).toEqual([original])
 })
 
-test('F48-AC101: Given a database that no longer keeps one note a page, when a note is saved there again, then both are kept', async () => {
-  const names = [
-    'sticky_notes_one_per_deck_page',
-    'sticky_notes_one_per_external',
-  ]
-  const { results: kept } = await database
-    .prepare(
-      "SELECT sql FROM sqlite_master WHERE type = 'index' AND name IN (?, ?)",
-    )
-    .bind(...names)
-    .all<{ sql: string }>()
-  expect(kept).toHaveLength(2)
-  for (const name of names) await database.prepare(`DROP INDEX ${name}`).run()
-  try {
-    const { second, onPage, elsewhere } = await saveTwice()
-    expect(second).toMatchObject({ id: 'second', note: 'more' })
-    expect(onPage.map(({ note }) => note)).toEqual(['diagram', 'more'])
-    expect(elsewhere.map(({ note }) => note)).toEqual(['diagram', 'more'])
-  } finally {
+/** The notes of Alice on some slides of the service, and on those of another site. */
+const places = [
+  {
+    stick: (id: string, note = id, userId = owner.userId) =>
+      createStickyNote(database, {
+        ...creation,
+        id,
+        userId,
+        input: { ...input, note },
+      }),
+    list: () => listStickyNotesOfDeck(database, listing),
+  },
+  {
+    stick: (id: string, note = id, userId = owner.userId) =>
+      createExternalNote(
+        database,
+        userId,
+        id,
+        document,
+        { note, color: 'red' },
+        10,
+      ),
+    list: () => listExternalNotes(database, owner.userId, document.url),
+  },
+]
+
+test('F48-AC101: Given a page and some slides that tell none, when notes are stuck there within one second, then all are kept, in the order they were stuck', async () => {
+  for (const { stick, list } of places) {
+    for (const id of ['b', 'c', 'a'])
+      expect(await stick(id)).toMatchObject({ kind: 'new' })
+    expect((await list()).map(({ note }) => note)).toEqual(['b', 'c', 'a'])
     await db.delete(stickyNotes)
-    for (const { sql } of kept) await database.prepare(sql).run()
   }
 })
+
+test('F48-AC144: Given a sheet whose answer was lost, when it is sent again, then no second note is stuck, and the first stays as it is', async () => {
+  for (const { stick, list } of places) {
+    await stick('sheet', 'Memo')
+    for (const memo of ['Memo', 'Memo and more'])
+      expect(await stick('sheet', memo)).toMatchObject({
+        kind: 'there',
+        note: { note: 'Memo' },
+      })
+    expect(await list()).toHaveLength(1)
+    await db.delete(stickyNotes)
+  }
+})
+
+test('F48-AC144: Given a note on some slides, when one with its ID is stuck on others, then it is not taken for that one', async () => {
+  const [here, elsewhere] = places
+  for (const [at, other] of [
+    [here!, elsewhere!],
+    [elsewhere!, here!],
+  ] as const) {
+    await at.stick('sheet', 'Memo')
+    expect(await other.stick('sheet', 'Memo')).toEqual({ kind: 'full' })
+    expect(await other.list()).toEqual([])
+    await db.delete(stickyNotes)
+  }
+})
+
+test('F48-AC101: Given slides with two hundred notes, when one more is stuck, then it is not kept, but for other slides, for another reader and once one is gone it is', async () => {
+  const [here, elsewhere] = places
+  for (const [at, other] of [
+    [here!, elsewhere!],
+    [elsewhere!, here!],
+  ] as const) {
+    for (let n = 1; n < 200; n++) await at.stick(`${n}`)
+    // Two at once, and room for one.
+    const last = await Promise.all([at.stick('200'), at.stick('201')])
+    expect(last.map(({ kind }) => kind).sort()).toEqual(['full', 'new'])
+    expect(await at.list()).toHaveLength(200)
+    expect(await at.stick('1')).toMatchObject({ kind: 'there' })
+    expect(await at.stick('of-bob', 'Memo', 'bob')).toMatchObject({
+      kind: 'new',
+    })
+    expect(await other.stick('other')).toMatchObject({ kind: 'new' })
+    await removeStickyNote(database, { ...owner, id: '1' })
+    expect(await at.stick('1')).toMatchObject({ kind: 'new' })
+    await db.delete(stickyNotes)
+  }
+}, 30_000)

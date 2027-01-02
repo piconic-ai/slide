@@ -76,11 +76,6 @@ export function createPendingDeletes<Timer>(deps: Dependencies<Timer>) {
     isPending(id: string) {
       return deletions.has(id)
     },
-    pendingOnPage(page: number | null = null) {
-      for (const { entry } of deletions.values()) {
-        if (entry.page === page) return entry
-      }
-    },
     // Oldest first. Only entries that can still be undone belong in the toast.
     getPending(): PendingEntry[] {
       return Array.from(deletions.values()).flatMap((state) =>
@@ -98,5 +93,5 @@ export function createPendingDeletes<Timer>(deps: Dependencies<Timer>) {
 
 export type ViewerDeletes = Pick<
   ReturnType<typeof createPendingDeletes>,
-  'remove' | 'pendingOnPage' | 'commitNow' | 'isPending' | 'subscribe'
+  'remove' | 'commitNow' | 'isPending' | 'subscribe'
 >

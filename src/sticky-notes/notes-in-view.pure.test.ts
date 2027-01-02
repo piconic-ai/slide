@@ -40,7 +40,7 @@ test.each([
   ['they are further up', [70, 130], 400, 58],
   ['there is no room for all, so from the first on', [140, 410], 400, 128],
 ] as const)(
-  'F48-AC160: Given notes in their place, When %s, Then it is scrolled as far as that needs',
+  'F48-AC160, F48-AC145: Given notes in their place, When %s, Then it is scrolled as far as that needs',
   (_, [top, bottom], scrolled, to) => {
     expect(scrolledTo({ top, bottom }, { scrolled, height: 200 })).toBe(to)
   },

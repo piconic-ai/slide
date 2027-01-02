@@ -38,14 +38,25 @@ test('Given two notes, when both are removed, then subscribers see the latest un
   )
   c.remove(a)
   c.remove(b)
-  expect(c.pendingOnPage(3)).toBe(a)
-  expect(c.pendingOnPage(null)).toBe(b)
-  expect(c.pendingOnPage(4)).toBeUndefined()
   c.undo('b')
   unsubscribe()
   c.undo('a')
   expect(snapshots).toEqual([['a'], ['a', 'b'], ['a']])
   expect(c.isPending('b')).toBe(false)
+})
+
+test('F48-AC108: Given one who has a note back at once, when it is removed, then all who listen see it there in the end, and it is never deleted', () => {
+  const { controller: c, commit, advance } = setup()
+  const seen: [string[], string[]] = [[], []]
+  const see = (by: 0 | 1) => () =>
+    seen[by].push(c.isPending('a') ? 'removed' : 'there')
+  c.subscribe(see(0))
+  c.subscribe(() => c.undo('a'))
+  c.subscribe(see(1))
+  c.remove(note('a'))
+  expect(seen.map((states) => states.at(-1))).toEqual(['there', 'there'])
+  advance(5000)
+  expect(commit).not.toHaveBeenCalled()
 })
 
 test('Given a duplicate press, when undone and removed again, then the same id gets a fresh five seconds', async () => {
@@ -70,7 +81,7 @@ test('Given a duplicate press, when undone and removed again, then the same id g
   expect(c.isPending('a')).toBe(false)
 })
 
-test('Given an expired timer, when undo and same-page creation race the request, then undo does nothing and creation can await the original delete', async () => {
+test('Given an expired timer, when undo races the request, then undo does nothing, and one can await the original delete', async () => {
   const { controller: c, commit, advance } = setup()
   const request = Promise.withResolvers<DeleteResult>()
   commit.mockReturnValue(request.promise)
@@ -81,11 +92,10 @@ test('Given an expired timer, when undo and same-page creation race the request,
   expect(c.isPending('a')).toBe(true)
   c.remove(a)
   expect(c.getPending()).toEqual([])
-  expect(c.pendingOnPage(1)).toBe(a)
   const completion = c.commitNow(a.id)
   request.resolve('deleted')
   expect(await completion).toBe('deleted')
-  expect(c.pendingOnPage(1)).toBeUndefined()
+  expect(c.isPending('a')).toBe(false)
   expect(commit).toHaveBeenCalledOnce()
 })
 

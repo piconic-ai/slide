@@ -44,6 +44,8 @@ function watch(first: ViewerNote[], fetchNotes = vi.fn<typeof fetch>()) {
   const gone = new Set<string>()
   store.subscribe((id) => id && gone.add(id))
   const seen: (number | null)[][] = []
+  const ids: string[][] = []
+  const stuck: (string | undefined)[] = []
   const watched = watchViewerNotes({
     viewer,
     endpoint: '/notes',
@@ -52,10 +54,14 @@ function watch(first: ViewerNote[], fetchNotes = vi.fn<typeof fetch>()) {
       subscribe: store.subscribe,
       isRemoved: (id) => store.isPending(id) || gone.has(id),
     },
-    show: (notes) => seen.push(notes.map(({ page }) => page)),
+    show(notes, id) {
+      stuck.push(id)
+      seen.push(notes.map(({ page }) => page))
+      ids.push(notes.map(({ id }) => id))
+    },
     fetchNotes,
   })
-  return { viewer, store, fetchNotes, seen, watched }
+  return { viewer, store, fetchNotes, seen, ids, stuck, watched }
 }
 
 test('F48-AC137: Given the notes that came with the page, When it starts, Then they are shown without asking again', () => {
@@ -69,10 +75,10 @@ const comeBack = () =>
   window.dispatchEvent(
     Object.assign(new Event('pageshow'), { persisted: true }),
   )
-const keep = (viewer: EventTarget, note: ViewerNote, isKept = true) =>
+const keep = (viewer: EventTarget, note: ViewerNote, isStuck = true) =>
   viewer.dispatchEvent(
     new CustomEvent<NoteTold>('sticky-note-saved', {
-      detail: { note, isKept },
+      detail: { note, isStuck },
     }),
   )
 
@@ -154,7 +160,7 @@ test('F48-AC108, F48-AC117: Given notes, When one more is stuck, or one edited, 
   expect(seen.at(-1)).toEqual([2, 4, 9])
   expect(fetchNotes).not.toHaveBeenCalled()
   comeBack()
-  keep(viewer, { ...noteOn(4), note: 'Other words' })
+  keep(viewer, { ...noteOn(4), note: 'Other words' }, false)
   expect(seen.at(-1)).toEqual([2, 4, 9])
   expect(watched.find('4')?.note).toBe('Other words')
   late.resolve(answer(2, 9))
@@ -162,17 +168,26 @@ test('F48-AC108, F48-AC117: Given notes, When one more is stuck, or one edited, 
   expect(seen.at(-1)).toEqual([2, 4, 9])
 })
 
-test('F48-AC155: Given a viewer, When a note is stuck and then edited, Then only the new note announces its id', () => {
-  const { viewer } = watch([])
-  const ids: string[] = []
-  viewer.addEventListener('viewer-note-stuck', (event) =>
-    ids.push((event as CustomEvent<string>).detail),
-  )
-  const note = noteOn(2, 'new-note')
-  keep(viewer, note)
-  expect(ids).toEqual([note.id])
-  keep(viewer, { ...note, note: 'Edited' })
-  expect(ids).toEqual([note.id])
+test('F48-AC101, F48-AC117, F48-AC145: Given notes of one second on a page, When one more is stuck there, and one edited, Then the new one comes last, and is told of, and the other stays in its place', () => {
+  const { viewer, ids, stuck, store, watched } = watch([
+    noteOn(4, 'b'),
+    noteOn(4, 'a'),
+    noteOn(5),
+  ])
+  keep(viewer, noteOn(4, 'new'))
+  keep(viewer, { ...noteOn(4, 'b'), note: 'Other words' }, false)
+  expect(watched.find('b')?.note).toBe('Other words')
+  expect(ids.slice(1)).toEqual([
+    ['b', 'a', 'new', '5'],
+    ['b', 'a', 'new', '5'],
+  ])
+  store.remove({ id: 'b', page: 4 })
+  // One that turned out to be there was not stuck here.
+  keep(viewer, noteOn(4, 'there'), false)
+  expect(stuck).toEqual([undefined, 'new', undefined, undefined, undefined])
+  // The page may have heard of one before it hears that it was stuck: an answer is lost.
+  keep(viewer, noteOn(4, 'there'))
+  expect(stuck.at(-1)).toBe('there')
 })
 
 test('F48-AC157: Given notes that are put away, When one more is stuck, Then all come out, but not when one is edited, and the menu hears how many there are', () => {
@@ -181,8 +196,8 @@ test('F48-AC157: Given notes that are put away, When one more is stuck, Then all
   viewer.addEventListener('viewer-notes-changed', (event) =>
     counts.push((event as CustomEvent<number>).detail),
   )
-  keep(viewer, { ...noteOn(2), note: 'Other words' })
-  // Another page had stuck this one, and that came out as one more was to be kept.
+  keep(viewer, { ...noteOn(2), note: 'Other words' }, false)
+  // Another page had changed this one, and that came out as it was to be kept here.
   keep(viewer, noteOn(3), false)
   expect(putAway).not.toHaveBeenCalled()
   keep(viewer, noteOn(4))
@@ -233,19 +248,10 @@ test('F48-AC117: Given a note that was deleted on another device, When saving it
     )
   lose('4')
   expect(seen.at(-1)).toEqual([9])
-  expect(watched.on(4)).toBeUndefined()
+  expect(watched.find('4')).toBeUndefined()
   watched.dispose()
   lose('9')
   expect(seen).toHaveLength(2)
-})
-
-test('F48-AC107: Given a page with a note, When it is asked for, Then it is that one, until it is deleted', () => {
-  const { watched, store } = watch([noteOn(null), noteOn(4)])
-  expect(watched.on(4)?.id).toBe('4')
-  expect(watched.on(null)?.id).toBe('null')
-  expect(watched.on(5)).toBeUndefined()
-  store.remove({ id: '4', page: 4 })
-  expect(watched.on(4)).toBeUndefined()
 })
 
 test('F48-AC161: Given a note, When its marker is drawn here, Then it is shown at once, and the others stay as they are', () => {
