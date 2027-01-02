@@ -1723,9 +1723,15 @@ export const pageStyle = html`<style>
     white-space: nowrap;
     cursor: pointer;
   }
-  .action-menu .menu-items a:hover,
-  .action-menu .menu-items a:focus-visible,
-  .action-menu .menu-items button:hover {
+  /* A finger hovers over nothing, but Safari has the item under it that comes to lie where
+     the button of the menu was pressed: as if that one were chosen (F03-AC304). */
+  @media (hover: hover) {
+    .action-menu .menu-items :is(a, button):hover,
+    .dropdown-menu > button:hover {
+      background: var(--secondary);
+    }
+  }
+  .action-menu .menu-items a:focus-visible {
     background: var(--secondary);
   }
   .action-menu .menu-items input {
@@ -1791,7 +1797,7 @@ export const pageStyle = html`<style>
     white-space: nowrap;
     cursor: pointer;
   }
-  .dropdown-menu > button:is(:hover, :focus-visible:not([data-quiet])) {
+  .dropdown-menu > button:focus-visible:not([data-quiet]) {
     background: var(--secondary);
   }
   .dropdown-menu > [data-variant='destructive'] {
