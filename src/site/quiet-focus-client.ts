@@ -20,12 +20,11 @@ export function mountQuietFocus() {
   on('pointerdown', () => {
     isByHand = true
   })
-  on('keydown', ({ key, metaKey, ctrlKey, altKey }) => {
-    // Those of the browser and the system do not go on from there. Safari has the Tab key
-    // go to links as well only together with the option key.
-    if (metaKey || ctrlKey || (altKey && key !== 'Tab')) return
+  on('keydown', ({ metaKey, ctrlKey, altKey }) => {
     isByHand = false
-    document.activeElement?.removeAttribute(QUIET)
+    // Together with one of these it may be for the browser, as to copy, and go on nowhere.
+    if (!metaKey && !ctrlKey && !altKey)
+      document.activeElement?.removeAttribute(QUIET)
   })
   on('focusin', ({ target }) => {
     if (isByHand && target instanceof Element && target.matches(PRESSED))
