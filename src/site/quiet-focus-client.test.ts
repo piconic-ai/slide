@@ -85,6 +85,17 @@ test('F03-AC304: Given a button that is quiet, When a key is pressed, Then it is
   expect(next.quiet).toBe(false)
 })
 
+test('F03-AC304: Given a button that is quiet, When Option and Tab go on to a link, as in Safari, Then the link is not quiet', () => {
+  const { press, focus, key } = reader()
+  const link = new Part('a')
+  press()
+  focus(new Part('button'))
+  key({ key: 'Alt', altKey: true })
+  key({ key: 'Tab', altKey: true })
+  focus(link)
+  expect(link.quiet).toBe(false)
+})
+
 test('F03-AC304: Given a button that is quiet, When the reader comes back from another window or from the slides, Then it still is, but not what the keys reach from there', () => {
   const { press, focus, leave, comeBack } = reader()
   const [button, next] = [new Part('button'), new Part('button')]
