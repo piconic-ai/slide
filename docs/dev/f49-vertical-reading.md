@@ -193,7 +193,7 @@ viewer の側で全画面にし、ページ側の script が「リンク・ボ�
 
 実機の端末の「戻る」(Android のジェスチャー、iOS の画面端のスワイプ)、bfcache、viewer 自身の `replaceState`(`src/share/viewer-page-location-client.ts`。ページ追従で、縦読みの間も呼ばれる)との組み合わせ。URL を持たない決め方(仮置き E)は、依頼者の確認が要る。
 
-## 縦読みの翻訳を表示する設計(F49-AC60〜F49-AC66)
+## 縦読みの翻訳を表示する設計(F49-AC61〜F49-AC66、F49-AC71)
 
 翻訳の開始と終了、画面間の選択、費用は[自動翻訳の実現方式](f50-auto-translation.md#縦読みの各枠を訳す設計)にまとめる。ここでは列と操作の位置を決める。
 
@@ -204,7 +204,7 @@ viewer の側で全画面にし、ページ側の script が「リンク・ボ�
 ### 訳と原文を切り替える段階(PR1c)
 
 - `src/share/pages.tsx` が公開用の `view.translation` の有無と既存の案内文も `src/share/viewer-actions.tsx` 経由で `ViewerReading` に渡す。ボタンの名前は同じ箇所の日本語・英語の文言から渡す。題名は従来のまま。翻訳が無効なら場所も確保しない。
-- `ViewerReading` は高さ 56px のヘッダーの `.reading-switch` の右端に 44px 四方の場所を最初から確保する。中は `button type="button"` と線の SVG(`currentColor`、装飾として扱う)。名前は固定し、選択を `aria-pressed` と押したときの内側の輪郭で表す。焦点の輪郭は外側に残す。訳が一度も出ていない間は中身を隠し、Tab の移動先からも外す。
+- `ViewerReading` は高さ 56px のヘッダーの、題名と `.reading-switch`(全画面)の間に、44px 四方の場所を最初から確保する。全画面は、いつも右端にある(F49-AC71)。中は `button type="button"` と線の SVG(`currentColor`、装飾として扱う)。名前は固定し、選択を `aria-pressed` と押したときの内側の輪郭で表す。焦点の輪郭は外側に残す。訳が一度も出ていない間は中身を隠し、Tab の移動先からも外す。
 - 案内は `.reading-pages` の先頭に高さ 24px、文字 14px の場所を取り、訳が出たら文字だけを出す。原文時と待機中は空白で読み上げない。固定せず、枠には重ねない。色は `src/share/viewer-style.ts` の既存の変数を使う。
 - 案内をページとして数えない。`reading-verify-client.ts` は `pages.children` の添字で照合先を決めるので、対象を直下の `.reading-page` に絞る。`reading-scroll-client.ts` は列内の先頭の箱の開始位置(上の余白と案内を含む)を実測し、`readingWindow` に渡す上下端から引く。上端が負なら 0 に丸め、下端は元の見える範囲を超えないよう高さも補正する。ページ番号表示は従来どおり箱の実座標を使う。スクロール位置、履歴、向き、枠の保持数は翻訳操作で変えない。
 
