@@ -92,6 +92,8 @@ type Paint = {
   /** Whether any of the words that can be translated is there and cannot be seen. */
   hidden: boolean
   black: boolean
+  /** Whether the rest of the page was still on its way. */
+  loading: boolean
 }
 type Observed = Window & { articlePaints: Paint[] }
 
@@ -134,6 +136,7 @@ function observeArticle() {
           (el) => !visible(el) || !el.textContent,
         ),
         black,
+        loading: document.readyState === 'loading',
       })
     }
     requestAnimationFrame(tick)
@@ -252,7 +255,9 @@ for (const width of [390, 1280]) {
           address,
           'Page 3 · press to move the slides to it',
         ]
-        expect(new Set(frames.map((f) => f.protected.join('|')))).toEqual(
+        // A browser may draw the page before the end of the article has come.
+        const whole = frames.filter((f) => !f.loading)
+        expect(new Set(whole.map((f) => f.protected.join('|')))).toEqual(
           new Set([kept.join('|')]),
         )
         expect(await page.locator(piece + ' b').count()).toBe(0)
