@@ -116,6 +116,11 @@ export const pageStyle = html`<style>
     outline: 4px solid var(--ring);
     outline-offset: 3px;
   }
+  /* A script brought the focus there after a press, and no key goes on from it
+     (quiet-focus-client.ts, F03-AC304). */
+  [data-quiet]:is(a, button, summary):focus-visible {
+    outline: none;
+  }
   /* What the router brings the focus to, for the page to be read out from there
      (F03-AC53). Nobody can press it, which a ring would say: Safari draws one on a
      phone too, after a link was pressed with a finger (F03-AC300). A heading further
@@ -1786,7 +1791,7 @@ export const pageStyle = html`<style>
     white-space: nowrap;
     cursor: pointer;
   }
-  .dropdown-menu > button:is(:hover, :focus-visible) {
+  .dropdown-menu > button:is(:hover, :focus-visible:not([data-quiet])) {
     background: var(--secondary);
   }
   .dropdown-menu > [data-variant='destructive'] {
@@ -1862,7 +1867,7 @@ export const pageStyle = html`<style>
       font: inherit;
       font-weight: 800;
     }
-    :is(:hover, :focus-visible) > .tooltip {
+    :is(:hover, :focus-visible:not([data-quiet])) > .tooltip {
       visibility: visible;
       opacity: 1;
       transform: none;
