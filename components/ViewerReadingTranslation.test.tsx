@@ -54,6 +54,7 @@ function renderReading(translation?: typeof english) {
     'document',
     Object.assign(new EventTarget(), {
       documentElement: { classList: { toggle: vi.fn() } },
+      querySelector: () => null,
     }),
   )
   const viewer = new EventTarget()

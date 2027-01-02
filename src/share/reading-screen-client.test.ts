@@ -112,6 +112,7 @@ function setupEffects(canObserve = true) {
       return canObserve ? () => calls.push(['stopFullscreen']) : undefined
     },
     setFullscreenClass: (on) => calls.push(['setFullscreenClass', on]),
+    holdAtEdges: (ground) => calls.push(['holdAtEdges', ground]),
     resetScroll: () => calls.push(['resetScroll']),
     setSources: (sources) => calls.push(['setSources', sources]),
     setOpenClass: (open) => calls.push(['setOpenClass', open]),
@@ -130,6 +131,7 @@ const openCalls = (id: number) => [
   ['observe', id],
   ['resetScroll'],
   ['setOpenClass', true],
+  ['holdAtEdges', 'page'],
   ['focus', 'back'],
 ]
 
@@ -190,9 +192,10 @@ const fullscreenCalls = [
   ['setOpenClass', false],
   ['observeFullscreen'],
   ['setFullscreenClass', true],
+  ['holdAtEdges', 'stage'],
   ['focus', 'fullscreen-menu'],
 ]
-test('F49-AC6: Given the viewer, When switching through both modes and back, Then each observer stops before the next screen opens', () => {
+test('F49-AC6 F49-AC70: Given the viewer, When switching through both modes and back, Then each observer stops before the next screen opens', () => {
   const { effects, calls } = setupEffects()
   effects.apply({ kind: 'viewer' })
   effects.apply({ kind: 'vertical' })
@@ -212,7 +215,7 @@ test('F49-AC6: Given the viewer, When switching through both modes and back, The
   ])
 })
 test.each([true, false])(
-  'F49-AC7: Given fullscreen observation availability %s, When reopening and returning to the viewer, Then each observer stops once',
+  'F49-AC7 F49-AC70: Given fullscreen observation availability %s, When reopening and returning to the viewer, Then each observer stops once, and the ground of the page is at the edges again',
   (available) => {
     const { effects, calls } = setupEffects(available)
     effects.apply(fullscreen)
@@ -224,11 +227,11 @@ test.each([true, false])(
       ...stop,
       ...fullscreenCalls,
       ...stop,
-      ...closedCalls,
+      ...closedCalls.toSpliced(-1, 0, ['holdAtEdges', 'page']),
     ])
   },
 )
-test('F49-AC5: Given fullscreen, When disposed twice, Then observation ends once and classes clear', () => {
+test('F49-AC5 F49-AC70: Given fullscreen, When disposed twice, Then observation ends once, the ground of the page is at the edges again, and classes clear', () => {
   const { effects, calls } = setupEffects()
   effects.apply(fullscreen)
   effects.dispose()
@@ -240,6 +243,7 @@ test('F49-AC5: Given fullscreen, When disposed twice, Then observation ends once
   expect(calls).toEqual([
     ...fullscreenCalls,
     ['stopFullscreen'],
+    ['holdAtEdges', 'page'],
     ...clear,
     ...clear,
   ])
