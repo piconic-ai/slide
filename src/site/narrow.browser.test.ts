@@ -1572,7 +1572,7 @@ test('F03-AC171, F30-AC99: Given the list of communities at 1280px and 375px, Wh
   })
 }, 20000)
 
-test('F49-AC3 F49-AC4 F49-AC13 F49-AC60 F49-AC18: Given a narrow viewer, When reading opens and scrolls, Then the header stays fixed and either back action returns to the same URL', async () => {
+test('F49-AC3 F49-AC4 F49-AC13 F49-AC18 F49-AC71: Given a narrow viewer, When reading opens and scrolls, Then the header stays fixed and either back action returns to the same URL', async () => {
   const page = await open('/@owner/talk', 375, false)
   try {
     await pageReady(page)

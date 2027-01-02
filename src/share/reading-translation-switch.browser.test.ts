@@ -133,6 +133,17 @@ function watchLayout() {
   return () => ({ maxDelta, paints })
 }
 
+// What is left beside fullscreen. The place that waits for the button of the
+// translation must not be there, or the end of the header looks empty.
+const spaceAtTheEnd = (page: Page) =>
+  page.locator('.reading-header').evaluate((header) => {
+    const fullscreen = header.querySelector('.reading-switch')!
+    return (
+      header.getBoundingClientRect().right -
+      fullscreen.getBoundingClientRect().right
+    )
+  })
+
 async function checkWaiting(page: Page) {
   const header = page.locator('.reading-header')
   const slot = header.locator('.reading-translation-slot')
@@ -140,13 +151,14 @@ async function checkWaiting(page: Page) {
   expect(await slot.locator('button').getAttribute('hidden')).not.toBeNull()
   expect(await slot.boundingBox()).toMatchObject({ width: 44, height: 44 })
   expect(await header.boundingBox()).toMatchObject({ y: 0, height: 56 })
+  expect(await spaceAtTheEnd(page)).toBe(4)
   expect(
     await header.evaluate((el) => Array.from(el.children, (c) => c.className)),
   ).toEqual([
     'reading-back',
     'reading-title',
-    'reading-switch',
     'reading-translation-slot',
+    'reading-switch',
   ])
   const line = page.locator(
     '.reading-pages > .reading-translation-notice:first-child',
@@ -210,7 +222,7 @@ async function resumeAtEnd(page: Page, requests: string[]) {
   }
 }
 
-test('F49-AC60 F49-AC61 F49-AC62 F49-AC63 F49-AC64 F49-AC66 F50-AC84 F50-AC87: Given Japanese slides awaiting translation When switching to original and back after scrolling Then the controls and frames stay in place and only nearby pages resume without flashing originals', async () => {
+test('F49-AC61 F49-AC62 F49-AC63 F49-AC64 F49-AC66 F49-AC71 F50-AC84 F50-AC87: Given Japanese slides awaiting translation When switching to original and back after scrolling Then the controls and frames stay in place and only nearby pages resume without flashing originals', async () => {
   await withReader(
     'switching',
     async (page, model) => {
@@ -408,7 +420,7 @@ test('F50-AC84 F50-AC89: Given original was selected with a translation pending 
   })
 })
 
-test('F49-AC65: Given the author disabled translation When vertical reading opens Then there is no switch, reserved space, notice or translation request', async () => {
+test('F49-AC65 F49-AC71: Given the author disabled translation When vertical reading opens Then fullscreen is at the same place, and there is no switch, reserved space, notice or translation request', async () => {
   await setTranslationAllowed(db, OWNER_ID, false, 1)
   try {
     await withReader(
@@ -426,6 +438,7 @@ test('F49-AC65: Given the author disabled translation When vertical reading open
           '.reading-translation-notice',
         ])
           expect(await page.locator(selector).count()).toBe(0)
+        expect(await spaceAtTheEnd(page)).toBe(4)
         expect(requests).toEqual([])
         expect(model.run).not.toHaveBeenCalled()
       },

@@ -85,7 +85,7 @@ async function reopenReading(page: Page) {
   await page.locator('.reading-screen').waitFor({ state: 'visible' })
 }
 
-test('F50-AC115 F50-AC116 F50-AC117 F50-AC118 F50-AC119 F50-AC290 F49-AC60 F49-AC61 F49-AC62 F49-AC64 F49-AC66: Given a delayed long title, When opening vertical reading and switching twice across views, Then every frame has the title, in its own words until the one answer replaces it, and the single-line header stays fixed', () =>
+test('F50-AC115 F50-AC116 F50-AC117 F50-AC118 F50-AC119 F50-AC290 F49-AC61 F49-AC62 F49-AC64 F49-AC66 F49-AC71: Given a delayed long title, When opening vertical reading and switching twice across views, Then every frame has the title, in its own words until the one answer replaces it, and the single-line header stays fixed', () =>
   withReader('start', async (page, model) => {
     await page.clock.install()
     model.open()

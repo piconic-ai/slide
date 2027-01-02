@@ -272,26 +272,6 @@ export function ViewerReading(props: {
           >
             {title()}
           </span>
-          <button
-            type="button"
-            className="reading-switch"
-            aria-label={props.fullscreenLabel}
-            onClick={() => history?.switchTo('fullscreen')}
-          >
-            <svg
-              viewBox="0 0 28 28"
-              width="28"
-              height="28"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.6"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M4.5 10V4.5H10 M18 4.5h5.5V10 M23.5 18v5.5H18 M10 23.5H4.5V18" />
-            </svg>
-          </button>
           {props.translation && (
             <div className="reading-translation-slot">
               <button
@@ -319,6 +299,26 @@ export function ViewerReading(props: {
               </button>
             </div>
           )}
+          <button
+            type="button"
+            className="reading-switch"
+            aria-label={props.fullscreenLabel}
+            onClick={() => history?.switchTo('fullscreen')}
+          >
+            <svg
+              viewBox="0 0 28 28"
+              width="28"
+              height="28"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4.5 10V4.5H10 M18 4.5h5.5V10 M23.5 18v5.5H18 M10 23.5H4.5V18" />
+            </svg>
+          </button>
         </header>
         <div
           className="reading-pages"
