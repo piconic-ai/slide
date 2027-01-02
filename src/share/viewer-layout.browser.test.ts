@@ -756,8 +756,26 @@ test('F48-AC150, F48-AC151: Given screens of several sizes, When the viewer open
   await article(page).scrollIntoViewIfNeeded()
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
   await expect.poll(() => button.isVisible()).toBe(false)
+  // The names and the titles of the lists go by under it.
+  await approachLists(page)
   await page.evaluate(() => window.scrollTo(0, 0))
   await expect.poll(() => button.isVisible()).toBe(true)
+  const pressed = await note(page).evaluate((button) => {
+    const { left, top, width, height } = button.getBoundingClientRect()
+    // Where they reach to: they end before its middle.
+    const [x, y] = [left + width / 4, top + height / 2]
+    const parts = document.querySelectorAll('.slide-by, .citation-title')
+    return [...parts].map((part) => {
+      const at = part.getBoundingClientRect()
+      window.scrollBy(0, at.top + at.height / 2 - y)
+      const passes = document.elementsFromPoint(x, y).includes(part)
+      return [passes, button.contains(document.elementFromPoint(x, y))]
+    })
+  })
+  expect(pressed).toEqual([
+    [true, true],
+    [true, true],
+  ])
   // On a page that does not scroll it leaves the last links free as well.
   const short = await openViewer('/@owner/bare', { width: 390 })
   for (const width of [390, 320]) {
