@@ -22,6 +22,8 @@ test('PRV-AC11: Given the slides of the sample, When a window has another shape 
     expect(
       rules.find((rule) => rule.startsWith('main{')),
       slide.slug,
-    ).toContain('width:min(100vw,100vh*16/9);aspect-ratio:16/9')
+    ).toBe(
+      'main{width:min(100vw,100vh*16/9);aspect-ratio:16/9;container-type:size',
+    )
   }
 })
