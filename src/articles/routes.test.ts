@@ -122,7 +122,7 @@ test('F26-AC49, F26-AC9: Given a slide, When the page opens and text is autosave
   expect(page).not.toContain('.article-split {')
   expect(page).not.toContain('.article-text {')
   expect(page).toContain('<title>記事の編集 - slide.community</title>')
-  expect(page).toContain('‹ 『Talk』の管理')
+  expect(page).toMatch(/class="back-link"[^>]*>『Talk』の管理<\/a>/)
   expect(boxOf(page)).toBe('')
   expect(page).not.toContain('class="status-chip status-draft"')
 

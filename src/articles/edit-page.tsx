@@ -165,7 +165,7 @@ const refusalText = messages({
       '別のタブで更新されています。スライドの管理画面を再読み込みして、もう一度試してください。何も変わっていません。',
     empty:
       '本文が空です。記事を書いてから公開してください。何も変わっていません。',
-    back: 'スライドの管理に戻る',
+    back: 'スライドの編集',
   },
   en: {
     title: 'Could not do that',
@@ -173,7 +173,7 @@ const refusalText = messages({
       'It was updated in another tab. Reload the slide’s page and try again. Nothing changed.',
     empty:
       'The text is empty. Write the article before you publish it. Nothing changed.',
-    back: 'Back to the slide’s page',
+    back: 'Edit slide',
   },
 })
 
@@ -188,10 +188,11 @@ export const refusalBody = (
     <Notice tone="danger" role="alert">
       {refusalText[lang][reason]}
     </Notice>
-    <p>
-      <a href={routeOf('GET /my/slides/:deck', { params: { deck: slug } })}>
-        {refusalText[lang].back}
-      </a>
-    </p>
+    <a
+      class="back-link"
+      href={routeOf('GET /my/slides/:deck', { params: { deck: slug } })}
+    >
+      {refusalText[lang].back}
+    </a>
   </>
 )

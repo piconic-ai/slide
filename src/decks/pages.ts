@@ -44,7 +44,7 @@ const accountText = messages({
     deleteAccountFailedTitle: '退会できませんでした',
     deleteAccountMismatch:
       '入力したハンドルが一致しません。何も削除していません。',
-    backToSettings: '設定に戻る',
+    backToSettings: '設定',
   },
   en: {
     signInTitle: 'Sign in',
@@ -59,7 +59,7 @@ const accountText = messages({
     deleteAccountFailedTitle: 'Could not delete your account',
     deleteAccountMismatch:
       'The handle you typed does not match. Nothing was deleted.',
-    backToSettings: 'Back to settings',
+    backToSettings: 'Settings',
   },
 })
 
@@ -81,7 +81,7 @@ const deckText = messages({
     check: 'URL が正しいか確かめてください。',
     deleteFailedTitle: '削除できませんでした',
     deleteMismatch: '入力したスライド名が一致しません。何も削除していません。',
-    backToDeck: 'スライドに戻る',
+    backToDeck: 'スライドの編集',
   },
   en: {
     decks: 'Go to your slides',
@@ -91,7 +91,7 @@ const deckText = messages({
     deleteFailedTitle: 'Could not delete',
     deleteMismatch:
       'The slide ID you typed does not match. Nothing was deleted.',
-    backToDeck: 'Back to the slides',
+    backToDeck: 'Edit slide',
   },
 })
 

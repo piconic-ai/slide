@@ -74,7 +74,7 @@ const expectEnglish = (page: string) => {
 test('F03-AC36: Given a slide, When its editing page opens in English, Then the title is Edit slide and the way back is Your slides', async () => {
   const page = await open()
   expect(page).toContain('<title>Edit slide - slide.community</title>')
-  expect(page).toContain('‹ Your slides</a>')
+  expect(page).toMatch(/class="back-link"[^>]*>Your slides<\/a>/)
   expect(page).not.toContain('Manage')
 })
 
@@ -91,7 +91,7 @@ test('Given drafts in every state, When the deck page opens in English, Then its
   expectEnglish(page)
   expect(page).toContain('Not published yet')
   expect(page).toContain('<h1>Edit slide</h1>')
-  expect(page).toContain('‹ Your slides')
+  expect(page).toContain('>Your slides</a>')
   expect(page).toContain('You can also drop a file here')
   expect(page).not.toContain('Embed code')
   expect(page).toContain('Delete slides')

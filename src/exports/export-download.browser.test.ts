@@ -51,8 +51,8 @@ afterAll(async () => {
 })
 
 test.each([
-  ['ja', false, '書き出しが終わるのを待っています', '戻る'],
-  ['en', true, 'Waiting for another export to finish', 'Back'],
+  ['ja', false, '書き出しが終わるのを待っています', 'スライドの編集'],
+  ['en', true, 'Waiting for another export to finish', 'Edit slide'],
 ] as const)(
   'F35-AC3, F35-AC29: a reader using %s sees the busy page and can return and download the zip',
   async (locale, javaScriptEnabled, title, back) => {

@@ -1068,6 +1068,24 @@ const boxOf = (page: Page, selector: string) =>
       : null
   }, selector)
 
+/** How the way back to the page that this one belongs to is drawn. */
+const wayBack = (page: Page) =>
+  page.evaluate(() => {
+    const link = document.querySelector('.back-link')!
+    const at = link.getBoundingClientRect()
+    const header = document.querySelector('.site-header')!
+    const style = getComputedStyle(link)
+    const arrow = getComputedStyle(link, '::before')
+    return {
+      left: Math.round(at.left),
+      underHeader: Math.round(at.top - header.getBoundingClientRect().bottom),
+      roomToPress: at.height >= 44,
+      underline: style.textDecorationLine,
+      words: `${style.fontWeight} ${style.fontSize}`,
+      arrow: `${arrow.content} ${arrow.width} ${arrow.borderWidth} ${arrow.transform}`,
+    }
+  })
+
 test('F02-AC74 and F02-AC79: Given a draft, When editing on desktop and phone, Then publication contains the state, date and one publish button, the desktop drop zone is at most 96px tall, and on the narrowest phone the longest words, the help and an address have their room', async () => {
   const page = await open('/my/slides/draft', 1280, true)
   await atBothWidths(page, async (width) => {
@@ -1208,15 +1226,19 @@ test.each([1280, 375])(
 )
 
 test.each([1280, 375])(
-  'F02-AC65 and F26-AC106: Given the slide’s page and the article’s page on a %ipx screen, When they settle, Then the first row is 16px under the header’s line on both, and the article’s viewer button has its middle within 1px of the way back',
+  'F02-AC65, F03-AC298 and F26-AC106: Given the slide’s page and the article’s page on a %ipx screen, When they settle, Then the way back is the same on both, 16px under the header’s line, and the article’s viewer button has its middle within 1px of it',
   async (width) => {
     const deck = await open('/my/slides/draft', width, true)
     const header = (await boxOf(deck, '.site-header'))?.bottom ?? 0
     const back = await boxOf(deck, '.deck-page .back-link')
     expect(Math.abs((back?.top ?? 0) - header - 16)).toBeLessThanOrEqual(1)
+    const drawn = await wayBack(deck)
+    expect(drawn).toMatchObject({ roomToPress: true, underline: 'none' })
+    expect(drawn.arrow).toMatch(/^"" [1-9]/)
     await deck.close()
 
     const article = await open('/my/slides/draft/article', width, true)
+    expect(await wayBack(article)).toEqual(drawn)
     const articleHeader = (await boxOf(article, '.site-header'))?.bottom ?? 0
     const articleBack = await boxOf(article, '.article-top .back-link')
     const articleButton = await boxOf(article, '.article-top button')
@@ -1234,6 +1256,12 @@ test.each([1280, 375])(
       await article.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width)
     await article.close()
+    // Beside the list of the settings there is nothing to go back to.
+    if (width === 1280) return
+    const settings = await settled('/settings/notifications', width, true)
+    await stylesApplied(settings)
+    expect(await wayBack(settings)).toEqual(drawn)
+    await settings.close()
   },
   20000,
 )

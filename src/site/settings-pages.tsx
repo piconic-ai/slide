@@ -90,7 +90,9 @@ export const settingsBody = (
   <div class={part ? 'settings' : 'settings settings-top'}>
     {part ? (
       <p class="settings-title">
-        <a href={routeOf('GET /settings')}>{text[lang].title}</a>
+        <a class="back-link" href={routeOf('GET /settings')}>
+          {text[lang].title}
+        </a>
       </p>
     ) : (
       <h1 class="settings-title">{text[lang].title}</h1>

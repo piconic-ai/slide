@@ -80,11 +80,45 @@ export const pageStyle = html`<style>
     color: var(--foreground);
     text-decoration: underline;
   }
-  .back-link {
-    display: inline-flex;
-    align-items: center;
+  /* The way back to the page that this one belongs to (F03-AC298), and the way on to
+     another. Only a link inside a text is underlined at rest. */
+  .back-link,
+  .on-link {
+    display: flex;
+    box-sizing: border-box;
+    width: fit-content;
     min-height: 44px;
+    padding: calc((44px - 1.4em) / 2) 0;
+    color: inherit;
+    font: 700 var(--text-label) / 1.4 var(--font-head);
+    text-decoration: none;
+  }
+  .back-link {
     margin-top: 16px;
+  }
+  .back-link:hover,
+  .on-link:hover {
+    text-decoration: underline;
+  }
+  /* The arrow: two sides of a turned square, in the middle of the first line. */
+  .back-link::before,
+  .on-link::after {
+    content: '';
+    flex: none;
+    box-sizing: border-box;
+    width: 0.66em;
+    height: 0.66em;
+    margin-top: 0.37em;
+    border: solid currentColor;
+    border-width: 0 0 2.6px 2.6px;
+    transform: rotate(45deg);
+  }
+  .back-link::before {
+    margin-inline: 0.14em 0.55em;
+  }
+  .on-link::after {
+    margin-inline: 0.3em 0.14em;
+    border-width: 2.6px 2.6px 0 0;
   }
   /* Download links, one under another; each is a 44px-tall target. */
   .download-links {
