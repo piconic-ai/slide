@@ -586,7 +586,7 @@ const chooseItem = async (full: Locator, name: string) => {
   await full.getByRole('menuitem', { name, exact: true }).click()
 }
 
-test('F49-AC5 F49-AC52 F49-AC53 F49-AC54 F49-AC58 F49-AC28 F49-AC30: Given a phone viewer, When rotating, switching modes through the fullscreen ellipsis menu and going back, Then fullscreen fills the viewport and both exits restore the viewer', async () => {
+test('F49-AC5 F49-AC52 F49-AC53 F49-AC54 F49-AC58 F49-AC28 F49-AC30 F49-AC70: Given a phone viewer, When rotating, switching modes through the fullscreen ellipsis menu and going back, Then fullscreen fills the viewport and both exits restore the viewer', async () => {
   const page = await open('/@owner/talk', 390, false)
   try {
     const portrait = { width: 390, height: 844 }
@@ -614,6 +614,8 @@ test('F49-AC5 F49-AC52 F49-AC53 F49-AC54 F49-AC58 F49-AC28 F49-AC30: Given a pho
       page
         .locator('html')
         .evaluate((el) => el.classList.contains('reading-fullscreen'))
+    const edges = page.locator('.window-edges')
+    const atEdges = () => edges.getAttribute('data-ground')
     const targetSize = async (button: typeof enter) => {
       const box = await button.boundingBox()
       expect(box?.width).toBeGreaterThanOrEqual(44)
@@ -627,6 +629,8 @@ test('F49-AC5 F49-AC52 F49-AC53 F49-AC54 F49-AC58 F49-AC28 F49-AC30: Given a pho
     await full.waitFor()
     expect(await vertical.isHidden()).toBe(true)
     expect(await fullscreenClass()).toBe(true)
+    expect(await atEdges()).toBe('stage')
+    await expect.poll(() => edges.getAttribute('hidden')).not.toBeNull()
     expect(await length()).toBe(entries)
     await openMenu(full)
     await targetSize(leave)
@@ -649,6 +653,7 @@ test('F49-AC5 F49-AC52 F49-AC53 F49-AC54 F49-AC58 F49-AC28 F49-AC30: Given a pho
     }
     await chooseItem(full, '縦読み表示に切り替える')
     await vertical.waitFor()
+    expect(await atEdges()).toBe('page')
     expect(await full.isHidden()).toBe(true)
     expect(await length()).toBe(entries)
     for (const exit of ['button', 'device']) {
@@ -659,6 +664,7 @@ test('F49-AC5 F49-AC52 F49-AC53 F49-AC54 F49-AC58 F49-AC28 F49-AC30: Given a pho
       await full.waitFor({ state: 'hidden' })
       expect(await vertical.isHidden()).toBe(true)
       expect(await fullscreenClass()).toBe(false)
+      expect(await atEdges()).toBe('page')
       expect(page.url()).toBe(url)
       await expect.poll(() => deck.boundingBox()).toEqual(original)
       if (exit === 'button') await trigger.click()

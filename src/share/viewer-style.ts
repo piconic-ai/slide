@@ -479,6 +479,39 @@ export const viewerStyle = html`<style>
     z-index: 1004;
     pointer-events: none;
   }
+  .window-edges {
+    display: none;
+  }
+  /* For a moment, and on an iPhone alone (window-edges-client.ts). As low and as faint as
+     something may be for Safari to see it, over all that fills the window. */
+  @supports (-webkit-touch-callout: none) {
+    .window-edges:not([hidden]) {
+      display: contents;
+    }
+    .window-edges > i {
+      position: fixed;
+      z-index: 1005;
+      inset: 0 0 auto;
+      min-width: 12px;
+      min-height: 12px;
+      background-color: var(--background);
+      opacity: 0.1;
+      pointer-events: none;
+    }
+    .window-edges > :nth-child(2) {
+      inset: auto 0 0;
+    }
+    /* A phone that is held sideways has room beside the window as well. */
+    .window-edges > :nth-child(3) {
+      inset: 0 auto 0 0;
+    }
+    .window-edges > :nth-child(4) {
+      inset: 0 0 0 auto;
+    }
+    .window-edges[data-ground='stage'] > i {
+      background-color: var(--stage);
+    }
+  }
   .fullscreen-backdrop {
     position: absolute;
     inset: 0;

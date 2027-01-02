@@ -38,6 +38,7 @@ import {
 import { observeReadingColumn } from '../src/share/reading-scroll-client'
 import { READING_WINDOW_AFTER } from '../src/share/reading-window'
 import { createReadingHistory } from '../src/share/reading-history'
+import { holdAtEdges } from '../src/share/window-edges-client'
 import {
   createReadingHistoryPort,
   createReadingScreenEffects,
@@ -176,6 +177,7 @@ export function ViewerReading(props: {
       setSources,
       setOpenClass: (open) =>
         document.documentElement.classList.toggle('reading-open', open),
+      holdAtEdges,
       focus: (target) =>
         queueMicrotask(() => {
           if (target === 'fullscreen-menu') menuButton?.focus()

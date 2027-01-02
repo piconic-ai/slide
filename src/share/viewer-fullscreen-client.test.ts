@@ -5,9 +5,11 @@ afterEach(() => vi.unstubAllGlobals())
 
 function viewer() {
   const window = new EventTarget()
+  const edges = { hidden: true, dataset: {} as DOMStringMap }
   const doc = Object.assign(new EventTarget(), {
     fullscreenEnabled: true,
     documentElement: { style: { overflow: 'auto' } },
+    querySelector: () => edges,
   })
   vi.stubGlobal('window', window)
   vi.stubGlobal('document', doc)
@@ -37,12 +39,13 @@ function viewer() {
     exit,
     button,
     doc,
+    edges,
     window,
     controls: viewerFullscreen(button as unknown as HTMLButtonElement)!,
   }
 }
 
-test('Given the native fullscreen request fails, the reader can still open the matching frame and leave with focus and scrolling restored', async () => {
+test('F49-AC70: Given the native fullscreen request fails, the reader can still open the matching frame and leave with focus and scrolling restored', async () => {
   const v = viewer()
   const opening = v.controls.open()
   v.result.reject(Error('unavailable'))
@@ -50,7 +53,9 @@ test('Given the native fullscreen request fails, the reader can still open the m
   expect(v.exit.hidden).toBe(false)
   expect(v.exit.focus).toHaveBeenCalledOnce()
   expect(v.doc.documentElement.style.overflow).toBe('hidden')
+  expect(v.edges.dataset.ground).toBe('stage')
   v.exit.dispatchEvent(new Event('click'))
+  expect(v.edges.dataset.ground).toBe('page')
   expect(v.frame.removeAttribute).toHaveBeenCalledWith('data-pseudo-fullscreen')
   expect(v.button.focus).toHaveBeenCalledOnce()
   expect(v.doc.documentElement.style.overflow).toBe('auto')
