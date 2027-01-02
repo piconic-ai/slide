@@ -21,6 +21,7 @@ import {
   readKeptAnew,
   settle,
 } from './page-entries-client'
+import { mountQuietFocus } from './quiet-focus-client'
 import { movesInFrame, policyCovers, regionHasForm } from './router-policy'
 import { mountSlideRows } from './slide-rows-client'
 
@@ -84,6 +85,7 @@ const withoutHash = (href: string) => href.split('#')[0] ?? href
 const keptPage = mountKeptPage(window, readKeptAnew)
 const lookAgain = mountLookedSlide()
 mountSlideRows()
+mountQuietFocus()
 /** Whether a page says itself that nobody may write it down. */
 const saysNoStore = (response: Response) =>
   /\bno-store\b/.test(response.headers.get('Cache-Control') ?? '')

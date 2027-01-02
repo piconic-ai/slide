@@ -496,6 +496,27 @@ test('F03-AC53, F03-AC300: Given a move to a page with no heading, When it has c
   })
 }, 30000)
 
+test('F03-AC304: Given a press, When the focus is brought on as Safari does it then, with a ring, Then a link has none until a key is pressed, and a field has one', async () => {
+  await withPage(null, async (page) => {
+    await page.goto(`${TEST_ORIGIN}/help`)
+    const bring = (to: string) =>
+      page
+        .locator(to)
+        .first()
+        .evaluate((part: HTMLElement) =>
+          part.focus({ focusVisible: true } as FocusOptions),
+        )
+    await page.mouse.click(2, 2)
+    await bring('main a')
+    expect(await focusHere(page)).toEqual({ tag: 'A', ring: 'none' })
+    await page.keyboard.press('Shift')
+    expect(await focusHere(page)).toEqual({ tag: 'A', ring: 'solid' })
+    await page.mouse.click(2, 2)
+    await bring('main input[type="search"]')
+    expect(await focusHere(page)).toEqual({ tag: 'INPUT', ring: 'solid' })
+  })
+}, 30000)
+
 test('F03-AC54: Given moves from the terms to the privacy policy and to the contact page, When the reader goes back from a page read anew, or back twice and forward twice, Then each page is shown again, and the moves load no page whole', async () => {
   await withPage(null, async (page) => {
     const heading = () => page.locator('main h1').first().textContent()
