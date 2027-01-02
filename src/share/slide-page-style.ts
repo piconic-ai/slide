@@ -600,6 +600,9 @@ export const slidePageStyle = html`<style>
 
   .slide-lists {
     grid-area: lists;
+    /* Names and titles stand over the covers, and go by under the button of the note and
+       its sheet all the same. */
+    isolation: isolate;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: clamp(44px, 5vw, 76px);
