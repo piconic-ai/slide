@@ -1081,6 +1081,10 @@ test('F02-AC74 and F02-AC79: Given a draft, When editing on desktop and phone, T
       /\d+月\d+日の版/,
     )
     expect(await row.getByRole('button').allInnerTexts()).toEqual(['公開する'])
+    // The tag is one line high, or it is no longer a tag.
+    expect(
+      (await row.locator('.status-chip').boundingBox())!.height,
+    ).toBeLessThan(32)
     const bounds = (await row.boundingBox())!
     for (const selector of ['.status-chip', 'time', 'button']) {
       const part = (await row.locator(selector).boundingBox())!
