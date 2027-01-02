@@ -68,7 +68,7 @@ export const SLIDES: readonly SampleSlide[] = [
       ground:
         'linear-gradient(115deg,#ff6b6b,#ffb13d 22%,#ffe95c 40%,#63d68f 60%,#4db8ff 80%,#9a7bff)',
       ink: '#111',
-      css: '.row{display:flex;gap:2vw}.row i{flex:1;height:30vh;border-radius:2vw}',
+      css: '.row{display:flex;gap:2cqw}.row i{flex:1;height:30cqh;border-radius:2cqw}',
     },
     pages: [
       '<h1>5 分で分かる<br>色空間</h1>',
@@ -118,7 +118,7 @@ export const SLIDES: readonly SampleSlide[] = [
     look: {
       ground: '#ffd400',
       ink: '#111',
-      css: 'section::before,section::after{content:"";position:absolute;left:0;right:0;height:9vh;background:repeating-linear-gradient(-45deg,#111 0 5vh,#ffd400 5vh 10vh)}section::before{top:0}section::after{bottom:0}.bars{display:flex;align-items:end;gap:1.5vw;height:36vh}.bars i{flex:1;background:#111}',
+      css: 'section::before,section::after{content:"";position:absolute;left:-100cqw;right:-100cqw;height:9cqh;background:repeating-linear-gradient(-45deg,#111 0 5cqh,#ffd400 5cqh 10cqh)}section::before{top:0}section::after{bottom:0}.bars{display:flex;align-items:end;gap:1.5cqw;height:36cqh}.bars i{flex:1;background:#111}',
     },
     pages: [
       '<h1>踏切の<br>待ち時間を、<br>測りつづけた話</h1>',
@@ -138,7 +138,7 @@ export const SLIDES: readonly SampleSlide[] = [
     look: {
       ground: '#efe2d0',
       ink: '#3a2b1f',
-      css: 'svg{height:42vh}',
+      css: 'svg{height:42cqh}',
     },
     pages: [
       `<h1>自作<br>キーボード、<br>3 台目</h1><svg viewBox="-2 -2 116 66">${keycaps}</svg>`,
@@ -159,7 +159,7 @@ export const SLIDES: readonly SampleSlide[] = [
     look: {
       ground: '#0c0f0d',
       ink: '#7dffa0',
-      css: 'svg{left:8vw;right:auto;bottom:10vh;height:22vh}',
+      css: 'svg{left:8cqw;right:auto;bottom:10cqh;height:22cqh}',
     },
     pages: [
       '<h1>1 bit の音楽</h1><svg viewBox="0 0 340 40"><path d="M0 36h20V4h30v32h12V4h50v32h24V4h16v32h40V4h34v32h14V4h46v32h54" fill="none" stroke="#7dffa0" stroke-width="5"/></svg>',
@@ -179,7 +179,7 @@ export const SLIDES: readonly SampleSlide[] = [
     look: {
       ground: '#1d1750',
       ink: '#fff',
-      css: 'svg{left:8vw;right:auto;bottom:8vh;height:22vh;fill:#ffb3e6}h1{font-size:7.400vw;margin-bottom:18vh}',
+      css: 'svg{left:8cqw;right:auto;bottom:8cqh;height:22cqh;fill:#ffb3e6}h1{font-size:7.4cqw;margin-bottom:18cqh}',
     },
     pages: [
       `<h1>深夜ラジオを、<br>文字起こしして検索する</h1><svg viewBox="0 0 330 100">${bars([20, 46, 80, 34, 62, 96, 50, 28, 70, 88, 40, 60, 24, 76, 52, 30, 90, 44, 66, 26, 48, 18], 10)}</svg>`,
@@ -200,7 +200,7 @@ export const SLIDES: readonly SampleSlide[] = [
     look: {
       ground: '#e6e0d6',
       ink: '#161616',
-      css: 'svg{right:-22vw;bottom:-14vh;height:128vh}h1{font-size:7vw}',
+      css: 'svg{right:-22cqw;bottom:-14cqh;height:128cqh}h1{font-size:7cqw}',
     },
     pages: [
       '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="#161616"/><g fill="none" stroke="#3d3d3d" stroke-width=".6"><circle cx="50" cy="50" r="42"/><circle cx="50" cy="50" r="37"/><circle cx="50" cy="50" r="32"/><circle cx="50" cy="50" r="27"/></g><circle cx="50" cy="50" r="16" fill="#e0503a"/><circle cx="50" cy="50" r="2" fill="#e6e0d6"/></svg><h1>レコードの<br>針音を<br>シミュレート<br>する</h1>',
