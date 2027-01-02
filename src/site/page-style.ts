@@ -112,6 +112,15 @@ export const pageStyle = html`<style>
     left: -4px;
     right: -4px;
   }
+  /* Two quick presses are two presses, as when pages are turned fast. Safari on a
+     phone also takes them for a wish to enlarge the page (F03-AC305). Two fingers
+     still enlarge it. */
+  a,
+  button,
+  summary,
+  label {
+    touch-action: manipulation;
+  }
   :focus-visible {
     outline: 4px solid var(--ring);
     outline-offset: 3px;

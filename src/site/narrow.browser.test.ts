@@ -191,7 +191,7 @@ const PAGES: readonly [name: string, path: string, signedIn: boolean][] = [
 ]
 
 test.each(PAGES)(
-  'F03-AC11: Given %s with long, unbroken titles on a 375px screen, When it settles, Then nothing runs past the screen',
+  'F03-AC11 F03-AC305: Given %s with long, unbroken titles on a 375px screen, When it settles, Then nothing runs past the screen, and two quick presses on a button or a link do not enlarge it',
   async (_name, path, signedIn) => {
     const page = await settled(path, 375, signedIn)
     const measured = await page.evaluate(() => {
@@ -233,9 +233,25 @@ test.each(PAGES)(
             ),
           )
           .slice(0, 5),
+        // Two presses do not enlarge, two fingers do. No engine here does either as
+        // the Safari of a phone does, so read what tells it so, also of what is not
+        // shown yet.
+        touchedOtherwise: [
+          ...document.querySelectorAll('a, button, summary, label'),
+        ]
+          .filter(
+            (element) =>
+              getComputedStyle(element).touchAction !== 'manipulation',
+          )
+          .map((element) => element.outerHTML.slice(0, 60))
+          .slice(0, 5),
       }
     })
-    expect(measured).toEqual({ scrollWidth: 375, wide: [] })
+    expect(measured).toEqual({
+      scrollWidth: 375,
+      wide: [],
+      touchedOtherwise: [],
+    })
     await page.close()
   },
   20000,
